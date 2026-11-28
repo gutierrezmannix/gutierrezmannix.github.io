@@ -4,7 +4,7 @@
     const subs = [['dict', 'Dictionary'], ['sentiment', 'Sentiment'], ['topics', 'Topics'], ['classify', 'Classify'], ['scale', 'Scale']];
     const tabs = h('div', { className: 'tl-subtabs', role: 'tablist' }, subs.map(([k, l]) => h('button', { key: k, type: 'button', role: 'tab', 'aria-selected': T.msub === k ? 'true' : 'false', className: T.msub === k ? 'on' : '', onClick: () => this.tlSet({ msub: k }) }, l)));
     const body = T.msub === 'sentiment' ? this.tlSentiment(ctx) : T.msub === 'topics' ? this.tlTopics(ctx) : T.msub === 'classify' ? this.tlClassify(ctx) : T.msub === 'scale' ? this.tlScale(ctx) : this.tlDictionary(ctx);
-    return h('div', { className: 'tl-col' }, tabs, body, this.tlNav(['explore', 'Explore'], ['save', 'Next: Save']));
+    return h('div', { className: 'tl-col' }, tabs, this.tlEmptyNote(ctx), body, this.tlNav(['explore', 'Explore'], ['save', 'Next: Save']));
   }
   tlCats(T) { return (T.dict || []).map((c, i) => ({ i, name: (c.name || '').trim() || 'category' + (i + 1), keys: c.keys || '', off: c.off || [] })).filter(c => c.keys.trim()); }
   tlDictLook(ctx) {
@@ -31,7 +31,7 @@
         h('div', { className: 'tl-cat-h' },
           this.tlText(c.name || '', v => this.tlSetCat(i, { name: v }), { placeholder: i === 0 ? 'e.g. economía' : 'category name', aria: 'Category name', width: 150, k: 'cn' + i }),
           h('span', { className: 'tl-eq' }, '='),
-          this.tlText(c.keys || '', v => this.tlSetCat(i, { keys: v, off: [] }), { placeholder: i === 0 ? 'econom*, empleo*, salario*, inversion*' : 'keywords, separated by commas', aria: 'Keywords', flex: '1 1 320px', mono: true, k: 'ck' + i }),
+          this.tlText(c.keys || '', v => this.tlSetCat(i, { keys: v, off: [] }), { placeholder: i === 0 ? 'econom*, empleo*, salario*, -economista' : 'keywords, separated by commas; -word never counts', aria: 'Keywords', flex: '1 1 320px', mono: true, k: 'ck' + i }),
           r ? h('span', { className: 'tl-hint' }, allForms.length + ' word' + (allForms.length === 1 ? '' : 's') + ' matched') : null,
           h('button', { type: 'button', className: 'tl-x', 'aria-label': 'Remove category', title: 'Remove category', onClick: () => this.tlSet(cur => ({ dict: (cur.dict || []).filter((_, j) => j !== i) })) }, '×')),
         allForms.length ? h('div', { className: 'tl-forms' }, ...shown.map(([w, n]) => { const isOff = offSet.has(w) || offSet.has(E.tlFold(w)); return h('label', { key: w, className: 'tl-form' + (isOff ? ' off' : '') }, h('input', { type: 'checkbox', checked: !isOff, onChange: () => this.tlSetCat(i, { off: isOff ? [...offSet].filter(x => x !== w && x !== E.tlFold(w)) : [...offSet, w] }) }), w, h('em', null, ' ' + this.fmtN(n))); }),
@@ -68,7 +68,7 @@
       }
       const prec = this.tlPrecision(ctx, L);
       const top = st.map((s, i) => [i, s.d]).sort((a, b) => b[1] - a[1])[0];
-      results = this.tlPanel('Results', this.fmtN(st[0].n) + ' texts' + (mask ? ' in the subgroup' : ''), null, tbl, gainTxt,
+      results = this.tlPanel('Results', this.fmtN(st[0].n) + (st[0].n === 1 ? ' text' : ' texts') + (mask ? ' in the subgroup' : ''), null, tbl, gainTxt,
         this.tlBanner('ok', h('b', null, 'What this means: '), 'the most common category is ' + L.cats[top[0]].name + ', found in ' + this.tlPct(top[1] / Math.max(1, st[top[0]].n)) + ' of texts (' + this.fmtN(st[top[0]].m) + ' mentions). A dictionary finds only the words you list — check the matched words above and a random sample below.'),
         T.dcloud.show ? this.tlDictCloud(ctx, L) : null,
         byG ? h('span', { className: 'tl-lbl' }, '% of texts with each category, by ' + T.by) : null, byG,
@@ -118,7 +118,7 @@
       this.tlField('Category colours', h('div', { className: 'tl-row' }, ...L.cats.map((c, k) => h('label', { key: k, className: 'tl-form' }, h('input', { type: 'color', value: colorOf(k), 'aria-label': 'Colour of ' + c.name, onChange: e => set({ colors: Object.assign({}, DC.colors, { [c.name]: e.target.value }) }) }), c.name)))));
     return h('div', { className: 'tl-col tl-dtime' }, h('span', { className: 'tl-lbl' }, names ? 'Category cloud · each category sized by how often it appears' : 'Category cloud · the words inside each category'), ctl, h('div', { className: figs.length > 1 ? 'tl-cloudgrid' : 'tl-col' }, ...figs),
       h('span', { className: 'tl-hint' }, names ? 'Word size is proportional (area ∝ ' + sizeLab + '), so a category used twice as often looks twice as big.' : 'Shape, rotation and font follow Explore → Words. Words that match two categories take the colour of the one that counts them most.'),
-      this.tlRcode(names ? 'dfmat_cat <- dfm(tokens_lookup(toks, dict, nested_scope = "key"))' + (DC.size === 'mentions' ? '' : ' |> dfm_weight(scheme = "boolean")') + '\ntextplot_wordcloud(dfmat_cat, min_count = 1' + (DC.split && T.by ? ', comparison = FALSE)   # run once per ' + T.by + ' with dfm_subset()' : ')') : 'hits <- tokens_keep(toks, dict)          # only words in the dictionary\ntextplot_wordcloud(dfm(hits), max_words = ' + DC.max + ')'));
+      this.tlRcode(names ? 'dfmat_cat <- as.dfm(as.matrix(counts[!blank, -1]))   # the dictionary counts (forms left out applied), from the Dictionary R code' + (DC.size === 'mentions' ? '' : ' |> dfm_weight(scheme = "boolean")') + '\ntextplot_wordcloud(dfmat_cat, min_count = 1' + (DC.split && T.by ? ', comparison = FALSE)   # run once per ' + T.by + ' with dfm_subset()' : ')') : 'hits <- tokens_keep(toks, dict)          # only words in the dictionary\ntextplot_wordcloud(dfm(hits), max_words = ' + DC.max + ')'));
   }
   // timeline of dictionary categories: one category by group, or every category in each group
   tlDictTimeline(ctx, L) {
@@ -145,8 +145,8 @@
     const charts = chartDefs.map(ch => h('div', { key: ch.key, className: 'tl-col' }, this.tlLinesSvg(ch.key, ch.data.xs, ch.data.series, { ylab, pct: DT.measure === 'pct', title: ch.title, eras: ch.eras }), this.tlExportRow(ch.key, 'timeline-' + this._E.tlVarName(ch.title.split(' · ')[0]))));
     const by = T.by && this.tlTimeUsesBy(lines) ? ' + `' + T.by + '`' : '';
     return h('div', { className: 'tl-col tl-dtime' }, title, ctl, ...charts,
-      this.tlRcode('hits <- convert(dfm(tokens_lookup(toks, dict, nested_scope = "key")), to = "data.frame")\ndf$period <- ' + this.tlRPeriod(T, unit) + '\n' + (all ? L.cats.map(c => 'aggregate(hits[["' + c.name + '"]] > 0 ~ period' + by + ', data = df, FUN = mean)').join('\n') : (DT.measure === 'rate' ? 'agg <- aggregate(cbind(hits = hits[["' + L.cats[ci].name + '"]], words = ntoken(toks_clean)) ~ period' + by + ', data = df, FUN = sum)\nagg$per10k <- 10000 * agg$hits / agg$words   # mentions per 10,000 words\nagg'
-        : 'aggregate(' + (DT.measure === 'pct' ? '100 * (hits[["' + L.cats[ci].name + '"]] > 0)' : 'hits[["' + L.cats[ci].name + '"]]') + ' ~ period' + by + ', data = df, FUN = ' + (DT.measure === 'pct' ? 'mean' : 'sum') + ')' + (DT.measure === 'pct' ? '   # % of texts that mention it' : '   # times mentioned')))));
+      this.tlRcode('hits <- counts   # the dictionary counts (forms left out applied), from the Dictionary R code; texts with no text left out (blank)\ndf$period <- ' + this.tlRPeriod(T, unit) + '\n' + (all ? L.cats.map(c => 'aggregate(hits[["' + c.name + '"]] > 0 ~ period' + by + ', data = df, subset = !blank, FUN = mean)').join('\n') : (DT.measure === 'rate' ? 'agg <- aggregate(cbind(hits = hits[["' + L.cats[ci].name + '"]], words = ntoken(toks_clean)) ~ period' + by + ', data = df, subset = !blank, FUN = sum)\nagg$per10k <- 10000 * agg$hits / agg$words   # mentions per 10,000 words\nagg'
+        : 'aggregate(' + (DT.measure === 'pct' ? '100 * (hits[["' + L.cats[ci].name + '"]] > 0)' : 'hits[["' + L.cats[ci].name + '"]]') + ' ~ period' + by + ', data = df, subset = !blank, FUN = ' + (DT.measure === 'pct' ? 'mean' : 'sum') + ')' + (DT.measure === 'pct' ? '   # % of texts that mention it' : '   # times mentioned')))));
   }
   tlPrecision(ctx, L) {
     const h = React.createElement, { T, C } = ctx, E = this._E, ci = Math.min(L.cats.length - 1, T.precCat || 0), PR = (T.prec || {})[L.cats[ci].name] || {};
@@ -164,8 +164,10 @@
     const cats = []; const add = (n, words) => { const w = words.map(s => s.trim()).filter(Boolean); if (n && w.length) cats.push({ name: n.trim(), keys: w.map(x => /\s/.test(x) ? '"' + x + '"' : x).join(', '), off: [] }); };
     if (/\.dic$/i.test(name) && /^\s*%/.test(text)) {
       const parts = text.split(/^\s*%\s*$/m), head = parts[1] || '', body = parts[2] || '', ids = {};
-      head.split(/\n/).forEach(l => { const m = l.trim().split(/\s+/); if (m.length >= 2) ids[m[0]] = m.slice(1).join(' '); });
-      const by = {}; body.split(/\n/).forEach(l => { const m = l.trim().split(/\t+|\s{2,}|\s+(?=\d+(\s|$))/); if (m.length < 2) return; const w = m[0]; m.slice(1).forEach(id => { id = id.trim(); if (ids[id]) (by[ids[id]] = by[ids[id]] || []).push(w); }); });
+      // build .116: "word<TAB>ids" or "word ids" (a multi-word entry needs the tab); LIWC's conditional entries "(02 134)125/464" are skipped
+      const num = x => /^\d+$/.test(x) ? String(Number(x)) : x;
+      head.split(/\n/).forEach(l => { const m = l.trim().split(/\s+/); if (m.length >= 2) ids[num(m[0])] = m.slice(1).join(' '); });
+      const by = {}; body.split(/\n/).forEach(l => { const t = l.trim(); if (!t) return; let w, rest; const k = t.indexOf('\t'); if (k > 0) { w = t.slice(0, k).trim(); rest = t.slice(k + 1); } else { const mm = t.match(/^(.*?)\s+(\d[\d\s]*)$/); if (!mm) return; w = mm[1].trim(); rest = mm[2]; } if (!w) return; rest.replace(/\([^)]*\)\S*/g, ' ').split(/\s+/).filter(x => /^\d+$/.test(x)).forEach(id => { const c = ids[num(id)]; if (c && !(by[c] = by[c] || []).includes(w)) by[c].push(w); }); });
       Object.keys(by).forEach(k => add(k, by[k]));
     } else if (/\.lc3$/i.test(name) || /^\+/m.test(text)) {
       let cur = null; const by = {}; text.split(/\n/).forEach(l => { const s = l.trim(); if (!s) return; if (s[0] === '+') { cur = s.slice(1).trim(); by[cur] = []; } else if (cur) by[cur].push(s.replace(/\s+\d+$/, '')); }); Object.keys(by).forEach(k => add(k, by[k]));
@@ -205,14 +207,46 @@
         const pairs = SN.valence.split(/\n/).map(l => l.match(/^\s*(.+?)\s*[=:\t,]\s*(-?\d+(?:\.\d+)?)\s*$/)).filter(Boolean).map(m => ({ k: m[1], s: Number(m[2]) }));
         const comp = E.tlCompileDict(C, pairs.map((p, i) => ({ name: 'v' + i, keys: p.k })), !!T.rec.fold), res = E.tlLookup(C, comp), n = C.off.length - 1, v = new Float64Array(n);
         for (let d = 0; d < n; d++) { if (C.blank[d]) { v[d] = NaN; continue; } let s = 0, c = 0; res.forEach((r, i) => { const k = r.counts[d]; if (k > 0) { s += k * pairs[i].s; c += k; } }); v[d] = c ? s / c : NaN; }
-        return { v, name: 'valence (mean word score)', r: 'sc <- c(' + pairs.map(p => JSON.stringify(T.rec.fold ? this._E.tlFold(p.k.toLowerCase()) : p.k.toLowerCase()) + ' = ' + p.s).join(', ') + ')   # your word scores\ndic_v <- dictionary(setNames(as.list(names(sc)), names(sc)))   # one key per scored word (wildcards work)\nhits <- as.matrix(dfm(tokens_lookup(toks, dic_v, nested_scope = "key")))[, names(sc), drop = FALSE]\nvalence <- as.vector(hits %*% sc) / rowSums(hits)   # mean score of the scored words in each text (NaN when none), as textstat_valence()' };
+        const rv0 = 'sc <- c(' + pairs.map(p => JSON.stringify(T.rec.fold ? this._E.tlFold(p.k.toLowerCase()) : p.k.toLowerCase()) + ' = ' + p.s).join(', ') + ')   # your word scores\ndic_v <- dictionary(setNames(as.list(names(sc)), names(sc)))   # one key per scored word (wildcards work)\nhits <- as.matrix(dfm(tokens_lookup(toks, dic_v, nested_scope = "key")))[, names(sc), drop = FALSE]\nscore <- as.vector(hits %*% sc) / rowSums(hits)   # valence: mean score of the scored words in each text (NaN when none), as textstat_valence()';
+        return { v, name: 'valence (mean word score)', rv: rv0, r: 'sc <- c(' + pairs.map(p => JSON.stringify(T.rec.fold ? this._E.tlFold(p.k.toLowerCase()) : p.k.toLowerCase()) + ' = ' + p.s).join(', ') + ')   # your word scores\ndic_v <- dictionary(setNames(as.list(names(sc)), names(sc)))   # one key per scored word (wildcards work)\nhits <- as.matrix(dfm(tokens_lookup(toks, dic_v, nested_scope = "key")))[, names(sc), drop = FALSE]\nscore <- as.vector(hits %*% sc) / rowSums(hits)   # valence: mean score of the scored words in each text (NaN when none), as textstat_valence()' + (T.by ? '\naggregate(score[!blank] ~ df$`' + T.by + '`[!blank], FUN = mean)   # mean per ' + T.by + ' (texts with no scored word left out)' : '\nmean(score[!blank], na.rm = TRUE)') };
       });
     }
     if (!L) return null;
     const pi = L.cats.findIndex(c => c.name === SN.pos), ni = L.cats.findIndex(c => c.name === SN.neg); if (pi < 0 || ni < 0 || pi === ni) return null;
-    return this.memo('tlPol|' + C.key + '|' + JSON.stringify(L.cats) + pi + ni, () => { const a = L.res[pi].counts, b = L.res[ni].counts; return { v: Float64Array.from(a, (x, d) => isFinite(x) ? Math.log((x + 0.5) / (b[d] + 0.5)) : NaN), name: 'polarity', r: 'pol <- convert(dfm(tokens_lookup(toks, dict[c("' + SN.pos + '", "' + SN.neg + '")], nested_scope = "key")), to = "data.frame")\npol$polarity <- log((pol[["' + SN.pos + '"]] + 0.5) / (pol[["' + SN.neg + '"]] + 0.5))   # as textstat_polarity() in quanteda.sentiment; 0 = balanced' + (T.by ? '\naggregate(pol$polarity ~ df$`' + T.by + '`, FUN = mean)   # mean per ' + T.by : '') }; });
+    return this.memo('tlPol|' + C.key + '|' + JSON.stringify(L.cats) + pi + ni, () => { const a = L.res[pi].counts, b = L.res[ni].counts; return { v: Float64Array.from(a, (x, d) => isFinite(x) ? Math.log((x + 0.5) / (b[d] + 0.5)) : NaN), name: 'polarity', rv: '# counts: the dictionary counts from Measure → Dictionary (its R code is there)\nscore <- log((counts[["' + SN.pos + '"]] + 0.5) / (counts[["' + SN.neg + '"]] + 0.5))   # polarity, as textstat_polarity() in quanteda.sentiment; 0 = balanced', r: '# counts: the dictionary counts from Measure → Dictionary (its R code is there)\nscore <- log((counts[["' + SN.pos + '"]] + 0.5) / (counts[["' + SN.neg + '"]] + 0.5))   # polarity, as textstat_polarity() in quanteda.sentiment; 0 = balanced\n' + (T.by ? 'aggregate(score[!blank] ~ df$`' + T.by + '`[!blank], FUN = mean)   # mean per ' + T.by + ' (texts with no text left out)' : 'mean(score[!blank])   # texts with no text left out') }; });
   }
 
+  // build .116: topic model R code (Measure → Topics and the Save step): texts with no text left out, as the page;
+  // a pooled model gives each text its topics afterwards (textmodel_lda(model = )), as the page folds them in
+  tlTopicsR(ctx, save) {
+    const { T, C } = ctx, TP = this.tlTopEff(T, C), L = this.tlDictLook(ctx), seeded = TP.method === 'seeded' && !!L, K = seeded ? L.cats.length + T.top.residual : TP.k;
+    const fit = save && this.conds && this.conds().length ? '!blank & in_sub' : '!blank', pooled = T.top.pool !== 'none' && !!T.by;
+    const o = ['library(seededlda)', 'fit <- ' + fit + '   # the texts the model uses',
+      'dfmat_t <- dfm_trim(dfm_subset(dfmat, fit), min_docfreq = ' + TP.min + ') |> dfm_trim(max_docfreq = ' + (TP.maxPct / 100) + ', docfreq_type = "prop")'];
+    if (pooled) { if (T.top.pool === 'group-month' && T.date) o.push('grp <- interaction(df$`' + T.by + '`, ' + this.tlRPeriod(T, 'month') + ', sep = " ", drop = TRUE)[fit]   # ' + T.by + ' × month'); o.push('dfmat_p <- dfm_group(dfmat_t, groups = ' + (T.top.pool === 'group-month' && T.date ? 'grp' : 'docvars(dfmat_t, "' + T.by + '")') + ')   # texts pooled' + (T.top.pool === 'group-month' ? ' by ' + T.by + ' and month' : ' by ' + T.by)); }
+    if (seeded) o.push('# dict: the dictionary from Measure → Dictionary (its R code is there)');
+    o.push('set.seed(' + T.top.seed + ')', (seeded ? 'tmod <- textmodel_seededlda(' + (pooled ? 'dfmat_p' : 'dfmat_t') + ', dict, residual = ' + T.top.residual + ', max_iter = ' + T.top.iter + ')' : 'tmod <- textmodel_lda(' + (pooled ? 'dfmat_p' : 'dfmat_t') + ', k = ' + K + ', max_iter = ' + T.top.iter + ')'));
+    if (pooled) o.push('tmod_t <- textmodel_lda(dfmat_t, model = tmod)   # each text\'s topics from the pooled model, as the page');
+    o.push('terms(tmod, 10)', 'theta <- matrix(NA, ndoc(dfmat), ' + K + '); theta[fit, ] <- ' + (pooled ? 'tmod_t' : 'tmod') + '$theta   # topic shares of each text (NA when not used)',
+      'theta[which(fit)[ntoken(dfmat_t) == 0], ] <- NA   # a text with no word in the topic vocabulary has no topics, as on the page');
+    if (!save) o.push('topics(' + (pooled ? 'tmod_t' : 'tmod') + ')   # main topic of each text used', 'divergence(tmod)');
+    o.push('# (R draws its own random numbers, so the topics can differ from the page; the procedure is the same)');
+    return o.join('\n');
+  }
+  // build .116: Naive Bayes R code (Measure → Classify and the Save step): blank labels are missing, texts with no text
+  // left out; every text gets a predicted label and its probability, as the page
+  tlNbR(ctx, save) {
+    const NB = ctx.T.nb, sub = save && this.conds && this.conds().length ? ' & in_sub' : '';
+    const o = ['library(quanteda.textmodels)',
+      'y <- as.character(docvars(dfmat, "' + NB.y + '")); y[!is.na(y) & !nzchar(trimws(y))] <- NA   # blank labels are missing, as on the page',
+      'train <- !is.na(y) & !blank' + sub + '   # the texts with a label',
+      'tmod <- textmodel_nb(dfmat[train, ], y = y[train], prior = "' + NB.prior + '")   # smoothing 1, as the page',
+      'pp <- predict(tmod, newdata = dfmat, type = "probability")',
+      'pred <- colnames(pp)[max.col(pp, ties.method = "first")]; prob <- apply(pp, 1, max)',
+      'pred[ntoken(dfmat) == 0 | blank] <- NA; prob[is.na(pred)] <- NA   # no prediction for a text with no words'];
+    if (!save) o.push('table(pred[is.na(y) & !blank])   # predicted labels of the texts without one');
+    return o.join('\n');
+  }
   // topics: seededlda
   tlTopicDocs(ctx) {
     const { T, C, FT } = ctx, TP = this.tlTopEff(T, C), nd = C.off.length - 1;
@@ -264,15 +298,19 @@
       this.tlField('Iterations', this.tlNum(TP.iter, v => set({ iter: v }), { min: 100, max: 10000, step: 100, aria: 'Iterations' })),
       this.tlField('Seed', this.tlNum(TP.seed, v => set({ seed: v }), { min: 1, aria: 'Random seed' })),
       this.tlField('Vocabulary', h('div', { className: 'tl-row' }, h('span', { className: 'tl-hint' }, 'words in ≥'), this.tlNum(TP.min, v => set({ min: v }), { min: 1, aria: 'Minimum texts' }), h('span', { className: 'tl-hint' }, 'texts and ≤'), this.tlNum(TP.maxPct, v => set({ maxPct: v }), { min: 1, max: 100, aria: 'Maximum percent' }), h('span', { className: 'tl-hint' }, '% of texts'))));
-    const info = this.tlBanner('info', this.fmtN(TD.V) + ' words are used for topics (' + this.fmtN(TD.tok.length) + ' word occurrences in ' + this.fmtN(TP.pool !== 'none' && TD.pool ? TD.pool.labels.length : TD.docs) + ' documents). Collapsed Gibbs sampling as seededlda::textmodel_lda (α = 0.5, β = 0.1)' + (TP.method === 'seeded' ? '; seed words get pseudo-counts as textmodel_seededlda (weight = 0.01)' : '') + '. Runs in the background; the page stays usable.');
+    const nDocT = TP.pool !== 'none' && TD.pool ? TD.pool.labels.length : TD.docs;
+    const info = this.tlBanner('info', this.fmtN(TD.V) + (TD.V === 1 ? ' word is' : ' words are') + ' used for topics (' + this.fmtN(TD.tok.length) + (TD.tok.length === 1 ? ' word occurrence' : ' word occurrences') + ' in ' + this.fmtN(nDocT) + (nDocT === 1 ? ' document).' : ' documents).') + ' Collapsed Gibbs sampling as seededlda::textmodel_lda (α = 0.5, β = 0.1)' + (TP.method === 'seeded' ? '; seed words get pseudo-counts as textmodel_seededlda (weight = 0.01)' : '') + '. Runs in the background; the page stays usable.');
     const seedWarn = TP.method === 'seeded' && !seeded ? this.tlBanner('warn', 'Seeded topics use your dictionary categories as seeds. Create them in Dictionary first.') : null;
-    const runRow = h('div', { className: 'tl-row' }, J && J.status === 'run' ? this.tlBtn('Cancel', () => this.tlCancel(key)) : this.tlBtn(J ? 'Run again' : 'Run', () => { if (J) { delete this._tlJobs[key]; } run(); this.forceUpdate(); }, 'green', { disabled: !!seedWarn || TD.V < 5 }), TP.method === 'lda' ? this.tlBtn('Help me choose the number', () => this.tlTopicGrid(ctx, TD)) : null, this.tlBtn('Check stability (3 seeds)', () => this.tlTopicStab(ctx, TD, K, seeded)));
+    // build .116: say why Run is off, and warn when the vocabulary is too small for the number of topics
+    const vocWarn = TD.V < 5 ? this.tlBanner('warn', h('b', null, 'Run needs at least 5 words. '), 'Only ' + this.fmtN(TD.V) + (TD.V === 1 ? ' word passes' : ' words pass') + ' the vocabulary limits (in at least ' + this.fmtN(TP.min) + ' texts and at most ' + TP.maxPct + '% of texts). Lower the first number, raise the second, or keep more words in Clean.')
+      : TD.V < 10 * K ? this.tlBanner('warn', h('b', null, 'Small vocabulary. '), this.fmtN(TD.V) + ' words for ' + K + ' topics: topics will share most of their words. Fewer topics, or looser vocabulary limits, give clearer topics.') : null;
+    const runRow = h('div', { className: 'tl-row' }, J && J.status === 'run' ? this.tlBtn('Cancel', () => this.tlCancel(key)) : this.tlBtn(J ? 'Run again' : 'Run', () => { if (J) { delete this._tlJobs[key]; } run(); this.forceUpdate(); }, 'green', { disabled: !!seedWarn || TD.V < 5 }), TP.method === 'lda' ? this.tlBtn('Help me choose the number', () => this.tlTopicGrid(ctx, TD), '', { disabled: TD.V < 5 }) : null, this.tlBtn('Check stability (3 seeds)', () => this.tlTopicStab(ctx, TD, K, seeded), '', { disabled: !!seedWarn || TD.V < 5 }));
     const grid = this.tlTopicGridView(ctx, TD), stab = this.tlTopicStabView(ctx, TD, K);
     let res = null;
     if (J && J.status === 'run') res = this.tlPending(J.label + ' · ' + Math.round(100 * (J.p || 0)) + '%', J.p);
     else if (J && J.status === 'done' && J.value) res = this.tlTopicResults(ctx, TD, J.value, seeded);
     else if (J && J.status === 'done') res = this.tlBanner('warn', 'The model could not be fitted' + (J.err ? ': ' + J.err : '.'));
-    return h('div', { className: 'tl-col' }, this.tlPanel('Topics', 'themes found in the texts (seededlda)', null, ctl, info, seedWarn, runRow, grid, stab), res);
+    return h('div', { className: 'tl-col' }, this.tlPanel('Topics', 'themes found in the texts (seededlda)', null, ctl, info, seedWarn, vocWarn, runRow, grid, stab), res);
   }
   tlTopicLabels(ctx, M, seeded) { const T = ctx.T, L = T.top.labels || {}; return Array.from({ length: M.K }, (_, k) => L[k] || (seeded ? seeded.labels[k] : 'Topic ' + (k + 1))); }
   tlTopicTheta(ctx, TD, M) {
@@ -304,7 +342,7 @@
     return h('div', { className: 'tl-col' }, this.tlPanel('Topics found', K + ' topics · divergence ' + M.divergence.toFixed(3) + ' · type your own labels', null, cards,
       this.tlBarsSvg('tltopics', sizes, { title: 'Average share of each topic per text', xlab: '% of words', pct: true }), this.tlExportRow('tltopics', 'topic-shares'),
       h('div', { className: 'tl-row' }, this.tlBtn('Save main topic and shares as variables →', () => { this.tlSetIn('save', { topic: true, shares: true }); this.tlSet({ step: 'save' }); }, 'green')),
-      this.tlRcode('library(seededlda)\ndfmat_t <- dfm_trim(dfmat, min_docfreq = ' + this.tlTopEff(T, C).min + ') |> dfm_trim(max_docfreq = ' + (this.tlTopEff(T, C).maxPct / 100) + ', docfreq_type = "prop")\n' + (T.top.pool !== 'none' ? (T.top.pool === 'group-month' ? 'grp <- interaction(df$`' + T.by + '`, ' + this.tlRPeriod(T, 'month') + ', sep = " ", drop = TRUE)   # ' + T.by + ' × month\n' : '') + 'dfmat_t <- dfm_group(dfmat_t, groups = ' + (T.top.pool === 'group-month' ? 'grp' : '`' + T.by + '`') + ')\n' : '') + 'set.seed(' + T.top.seed + ')\n' + (seeded ? 'tmod <- textmodel_seededlda(dfmat_t, dict, residual = ' + T.top.residual + ', max_iter = ' + T.top.iter + ')' : 'tmod <- textmodel_lda(dfmat_t, k = ' + K + ', max_iter = ' + T.top.iter + ')') + '\nterms(tmod, 10)\ntopics(tmod)          # main topic of each text\ndivergence(tmod)')), typical);
+      this.tlRcode(this.tlTopicsR(ctx, false))), typical);
   }
   tlTopicGrid(ctx, TD) {
     const ks = [5, 10, 15, 20, 25, 30].filter(k => k < TD.V), key = 'tlGrid|' + this.tlTopicKey(ctx, TD, 'grid');
@@ -329,6 +367,14 @@
   }
 
   // classify: textmodel_nb
+  // build .116: the fitted classifier is kept apart from the page cache, which saving variables clears (new columns), so Save
+  // still finds it; the key holds the texts, the cleaning, the label column's values, the settings and the subgroup
+  tlNbKey(ctx) { const NB = ctx.T.nb; return 'tlNB|' + ctx.FT.sig + '|' + NB.y + '|' + this.tlTextSig(NB.y) + '|' + NB.test + '|' + NB.prior + '|' + this.filterSig(); }
+  tlNbRun(ctx, fn) {
+    const k = this.tlNbKey(ctx), S = this._tlNbRuns = this._tlNbRuns || {};
+    if (!(k in S)) { const ks = Object.keys(S); if (ks.length >= 6) delete S[ks[0]]; S[k] = fn(); }
+    return S[k];
+  }
   tlClassify(ctx) {
     const h = React.createElement, { T, C, FT } = ctx, NB = T.nb, set = p => this.tlSetIn('nb', p), E = this._E;
     const opts = [['', 'pick the column with known labels']].concat(this.tlGroupCols(T.v).map(n => [n, n]));
@@ -336,7 +382,7 @@
     const help = this.tlBanner('info', 'Learns which words go with each label from the rows that have one, checks itself on held-out rows, then predicts a label for rows without one (multinomial Naive Bayes, textmodel_nb with smoothing 1).');
     if (!NB.y) return this.tlPanel('Classify', 'predict a label from the words', null, ctl, help);
     const G = this.tlGroupsOf(T, C, NB.y); if (!G || G.labels.length < 2) return this.tlPanel('Classify', null, null, ctl, this.tlBanner('warn', 'This column needs at least two labels.'));
-    const res = this.memo('tlNB|' + FT.sig + '|' + NB.y + '|' + NB.test + '|' + NB.prior + '|' + this.filterSig(), () => {
+    const res = this.tlNbRun(ctx, () => {
       const nd = C.off.length - 1, y = G.g, mask = ctx.mask, rnd = (() => { let s = 2024; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); })();
       const train = new Uint8Array(nd), test = new Uint8Array(nd); let nl = 0;
       for (let d = 0; d < nd; d++) { if (y[d] < 0 || C.blank[d] || (mask && !mask[d])) continue; nl++; if (rnd() * 100 < NB.test) test[d] = 1; else train[d] = 1; }
@@ -359,7 +405,7 @@
       cmTbl, h('span', { className: 'tl-lbl' }, 'Words that most point to each label'),
       h('div', { className: 'tl-col' }, groups.map(g => h('div', { key: g, className: 'tl-cluster' }, h('span', { className: 'sw', style: { background: this.tlPal(g) } }), h('b', null, G.labels[g] + ': '), res.tops[g].join(', ')))),
       h('div', { className: 'tl-row' }, this.tlBtn('Save predicted label and probability →', () => { this.tlSetIn('save', { nb: true }); this.tlSet({ step: 'save' }); }, 'green')),
-      this.tlRcode('library(quanteda.textmodels)\ntrain <- !is.na(docvars(dfmat, "' + NB.y + '"))\ntmod <- textmodel_nb(dfmat[train, ], y = docvars(dfmat, "' + NB.y + '")[train], prior = "' + NB.prior + '")\npredict(tmod, newdata = dfmat[!train, ], type = "class")')));
+      this.tlRcode(this.tlNbR(ctx, false))));
   }
 
   // scale: Wordfish, Wordscores, correspondence analysis on groups

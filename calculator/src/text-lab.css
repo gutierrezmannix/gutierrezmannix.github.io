@@ -91,6 +91,8 @@
 .tl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .tl-svg{display:block;width:100%;height:auto;border:1px solid var(--cF1EBDF,#F1EBDF);border-radius:6px;background:#fff}
 .tl-fig{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tl-svgbox{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+@container (max-width:600px){.tl-svgbox>.tl-svg{min-width:560px}.tl-fig.small .tl-svgbox>.tl-svg{min-width:480px}}
 .tl-cloudgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px}
 .tl-exp{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .tl-exp .tl-btn{font-size:11px;padding:3px 8px}

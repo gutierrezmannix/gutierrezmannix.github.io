@@ -64,7 +64,9 @@
     const v = patch.v || T.v;
     if (T.by === '' && !this._tlByTouched) {
       const g = cols.filter(c => c.name !== v && (c.distinct || 0) >= 2 && (c.distinct || 0) <= 60 && /(author|autor|user|usuario|username|name|nombre|party|partido|speaker|orador|group|grupo|source|fuente|president|presidente|presidenta|candidat|politic|account|cuenta|outlet|medio)/i.test(c.name));
-      if (g.length === 1) { patch.by = g[0].name; why.by = 'named like a group, with ' + g[0].distinct + ' values'; }
+      // build .116: a group is chosen for you only once the text column is known; until then it is offered
+      if (g.length === 1 && !v) ask.by = [{ name: g[0].name, sub: g[0].distinct + ' values' }];
+      else if (g.length === 1) { patch.by = g[0].name; why.by = 'named like a group, with ' + g[0].distinct + ' values'; }
       else if (g.length > 1) ask.by = g.slice(0, 4).map(c => ({ name: c.name, sub: c.distinct + ' values' }));
     }
     if (T.date === '' && !this._tlDateTouched) {
@@ -84,13 +86,24 @@
     const Q = { v: ['Which column holds your texts?', 'Several columns could: pick one to start.'], by: ['Compare groups?', 'Several columns could hold groups (optional).'], date: ['Which column is the date?', 'Several columns could hold dates (optional).'] };
     for (const k of ['v', 'by', 'date']) {
       const list = I.ask[k]; if (!list || T[k] || (k === 'by' && this._tlByTouched) || (k === 'date' && this._tlDateTouched)) continue;
+      // build .116: one candidate is a question, not "several columns"; say which text-like columns are empty or hold numbers
+      const sub = k === 'v' && list.length === 1 ? 'No column has sentences (3 or more words per row); the longest texts are in:' + this.tlTextColNote() : list.length === 1 ? (k === 'by' ? 'This column looks like groups (optional):' : 'This column looks like dates (optional):') : Q[k][1] + (k === 'v' ? this.tlTextColNote() : '');
       const pick = n => { if (k === 'by') this._tlByTouched = true; if (k === 'date') this._tlDateTouched = true; this.tlSet(k === 'v' ? { v: n, step: 'texts' } : { [k]: n }); };
-      out.push(this.tlBanner(k === 'v' ? 'warn' : 'info', h('b', null, Q[k][0] + ' '), Q[k][1] + ' ', h('span', { className: 'tl-row', style: { display: 'inline-flex', flexWrap: 'wrap', gap: '6px', marginLeft: '4px' } },
+      out.push(this.tlBanner(k === 'v' ? 'warn' : 'info', h('b', null, Q[k][0] + ' '), sub + ' ', h('span', { className: 'tl-row', style: { display: 'inline-flex', flexWrap: 'wrap', gap: '6px', marginLeft: '4px' } },
         ...list.map(c => this.tlBtn(c.name + (c.sub ? ' · ' + c.sub : ''), () => pick(c.name), '', { key: c.name, 'aria-label': 'Use ' + c.name + ' as the ' + LAB[k] })))));
     }
     return out;
   }
 
+  // columns named like text (text, texto, tweet, …) that hold no text: said in the column question
+  tlTextColNote() {
+    const raw = this._raw; if (!raw) return '';
+    const out = [];
+    raw.names.forEach((nm, i) => { if (!/^(text|texto|textos|tweet|tweets|content|contenido|body|cuerpo|message|mensaje|post|discurso|speech|comment|comentario|review|respuesta|answer)s?$/i.test(nm)) return;
+      const c = raw.cols[i], a = this.valsCore(nm); let any = false; if (a && a.a) for (const x of a.a) if (x != null && String(x).trim() !== '') { any = true; break; }
+      if (!any) out.push('“' + nm + '” is empty'); else if (c && c.k === 'n') out.push('“' + nm + '” holds numbers, not text'); });
+    return out.length ? ' (' + out.join('; ') + '.)' : '';
+  }
   // ---- corpus: tokenized once per text column (in the background worker)
   tlTexts(v) { const vv = this.valsCore(v); return vv ? vv.a : null; }
   // fingerprint of the text column: results survive unrelated data changes (e.g. adding variables)
@@ -125,7 +138,7 @@
   }
   tlRowOf(C, d) { return C.row ? C.row[d] : d; }
   tlLangs(T, C) {
-    if (T.rec.langs && T.rec.langs.length) return T.rec.langs;
+    if (Array.isArray(T.rec.langs)) return T.rec.langs;   // build .116: [] is "None" (no stopwords); null means the detected language
     const det = this.tlDetectLang(T, C); return det.langs;
   }
   tlDetectLang(T, C) {
@@ -155,7 +168,7 @@
       return res;
     });
   }
-  tlStemLang(T, C) { const ls = this.tlLangs(T, C); return ls.includes('es') ? 'es' : ls.includes('en') ? 'en' : ls[0]; }
+  tlStemLang(T, C) { let ls = this.tlLangs(T, C); if (!ls.length) ls = this.tlDetectLang(T, C).langs; return ls.includes('es') ? 'es' : ls.includes('en') ? 'en' : ls[0]; }
   tlStemFn(lang) { const E = this._E; return lang === 'es' ? E.tlStemEs : lang === 'en' ? E.tlStemEn : null; }
   tlLemma(lang) {
     this._tlLem = this._tlLem || {};

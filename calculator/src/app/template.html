@@ -3137,6 +3137,8 @@ code, kbd, samp { font-family: var(--font-mono); }
 .tl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .tl-svg{display:block;width:100%;height:auto;border:1px solid var(--cF1EBDF,#F1EBDF);border-radius:6px;background:#fff}
 .tl-fig{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tl-svgbox{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+@container (max-width:600px){.tl-svgbox>.tl-svg{min-width:560px}.tl-fig.small .tl-svgbox>.tl-svg{min-width:480px}}
 .tl-cloudgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px}
 .tl-exp{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .tl-exp .tl-btn{font-size:11px;padding:3px 8px}
@@ -4170,7 +4172,7 @@ code, kbd, samp { font-family: var(--font-mono); }
   </sc-if>
 
   <footer style="border-top: 1px solid var(--cC3CAD1, #C3CAD1); padding: 10px 24px; display: flex; justify-content: center; gap: 20px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; color: var(--c6B6455, #6B6455); letter-spacing: 0.1em;">
-    <span>GM 26.11</span><span>·</span><span>BUILD 2026-11-28.115</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
+    <span>GM 26.11</span><span>·</span><span>BUILD 2026-11-28.116</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
   </footer>
 </div>
 </x-dc>

@@ -1,3 +1,88 @@
+# Text analysis: second audit — build 2026-11-28.116
+
+A second audit ran the R code of every remaining view in R (quanteda, seededlda, quanteda.textmodels), on the
+601-text corpus and its messy copy. A browser sweep also walked the tab with odd files: blank texts, emoji or
+links only, numbers as text, three rows, one group, French, Russian, sentences, 20,000 rows and a phone screen.
+
+**The R code now reproduces the page.** Each piece was run in R and compared with the page, text by text:
+- *Recipe.*
+  - Texts with no text are marked (`blank`) and left out of every count.
+  - `nw` counts words as the page does: links, numbers, #tags, @names and emoji are not counted.
+  - Numbers and emoji stay in the tokens when Clean keeps them. "10:30" stays one token.
+  - The sentence unit splits the texts the same way, so every sentence is a document. Saved variables add the
+    sentences up for each row.
+  - Kept links lose trailing punctuation, as on the page. Lemmas come from the same lookup table.
+  - The current subgroup is applied (`in_sub`).
+- *In context* (exclusions and phrases), *Connections* (same-text links count texts, ties in the page's order),
+  *Clusters* (the words mode), *Over time* (blank texts left out; text length from `nw`, kept words or
+  characters), *Sentiment*, *Classify* and *Topics* all match. KWIC counts, network links (0 of 741 differ),
+  periods and sentiment are equal. Classify gives the same prediction for 600 of 600 texts; blank labels are
+  missing, not a class.
+- *Topics.*
+  - The model uses only texts with words.
+  - A pooled model gives each text its topics with `textmodel_lda(model = )`, as the page folds them in.
+  - A text with no word in the topic vocabulary has no topic shares (`NA`), as on the page. Before, R gave it
+    equal shares.
+- *Saved variables.* Every kind was checked column by column against the page:
+  - the kinds: counts, 1/0, per 100 words, share of kept words, words, kept words, topics, sentiment, predicted
+    label and its probability;
+  - in row and sentence mode, for all rows and for a subgroup, with and without a dictionary, and with pooled
+    topics.
+
+  All match. Topic values differ only because R draws its own random numbers; which texts have a topic matches.
+  In sentence mode, a subgroup now covers each sentence of its row (it was applied to the wrong lengths). A tie
+  between predicted labels goes to the label seen first in the data, as on the page (R had taken the
+  alphabetical first).
+- *Phrases* list only sequences whose words go together more often than chance (λ > 0), on the page and in the
+  R code (`co <- co[co$lambda > 0, ]`). Counts, λ and z match. On the test corpus no 3-word sequence has λ > 0.
+  For three words, λ compares the sequence with what its word pairs predict, so the page says no phrase was
+  found and suggests 2-word phrases.
+
+**Fixed on the page.**
+- *LIWC dictionaries (.dic)* no longer crash. Entries may be "word, then a tab, then the ids" or "word ids";
+  multi-word entries need the tab; LIWC's conditional entries are skipped. The categories and words are those
+  of quanteda's `dictionary(file = )`.
+- *Stopwords: None* stays none. It used to fall back to the detected language.
+- *Reading ease* is given for English (Flesch) and Spanish (Fernández-Huerta) only. Other languages show "—"
+  instead of a Spanish score.
+- *Word cloud.*
+  - Asking for n bands gives n when the counts allow it.
+  - When words do not fit, the cloud is laid out again a size smaller, up to three times.
+  - Colour by group or by category says what it needs when there is no group or no dictionary.
+- *Save.*
+  - The share column is the share of kept words ("Share of kept words (%)"), as its R code.
+  - The fitted classifier is no longer lost when variables are added, so Save no longer asks to run Classify
+    again.
+  - In sentence mode, shares, scores and probabilities are averaged over a row's sentences; labels go by
+    majority.
+- *Search and dictionary keys.* `crisis -crisis económica` (no comma) reads as "crisis, minus the phrase
+  crisis económica"; the help mentions commas.
+- *Messages.*
+  - A text column with no words says so, instead of "Spanish detected". Different words counts words only.
+  - One candidate column is a question, not "several columns", and empty or numeric text-like columns are
+    named.
+  - "Nothing is left after cleaning" names what Clean removed.
+  - Compare groups says when no word sets the groups apart. The counts beside each group leave out blank
+    texts.
+  - The Phrases view of Words says when nothing has been joined.
+  - Topics says why Run is off (fewer than 5 words pass the vocabulary limits) and warns when the vocabulary is
+    small for the number of topics.
+  - An Over time range with nothing in it shows a message, not empty axes.
+- *Sentence mode wording.* The Texts step says "each sentence is one document", counts sentences ("from N rows")
+  and counts dates by row.
+- *Plurals:* 1 row, 1 text, 1 word, 1 time.
+- *Phones:* charts scroll sideways inside their box (at least 560 px wide), so their text keeps a readable size.
+  The page itself does not scroll sideways.
+- *Screen readers:* the Join buttons are named "Join <phrase>".
+
+The sweep's report that opening a passage resets the In context table's scroll was the test's own click:
+Playwright scrolled to an off-screen point. A real click keeps the scroll position.
+
+`tests/text-lab-audit116.test.mjs` checks these fixes:
+- the LIWC import, the " -word" rule, "None" stopwords, band counts and reading ease by language;
+- sentence-mode totals against row mode, the classifier kept after saving, the topics messages and R line;
+- the λ > 0 rule, the Texts-step wording and the phone chart box.
+
 # Text analysis: audit against quanteda — build 2026-11-28.115
 
 An audit compared the Text analysis tab with quanteda 4, quanteda.textstats 0.97.2, quanteda.textmodels 0.9.10,

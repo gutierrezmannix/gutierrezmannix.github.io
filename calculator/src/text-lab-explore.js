@@ -4,7 +4,14 @@
     const subs = [['words', 'Words'], ['phrases', 'Phrases'], ['compare', 'Compare groups'], ['context', 'In context'], ['time', 'Over time'], ['connections', 'Connections'], ['clusters', 'Clusters'], ['stats', 'Text stats']];
     const tabs = h('div', { className: 'tl-subtabs', role: 'tablist' }, subs.map(([k, l]) => h('button', { key: k, type: 'button', role: 'tab', 'aria-selected': T.sub === k ? 'true' : 'false', className: T.sub === k ? 'on' : '', onClick: () => this.tlSet({ sub: k }) }, l)));
     const body = T.sub === 'phrases' ? this.tlPhrases(ctx) : T.sub === 'compare' ? this.tlCompare(ctx) : T.sub === 'context' ? this.tlContext(ctx) : T.sub === 'time' ? this.tlTime(ctx) : T.sub === 'connections' ? this.tlNetwork(ctx) : T.sub === 'clusters' ? this.tlClusters(ctx) : T.sub === 'stats' ? this.tlStatsView(ctx) : this.tlWords(ctx);
-    return h('div', { className: 'tl-col' }, tabs, body, this.tlNav(['clean', 'Clean'], ['measure', 'Next: Measure']));
+    return h('div', { className: 'tl-col' }, tabs, this.tlEmptyNote(ctx), body, this.tlNav(['clean', 'Clean'], ['measure', 'Next: Measure']));
+  }
+  // build .116: when cleaning leaves no word, say why instead of showing empty tables
+  tlEmptyNote(ctx) {
+    const { C, FT } = ctx; if (FT.total > 0) return null;
+    const k = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < C.tok.length; i++) k[C.kind[C.tok[i]]]++;
+    const what = [[4, 'links'], [6, 'emoji'], [5, 'numbers'], [2, '#hashtags'], [3, '@mentions']].filter(([j]) => k[j]).map(([j, l]) => this.fmtN(k[j]) + ' ' + l);
+    return this.tlBanner('warn', React.createElement('b', null, 'Nothing is left after cleaning. '), !C.docs ? 'The column has no text.' : k[1] ? 'Every word is a common word (stopword) or too short; change this in Clean.' : 'The texts have no words' + (what.length ? ', only ' + what.join(', ') + ', and Clean removes them' : '') + '. Keep them in Clean to analyse them, or pick another column in Texts.');
   }
   tlAddStop(w) { const T = this.tlS(), ex = T.rec.extra || []; if (!ex.includes(w)) { this.tlSetIn('rec', { extra: ex.concat([w]) }); this.flash('“' + w + '” added to your stopwords — every result updated'); } }
   tlKindOk(k, view) { return view === 'tag' ? k === 2 || k === 3 : view === 'phrase' ? k === 7 : view === 'all' ? true : k === 1 || k === 5; }
@@ -21,6 +28,7 @@
     const views = [['word', 'Words'], ['tag', '#Tags & @names'], ['phrase', 'Phrases'], ['all', 'Everything']];
     const table = this.tlPanel('Word counts', 'click a word to see it in context', h('span', null, this.tlBtn(this.state.copied === 'tlw' ? 'Copied ✓' : 'Copy table', () => this.copyTSV('tlw', 'word\tcount\ttexts\tpct_texts\n' + rows.map(r => [r.label, r.count, r.docs, (100 * r.docs / Math.max(1, cnt.docs)).toFixed(2)].join('\t')).join('\n')))),
       this.tlSeg(views, view, v => this.tlSet({ wview: v })),
+      !rows.length ? this.tlBanner('info', view === 'phrase' ? [h('b', { key: 'b' }, 'No joined phrases yet. '), 'Join phrases in Explore → Phrases, or type them in Clean under “Join phrases”; each then counts as one word.'] : view === 'tag' ? 'No #hashtags or @mentions are left after cleaning.' : 'No words are left after cleaning.') : null,
       h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' },
         h('thead', null, h('tr', null, h('th', { className: 'n' }, '#'), h('th', null, 'Word'), h('th', { className: 'n' }, 'Count'), h('th', { className: 'n' }, 'Texts'), h('th', { className: 'n' }, '% texts'), h('th', null, h('span', { className: 'tl-sr' }, 'Leave out')))),
         h('tbody', null, rows.slice(0, T.wn).map((r, i) => h('tr', { key: r.f },
@@ -56,7 +64,13 @@
     const nice = x => { if (!(x > 0)) return 0; const p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p; return [8, 6, 5, 4, 3, 2.5, 2, 1.5, 1].find(k => m >= k - 1e-9) * p; };
     const q = f => s[Math.min(s.length - 1, Math.floor(f * s.length))];
     const fr = n === 4 ? [0.06, 0.25, 0.6] : Array.from({ length: n - 1 }, (_, k) => Math.pow((k + 1) / n, 1.6));
-    const mins = Array.from(new Set(fr.map(f => basis === 'rank' ? Math.max(1, Math.round(nice(q(f)))) : nice(q(f))))).filter(x => x > 0).sort((a, b) => basis === 'rank' ? a - b : b - a);
+    // build .116: round edges to nice values, but never so far that two edges meet (asking for 5 bands gives 5 when the data has them)
+    const r2 = x => { if (!(x > 0)) return 0; const p = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.round(x / p) * p; };
+    const pick = g => Array.from(new Set(fr.map(f => basis === 'rank' ? Math.max(1, Math.round(g(q(f)))) : g(q(f))))).filter(x => x > 0);
+    let mins = pick(nice);
+    if (mins.length < n - 1) mins = pick(r2);
+    if (mins.length < n - 1) { const u = Array.from(new Set(s)).filter(x => x > 0); if (u.length > mins.length + 1) { const k = Math.min(n - 1, u.length - 1); mins = Array.from(new Set(Array.from({ length: k }, (_, i) => u[Math.max(0, Math.min(u.length - 2, Math.round((i + 1) * (u.length - 1) / (k + 1)) - (basis === 'rank' ? 0 : 1)))]))); } }
+    mins = mins.sort((a, b) => basis === 'rank' ? a - b : b - a);
     const cs = this.tlScaleColors(scale || 'classic', mins.length + 1);
     return mins.map((m, i) => ({ min: m, color: cs[i] })).concat([{ min: 0, color: cs[mins.length] }]);
   }
@@ -152,6 +166,9 @@
       split && G ? h('div', { className: 'tl-row' }, this.tlField('Groups', h('div', { className: 'tl-row' }, this.tlNum(CL.gN, v => set({ gN: v, gPick: [] }), { min: 1, max: 24, aria: 'Number of groups', width: 56 }), h('span', { className: 'tl-hint' }, 'largest of ' + G.labels.length), G.labels.length > 1 ? this.tlSelect('', [['', 'or pick…']].concat(G.labels.map((l, i) => [String(i), l + ' (' + G.count[i] + ')'])), v => { if (v === '') return; const cur = (CL.gPick || []).map(Number); const k = Number(v); set({ gPick: cur.includes(k) ? cur.filter(x => x !== k) : cur.concat([k]) }); }, 'Pick groups') : null, (CL.gPick || []).length ? this.tlBtn('Clear picks', () => set({ gPick: [] })) : null)), CL.view === 'each' ? this.tlChip('Same size scale', CL.same, () => set({ same: !CL.same })) : null) : null,
       this.tlField('Colour by', this.tlSeg([['bands', 'Frequency bands'], ['group', 'Group'], ['category', 'Dictionary category'], ['one', 'One colour']], CL.colorBy, v => set({ colorBy: v }))),
       CL.colorBy === 'one' ? h('input', { type: 'color', value: CL.one, 'aria-label': 'Cloud colour', onChange: e => set({ one: e.target.value }) }) : null,
+      // build .116: say why a colour choice shows no effect yet
+      CL.colorBy === 'group' && !(G && CL.view !== 'all') ? h('span', { className: 'tl-hint' }, G ? 'Colour by group works with one cloud per group or the comparison cloud; the whole-dataset cloud keeps the frequency bands.' : 'Colour by group needs a group: pick one in Split by. Until then the cloud keeps the frequency bands.') : null,
+      CL.colorBy === 'category' && !this.tlCats(T).length ? h('span', { className: 'tl-hint' }, 'Colour by category needs dictionary categories: build them in Measure → Dictionary. Until then every word is grey.') : null,
       bandRows,
       h('div', { className: 'tl-row' }, this.tlField('Words', this.tlNum(CL.max, v => set({ max: v }), { min: 5, max: 300, aria: 'Maximum words', width: 64 })), this.tlField('Shape', this.tlSelect(CL.shape, [['ellipse', 'Ellipse'], ['circle', 'Circle'], ['square', 'Rectangle'], ['diamond', 'Diamond'], ['star', 'Star'], ['triangle', 'Triangle']], v => set({ shape: v }), 'Cloud shape')), this.tlField('Rotate', this.tlSelect(String(CL.rotate), [['0', 'None'], ['0.2', '20% of words'], ['0.5', 'Half']], v => set({ rotate: Number(v) }), 'Rotation')), this.tlField('Font', this.tlSelect(CL.font, [['Hanken Grotesk', 'Hanken Grotesk'], ['Bricolage Grotesque', 'Bricolage'], ['Space Mono', 'Space Mono'], ['Georgia', 'Georgia (serif)']], v => set({ font: v }), 'Font')), this.tlField('Layout', this.tlBtn('Shuffle', () => set({ seed: (CL.seed * 7 + 13) % 99991 })))));
     const chartToggle = this.tlSeg([['cloud', 'Cloud'], ['bars', 'Bar chart']], T.wchart, v => this.tlSet({ wchart: v }));
@@ -175,11 +192,11 @@
     // legend items side by side, wrapping onto a new row when the next one would not fit
     const LG = []; if (legend && legend.length) { let x = 8, r = 0; legend.forEach(([l, c]) => { const t = String(l).slice(0, 30), w = 24 + t.length * 6.3 + 14; if (x > 8 && x + w > W - 8) { x = 8; r++; } LG.push({ t, c, x, r }); x += w; }); }
     const LH = LG.length ? (LG[LG.length - 1].r + 1) * 18 + 2 : 0;
-    const svg = h('svg', { viewBox: '0 0 ' + W + ' ' + (H + 22 + LH), width: '100%', role: 'img', 'aria-label': caption, ref: this.svgRef(key), className: 'tl-svg' },
+    const svg = this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + (H + 22 + LH), width: '100%', role: 'img', 'aria-label': caption, ref: this.svgRef(key), className: 'tl-svg' },
       h('rect', { x: 0, y: 0, width: W, height: H + 22 + LH, fill: '#FFFFFF' }),
       lay.placed.map((p, i) => h('text', { key: i, x: p.x.toFixed(1), y: p.y.toFixed(1), fontSize: p.size.toFixed(1), fontFamily: fam, fontWeight: wt, fill: p.color, transform: p.rot ? 'rotate(-90 ' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ')' : undefined }, p.text)),
       LG.length ? h('g', null, LG.map((g, i) => h('g', { key: i }, h('rect', { x: g.x, y: H + 4 + g.r * 18, width: 10, height: 10, rx: 2, fill: g.c }), h('text', { x: g.x + 14, y: H + 13 + g.r * 18, fontSize: 11, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#3D3629' }, g.t)))) : null,
-      h('text', { x: 6, y: H + 15 + LH, fontSize: 9.5, fontFamily: "'Space Mono', monospace", fill: '#8A8070' }, caption + (lay.dropped ? ' · ' + lay.dropped + ' words did not fit' : '')));
+      h('text', { x: 6, y: H + 15 + LH, fontSize: 9.5, fontFamily: "'Space Mono', monospace", fill: '#8A8070' }, caption + (lay.dropped ? ' · ' + lay.dropped + ' words did not fit' : ''))));
     this._plotName = this._plotName || {}; this._plotName[key] = 'wordcloud';
     return h('figure', { key, className: 'tl-fig' + (small ? ' small' : '') }, svg, this.tlExportRow(key, key === 'tlcloud' ? 'wordcloud' : 'wordcloud-' + key.replace('tlcloud', '')));
   }
@@ -193,11 +210,15 @@
     const phrases = (T.rec.phrases || []).map(p => Array.isArray(p) ? p.join(' ') : p);
     const ctl = h('div', { className: 'tl-row wide' }, this.tlField('Length', this.tlSeg([[2, '2 words'], [3, '3 words']], P.size, v => this.tlSetIn('coll', { size: v }))), this.tlField('Seen at least', h('div', { className: 'tl-row' }, this.tlNum(min, v => this.tlSetIn('coll', { min: v }), { min: 2, aria: 'Minimum count' }), h('span', { className: 'tl-hint' }, 'times'))));
     if (!J.done) return this.tlPanel('Phrases', 'words that appear together more than chance', null, ctl, this.tlPending(J.label, J.p));
-    const rows = (J.value || []).slice(0, 60);
+    // build .116: only phrases whose words go together more often than chance (λ > 0); the R code keeps the same rows
+    const rows = (J.value || []).filter(r => r.lambda > 0).slice(0, 60);
+    if (!rows.length) return this.tlPanel('Phrases', 'words that appear together more than chance (textstat_collocations)', null, ctl,
+      this.tlBanner('info', h('b', null, 'No phrase found. '), 'No ' + P.size + '-word sequence is seen at least ' + this.fmtN(min) + ' times with its words together more often than chance (λ above 0). Lower “Seen at least”' + (P.size === 3 ? ' or look for 2-word phrases' : '') + '.'),
+      this.tlRcode(this.tlCollR(T, P.size, min, langs)));
     return this.tlPanel('Phrases', 'words that appear together more than chance (textstat_collocations)', null, ctl,
       this.tlBanner('info', 'λ measures how strongly the words stick together; z is λ divided by its standard error (z above 3.3 ≈ p < .001). Phrases start and end with a content word. ', h('b', null, 'Join'), ' makes a phrase count as one word everywhere.'),
       h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, h('th', null, 'Phrase'), h('th', { className: 'n' }, 'Count'), h('th', { className: 'n' }, 'λ'), h('th', { className: 'n' }, 'z'), h('th', null, ''))),
-        h('tbody', null, rows.map(r => { const p = r.words.join(' '), on = phrases.includes(p); return h('tr', { key: p }, h('td', { className: 'w' }, h('button', { type: 'button', className: 'tl-link', onClick: () => this.tlSet({ q: '"' + p + '"', sub: 'context', qOff: [] }) }, p)), h('td', { className: 'n' }, this.fmtN(r.count)), h('td', { className: 'n' }, r.lambda.toFixed(2)), h('td', { className: 'n' }, r.z.toFixed(1)), h('td', null, this.tlChip(on ? '✓ joined' : 'Join', on, () => this.tlSetIn('rec', { phrases: on ? phrases.filter(x => x !== p) : phrases.concat([p]) })))); })))),
+        h('tbody', null, rows.map(r => { const p = r.words.join(' '), on = phrases.includes(p); return h('tr', { key: p }, h('td', { className: 'w' }, h('button', { type: 'button', className: 'tl-link', onClick: () => this.tlSet({ q: '"' + p + '"', sub: 'context', qOff: [] }) }, p)), h('td', { className: 'n' }, this.fmtN(r.count)), h('td', { className: 'n' }, r.lambda.toFixed(2)), h('td', { className: 'n' }, r.z.toFixed(1)), h('td', null, this.tlChip(on ? '✓ joined' : 'Join', on, () => this.tlSetIn('rec', { phrases: on ? phrases.filter(x => x !== p) : phrases.concat([p]) }), { 'aria-label': (on ? 'Joined: ' : 'Join ') + p }))); })))),
       this.tlRcode(this.tlCollR(T, P.size, min, langs)));
   }
   // build .115: R code that gives this table exactly. A phrase on this page never runs across . ! ? ; : … a line break or a
@@ -218,7 +239,7 @@
       'co <- textstat_collocations(toks_p, size = ' + size + ', min_count = ' + min + ')   # can take several minutes on long texts'];
     if (sw.length) L.push((T.rec.fold ? 'fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")\n' : '') + 'sw <- ' + (T.rec.fold ? 'fold(c(' + sw.join(', ') + '))' : 'c(' + sw.join(', ') + ')'),
       'w <- strsplit(co$collocation, " ", fixed = TRUE)', 'co <- co[!vapply(w, function(x) any(' + (T.rec.fold ? 'fold(x[c(1, length(x))])' : 'x[c(1, length(x))]') + ' %in% sw), NA), ]   # phrases start and end with a content word, as on this page');
-    L.push('head(co[order(-co$z), ], 60)');
+    L.push('co <- co[co$lambda > 0, ]   # words together more often than chance, as on this page', 'head(co[order(-co$z), ], 60)');
     return L.join('\n');
   }
   tlSlim(C) { return { n: C.n, docs: C.docs, types: C.types, kind: C.kind, tok: C.tok, brk: C.brk, off: C.off, blank: C.blank }; }
@@ -230,7 +251,9 @@
     const head = this.tlField('Compare groups in', this.tlSelect(by, grpOpts, v => { this._tlByTouched = true; this.tlSet({ by: v, key: Object.assign({}, K, { target: '', ref: '__rest' }) }); }, 'Group column'));
     if (!by) return this.tlPanel('Compare groups', 'which words set one group apart (keyness)', null, head, this.tlBanner('info', 'Pick a column such as author, party or year.'));
     const G = this.tlGroupsOf(T, C, by); if (!G || G.labels.length < 2) return this.tlPanel('Compare groups', null, null, head, this.tlBanner('warn', 'This column needs at least two groups.'));
-    const order = G.labels.map((l, i) => i).sort((a, b) => G.count[b] - G.count[a]);
+    // build .116: the counts beside each group are its texts that have words (blank texts left out), in the current subgroup
+    const nG = G.labels.map(() => 0); for (let d = 0; d < G.g.length; d++) if (G.g[d] >= 0 && !C.blank[d] && (!ctx.mask || ctx.mask[d])) nG[G.g[d]]++;
+    const order = G.labels.map((l, i) => i).sort((a, b) => nG[b] - nG[a] || G.count[b] - G.count[a]);
     const tgt = K.target !== '' && G.labels.includes(K.target) ? G.labels.indexOf(K.target) : order[0];
     const ref = K.ref === '__rest' ? -1 : G.labels.includes(K.ref) ? G.labels.indexOf(K.ref) : (order[1] ?? -1);
     const gc = this.memo('tlGC|' + FT.sig + '|' + by + '|' + T.mergeCase, () => this._E.tlGroupCounts(FT, G.g, G.labels.length, ctx.mask));
@@ -238,9 +261,9 @@
     const res = this.memo('tlK|' + FT.sig + '|' + by + '|' + tgt + '|' + ref + '|' + K.measure + '|' + K.min, () => this._E.tlKeyness(tc, rc, { measure: K.measure, minCount: K.min }));
     const n = K.n, top = res.rows.slice(0, n), bot = res.rows.slice(-n).reverse().filter(r => r.stat < 0);
     const tName = G.labels[tgt], rName = ref >= 0 ? G.labels[ref] : 'everyone else';
-    const opts = [['__rest', 'everyone else']].concat(order.filter(g => g !== tgt).map(g => [G.labels[g], G.labels[g] + ' (' + G.count[g] + ')']));
+    const opts = [['__rest', 'everyone else']].concat(order.filter(g => g !== tgt).map(g => [G.labels[g], G.labels[g] + ' (' + this.fmtN(nG[g]) + (nG[g] === 1 ? ' text)' : ' texts)')]));
     const ctl = h('div', { className: 'tl-row wide' }, head,
-      this.tlField('Target', this.tlSelect(tName, order.map(g => [G.labels[g], G.labels[g] + ' (' + G.count[g] + ')']), v => set({ target: v }), 'Target group')),
+      this.tlField('Target', this.tlSelect(tName, order.map(g => [G.labels[g], G.labels[g] + ' (' + this.fmtN(nG[g]) + (nG[g] === 1 ? ' text)' : ' texts)')]), v => set({ target: v }), 'Target group')),
       this.tlField('Against', this.tlSelect(ref >= 0 ? G.labels[ref] : '__rest', opts, v => set({ ref: v }), 'Reference group')),
       this.tlField('Measure', this.tlSeg([['chi2', 'Chi-square'], ['lr', 'Likelihood ratio'], ['exact', 'Fisher exact'], ['pmi', 'Pointwise mutual information']], K.measure, v => set({ measure: v }))),
       this.tlField('Minimum uses', this.tlNum(K.min, v => set({ min: v }), { min: 1, aria: 'Minimum count' })),
@@ -251,15 +274,15 @@
       h('tbody', null, top.concat(bot).map(r => h('tr', { key: r.f }, h('td', { className: 'w' }, h('button', { type: 'button', className: 'tl-link', onClick: () => this.tlSet({ q: FT.label[r.f], sub: 'context', qOff: [] }) }, FT.label[r.f])), h('td', { className: 'n' }, K.measure === 'exact' ? (r.or === Infinity ? '∞' : this.fmt(r.or, 2)) : this.fmt(r.stat, 1)), h('td', { className: 'n' }, isFinite(r.p) ? (r.p < 0.001 ? '<.001' : r.p.toFixed(3)) : '—'), h('td', { className: 'n' }, rate(r.a, res.Tt)), h('td', { className: 'n' }, rate(r.b, res.Tr)))))));
     const words = arr => arr.slice(0, 5).map(r => FT.label[r.f]).join(', ');
     const sig = res.rows.filter(r => isFinite(r.p) && r.p < 0.001);
-    const story = this.tlBanner('ok', h('b', null, 'What this means: '), tName + ' uses ' + words(top) + ' much more than ' + rName + '. ' + (bot.length ? rName.charAt(0).toUpperCase() + rName.slice(1) + ' uses ' + words(bot) + ' more. ' : '') + this.fmtN(sig.length) + ' words differ with p < .001 (each used at least ' + K.min + ' times). Read them in context before quoting.');
+    const story = !top.length && !bot.length ? this.tlBanner('info', h('b', null, 'What this means: '), 'no word sets ' + tName + ' apart from ' + rName + ' (with at least ' + K.min + ' uses' + (res.rows.length ? '' : '; no word is used that often') + '). Lower “Seen at least” or compare other groups.') : this.tlBanner('ok', h('b', null, 'What this means: '), (top.length ? tName + ' uses ' + words(top) + ' much more than ' + rName + '. ' : '') + (bot.length ? rName.charAt(0).toUpperCase() + rName.slice(1) + ' uses ' + words(bot) + ' more. ' : '') + this.fmtN(sig.length) + (sig.length === 1 ? ' word differs' : ' words differ') + ' with p < .001 (each used at least ' + K.min + ' times). Read them in context before quoting.');
     return h('div', { className: 'tl-col' }, this.tlPanel('Compare groups', 'which words set one group apart (textstat_keyness)', null, ctl, story, svg, this.tlExportRow('tlkey', 'keyness'), tbl,
-      this.tlRcode('# dfmat is the cleaned dfm from the recipe above (stopwords removed), as on this page\n' + (ref >= 0 ? 'dfk <- dfm_subset(dfmat, `' + by + '` %in% c("' + tName + '", "' + rName + '"))   # against one group only\n' : 'dfk <- dfmat\n') + 'key <- textstat_keyness(dfm_group(dfk, groups = `' + by + '`), target = "' + tName + '", measure = "' + K.measure + '")\n' + (K.measure === 'exact' ? 'Tt <- sum(key$n_target); Tr <- sum(key$n_reference)   # all words of each side\nkey$log_or <- log(((key$n_target + 0.5) * (Tr - key$n_reference + 0.5)) / ((key$n_reference + 0.5) * (Tt - key$n_target + 0.5)))\n' : '') + 'key <- key[key$n_target + key$n_reference >= ' + K.min + ', ]   # words used at least ' + K.min + ' times, as the page shows\n' + 'key <- key[order(-key[[2]], ' + (K.measure === 'exact' ? '-key$log_or, key$p, ' : '') + '-(key$n_target + key$n_reference)), ]   # ties in the same order as this page\n' + 'head(key, ' + n + '); tail(key, ' + n + ')\n' + (K.measure === 'exact' ? 'key$exact <- key$log_or   # the plot needs finite values: draw the log odds ratio, as on the page\n' : '') + 'textplot_keyness(key, n = ' + n + ')')));
+      this.tlRcode('# dfmat is the cleaned dfm from the recipe above (stopwords removed), as on this page\n' + (ref >= 0 ? 'dfk <- dfm_subset(dfmat, `' + by + '` %in% c("' + tName + '", "' + rName + '"))   # against one group only\n' : 'dfk <- dfmat\n') + 'key <- textstat_keyness(dfm_group(dfk, groups = `' + by + '`), target = "' + tName + '", measure = "' + K.measure + '")\n' + (K.measure === 'exact' ? 'Tt <- sum(key$n_target); Tr <- sum(key$n_reference)   # all words of each side\nkey$log_or <- log(((key$n_target + 0.5) * (Tr - key$n_reference + 0.5)) / ((key$n_reference + 0.5) * (Tt - key$n_target + 0.5)))\n' : '') + 'key <- key[key$n_target + key$n_reference >= ' + K.min + ', ]   # words used at least ' + K.min + ' times, as the page shows\n' + 'key <- key[order(-key[[2]], ' + (K.measure === 'exact' ? '-key$log_or, key$p, ' : '') + '-(key$n_target + key$n_reference), match(key$feature, featnames(dfk))), ]   # ties in the same order as this page\n' + 'head(key, ' + n + '); tail(key, ' + n + ')\n' + (K.measure === 'exact' ? 'key$exact <- key$log_or   # the plot needs finite values: draw the log odds ratio, as on the page\n' : '') + 'textplot_keyness(key, n = ' + n + ')')));
   }
 
   // in context: kwic + match list + by group
   // ---- the search shared by In context, Over time and Connections: the words in T.q, the forms unticked in T.qOff
   tlSearchField(T, after, k) { return this.tlField('Search', this.tlText(T.q || '', v => { this.tlSet({ q: v, qOff: [] }); if (after) after(v); }, { placeholder: 'e.g. corrup*, "guardia nacional", #covid19', aria: 'Search words', width: 300, mono: true, k: k || 'q' })); }
-  tlSearchHelp(T) { return React.createElement('span', { className: 'tl-hint' }, '* any ending · ? one letter · "two words" = phrase · -word = never count · #tag · @name · accents ' + (T.rec.fold ? 'ignored (ñ kept)' : 'respected')); }
+  tlSearchHelp(T) { return React.createElement('span', { className: 'tl-hint' }, 'commas between words · * any ending · ? one letter · "two words" = phrase · -word = never count · #tag · @name · accents ' + (T.rec.fold ? 'ignored (ñ kept)' : 'respected')); }
   tlSearchAll(ctx) { const { T, C } = ctx, E = this._E, q = T.q || ''; return this.memo('tlQall|' + C.key + '|' + q + '|' + T.rec.fold, () => E.tlLookup(C, E.tlCompileDict(C, [{ name: 'q', keys: q }], !!T.rec.fold))[0]); }
   tlSearchForms(ctx) {
     const h = React.createElement, { T } = ctx, E = this._E, q = T.q || ''; if (!q.trim()) return null;
@@ -308,9 +331,10 @@
     }
     return h('div', { className: 'tl-col' }, this.tlPanel('In context', 'every use of the search, with the words around it (kwic)', null, search, help,
       this.tlSearchForms(ctx),
-      this.tlBanner('ok', h('b', null, this.fmtN(docs) + ' texts'), ' (' + this.tlPct(docs / Math.max(1, n)) + ') mention it, ' + this.fmtN(hits) + ' times in total.' + (K.rows.length < hits ? ' Showing the first ' + Math.min(200, K.rows.length) + ' lines.' : '')),
+      this.tlBanner('ok', h('b', null, this.fmtN(docs) + (docs === 1 ? ' text' : ' texts')), ' (' + this.tlPct(docs / Math.max(1, n)) + (docs === 1 ? ') mentions it, ' : ') mention it, ') + this.fmtN(hits) + (hits === 1 ? ' time in total.' : ' times in total.') + (K.rows.length < hits ? ' Showing the first ' + Math.min(200, K.rows.length) + ' lines.' : '')),
       kwic, h('div', { className: 'tl-row' }, copy, this.tlBtn('Use as a dictionary category', () => { const T2 = this.tlS(), d = (T2.dict || []).filter(x => x.keys.trim()); this.tlSet({ dict: d.concat([{ name: q.replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/)[0] || 'category', keys: q, off: [...off] }]), step: 'measure', msub: 'dict' }); }), this.tlBtn('See it over time', () => this.tlSet({ sub: 'time', time: Object.assign({}, T.time, { what: 'search' }) }))),
-      this.tlRcode('kwic(toks, pattern = ' + (q.indexOf('"') >= 0 || /\s/.test(q.replace(/,\s*/g, ',')) ? 'phrase(' : '') + this.tlRvec(E.tlParsePatterns(q).filter(p => !p.neg).map(p => { const w = p.parts.join(' '); return T.rec.fold ? E.tlFold(w) : w; })) + (q.indexOf('"') >= 0 || /\s/.test(q.replace(/,\s*/g, ',')) ? ')' : '') + ', window = ' + T.win + ', valuetype = "glob")')),
+      this.tlRcode((() => { const fold = !!T.rec.fold, ps = this.tlRPats(q, fold), ex = this.tlRExcl(C, q, [...off], fold), v = this.tlRvec(ps), phr = ps.some(x => / /.test(x));
+        return 'kw <- kwic(toks, pattern = ' + (phr ? 'phrase(' + v + ')' : v) + ', window = ' + T.win + ', valuetype = "glob")   # each word also as its #hashtag, as the page' + (ex.length ? '\nkw <- kw[!kw$keyword %in% ' + this.tlRvec(ex) + ', ]   # minus the forms left out (unticked, or -word)' : '') + '\nkw'; })())),
       byG ? this.tlPanel('By ' + T.by, null, null, byG, this.tlExportRow('tlkwg', 'mentions-by-group')) : null);
   }
 
@@ -397,19 +421,21 @@
   tlRPeriod(T, unit) { const d = 'as.Date(df$`' + T.date + '`, tryFormats = c("%Y-%m-%d", "%d.%m.%y", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y"))'; return unit === 'year' ? 'format(' + d + ', "%Y")' : unit === 'quarter' ? 'paste(format(' + d + ', "%Y"), quarters(' + d + '))' : unit === 'month' ? 'format(' + d + ', "%Y-%m")' : unit === 'week' ? 'format(' + d + ', "%G-W%V")' : 'format(' + d + ', "%Y-%m-%d")'; }
   tlMeasureLab(m, what) { return m === 'count' ? 'times mentioned' : m === 'rate' ? 'mentions per 10,000 words' : m === 'mean' ? 'mean per text' : m === 'sum' ? 'total' : '% of texts that mention ' + (what || 'it'); }
   // R code for a search or dictionary category over time: the dictionary, the hits per text, then per period
-  tlTimeRDict(T, TM, its, measure, P, by) {
-    const E = this._E, fw = x => T.rec.fold ? 'fold(' + x + ')' : x, isSearch = TM.what === 'search', names = its.map(it => it.name);
-    const pats = it => E.tlParsePatterns(it.combined ? T.q : it.name).filter(p => !p.neg).map(p => p.parts.join(' '));
+  tlTimeRDict(T, TM, its, measure, P, by, C) {
+    const isSearch = TM.what === 'search', names = its.map(it => it.name), fold = !!T.rec.fold;
     const L = [];
     if (isSearch) {
-      L.push('dict <- dictionary(list(' + its.map(it => '`' + it.name + '` = ' + fw(this.tlRvec(pats(it)))).join(', ') + '))   # your search');
-      if ((T.qOff || []).length) L.push('toks_q <- tokens_remove(toks, ' + fw(this.tlRvec(T.qOff)) + ', valuetype = "fixed")   # minus the forms you unticked');
-    } else L.push('# dict: the dictionary from the Measure step (its R code is there)');
-    L.push('hits <- convert(dfm(tokens_lookup(' + (isSearch && (T.qOff || []).length ? 'toks_q' : 'toks') + ', dict, nested_scope = "key")), to = "data.frame")', 'df$period <- ' + P);
+      // build .116: each word also as its #hashtag, and the forms left out (unticked, or -word) never count, as the page
+      const ex = C ? this.tlRExcl(C, T.q, T.qOff || [], fold) : [];
+      L.push('dict <- dictionary(list(' + its.map(it => '`' + it.name + '` = ' + this.tlRvec(this.tlRPats(it.combined ? T.q : it.name, fold))).join(', ') + '))   # your search (each word also as its #hashtag)');
+      if (ex.length) L.push('toks_q <- tokens_remove(toks, ' + this.tlRvec(ex) + ', valuetype = "fixed", padding = TRUE)   # minus the forms left out (unticked, or -word)');
+      L.push('hits <- convert(dfm(tokens_lookup(' + (ex.length ? 'toks_q' : 'toks') + ', dict, nested_scope = "key")), to = "data.frame")');
+    } else L.push('hits <- counts   # the dictionary counts from Measure → Dictionary (its R code is there)');
+    L.push('df$period <- ' + P);
     const cols = names.map(n => '`' + n + '`').join(', ');
-    if (measure === 'rate') L.push('agg <- aggregate(cbind(' + cols + ', words) ~ period' + by + ', data = cbind(df, hits[-1], words = ntoken(toks_clean)), FUN = sum)', 'agg[' + this.tlRvec(names) + '] <- 10000 * agg[' + this.tlRvec(names) + '] / agg$words   # mentions per 10,000 words', 'agg');
-    else if (measure === 'count') L.push('aggregate(cbind(' + cols + ') ~ period' + by + ', data = cbind(df, hits[-1]), FUN = sum)   # times mentioned');
-    else L.push('aggregate(cbind(' + cols + ') ~ period' + by + ', data = cbind(df, 100 * (hits[-1] > 0)), FUN = mean)   # % of texts that mention it');
+    if (measure === 'rate') L.push('agg <- aggregate(cbind(' + cols + ', words) ~ period' + by + ', data = cbind(df, hits[-1], words = ntoken(toks_clean))[!blank, ], FUN = sum)', 'agg[' + this.tlRvec(names) + '] <- 10000 * agg[' + this.tlRvec(names) + '] / agg$words   # mentions per 10,000 words', 'agg');
+    else if (measure === 'count') L.push('aggregate(cbind(' + cols + ') ~ period' + by + ', data = cbind(df, hits[-1])[!blank, ], FUN = sum)   # times mentioned');
+    else L.push('aggregate(cbind(' + cols + ') ~ period' + by + ', data = cbind(df, 100 * (hits[-1] > 0))[!blank, ], FUN = mean)   # % of texts that mention it');
     return L.join('\n');
   }
   tlTime(ctx) {
@@ -476,7 +502,9 @@
       this.tlField('Show from', this.tlSelect(RG && RG.from && allXs.includes(RG.from) ? RG.from : '', [['', 'start · ' + allXs[0]]].concat(allXs.map(x => [x, x])), v => set({ range: { unit, from: v, to: RG ? RG.to : '' } }), 'Show from period')),
       this.tlField('To', this.tlSelect(RG && RG.to && allXs.includes(RG.to) ? RG.to : '', [['', 'end · ' + allXs[allXs.length - 1]]].concat(allXs.map(x => [x, x])), v => set({ range: { unit, from: RG ? RG.from : '', to: v } }), 'Show to period')),
       RG ? this.tlBtn('Show everything', () => set({ range: null })) : h('span', { className: 'tl-hint' }, 'Narrow the time axis without changing the counts: the periods outside the range are only left out of the chart.'),
-      RG && charts.length && !charts[0].data.xs.length ? h('span', { className: 'tl-hint' }, 'Nothing falls between those two periods.') : null) : null;
+      null) : null;
+    // build .116: an empty range shows a message, not empty axes
+    const emptyRange = !!RG && charts.length > 0 && charts.every(ch => !ch.data.xs.length);
     const ctl = h('div', { className: 'tl-col' }, h('div', { className: 'tl-row wide' }, head,
         this.tlField('Show', this.tlSelect(TM.what, whatOpts, v => set({ what: v }), 'What to show')),
         this.tlField('Or a saved variable', this.tlSelect(isVar ? TM.what : '', varOpts, v => set({ what: v || 'words' }), 'Saved variable')),
@@ -495,17 +523,19 @@
         many && lineOpts.length > 1 ? this.tlField('Layout', this.tlSeg(lineOpts, lines, v => set({ lines: v }))) : null,
         this.tlField('By', this.tlSeg([['auto', 'Auto (' + unit + ')'], ['year', 'Year'], ['quarter', 'Quarter'], ['month', 'Month'], ['week', 'Week'], ['day', 'Day']], TM.unit, v => set({ unit: v })))));
     const P = this.tlRPeriod(T, unit), by = G && this.tlTimeUsesBy(lines) ? ' + `' + T.by + '`' : '';
-    const rcode = kind === 'var' ? 'df$period <- ' + P + '\naggregate(cbind(' + items.map(i => '`' + i.name + '`').join(', ') + ') ~ period' + by + ', data = df, FUN = ' + (measure === 'pct' ? 'function(v) 100 * mean(v > 0)' : measure === 'sum' ? 'sum' : 'mean') + ')'
-      : kind === 'ntexts' ? 'df$period <- ' + P + '\n' + (nm === 'count' ? 'table(df$period' + (by ? ', df$`' + T.by + '`' : '') + ')        # number of texts per period' + (by ? ' and ' + T.by : '')
-        : '100 * prop.table(table(df$period' + (by ? ', df$`' + T.by + '`), margin = 2)   # % of each ' + T.by + '’s texts in each period' : '))   # % of all texts in each period'))
-      : kind === 'len' ? 'df$len <- ' + ((TM.lenOf || 'all') === 'chars' ? 'nchar(df$`' + T.v + '`)' : (TM.lenOf || 'all') === 'kept' ? 'ntoken(toks_clean)' : 'ntoken(toks)') + '   # ' + items[0].name + '\ndf$period <- ' + P + '\naggregate(len ~ period' + by + ', data = df, FUN = ' + (TM.lenAs || 'mean') + ')'
-      : this.tlTimeRDict(T, TM, parts.length ? parts : items, measure, P, by);
+    // build .116: texts with no text are left out (blank, from the recipe), as on the page
+    const rcode = kind === 'var' ? 'df$period <- ' + P + '\naggregate(cbind(' + items.map(i => '`' + i.name + '`').join(', ') + ') ~ period' + by + ', data = df[!blank, ], FUN = ' + (measure === 'pct' ? 'function(v) 100 * mean(v > 0)' : measure === 'sum' ? 'sum' : 'mean') + ')'
+      : kind === 'ntexts' ? 'df$period <- ' + P + '\ndt <- df[!blank, ]\n' + (nm === 'count' ? 'table(dt$period' + (by ? ', dt$`' + T.by + '`' : '') + ')        # number of texts per period' + (by ? ' and ' + T.by : '')
+        : '100 * prop.table(table(dt$period' + (by ? ', dt$`' + T.by + '`), margin = 2)   # % of each ' + T.by + '’s texts in each period' : '))   # % of all texts in each period'))
+      : kind === 'len' ? 'df$len <- ' + ((TM.lenOf || 'all') === 'chars' ? 'nchar(text0)' : (TM.lenOf || 'all') === 'kept' ? 'ntoken(toks_clean)' : 'nw') + '   # ' + items[0].name + ((TM.lenOf || 'all') === 'all' ? ' (nw from the recipe: links, numbers, #tags, @names and emoji not counted)' : '') + '\ndf$period <- ' + P + '\naggregate(len ~ period' + by + ', data = df[!blank, ], FUN = ' + (TM.lenAs || 'mean') + ')'
+      : this.tlTimeRDict(T, TM, parts.length ? parts : items, measure, P, by, ctx.C);
     const need = !items.length;
     const rcodeR = RG ? rcode.replace(/(df\$period <- [^\n]+)/, '$1\ndf <- df[' + [RG.from ? 'df$period >= "' + RG.from + '"' : '', RG.to ? 'df$period <= "' + RG.to + '"' : ''].filter(Boolean).join(' & ') + ', ]   # the periods shown') : rcode;
     return this.tlPanel('Over time', 'by ' + unit + (G ? ' · ' + T.by : '') + (RG ? ' · ' + (RG.from || allXs[0]) + ' → ' + (RG.to || allXs[allXs.length - 1]) : ''), null, ctl,
       D.ambiguous ? this.tlBanner('info', 'Dates like 02.03.18 are read as ' + (D.order === 'dmy' ? 'day.month.year' : 'month.day.year') + '. ', this.tlBtn('Switch', () => set({ order: D.order === 'dmy' ? 'mdy' : 'dmy' }))) : null,
       need ? this.tlBanner('info', isVar ? '“' + vname + '” is not a numeric variable.' : 'Type a search in the Search box above (several words separated by commas give one line each), build dictionary categories in Measure, or pick a saved variable to chart it over time.') : null,
-      ...charts.map(ch => h('div', { key: ch.key, className: 'tl-col' }, this.tlLinesSvg(ch.key, ch.data.xs, ch.data.series, { ylab, pct: measure === 'pct' || (kind === 'ntexts' && nm !== 'count'), title: ch.title, eras: ch.eras }), this.tlExportRow(ch.key, 'over-time-' + this._E.tlVarName(ch.title.split(' · ')[0])))),
+      emptyRange ? this.tlBanner('warn', h('b', null, 'Nothing to show between ' + (RG.from || allXs[0]) + ' and ' + (RG.to || allXs[allXs.length - 1]) + '. '), (RG.from && RG.to && RG.from > RG.to ? '“Show from” comes after “To”. ' : 'No period with texts falls in that range. ') + 'Pick other periods, or ', this.tlBtn('Show everything', () => set({ range: null }))) : null,
+      ...charts.filter(ch => ch.data.xs.length).map(ch => h('div', { key: ch.key, className: 'tl-col' }, this.tlLinesSvg(ch.key, ch.data.xs, ch.data.series, { ylab, pct: measure === 'pct' || (kind === 'ntexts' && nm !== 'count'), title: ch.title, eras: ch.eras }), this.tlExportRow(ch.key, 'over-time-' + this._E.tlVarName(ch.title.split(' · ')[0])))),
       need ? null : rangeRow,
       need ? null : this.tlRcode(rcodeR));
   }
@@ -550,12 +580,12 @@
     // closest), so the very common words do not pile up in one knot; the links between the words are still drawn
     const layE = focus ? feats.slice(1).map((f, k) => [0, k + 1, 1 - 0.8 * k / Math.max(1, n - 2)]) : kept;
     const W = 760, H = 480, lay = this.memo('tlNetL|' + FT.sig + '|' + feats.join(',') + '|' + NW.context + '|' + kept.length + '|' + (focus ? q : ''), () => E.tlForceLayout(n, layE, 11, W, H));
-    const svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': focus ? 'Words found together with ' + q : 'Word co-occurrence network', ref: this.svgRef('tlnet'), className: 'tl-svg' },
+    const svg = this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': focus ? 'Words found together with ' + q : 'Word co-occurrence network', ref: this.svgRef('tlnet'), className: 'tl-svg' },
       h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       // with a search: links to it in blue and on top, the links between the other words faint behind them
       kept.filter(e => !focus || (e[0] !== hub && e[1] !== hub)).map(([i, j, w], k) => h('line', { key: 'e' + k, x1: lay.x[i], y1: lay.y[i], x2: lay.x[j], y2: lay.y[j], stroke: '#2E7D58', strokeOpacity: focus ? 0.06 + 0.25 * w : 0.15 + 0.6 * w, strokeWidth: focus ? 0.5 + 1.5 * w : 0.6 + 4 * w })),
       focus ? (() => { const hw = Math.max(1e-9, ...kept.filter(e => e[0] === hub || e[1] === hub).map(e => e[2])); return kept.filter(e => e[0] === hub || e[1] === hub).map(([i, j, w], k) => h('line', { key: 'h' + k, x1: lay.x[i], y1: lay.y[i], x2: lay.x[j], y2: lay.y[j], stroke: '#1A5061', strokeOpacity: 0.3 + 0.5 * w / hw, strokeWidth: 1 + 4 * w / hw })); })() : null,
-      feats.map((f, i) => i).sort((a, b) => (a === hub) - (b === hub)).map(i => { const z = Math.sqrt(Math.max(0, sizeOf(i))), r = i === hub ? 14 : 3 + 9 * z; return h('g', { key: 'n' + i }, h('circle', { cx: lay.x[i], cy: lay.y[i], r, fill: i === hub ? '#1A5061' : '#C4681E', fillOpacity: i === hub ? 1 : 0.85 }), h('text', { x: lay.x[i], y: lay.y[i] - r - 3, textAnchor: 'middle', fontSize: i === hub ? 16 : 11 + 5 * z, fontFamily: "'Hanken Grotesk', sans-serif", fontWeight: i === hub ? 700 : 600, fill: i === hub ? '#1A5061' : '#1A1711', stroke: '#FFFFFF', strokeWidth: 3, strokeLinejoin: 'round', paintOrder: 'stroke' }, labelOf(i))); }));
+      feats.map((f, i) => i).sort((a, b) => (a === hub) - (b === hub)).map(i => { const z = Math.sqrt(Math.max(0, sizeOf(i))), r = i === hub ? 14 : 3 + 9 * z; return h('g', { key: 'n' + i }, h('circle', { cx: lay.x[i], cy: lay.y[i], r, fill: i === hub ? '#1A5061' : '#C4681E', fillOpacity: i === hub ? 1 : 0.85 }), h('text', { x: lay.x[i], y: lay.y[i] - r - 3, textAnchor: 'middle', fontSize: i === hub ? 16 : 11 + 5 * z, fontFamily: "'Hanken Grotesk', sans-serif", fontWeight: i === hub ? 700 : 600, fill: i === hub ? '#1A5061' : '#1A1711', stroke: '#FFFFFF', strokeWidth: 3, strokeLinejoin: 'round', paintOrder: 'stroke' }, labelOf(i))); })));
     const top = focus ? near.rows.slice(0, 8) : [];
     const note = focus ? (n < 2 ? this.tlBanner('warn', 'No word stands out ' + (win ? 'within 5 words of' : 'in the texts that use') + ' “' + q + '” yet (it needs to be used more often). Try Same text, or a broader search.')
       : this.tlBanner('ok', h('b', null, q), ' (' + this.fmtN(seeds.length) + ' word form' + (seeds.length === 1 ? '' : 's') + ', one node) with the ' + (n - 1) + ' words that stand out most ' + (win ? 'within 5 words of it' : 'in the texts that use it') + ' — used more there than elsewhere (keyness, χ²). Strongest: ' + top.map(t => FT.label[t.f] + ' (' + this.fmtN(t.a) + '×)').join(', ') + '. Clear the search to see the whole network.'
@@ -564,19 +594,23 @@
     // in R: every feature the search's words match (folded like the recipe when accents are ignored), minus the unticked forms
     const fw = x => T.rec.fold ? 'fold(' + x + ')' : x, pats = focus ? E.tlParsePatterns(q).filter(p => !p.neg && p.parts.length === 1).map(p => p.parts[0]) : [];
     // keep only the chosen words before fcm(): an fcm of the whole vocabulary can run out of memory on long texts
-    const fcmR = sel => win ? 'fcmat <- fcm(tokens_select(toks_clean, ' + sel + ', valuetype = "fixed", padding = TRUE), context = "window", window = 5) |> fcm_remove("")' : 'fcmat <- fcm(dfm_select(dfmat, ' + sel + ', valuetype = "fixed"))';
-    const kwR = focus ? fw(this.tlRvec(pats)) + '))   # every form your search matches' + ((T.qOff || []).length ? '\nkw <- setdiff(kw, ' + fw(this.tlRvec(T.qOff)) + ')   # minus the forms you unticked' : '') : '';
+    // build .116: links count the texts where two words meet (boolean), as the page; the words are those of the page's view
+    const fcmR = sel => win ? 'fcmat <- fcm(tokens_select(toks_clean, ' + sel + ', valuetype = "fixed", padding = TRUE), context = "window", window = 5) |> fcm_remove("")' : 'fcmat <- fcm(dfm_weight(dfm_select(dfmat, ' + sel + ', valuetype = "fixed"), scheme = "boolean"))   # links: the number of texts where two words meet';
+    const kindRe = view === 'tag' ? '^[#@]' : '^(?!https?://|www[.])[\\\\p{L}\\\\p{M}\\\\p{N}]\\\\S*$', kindLab = view === 'tag' ? '#tags and @names' : 'words (no #tags, @names, phrases, links or emoji)';
+    const kwEx = focus ? this.tlRExcl(C, q, T.qOff || [], !!T.rec.fold) : [];
+    const kwR = focus ? this.tlRvec(this.tlRPats(q, !!T.rec.fold).filter(x => !/ /.test(x))) + '))' + (kwEx.length ? ', ' + this.tlRvec(kwEx) + ')' : '') + '   # every form your search matches' + (kwEx.length ? ', minus the forms left out' : '') : '';
     return this.tlPanel('Connections', focus ? 'the words found together with your search (fcm + textplot_network)' : 'which words appear together (fcm + textplot_network)', null,
       h('div', { className: 'tl-row wide' }, this.tlSearchField(T, null, 'qn'), this.tlSearchHelp(T)),
       q ? this.tlSearchForms(ctx) : h('span', { className: 'tl-hint' }, 'Search a word (e.g. corrup*) to see only the words that appear together with it.'),
       h('div', { className: 'tl-row wide' }, this.tlField('Words', this.tlNum(NW.n, v => set({ n: v }), { min: 5, max: 120, aria: 'Number of words' })), this.tlField('Together means', this.tlSeg([['doc', 'Same text'], ['window', 'Within 5 words']], NW.context, v => set({ context: v }))), this.tlField('Show links', this.tlSeg([[0.5, 'Strongest half'], [0.8, 'Top 20%'], [0, 'All']], NW.minFreq, v => set({ minFreq: v })))),
       note, svg, this.tlExportRow('tlnet', focus ? 'word-network-' + this._E.tlVarName(q) : 'word-network'),
       this.tlRcode(focus
-        ? 'kw <- featnames(dfm_select(dfmat, pattern = ' + kwR + '\n' + (win
+        ? 'kw <- ' + (kwEx.length ? 'setdiff(' : '') + 'featnames(dfm_select(dfmat, pattern = ' + kwR + '\n' + (win
             ? 'near_in  <- dfm(tokens_remove(tokens_keep(toks_clean, pattern = kw, window = 5), pattern = kw))\nnear_out <- dfm(tokens_remove(toks_clean, pattern = kw, window = 5))\nkey <- textstat_keyness(rbind(near_in, near_out), target = seq_len(ndoc(near_in)))\n'
             : 'has <- rowSums(dfm_select(dfmat, pattern = kw)) > 0   # texts that use the search\nkey <- textstat_keyness(dfm_remove(dfmat, pattern = kw), target = has)\n')
-          + 'near <- head(key$feature[key$chi2 > 0 & key$n_target >= 5 & key$n_target + key$n_reference >= 10], ' + (n - 1) + ')\n' + fcmR('c(kw, near)') + '\ntextplot_network(fcmat, min_freq = ' + (NW.minFreq || 0.5) + ')   # in R each form of the search is its own node'
-        : 'feat <- names(topfeatures(dfmat, ' + NW.n + '))\n' + fcmR('feat') + '\ntextplot_network(fcmat, min_freq = ' + (NW.minFreq || 0.5) + ')'));
+          + 'key <- key[order(-key$chi2, key$p, -(key$n_target + key$n_reference), match(key$feature, featnames(dfmat))), ]   # ties in the page\'s order\n'
+          + 'near <- head(key$feature[key$chi2 > 0 & key$n_target >= 5 & key$n_target + key$n_reference >= 10 & grepl("' + kindRe + '", key$feature, perl = TRUE)], ' + (n - 1) + ')   # ' + kindLab + '\n' + fcmR('c(kw, near)') + '\ntextplot_network(fcmat, min_freq = ' + (NW.minFreq || 0.5) + ')   # in R each form of the search is its own node'
+        : 'feat <- names(topfeatures(dfm_select(dfmat, "' + kindRe + '", valuetype = "regex"), ' + NW.n + '))   # the most used ' + kindLab + ', as on the page\n' + fcmR('feat') + '\ntextplot_network(fcmat, min_freq = ' + (NW.minFreq || 0.5) + ')'));
   }
 
   // clusters: textstat_simil/dist + hclust dendrogram
@@ -633,8 +667,8 @@
     const members = Array.from({ length: k }, (_, i) => labels.filter((_, j) => cl[j] === i + 1));
     return h('div', { className: 'tl-grid c-cl' }, this.tlPanel('Settings', null, null, controls), this.tlPanel('Dendrogram', note + ' · ' + dist + ' distance · ' + CU.link + ' linkage', null, svg, this.tlExportRow('tldendro', 'dendrogram'),
       h('div', { className: 'tl-clusters' }, members.map((m, i) => h('div', { key: i, className: 'tl-cluster' }, h('span', { className: 'sw', style: { background: this.tlPal(i) } }), h('b', null, 'Cluster ' + (i + 1) + ' · ' + m.length), ' ', m.slice(0, 18).join(', ') + (m.length > 18 ? ' …' : '')))),
-      this.tlRcode((CU.what === 'groups' ? (CU.byYear && T.date ? 'grp <- interaction(df$`' + T.by + '`, ' + this.tlRPeriod(T, 'year') + ', sep = " ", drop = TRUE)   # ' + T.by + ' × year\n' : '') + 'dfmat_g <- dfm_group(dfmat, groups = ' + (CU.byYear && T.date ? 'grp)' : '`' + T.by + '`)') + '\ndfmat_g <- dfm_subset(dfmat_g, ntoken(dfmat_g) >= 200)   # groups with 200+ words, as on the page\ndfmat_g <- dfm_select(dfmat_g, names(topfeatures(dfmat, ' + topF.length + ')))' : CU.what === 'texts' ? 'keep <- which(ntoken(dfmat) >= 5)   # texts with 5+ words, an even sample of them as on the page\npick <- head(keep[seq(1, length(keep), by = max(1, length(keep) %/% ' + labels.length + '))], ' + labels.length + ')\ndfmat_g <- dfm_select(dfmat[pick, ], names(topfeatures(dfmat, ' + topF.length + ')))\ndfmat_g <- dfm_subset(dfmat_g, ntoken(dfmat_g) > 0)'
-        : 'fc <- as.matrix(fcm(dfm_weight(dfm_select(dfmat, names(topfeatures(dfmat, ' + topF.length + '))), scheme = "boolean"), tri = FALSE)); diag(fc) <- 0   # texts where two words meet\ndfmat_g <- as.dfm(fc)') + '\n' + (CU.weight === 'prop' ? 'dfmat_g <- dfm_weight(dfmat_g, scheme = "prop")\n' : CU.weight === 'tfidf' ? 'dfmat_g <- dfm_tfidf(dfmat_g)\n' : '') + (['cosine', 'correlation', 'jaccard'].includes(dist) ? 'd <- as.dist(1 - as.matrix(textstat_simil(dfmat_g, method = "' + dist + '")))' : 'd <- as.dist(as.matrix(textstat_dist(dfmat_g, method = "' + dist + '")))') + '\nhc <- hclust(d, method = "' + CU.link + '")\nk <- min(' + k + ', ndoc(dfmat_g) - 1)   # fewer clusters than items\nplot(hc); if (k >= 2) rect.hclust(hc, k = k)\ncor(d, cophenetic(hc))   # ' + (isFinite(H.coph) ? H.coph.toFixed(3) : '') + '\ncutree(hc, k = k)')));
+      this.tlRcode((CU.what === 'groups' ? (CU.byYear && T.date ? 'grp <- interaction(df$`' + T.by + '`, ' + this.tlRPeriod(T, 'year') + ', sep = " ", drop = TRUE)   # ' + T.by + ' × year\n' : '') + 'dfmat_g <- dfm_group(dfmat, groups = ' + (CU.byYear && T.date ? 'grp)' : '`' + T.by + '`)') + '\ndfmat_g <- dfm_subset(dfmat_g, ntoken(dfmat_g) >= 200)   # groups with 200+ words, as on the page\ndfmat_g <- dfm_select(dfmat_g, names(topfeatures(dfm_remove(dfmat, "^(https?://|www[.])", valuetype = "regex"), ' + topF.length + ')), valuetype = "fixed")   # the most used words (no links), as on the page' : CU.what === 'texts' ? 'keep <- which(ntoken(dfmat) >= 5)   # texts with 5+ words, an even sample of them as on the page\npick <- head(keep[seq(1, length(keep), by = max(1, length(keep) %/% ' + labels.length + '))], ' + labels.length + ')\ndfmat_g <- dfm_select(dfmat[pick, ], names(topfeatures(dfm_remove(dfmat, "^(https?://|www[.])", valuetype = "regex"), ' + topF.length + ')), valuetype = "fixed")\ndfmat_g <- dfm_subset(dfmat_g, ntoken(dfmat_g) > 0)'
+        : 'fc <- as.matrix(fcm(dfm_weight(dfm_select(dfmat, names(topfeatures(dfm_remove(dfmat, "^(https?://|www[.])", valuetype = "regex"), ' + topF.length + ')), valuetype = "fixed"), scheme = "boolean"), tri = FALSE))   # texts where two words meet\ndiag(fc) <- docfreq(dfmat)[rownames(fc)]   # a word with itself: the texts that use it, as the page\ndfmat_g <- as.dfm(fc)') + '\n' + (CU.weight === 'prop' ? 'dfmat_g <- dfm_weight(dfmat_g, scheme = "prop")\n' : CU.weight === 'tfidf' ? 'dfmat_g <- dfm_tfidf(dfmat_g)\n' : '') + (['cosine', 'correlation', 'jaccard'].includes(dist) ? 'd <- as.dist(1 - as.matrix(textstat_simil(dfmat_g, method = "' + dist + '")))' : 'd <- as.dist(as.matrix(textstat_dist(dfmat_g, method = "' + dist + '")))') + '\nhc <- hclust(d, method = "' + CU.link + '")\nk <- min(' + k + ', ndoc(dfmat_g) - 1)   # fewer clusters than items\nplot(hc); if (k >= 2) rect.hclust(hc, k = k)\ncor(d, cophenetic(hc))   # ' + (isFinite(H.coph) ? H.coph.toFixed(3) : '') + '\ncutree(hc, k = k)')));
   }
 
   // text stats
@@ -651,10 +685,10 @@
     const bins = 20, mx = q(0.99) || 1, hist = new Array(bins).fill(0); for (const v of lens) hist[Math.min(bins - 1, Math.floor(v / mx * bins))]++;
     const histSvg = this.tlBarsSvg('tllen', hist.map((c, i) => ({ label: Math.round(i * mx / bins) + '–' + Math.round((i + 1) * mx / bins), value: c, color: '#357F93' })), { title: 'Words per text (all words, before cleaning)', xlab: 'number of texts', vertical: true });
     return h('div', { className: 'tl-col' }, this.tlPanel('Text statistics', G ? 'by ' + T.by : 'all texts', null,
-      h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, ['Group', 'Texts', 'Words', 'Different words', 'Sentences', 'Letters per word', 'Vocabulary richness (MATTR)', lang === 'en' ? 'Reading ease (Flesch)' : 'Reading ease (Fernández-Huerta)'].map((c, i) => h('th', { key: i, className: i ? 'n' : '' }, c)))), h('tbody', null, rows.map((r, i) => h('tr', { key: i }, r.map((c, j) => h('td', { key: j, className: j ? 'n' : 'w' }, c))))))),
-      this.tlBanner('info', 'Averages per text. MATTR is the share of different words in every 50-word window (textstat_lexdiv(measure = "MATTR")); it does not fall as texts get longer the way the plain type–token ratio does. Reading ease: higher = easier; English uses Flesch with quanteda’s syllable counts (nsyllable), other languages Fernández-Huerta’s formula with approximate syllable counts.'),
+      h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, ['Group', 'Texts', 'Words', 'Different words', 'Sentences', 'Letters per word', 'Vocabulary richness (MATTR)', lang === 'en' ? 'Reading ease (Flesch)' : lang === 'es' ? 'Reading ease (Fernández-Huerta)' : 'Reading ease'].map((c, i) => h('th', { key: i, className: i ? 'n' : '' }, c)))), h('tbody', null, rows.map((r, i) => h('tr', { key: i }, r.map((c, j) => h('td', { key: j, className: j ? 'n' : 'w' }, c))))))),
+      this.tlBanner('info', 'Averages per text. MATTR is the share of different words in every 50-word window (textstat_lexdiv(measure = "MATTR")); it does not fall as texts get longer the way the plain type–token ratio does. Reading ease: higher = easier; English uses Flesch with quanteda’s syllable counts (nsyllable), Spanish Fernández-Huerta’s formula with approximate syllable counts. Other languages have no formula here (—).'),
       this.tlBtn('Save word counts as variables', () => { this.tlSetIn('save', { nwords: true }); this.tlSet({ step: 'save' }); })),
-      this.tlPanel('Length of the texts', 'median ' + q(0.5) + ' words · 90% have ' + q(0.05) + '–' + q(0.95), null, histSvg, this.tlExportRow('tllen', 'text-lengths'),
+      this.tlPanel('Length of the texts', 'median ' + q(0.5) + (q(0.5) === 1 ? ' word' : ' words') + ' · 90% have ' + (q(0.05) === q(0.95) ? q(0.05) : q(0.05) + '–' + q(0.95)), null, histSvg, this.tlExportRow('tllen', 'text-lengths'),
         this.tlRcode(this.tlStatsR(T, lang))));
   }
   // build .115: R code that gives this table (the page's words: no numbers, links, #hashtags, @mentions or emoji). English
@@ -667,7 +701,8 @@
       'n_words <- lengths(w); n_types <- lengths(lapply(w, unique))',
       'n_sent <- pmax(1, lengths(regmatches(txt, gregexpr("[.!?…]+(?=\\\\s|$)|\\\\n\\\\s*\\\\n", txt, perl = TRUE))) + !grepl("[.!?…]\\\\s*$", trimws(txt), perl = TRUE))',
       'mattr <- vapply(w, function(v) { n <- length(v); if (n < 50) return(if (n) length(unique(v)) / n else NaN); mean(vapply(seq_len(n - 49), function(i) length(unique(v[i:(i + 49)])), 0)) / 50 }, 0)   # MATTR (window 50); shorter texts: type-token ratio'];
-    if (en) L.push('syl <- vapply(w, function(v) { s <- nsyllable::nsyllable(v); sum(ifelse(is.na(s), 1, s)) }, 0)   # syllables as textstat_readability',
+    if (lang !== 'en' && lang !== 'es') L.push('ease <- NA   # no reading-ease formula for this language on the page');
+    else if (en) L.push('syl <- vapply(w, function(v) { s <- nsyllable::nsyllable(v); sum(ifelse(is.na(s), 1, s)) }, 0)   # syllables as textstat_readability',
       'ease <- ifelse(n_words > 0, 206.835 - 1.015 * n_words / n_sent - 84.6 * syl / n_words, NA)   # Flesch reading ease');
     else L.push('fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")',
       'syl_es <- function(x) { x <- fold(x); g <- regmatches(x, gregexpr("[aeiouy]+", x, ignore.case = TRUE)); vapply(g, function(v) if (!length(v)) 1 else max(1, sum(1 + lengths(regmatches(tolower(v), gregexpr("(?<=[aeo])[aeo]", tolower(v), perl = TRUE))))), 0) }   # vowel groups; two strong vowels (a e o) are two syllables',

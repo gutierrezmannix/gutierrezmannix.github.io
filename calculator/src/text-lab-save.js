@@ -4,7 +4,7 @@
     const L = this.tlDictLook(ctx), cats = L ? L.cats : [];
     const plan = this.tlSavePlan(ctx);
     const opts = h('div', { className: 'tl-col' },
-      this.tlField('For each dictionary category' + (cats.length ? ' (' + cats.map(c => c.name).join(', ') + ')' : ''), h('div', { className: 'tl-row' }, this.tlChip('Count of mentions', SV.count, () => set({ count: !SV.count })), this.tlChip('1 / 0 any mention', SV.any, () => set({ any: !SV.any })), this.tlChip('Per 100 words', SV.p100, () => set({ p100: !SV.p100 })), this.tlChip('Share of words (%)', SV.share, () => set({ share: !SV.share }))), !cats.length ? h('span', { className: 'tl-hint' }, 'No categories yet — build them in Measure → Dictionary.') : null),
+      this.tlField('For each dictionary category' + (cats.length ? ' (' + cats.map(c => c.name).join(', ') + ')' : ''), h('div', { className: 'tl-row' }, this.tlChip('Count of mentions', SV.count, () => set({ count: !SV.count })), this.tlChip('1 / 0 any mention', SV.any, () => set({ any: !SV.any })), this.tlChip('Per 100 words', SV.p100, () => set({ p100: !SV.p100 })), this.tlChip('Share of kept words (%)', SV.share, () => set({ share: !SV.share }))), !cats.length ? h('span', { className: 'tl-hint' }, 'No categories yet — build them in Measure → Dictionary.') : null),
       this.tlField('Also add', h('div', { className: 'tl-row' }, this.tlChip('Words in the text', SV.nwords, () => set({ nwords: !SV.nwords }), { title: 'All words before cleaning (links, numbers and emoji not counted)' }), this.tlChip('Words kept after cleaning', SV.nkept, () => set({ nkept: !SV.nkept })), this.tlChip('Main topic', SV.topic, () => set({ topic: !SV.topic })), this.tlChip('Topic shares', SV.shares, () => set({ shares: !SV.shares })), this.tlChip('Sentiment score', SV.sent, () => set({ sent: !SV.sent })), this.tlChip('Predicted label', SV.nb, () => set({ nb: !SV.nb })))),
       this.tlField('Rows', this.tlSeg([['all', 'All ' + this.fmtN(this._raw.n) + ' rows'], ['subgroup', 'Current subgroup only (others = missing)']], SV.rows, v => set({ rows: v })), h('span', { className: 'tl-hint' }, 'Rows with no text get a missing value (.), never 0.' + (T.unit === 'sentence' ? ' Sentence results are added up for each row.' : ''))),
       this.tlField('Name prefix', h('div', { className: 'tl-row' }, this.tlText(SV.prefix, v => set({ prefix: v.replace(/[^A-Za-z0-9_]/g, '') }), { aria: 'Variable name prefix', width: 80, mono: true, k: 'pre' }), h('span', { className: 'tl-hint' }, '→ ' + plan.vars.map(v => v.name).slice(0, 6).join(', ') + (plan.vars.length > 6 ? ', …' : '')))),
@@ -22,9 +22,19 @@
     const taken = new Set(raw.names.filter(x => !ours.has(x)));
     const mk = (base, label) => { const name = E.tlVarName((SV.prefix || '') + base, taken); taken.add(name); return { name, label }; };
     const rowMask = SV.rows === 'subgroup' ? this.mask() : null;
-    const perRow = (fn) => { const a = new Float64Array(n).fill(NaN); for (let d = 0; d < nd; d++) { const r = this.tlRowOf(C, d); if (rowMask && !rowMask[r]) continue; if (C.blank[d]) continue; const v = fn(d); a[r] = isFinite(a[r]) ? a[r] + v : v; } return a; };
+    // build .116: per row, the texts of the row (its sentences, when each sentence is a text): counts added up, scores and
+    // shares averaged ('mean'), labels by majority ('vote', ties to the first label)
+    const perRow = (fn, how) => {
+      const a = new Float64Array(n).fill(NaN), k = new Float64Array(n), votes = how === 'vote' ? new Map() : null;
+      for (let d = 0; d < nd; d++) { const r = this.tlRowOf(C, d); if (rowMask && !rowMask[r]) continue; if (C.blank[d]) continue; const v = fn(d); if (!isFinite(v)) continue;
+        if (votes) { let m = votes.get(r); if (!m) votes.set(r, m = new Map()); m.set(v, (m.get(v) || 0) + 1); continue; }
+        a[r] = isFinite(a[r]) ? a[r] + v : v; k[r]++; }
+      if (how === 'mean') for (let r = 0; r < n; r++) if (k[r]) a[r] /= k[r];
+      if (votes) votes.forEach((m, r) => { let best = NaN, bc = 0; [...m.entries()].sort((x, y) => x[0] - y[0]).forEach(([v, c]) => { if (c > bc) { bc = c; best = v; } }); a[r] = best; });
+      return a;
+    };
     const words = this.tlRawWords(C);
-    const nwRow = perRow(d => words[d]);
+    const nwRow = perRow(d => words[d]), keptRow = perRow(d => FT.foff[d + 1] - FT.foff[d]);
     const names = cats.map(c => c.name.toLowerCase()); const dup = names.find((x, i) => names.indexOf(x) !== i);
     if (dup) problems.push('Two dictionary categories are both called “' + dup + '”. Rename one in Measure → Dictionary.');
     cats.forEach((c, ci) => {
@@ -33,24 +43,26 @@
       if (SV.count) vars.push(Object.assign(mk(c.name, 'mentions of ' + desc), { a: cnt, kind: 'count', cat: ci }));
       if (SV.any) vars.push(Object.assign(mk(c.name + '_any', 'any mention (1/0) of ' + desc), { a: Float64Array.from(cnt, v => isFinite(v) ? (v > 0 ? 1 : 0) : NaN), kind: 'any', cat: ci }));
       if (SV.p100) vars.push(Object.assign(mk(c.name + '_p100', 'mentions per 100 words: ' + desc), { a: Float64Array.from(cnt, (v, r) => isFinite(v) && nwRow[r] > 0 ? 100 * v / nwRow[r] : (isFinite(v) ? 0 : NaN)), kind: 'p100', cat: ci }));
-      if (SV.share) vars.push(Object.assign(mk(c.name + '_share', '% of words: ' + desc), { a: Float64Array.from(cnt, (v, r) => isFinite(v) && nwRow[r] > 0 ? 100 * v / nwRow[r] : (isFinite(v) ? 0 : NaN)), kind: 'share', cat: ci }));
+      // build .116: % of the words kept after cleaning (per 100 words uses all the words, so the two differ)
+      if (SV.share) vars.push(Object.assign(mk(c.name + '_share', '% of the words kept after cleaning: ' + desc), { a: Float64Array.from(cnt, (v, r) => isFinite(v) && keptRow[r] > 0 ? 100 * v / keptRow[r] : (isFinite(v) ? 0 : NaN)), kind: 'share', cat: ci }));
     });
     if (SV.nwords) vars.push(Object.assign(mk('n_words', ''), { a: nwRow, kind: 'nwords', label: 'number of words in ' + T.v }));
-    if (SV.nkept) vars.push(Object.assign(mk('n_kept', ''), { a: perRow(d => FT.foff[d + 1] - FT.foff[d]), kind: 'nkept', label: 'words kept after cleaning in ' + T.v }));
+    if (SV.nkept) vars.push(Object.assign(mk('n_kept', ''), { a: keptRow, kind: 'nkept', label: 'words kept after cleaning in ' + T.v }));
     if (SV.topic || SV.shares) {
       const TD = this.tlTopicDocs(ctx), seeded = T.top.method === 'seeded' ? this.tlSeeds(ctx, TD) : null, J = this._tlJobs && this._tlJobs[this.tlTopicKey(ctx, TD)];
       if (!J || J.status !== 'done' || !J.value) problems.push('Run a topic model first (Measure → Topics).');
       else {
         const M = J.value, K = M.K, theta = this.tlTopicTheta(ctx, TD, M), labels = this.tlTopicLabels(ctx, M, seeded);
-        if (SV.topic) { const a = perRow(d => { const r = TD.rows[d]; if (r < 0) return NaN; let b = 0; for (let k = 1; k < K; k++) if (theta[r * K + k] > theta[r * K + b]) b = k; return isFinite(theta[r * K]) ? b + 1 : NaN; }); vars.push(Object.assign(mk('topic', ''), { a, kind: 'topic', label: 'main topic (LDA, k = ' + K + ')', vl: labels })); }
-        if (SV.shares) for (let k = 0; k < K; k++) vars.push(Object.assign(mk('topic' + (k + 1), ''), { a: perRow(d => { const r = TD.rows[d]; return r < 0 ? NaN : theta[r * K + k]; }), kind: 'share', label: 'share of topic ' + (k + 1) + ': ' + labels[k] }));
+        const shareK = Array.from({ length: K }, (_, k) => perRow(d => { const r = TD.rows[d]; return r < 0 ? NaN : theta[r * K + k]; }, 'mean'));
+        if (SV.topic) { const a = Float64Array.from({ length: n }, (_, r) => { if (!isFinite(shareK[0][r])) return NaN; let b = 0; for (let k = 1; k < K; k++) if (shareK[k][r] > shareK[b][r]) b = k; return b + 1; }); vars.push(Object.assign(mk('topic', ''), { a, kind: 'topic', label: 'main topic (LDA, k = ' + K + ')', vl: labels })); }
+        if (SV.shares) for (let k = 0; k < K; k++) vars.push(Object.assign(mk('topic' + (k + 1), ''), { a: shareK[k], kind: 'share', label: 'share of topic ' + (k + 1) + ': ' + labels[k] }));
       }
     }
-    if (SV.sent) { const sc = this.tlSentScores(ctx); if (!sc) problems.push('Set up Sentiment first (Measure → Sentiment).'); else vars.push(Object.assign(mk('sentiment', ''), { a: perRow(d => sc.v[d]), kind: 'sent', label: sc.name + ' of ' + T.v })); }
+    if (SV.sent) { const sc = this.tlSentScores(ctx); if (!sc) problems.push('Set up Sentiment first (Measure → Sentiment).'); else vars.push(Object.assign(mk('sentiment', ''), { a: perRow(d => sc.v[d], 'mean'), kind: 'sent', label: sc.name + ' of ' + T.v })); }
     if (SV.nb) {
-      const NB = T.nb, G = NB.y ? this.tlGroupsOf(T, C, NB.y) : null, key = 'tlNB|' + FT.sig + '|' + NB.y + '|' + NB.test + '|' + NB.prior + '|' + this.filterSig() + '#' + this.filterSig(), R = G && this._memo && this._memo[key] ? key : null;   // the run that matches the current settings and subgroup (memo() adds '#' + the subgroup), never an older one
+      const NB = T.nb, G = NB.y ? this.tlGroupsOf(T, C, NB.y) : null, R = G && NB.y ? (this._tlNbRuns || {})[this.tlNbKey(ctx)] : null;   // the run that matches the current settings and subgroup, never an older one
       if (!G || !R) problems.push('Run Classify first (Measure → Classify).');
-      else { const m2 = this._memo[R].m2; vars.push(Object.assign(mk('pred_' + NB.y, ''), { a: perRow(d => m2.pred[d] >= 0 ? m2.pred[d] + 1 : NaN), kind: 'nb', label: 'predicted ' + NB.y + ' (Naive Bayes)', vl: G.labels })); vars.push(Object.assign(mk('prob_' + NB.y, ''), { a: perRow(d => m2.prob[d]), kind: 'nbp', label: 'probability of the predicted ' + NB.y })); }
+      else { const m2 = R.m2; vars.push(Object.assign(mk('pred_' + NB.y, ''), { a: perRow(d => m2.pred[d] >= 0 ? m2.pred[d] + 1 : NaN, 'vote'), kind: 'nb', label: 'predicted ' + NB.y + ' (Naive Bayes)', vl: G.labels })); vars.push(Object.assign(mk('prob_' + NB.y, ''), { a: perRow(d => m2.prob[d], 'mean'), kind: 'nbp', label: 'probability of the predicted ' + NB.y })); }
     }
     return { vars, problems, cats, L, nwRow };
   }
@@ -66,9 +78,9 @@
       h('tbody', null, pick.map(r => h('tr', { key: r }, h('td', { className: 'n' }, this.fmtN(r + 1)), h('td', { className: 'txt' }, String(text[r] == null ? '(blank)' : text[r]).slice(0, 140)), ...cols.map(v => h('td', { key: v.name, className: 'n' }, fmtv(v, v.a[r]))))))));
     // totals check: saved columns add up to the dictionary table
     const checks = [];
-    if (plan.L) plan.vars.filter(v => v.kind === 'count' || v.kind === 'any').forEach(v => { let s = 0; for (const x of v.a) if (isFinite(x)) s += x; const r = plan.L.res[v.cat], mask = T.save.rows === 'subgroup' ? ctx.mask : null; let exp = 0; for (let d = 0; d < r.counts.length; d++) { if (mask && !mask[d]) continue; const x = r.counts[d]; if (isFinite(x)) exp += v.kind === 'any' ? (x > 0 ? 1 : 0) : x; } checks.push([v.name, s, T.unit === 'sentence' && v.kind === 'any' ? null : exp]); });
+    if (plan.L) plan.vars.filter(v => v.kind === 'count' || v.kind === 'any').forEach(v => { let s = 0; for (const x of v.a) if (isFinite(x)) s += x; const r = plan.L.res[v.cat], mask = T.save.rows === 'subgroup' ? ctx.mask : null; let exp = 0; const rowsHit = new Set(); for (let d = 0; d < r.counts.length; d++) { if (mask && !mask[d]) continue; const x = r.counts[d]; if (!isFinite(x)) continue; if (v.kind === 'any') { if (x > 0) { if (T.unit === 'sentence') rowsHit.add(this.tlRowOf(ctx.C, d)); else exp++; } } else exp += x; } if (T.unit === 'sentence' && v.kind === 'any') exp = rowsHit.size; checks.push([v.name, s, exp]); });   // build .116: with sentences, "any" is per row
     const okAll = checks.every(([, s, e]) => e == null || Math.abs(s - e) < 1e-9);
-    return h('div', { className: 'tl-col' }, tbl, checks.length ? this.tlBanner(okAll ? 'ok' : 'warn', (okAll ? '✓ Totals match the dictionary' : 'Totals differ from the dictionary') + (ctx.mask && T.save.rows !== 'subgroup' ? ' counts for all ' + this.fmtN(raw.n) + ' rows (the table in Measure shows only the subgroup): ' : ctx.mask ? ' table for the subgroup: ' : ' table: '), checks.map(([nm, s, e]) => nm + ' sums to ' + this.fmtN(s) + (e != null && Math.abs(s - e) > 1e-9 ? ' (table: ' + this.fmtN(e) + ')' : '')).join(', ') + '.') : null);
+    return h('div', { className: 'tl-col' }, tbl, checks.length ? this.tlBanner(okAll ? 'ok' : 'warn', (okAll ? '✓ Totals match the dictionary' : 'Totals differ from the dictionary') + (T.unit === 'sentence' && plan.vars.some(v => v.kind === 'any') ? ' (the 1/0 columns count rows with a mention; the table in Measure counts sentences)' : '') + (ctx.mask && T.save.rows !== 'subgroup' ? ' counts for all ' + this.fmtN(raw.n) + ' rows (the table in Measure shows only the subgroup): ' : ctx.mask ? ' table for the subgroup: ' : ' table: '), checks.map(([nm, s, e]) => nm + ' sums to ' + this.fmtN(s) + (e != null && Math.abs(s - e) > 1e-9 ? ' (table: ' + this.fmtN(e) + ')' : '')).join(', ') + '.') : null);
   }
   tlSaveRun(ctx, plan) {
     const raw = this._raw, made = [], E = this._E, T = ctx.T;
@@ -106,7 +118,18 @@
   // ---- R code
   tlRvec(arr) { return 'c(' + arr.map(s => JSON.stringify(s)).join(', ') + ')'; }
   tlRcode(code) { const h = React.createElement; return h('details', { className: 'tl-details code' }, h('summary', null, 'R code (quanteda)'), h('pre', { className: 'tl-code' }, code), this.tlBtn(this.state.copied === 'tlr' ? 'Copied ✓' : 'Copy', () => this.copyTSV('tlr', code))); }
-  tlRecipeR(ctx) {
+  // build .116: R patterns for a search or category, as the page matches them: each word also as its #hashtag
+  tlRPats(keys, fold) { const E = this._E, F = x => fold ? E.tlFold(x) : x, out = []; for (const p of E.tlParsePatterns(keys).filter(p => !p.neg)) { const w = F(p.parts.join(' ')); out.push(w); if (!/^[#@]/.test(w) && w.indexOf(' ') < 0) out.push('#' + w); } return out; }
+  // the forms an include pattern matches that the page leaves out (unticked forms and -word exclusions), as tokens in toks
+  tlRExcl(C, keys, off, fold) {
+    const E = this._E, inc = E.tlParsePatterns(keys).filter(p => !p.neg).map(p => p.parts.length > 1 ? '"' + p.parts.join(' ') + '"' : p.parts[0]).join(', ');
+    if (!inc) return [];
+    const all = E.tlCompileDict(C, [{ name: 'a', keys: inc, off: new Set() }], fold)[0], K = E.tlCompileDict(C, [{ name: 'k', keys, off: new Set(off || []) }], fold)[0], out = new Set();
+    for (let t = 0; t < C.types.length; t++) if (all.singles[t] && !K.singles[t]) out.add(fold ? E.tlFold(C.types[t]) : C.types[t]);
+    return [...out].sort();
+  }
+  tlRecipeR(ctx, opt) {
+    opt = opt || {};
     const { T, C, FT } = ctx, R = FT.R, E = this._E, LN = Object.fromEntries(E.TL_LANGS);
     const file = this.state.fileName || 'data.csv', isX = /\.xlsx?$/i.test(file);
     const L = [];
@@ -121,32 +144,48 @@
     // groups that differ only in capital letters are merged on the page (Amlo + amlo): do the same before the corpus
     const Gm = T.by && T.mergeCase ? this.tlGroupsOf(T, C, T.by) : null;
     if (Gm && Gm.merged && Gm.merged.length) L.push('# merge groups that differ only in capital letters (' + Gm.merged.map(m => m.join(' + ')).join('; ') + '), as the page does', 'g <- as.character(df$`' + T.by + '`); top <- tapply(g, tolower(g), function(v) names(which.max(table(v))))', 'df$`' + T.by + '` <- unname(top[tolower(g)])');
-    // build .115: the lines below reproduce the page's tokens exactly (checked against quanteda on a test corpus)
-    const tx = 'df[["' + T.v + '"]]';
+    // build .116: the current subgroup (Subgroup bar); every result on the page uses only those rows
+    const sg = this.conds ? this.conds() : [], sgx = sg.map(c => this.condExpr(c, 'r')).filter(Boolean).join(' & ');
+    if (sgx) { L.push('in_sub <- with(df, ' + sgx + ') %in% TRUE   # the current subgroup (Subgroup bar)'); if (!opt.allRows) L.push('df <- df[in_sub, ]   # the results on the page use only these rows'); }
+    const tx = 'df[["' + T.v + '"]]', ws = 'whitespace = "[\\\\h\\\\v]"';
+    if (T.unit === 'sentence') L.push('# each sentence is a text, split as the page: after . ! ? … and a space, or at a blank line',
+      'rows <- df   # one row per text (saved variables go here)',
+      'sp <- lapply(as.character(' + tx + '), function(t) { if (is.na(t) || !nzchar(trimws(t, ' + ws + '))) return(NA_character_); p <- strsplit(t, "(*UCP)(?<=[.!?…])\\\\s+|\\n\\\\s*\\n+", perl = TRUE)[[1]]; p <- p[nzchar(trimws(p, ' + ws + '))]; if (length(p)) p else NA_character_ })',
+      'row <- rep(seq_len(nrow(df)), lengths(sp)); df <- df[row, , drop = FALSE]; ' + tx + ' <- unlist(sp); rownames(df) <- NULL');
+    if (T.unit === 'sentence' && sgx && opt.allRows) L.push('in_row <- in_sub; in_sub <- in_sub[row]   # each sentence is in the subgroup of its row');
+    // texts with no words and the words per text, as the page counts them (before any cleaning)
+    L.push('text0 <- as.character(' + tx + ')   # the texts as read',
+      'blank <- is.na(text0) | !nzchar(trimws(text0, ' + ws + '))   # texts with no text are left out of every count, as on the page',
+      're_w <- "(*UCP)(?i)(?:https?://|www[.])[^\\\\s<>\\"“”\'‘’]+(*SKIP)(*F)|(?<![\\\\p{L}\\\\p{M}\\\\p{N}_@#])[#@](?=[\\\\p{L}\\\\p{M}\\\\p{N}_]*[\\\\p{L}\\\\p{M}\\\\p{N}])[\\\\p{L}\\\\p{M}\\\\p{N}_]+(*SKIP)(*F)|[\\\\p{L}\\\\p{M}\\\\p{N}]+(?:(?:[-\'’@]|[.,:](?=\\\\p{N}))[\\\\p{L}\\\\p{M}\\\\p{N}]+)*"',
+      't0 <- gsub("[\\u2010\\u2011]", "-", stringi::stri_trans_nfc(ifelse(blank, "", text0)))',
+      'nw <- vapply(regmatches(t0, gregexpr(re_w, t0, perl = TRUE)), function(v) sum(grepl("\\\\p{L}", v, perl = TRUE)), 0)   # words per text (links, numbers, #tags, @names and emoji not counted)');
+    // build .115: the lines below reproduce the page's tokens exactly (checked against quanteda on test corpora)
     const ph = (R.phrases || []).map(p => p.join(' '));
-    if (R.url === 'remove') L.push(tx + ' <- gsub("(?i)(https?://|www[.])[^\\\\s<>\\"“”\'‘’]+", " _link_ ", ' + tx + ', perl = TRUE)   # each link becomes one placeholder token (also Https://), dropped below');
+    if (R.url === 'remove') L.push(tx + ' <- gsub("(*UCP)(?i)(https?://|www[.])[^\\\\s<>\\"“”\'‘’]+", " _link_ ", ' + tx + ', perl = TRUE)   # each link becomes one placeholder token (also Https://), dropped below');
+    else if (R.url === 'keep') L.push('m <- gregexpr("(*UCP)(?i)(https?://|www[.])[^\\\\s<>\\"“”\'‘’]+", ' + tx + ', perl = TRUE)',
+      'regmatches(' + tx + ', m) <- lapply(regmatches(' + tx + ', m), function(v) { k <- sub("[.,;:!?)\\\\]}>»”’\'\\"]+$", "", v, perl = TRUE); paste0(tolower(k), " ", substring(v, nchar(k) + 1)) })   # links as the page keeps them: lower case, without the punctuation after them');
     L.push(tx + ' <- gsub("[\\u2010\\u2011]", "-", ' + tx + ')   # Unicode hyphens are hyphens');
     // phrases are joined only inside a sentence (not across . ! ? ; : … a line break or a spaced dash), so mark those places
-    if (ph.length) L.push(tx + ' <- gsub("(?i)(?:https?://|www[.])\\\\S+(*SKIP)(*F)|(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=\\\\p{N})(*SKIP)(*F)|[.!?;:…\\\\r\\\\n]|\\\\s[-–—]\\\\s", " qqbrkqq ", ' + tx + ', perl = TRUE)   # sentence breaks, for joining phrases');
-    L.push(tx + ' <- gsub("(?i)(?:https?://|www[.])\\\\S+(*SKIP)(*F)|(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=[\\\\p{L}\\\\p{M}])|(?<=\\\\S)[\\u2012-\\u2015\\u2212](?=\\\\S)", " ", ' + tx + ', perl = TRUE)   # U.S. and mil–millones are two words each, as on the page');
+    if (ph.length) L.push(tx + ' <- gsub("(*UCP)(?i)(?:https?://|www[.])\\\\S+(*SKIP)(*F)|(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=\\\\p{N})(*SKIP)(*F)|[.!?;:…\\\\r\\\\n]|\\\\s[-–—]\\\\s", " qqbrkqq ", ' + tx + ', perl = TRUE)   # sentence breaks, for joining phrases');
+    L.push(tx + ' <- gsub("(*UCP)(?i)(?:https?://|www[.])\\\\S+(*SKIP)(*F)|(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=[\\\\p{L}\\\\p{M}])|(?<=\\\\S)[\\u2012-\\u2015\\u2212](?=\\\\S)", " ", ' + tx + ', perl = TRUE)   # U.S. and mil–millones are two words each, as on the page');
     L.push(tx + ' <- gsub("(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])@(?=[\\\\p{L}\\\\p{M}\\\\p{N}])", "\\u2027", ' + tx + ', perl = TRUE)   # keep tod@s as one word, as the page does');
-    L.push('corp <- corpus(df, text_field = "' + T.v + '")' + (T.unit === 'sentence' ? ' |> corpus_reshape(to = "sentences")' : ''));
-    const stemFold = R.fold && R.forms === 'stem';
-    L.push('toks <- tokens(corp, remove_punct = TRUE, remove_symbols = ' + (R.emoji === 'remove' && !ph.length ? 'TRUE' : 'FALSE') + ', remove_numbers = ' + (R.num === 'remove' && !ph.length ? 'TRUE' : 'FALSE') + ', remove_url = ' + (R.url === 'remove' ? 'TRUE' : 'FALSE') + ', split_hyphens = ' + (R.hyphen === 'split' ? 'TRUE' : 'FALSE') + ') |>\n  tokens_tolower()');
-    L.push('toks <- tokens_replace(toks, types(toks), gsub("\\u2027", "@", types(toks), fixed = TRUE), valuetype = "fixed")');
-    const emojiRm = '"^[\\\\p{So}\\\\p{Sk}\\\\p{Cf}\\\\x{1F1E6}-\\\\x{1F1FF}\\\\x{FE0F}\\\\x{1F3FB}-\\\\x{1F3FF}]+$", valuetype = "regex")   # emoji and flags';
-    if (R.emoji === 'remove' && !ph.length) L.push('toks <- tokens_remove(toks, ' + emojiRm);
-    if (R.emoji !== 'remove' || ph.length) L.push('toks <- tokens_remove(toks, "^[\\\\p{Sm}\\\\p{Sc}\\\\p{Sk}]+$", valuetype = "regex")   # symbols such as $ < > are not words on the page (emoji stay)');
+    if (R.num === 'keep') L.push(tx + ' <- gsub("(?<=[\\\\p{L}\\\\p{M}\\\\p{N}]):(?=\\\\p{N})", "\\u2024", ' + tx + ', perl = TRUE)   # keep 10:30 as one number, as the page does');
+    L.push('corp <- corpus(df, text_field = "' + T.v + '")');
+    const stemFold = R.fold && (R.forms === 'stem' || R.forms === 'lemma');
+    // toks keeps numbers and emoji, as the page's own tokens (a dictionary phrase never runs across them); they leave in toks_c
+    L.push('toks <- tokens(corp, remove_punct = TRUE, remove_symbols = FALSE, remove_numbers = FALSE, remove_url = ' + (R.url === 'remove' ? 'TRUE' : 'FALSE') + ', split_hyphens = ' + (R.hyphen === 'split' ? 'TRUE' : 'FALSE') + ') |>\n  tokens_tolower()');
+    L.push('toks <- tokens_replace(toks, types(toks), ' + (R.num === 'keep' ? 'gsub("\\u2024", ":", ' : '') + 'gsub("\\u2027", "@", types(toks), fixed = TRUE)' + (R.num === 'keep' ? ', fixed = TRUE)' : '') + ', valuetype = "fixed")');
+    L.push('toks <- tokens_remove(toks, "^[[\\\\p{S}\\\\p{Cf}]-[\\\\p{Extended_Pictographic}\\\\x{1F1E6}-\\\\x{1F1FF}\\\\x{1F3FB}-\\\\x{1F3FF}\\\\x{200D}\\\\x{FE0F}]]+$", valuetype = "regex")   # symbols such as $ < > ° are not words on the page (emoji stay)');
     if (R.fold) {
       L.push('# ignore accents (keeps ñ and ç): á→a, é→e, ü→u …', 'fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")');
-      if (stemFold) L.push('# stems come from the most used spelling of each word, with its accents (economia → economía → econom)', 'tf <- table(' + (R.tag === 'word' ? 'sub("^#", "", unlist(as.list(toks)))' : 'unlist(as.list(toks))') + ')', 'spell <- tapply(names(tf), fold(names(tf)), function(v) v[order(-tf[v], !grepl("[^ -~]", v))][1])');
+      if (stemFold) L.push('# ' + (R.forms === 'lemma' ? 'lemmas' : 'stems') + ' come from the most used spelling of each word, with its accents (economia → economía → ' + (R.forms === 'lemma' ? 'economía' : 'econom') + ')', 'tf <- table(' + (R.tag === 'word' ? 'sub("^#", "", unlist(as.list(toks)))' : 'unlist(as.list(toks))') + ')', 'spell <- tapply(names(tf), fold(names(tf)), function(v) v[order(-tf[v], !grepl("[^ -~]", v))][1])');
       L.push('toks <- tokens_replace(toks, types(toks), fold(types(toks)), valuetype = "fixed")');
     }
     if (ph.length) L.push('toks_c <- tokens_compound(toks, phrase(' + this.tlRvec(R.fold ? ph.map(E.tlFold) : ph) + '), concatenator = " ") |> tokens_remove("qqbrkqq")', 'toks <- tokens_remove(toks, "qqbrkqq")'); else L.push('toks_c <- toks');
     // removed after joining phrases, as on the page (a phrase never runs across a removed link, @mention, #hashtag, number or emoji)
     if (R.url === 'remove') L.push('toks_c <- tokens_remove(toks_c, "_link_")');
-    if (ph.length && R.num === 'remove') L.push('toks_c <- tokens_remove(toks_c, "^[+-]?\\\\p{N}[\\\\p{N}.,:]*$", valuetype = "regex")   # numbers');
-    if (ph.length && R.emoji === 'remove') L.push('toks_c <- tokens_remove(toks_c, ' + emojiRm);
+    if (R.num === 'remove') L.push('toks_c <- tokens_remove(toks_c, "^[+-]?\\\\p{N}[\\\\p{N}.,:]*$", valuetype = "regex")   # numbers');
+    if (R.emoji === 'remove') L.push('toks_c <- tokens_remove(toks_c, "^[\\\\p{So}\\\\p{Sk}\\\\p{Cf}\\\\x{1F1E6}-\\\\x{1F1FF}\\\\x{FE0F}\\\\x{1F3FB}-\\\\x{1F3FF}]+$", valuetype = "regex")   # emoji and flags');
     if (R.mention === 'remove') L.push('toks_c <- tokens_remove(toks_c, "@*")');
     if (R.tag === 'remove') L.push('toks_c <- tokens_remove(toks_c, "#*")');
     if (R.tag === 'word') L.push('ty <- types(toks_c); toks_c <- tokens_replace(toks_c, ty, sub("^#", "", ty), valuetype = "fixed")   # hashtags count as words (#salud → salud); @mentions stay');
@@ -158,8 +197,12 @@
     if (R.forms === 'stem') L.push('# stems for words only: @mentions, #hashtags and joined phrases stay as they are, as on the page',
       'ty <- types(toks_clean); st <- ty; w <- !grepl("^[#@]|\\\\s", ty)' + (stemFold ? '; src <- ifelse(is.na(spell[ty]), ty, spell[ty])' : ''),
       'st[w] <- ' + (stemFold ? 'fold(char_wordstem(src[w], language = "' + R.stemLang + '"))' : 'char_wordstem(ty[w], language = "' + R.stemLang + '")') + '; toks_clean <- tokens_replace(toks_clean, ty, st, valuetype = "fixed")');
-    if (R.forms === 'lemma') L.push('# lemmas: spaCy lookup table (spacy-lookups-data, ' + R.stemLang + '_lemma_lookup.json)', 'lem <- jsonlite::fromJSON("' + R.stemLang + '_lemma_lookup.json"); toks_clean <- tokens_replace(toks_clean, names(lem), unlist(lem))');
+    if (R.forms === 'lemma') L.push('# lemmas: spaCy lookup table (spacy-lookups-data, ' + R.stemLang + '_lemma_lookup.json), read as the page: lower-case words, the first lemma, the last entry of a word',
+      'lem <- jsonlite::fromJSON("' + R.stemLang + '_lemma_lookup.json"); lem <- vapply(lem, function(v) as.character(v)[1], ""); names(lem) <- tolower(names(lem)); lem <- lem[!duplicated(names(lem), fromLast = TRUE)]',
+      'ty <- types(toks_clean); st <- ty; w <- !grepl("^[#@]|\\\\s", ty); src <- ' + (stemFold ? 'ifelse(is.na(spell[ty]), ty, spell[ty])' : 'ty') + '   # words only: @mentions, #hashtags and joined phrases stay',
+      'l <- unname(lem[src[w]]); st[w] <- ' + (R.fold ? 'fold(ifelse(is.na(l), src[w], l))' : 'ifelse(is.na(l), src[w], l)') + '; toks_clean <- tokens_replace(toks_clean, ty, st, valuetype = "fixed")');
     L.push('dfmat <- dfm(toks_clean)' + (R.minDoc > 1 ? ' |> dfm_trim(min_docfreq = ' + R.minDoc + ')' : '') + (R.maxDocPct < 100 ? ' |> dfm_trim(max_docfreq = ' + (R.maxDocPct / 100) + ', docfreq_type = "prop")' : ''));
+    if (opt.save) return '# ' + (LN[R.langs[0]] || '') + ' texts · recipe from GM26 text analysis\n' + L.join('\n');
     L.push('topfeatures(dfmat, 25)', 'textplot_wordcloud(dfmat, max_words = ' + T.cloud.max + ', rotation = ' + T.cloud.rotate + ')');
     // build .102: the colour bands of the page, as ggwordcloud code (textplot_wordcloud spreads its colours evenly instead)
     if (T.cloud.colorBy === 'bands' && ctx.cnt) {
@@ -176,24 +219,46 @@
     return '# ' + (LN[R.langs[0]] || '') + ' texts · recipe from GM26 text analysis\n' + L.join('\n');
   }
   tlDictR(ctx, L) {
-    const E = this._E, T = ctx.T;
-    const vals = c => { const ps = E.tlParsePatterns(c.keys), inc = ps.filter(p => !p.neg).map(p => p.parts.join(' ')); const all = []; for (const p of inc) { all.push(T.rec.fold ? E.tlFold(p) : p); if (!/^[#@]/.test(p) && p.indexOf(' ') < 0) all.push('#' + (T.rec.fold ? E.tlFold(p) : p)); } return all; };
-    const hasEx = L.cats.some(c => c.off.length || E.tlParsePatterns(c.keys).some(p => p.neg));
-    let r = 'dict <- dictionary(list(\n' + L.cats.map(c => '  ' + JSON.stringify(c.name) + ' = ' + this.tlRvec(vals(c))).join(',\n') + '\n))';
-    if (hasEx) r += '\n# exclusions: these words never count\n' + L.cats.filter(c => c.off.length || E.tlParsePatterns(c.keys).some(p => p.neg)).map(c => '# ' + c.name + ': ' + c.off.concat(E.tlParsePatterns(c.keys).filter(p => p.neg).map(p => p.parts.join(' '))).join(', ')).join('\n') + '\n# (remove them first, e.g. tokens_remove(toks, c("seguro")), when they belong to no category)';
-    return r + '\ncounts <- convert(dfm(tokens_lookup(toks, dict, nested_scope = "key")), to = "data.frame")';
+    const T = ctx.T, fold = !!T.rec.fold;
+    let r = 'dict <- dictionary(list(\n' + L.cats.map(c => '  ' + JSON.stringify(c.name) + ' = ' + this.tlRvec(this.tlRPats(c.keys, fold))).join(',\n') + '\n))   # each word also as its #hashtag, as the page matches them';
+    r += '\ncounts <- convert(dfm(tokens_lookup(toks, dict, nested_scope = "key")), to = "data.frame")';
+    // build .116: the forms a category leaves out (unticked, or -word) never count for it, as on the page
+    const ex = L.cats.map(c => [c.name, this.tlRExcl(ctx.C, c.keys, c.off, fold)]).filter(x => x[1].length);
+    if (ex.length) r += '\n# the forms each category leaves out (unticked, or -word) never count for it, as on the page\n' + ex.map(([n, f]) => 'counts[[' + JSON.stringify(n) + ']] <- convert(dfm(tokens_lookup(tokens_remove(toks, ' + this.tlRvec(f) + ', valuetype = "fixed", padding = TRUE), dict[' + JSON.stringify(n) + '], nested_scope = "key")), to = "data.frame")[[' + JSON.stringify(n) + ']]').join('\n');
+    return r;
   }
+  // build .116: the saved columns in R, every kind the Save step offers; per row when each sentence is a text
   tlSaveR(ctx, plan) {
-    const { T } = ctx, out = [this.tlRecipeR(ctx)];
-    if (plan.L) { out.push(this.tlDictR(ctx, plan.L)); out.push('blank <- is.na(df$' + T.v + ') | trimws(df$' + T.v + ') == ""', 'nw <- ntoken(tokens_select(toks, "^\\\\p{L}", valuetype = "regex"))'); }
+    const { T } = ctx, sent = T.unit === 'sentence', sub = T.save.rows === 'subgroup' && !!(this.conds && this.conds().length);
+    const out = [this.tlRecipeR(ctx, { allRows: true, save: true })];
+    const kinds = new Set(plan.vars.map(v => v.kind));
+    if (plan.L) out.push(this.tlDictR(ctx, plan.L));
+    const cnt = c => 'counts[[' + JSON.stringify(c) + ']]';
+    const tgt = sent ? 'rows' : 'df';
+    if (sent) out.push('# per row: the sentences of each row added up (shares and scores averaged; the most common predicted label)',
+      'per_row <- function(v, f = sum) { o <- rep(NA, nrow(rows)); ok <- !blank & !is.na(v); if (any(ok)) { s <- tapply(v[ok], row[ok], f); o[as.integer(names(s))] <- s }; o }',
+      'vote <- function(x) names(which.max(table(x)))');
+    // build .116: a tie between labels goes to the label seen first in the data, as on the page
+    if (sent && kinds.has('nb')) { const NBy = ctx.T.nb.y, Gy = NBy ? this.tlGroupsOf(ctx.T, ctx.C, NBy) : null; if (Gy) out.push('labs <- ' + this.tlRvec(Gy.labels) + '   # the labels in the order they first appear', 'vote <- function(x) { t <- table(factor(x, levels = labs)); names(t)[which.max(t)] }   # a tie goes to the label seen first'); }
+    const put = (name, expr, f) => out.push(tgt + '$' + name + ' <- ' + (sent ? 'per_row(ifelse(blank, NA, ' + expr + ')' + (f ? ', ' + f : '') + ')' : 'ifelse(blank, NA, ' + expr + ')'));
+    if (kinds.has('sent')) { const sc = this.tlSentScores(ctx); if (sc) out.push(sc.rv); }
+    if (kinds.has('topic') || ([...kinds].includes('share') && plan.vars.some(v => v.kind === 'share' && v.cat == null))) out.push(this.tlTopicsR(ctx, true));
+    if (kinds.has('nb') || kinds.has('nbp')) out.push(this.tlNbR(ctx, true));
+    let topicK = 0;
     for (const v of plan.vars) {
-      const c = v.cat != null ? plan.L.cats[v.cat].name : '';
-      if (v.kind === 'count') out.push('df$' + v.name + ' <- ifelse(blank, NA, counts[["' + c + '"]])');
-      else if (v.kind === 'any') out.push('df$' + v.name + ' <- ifelse(blank, NA, as.integer(counts[["' + c + '"]] > 0))');
-      else if (v.kind === 'p100' || v.kind === 'share') out.push('df$' + v.name + ' <- ifelse(blank, NA, 100 * counts[["' + c + '"]] / pmax(nw, 1))');
-      else if (v.kind === 'nwords') out.push('df$' + v.name + ' <- ifelse(blank, NA, nw)');
-      else if (v.kind === 'nkept') out.push('df$' + v.name + ' <- ifelse(blank, NA, ntoken(dfmat))');
+      const c = v.cat != null && plan.L ? plan.L.cats[v.cat].name : '';
+      if (v.kind === 'count') put(v.name, cnt(c));
+      else if (v.kind === 'any') out.push(tgt + '$' + v.name + ' <- ' + (sent ? 'as.integer(per_row(ifelse(blank, NA, ' + cnt(c) + ')) > 0)' : 'ifelse(blank, NA, as.integer(' + cnt(c) + ' > 0))'));
+      else if ((v.kind === 'p100' || v.kind === 'share') && v.cat != null) { const den = v.kind === 'p100' ? 'nw' : 'ntoken(dfmat)'; out.push(tgt + '$' + v.name + ' <- ' + (sent ? '100 * per_row(ifelse(blank, NA, ' + cnt(c) + ')) / pmax(per_row(ifelse(blank, NA, ' + den + ')), 1)' : 'ifelse(blank, NA, 100 * ' + cnt(c) + ' / pmax(' + den + ', 1))') + (v.kind === 'p100' ? '   # per 100 words' : '   # % of the words kept after cleaning')); }
+      else if (v.kind === 'nwords') put(v.name, 'nw');
+      else if (v.kind === 'nkept') put(v.name, 'ntoken(dfmat)');
+      else if (v.kind === 'sent') put(v.name, 'score', 'mean');
+      else if (v.kind === 'share' && v.cat == null) { topicK++; put(v.name, 'theta[, ' + topicK + ']', 'mean'); }
+      else if (v.kind === 'topic') out.push(tgt + '$' + v.name + ' <- ' + (sent ? 'apply(sapply(seq_len(ncol(theta)), function(k) per_row(ifelse(blank, NA, theta[, k]), mean)), 1, function(r) if (all(is.na(r))) NA else which.max(r))' : 'ifelse(blank, NA, max.col(theta, ties.method = "first"))') + '   # main topic (number)');
+      else if (v.kind === 'nb') out.push(tgt + '$' + v.name + ' <- ' + (sent ? 'per_row(ifelse(blank, NA, pred), vote)' : 'ifelse(blank, NA, pred)') + '   # predicted label');
+      else if (v.kind === 'nbp') out.push(tgt + '$' + v.name + ' <- ' + (sent ? 'per_row(ifelse(blank, NA, prob), mean)' : 'ifelse(blank, NA, prob)') + '   # probability of the predicted label' + (sent ? ' (mean over the sentences)' : ''));
     }
+    if (sub) out.push('# only the current subgroup is saved; the other rows are missing', 'for (v in ' + this.tlRvec(plan.vars.map(v => v.name)) + ') ' + tgt + '[[v]][!' + (sent ? 'in_row' : 'in_sub') + '] <- NA');
     const S = this.state.dialect === 'stata';
     return (S ? '* Stata has no text tokenizer; these columns are saved with the dataset.\n* The same columns in R (quanteda):\n' : '') + out.join('\n');
   }
@@ -239,21 +304,21 @@
     if (o.vertical) {
       const W = 760, H = 300, L = 46, B = 54, Tt = 28, mx = Math.max(...rows.map(r => r.value), 1), bw = (W - L - 10) / n;
       const ticks = this.tlTicks(0, mx, 4);
-      return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': o.title, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }), h('text', { x: L, y: 16, fontSize: 12, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#1A1711' }, o.title),
+      return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': o.title, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }), h('text', { x: L, y: 16, fontSize: 12, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#1A1711' }, o.title),
         ticks.map((t, i) => { const y = H - B - (H - B - Tt) * t / ticks[ticks.length - 1]; return h('g', { key: i }, h('line', { x1: L, x2: W - 10, y1: y, y2: y, stroke: '#ECE6DA' }), h('text', { x: L - 6, y: y + 3.5, fontSize: 10, textAnchor: 'end', fontFamily: "'Space Mono', monospace", fill: '#6B6455' }, this.fmtN(t))); }),
         rows.map((r, i) => { const hh = (H - B - Tt) * r.value / ticks[ticks.length - 1]; return h('g', { key: i }, h('rect', { x: L + i * bw + 1, y: H - B - hh, width: Math.max(1, bw - 2), height: hh, fill: r.color, rx: 1.5 }), i % Math.ceil(n / 10) === 0 ? h('text', { x: L + i * bw + bw / 2, y: H - B + 14, fontSize: 9.5, textAnchor: 'middle', fontFamily: "'Space Mono', monospace", fill: '#6B6455' }, r.label) : null); }),
-        h('text', { x: (W + L) / 2, y: H - 10, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, 'words per text'), h('text', { x: 12, y: (H - B + Tt) / 2, fontSize: 10.5, textAnchor: 'middle', transform: 'rotate(-90 12 ' + (H - B + Tt) / 2 + ')', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.xlab));
+        h('text', { x: (W + L) / 2, y: H - 10, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, 'words per text'), h('text', { x: 12, y: (H - B + Tt) / 2, fontSize: 10.5, textAnchor: 'middle', transform: 'rotate(-90 12 ' + (H - B + Tt) / 2 + ')', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.xlab)));
     }
     // the value (and its note) is written after each bar: leave room for the longest one on the right
     const vtxt = r => (o.pct ? r.value.toFixed(1) + '%' : this.fmt(r.value, Math.abs(r.value) < 10 && r.value % 1 ? 2 : 0)) + (r.note ? '  ' + r.note : '');
     const rowH = 22, Tt = 30, L = Math.min(230, 14 + 7.2 * Math.max(...rows.map(r => String(r.label).length))), R = Math.min(300, Math.max(70, 14 + 6.4 * Math.max(...rows.filter(r => r.value >= 0).map(r => vtxt(r).length), 0))), W = 760, H = Tt + n * rowH + 34;
     const vals = rows.map(r => r.value), lo = o.diverging ? Math.min(0, ...vals) : 0, hi = Math.max(0, ...vals) || 1, ticks = this.tlTicks(lo, hi, 5), t0 = ticks[0], t1 = ticks[ticks.length - 1];
     const X = v => L + (W - L - R) * (v - t0) / ((t1 - t0) || 1);
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': o.title, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
+    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': o.title, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       h('text', { x: 8, y: 18, fontSize: 12.5, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#1A1711' }, o.title),
       ticks.map((t, i) => h('g', { key: i }, h('line', { x1: X(t), x2: X(t), y1: Tt - 4, y2: Tt + n * rowH, stroke: t === 0 ? '#B5AA96' : '#ECE6DA' }), h('text', { x: X(t), y: Tt + n * rowH + 14, fontSize: 10, textAnchor: 'middle', fontFamily: "'Space Mono', monospace", fill: '#6B6455' }, o.pct ? t + '%' : this.fmt(t, Math.abs(t1 - t0) < 5 ? 1 : 0)))),
       rows.map((r, i) => { const y = Tt + i * rowH, x0 = X(Math.min(0, r.value)), x1 = X(Math.max(0, r.value)); return h('g', { key: i }, h('text', { x: L - 8, y: y + rowH / 2 + 4, fontSize: 12, textAnchor: 'end', fontFamily: "'Hanken Grotesk', sans-serif", fontWeight: 600, fill: '#1A1711' }, String(r.label).slice(0, 34)), h('rect', { x: x0, y: y + 4, width: Math.max(1, x1 - x0), height: rowH - 8, fill: r.color, rx: 2 }), h('text', { x: (r.value >= 0 ? x1 + 5 : x0 - 5), y: y + rowH / 2 + 4, fontSize: 10.5, textAnchor: r.value >= 0 ? 'start' : 'end', fontFamily: "'Space Mono', monospace", fill: '#3D3629' }, vtxt(r))); }),
-      h('text', { x: (L + W - R) / 2, y: H - 4, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.xlab));
+      h('text', { x: (L + W - R) / 2, y: H - 4, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.xlab)));
   }
   tlTicks(lo, hi, n) { if (hi === lo) hi = lo + 1; const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p, step = (m > 5 ? 10 : m > 2 ? 5 : m > 1 ? 2 : 1) * p, out = []; for (let v = Math.floor(lo / step) * step; v <= hi + step * 0.999; v += step) out.push(Math.round(v / step) * step); return out; }
   tlKeynessSvg(key, top, bot, FT, tName, rName, measure) {
@@ -262,18 +327,18 @@
     const longest = Math.max(4, ...rows.map(x => [...FT.label[x.r.f]].length));
     const W = 760, rowH = 21, Tt = 34, H = Tt + n * rowH + 30, mid = W / 2, mx = Math.max(1e-9, ...rows.map(x => Math.abs(x.r.stat))), sc = (mid - Math.min(mid - 60, Math.max(130, 14 + 7.2 * longest + 46))) / mx;
     const lab = measure === 'chi2' ? 'χ²' : measure === 'lr' ? 'G²' : measure === 'exact' ? 'log odds ratio' : 'PMI';
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Keyness of ' + tName + ' against ' + rName, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
+    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Keyness of ' + tName + ' against ' + rName, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       h('text', { x: mid - 10, y: 18, fontSize: 12, fontWeight: 700, textAnchor: 'end', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#A3540F' }, '← more ' + rName), h('text', { x: mid + 10, y: 18, fontSize: 12, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#2E7D58' }, 'more ' + tName + ' →'),
       h('line', { x1: mid, x2: mid, y1: Tt - 6, y2: Tt + n * rowH, stroke: '#3D3629' }),
       top.map((r, i) => { const y = Tt + i * rowH, w = Math.max(1, r.stat * sc); return h('g', { key: 't' + i }, h('rect', { x: mid, y: y + 3, width: w, height: rowH - 6, fill: '#2E7D58', rx: 2 }), h('text', { x: mid + w + 5, y: y + rowH / 2 + 4, fontSize: 11.5, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#1A1711' }, FT.label[r.f]), h('text', { x: mid + w + 9 + 7 * FT.label[r.f].length, y: y + rowH / 2 + 4, fontSize: 9.5, fontFamily: "'Space Mono', monospace", fill: '#8A8070' }, this.fmt(r.stat, 0))); }),
       bot.map((r, i) => { const y = Tt + i * rowH, w = Math.max(1, -r.stat * sc); return h('g', { key: 'b' + i }, h('rect', { x: mid - w, y: y + 3, width: w, height: rowH - 6, fill: '#A3540F', rx: 2 }), h('text', { x: mid - w - 5, y: y + rowH / 2 + 4, fontSize: 11.5, fontWeight: 700, textAnchor: 'end', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#1A1711' }, FT.label[r.f]), h('text', { x: mid - w - 9 - 7 * FT.label[r.f].length, y: y + rowH / 2 + 4, fontSize: 9.5, textAnchor: 'end', fontFamily: "'Space Mono', monospace", fill: '#8A8070' }, this.fmt(-r.stat, 0))); }),
-      h('text', { x: mid, y: H - 8, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, 'signed ' + lab + ' (textplot_keyness)'));
+      h('text', { x: mid, y: H - 8, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, 'signed ' + lab + ' (textplot_keyness)')));
   }
   tlLinesSvg(key, xs, series, o) {
     const h = React.createElement, W = 800, H = 330, L = 56, R = 170, eras = o.eras && o.eras.length ? o.eras : null, Tt = eras ? 50 : 30, B = 46, n = xs.length;
     const all = series.flatMap(s => s.pts).filter(isFinite), hi = Math.max(...all, 0) || 1, lo = Math.min(0, ...all), ticks = this.tlTicks(lo, hi, 5), t0 = ticks[0], t1 = ticks[ticks.length - 1];
     const X = i => L + (W - L - R) * (n > 1 ? i / (n - 1) : 0.5), Y = v => H - B - (H - B - Tt) * (v - t0) / ((t1 - t0) || 1), every = Math.ceil(n / 10);
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': o.title, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
+    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': o.title, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       h('text', { x: 8, y: 18, fontSize: 12.5, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#1A1711' }, o.title),
       ticks.map((t, i) => h('g', { key: i }, h('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), stroke: '#ECE6DA' }), h('text', { x: L - 6, y: Y(t) + 3.5, fontSize: 10, textAnchor: 'end', fontFamily: "'Space Mono', monospace", fill: '#6B6455' }, o.pct ? t + '%' : this.fmt(t, (t1 - t0) < 5 ? 2 : 0)))),
       xs.map((x, i) => i % every === 0 ? h('text', { key: i, x: X(i), y: H - B + 15, fontSize: 9.5, textAnchor: 'middle', fontFamily: "'Space Mono', monospace", fill: '#6B6455' }, x) : null),
@@ -290,7 +355,7 @@
         for (let i = labs.length - 2; i >= 0; i--) labs[i].y = Math.min(labs[i].y, labs[i + 1].y - 13);
         return h('g', null, labs.map(l => h('g', { key: l.si }, l.early || Math.abs(l.y - l.y0) > 3 ? h('path', { d: 'M' + (l.x + 3).toFixed(1) + ',' + l.y0.toFixed(1) + 'L' + (xr - 2).toFixed(1) + ',' + l.y.toFixed(1), stroke: l.s.color, strokeWidth: 0.8, strokeDasharray: l.early ? '2 2' : undefined, fill: 'none' }) : null, h('text', { x: xr, y: l.y + 4, fontSize: 11, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: l.s.color }, String(l.s.name).slice(0, 26)))));
       })(),
-      h('text', { x: 14, y: (H - B + Tt) / 2, fontSize: 10.5, textAnchor: 'middle', transform: 'rotate(-90 14 ' + (H - B + Tt) / 2 + ')', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.ylab));
+      h('text', { x: 14, y: (H - B + Tt) / 2, fontSize: 10.5, textAnchor: 'middle', transform: 'rotate(-90 14 ' + (H - B + Tt) / 2 + ')', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.ylab)));
   }
   tlDendroSvg(key, H, labels, cl, k, orient) {
     const h = React.createElement, n = labels.length, step = Math.max(9, Math.min(20, 520 / n)), maxLab = Math.min(200, 16 + 6.6 * Math.max(...labels.map(l => String(l).length)));
@@ -310,29 +375,29 @@
     }
     const cutH = k > 1 && k < n ? (H.height[n - k - 1] + H.height[n - k]) / 2 : null;
     const ticks = this.tlTicks(0, hmax, 5);
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + Ht, width: '100%', role: 'img', 'aria-label': 'Dendrogram', ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: Ht, fill: '#FFFFFF' }),
+    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + Ht, width: '100%', role: 'img', 'aria-label': 'Dendrogram', ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: Ht, fill: '#FFFFFF' }),
       ticks.filter(t => t <= hmax).map((t, i) => { const a = P(0, t), b = P(n - 1, t); return h('g', { key: 'g' + i }, h('line', { x1: horiz ? a[0] : 40, x2: horiz ? a[0] : W - 10, y1: horiz ? 22 : a[1], y2: horiz ? 30 + (n - 1) * step + 6 : a[1], stroke: '#F1EBDF' }), h('text', { x: horiz ? a[0] : 36, y: horiz ? Ht - 14 : a[1] + 3, fontSize: 9.5, textAnchor: horiz ? 'middle' : 'end', fontFamily: "'Space Mono', monospace", fill: '#8A8070' }, this.fmt(t, 2))); }),
       ...segs,
       cutH != null ? (() => { const a = P(-0.5, cutH), b = P(n - 0.5, cutH); return h('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: '#934425', strokeDasharray: '4 3', strokeWidth: 1.3 }); })() : null,
-      H.order.map((leaf, i) => { const [x, y] = P(i, 0); return h('text', { key: 'l' + i, x: horiz ? x - 6 : x, y: horiz ? y + 3.5 : y + 10, fontSize: Math.min(11, step * 0.75), textAnchor: horiz ? 'end' : 'end', transform: horiz ? undefined : 'rotate(-60 ' + x + ' ' + (y + 10) + ')', fontFamily: "'Space Mono', monospace", fontWeight: 700, fill: this.tlPal(cl[leaf] - 1) }, String(labels[leaf]).slice(0, 30)); }));
+      H.order.map((leaf, i) => { const [x, y] = P(i, 0); return h('text', { key: 'l' + i, x: horiz ? x - 6 : x, y: horiz ? y + 3.5 : y + 10, fontSize: Math.min(11, step * 0.75), textAnchor: horiz ? 'end' : 'end', transform: horiz ? undefined : 'rotate(-60 ' + x + ' ' + (y + 10) + ')', fontFamily: "'Space Mono', monospace", fontWeight: 700, fill: this.tlPal(cl[leaf] - 1) }, String(labels[leaf]).slice(0, 30)); })));
   }
   tlDotsSvg(key, pts, o) {
     const h = React.createElement, n = pts.length, rowH = 22, W = 760, L = Math.min(240, 16 + 7 * Math.max(...pts.map(p => String(p.label).length))), Tt = 18, H = Tt + n * rowH + 36;
     const xs = pts.flatMap(p => [p.x, p.lo, p.hi]).filter(isFinite), ticks = this.tlTicks(Math.min(...xs), Math.max(...xs), 6), t0 = ticks[0], t1 = ticks[ticks.length - 1], X = v => L + (W - L - 20) * (v - t0) / ((t1 - t0) || 1);
     const ord = pts.map((p, i) => i).sort((a, b) => pts[a].x - pts[b].x);
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': o.xlab, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
+    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': o.xlab, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       ticks.map((t, i) => h('g', { key: i }, h('line', { x1: X(t), x2: X(t), y1: Tt - 6, y2: Tt + n * rowH, stroke: '#ECE6DA' }), h('text', { x: X(t), y: Tt + n * rowH + 14, fontSize: 10, textAnchor: 'middle', fontFamily: "'Space Mono', monospace", fill: '#6B6455' }, this.fmt(t, 1)))),
       ord.map((i, r) => { const p = pts[i], y = Tt + r * rowH + rowH / 2; return h('g', { key: i }, h('text', { x: L - 8, y: y + 4, fontSize: 11.5, textAnchor: 'end', fontFamily: "'Hanken Grotesk', sans-serif", fontWeight: 600, fill: '#1A1711' }, String(p.label).slice(0, 34)), isFinite(p.lo) ? h('line', { x1: X(p.lo), x2: X(p.hi), y1: y, y2: y, stroke: '#2E7D58', strokeWidth: 2 }) : null, h('circle', { cx: X(p.x), cy: y, r: 4.5, fill: '#194F39' })); }),
-      h('text', { x: (L + W) / 2, y: H - 4, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.xlab));
+      h('text', { x: (L + W) / 2, y: H - 4, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.xlab)));
   }
   tlScatterSvg(key, pts, o) {
     const h = React.createElement, W = 760, H = 460, M = 50, xs = pts.map(p => p.x), ys = pts.map(p => p.y), tx = this.tlTicks(Math.min(...xs), Math.max(...xs), 6), ty = this.tlTicks(Math.min(...ys), Math.max(...ys), 6);
     const X = v => M + (W - 2 * M) * (v - tx[0]) / ((tx[tx.length - 1] - tx[0]) || 1), Y = v => H - M - (H - 2 * M) * (v - ty[0]) / ((ty[ty.length - 1] - ty[0]) || 1);
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Correspondence analysis', ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
+    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Correspondence analysis', ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       tx.map((t, i) => h('g', { key: 'x' + i }, h('line', { x1: X(t), x2: X(t), y1: M - 10, y2: H - M, stroke: t === 0 ? '#B5AA96' : '#F1EBDF' }), h('text', { x: X(t), y: H - M + 14, fontSize: 10, textAnchor: 'middle', fontFamily: "'Space Mono', monospace", fill: '#6B6455' }, this.fmt(t, 1)))),
       ty.map((t, i) => h('g', { key: 'y' + i }, h('line', { x1: M, x2: W - M, y1: Y(t), y2: Y(t), stroke: t === 0 ? '#B5AA96' : '#F1EBDF' }), h('text', { x: M - 6, y: Y(t) + 3.5, fontSize: 10, textAnchor: 'end', fontFamily: "'Space Mono', monospace", fill: '#6B6455' }, this.fmt(t, 1)))),
       pts.map((p, i) => h('g', { key: i }, h('circle', { cx: X(p.x), cy: Y(p.y), r: 4.5, fill: '#2E7D58' }), h('text', { x: X(p.x) + 7, y: Y(p.y) + 4, fontSize: 11, fontFamily: "'Hanken Grotesk', sans-serif", fontWeight: 600, fill: '#1A1711' }, String(p.label).slice(0, 26)))),
-      h('text', { x: W / 2, y: H - 12, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.xlab), h('text', { x: 14, y: H / 2, fontSize: 10.5, textAnchor: 'middle', transform: 'rotate(-90 14 ' + H / 2 + ')', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.ylab));
+      h('text', { x: W / 2, y: H - 12, fontSize: 10.5, textAnchor: 'middle', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.xlab), h('text', { x: 14, y: H / 2, fontSize: 10.5, textAnchor: 'middle', transform: 'rotate(-90 14 ' + H / 2 + ')', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#5D5648' }, o.ylab)));
   }
 
   // ---- word-cloud layout: pixel-accurate packing on a spiral (as wordcloud2 / ggwordcloud), seeded
@@ -344,14 +409,17 @@
       this._tlFontsReady = 'loading';
       Promise.all(['600 30px "Hanken Grotesk"', '700 30px "Bricolage Grotesque"', '700 30px "Space Mono"'].map(f => document.fonts.load(f).catch(() => null))).then(() => { this._tlFontsReady = true; this._tlCL = new Map(); this.forceUpdate(); });
     }
-    const out = { placed: [], dropped: 0 };
-    if (!words.length) return out;
+    if (!words.length) return { placed: [], dropped: 0 };
     const fam = o.font === 'Georgia' ? 'Georgia, serif' : '"' + o.font + '", sans-serif', wt = o.font === 'Hanken Grotesk' ? 600 : 700;
     const vmax = o.vmax ?? Math.max(...words.map(w => w.value)), vmin = o.vmin ?? Math.min(...words.map(w => w.value));
-    const maxF = o.big ? Math.min(H * 0.28, W * 0.15) : Math.min(H * 0.2, W * 0.11), minF = Math.max(9.5, maxF * (o.big ? 0.12 : 0.2));
-    const cell = 2, GW = Math.ceil(W / cell), GH = Math.ceil(H / cell), board = new Uint8Array(GW * GH);
     let cv = null, ctx = null;
     try { cv = this._tlCv || (this._tlCv = document.createElement('canvas')); ctx = cv.getContext && cv.getContext('2d', { willReadFrequently: true }); } catch (e) { ctx = null; }
+    // build .116: when words do not fit, the whole cloud is laid out again a size smaller (up to three times), keeping the
+    // pass that drops the fewest words
+    const run = sc => {
+    const out = { placed: [], dropped: 0 };
+    const maxF = sc * (o.big ? Math.min(H * 0.28, W * 0.15) : Math.min(H * 0.2, W * 0.11)), minF = Math.max(sc < 1 ? 8 : 9.5, maxF * (o.big ? 0.12 : 0.2));
+    const cell = 2, GW = Math.ceil(W / cell), GH = Math.ceil(H / cell), board = new Uint8Array(GW * GH);
     let s = (o.seed >>> 0) || 1; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     const shape = o.shape || 'ellipse', cx = GW / 2, cy = GH / 2;
     const inside = (x, y) => { const nx = (x - cx) / (GW / 2), ny = (y - cy) / (GH / 2); if (shape === 'square') return Math.abs(nx) <= 1 && Math.abs(ny) <= 1; if (shape === 'circle') { const r = Math.min(GW, GH) / 2; const dx = (x - cx) / r, dy = (y - cy) / r; return dx * dx + dy * dy <= 1; } if (shape === 'diamond') return Math.abs(nx) + Math.abs(ny) <= 1; if (shape === 'triangle') return ny >= -1 && Math.abs(nx) <= (ny + 1) / 2; if (shape === 'star') { const a = Math.atan2(ny, nx), r = Math.hypot(nx, ny), k = 0.55 + 0.45 * Math.pow(Math.abs(Math.cos(2.5 * a + Math.PI / 4)), 2.2); return r <= k; } return nx * nx + ny * ny <= 1.08; };
@@ -390,6 +458,10 @@
       }
       if (!placed) out.dropped++;
     }
+    return out;
+    };
+    let out = run(1);
+    for (const sc of [0.86, 0.74, 0.64]) { if (!out.dropped) break; const o2 = run(sc); if (o2.dropped < out.dropped) out = o2; }
     if (this._tlFontsReady === true) { this._tlCL.set(key, out); if (this._tlCL.size > 60) this._tlCL.delete(this._tlCL.keys().next().value); }
     return out;
   }

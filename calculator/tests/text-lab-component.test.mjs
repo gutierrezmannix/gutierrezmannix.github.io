@@ -191,10 +191,10 @@ test('build .98: Over time layouts with a group column, the length of the texts,
   c.state.tl.time = { ...c.state.tl.time, what: 'len', lines: 'auto' }; t = await render(); s = text(t);
   assert.match(s, /All words/); assert.match(s, /Words kept after cleaning/); assert.match(s, /Characters/); assert.match(s, /Median per text/); assert.match(s, /Total per/);
   svg = find(t, n => n.tag === 'svg')[0]; assert.equal(svg.props['aria-label'], 'Mean words per text'); assert.equal(find(svg, n => n.tag === 'polyline').length, 2, 'a line per author');
-  assert.match(s, /df\$len <- ntoken\(toks\)/);
+  assert.match(s, /df\$len <- nw/, "all words: nw from the recipe (build .116)");
   const raw = c.tlRawWords(c.tlCtx ? c.tlCtx().C : c._tlJobs[Object.keys(c._tlJobs)[0]].value); assert.ok(raw.length >= 230 && raw[0] > 0 && raw[7] === 0, 'words per text before cleaning (the blank text has 0)');
   c.state.tl.time.lenOf = 'chars'; c.state.tl.time.lenAs = 'median'; t = await render(); s = text(t);
-  assert.equal(find(t, n => n.tag === 'svg')[0].props['aria-label'], 'Median characters per text'); assert.match(s, /nchar\(df\$`texto`\)/); assert.match(s, /FUN = median/);
+  assert.equal(find(t, n => n.tag === 'svg')[0].props['aria-label'], 'Median characters per text'); assert.match(s, /nchar\(text0\)/); assert.match(s, /FUN = median/);
   { const ys = find(t, n => n.tag === 'svg')[0], tk = find(ys, n => n.tag === 'text').map(text).map(Number).filter(v => isFinite(v) && v > 0); assert.ok(Math.max(...tk) >= 60, 'characters, not words, on the axis: ' + tk.join(' ')); }
   c.state.tl.time.lenOf = 'kept'; c.state.tl.time.lenAs = 'sum'; t = await render(); assert.match(find(t, n => n.tag === 'svg')[0].props['aria-label'], /^Total words per (year|quarter|month|week|day) \(after cleaning\)$/);
   // kwic: wide sides, the row number opens the Data tab at that row, a click shows the passage

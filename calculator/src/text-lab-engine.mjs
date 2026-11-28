@@ -60,10 +60,14 @@ export function tlParsePatterns(str) {
   const out = []; const s = String(str || '').normalize('NFC');
   const re = /\s*(?:"([^"]*)"|([^,;\n]+))/g; let m;
   while ((m = re.exec(s))) {
-    let raw = (m[1] != null ? m[1] : m[2]).trim(); if (!raw) continue;
-    let neg = false; if (raw[0] === '-' && raw.length > 1 && m[1] == null) { neg = true; raw = raw.slice(1).trim(); }
-    const parts = raw.toLowerCase().split(/\s+/).filter(Boolean);
-    if (parts.length) out.push({ src: (neg ? '-' : '') + parts.join(' '), neg, parts });
+    // build .116: outside quotes, " -word" after a space starts a new excluded item ("crisis -crisis económica" = crisis, minus the phrase)
+    const items = m[1] != null ? [m[1]] : m[2].split(/\s+(?=-[^\s-])/);
+    for (let raw of items) {
+      raw = raw.trim(); if (!raw) continue;
+      let neg = false; if (raw[0] === '-' && raw.length > 1 && m[1] == null) { neg = true; raw = raw.slice(1).trim(); }
+      const parts = raw.toLowerCase().split(/\s+/).filter(Boolean);
+      if (parts.length) out.push({ src: (neg ? '-' : '') + parts.join(' '), neg, parts });
+    }
   }
   return out;
 }
@@ -482,7 +486,8 @@ export function tlTextStats(C, texts, opts) {
     if (nTok >= W) { let u = 0, sum = 0, k = 0; for (let i = 0; i < nTok; i++) { const t = ids[i]; if (win[t]++ === 0) u++; if (i >= W) { const o = ids[i - W]; if (--win[o] === 0) u--; } if (i >= W - 1) { sum += u / W; k++; } } for (const t of ids) win[t] = 0; out.mattr[d] = sum / k; }
     else out.mattr[d] = nTok ? nTyp / nTok : NaN;
     const wps = nTok / sents, spw = nTok ? syl / nTok : NaN;
-    out.read[d] = !nTok ? NaN : lang === 'en' ? 206.835 - 1.015 * wps - 84.6 * spw : 206.84 - 60 * spw - 1.02 * wps;
+    // build .116: Flesch (English) and Fernández-Huerta (Spanish) only; other languages have no formula here
+    out.read[d] = !nTok || (lang !== 'en' && lang !== 'es') ? NaN : lang === 'en' ? 206.835 - 1.015 * wps - 84.6 * spw : 206.84 - 60 * spw - 1.02 * wps;
   }
   return out;
 }
