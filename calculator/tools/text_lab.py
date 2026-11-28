@@ -1,7 +1,7 @@
 """Text analysis redesign (Design A) and the Excel (.xlsx) reader.
 
 Integrates into calculator/index.html, idempotently:
-  engine     src/text-lab-data.mjs, src/text-lab-stem.mjs, src/text-lab-engine.mjs, src/xlsx-reader.mjs
+  engine     src/text-lab-data.mjs, src/text-lab-syl.mjs, src/text-lab-stem.mjs, src/text-lab-engine.mjs, src/xlsx-reader.mjs
   component  src/text-lab.js, text-lab-ui.js, text-lab-explore.js, text-lab-measure.js, text-lab-save.js
   template   the Text analysis tab (src/text-lab.css), Excel in the file prompts, sheet picker
   assets     src/lemmas/*_lemma_lookup.json.gz (lazy, decompressed on demand)
@@ -56,7 +56,7 @@ def sc_end(t, start):
 
 def integrate_engine(e):
     begin, end = '// GM26 text lab module begin', '// GM26 text lab module end'
-    src = '\n'.join((ROOT / 'src' / f).read_text() for f in ['text-lab-data.mjs', 'text-lab-stem.mjs', 'text-lab-engine.mjs', 'xlsx-reader.mjs'])
+    src = '\n'.join((ROOT / 'src' / f).read_text() for f in ['text-lab-data.mjs', 'text-lab-syl.mjs', 'text-lab-stem.mjs', 'text-lab-engine.mjs', 'xlsx-reader.mjs'])
     return between(e, begin, end, begin + '\n' + src.rstrip() + '\n' + end)
 
 

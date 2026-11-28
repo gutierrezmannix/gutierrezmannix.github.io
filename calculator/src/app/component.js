@@ -3249,7 +3249,28 @@ class Component extends DCLogic {
       this.tlBanner('info', 'λ measures how strongly the words stick together; z is λ divided by its standard error (z above 3.3 ≈ p < .001). Phrases start and end with a content word. ', h('b', null, 'Join'), ' makes a phrase count as one word everywhere.'),
       h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, h('th', null, 'Phrase'), h('th', { className: 'n' }, 'Count'), h('th', { className: 'n' }, 'λ'), h('th', { className: 'n' }, 'z'), h('th', null, ''))),
         h('tbody', null, rows.map(r => { const p = r.words.join(' '), on = phrases.includes(p); return h('tr', { key: p }, h('td', { className: 'w' }, h('button', { type: 'button', className: 'tl-link', onClick: () => this.tlSet({ q: '"' + p + '"', sub: 'context', qOff: [] }) }, p)), h('td', { className: 'n' }, this.fmtN(r.count)), h('td', { className: 'n' }, r.lambda.toFixed(2)), h('td', { className: 'n' }, r.z.toFixed(1)), h('td', null, this.tlChip(on ? '✓ joined' : 'Join', on, () => this.tlSetIn('rec', { phrases: on ? phrases.filter(x => x !== p) : phrases.concat([p]) })))); })))),
-      this.tlRcode('toks_p <- tokens(corp, remove_punct = TRUE, remove_url = TRUE) |> tokens_tolower()   # stopwords kept: phrases need them\ntextstat_collocations(toks_p, size = ' + P.size + ', min_count = ' + min + ')   # can take several minutes on long texts'));
+      this.tlRcode(this.tlCollR(T, P.size, min, langs)));
+  }
+  // build .115: R code that gives this table exactly. A phrase on this page never runs across . ! ? ; : … a line break or a
+  // spaced dash, nor across a link, #hashtag, @mention, number or emoji; each such piece becomes its own text, so that
+  // textstat_collocations counts the same word sequences (with padding it would also count the sequences that touch a gap)
+  tlCollR(T, size, min, langs) {
+    const sw = langs.map(l => 'stopwords("' + l + '"' + (T.rec.stopSource === 'iso' ? ', source = "stopwords-iso"' : '') + ')');
+    const L = ['brk <- " qqbrkqq "', 'txt <- gsub("[\\u2010\\u2011]", "-", as.character(corp))   # Unicode hyphens are hyphens',
+      'txt <- gsub("(?i)(https?://|www[.])[^\\\\s<>\\"“”\'‘’]+", brk, txt, perl = TRUE)   # links',
+      'txt <- gsub("(?<![\\\\p{L}\\\\p{M}\\\\p{N}_@#])[#@](?=[\\\\p{L}\\\\p{M}\\\\p{N}_]*[\\\\p{L}\\\\p{M}\\\\p{N}])[\\\\p{L}\\\\p{M}\\\\p{N}_]+", brk, txt, perl = TRUE)   # #hashtags and @mentions',
+      'txt <- stringi::stri_replace_all_regex(txt, "\\\\p{Extended_Pictographic}(?:\\\\x{FE0F}|\\\\x{200D}\\\\p{Extended_Pictographic}|[\\\\x{1F3FB}-\\\\x{1F3FF}])*|[\\\\x{1F1E6}-\\\\x{1F1FF}]{2}", brk)   # emoji',
+      'txt <- gsub("(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=\\\\p{N})(*SKIP)(*F)|[.!?;:…\\\\r\\\\n]|\\\\s[-–—]\\\\s", brk, txt, perl = TRUE)   # sentence ends, ; : … and spaced dashes',
+      'm <- gregexpr("[\\\\p{L}\\\\p{M}\\\\p{N}]+(?:(?:[-\'’@]|[.,:](?=\\\\p{N}))[\\\\p{L}\\\\p{M}\\\\p{N}]+)*", txt, perl = TRUE)   # the words and numbers of the page',
+      'regmatches(txt, m) <- lapply(regmatches(txt, m), function(v) ifelse(grepl("\\\\p{L}", v, perl = TRUE), paste0(" ", gsub("@", "\\u2027", v, fixed = TRUE), " "), brk))   # numbers end a phrase; tod@s stays one word; mil–millones is two',
+      'pieces <- unlist(strsplit(txt, "qqbrkqq", fixed = TRUE))',
+      'toks_p <- tokens(pieces, remove_punct = TRUE, remove_symbols = TRUE) |> tokens_tolower()   # stopwords kept: phrases need them',
+      'toks_p <- tokens_replace(toks_p, types(toks_p), gsub("\\u2027", "@", types(toks_p), fixed = TRUE), valuetype = "fixed")',
+      'co <- textstat_collocations(toks_p, size = ' + size + ', min_count = ' + min + ')   # can take several minutes on long texts'];
+    if (sw.length) L.push((T.rec.fold ? 'fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")\n' : '') + 'sw <- ' + (T.rec.fold ? 'fold(c(' + sw.join(', ') + '))' : 'c(' + sw.join(', ') + ')'),
+      'w <- strsplit(co$collocation, " ", fixed = TRUE)', 'co <- co[!vapply(w, function(x) any(' + (T.rec.fold ? 'fold(x[c(1, length(x))])' : 'x[c(1, length(x))]') + ' %in% sw), NA), ]   # phrases start and end with a content word, as on this page');
+    L.push('head(co[order(-co$z), ], 60)');
+    return L.join('\n');
   }
   tlSlim(C) { return { n: C.n, docs: C.docs, types: C.types, kind: C.kind, tok: C.tok, brk: C.brk, off: C.off, blank: C.blank }; }
 
@@ -3283,7 +3304,7 @@ class Component extends DCLogic {
     const sig = res.rows.filter(r => isFinite(r.p) && r.p < 0.001);
     const story = this.tlBanner('ok', h('b', null, 'What this means: '), tName + ' uses ' + words(top) + ' much more than ' + rName + '. ' + (bot.length ? rName.charAt(0).toUpperCase() + rName.slice(1) + ' uses ' + words(bot) + ' more. ' : '') + this.fmtN(sig.length) + ' words differ with p < .001 (each used at least ' + K.min + ' times). Read them in context before quoting.');
     return h('div', { className: 'tl-col' }, this.tlPanel('Compare groups', 'which words set one group apart (textstat_keyness)', null, ctl, story, svg, this.tlExportRow('tlkey', 'keyness'), tbl,
-      this.tlRcode('# dfmat is the cleaned dfm from the recipe above (stopwords removed), as on this page\n' + (ref >= 0 ? 'dfk <- dfm_subset(dfmat, `' + by + '` %in% c("' + tName + '", "' + rName + '"))   # against one group only\n' : 'dfk <- dfmat\n') + 'key <- textstat_keyness(dfm_group(dfk, groups = `' + by + '`), target = "' + tName + '", measure = "' + K.measure + '")\n' + (K.measure === 'exact' ? 'Tt <- sum(key$n_target); Tr <- sum(key$n_reference)   # all words of each side\nkey$log_or <- log(((key$n_target + 0.5) * (Tr - key$n_reference + 0.5)) / ((key$n_reference + 0.5) * (Tt - key$n_target + 0.5)))\n' : '') + 'key <- key[key$n_target + key$n_reference >= ' + K.min + ', ]   # words used at least ' + K.min + ' times, as the page shows\n' + (K.measure === 'exact' ? 'key <- key[order(-key$log_or, key$p), ]   # ranked as on the page: log odds ratio (+0.5), then p\n' : '') + 'head(key, ' + n + '); tail(key, ' + n + ')\n' + (K.measure === 'exact' ? 'key$exact <- key$log_or   # the plot needs finite values: draw the log odds ratio, as on the page\n' : '') + 'textplot_keyness(key, n = ' + n + ')')));
+      this.tlRcode('# dfmat is the cleaned dfm from the recipe above (stopwords removed), as on this page\n' + (ref >= 0 ? 'dfk <- dfm_subset(dfmat, `' + by + '` %in% c("' + tName + '", "' + rName + '"))   # against one group only\n' : 'dfk <- dfmat\n') + 'key <- textstat_keyness(dfm_group(dfk, groups = `' + by + '`), target = "' + tName + '", measure = "' + K.measure + '")\n' + (K.measure === 'exact' ? 'Tt <- sum(key$n_target); Tr <- sum(key$n_reference)   # all words of each side\nkey$log_or <- log(((key$n_target + 0.5) * (Tr - key$n_reference + 0.5)) / ((key$n_reference + 0.5) * (Tt - key$n_target + 0.5)))\n' : '') + 'key <- key[key$n_target + key$n_reference >= ' + K.min + ', ]   # words used at least ' + K.min + ' times, as the page shows\n' + 'key <- key[order(-key[[2]], ' + (K.measure === 'exact' ? '-key$log_or, key$p, ' : '') + '-(key$n_target + key$n_reference)), ]   # ties in the same order as this page\n' + 'head(key, ' + n + '); tail(key, ' + n + ')\n' + (K.measure === 'exact' ? 'key$exact <- key$log_or   # the plot needs finite values: draw the log odds ratio, as on the page\n' : '') + 'textplot_keyness(key, n = ' + n + ')')));
   }
 
   // in context: kwic + match list + by group
@@ -3673,8 +3694,8 @@ class Component extends DCLogic {
     const S = this.memo('tlStats|' + C.key + '|' + lang, () => E.tlTextStats(C, C.texts, { lang, window: 50 }));
     const G = T.by ? this.tlGroupsOf(T, C, T.by) : null, groups = G ? G.labels.map((l, i) => i).sort((a, b) => G.count[b] - G.count[a]).slice(0, 20) : [null];
     const nd = C.off.length - 1, mask = ctx.mask;
-    const agg = groups.map(g => { const o = { n: 0, tokens: 0, types: 0, sents: 0, mattr: 0, nm: 0, read: 0, nr: 0, wlen: 0 }; for (let d = 0; d < nd; d++) { if (C.blank[d] || (mask && !mask[d]) || (G && G.g[d] !== g)) continue; o.n++; o.tokens += S.tokens[d]; o.types += S.types[d]; o.sents += S.sents[d]; if (isFinite(S.mattr[d])) { o.mattr += S.mattr[d]; o.nm++; } if (isFinite(S.read[d])) { o.read += S.read[d]; o.nr++; } if (isFinite(S.wlen[d])) o.wlen += S.wlen[d]; } return o; });
-    const rows = groups.map((g, i) => { const o = agg[i]; return [G ? G.labels[g] : 'All texts', this.fmtN(o.n), this.fmt(o.tokens / o.n, 1), this.fmt(o.types / o.n, 1), this.fmt(o.sents / o.n, 1), this.fmt(o.wlen / o.n, 2), o.nm ? (o.mattr / o.nm).toFixed(3) : '—', o.nr ? this.fmt(o.read / o.nr, 1) : '—']; });
+    const agg = groups.map(g => { const o = { n: 0, tokens: 0, types: 0, sents: 0, mattr: 0, nm: 0, read: 0, nr: 0, wlen: 0, nw: 0 }; for (let d = 0; d < nd; d++) { if (C.blank[d] || (mask && !mask[d]) || (G && G.g[d] !== g)) continue; o.n++; o.tokens += S.tokens[d]; o.types += S.types[d]; o.sents += S.sents[d]; if (isFinite(S.mattr[d])) { o.mattr += S.mattr[d]; o.nm++; } if (isFinite(S.read[d])) { o.read += S.read[d]; o.nr++; } if (isFinite(S.wlen[d])) { o.wlen += S.wlen[d]; o.nw++; } } return o; });
+    const rows = groups.map((g, i) => { const o = agg[i]; return [G ? G.labels[g] : 'All texts', this.fmtN(o.n), this.fmt(o.tokens / o.n, 1), this.fmt(o.types / o.n, 1), this.fmt(o.sents / o.n, 1), (o.nw ? this.fmt(o.wlen / o.nw, 2) : '—'), o.nm ? (o.mattr / o.nm).toFixed(3) : '—', o.nr ? this.fmt(o.read / o.nr, 1) : '—']; });
     const lens = []; for (let d = 0; d < nd; d++) if (!C.blank[d] && (!mask || mask[d])) lens.push(S.tokens[d]);
     lens.sort((a, b) => a - b);
     const q = p => lens.length ? lens[Math.min(lens.length - 1, Math.floor(p * lens.length))] : 0;
@@ -3682,10 +3703,31 @@ class Component extends DCLogic {
     const histSvg = this.tlBarsSvg('tllen', hist.map((c, i) => ({ label: Math.round(i * mx / bins) + '–' + Math.round((i + 1) * mx / bins), value: c, color: '#357F93' })), { title: 'Words per text (all words, before cleaning)', xlab: 'number of texts', vertical: true });
     return h('div', { className: 'tl-col' }, this.tlPanel('Text statistics', G ? 'by ' + T.by : 'all texts', null,
       h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, ['Group', 'Texts', 'Words', 'Different words', 'Sentences', 'Letters per word', 'Vocabulary richness (MATTR)', lang === 'en' ? 'Reading ease (Flesch)' : 'Reading ease (Fernández-Huerta)'].map((c, i) => h('th', { key: i, className: i ? 'n' : '' }, c)))), h('tbody', null, rows.map((r, i) => h('tr', { key: i }, r.map((c, j) => h('td', { key: j, className: j ? 'n' : 'w' }, c))))))),
-      this.tlBanner('info', 'Averages per text. MATTR is the share of different words in every 50-word window (textstat_lexdiv(measure = "MATTR")); it does not fall as texts get longer the way the plain type–token ratio does. Reading ease: higher = easier; the Spanish score uses Fernández-Huerta’s formula with approximate syllable counts.'),
+      this.tlBanner('info', 'Averages per text. MATTR is the share of different words in every 50-word window (textstat_lexdiv(measure = "MATTR")); it does not fall as texts get longer the way the plain type–token ratio does. Reading ease: higher = easier; English uses Flesch with quanteda’s syllable counts (nsyllable), other languages Fernández-Huerta’s formula with approximate syllable counts.'),
       this.tlBtn('Save word counts as variables', () => { this.tlSetIn('save', { nwords: true }); this.tlSet({ step: 'save' }); })),
       this.tlPanel('Length of the texts', 'median ' + q(0.5) + ' words · 90% have ' + q(0.05) + '–' + q(0.95), null, histSvg, this.tlExportRow('tllen', 'text-lengths'),
-        this.tlRcode('textstat_summary(corp)\ntextstat_lexdiv(tokens_subset(toks, ntoken(toks) >= 50), measure = "MATTR", MATTR_window = 50)   # texts of 50+ words; needs a lot of memory on long texts\ntextstat_readability(corp, measure = "Flesch")')));
+        this.tlRcode(this.tlStatsR(T, lang))));
+  }
+  // build .115: R code that gives this table (the page's words: no numbers, links, #hashtags, @mentions or emoji). English
+  // syllables are nsyllable's, as textstat_readability; quanteda has no Fernández-Huerta, so it is written out
+  tlStatsR(T, lang) {
+    const en = lang === 'en', L = ['txt <- as.character(corp); keep <- nzchar(trimws(txt))   # blank texts are left out, as on this page',
+      're_w <- "(?i)(?:https?://|www[.])[^\\\\s<>\\"“”\'‘’]+(*SKIP)(*F)|(?<![\\\\p{L}\\\\p{M}\\\\p{N}_@#])[#@](?=[\\\\p{L}\\\\p{M}\\\\p{N}_]*[\\\\p{L}\\\\p{M}\\\\p{N}])[\\\\p{L}\\\\p{M}\\\\p{N}_]+(*SKIP)(*F)|[\\\\p{L}\\\\p{M}\\\\p{N}]+(?:(?:[-\'’@]|[.,:](?=\\\\p{N}))[\\\\p{L}\\\\p{M}\\\\p{N}]+)*"',
+      'tx <- gsub("[\\u2010\\u2011]", "-", stringi::stri_trans_nfc(txt))',
+      'w <- lapply(regmatches(tx, gregexpr(re_w, tx, perl = TRUE)), function(v) tolower(v[grepl("\\\\p{L}", v, perl = TRUE)]))   # the words of each text',
+      'n_words <- lengths(w); n_types <- lengths(lapply(w, unique))',
+      'n_sent <- pmax(1, lengths(regmatches(txt, gregexpr("[.!?…]+(?=\\\\s|$)|\\\\n\\\\s*\\\\n", txt, perl = TRUE))) + !grepl("[.!?…]\\\\s*$", trimws(txt), perl = TRUE))',
+      'mattr <- vapply(w, function(v) { n <- length(v); if (n < 50) return(if (n) length(unique(v)) / n else NaN); mean(vapply(seq_len(n - 49), function(i) length(unique(v[i:(i + 49)])), 0)) / 50 }, 0)   # MATTR (window 50); shorter texts: type-token ratio'];
+    if (en) L.push('syl <- vapply(w, function(v) { s <- nsyllable::nsyllable(v); sum(ifelse(is.na(s), 1, s)) }, 0)   # syllables as textstat_readability',
+      'ease <- ifelse(n_words > 0, 206.835 - 1.015 * n_words / n_sent - 84.6 * syl / n_words, NA)   # Flesch reading ease');
+    else L.push('fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")',
+      'syl_es <- function(x) { x <- fold(x); g <- regmatches(x, gregexpr("[aeiouy]+", x, ignore.case = TRUE)); vapply(g, function(v) if (!length(v)) 1 else max(1, sum(1 + lengths(regmatches(tolower(v), gregexpr("(?<=[aeo])[aeo]", tolower(v), perl = TRUE))))), 0) }   # vowel groups; two strong vowels (a e o) are two syllables',
+      'syl <- vapply(w, function(v) sum(syl_es(v)), 0)',
+      'ease <- ifelse(n_words > 0, 206.84 - 60 * syl / n_words - 1.02 * n_words / n_sent, NA)   # Fernández-Huerta reading ease (Law\'s correction: words per sentence)');
+    L.push('st <- data.frame(group = ' + (T.by ? 'as.character(docvars(corp, "' + T.by + '"))' : '"All texts"') + ', words = n_words, different_words = n_types, sentences = n_sent,',
+      '  letters_per_word = vapply(w, function(v) mean(nchar(v)), 0), mattr, reading_ease = ease)[keep, ]',
+      'aggregate(. ~ group, data = st, FUN = function(v) mean(v, na.rm = TRUE), na.action = na.pass)   # averages per text, as in the table');
+    return L.join('\n');
   }
   // ---- step 4: measure
   tlStepMeasure(ctx) {
@@ -4068,22 +4110,33 @@ class Component extends DCLogic {
     let out = null;
     if (SC.method === 'wordfish') {
       const key = 'tlWF|' + FT.sig + '|' + by + '|' + gi.join(',');
-      const J = this.tlJob(key, 'tlWordfish', () => [M, { iter: 150 }], 'Fitting Wordfish');
+      const J = this.tlJob(key, 'tlWordfish', () => [M, { iter: 150, dir: [0, 1] }], 'Fitting Wordfish');
       if (!J.done) out = this.tlPending(J.label);
-      else if (J.value) { const R = J.value; const ends = feats.map((f, j) => [f, R.beta[j]]).sort((a, b) => a[1] - b[1]); out = h('div', { className: 'tl-col' }, this.tlDotsSvg('tlwf', gi.map((g, i) => ({ label: G.labels[g], x: R.theta[i], lo: R.theta[i] - 1.96 * R.se[i], hi: R.theta[i] + 1.96 * R.se[i] })), { xlab: 'estimated position (θ) with 95% interval' }), this.tlExportRow('tlwf', 'wordfish'), this.tlBanner('info', h('b', null, 'Low end words: '), ends.slice(0, 12).map(e => FT.label[e[0]]).join(', '), h('br'), h('b', null, 'High end words: '), ends.slice(-12).reverse().map(e => FT.label[e[0]]).join(', ')), this.tlRcode('library(quanteda.textmodels)\ntmod <- textmodel_wordfish(dfm_group(dfmat, groups = `' + by + '`))\ntextplot_scale1d(tmod)')); }
+      else if (J.value) { const R = J.value; const ends = feats.map((f, j) => [f, R.beta[j]]).sort((a, b) => a[1] - b[1]); out = h('div', { className: 'tl-col' }, this.tlDotsSvg('tlwf', gi.map((g, i) => ({ label: G.labels[g], x: R.theta[i], lo: R.theta[i] - 1.96 * R.se[i], hi: R.theta[i] + 1.96 * R.se[i] })), { xlab: 'estimated position (θ) with 95% interval' }), this.tlExportRow('tlwf', 'wordfish'), this.tlBanner('info', h('b', null, 'Low end words: '), ends.slice(0, 12).map(e => FT.label[e[0]]).join(', '), h('br'), h('b', null, 'High end words: '), ends.slice(-12).reverse().map(e => FT.label[e[0]]).join(', ')), this.tlRcode(this.tlScaleR(by, gi.length) + '\ntmod <- textmodel_wordfish(dfg, dir = match(c(' + JSON.stringify(String(G.labels[gi[0]])) + ', ' + JSON.stringify(String(G.labels[gi[1]])) + '), docnames(dfg)))   # ' + G.labels[gi[0]] + ' on the left, as on this page\nsummary(tmod)\ntextplot_scale1d(tmod)')); }
     } else if (SC.method === 'wordscores') {
       const ref = SC.ref || {};
       const scores = gi.map(g => { const v = ref[G.labels[g]]; return v === '' || v == null ? NaN : Number(v); });
       const inputs = h('div', { className: 'tl-row' }, ...gi.slice(0, 20).map((g, i) => h('label', { key: g, className: 'tl-field' }, h('span', { className: 'tl-lbl' }, String(G.labels[g]).slice(0, 18)), h('input', { type: 'number', className: 'tl-input num', style: { width: '76px' }, defaultValue: ref[G.labels[g]] ?? '', key: 'ws' + g + (ref[G.labels[g]] ?? ''), placeholder: '—', onBlur: e => set({ ref: Object.assign({}, ref, { [G.labels[g]]: e.target.value }) }) }))));
       const nRef = scores.filter(isFinite).length;
       if (nRef < 2) out = h('div', { className: 'tl-col' }, inputs, this.tlBanner('info', 'Give a known position (e.g. −1 and 1) to at least two groups.'));
-      else { const R = E.tlWordscores(M, scores); out = h('div', { className: 'tl-col' }, inputs, this.tlDotsSvg('tlws', gi.map((g, i) => ({ label: G.labels[g] + (isFinite(scores[i]) ? ' (reference)' : ''), x: R.score[i] })), { xlab: 'Wordscores position (raw)' }), this.tlExportRow('tlws', 'wordscores'), this.tlRcode('tmod <- textmodel_wordscores(dfm_group(dfmat, groups = `' + by + '`), y = refscores)\npredict(tmod)')); }
+      else { const R = E.tlWordscores(M, scores); out = h('div', { className: 'tl-col' }, inputs, this.tlDotsSvg('tlws', gi.map((g, i) => ({ label: G.labels[g] + (isFinite(scores[i]) ? ' (reference)' : ''), x: R.score[i] })), { xlab: 'Wordscores position (raw)' }), this.tlExportRow('tlws', 'wordscores'), this.tlRcode(this.tlScaleR(by, gi.length) + '\nrefscores <- setNames(rep(NA, ndoc(dfg)), docnames(dfg))\n' + gi.filter((g, i) => isFinite(scores[i])).map(g => 'refscores[' + JSON.stringify(String(G.labels[g])) + '] <- ' + scores[gi.indexOf(g)]).join('\n') + '\ntmod <- textmodel_wordscores(dfg, y = refscores)\npredict(tmod)   # raw scores (no LBG rescaling), as on this page')); }
     } else {
       const R = this.memo('tlCA|' + FT.sig + '|' + by + '|' + gi.join(','), () => E.tlCA(M, 2));
-      out = h('div', { className: 'tl-col' }, this.tlScatterSvg('tlca', gi.map((g, i) => ({ label: G.labels[g], x: R.rowCoord[i][0], y: R.rowCoord[i][1] || 0 })), { xlab: 'Dimension 1 (' + this.tlPct(R.inertia[0], 0) + ' of inertia)', ylab: 'Dimension 2 (' + this.tlPct(R.inertia[1] || 0, 0) + ')' }), this.tlExportRow('tlca', 'correspondence-analysis'), this.tlRcode('tmod <- textmodel_ca(dfm_group(dfmat, groups = `' + by + '`))\ntextplot_scale1d(tmod, margin = "documents")'));
+      out = h('div', { className: 'tl-col' }, this.tlScatterSvg('tlca', gi.map((g, i) => ({ label: G.labels[g], x: R.rowCoord[i][0], y: R.rowCoord[i][1] || 0 })), { xlab: 'Dimension 1 (' + this.tlPct(R.inertia[0], 0) + ' of inertia)', ylab: 'Dimension 2 (' + this.tlPct(R.inertia[1] || 0, 0) + ')' }), this.tlExportRow('tlca', 'correspondence-analysis'), this.tlRcode(this.tlScaleR(by, gi.length) + '\ntmod <- textmodel_ca(dfg, nd = 2)\ntmod$rowcoord[, 1:2]   # the positions on this page (signs can be flipped)\ntextplot_scale1d(tmod, margin = "documents")'));
     }
     return h('div', { className: 'tl-col' }, this.tlPanel('Scale', gi.length + ' groups with 100+ words · ' + feats.length + ' words', null, ctl, help, out));
   }
+  // build .115: the R lines that pick the same groups and words as the Scale step (groups with 100+ words, the 1,000
+  // most used words that 2+ of those groups use, links left out), so textmodel_* gets the same matrix as this page
+  tlScaleR(by, nGroups) {
+    const L = ['library(quanteda.textmodels)', 'top <- setdiff(names(topfeatures(dfmat, 1600)), grep("^(https?://|www[.])", featnames(dfmat), value = TRUE))[1:1500]   # the most used words (no links)',
+      'dfg <- dfm_group(dfmat, groups = `' + by + '`)', 'dfg <- dfg[ntoken(dfg) >= 100, ]   # groups with 100+ words'];
+    if (nGroups >= 40) L.push('big <- names(sort(table(docvars(dfmat, "' + by + '")), decreasing = TRUE))', 'dfg <- dfg[docnames(dfg) %in% head(big[big %in% docnames(dfg)], 40), ]   # of those, the 40 with the most texts');
+    L.push('dfg <- dfm_trim(dfm_select(dfg, na.omit(top), valuetype = "fixed"), min_docfreq = 2)   # words that 2+ of these groups use',
+      'dfg <- dfm_select(dfg, head(intersect(top, featnames(dfg)), 1000), valuetype = "fixed")');
+    return L.join('\n');
+  }
+
   // ---- step 5: save to the dataset
   tlStepSave(ctx) {
     const h = React.createElement, { T, C, FT } = ctx, SV = T.save, set = p => this.tlSetIn('save', p), E = this._E;
@@ -4207,17 +4260,43 @@ class Component extends DCLogic {
     // groups that differ only in capital letters are merged on the page (Amlo + amlo): do the same before the corpus
     const Gm = T.by && T.mergeCase ? this.tlGroupsOf(T, C, T.by) : null;
     if (Gm && Gm.merged && Gm.merged.length) L.push('# merge groups that differ only in capital letters (' + Gm.merged.map(m => m.join(' + ')).join('; ') + '), as the page does', 'g <- as.character(df$`' + T.by + '`); top <- tapply(g, tolower(g), function(v) names(which.max(table(v))))', 'df$`' + T.by + '` <- unname(top[tolower(g)])');
-    L.push('corp <- corpus(df, text_field = "' + T.v + '")' + (T.unit === 'sentence' ? ' |> corpus_reshape(to = "sentences")' : ''));
-    L.push('toks <- tokens(corp, remove_punct = TRUE, remove_symbols = ' + (R.emoji === 'remove' ? 'TRUE' : 'FALSE') + ', remove_numbers = ' + (R.num === 'remove' ? 'TRUE' : 'FALSE') + ', remove_url = ' + (R.url === 'remove' ? 'TRUE' : 'FALSE') + ', split_hyphens = ' + (R.hyphen === 'split' ? 'TRUE' : 'FALSE') + ', split_tags = ' + (R.tag === 'word' ? 'TRUE' : 'FALSE') + ') |>\n  tokens_tolower()');
-    if (R.fold) L.push('# ignore accents (keeps ñ and ç): á→a, é→e, ü→u …', 'fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")', 'toks <- tokens_replace(toks, types(toks), fold(types(toks)), valuetype = "fixed")');
-    if (R.mention === 'remove') L.push('toks <- tokens_remove(toks, "@*")');
-    if (R.tag === 'remove') L.push('toks <- tokens_remove(toks, "#*")');
+    // build .115: the lines below reproduce the page's tokens exactly (checked against quanteda on a test corpus)
+    const tx = 'df[["' + T.v + '"]]';
     const ph = (R.phrases || []).map(p => p.join(' '));
-    if (ph.length) L.push('toks_c <- tokens_compound(toks, phrase(' + this.tlRvec(R.fold ? ph.map(E.tlFold) : ph) + '), concatenator = " ")'); else L.push('toks_c <- toks');
+    if (R.url === 'remove') L.push(tx + ' <- gsub("(?i)(https?://|www[.])[^\\\\s<>\\"“”\'‘’]+", " _link_ ", ' + tx + ', perl = TRUE)   # each link becomes one placeholder token (also Https://), dropped below');
+    L.push(tx + ' <- gsub("[\\u2010\\u2011]", "-", ' + tx + ')   # Unicode hyphens are hyphens');
+    // phrases are joined only inside a sentence (not across . ! ? ; : … a line break or a spaced dash), so mark those places
+    if (ph.length) L.push(tx + ' <- gsub("(?i)(?:https?://|www[.])\\\\S+(*SKIP)(*F)|(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=\\\\p{N})(*SKIP)(*F)|[.!?;:…\\\\r\\\\n]|\\\\s[-–—]\\\\s", " qqbrkqq ", ' + tx + ', perl = TRUE)   # sentence breaks, for joining phrases');
+    L.push(tx + ' <- gsub("(?i)(?:https?://|www[.])\\\\S+(*SKIP)(*F)|(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=[\\\\p{L}\\\\p{M}])|(?<=\\\\S)[\\u2012-\\u2015\\u2212](?=\\\\S)", " ", ' + tx + ', perl = TRUE)   # U.S. and mil–millones are two words each, as on the page');
+    L.push(tx + ' <- gsub("(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])@(?=[\\\\p{L}\\\\p{M}\\\\p{N}])", "\\u2027", ' + tx + ', perl = TRUE)   # keep tod@s as one word, as the page does');
+    L.push('corp <- corpus(df, text_field = "' + T.v + '")' + (T.unit === 'sentence' ? ' |> corpus_reshape(to = "sentences")' : ''));
+    const stemFold = R.fold && R.forms === 'stem';
+    L.push('toks <- tokens(corp, remove_punct = TRUE, remove_symbols = ' + (R.emoji === 'remove' && !ph.length ? 'TRUE' : 'FALSE') + ', remove_numbers = ' + (R.num === 'remove' && !ph.length ? 'TRUE' : 'FALSE') + ', remove_url = ' + (R.url === 'remove' ? 'TRUE' : 'FALSE') + ', split_hyphens = ' + (R.hyphen === 'split' ? 'TRUE' : 'FALSE') + ') |>\n  tokens_tolower()');
+    L.push('toks <- tokens_replace(toks, types(toks), gsub("\\u2027", "@", types(toks), fixed = TRUE), valuetype = "fixed")');
+    const emojiRm = '"^[\\\\p{So}\\\\p{Sk}\\\\p{Cf}\\\\x{1F1E6}-\\\\x{1F1FF}\\\\x{FE0F}\\\\x{1F3FB}-\\\\x{1F3FF}]+$", valuetype = "regex")   # emoji and flags';
+    if (R.emoji === 'remove' && !ph.length) L.push('toks <- tokens_remove(toks, ' + emojiRm);
+    if (R.emoji !== 'remove' || ph.length) L.push('toks <- tokens_remove(toks, "^[\\\\p{Sm}\\\\p{Sc}\\\\p{Sk}]+$", valuetype = "regex")   # symbols such as $ < > are not words on the page (emoji stay)');
+    if (R.fold) {
+      L.push('# ignore accents (keeps ñ and ç): á→a, é→e, ü→u …', 'fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")');
+      if (stemFold) L.push('# stems come from the most used spelling of each word, with its accents (economia → economía → econom)', 'tf <- table(' + (R.tag === 'word' ? 'sub("^#", "", unlist(as.list(toks)))' : 'unlist(as.list(toks))') + ')', 'spell <- tapply(names(tf), fold(names(tf)), function(v) v[order(-tf[v], !grepl("[^ -~]", v))][1])');
+      L.push('toks <- tokens_replace(toks, types(toks), fold(types(toks)), valuetype = "fixed")');
+    }
+    if (ph.length) L.push('toks_c <- tokens_compound(toks, phrase(' + this.tlRvec(R.fold ? ph.map(E.tlFold) : ph) + '), concatenator = " ") |> tokens_remove("qqbrkqq")', 'toks <- tokens_remove(toks, "qqbrkqq")'); else L.push('toks_c <- toks');
+    // removed after joining phrases, as on the page (a phrase never runs across a removed link, @mention, #hashtag, number or emoji)
+    if (R.url === 'remove') L.push('toks_c <- tokens_remove(toks_c, "_link_")');
+    if (ph.length && R.num === 'remove') L.push('toks_c <- tokens_remove(toks_c, "^[+-]?\\\\p{N}[\\\\p{N}.,:]*$", valuetype = "regex")   # numbers');
+    if (ph.length && R.emoji === 'remove') L.push('toks_c <- tokens_remove(toks_c, ' + emojiRm);
+    if (R.mention === 'remove') L.push('toks_c <- tokens_remove(toks_c, "@*")');
+    if (R.tag === 'remove') L.push('toks_c <- tokens_remove(toks_c, "#*")');
+    if (R.tag === 'word') L.push('ty <- types(toks_c); toks_c <- tokens_replace(toks_c, ty, sub("^#", "", ty), valuetype = "fixed")   # hashtags count as words (#salud → salud); @mentions stay');
     const sw = R.langs.map(l => 'stopwords("' + l + '"' + (R.stopSource === 'iso' ? ', source = "stopwords-iso"' : '') + ')');
-    if (sw.length || (R.extra || []).length) L.push('stop <- c(' + sw.concat((R.extra || []).length ? [this.tlRvec(R.extra)] : []).join(', ') + ')' + (R.fold ? '\nstop <- fold(stop)' : ''), 'toks_clean <- tokens_remove(toks_c, stop, min_nchar = ' + (R.minLen || 1) + ')');
-    else L.push('toks_clean <- tokens_select(toks_c, min_nchar = ' + (R.minLen || 1) + ')');
-    if (R.forms === 'stem') L.push('toks_clean <- tokens_wordstem(toks_clean, language = "' + R.stemLang + '")');
+    if (sw.length || (R.extra || []).length) L.push('stop <- c(' + sw.concat((R.extra || []).length ? [this.tlRvec(R.extra)] : []).join(', ') + ')' + (R.fold ? '\nstop <- fold(stop)' : ''), 'toks_clean <- tokens_remove(toks_c, stop)');
+    else L.push('toks_clean <- toks_c');
+    // the minimum length applies to words only (links, numbers, emoji, @mentions and #hashtags stay), as on the page
+    if ((R.minLen || 1) > 1) L.push('ty <- types(toks_clean); toks_clean <- tokens_remove(toks_clean, ty[nchar(ty) < ' + R.minLen + ' & grepl("\\\\p{L}", ty, perl = TRUE) & !grepl("^[#@]", ty)], valuetype = "fixed")   # words shorter than ' + R.minLen + ' letters');
+    if (R.forms === 'stem') L.push('# stems for words only: @mentions, #hashtags and joined phrases stay as they are, as on the page',
+      'ty <- types(toks_clean); st <- ty; w <- !grepl("^[#@]|\\\\s", ty)' + (stemFold ? '; src <- ifelse(is.na(spell[ty]), ty, spell[ty])' : ''),
+      'st[w] <- ' + (stemFold ? 'fold(char_wordstem(src[w], language = "' + R.stemLang + '"))' : 'char_wordstem(ty[w], language = "' + R.stemLang + '")') + '; toks_clean <- tokens_replace(toks_clean, ty, st, valuetype = "fixed")');
     if (R.forms === 'lemma') L.push('# lemmas: spaCy lookup table (spacy-lookups-data, ' + R.stemLang + '_lemma_lookup.json)', 'lem <- jsonlite::fromJSON("' + R.stemLang + '_lemma_lookup.json"); toks_clean <- tokens_replace(toks_clean, names(lem), unlist(lem))');
     L.push('dfmat <- dfm(toks_clean)' + (R.minDoc > 1 ? ' |> dfm_trim(min_docfreq = ' + R.minDoc + ')' : '') + (R.maxDocPct < 100 ? ' |> dfm_trim(max_docfreq = ' + (R.maxDocPct / 100) + ', docfreq_type = "prop")' : ''));
     L.push('topfeatures(dfmat, 25)', 'textplot_wordcloud(dfmat, max_words = ' + T.cloud.max + ', rotation = ' + T.cloud.rotate + ')');
@@ -7328,7 +7407,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-11-27.114') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-11-28.115') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -8629,7 +8708,7 @@ class Component extends DCLogic {
             const ok = String(this.state.mfCmdOk || '').replace(/^✓\s*/, '').trim();
             // a command that opened a page logs when the page has run (a regression); anything else gets its note now
             const pending = this._cpArm && Date.now() - this._cpArm < 3000;
-            const wait = k => { if (this.state.conLog.length > n0) { this.cpAfter(n0, inner, graphOpened); if (then) then(); return; } if ((pending && k < 15) || Date.now() < (this._cpWaitUntil || 0)) { setTimeout(() => wait(k + 1), 100); return; } this.cpNote(s, ok && ok.toLowerCase() !== s.toLowerCase() ? ok : '', 'note'); this.cpAfter(n0, inner, graphOpened); if (then) then(); };
+            const wait = k => { if (this.state.conLog.length > n0 || this._cpSkipNote) { this._cpSkipNote = false; this.cpAfter(n0, inner, graphOpened); if (then) then(); return; } if ((pending && k < 15) || Date.now() < (this._cpWaitUntil || 0)) { setTimeout(() => wait(k + 1), 100); return; } this.cpNote(s, ok && ok.toLowerCase() !== s.toLowerCase() ? ok : '', 'note'); this.cpAfter(n0, inner, graphOpened); if (then) then(); };
             wait(0); return;
           } else if (engNote) this.cpNote('', engNote, 'note');
           this.cpAfter(n0, inner, graphOpened);
@@ -11321,11 +11400,12 @@ class Component extends DCLogic {
     const m = keep.length, adj = Array.from({ length: m }, () => []); out.paths.forEach(p => adj[p.from].push(p.to));
     const st = new Array(m).fill(0); const cyc = u => { st[u] = 1; for (const v of adj[u]) { if (st[v] === 1 || (st[v] === 0 && cyc(v))) return true; } st[u] = 2; return false; };
     for (let i = 0; i < m; i++) if (!st[i] && cyc(i)) { out.err = 'the paths go in a circle (A → B → A) — remove one'; return out; }
-    const lines = keep.map(f => f.name + ' =~ ' + f.items.map((v, k) => (k === f.marker ? '1*' : '') + v).join(' + '));
+    // build .115: lavaan fixes the first loading by itself, so a marker that is not first needs NA* on the first item
+    const lines = keep.map(f => f.name + ' =~ ' + f.items.map((v, k) => (k === f.marker ? '1*' : k === 0 && f.marker > 0 ? 'NA*' : '') + v).join(' + '));
     for (let t = 0; t < m; t++) { const fr = out.paths.filter(p => p.to === t).map(p => keep[p.from].name); if (fr.length) lines.push(keep[t].name + ' ~ ' + fr.join(' + ')); }
     out.zero.forEach(([a1, b1]) => lines.push(keep[a1].name + ' ~~ 0*' + keep[b1].name));
     const meth = this.state.semMethod || 'ml';
-    out.r = "library(lavaan)\nmodel <- '\n  " + lines.join('\n  ') + "\n'\nfit <- sem(model, data = df, meanstructure = TRUE" + (meth === 'mlmv' ? ', missing = "fiml"' : meth === 'adf' ? ', estimator = "WLS"' : '') + ")\nsummary(fit, fit.measures = TRUE, standardized = TRUE)";
+    out.r = "library(lavaan)\nmodel <- '\n  " + lines.join('\n  ') + "\n'\nfit <- sem(model, data = df, meanstructure = TRUE" + (meth === 'mlmv' ? ', missing = "fiml", information = "observed"' : meth === 'adf' ? ', estimator = "WLS"' : ', information = "observed"') + ")   # observed information gives Stata's standard errors\nsummary(fit, fit.measures = TRUE, standardized = TRUE)\nfitMeasures(fit, c(\"chisq\", \"df\", \"pvalue\", \"cfi\", \"tli\", \"rmsea\", \"srmr_bentler_nomean\"))   # SRMR without the means, as this page reports it";
     const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
     const parts = keep.map(f => '(' + cap(f.name) + ' -> ' + f.items.map((v, k) => v + (k === f.marker ? '@1' : '')).join(' ') + ')');
     for (let t = 0; t < m; t++) { const fr = out.paths.filter(p => p.to === t).map(p => cap(keep[p.from].name)); if (fr.length) parts.push('(' + cap(keep[t].name) + ' <- ' + fr.join(' ') + ')'); }
@@ -11348,10 +11428,13 @@ class Component extends DCLogic {
     }), done);
   }
 
-  runSem() {
+  runSem(cmd) {
     const S = this.state, E = this._E, spec = this.semSpec(S.semF || [], S.semP || []);
     const runId = this._semRunId = (this._semRunId || 0) + 1;
-    const fail = semErr => this.setState({ semFit: null, semBusy: false, semErr });
+    // build .115: a typed  sem  logs once (the console waits for the fit), with its coefficient table
+    const done = () => { if (cmd) this._cpWaitUntil = 0; };
+    const noteErr = msg => { if (cmd) { done(); this._cpSkipNote = true; this.cpNote(cmd, msg, 'err'); } };
+    const fail = semErr => { this.setState({ semFit: null, semBusy: false, semErr }); noteErr(semErr); };
     if (spec.err) return fail(spec.err);
     const names = spec.factors.flatMap(f => f.items), cols = [];
     for (const v of names) {
@@ -11364,16 +11447,84 @@ class Component extends DCLogic {
     const method = S.semMethod || 'ml', key = this.semFitKey(), raw = this._raw;
     this.setState({ semBusy: true, semFit: null, semErr: '' });
     setTimeout(() => {
-      if (this._semRunId !== runId) return;
+      if (this._semRunId !== runId) return done();
       if (this._raw !== raw || this.semFitKey() !== key) return fail('Data or model changed. Run SEM again to update the results.');
       let fit;
       try { fit = E.semFit(cols, names, { factors: fs, paths: spec.paths, zero: spec.zero, method }); }
       catch (e) { fit = { error: String(e && e.message || e) }; }
       this._semFitKey = fit.error ? null : key;
       this.setState({ semBusy: false, semFit: fit.error ? null : fit, semErr: fit.error || '' });
-      if (!fit.error) this.pushLog({ t: 'sem', r: spec.r, stata: spec.stata, res: 'N = ' + this.fmtN(fit.N) + ' · CFI ' + this.fmt(fit.cfi, 3) + ' · RMSEA ' + this.fmt(fit.rmsea, 3) + ' · SRMR ' + this.fmt(fit.srmr, 3) });
+      if (fit.error) return noteErr(fit.error);
+      // the console shows the unstandardized table, so its Stata line leaves out  standardized
+      const stata = spec.stata.replace(/ standardized\b/, '').replace(/,\n/, '\n');
+      let tblStata = '', tblR = '';
+      try { tblStata = this.semStataText(fit); tblR = this.semRText(fit); } catch (e) {}
+      if (cmd) { done(); this.cpArm('typed'); }
+      this.pushLog({ t: 'sem', r: spec.r, stata, tbl: tblStata, tblStata, tblR, res: 'N = ' + this.fmtN(fit.N) + ' · CFI ' + this.fmt(fit.cfi, 3) + ' · RMSEA ' + this.fmt(fit.rmsea, 3) + ' · SRMR ' + this.fmt(fit.srmr, 3) });
     }, 30);
   }
+  // Stata-style  sem  output plus  estat gof  (unstandardized; variances get log-scale intervals, as Stata prints them)
+  semStataText(fit) {
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1), Fn = fit.factors.map(cap), Nm = fit.names, est = fit.est;
+    const g = v => { if (!isFinite(v)) return '.'; if (Math.abs(v) >= 1e6 || (v !== 0 && Math.abs(v) < 1e-4)) return v.toExponential(2); const ip = Math.abs(v) >= 1 ? String(Math.trunc(Math.abs(v))).length : 0; return v.toFixed(Math.max(0, 7 - ip)).replace(/^(-?)0\./, '$1.'); };
+    const pad = (s, w) => String(s).padStart(w), lab = s => (s.length > 12 ? s.slice(0, 11) + '~' : s).padStart(12);
+    const zc = v => !isFinite(v) ? '.' : v.toFixed(2), pc = v => !isFinite(v) ? '.' : v.toFixed(3);
+    const z975 = 1.959964;
+    const line = (term, r, variance) => {
+      if (r.fixed) return lab(term) + ' | ' + pad('1', 10) + '  (constrained)';
+      const lo = variance ? (r.est > 0 ? r.est * Math.exp(-z975 * r.se / r.est) : NaN) : r.est - z975 * r.se, hi = variance ? (r.est > 0 ? r.est * Math.exp(z975 * r.se / r.est) : NaN) : r.est + z975 * r.se;
+      return lab(term) + ' | ' + pad(g(r.est), 10) + ' ' + pad(g(r.se), 10) + (variance ? ' '.repeat(18) : ' ' + pad(zc(r.z), 8) + ' ' + pad(pc(r.p), 8)) + '    ' + pad(g(lo), 9) + '   ' + pad(g(hi), 9);
+    };
+    const bar = '-'.repeat(13) + '+' + '-'.repeat(64), L = [];
+    L.push('Structural equation model'.padEnd(48) + 'Number of obs = ' + pad(this.fmtN(fit.N), 10), 'Estimation method: ' + ({ ml: 'ml', mlmv: 'mlmv', adf: 'adf' }[fit.method] || 'ml'));
+    if (isFinite(fit.ll)) L.push('Log likelihood = ' + fit.ll.toFixed(4));
+    L.push('');
+    let c = 0; est.filter(r => r.type === 'lam' && r.fixed).forEach(r => L.push(' (' + pad(++c, 2) + ')  [' + Nm[r.i] + ']' + Fn[r.f] + ' = 1'));
+    L.push('-'.repeat(78), ' '.repeat(13) + '|' + (fit.method === 'adf' ? '' : ' '.repeat(17) + 'OIM'), ' '.repeat(13) + '| Coefficient  Std. err.      z    P>|z|     [95% conf. interval]', bar);
+    const betas = est.filter(r => r.type === 'beta');
+    if (betas.length) {
+      L.push('Structural'.padEnd(13) + '|');
+      fit.factors.forEach((_, t) => { const bs = betas.filter(r => r.to === t); if (!bs.length) return; L.push(('  ' + Fn[t]).padEnd(13) + '|'); bs.forEach(r => L.push(line(Fn[r.from], r))); });
+      L.push(bar);
+    }
+    L.push('Measurement'.padEnd(13) + '|');
+    Nm.forEach((nm, i) => { L.push(('  ' + (nm.length > 10 ? nm.slice(0, 9) + '~' : nm)).padEnd(13) + '|'); est.filter(r => r.type === 'lam' && r.i === i).forEach(r => L.push(line(Fn[r.f], r))); const nu = est.find(r => r.type === 'nu' && r.i === i); if (nu) L.push(line('_cons', nu)); L.push(bar); });
+    est.filter(r => r.type === 'theta').forEach(r => L.push(line('var(e.' + Nm[r.i] + ')', r, true)));
+    est.filter(r => r.type === 'psi' && r.i === r.j).forEach(r => L.push(line((fit.endo[r.i] ? 'var(e.' : 'var(') + Fn[r.i] + ')', r, true)));
+    const cov = est.filter(r => r.type === 'psi' && r.i !== r.j);
+    if (cov.length) { L.push(bar); cov.forEach(r => { L.push(('cov(' + Fn[r.j] + ',').padEnd(13) + '|'); L.push(line(Fn[r.i] + ')', r)); }); }
+    L.push('-'.repeat(78));
+    L.push(fit.df > 0 ? 'LR test of model vs. saturated: chi2(' + fit.df + ') = ' + fit.chisq.toFixed(2) + '   Prob > chi2 = ' + fit.pv.toFixed(4) : 'LR test of model vs. saturated: chi2(0) = 0.00   Prob > chi2 = .');
+    L.push('', '-'.repeat(21) + '+' + '-'.repeat(11), 'Fit statistic'.padEnd(21) + '|      Value', '-'.repeat(21) + '+' + '-'.repeat(11));
+    const fr = (k, v, d) => L.push(k.padEnd(21) + '| ' + pad(isFinite(v) ? v.toFixed(d) : '.', 10));
+    fr('chi2_ms(' + fit.df + ')', fit.chisq, 3); if (fit.df > 0) fr('p > chi2', fit.pv, 3); fr('RMSEA', fit.rmsea, 3); fr('CFI', fit.cfi, 3); fr('TLI', fit.tli, 3); fr('SRMR', fit.srmr, 3);
+    L.push('-'.repeat(21) + '+' + '-'.repeat(11));
+    return L.join('\n');
+  }
+  // lavaan-style  summary(fit, fit.measures = TRUE, standardized = TRUE)  with the Std.all column
+  semRText(fit) {
+    const Fn = fit.factors, Nm = fit.names, est = fit.est, L = [];
+    const n3 = v => isFinite(v) ? v.toFixed(3) : '', w = (s, k) => String(s).padStart(k);
+    const head = '                   Estimate  Std.Err  z-value  P(>|z|)   Std.all';
+    const row = (term, r) => (term.length > 16 ? term.slice(0, 15) + '~' : term).padEnd(18) + w(n3(r.est), 9) + (r.fixed ? ' '.repeat(27) : w(n3(r.se), 9) + w(n3(r.z), 9) + w(n3(r.p), 9)) + w(n3(r.std), 10);
+    const kv = (k, v) => L.push('  ' + k.padEnd(44) + w(v, 10));
+    kv('Estimator', fit.method === 'adf' ? 'WLS' : 'ML'); kv('Number of observations', String(fit.N)); if (fit.method === 'mlmv') kv('Number of missing patterns', String(fit.patterns));
+    L.push('', 'Model Test User Model:', ''); kv('Test statistic', fit.chisq.toFixed(3)); kv('Degrees of freedom', String(fit.df)); if (fit.df > 0) kv('P-value (Chi-square)', fit.pv.toFixed(3));
+    L.push(''); kv('Comparative Fit Index (CFI)', n3(fit.cfi)); kv('Tucker-Lewis Index (TLI)', n3(fit.tli)); kv('RMSEA', n3(fit.rmsea)); kv('SRMR (srmr_bentler_nomean)', n3(fit.srmr));
+    if (isFinite(fit.ll)) kv('Loglikelihood user model (H0)', fit.ll.toFixed(3));
+    L.push('', 'Latent Variables:', head);
+    Fn.forEach((f, fi) => { L.push('  ' + f + ' =~'); est.filter(r => r.type === 'lam' && r.f === fi).sort((a, b) => a.i - b.i).forEach(r => L.push(row('    ' + Nm[r.i], r))); });
+    const betas = est.filter(r => r.type === 'beta');
+    if (betas.length) { L.push('', 'Regressions:', head); Fn.forEach((f, t) => { const bs = betas.filter(r => r.to === t); if (!bs.length) return; L.push('  ' + f + ' ~'); bs.forEach(r => L.push(row('    ' + Fn[r.from], r))); }); }
+    const cov = est.filter(r => r.type === 'psi' && r.i !== r.j);
+    if (cov.length) { L.push('', 'Covariances:', head); cov.forEach(r => { L.push('  ' + Fn[r.j] + ' ~~'); L.push(row('    ' + Fn[r.i], r)); }); }
+    const nus = est.filter(r => r.type === 'nu'); if (nus.length) { L.push('', 'Intercepts:', head); nus.forEach(r => L.push(row('   .' + Nm[r.i], r))); }
+    L.push('', 'Variances:', head);
+    est.filter(r => r.type === 'theta').forEach(r => L.push(row('   .' + Nm[r.i], r)));
+    est.filter(r => r.type === 'psi' && r.i === r.j).forEach(r => L.push(row((fit.endo[r.i] ? '   .' : '    ') + Fn[r.i], r)));
+    return L.join('\n');
+  }
+
 
   netKey(v) { return v == null ? '' : typeof v === 'number' ? (isFinite(v) ? String(v) : '') : String(v).trim(); }
   netMeta(raw, name) { return { name, n: raw.n, names: [...raw.names] }; }
@@ -11868,7 +12019,8 @@ class Component extends DCLogic {
           else return fail('In (' + g + ') both names are variables — latent factors must be names that are not in the dataset (Stata writes them Capitalized).');
         }
       }
-      return ok(s, { tab: 'sem', semF: F.map(f => ({ name: f.name, items: [...new Set(f.items)], marker: f.marker || '' })), semP: P, semZero: [], semMethod: mth ? mth.toLowerCase() : 'ml', semShow: /\bstand/i.test(sOpt) ? 'std' : 'unstd', mfMobile: 'analysis' }, () => this.runSem());
+      this._cpWaitUntil = Date.now() + 60000;
+      return ok(s, { tab: 'sem', semF: F.map(f => ({ name: f.name, items: [...new Set(f.items)], marker: f.marker || '' })), semP: P, semZero: [], semMethod: mth ? mth.toLowerCase() : 'ml', semShow: /\bstand/i.test(sOpt) ? 'std' : 'unstd', mfMobile: 'analysis' }, () => this.runSem(s));
     }
     if (/^margins(plot)?\b/i.test(s)) {
       if (!S.depVar || !S.predictors.length) return fail('Run a regression first, then margins.');
@@ -12530,7 +12682,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-11-27.114') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-11-28.115') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -12939,7 +13091,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-11-27.114)', () => { this.setState(closeMenu); this.dlProgram(); }]
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-11-28.115)', () => { this.setState(closeMenu); this.dlProgram(); }]
       ]],
       ['Data', { tab: 'data' }, 'Create, replace, recode and rename variables', [
         [(this._undo || []).length ? 'Undo: ' + (S.undoLabel || 'last change') + '   (Ctrl/\u2318+Z)' : 'Undo (nothing to undo)', () => { this.setState(closeMenu); this.undo(); }],
@@ -13475,7 +13627,7 @@ class Component extends DCLogic {
         const good = [gc, gr, gs].filter(x => x === 'good').length, okc = [gc, gr, gs].filter(x => x !== 'poor').length;
         const verdict = good >= 2 ? 'well' : okc >= 2 ? 'acceptably' : 'poorly';
         const weak = fit.est.filter(r => r.type === 'lam' && isFinite(r.std) && Math.abs(r.std) < 0.4);
-        let txt = 'Overall, the model fits the data ' + verdict + ' (CFI = ' + this.fmt(fit.cfi, 2) + ', RMSEA = ' + this.fmt(fit.rmsea, 3) + ', SRMR = ' + this.fmt(fit.srmr, 3) + '). ';
+        let txt = 'Overall, the model fits the data ' + verdict + ' (CFI = ' + this.fmt(fit.cfi, 3) + ', RMSEA = ' + this.fmt(fit.rmsea, 3) + ', SRMR = ' + this.fmt(fit.srmr, 3) + '). ';
         txt += weak.length ? 'Weak items: ' + weak.map(r => Nm[r.i] + ' (' + this.fmt(r.std, 2) + ')').join(', ') + ' — they barely reflect their factor; consider dropping them. ' : 'Every item loads at least .40 on its factor, so each one measures its idea reasonably well. ';
         if (betas.length) txt += betas.map(r => Fn[r.from] + ' → ' + Fn[r.to] + ': \u03b2 = ' + this.fmt(r.std, 2) + (isFinite(r.p) && r.p < a ? ' (significant — higher ' + Fn[r.from] + ' goes with ' + (r.std >= 0 ? 'higher' : 'lower') + ' ' + Fn[r.to] + ')' : ' (not significant)')).join('; ') + '. ';
         else { const cv = fit.est.filter(r => r.type === 'psi' && r.i !== r.j); if (cv.length) txt += 'Factor correlations: ' + cv.map(r => Fn[r.j] + ' & ' + Fn[r.i] + ' r = ' + this.fmt(r.std, 2)).join('; ') + '. '; }

@@ -379,19 +379,30 @@
     let out = null;
     if (SC.method === 'wordfish') {
       const key = 'tlWF|' + FT.sig + '|' + by + '|' + gi.join(',');
-      const J = this.tlJob(key, 'tlWordfish', () => [M, { iter: 150 }], 'Fitting Wordfish');
+      const J = this.tlJob(key, 'tlWordfish', () => [M, { iter: 150, dir: [0, 1] }], 'Fitting Wordfish');
       if (!J.done) out = this.tlPending(J.label);
-      else if (J.value) { const R = J.value; const ends = feats.map((f, j) => [f, R.beta[j]]).sort((a, b) => a[1] - b[1]); out = h('div', { className: 'tl-col' }, this.tlDotsSvg('tlwf', gi.map((g, i) => ({ label: G.labels[g], x: R.theta[i], lo: R.theta[i] - 1.96 * R.se[i], hi: R.theta[i] + 1.96 * R.se[i] })), { xlab: 'estimated position (θ) with 95% interval' }), this.tlExportRow('tlwf', 'wordfish'), this.tlBanner('info', h('b', null, 'Low end words: '), ends.slice(0, 12).map(e => FT.label[e[0]]).join(', '), h('br'), h('b', null, 'High end words: '), ends.slice(-12).reverse().map(e => FT.label[e[0]]).join(', ')), this.tlRcode('library(quanteda.textmodels)\ntmod <- textmodel_wordfish(dfm_group(dfmat, groups = `' + by + '`))\ntextplot_scale1d(tmod)')); }
+      else if (J.value) { const R = J.value; const ends = feats.map((f, j) => [f, R.beta[j]]).sort((a, b) => a[1] - b[1]); out = h('div', { className: 'tl-col' }, this.tlDotsSvg('tlwf', gi.map((g, i) => ({ label: G.labels[g], x: R.theta[i], lo: R.theta[i] - 1.96 * R.se[i], hi: R.theta[i] + 1.96 * R.se[i] })), { xlab: 'estimated position (θ) with 95% interval' }), this.tlExportRow('tlwf', 'wordfish'), this.tlBanner('info', h('b', null, 'Low end words: '), ends.slice(0, 12).map(e => FT.label[e[0]]).join(', '), h('br'), h('b', null, 'High end words: '), ends.slice(-12).reverse().map(e => FT.label[e[0]]).join(', ')), this.tlRcode(this.tlScaleR(by, gi.length) + '\ntmod <- textmodel_wordfish(dfg, dir = match(c(' + JSON.stringify(String(G.labels[gi[0]])) + ', ' + JSON.stringify(String(G.labels[gi[1]])) + '), docnames(dfg)))   # ' + G.labels[gi[0]] + ' on the left, as on this page\nsummary(tmod)\ntextplot_scale1d(tmod)')); }
     } else if (SC.method === 'wordscores') {
       const ref = SC.ref || {};
       const scores = gi.map(g => { const v = ref[G.labels[g]]; return v === '' || v == null ? NaN : Number(v); });
       const inputs = h('div', { className: 'tl-row' }, ...gi.slice(0, 20).map((g, i) => h('label', { key: g, className: 'tl-field' }, h('span', { className: 'tl-lbl' }, String(G.labels[g]).slice(0, 18)), h('input', { type: 'number', className: 'tl-input num', style: { width: '76px' }, defaultValue: ref[G.labels[g]] ?? '', key: 'ws' + g + (ref[G.labels[g]] ?? ''), placeholder: '—', onBlur: e => set({ ref: Object.assign({}, ref, { [G.labels[g]]: e.target.value }) }) }))));
       const nRef = scores.filter(isFinite).length;
       if (nRef < 2) out = h('div', { className: 'tl-col' }, inputs, this.tlBanner('info', 'Give a known position (e.g. −1 and 1) to at least two groups.'));
-      else { const R = E.tlWordscores(M, scores); out = h('div', { className: 'tl-col' }, inputs, this.tlDotsSvg('tlws', gi.map((g, i) => ({ label: G.labels[g] + (isFinite(scores[i]) ? ' (reference)' : ''), x: R.score[i] })), { xlab: 'Wordscores position (raw)' }), this.tlExportRow('tlws', 'wordscores'), this.tlRcode('tmod <- textmodel_wordscores(dfm_group(dfmat, groups = `' + by + '`), y = refscores)\npredict(tmod)')); }
+      else { const R = E.tlWordscores(M, scores); out = h('div', { className: 'tl-col' }, inputs, this.tlDotsSvg('tlws', gi.map((g, i) => ({ label: G.labels[g] + (isFinite(scores[i]) ? ' (reference)' : ''), x: R.score[i] })), { xlab: 'Wordscores position (raw)' }), this.tlExportRow('tlws', 'wordscores'), this.tlRcode(this.tlScaleR(by, gi.length) + '\nrefscores <- setNames(rep(NA, ndoc(dfg)), docnames(dfg))\n' + gi.filter((g, i) => isFinite(scores[i])).map(g => 'refscores[' + JSON.stringify(String(G.labels[g])) + '] <- ' + scores[gi.indexOf(g)]).join('\n') + '\ntmod <- textmodel_wordscores(dfg, y = refscores)\npredict(tmod)   # raw scores (no LBG rescaling), as on this page')); }
     } else {
       const R = this.memo('tlCA|' + FT.sig + '|' + by + '|' + gi.join(','), () => E.tlCA(M, 2));
-      out = h('div', { className: 'tl-col' }, this.tlScatterSvg('tlca', gi.map((g, i) => ({ label: G.labels[g], x: R.rowCoord[i][0], y: R.rowCoord[i][1] || 0 })), { xlab: 'Dimension 1 (' + this.tlPct(R.inertia[0], 0) + ' of inertia)', ylab: 'Dimension 2 (' + this.tlPct(R.inertia[1] || 0, 0) + ')' }), this.tlExportRow('tlca', 'correspondence-analysis'), this.tlRcode('tmod <- textmodel_ca(dfm_group(dfmat, groups = `' + by + '`))\ntextplot_scale1d(tmod, margin = "documents")'));
+      out = h('div', { className: 'tl-col' }, this.tlScatterSvg('tlca', gi.map((g, i) => ({ label: G.labels[g], x: R.rowCoord[i][0], y: R.rowCoord[i][1] || 0 })), { xlab: 'Dimension 1 (' + this.tlPct(R.inertia[0], 0) + ' of inertia)', ylab: 'Dimension 2 (' + this.tlPct(R.inertia[1] || 0, 0) + ')' }), this.tlExportRow('tlca', 'correspondence-analysis'), this.tlRcode(this.tlScaleR(by, gi.length) + '\ntmod <- textmodel_ca(dfg, nd = 2)\ntmod$rowcoord[, 1:2]   # the positions on this page (signs can be flipped)\ntextplot_scale1d(tmod, margin = "documents")'));
     }
     return h('div', { className: 'tl-col' }, this.tlPanel('Scale', gi.length + ' groups with 100+ words · ' + feats.length + ' words', null, ctl, help, out));
   }
+  // build .115: the R lines that pick the same groups and words as the Scale step (groups with 100+ words, the 1,000
+  // most used words that 2+ of those groups use, links left out), so textmodel_* gets the same matrix as this page
+  tlScaleR(by, nGroups) {
+    const L = ['library(quanteda.textmodels)', 'top <- setdiff(names(topfeatures(dfmat, 1600)), grep("^(https?://|www[.])", featnames(dfmat), value = TRUE))[1:1500]   # the most used words (no links)',
+      'dfg <- dfm_group(dfmat, groups = `' + by + '`)', 'dfg <- dfg[ntoken(dfg) >= 100, ]   # groups with 100+ words'];
+    if (nGroups >= 40) L.push('big <- names(sort(table(docvars(dfmat, "' + by + '")), decreasing = TRUE))', 'dfg <- dfg[docnames(dfg) %in% head(big[big %in% docnames(dfg)], 40), ]   # of those, the 40 with the most texts');
+    L.push('dfg <- dfm_trim(dfm_select(dfg, na.omit(top), valuetype = "fixed"), min_docfreq = 2)   # words that 2+ of these groups use',
+      'dfg <- dfm_select(dfg, head(intersect(top, featnames(dfg)), 1000), valuetype = "fixed")');
+    return L.join('\n');
+  }
+

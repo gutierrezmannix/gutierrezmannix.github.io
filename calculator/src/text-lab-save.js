@@ -121,17 +121,43 @@
     // groups that differ only in capital letters are merged on the page (Amlo + amlo): do the same before the corpus
     const Gm = T.by && T.mergeCase ? this.tlGroupsOf(T, C, T.by) : null;
     if (Gm && Gm.merged && Gm.merged.length) L.push('# merge groups that differ only in capital letters (' + Gm.merged.map(m => m.join(' + ')).join('; ') + '), as the page does', 'g <- as.character(df$`' + T.by + '`); top <- tapply(g, tolower(g), function(v) names(which.max(table(v))))', 'df$`' + T.by + '` <- unname(top[tolower(g)])');
-    L.push('corp <- corpus(df, text_field = "' + T.v + '")' + (T.unit === 'sentence' ? ' |> corpus_reshape(to = "sentences")' : ''));
-    L.push('toks <- tokens(corp, remove_punct = TRUE, remove_symbols = ' + (R.emoji === 'remove' ? 'TRUE' : 'FALSE') + ', remove_numbers = ' + (R.num === 'remove' ? 'TRUE' : 'FALSE') + ', remove_url = ' + (R.url === 'remove' ? 'TRUE' : 'FALSE') + ', split_hyphens = ' + (R.hyphen === 'split' ? 'TRUE' : 'FALSE') + ', split_tags = ' + (R.tag === 'word' ? 'TRUE' : 'FALSE') + ') |>\n  tokens_tolower()');
-    if (R.fold) L.push('# ignore accents (keeps ñ and ç): á→a, é→e, ü→u …', 'fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")', 'toks <- tokens_replace(toks, types(toks), fold(types(toks)), valuetype = "fixed")');
-    if (R.mention === 'remove') L.push('toks <- tokens_remove(toks, "@*")');
-    if (R.tag === 'remove') L.push('toks <- tokens_remove(toks, "#*")');
+    // build .115: the lines below reproduce the page's tokens exactly (checked against quanteda on a test corpus)
+    const tx = 'df[["' + T.v + '"]]';
     const ph = (R.phrases || []).map(p => p.join(' '));
-    if (ph.length) L.push('toks_c <- tokens_compound(toks, phrase(' + this.tlRvec(R.fold ? ph.map(E.tlFold) : ph) + '), concatenator = " ")'); else L.push('toks_c <- toks');
+    if (R.url === 'remove') L.push(tx + ' <- gsub("(?i)(https?://|www[.])[^\\\\s<>\\"“”\'‘’]+", " _link_ ", ' + tx + ', perl = TRUE)   # each link becomes one placeholder token (also Https://), dropped below');
+    L.push(tx + ' <- gsub("[\\u2010\\u2011]", "-", ' + tx + ')   # Unicode hyphens are hyphens');
+    // phrases are joined only inside a sentence (not across . ! ? ; : … a line break or a spaced dash), so mark those places
+    if (ph.length) L.push(tx + ' <- gsub("(?i)(?:https?://|www[.])\\\\S+(*SKIP)(*F)|(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=\\\\p{N})(*SKIP)(*F)|[.!?;:…\\\\r\\\\n]|\\\\s[-–—]\\\\s", " qqbrkqq ", ' + tx + ', perl = TRUE)   # sentence breaks, for joining phrases');
+    L.push(tx + ' <- gsub("(?i)(?:https?://|www[.])\\\\S+(*SKIP)(*F)|(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=[\\\\p{L}\\\\p{M}])|(?<=\\\\S)[\\u2012-\\u2015\\u2212](?=\\\\S)", " ", ' + tx + ', perl = TRUE)   # U.S. and mil–millones are two words each, as on the page');
+    L.push(tx + ' <- gsub("(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])@(?=[\\\\p{L}\\\\p{M}\\\\p{N}])", "\\u2027", ' + tx + ', perl = TRUE)   # keep tod@s as one word, as the page does');
+    L.push('corp <- corpus(df, text_field = "' + T.v + '")' + (T.unit === 'sentence' ? ' |> corpus_reshape(to = "sentences")' : ''));
+    const stemFold = R.fold && R.forms === 'stem';
+    L.push('toks <- tokens(corp, remove_punct = TRUE, remove_symbols = ' + (R.emoji === 'remove' && !ph.length ? 'TRUE' : 'FALSE') + ', remove_numbers = ' + (R.num === 'remove' && !ph.length ? 'TRUE' : 'FALSE') + ', remove_url = ' + (R.url === 'remove' ? 'TRUE' : 'FALSE') + ', split_hyphens = ' + (R.hyphen === 'split' ? 'TRUE' : 'FALSE') + ') |>\n  tokens_tolower()');
+    L.push('toks <- tokens_replace(toks, types(toks), gsub("\\u2027", "@", types(toks), fixed = TRUE), valuetype = "fixed")');
+    const emojiRm = '"^[\\\\p{So}\\\\p{Sk}\\\\p{Cf}\\\\x{1F1E6}-\\\\x{1F1FF}\\\\x{FE0F}\\\\x{1F3FB}-\\\\x{1F3FF}]+$", valuetype = "regex")   # emoji and flags';
+    if (R.emoji === 'remove' && !ph.length) L.push('toks <- tokens_remove(toks, ' + emojiRm);
+    if (R.emoji !== 'remove' || ph.length) L.push('toks <- tokens_remove(toks, "^[\\\\p{Sm}\\\\p{Sc}\\\\p{Sk}]+$", valuetype = "regex")   # symbols such as $ < > are not words on the page (emoji stay)');
+    if (R.fold) {
+      L.push('# ignore accents (keeps ñ and ç): á→a, é→e, ü→u …', 'fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")');
+      if (stemFold) L.push('# stems come from the most used spelling of each word, with its accents (economia → economía → econom)', 'tf <- table(' + (R.tag === 'word' ? 'sub("^#", "", unlist(as.list(toks)))' : 'unlist(as.list(toks))') + ')', 'spell <- tapply(names(tf), fold(names(tf)), function(v) v[order(-tf[v], !grepl("[^ -~]", v))][1])');
+      L.push('toks <- tokens_replace(toks, types(toks), fold(types(toks)), valuetype = "fixed")');
+    }
+    if (ph.length) L.push('toks_c <- tokens_compound(toks, phrase(' + this.tlRvec(R.fold ? ph.map(E.tlFold) : ph) + '), concatenator = " ") |> tokens_remove("qqbrkqq")', 'toks <- tokens_remove(toks, "qqbrkqq")'); else L.push('toks_c <- toks');
+    // removed after joining phrases, as on the page (a phrase never runs across a removed link, @mention, #hashtag, number or emoji)
+    if (R.url === 'remove') L.push('toks_c <- tokens_remove(toks_c, "_link_")');
+    if (ph.length && R.num === 'remove') L.push('toks_c <- tokens_remove(toks_c, "^[+-]?\\\\p{N}[\\\\p{N}.,:]*$", valuetype = "regex")   # numbers');
+    if (ph.length && R.emoji === 'remove') L.push('toks_c <- tokens_remove(toks_c, ' + emojiRm);
+    if (R.mention === 'remove') L.push('toks_c <- tokens_remove(toks_c, "@*")');
+    if (R.tag === 'remove') L.push('toks_c <- tokens_remove(toks_c, "#*")');
+    if (R.tag === 'word') L.push('ty <- types(toks_c); toks_c <- tokens_replace(toks_c, ty, sub("^#", "", ty), valuetype = "fixed")   # hashtags count as words (#salud → salud); @mentions stay');
     const sw = R.langs.map(l => 'stopwords("' + l + '"' + (R.stopSource === 'iso' ? ', source = "stopwords-iso"' : '') + ')');
-    if (sw.length || (R.extra || []).length) L.push('stop <- c(' + sw.concat((R.extra || []).length ? [this.tlRvec(R.extra)] : []).join(', ') + ')' + (R.fold ? '\nstop <- fold(stop)' : ''), 'toks_clean <- tokens_remove(toks_c, stop, min_nchar = ' + (R.minLen || 1) + ')');
-    else L.push('toks_clean <- tokens_select(toks_c, min_nchar = ' + (R.minLen || 1) + ')');
-    if (R.forms === 'stem') L.push('toks_clean <- tokens_wordstem(toks_clean, language = "' + R.stemLang + '")');
+    if (sw.length || (R.extra || []).length) L.push('stop <- c(' + sw.concat((R.extra || []).length ? [this.tlRvec(R.extra)] : []).join(', ') + ')' + (R.fold ? '\nstop <- fold(stop)' : ''), 'toks_clean <- tokens_remove(toks_c, stop)');
+    else L.push('toks_clean <- toks_c');
+    // the minimum length applies to words only (links, numbers, emoji, @mentions and #hashtags stay), as on the page
+    if ((R.minLen || 1) > 1) L.push('ty <- types(toks_clean); toks_clean <- tokens_remove(toks_clean, ty[nchar(ty) < ' + R.minLen + ' & grepl("\\\\p{L}", ty, perl = TRUE) & !grepl("^[#@]", ty)], valuetype = "fixed")   # words shorter than ' + R.minLen + ' letters');
+    if (R.forms === 'stem') L.push('# stems for words only: @mentions, #hashtags and joined phrases stay as they are, as on the page',
+      'ty <- types(toks_clean); st <- ty; w <- !grepl("^[#@]|\\\\s", ty)' + (stemFold ? '; src <- ifelse(is.na(spell[ty]), ty, spell[ty])' : ''),
+      'st[w] <- ' + (stemFold ? 'fold(char_wordstem(src[w], language = "' + R.stemLang + '"))' : 'char_wordstem(ty[w], language = "' + R.stemLang + '")') + '; toks_clean <- tokens_replace(toks_clean, ty, st, valuetype = "fixed")');
     if (R.forms === 'lemma') L.push('# lemmas: spaCy lookup table (spacy-lookups-data, ' + R.stemLang + '_lemma_lookup.json)', 'lem <- jsonlite::fromJSON("' + R.stemLang + '_lemma_lookup.json"); toks_clean <- tokens_replace(toks_clean, names(lem), unlist(lem))');
     L.push('dfmat <- dfm(toks_clean)' + (R.minDoc > 1 ? ' |> dfm_trim(min_docfreq = ' + R.minDoc + ')' : '') + (R.maxDocPct < 100 ? ' |> dfm_trim(max_docfreq = ' + (R.maxDocPct / 100) + ', docfreq_type = "prop")' : ''));
     L.push('topfeatures(dfmat, 25)', 'textplot_wordcloud(dfmat, max_words = ' + T.cloud.max + ', rotation = ' + T.cloud.rotate + ')');

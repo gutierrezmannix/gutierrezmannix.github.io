@@ -198,7 +198,28 @@
       this.tlBanner('info', 'λ measures how strongly the words stick together; z is λ divided by its standard error (z above 3.3 ≈ p < .001). Phrases start and end with a content word. ', h('b', null, 'Join'), ' makes a phrase count as one word everywhere.'),
       h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, h('th', null, 'Phrase'), h('th', { className: 'n' }, 'Count'), h('th', { className: 'n' }, 'λ'), h('th', { className: 'n' }, 'z'), h('th', null, ''))),
         h('tbody', null, rows.map(r => { const p = r.words.join(' '), on = phrases.includes(p); return h('tr', { key: p }, h('td', { className: 'w' }, h('button', { type: 'button', className: 'tl-link', onClick: () => this.tlSet({ q: '"' + p + '"', sub: 'context', qOff: [] }) }, p)), h('td', { className: 'n' }, this.fmtN(r.count)), h('td', { className: 'n' }, r.lambda.toFixed(2)), h('td', { className: 'n' }, r.z.toFixed(1)), h('td', null, this.tlChip(on ? '✓ joined' : 'Join', on, () => this.tlSetIn('rec', { phrases: on ? phrases.filter(x => x !== p) : phrases.concat([p]) })))); })))),
-      this.tlRcode('toks_p <- tokens(corp, remove_punct = TRUE, remove_url = TRUE) |> tokens_tolower()   # stopwords kept: phrases need them\ntextstat_collocations(toks_p, size = ' + P.size + ', min_count = ' + min + ')   # can take several minutes on long texts'));
+      this.tlRcode(this.tlCollR(T, P.size, min, langs)));
+  }
+  // build .115: R code that gives this table exactly. A phrase on this page never runs across . ! ? ; : … a line break or a
+  // spaced dash, nor across a link, #hashtag, @mention, number or emoji; each such piece becomes its own text, so that
+  // textstat_collocations counts the same word sequences (with padding it would also count the sequences that touch a gap)
+  tlCollR(T, size, min, langs) {
+    const sw = langs.map(l => 'stopwords("' + l + '"' + (T.rec.stopSource === 'iso' ? ', source = "stopwords-iso"' : '') + ')');
+    const L = ['brk <- " qqbrkqq "', 'txt <- gsub("[\\u2010\\u2011]", "-", as.character(corp))   # Unicode hyphens are hyphens',
+      'txt <- gsub("(?i)(https?://|www[.])[^\\\\s<>\\"“”\'‘’]+", brk, txt, perl = TRUE)   # links',
+      'txt <- gsub("(?<![\\\\p{L}\\\\p{M}\\\\p{N}_@#])[#@](?=[\\\\p{L}\\\\p{M}\\\\p{N}_]*[\\\\p{L}\\\\p{M}\\\\p{N}])[\\\\p{L}\\\\p{M}\\\\p{N}_]+", brk, txt, perl = TRUE)   # #hashtags and @mentions',
+      'txt <- stringi::stri_replace_all_regex(txt, "\\\\p{Extended_Pictographic}(?:\\\\x{FE0F}|\\\\x{200D}\\\\p{Extended_Pictographic}|[\\\\x{1F3FB}-\\\\x{1F3FF}])*|[\\\\x{1F1E6}-\\\\x{1F1FF}]{2}", brk)   # emoji',
+      'txt <- gsub("(?<=[\\\\p{L}\\\\p{M}\\\\p{N}])[.,:](?=\\\\p{N})(*SKIP)(*F)|[.!?;:…\\\\r\\\\n]|\\\\s[-–—]\\\\s", brk, txt, perl = TRUE)   # sentence ends, ; : … and spaced dashes',
+      'm <- gregexpr("[\\\\p{L}\\\\p{M}\\\\p{N}]+(?:(?:[-\'’@]|[.,:](?=\\\\p{N}))[\\\\p{L}\\\\p{M}\\\\p{N}]+)*", txt, perl = TRUE)   # the words and numbers of the page',
+      'regmatches(txt, m) <- lapply(regmatches(txt, m), function(v) ifelse(grepl("\\\\p{L}", v, perl = TRUE), paste0(" ", gsub("@", "\\u2027", v, fixed = TRUE), " "), brk))   # numbers end a phrase; tod@s stays one word; mil–millones is two',
+      'pieces <- unlist(strsplit(txt, "qqbrkqq", fixed = TRUE))',
+      'toks_p <- tokens(pieces, remove_punct = TRUE, remove_symbols = TRUE) |> tokens_tolower()   # stopwords kept: phrases need them',
+      'toks_p <- tokens_replace(toks_p, types(toks_p), gsub("\\u2027", "@", types(toks_p), fixed = TRUE), valuetype = "fixed")',
+      'co <- textstat_collocations(toks_p, size = ' + size + ', min_count = ' + min + ')   # can take several minutes on long texts'];
+    if (sw.length) L.push((T.rec.fold ? 'fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")\n' : '') + 'sw <- ' + (T.rec.fold ? 'fold(c(' + sw.join(', ') + '))' : 'c(' + sw.join(', ') + ')'),
+      'w <- strsplit(co$collocation, " ", fixed = TRUE)', 'co <- co[!vapply(w, function(x) any(' + (T.rec.fold ? 'fold(x[c(1, length(x))])' : 'x[c(1, length(x))]') + ' %in% sw), NA), ]   # phrases start and end with a content word, as on this page');
+    L.push('head(co[order(-co$z), ], 60)');
+    return L.join('\n');
   }
   tlSlim(C) { return { n: C.n, docs: C.docs, types: C.types, kind: C.kind, tok: C.tok, brk: C.brk, off: C.off, blank: C.blank }; }
 
@@ -232,7 +253,7 @@
     const sig = res.rows.filter(r => isFinite(r.p) && r.p < 0.001);
     const story = this.tlBanner('ok', h('b', null, 'What this means: '), tName + ' uses ' + words(top) + ' much more than ' + rName + '. ' + (bot.length ? rName.charAt(0).toUpperCase() + rName.slice(1) + ' uses ' + words(bot) + ' more. ' : '') + this.fmtN(sig.length) + ' words differ with p < .001 (each used at least ' + K.min + ' times). Read them in context before quoting.');
     return h('div', { className: 'tl-col' }, this.tlPanel('Compare groups', 'which words set one group apart (textstat_keyness)', null, ctl, story, svg, this.tlExportRow('tlkey', 'keyness'), tbl,
-      this.tlRcode('# dfmat is the cleaned dfm from the recipe above (stopwords removed), as on this page\n' + (ref >= 0 ? 'dfk <- dfm_subset(dfmat, `' + by + '` %in% c("' + tName + '", "' + rName + '"))   # against one group only\n' : 'dfk <- dfmat\n') + 'key <- textstat_keyness(dfm_group(dfk, groups = `' + by + '`), target = "' + tName + '", measure = "' + K.measure + '")\n' + (K.measure === 'exact' ? 'Tt <- sum(key$n_target); Tr <- sum(key$n_reference)   # all words of each side\nkey$log_or <- log(((key$n_target + 0.5) * (Tr - key$n_reference + 0.5)) / ((key$n_reference + 0.5) * (Tt - key$n_target + 0.5)))\n' : '') + 'key <- key[key$n_target + key$n_reference >= ' + K.min + ', ]   # words used at least ' + K.min + ' times, as the page shows\n' + (K.measure === 'exact' ? 'key <- key[order(-key$log_or, key$p), ]   # ranked as on the page: log odds ratio (+0.5), then p\n' : '') + 'head(key, ' + n + '); tail(key, ' + n + ')\n' + (K.measure === 'exact' ? 'key$exact <- key$log_or   # the plot needs finite values: draw the log odds ratio, as on the page\n' : '') + 'textplot_keyness(key, n = ' + n + ')')));
+      this.tlRcode('# dfmat is the cleaned dfm from the recipe above (stopwords removed), as on this page\n' + (ref >= 0 ? 'dfk <- dfm_subset(dfmat, `' + by + '` %in% c("' + tName + '", "' + rName + '"))   # against one group only\n' : 'dfk <- dfmat\n') + 'key <- textstat_keyness(dfm_group(dfk, groups = `' + by + '`), target = "' + tName + '", measure = "' + K.measure + '")\n' + (K.measure === 'exact' ? 'Tt <- sum(key$n_target); Tr <- sum(key$n_reference)   # all words of each side\nkey$log_or <- log(((key$n_target + 0.5) * (Tr - key$n_reference + 0.5)) / ((key$n_reference + 0.5) * (Tt - key$n_target + 0.5)))\n' : '') + 'key <- key[key$n_target + key$n_reference >= ' + K.min + ', ]   # words used at least ' + K.min + ' times, as the page shows\n' + 'key <- key[order(-key[[2]], ' + (K.measure === 'exact' ? '-key$log_or, key$p, ' : '') + '-(key$n_target + key$n_reference)), ]   # ties in the same order as this page\n' + 'head(key, ' + n + '); tail(key, ' + n + ')\n' + (K.measure === 'exact' ? 'key$exact <- key$log_or   # the plot needs finite values: draw the log odds ratio, as on the page\n' : '') + 'textplot_keyness(key, n = ' + n + ')')));
   }
 
   // in context: kwic + match list + by group
@@ -622,8 +643,8 @@
     const S = this.memo('tlStats|' + C.key + '|' + lang, () => E.tlTextStats(C, C.texts, { lang, window: 50 }));
     const G = T.by ? this.tlGroupsOf(T, C, T.by) : null, groups = G ? G.labels.map((l, i) => i).sort((a, b) => G.count[b] - G.count[a]).slice(0, 20) : [null];
     const nd = C.off.length - 1, mask = ctx.mask;
-    const agg = groups.map(g => { const o = { n: 0, tokens: 0, types: 0, sents: 0, mattr: 0, nm: 0, read: 0, nr: 0, wlen: 0 }; for (let d = 0; d < nd; d++) { if (C.blank[d] || (mask && !mask[d]) || (G && G.g[d] !== g)) continue; o.n++; o.tokens += S.tokens[d]; o.types += S.types[d]; o.sents += S.sents[d]; if (isFinite(S.mattr[d])) { o.mattr += S.mattr[d]; o.nm++; } if (isFinite(S.read[d])) { o.read += S.read[d]; o.nr++; } if (isFinite(S.wlen[d])) o.wlen += S.wlen[d]; } return o; });
-    const rows = groups.map((g, i) => { const o = agg[i]; return [G ? G.labels[g] : 'All texts', this.fmtN(o.n), this.fmt(o.tokens / o.n, 1), this.fmt(o.types / o.n, 1), this.fmt(o.sents / o.n, 1), this.fmt(o.wlen / o.n, 2), o.nm ? (o.mattr / o.nm).toFixed(3) : '—', o.nr ? this.fmt(o.read / o.nr, 1) : '—']; });
+    const agg = groups.map(g => { const o = { n: 0, tokens: 0, types: 0, sents: 0, mattr: 0, nm: 0, read: 0, nr: 0, wlen: 0, nw: 0 }; for (let d = 0; d < nd; d++) { if (C.blank[d] || (mask && !mask[d]) || (G && G.g[d] !== g)) continue; o.n++; o.tokens += S.tokens[d]; o.types += S.types[d]; o.sents += S.sents[d]; if (isFinite(S.mattr[d])) { o.mattr += S.mattr[d]; o.nm++; } if (isFinite(S.read[d])) { o.read += S.read[d]; o.nr++; } if (isFinite(S.wlen[d])) { o.wlen += S.wlen[d]; o.nw++; } } return o; });
+    const rows = groups.map((g, i) => { const o = agg[i]; return [G ? G.labels[g] : 'All texts', this.fmtN(o.n), this.fmt(o.tokens / o.n, 1), this.fmt(o.types / o.n, 1), this.fmt(o.sents / o.n, 1), (o.nw ? this.fmt(o.wlen / o.nw, 2) : '—'), o.nm ? (o.mattr / o.nm).toFixed(3) : '—', o.nr ? this.fmt(o.read / o.nr, 1) : '—']; });
     const lens = []; for (let d = 0; d < nd; d++) if (!C.blank[d] && (!mask || mask[d])) lens.push(S.tokens[d]);
     lens.sort((a, b) => a - b);
     const q = p => lens.length ? lens[Math.min(lens.length - 1, Math.floor(p * lens.length))] : 0;
@@ -631,8 +652,29 @@
     const histSvg = this.tlBarsSvg('tllen', hist.map((c, i) => ({ label: Math.round(i * mx / bins) + '–' + Math.round((i + 1) * mx / bins), value: c, color: '#357F93' })), { title: 'Words per text (all words, before cleaning)', xlab: 'number of texts', vertical: true });
     return h('div', { className: 'tl-col' }, this.tlPanel('Text statistics', G ? 'by ' + T.by : 'all texts', null,
       h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, ['Group', 'Texts', 'Words', 'Different words', 'Sentences', 'Letters per word', 'Vocabulary richness (MATTR)', lang === 'en' ? 'Reading ease (Flesch)' : 'Reading ease (Fernández-Huerta)'].map((c, i) => h('th', { key: i, className: i ? 'n' : '' }, c)))), h('tbody', null, rows.map((r, i) => h('tr', { key: i }, r.map((c, j) => h('td', { key: j, className: j ? 'n' : 'w' }, c))))))),
-      this.tlBanner('info', 'Averages per text. MATTR is the share of different words in every 50-word window (textstat_lexdiv(measure = "MATTR")); it does not fall as texts get longer the way the plain type–token ratio does. Reading ease: higher = easier; the Spanish score uses Fernández-Huerta’s formula with approximate syllable counts.'),
+      this.tlBanner('info', 'Averages per text. MATTR is the share of different words in every 50-word window (textstat_lexdiv(measure = "MATTR")); it does not fall as texts get longer the way the plain type–token ratio does. Reading ease: higher = easier; English uses Flesch with quanteda’s syllable counts (nsyllable), other languages Fernández-Huerta’s formula with approximate syllable counts.'),
       this.tlBtn('Save word counts as variables', () => { this.tlSetIn('save', { nwords: true }); this.tlSet({ step: 'save' }); })),
       this.tlPanel('Length of the texts', 'median ' + q(0.5) + ' words · 90% have ' + q(0.05) + '–' + q(0.95), null, histSvg, this.tlExportRow('tllen', 'text-lengths'),
-        this.tlRcode('textstat_summary(corp)\ntextstat_lexdiv(tokens_subset(toks, ntoken(toks) >= 50), measure = "MATTR", MATTR_window = 50)   # texts of 50+ words; needs a lot of memory on long texts\ntextstat_readability(corp, measure = "Flesch")')));
+        this.tlRcode(this.tlStatsR(T, lang))));
+  }
+  // build .115: R code that gives this table (the page's words: no numbers, links, #hashtags, @mentions or emoji). English
+  // syllables are nsyllable's, as textstat_readability; quanteda has no Fernández-Huerta, so it is written out
+  tlStatsR(T, lang) {
+    const en = lang === 'en', L = ['txt <- as.character(corp); keep <- nzchar(trimws(txt))   # blank texts are left out, as on this page',
+      're_w <- "(?i)(?:https?://|www[.])[^\\\\s<>\\"“”\'‘’]+(*SKIP)(*F)|(?<![\\\\p{L}\\\\p{M}\\\\p{N}_@#])[#@](?=[\\\\p{L}\\\\p{M}\\\\p{N}_]*[\\\\p{L}\\\\p{M}\\\\p{N}])[\\\\p{L}\\\\p{M}\\\\p{N}_]+(*SKIP)(*F)|[\\\\p{L}\\\\p{M}\\\\p{N}]+(?:(?:[-\'’@]|[.,:](?=\\\\p{N}))[\\\\p{L}\\\\p{M}\\\\p{N}]+)*"',
+      'tx <- gsub("[\\u2010\\u2011]", "-", stringi::stri_trans_nfc(txt))',
+      'w <- lapply(regmatches(tx, gregexpr(re_w, tx, perl = TRUE)), function(v) tolower(v[grepl("\\\\p{L}", v, perl = TRUE)]))   # the words of each text',
+      'n_words <- lengths(w); n_types <- lengths(lapply(w, unique))',
+      'n_sent <- pmax(1, lengths(regmatches(txt, gregexpr("[.!?…]+(?=\\\\s|$)|\\\\n\\\\s*\\\\n", txt, perl = TRUE))) + !grepl("[.!?…]\\\\s*$", trimws(txt), perl = TRUE))',
+      'mattr <- vapply(w, function(v) { n <- length(v); if (n < 50) return(if (n) length(unique(v)) / n else NaN); mean(vapply(seq_len(n - 49), function(i) length(unique(v[i:(i + 49)])), 0)) / 50 }, 0)   # MATTR (window 50); shorter texts: type-token ratio'];
+    if (en) L.push('syl <- vapply(w, function(v) { s <- nsyllable::nsyllable(v); sum(ifelse(is.na(s), 1, s)) }, 0)   # syllables as textstat_readability',
+      'ease <- ifelse(n_words > 0, 206.835 - 1.015 * n_words / n_sent - 84.6 * syl / n_words, NA)   # Flesch reading ease');
+    else L.push('fold <- function(x) stringi::stri_trans_general(x, "NFD; [[:Mn:] - [\\\\u0303\\\\u0327]] Remove; NFC")',
+      'syl_es <- function(x) { x <- fold(x); g <- regmatches(x, gregexpr("[aeiouy]+", x, ignore.case = TRUE)); vapply(g, function(v) if (!length(v)) 1 else max(1, sum(1 + lengths(regmatches(tolower(v), gregexpr("(?<=[aeo])[aeo]", tolower(v), perl = TRUE))))), 0) }   # vowel groups; two strong vowels (a e o) are two syllables',
+      'syl <- vapply(w, function(v) sum(syl_es(v)), 0)',
+      'ease <- ifelse(n_words > 0, 206.84 - 60 * syl / n_words - 1.02 * n_words / n_sent, NA)   # Fernández-Huerta reading ease (Law\'s correction: words per sentence)');
+    L.push('st <- data.frame(group = ' + (T.by ? 'as.character(docvars(corp, "' + T.by + '"))' : '"All texts"') + ', words = n_words, different_words = n_types, sentences = n_sent,',
+      '  letters_per_word = vapply(w, function(v) mean(nchar(v)), 0), mattr, reading_ease = ease)[keep, ]',
+      'aggregate(. ~ group, data = st, FUN = function(v) mean(v, na.rm = TRUE), na.action = na.pass)   # averages per text, as in the table');
+    return L.join('\n');
   }

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = f => fs.readFileSync(path.join(here, '../src', f), 'utf8');
-const src = read('text-lab-data.mjs') + '\n' + read('text-lab-stem.mjs') + '\n' + read('text-lab-engine.mjs');
+const src = read('text-lab-data.mjs') + '\n' + read('text-lab-syl.mjs') + '\n' + read('text-lab-stem.mjs') + '\n' + read('text-lab-engine.mjs');
 const E = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 
 const BASE = { url: 'remove', num: 'remove', emoji: 'remove', tag: 'keep', mention: 'keep', hyphen: 'keep', fold: true, langs: ['es', 'en'], stopSource: 'snowball', extra: [], minLen: 2, forms: 'none', phrases: [], minDoc: 0, maxDocPct: 100 };
@@ -84,14 +84,17 @@ test('features: Spanish + English stopwords, accent merging, phrases, stems, has
   assert.equal(tr.total, tr.order.reduce((s, f) => s + tr.count[f], 0));
 });
 
-test('keyness χ² with Yates correction reproduces the hand computation', () => {
-  // ciudad: Sheinbaum 5620 of 298965 words, López Obrador 177 of 86252 words
+test('keyness χ² follows textstat_keyness: the Yates correction only when an expected count is below 5 (build .115)', () => {
+  // ciudad: Sheinbaum 5620 of 298965 words, López Obrador 177 of 86252 words; every expected count is large, so no correction
   const tc = Float64Array.from([5620, 298965 - 5620]), rc = Float64Array.from([177, 86252 - 177]);
   const k = E.tlKeyness(tc, rc, { minCount: 0 });
   const ciudad = k.rows.find(r => r.f === 0);
   const a = 5620, b = 177, c = 298965 - a, d = 86252 - b, N = a + b + c + d;
-  const expect = (Math.abs(a * d - b * c) - N / 2) ** 2 * N / ((a + b) * (c + d) * (a + c) * (b + d));
+  const expect = (Math.abs(a * d - b * c)) ** 2 * N / ((a + b) * (c + d) * (a + c) * (b + d));
   assert.ok(Math.abs(ciudad.stat - expect) < 1e-6 * expect);
+  // a rare word (expected count 1.4 on one side): corrected, |ad - bc| - N/2
+  { const a2 = 4, b2 = 0, c2 = 997, d2 = 2000, N2 = a2 + b2 + c2 + d2, r = E.tlKeyness(Float64Array.from([a2, c2]), Float64Array.from([b2, d2]), { minCount: 0 }).rows.find(x => x.f === 0);
+    const e2 = (Math.abs(a2 * d2 - b2 * c2) - N2 / 2) ** 2 * N2 / ((a2 + b2) * (c2 + d2) * (a2 + c2) * (b2 + d2)); assert.ok(Math.abs(r.stat - e2) < 1e-9 * e2, r.stat + ' vs ' + e2); }
   assert.ok(ciudad.p < 1e-10);
   const lr = E.tlKeyness(tc, rc, { minCount: 0, measure: 'lr' }).rows.find(r => r.f === 0);
   assert.ok(lr.stat > 0 && lr.p < 1e-10);

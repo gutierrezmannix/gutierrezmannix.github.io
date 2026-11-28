@@ -46,7 +46,7 @@
             const ok = String(this.state.mfCmdOk || '').replace(/^✓\s*/, '').trim();
             // a command that opened a page logs when the page has run (a regression); anything else gets its note now
             const pending = this._cpArm && Date.now() - this._cpArm < 3000;
-            const wait = k => { if (this.state.conLog.length > n0) { this.cpAfter(n0, inner, graphOpened); if (then) then(); return; } if ((pending && k < 15) || Date.now() < (this._cpWaitUntil || 0)) { setTimeout(() => wait(k + 1), 100); return; } this.cpNote(s, ok && ok.toLowerCase() !== s.toLowerCase() ? ok : '', 'note'); this.cpAfter(n0, inner, graphOpened); if (then) then(); };
+            const wait = k => { if (this.state.conLog.length > n0 || this._cpSkipNote) { this._cpSkipNote = false; this.cpAfter(n0, inner, graphOpened); if (then) then(); return; } if ((pending && k < 15) || Date.now() < (this._cpWaitUntil || 0)) { setTimeout(() => wait(k + 1), 100); return; } this.cpNote(s, ok && ok.toLowerCase() !== s.toLowerCase() ? ok : '', 'note'); this.cpAfter(n0, inner, graphOpened); if (then) then(); };
             wait(0); return;
           } else if (engNote) this.cpNote('', engNote, 'note');
           this.cpAfter(n0, inner, graphOpened);

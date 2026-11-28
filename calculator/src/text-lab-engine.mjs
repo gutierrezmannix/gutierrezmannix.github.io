@@ -18,7 +18,7 @@ export function tlFold(s) {
 // ---- tokenizer
 // kinds: 1 word, 2 #hashtag, 3 @mention, 4 link, 5 number, 6 emoji
 export const TL_KIND = { word: 1, tag: 2, mention: 3, url: 4, num: 5, emoji: 6 };
-const TL_TOKEN_RE = /(https?:\/\/[^\s<>"“”'‘’]+|www\.[^\s<>"“”'‘’]+)|((?<![\p{L}\p{M}\p{N}_@#])[#@](?=[\p{L}\p{M}\p{N}_]*[\p{L}\p{M}\p{N}])[\p{L}\p{M}\p{N}_]+)|([\p{L}\p{M}\p{N}]+(?:(?:[-'’@]|[.,:](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*|[\u{1F1E6}-\u{1F1FF}]{2})/gu;
+const TL_TOKEN_RE = /((?:[Hh][Tt][Tt][Pp][Ss]?):\/\/[^\s<>"“”'‘’]+|[Ww][Ww][Ww]\.[^\s<>"“”'‘’]+)|((?<![\p{L}\p{M}\p{N}_@#])[#@](?=[\p{L}\p{M}\p{N}_]*[\p{L}\p{M}\p{N}])[\p{L}\p{M}\p{N}_]+)|([\p{L}\p{M}\p{N}]+(?:(?:[-'’@]|[.,:](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*|[\u{1F1E6}-\u{1F1FF}]{2})/gu;
 const TL_BREAK_RE = /[.!?;:…\n\r]|\s[-–—]\s/;
 
 export function tlTokenize(texts) {
@@ -31,7 +31,7 @@ export function tlTokenize(texts) {
     off[i] = p;
     const t = texts[i];
     if (t == null || (typeof t === 'number' && !isFinite(t)) || String(t).trim() === '') { blank[i] = 1; continue; }
-    const s = String(t).normalize('NFC'); docs++;
+    const s = String(t).normalize('NFC').replace(/[\u2010\u2011]/g, '-'); docs++;   // the Unicode hyphens count as -
     TL_TOKEN_RE.lastIndex = 0;
     let m, last = 0, first = true;
     while ((m = TL_TOKEN_RE.exec(s))) {
@@ -238,6 +238,25 @@ function tlFisherP(a, b, c, d) {
   for (let x = lo; x <= hi; x++) { const v = lp(x); if (v <= p0 + 1e-7) p += Math.exp(v); }
   return Math.min(1, p);
 }
+// build .115: textstat_keyness's defaults (quanteda.textstats keyness.cpp): the 0.5 continuity correction only when
+// |ad - bc| >= N/2 and some expected count is below 5 (chi2, and the cells of lr); no Williams correction; epsilon 1e-9 in the logs
+function tlYates(a, b, c, d) { const N = a + b + c + d; return Math.abs(a * d - b * c) >= N / 2 && ((a + b) * (a + c) / N < 5 || (a + b) * (b + d) / N < 5 || (a + c) * (c + d) / N < 5 || (c + d) * (b + d) / N < 5) ? 0.5 : 0; }
+// conditional maximum-likelihood odds ratio, the estimate fisher.test() reports (noncentral hypergeometric mean = a)
+function tlCondOR(a, b, c, d) {
+  const m = a + b, n = c + d, k = a + c, lo = Math.max(0, k - n), hi = Math.min(k, m);
+  if (a === lo) return 0; if (a === hi) return Infinity;
+  const L = hi - lo + 1, lw = new Float64Array(L); for (let i = 1; i < L; i++) { const x = lo + i - 1; lw[i] = lw[i - 1] + Math.log((m - x) * (k - x) / ((x + 1) * (n - k + x + 1))); }
+  const mom = t => { let mx = -Infinity; for (let i = 0; i < L; i++) mx = Math.max(mx, lw[i] + (lo + i) * t); let s0 = 0, s1 = 0, s2 = 0; for (let i = 0; i < L; i++) { const w = Math.exp(lw[i] + (lo + i) * t - mx), x = lo + i; s0 += w; s1 += w * x; s2 += w * x * x; } const e = s1 / s0; return [e, s2 / s0 - e * e]; };
+  let t = Math.log(((a + 0.5) * (d + 0.5)) / ((b + 0.5) * (c + 0.5))), tl = -Infinity, th = Infinity;
+  for (let it = 0; it < 100; it++) {
+    const [e, v] = mom(t); if (Math.abs(e - a) < 1e-10 * Math.max(1, a)) break;
+    if (e < a) tl = t; else th = t;
+    let tn = v > 0 ? t - (e - a) / v : NaN;
+    if (!(tn > tl && tn < th)) tn = isFinite(tl) && isFinite(th) ? (tl + th) / 2 : e < a ? t + 2 : t - 2;
+    if (Math.abs(tn - t) < 1e-13) { t = tn; break; } t = tn;
+  }
+  return Math.exp(t);
+}
 export function tlKeyness(tc, rc, opts) {
   opts = opts || {};
   const measure = opts.measure || 'chi2', minCount = opts.minCount ?? 10, nF = tc.length;
@@ -247,26 +266,28 @@ export function tlKeyness(tc, rc, opts) {
     const a = tc[f], b = rc[f]; if (a + b < minCount || a + b === 0) continue;
     const c = Tt - a, d = Tr - b, E11 = (a + b) * (a + c) / N;
     let stat, p;
+    const sg = a > E11 ? 1 : -1, eps = 1e-9;
     if (measure === 'lr') {
-      const E = [E11, (a + b) * (b + d) / N, (c + d) * (a + c) / N, (c + d) * (b + d) / N], O = [a, b, c, d];
-      let g2 = 0; for (let i = 0; i < 4; i++) if (O[i] > 0) g2 += O[i] * Math.log(O[i] / E[i]); g2 *= 2;
-      const q = 1 + (N / (a + b) + N / (c + d) - 1) * (N / (a + c) + N / (b + d) - 1) / (6 * N);
-      stat = g2 / q; p = tlChisqP1(stat); if (a < E11) stat = -stat;
+      const dl = tlYates(a, b, c, d), up = a * d - b * c > 0, aa = a + (up ? -dl : dl), bb = b + (up ? dl : -dl), cc = c + (up ? dl : -dl), dd = d + (up ? -dl : dl);
+      const t = (o, e) => o > 0 ? o * Math.log(o / e + eps) : 0;
+      stat = 2 * (t(aa, (aa + bb) * (aa + cc) / N) + t(bb, (aa + bb) * (bb + dd) / N) + t(cc, (aa + cc) * (cc + dd) / N) + t(dd, (bb + dd) * (cc + dd) / N)) * sg;
+      p = tlChisqP1(Math.abs(stat));
     } else if (measure === 'pmi') {
-      stat = Math.log(a * N / ((a + b) * (a + c))); p = NaN; if (!isFinite(stat)) continue;
+      stat = Math.log(a / E11 + eps); p = NaN;
     } else if (measure === 'exact') {
-      // the odds ratio itself (Inf when the other group never uses the word) is kept in `or`; words are ranked and drawn
-      // by the signed log odds ratio with the +0.5 (Haldane-Anscombe) correction, finite and negative for the other side
-      const or = (a * d) / (b * c); p = tlFisherP(a, b, c, d);
+      // `or` is fisher.test's conditional MLE (what textstat_keyness reports; 0 or Inf when one group never uses the word);
+      // words are ranked by it, and drawn by the signed log odds ratio with the +0.5 correction (finite on both sides)
+      const or = tlCondOR(a, b, c, d); p = tlFisherP(a, b, c, d);
       stat = Math.log(((a + 0.5) * (d + 0.5)) / ((b + 0.5) * (c + 0.5)));
-      rows.push({ f, stat, p, a, b, or: isFinite(or) ? or : (a * d > 0 ? Infinity : 0) }); continue;
+      rows.push({ f, stat, p, a, b, or }); continue;
     } else {
-      const num = Math.pow(Math.max(0, Math.abs(a * d - b * c) - N / 2), 2) * N, den = (a + b) * (c + d) * (a + c) * (b + d);
-      stat = den ? num / den : 0; p = tlChisqP1(stat); if (a < E11) stat = -stat;
+      const num = N * Math.pow(Math.abs(a * d - b * c) - N * tlYates(a, b, c, d), 2), den = (a + b) * (c + d) * (a + c) * (b + d);
+      stat = den ? sg * num / den : 0; p = tlChisqP1(Math.abs(stat));
     }
     rows.push({ f, stat, p, a, b });
   }
-  rows.sort((x, y) => (y.stat - x.stat) || ((isFinite(x.p) ? x.p : 1) - (isFinite(y.p) ? y.p : 1)) || ((y.a + y.b) - (x.a + x.b)));   // ties: smaller p, then more uses
+  const key = r => measure === 'exact' ? Math.log(r.or) : r.stat;
+  rows.sort((x, y) => (key(y) - key(x)) || (y.stat - x.stat) || ((isFinite(x.p) ? x.p : 1) - (isFinite(y.p) ? y.p : 1)) || ((y.a + y.b) - (x.a + x.b)));   // as quanteda (by the statistic); ties: smaller p, then more uses
   return { rows, Tt, Tr };
 }
 
@@ -440,7 +461,13 @@ export function tlPeriod(dayNum, unit) {
 
 // ---- text statistics per document (textstat_summary, textstat_lexdiv, textstat_readability)
 function tlSyllEs(w) { const m = tlFold(w).match(/[aeiouy]+/gi); if (!m) return 1; let c = 0; for (const g of m) { let s = 1; const gg = g.toLowerCase(); for (let i = 1; i < gg.length; i++) if ('aeo'.includes(gg[i]) && 'aeo'.includes(gg[i - 1])) s++; c += s; } return Math.max(1, c); }
-function tlSyllEn(w) { w = w.toLowerCase().replace(/[^a-z]/g, ''); if (!w) return 1; if (w.length <= 3) return 1; w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, ''); const m = w.match(/[aeiouy]{1,2}/g); return Math.max(1, m ? m.length : 1); }
+// build .115: English syllables exactly as nsyllable::nsyllable() (dictionary, else vowel groups, else 1), so Flesch matches quanteda
+let tlSylEn = null;
+function tlSyllEn(w) {
+  if (!tlSylEn) { tlSylEn = new Map(); for (const line of TL_SYL_EN_EX.split('\n')) { const i = line.indexOf(':'), n = Number(line.slice(0, i)); for (const x of line.slice(i + 1).split(' ')) tlSylEn.set(x, n); } }
+  const k = w.toLowerCase(), v = tlSylEn.get(k); if (v) return v;
+  const m = k.match(/[aeiouy]+/g); return m ? m.length : 1;
+}
 export function tlTextStats(C, texts, opts) {
   opts = opts || {};
   const nd = C.off.length - 1, W = opts.window || 50, lang = opts.lang || 'es';
@@ -496,7 +523,9 @@ export function tlHclust(D, n, method) {
       else v = (ni * dik + nj * djk) / (ni + nj);
       d[bi * n + k] = d[k * n + bi] = v;
     }
-    merge.push([id[bi], id[bj]]); height.push(ward ? Math.sqrt(Math.max(0, bv)) : bv);
+    // R's convention (hclust's hcass2): a single item before a cluster, and the earlier cluster first, so the leaf order is R's
+    let ma = id[bi], mb = id[bj]; if ((ma > 0 && mb < 0) || (ma > 0 && mb > 0 && ma > mb)) [ma, mb] = [mb, ma];
+    merge.push([ma, mb]); height.push(ward ? Math.sqrt(Math.max(0, bv)) : bv);
     id[bi] = step + 1; size[bi] = ni + nj; active[bj] = 0;
   }
   // leaf order as R: left subtree then right
@@ -609,7 +638,8 @@ export function tlWordscores(M, refScores) {
   return { wordScores: ws, score };
 }
 export function* tlWordfish(M, opts) {
-  // Slapin & Proksch (2008) Poisson scaling; priors as quanteda: theta~N(0,1), alpha~N(0,1), psi~N(0,3), beta~N(0,1)
+  // Slapin & Proksch (2008) Poisson scaling, as quanteda's textmodel_wordfish (priors = c(Inf, Inf, 3, 1), the prior SDs of alpha, psi, beta, theta):
+  // flat priors on alpha and psi, beta ~ N(0, 3^2), theta ~ N(0, 1); alpha centred and theta standardised (sample SD) every iteration
   opts = opts || {};
   const D = M.length, V = M[0].length, iter = opts.iter || 200, tol = opts.tol || 1e-6;
   const rowSum = M.map(r => r.reduce((a, b) => a + b, 0)), colMean = new Float64Array(V);
@@ -625,7 +655,7 @@ export function* tlWordfish(M, opts) {
     // word parameters (psi, beta) by Newton steps with ridge priors
     for (let w = 0; w < V; w++) {
       for (let s = 0; s < 3; s++) {
-        let g1 = -psi[w] / 9, g2 = -beta[w], h11 = -1 / 9, h22 = -1, h12 = 0;
+        let g1 = 0, g2 = -beta[w] / 9, h11 = 0, h22 = -1 / 9, h12 = 0;
         for (let d = 0; d < D; d++) { const mu = Math.exp(alpha[d] + psi[w] + beta[w] * theta[d]), y = M[d][w]; g1 += y - mu; g2 += (y - mu) * theta[d]; h11 -= mu; h22 -= mu * theta[d] * theta[d]; h12 -= mu * theta[d]; }
         const det = h11 * h22 - h12 * h12; if (!det) break;
         psi[w] -= (h22 * g1 - h12 * g2) / det; beta[w] -= (h11 * g2 - h12 * g1) / det;
@@ -636,13 +666,12 @@ export function* tlWordfish(M, opts) {
       for (let s = 0; s < 3; s++) {
         let g1 = 0, g2 = -theta[d], h11 = 0, h22 = -1, h12 = 0;
         for (let w = 0; w < V; w++) { const mu = Math.exp(alpha[d] + psi[w] + beta[w] * theta[d]), y = M[d][w]; g1 += y - mu; g2 += (y - mu) * beta[w]; h11 -= mu; h22 -= mu * beta[w] * beta[w]; h12 -= mu * beta[w]; }
-        if (d === 0) { g1 = 0; h11 = -1; h12 = 0; }
         const det = h11 * h22 - h12 * h12; if (!det) break;
         alpha[d] -= (h22 * g1 - h12 * g2) / det; theta[d] -= (h11 * g2 - h12 * g1) / det;
       }
     }
-    alpha = alpha.map(a => a - alpha[0]);
-    const m = theta.reduce((a, b) => a + b, 0) / D, sd = Math.sqrt(theta.reduce((a, b) => a + (b - m) ** 2, 0) / D) || 1;
+    const am = alpha.reduce((a, b) => a + b, 0) / D; alpha = alpha.map(a => a - am); for (let w = 0; w < V; w++) psi[w] += am;
+    const m = theta.reduce((a, b) => a + b, 0) / D, sd = Math.sqrt(theta.reduce((a, b) => a + (b - m) ** 2, 0) / (D - 1)) || 1;
     for (let d = 0; d < D; d++) theta[d] = (theta[d] - m) / sd;
     for (let w = 0; w < V; w++) { psi[w] += beta[w] * m; beta[w] *= sd; }
     ll = 0; for (let d = 0; d < D; d++) for (let w = 0; w < V; w++) { const eta = alpha[d] + psi[w] + beta[w] * theta[d]; ll += M[d][w] * eta - Math.exp(eta); }
@@ -651,8 +680,8 @@ export function* tlWordfish(M, opts) {
   }
   const dir = opts.dir;
   if (dir && theta[dir[0]] > theta[dir[1]]) { for (let d = 0; d < D; d++) theta[d] = -theta[d]; for (let w = 0; w < V; w++) beta[w] = -beta[w]; }
-  // standard errors of theta from the observed information
-  const se = Array.from({ length: D }, (_, d) => { let h = 1; for (let w = 0; w < V; w++) { const mu = Math.exp(alpha[d] + psi[w] + beta[w] * theta[d]); h += mu * beta[w] * beta[w]; } return 1 / Math.sqrt(h); });
+  // standard errors of theta from the observed information of (alpha, theta), as quanteda
+  const se = Array.from({ length: D }, (_, d) => { let h11 = 0, h12 = 0, h22 = 1; for (let w = 0; w < V; w++) { const mu = Math.exp(alpha[d] + psi[w] + beta[w] * theta[d]); h11 += mu; h12 += mu * beta[w]; h22 += mu * beta[w] * beta[w]; } return Math.sqrt(h11 / (h11 * h22 - h12 * h12)); });
   return { theta: Array.from(theta), se, beta: Array.from(beta), psi: Array.from(psi), alpha: Array.from(alpha), ll };
 }
 // correspondence analysis (textmodel_ca): SVD of standardised residuals via the small Gram matrix

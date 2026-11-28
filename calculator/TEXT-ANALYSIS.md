@@ -1,3 +1,64 @@
+# Text analysis: audit against quanteda — build 2026-11-28.115
+
+An audit compared the Text analysis tab with quanteda 4, quanteda.textstats 0.97.2, quanteda.textmodels 0.9.10,
+seededlda 1.4.4 and nsyllable 1.0.1. It used a 601-text Spanish test corpus and a "messy" copy with:
+- quotes, parentheses, `$` `%` `<` `>`, times and decimals;
+- hyphens, non-breaking hyphens and unspaced dashes;
+- `Https://` links, `tod@s`, skin-tone emoji and flags, line breaks.
+
+**Already exact.** Dictionary and sentiment counts, Wordscores, correspondence analysis, Naive Bayes (600 of 600
+predictions and their probabilities), MATTR, clustering heights, cuts and cophenetic correlation, and the
+collocation λ and z given the same tokens. LDA recovered the planted topics in 98.5–99.3% of texts (seededlda:
+98.8–99.5%).
+
+**Fixed in this build.**
+- *Wordfish* now follows `textmodel_wordfish`:
+  - Priors: the default `priors = c(Inf, Inf, 3, 1)` are prior SDs, which means flat priors on α and ψ and
+    β ~ N(0, 3²). The page had put sd 3 on ψ and sd 1 on β.
+  - Scaling: α is centred and θ standardised with the sample SD every iteration.
+  - SEs come from the (α, θ) information; the old SEs ignored α.
+  - Orientation: the first two groups shown fix the left–right direction (`dir`), which the R code passes by
+    name.
+  - Before, positions were about 8% too spread out, word weights β about 40% too small (so the end-word lists
+    could change) and the intervals 39% too wide. They now match quanteda to 3·10⁻⁵.
+- *Keyness* uses `textstat_keyness`'s defaults (keyness.cpp):
+  - χ² gets the 0.5 Yates correction only when |ad − bc| ≥ N/2 and an expected count is below 5; before it was
+    always applied.
+  - The LR adjusts its cells the same way, with no Williams correction (before: Williams always); PMI adds 10⁻⁹,
+    as quanteda.
+  - The exact test reports `fisher.test`'s conditional maximum-likelihood odds ratio (before: the sample odds
+    ratio), and words are ranked by it. The chart still draws the finite log odds ratio with +0.5.
+  - The values now match quanteda to 10⁻¹⁴ (common words were about 2% off). The exact-test odds ratios match to
+    10⁻⁴, the tolerance of `fisher.test`'s own root finder (the page's root is the tighter one). The R code orders
+    ties as the page does.
+- *Links* starting with capitals (`Https://`, `WWW.`) are links; they used to leave "https" and "co" as words.
+  Unicode hyphens (U+2010, U+2011) join a word like `-`.
+- *English reading ease* uses nsyllable's dictionary (`src/text-lab-syl.mjs`: the 27,261 words whose count is not
+  the number of vowel groups), else the vowel groups, else 1, as `textstat_readability`. The test sentences went
+  from 63.6 and 19.0 to quanteda's 57.1 and 10.6. Letters per word now averages over texts that have words.
+- *Dendrogram leaf order* follows `hclust` (a single item before a cluster, the earlier cluster first).
+- *The R code reproduces the page.* Each piece below was run in R on both corpora; all match exactly.
+  - **The cleaning recipe.** Every word count and every text's token count matches, over five recipes (accents,
+    stems, split hyphens, hashtags as words, joined phrases, emoji kept). The code now:
+    - keeps `tod@s` as one word;
+    - treats links as one token and removes emoji and flags;
+    - drops `$ < >`, splits `U.S.` and `mil–millones`;
+    - applies the minimum length to words only (not to emoji, numbers or tags);
+    - stems words only, from their accented spelling when accents are ignored;
+    - turns only #hashtags into words when tags count as words (quanteda's `split_tags` also changed
+      @mentions);
+    - joins phrases only within a sentence and never across a removed link, tag, number or emoji.
+  - **Phrases.** Each sentence piece is its own text, so `textstat_collocations` sees the same word sequences. λ
+    and z agree to 10⁻¹⁴; with padding, quanteda also counts the sequences that touch a gap.
+  - **Text statistics.** Words, different words, sentences, letters per word, MATTR and Flesch / Fernández-Huerta
+    match text by text. Fernández-Huerta is written out, since quanteda has no Spanish formula.
+  - **Scale.** The same groups (100+ words) and the same words (the 1,000 most used that 2+ groups use) go to
+    `textmodel_wordfish`, `textmodel_wordscores` and `textmodel_ca`.
+  - **Keyness and dictionaries** run on the recipe and match.
+
+`tests/sem-text-audit.test.mjs` checks Wordfish, keyness, leaf order, syllables, Flesch and links against stored
+quanteda values.
+
 # Text analysis (Design A) and Excel files — build 2026-10-31.49
 
 Tests → Text analysis is rebuilt as five steps that follow quanteda's order
