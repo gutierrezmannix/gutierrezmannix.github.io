@@ -668,7 +668,17 @@
     if (!S.weightVar || S.weightVar !== this._svysetW || /^svy/i.test(s)) return false;
     if (!/^(su|sum|summ|summa|summar|summari|summariz|summarize|mean|ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|tabstat|table|pwcorr|cor|corr|correlate|ttest|oneway|anova|regress|reg|logit|logistic|ologit|oprobit|poisson|histogram|hist|graph|gr|scatter|twoway|tw|line|kdensity|ci|proportion|prop|spearman|sdtest|swilk)\b|^(summary|table|lm|glm|aov|t\.test|cor\.test|cor|hist|plot|boxplot|barplot)\s*\(/i.test(s)) return false;
     this._cxW = { prev: S.weightVar, prevAuto: S.weightAuto, val: '' }; this.clearMemo(); this._cxQuiet = true;
-    this.setState({ weightVar: '', weightAuto: false }, () => { this._cxQuiet = false; this._cqSvyRerun = true; try { this.runCmdLine(text); } finally { this._cqSvyRerun = false; } });
+    this.setState({ weightVar: '', weightAuto: false }, () => { this._cxQuiet = false; this._cqSvyRerun = true; try { this.runCmdLine(text); } finally { this._cqSvyRerun = false; }
+      // build .117: the svyset weight comes back at once after a command that only prints (summarize, mean, tabstat,
+      // ci, proportion, count); after one that fills a tab (regress, tabulate, a graph) it comes back when you leave
+      // that tab or type the next command, so the menus never stay unweighted without saying so
+      const A = { prev: S.weightVar, prevAuto: S.weightAuto }, printOnly = /^(su|sum|summ|summa|summar|summari|summariz|summarize|mean|tabstat|ci|proportion|prop|count)\b/i.test(s);
+      this.setState({}, () => {
+        if (this.state.weightVar) return;
+        if (printOnly) { this._cxW = null; this.clearMemo(); this._cxQuiet = true; this.setState({ weightVar: A.prev, weightAuto: A.prevAuto }, () => { this._cxQuiet = false; }); }
+        else this._svyAside = { tab: this.state.tab, prev: A.prev, prevAuto: A.prevAuto };
+      });
+    });
     return true;
   }
   // margins as Stata prints them (predictive margins with delta-method standard errors), from the Regression page's result

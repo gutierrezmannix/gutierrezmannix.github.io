@@ -183,3 +183,16 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 - **Stata's extended missing values** (`.a` … `.z`, e.g. ENVIPE's `.d` "No sabe / no responde", `.r` "No responde")
   get their own rows in `tab …, missing`, with their labels, as Stata lists them; `codebook` and `label list` show them
   as `.d` / `.r` instead of the long integer they are stored under.
+
+## Build .117 — scripts that match the page
+
+- **Missing-value codes in R**: the line written when Settings → Missing codes changes is
+  `df[] <- lapply(df, function(x) if (is.numeric(x)) replace(x, x %in% c(...), NA) else x)`. The old
+  `df[df %in% c(...)] <- NA` changed nothing.
+- **Stata conditions**: Stata treats a missing value as larger than every number. So `>`, `>=`, `!=` and an
+  open-ended range get `& !missing(x)`, and select the same rows as the page and R. This covers the IF bar, the
+  subgroup and Edit data.
+- **A svyset weight set aside for a plain command comes back**: at once after a command that only prints
+  (`summarize`, `mean`, `tabstat`, `ci`, `proportion`, `count`). After one that fills a tab (`regress`,
+  `tabulate`, a graph), it comes back when you leave that tab or type the next command. Before, the menus stayed
+  unweighted without saying so.

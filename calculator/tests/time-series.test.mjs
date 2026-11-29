@@ -11,7 +11,7 @@ const template = JSON.parse(page.match(/<script type="__bundler\/template">([\s\
 const code = template.match(/<script type="text\/x-dc"[^>]*>([\s\S]*?)<\/script>/)[1];
 new Function('DCLogic',code+';return Component;')(class {});
 assert.ok(template.includes('time-series-preparation-summary'));
-assert.ok(code.includes("if (S.tab === 'ts') return this._tsLast || null"));
+assert.ok(code.includes("if (S.tab === 'ts') return S.tsRan && this._tsLast && this._tsLast.sig === S.tsRanSig ? this._tsLast : null"), 'the console entry is the model last run (build .117)');
 assert.ok(!code.includes("tsT: a, tsU: '' }; this.stataLog(s)"));
 
 assert.equal(tsPeriod('2015-01','monthly'),660);

@@ -1,20 +1,38 @@
 // Calendar preparation for GM26.1. Bundled into the existing engine; no network dependencies.
+// build .117: the event and range boxes read the same formats as the data (2017-01, 2017m1, Jan 2017, ene 2017,
+// 2014q3, Q3 2014, 2014-07-01 …); weekly periods are weeks starting on Monday; trading days count Monday–Friday
+const TSP_MON = { jan: 1, ene: 1, january: 1, enero: 1, feb: 2, february: 2, febrero: 2, mar: 3, march: 3, marzo: 3, apr: 4, abr: 4, april: 4, abril: 4, may: 5, mayo: 5, jun: 6, june: 6, junio: 6, jul: 7, july: 7, julio: 7, aug: 8, ago: 8, august: 8, agosto: 8, sep: 9, sept: 9, set: 9, september: 9, septiembre: 9, setiembre: 9, oct: 10, october: 10, octubre: 10, nov: 11, november: 11, noviembre: 11, dec: 12, dic: 12, december: 12, diciembre: 12 };
+export function tsTradingOf(t) { const d = (((t - 3) % 7) + 7) % 7; return d > 4 ? NaN : 5 * Math.floor((t - 3) / 7) + d; }
+export function tsDayOfTrading(b) { return 7 * Math.floor(b / 5) + (((b % 5) + 5) % 5) + 3; }
+export function tsDayTo(t, to) { if (!Number.isFinite(t)) return NaN; return to === 'weekly' ? Math.floor((t - 3) / 7) : to === 'trading' ? tsTradingOf(t) : t; }
 export function tsPeriod(value, frequency) {
   if (value == null || String(value).trim() === '') return NaN;
-  const s = String(value).trim();
-  if (frequency === 'monthly') { const m = s.match(/^(\d{4})-(\d{1,2})$/); return m && +m[2] >= 1 && +m[2] <= 12 ? (+m[1] - 1960) * 12 + +m[2] - 1 : NaN; }
-  if (frequency === 'quarterly') { const m = s.match(/^(\d{4})-[Qq]([1-4])$/); return m ? (+m[1] - 1960) * 4 + +m[2] - 1 : NaN; }
-  if (frequency === 'daily') { const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return NaN; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? (d.getTime() - Date.UTC(1960, 0, 1)) / 86400000 : NaN; }
+  const s = String(value).trim().toLowerCase().replace(/\s+/g, ' '), mon = w => TSP_MON[String(w).replace(/\.$/, '')] || 0;
+  const day = (y, m, d) => { const t = Date.UTC(y, m - 1, d), x = new Date(t); return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? Math.round((t - Date.UTC(1960, 0, 1)) / 86400000) : NaN; };
+  let m, ymd = null, ym = null, yq = null;
+  if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/))) ymd = [+m[1], +m[2], +m[3]];
+  else if ((m = s.match(/^(\d{4}) ?[-/.m] ?(\d{1,2})$/))) ym = [+m[1], +m[2]];
+  else if ((m = s.match(/^(\d{4}) ?[-/ ]? ?q([1-4])$/))) yq = [+m[1], +m[2]];
+  else if ((m = s.match(/^q([1-4]) ?[-/ ]? ?(\d{4})$/))) yq = [+m[2], +m[1]];
+  else if ((m = s.match(/^([a-zá-ú]{3,10})\.?[ -](?:de )?(\d{4})$/)) && mon(m[1])) ym = [+m[2], mon(m[1])];
+  else if ((m = s.match(/^(\d{4})[ -]([a-zá-ú]{3,10})$/)) && mon(m[2])) ym = [+m[1], mon(m[2])];
+  else if ((m = s.match(/^([a-zá-ú]{3,10})\.? (\d{1,2}),? (\d{4})$/)) && mon(m[1])) ymd = [+m[3], mon(m[1]), +m[2]];
+  else if ((m = s.match(/^(\d{1,2})[ -]?(?:de )?([a-zá-ú]{3,10})\.?,?[ -]?(?:de )?(\d{4})$/)) && mon(m[2])) ymd = [+m[3], mon(m[2]), +m[1]];
+  const okM = a => !!a && a[1] >= 1 && a[1] <= 12;
+  if (frequency === 'monthly') return okM(ym) ? (ym[0] - 1960) * 12 + ym[1] - 1 : okM(ymd) ? (ymd[0] - 1960) * 12 + ymd[1] - 1 : NaN;
+  if (frequency === 'quarterly') return yq ? (yq[0] - 1960) * 4 + yq[1] - 1 : okM(ym) ? (ym[0] - 1960) * 4 + Math.floor((ym[1] - 1) / 3) : okM(ymd) ? (ymd[0] - 1960) * 4 + Math.floor((ymd[1] - 1) / 3) : NaN;
+  if (frequency === 'daily' || frequency === 'weekly' || frequency === 'trading') return ymd ? tsDayTo(day(ymd[0], ymd[1], ymd[2]), frequency) : NaN;
   return /^-?\d+$/.test(s) ? Number(s) : NaN;
 }
 export function tsDateLabel(t, frequency) {
   if (!Number.isFinite(t)) return '—'; t = Math.round(t);
   if (frequency === 'monthly' || frequency === 'quarterly') { const n = frequency === 'monthly' ? 12 : 4, y = 1960 + Math.floor(t / n), p = ((t % n) + n) % n + 1; return y + '-' + (n === 4 ? 'Q' + p : String(p).padStart(2, '0')); }
-  if (frequency === 'daily') return new Date(Date.UTC(1960, 0, 1) + t * 86400000).toISOString().slice(0, 10);
+  if (frequency === 'daily' || frequency === 'weekly' || frequency === 'trading') return new Date(Date.UTC(1960, 0, 1) + (frequency === 'weekly' ? 7 * t + 3 : frequency === 'trading' ? tsDayOfTrading(t) : t) * 86400000).toISOString().slice(0, 10);
   return String(t);
 }
 export function tsCoarsen(t, from, to) {
   if (to === 'same' || from === to) return t;
+  if (from === 'weekly' || from === 'trading') { t = from === 'weekly' ? 7 * t + 3 : tsDayOfTrading(t); from = 'daily'; }
   if (from === 'monthly') return to === 'yearly' ? 1960 + Math.floor(t / 12) : to === 'quarterly' ? Math.floor(t / 3) : NaN;
   if (from === 'quarterly' && to === 'yearly') return 1960 + Math.floor(t / 4);
   if (from === 'daily') { const d = new Date(Date.UTC(1960, 0, 1) + t * 86400000), y = d.getUTCFullYear(), m = d.getUTCMonth(); return to === 'yearly' ? y : to === 'monthly' ? (y - 1960) * 12 + m : to === 'quarterly' ? (y - 1960) * 4 + Math.floor(m / 3) : NaN; }
@@ -124,27 +142,31 @@ export function tsSetupControls(C, out, picker, chip) {
   const tv = S.tsT != null ? S.tsT : (find(['year', 'yr', 'time', 'date', 'fecha', 'period', 'periodo']) || textDates());
   // Text dates (2015-01-01, 2015m1, "Nov 1, 2011"…) are read into the same Stata period codes as numeric dates.
   const tmeta = tv ? C.effMeta(tv) : null;
-  const tread = tmeta && tmeta.type !== 'numeric' ? C.memo('tsTxt|' + tv + '|' + (S.dver || 0), () => {
-    const raw = C._raw, col = raw.cols[raw.names.indexOf(tv)], r = E.tsdReadText(col ? col.a : []);
+  const tread = tmeta && tmeta.type !== 'numeric' ? C.memo('tsTxt|' + tv + '|' + (S.dver || 0) + '|' + (S.tsDateOrder || ''), () => {
+    const raw = C._raw, col = raw.cols[raw.names.indexOf(tv)];
+    // build .117: dates like 01/02/2014 are read in the order chosen (S.tsDateOrder); when the data cannot tell, day/month
+    // first for a file with Spanish column names, else month/day — always said under the time variable, with a switch
+    let r = E.tsdReadText(col ? col.a : [], S.tsDateOrder || 'auto'), guess = '';
+    if (r.ambiguous && !S.tsDateOrder) { const es = raw.names.some(n => /(^|_)(fecha|a[nñ]o|anio|mes|d[ií]a|periodo|entidad|estado|municipio|poblaci[oó]n)($|_)/i.test(n)); guess = es ? 'dmy' : 'mdy'; r = E.tsdReadText(col ? col.a : [], guess); r.ambiguous = true; }
     let freq = r.freq === 'yearly' ? 'yearly' : r.freq, codes = r.codes;
-    if (freq === 'daily') { const k = E.tsdDailyKind(codes, null, null); if (['monthly', 'quarterly', 'yearly'].includes(k)) { codes = E.tsdFromDays(codes, k); freq = k; } }
-    return { freq, codes, raw: r.codes, rawFreq: r.freq, invalid: r.invalid, bad: r.bad, example: col ? col.a.find(v => v != null && v !== '') : '' };
+    if (freq === 'daily') { const k = E.tsdDailyKind(codes, null, null); if (['monthly', 'quarterly', 'yearly'].includes(k)) { codes = E.tsdFromDays(codes, k); freq = k; } else if (k === 'weekly' || k === 'trading') { codes = Float64Array.from(codes, t => tsDayTo(t, k)); freq = k; } }
+    return { freq, codes, raw: r.codes, rawFreq: r.freq, order: r.order, slash: r.slash, ambiguous: !!r.ambiguous, guess, invalid: r.invalid, bad: r.bad, example: col ? col.a.find(v => v != null && v !== '') : '' };
   }) : null;
   const guessUnit = () => {
     const named = find(['cve_ent', 'ent', 'entidad', 'estado', 'state', 'state_id', 'country_name', 'country', 'pais', 'municipio', 'cve_mun', 'unit', 'id']);
-    if (named || !tv) return named;
+    if (named && named !== S.tsId && named !== S.tsY) return named; if (!tv) return '';
     const t = tread ? tread.codes : C.numCore(tv)?.a; if (!t) return '';
-    return C.memo('tsUnitGuess|' + tv + '|' + (S.dver || 0), () => { const seen = new Set(); let dup = false; for (const v of t) { if (!Number.isFinite(v)) continue; if (seen.has(v)) { dup = true; break; } seen.add(v); } if (!dup) return ''; const names = S.cols.map(c => c.name).filter(n => n !== tv).slice(0, 60); const cand = E.tsdPanelCandidates(t, names.map(n => [n, C.effMeta(n)?.type === 'numeric' ? Array.from(C.numCore(n)?.a || [], v => Number.isFinite(v) ? String(v) : null) : (C.valsCore(n)?.a || [])])); return cand.length ? cand[0].name : ''; });
+    return C.memo('tsUnitGuess|' + tv + '|' + (S.dver || 0) + '|' + [S.tsY, S.tsRows, S.tsSource, S.tsPart, S.tsId, S.tsW, S.weightVar].join('|'), () => { const seen = new Set(); let dup = false; for (const v of t) { if (!Number.isFinite(v)) continue; if (seen.has(v)) { dup = true; break; } seen.add(v); } if (!dup) return ''; const skip = new Set([S.tsY, S.tsPart || find(['month', 'mes']), S.tsSource, S.tsId, S.tsW, S.weightVar].filter(Boolean)); if (S.tsRows === 'records') return ''; const names = S.cols.map(c => c.name).filter(n => !skip.has(n) && n !== tv).slice(0, 60); const cand = E.tsdPanelCandidates(t, names.map(n => [n, C.effMeta(n)?.type === 'numeric' ? Array.from(C.numCore(n)?.a || [], v => Number.isFinite(v) ? String(v) : null) : (C.valsCore(n)?.a || [])])); return cand.length ? cand[0].name : ''; });
   };
   const uv = S.tsU != null ? S.tsU : guessUnit();
   const yv = S.tsY || '', part = S.tsPart || find(['month', 'mes']), source = S.tsSource || '';
   const mode = S.tsInputMode || (part && /^(year|yr|año|ano)$/i.test(tv) ? 'parts' : 'existing');
-  const frequency = S.tsFreq || (mode === 'parts' ? 'monthly' : tread && tread.freq ? ({ yearly: 'yearly', quarterly: 'quarterly', monthly: 'monthly', daily: 'daily' }[tread.freq] || 'generic') : /^(year|yr)$/i.test(tv) ? 'yearly' : 'generic');
+  const frequency = S.tsFreq || (mode === 'parts' ? 'monthly' : tread && tread.freq ? ({ yearly: 'yearly', quarterly: 'quarterly', monthly: 'monthly', daily: 'daily', weekly: 'weekly', trading: 'trading' }[tread.freq] || 'generic') : /^(year|yr)$/i.test(tv) ? 'yearly' : 'generic');
   const target = S.tsTarget || 'same', effective = target === 'same' ? frequency : target;
-  const opts = (key, current, items, extra) => items.map(([value, label]) => ({ label, style: chip(value === current), click: () => C.setState({ [key]: value, ...(extra ? extra(value) : {}) }) }));
+  const opts = (key, current, items, extra) => items.map(([value, label]) => ({ label, style: chip(value === current), on: value === current, click: () => C.setState({ [key]: value, ...(extra ? extra(value) : {}) }) }));
   const optional = key => [{ name: 'NONE', sub: 'no filter', pick: () => C.setState({ [key]: '', tsSourceValue: '', pk: null, pq: '' }) }];
   out.tsInputBtns = opts('tsInputMode', mode, [['existing', 'Existing time variable'], ['parts', 'Year + month / quarter']], v => ({ tsFreq: v === 'parts' ? 'monthly' : frequency, tsTarget: 'same', tsAggregate: 'none', tsEv: '', tsEvU: {}, tsT0: '', tsT1: '' }));
-  out.tsFreqBtns = opts('tsFreq', frequency, (mode === 'parts' ? [['monthly','Monthly'],['quarterly','Quarterly']] : [['yearly','Annual'],['quarterly','Quarterly'],['monthly','Monthly'],['weekly','Weekly'],['daily','Daily'],['generic','Integer periods']]), () => ({ tsTarget: 'same', tsAggregate: 'none', tsEv: '', tsEvU: {}, tsT0: '', tsT1: '' }));
+  out.tsFreqBtns = opts('tsFreq', frequency, (mode === 'parts' ? [['monthly','Monthly'],['quarterly','Quarterly']] : [['yearly','Annual'],['quarterly','Quarterly'],['monthly','Monthly'],['weekly','Weekly'],['daily','Daily'],['trading','Trading days (Mon–Fri)'],['generic','Integer periods']]), () => ({ tsTarget: 'same', tsAggregate: 'none', tsEv: '', tsEvU: {}, tsT0: '', tsT1: '' }));
   out.tsParts = mode === 'parts'; out.tsTimeLabel = mode === 'parts' ? 'YEAR COLUMN' : 'TIME VARIABLE';
   out.tsPartLabel = frequency === 'quarterly' ? 'QUARTER COLUMN (1–4)' : 'MONTH COLUMN (1–12)';
   out.tsTimeHint = mode === 'parts' ? 'Calendar dates are built from the year and period columns. Original observations are kept.' : 'Calendar variables use Stata numeric dates (monthly: months since 1960-01; daily: days since 1960-01-01). Choose Year + month / quarter for separate columns. Integer periods advance by 1.';
@@ -157,7 +179,7 @@ export function tsSetupControls(C, out, picker, chip) {
   // Match on stored numeric codes, not their display/value labels.
   const nums = n => C.numCore(n)?.a || null, vals = n => C.effMeta(n)?.type === 'numeric' ? nums(n) : C.valsCore(n)?.a || null;
   const sv = vals(source), choices = sv ? [...new Set(Array.from(sv).filter(v => v != null && v !== '' && (typeof v !== 'number' || Number.isFinite(v))).map(String))].sort() : [];
-  out.tsSourceChoices = choices.slice(0, 100).map(v => ({ label: C.vlabel(source, v), style: chip(String(S.tsSourceValue) === v), click: () => C.setState({ tsSourceValue: v }) }));
+  out.tsSourceChoices = choices.slice(0, 100).map(v => ({ label: C.vlabel(source, v), style: chip(String(S.tsSourceValue) === v), on: String(S.tsSourceValue) === v, click: () => C.setState({ tsSourceValue: v }) }));
   out.tsSourceHint = choices.length > 100 ? 'More than 100 source values: use the IF subgroup bar to select the relevant records.' : 'Select one measurement system/source. Alternatives for the same unit and period are not averaged together.';
   const targets = [['same','Keep original frequency']];
   if (frequency === 'daily') targets.push(['monthly','Monthly']);
@@ -172,15 +194,18 @@ export function tsSetupControls(C, out, picker, chip) {
   out.tsPopPk = picker('tspop', S.tsPop || '', n => C.setState({ tsPop: n }), c => c.type === 'numeric');
   out.tsScale = S.tsScale || '100000'; out.tsSetScale = e => C.setState({ tsScale: e.target.value });
   out.tsAggregationHint = 'Incomplete aggregate periods remain missing. Rates use summed counts and one period-level population, never a sum of repeated population values. A mean retains the original measure’s time unit.';
-  out.tsPeriodFormat = effective === 'monthly' ? 'YYYY-MM, e.g. 2018-01' : effective === 'quarterly' ? 'YYYY-Q1, e.g. 2018-Q1' : effective === 'daily' ? 'YYYY-MM-DD' : 'integer period, e.g. 2018';
+  out.tsPeriodFormat = effective === 'monthly' ? 'a month, e.g. 2018-01 or Jan 2018' : effective === 'quarterly' ? 'a quarter, e.g. 2018-Q1 or 2018q1' : effective === 'daily' || effective === 'weekly' || effective === 'trading' ? 'a date, e.g. 2018-03-15' : 'a period, e.g. 2018';
   out.tsValidation = ''; out.tsPrepared = ''; out.tsHasPreparation = false;
-  const textTime = tread ? (frequency === tread.freq ? tread.codes : frequency === 'daily' && tread.rawFreq === 'daily' ? tread.raw : null) : null;
+  const textTime = tread ? (frequency === tread.freq ? tread.codes : tread.rawFreq === 'daily' && ['daily', 'weekly', 'trading'].includes(frequency) ? (frequency === 'daily' ? tread.raw : Float64Array.from(tread.raw, t => tsDayTo(t, frequency))) : null) : null;
   if (tread) {
-    const fq = { yearly: 'annual', quarterly: 'quarterly', monthly: 'monthly', daily: 'daily' }[tread.freq] || tread.freq;
+    const fq = { yearly: 'annual', quarterly: 'quarterly', monthly: 'monthly', daily: 'daily', weekly: 'weekly (weeks from Monday)', trading: 'trading-day (Monday to Friday; weekends are not periods)' }[tread.freq] || tread.freq;
     out.tsTimeHint = !tread.freq ? '"' + tv + '" does not look like dates. Use dates such as 2015-01-01, 2015-01, 2015m1, 2015q1, "Nov 1, 2011" or a year.'
       : !textTime ? '"' + tv + '" holds ' + fq + ' dates (e.g. "' + tread.example + '"). Choose ' + (fq[0].toUpperCase() + fq.slice(1)) + ' above.'
       : 'Text dates in "' + tv + '" are read as ' + fq + ' periods (e.g. "' + tread.example + '" → ' + tsDateLabel(textTime.find(Number.isFinite), frequency) + ')' + (tread.invalid ? '; ' + tread.invalid + ' value(s) could not be read (e.g. "' + tread.bad.join('", "') + '") and are left out' : '') + '.';
   }
+  out.tsHasOrder = !!(tread && tread.slash);
+  out.tsOrderBtns = out.tsHasOrder ? [['dmy', 'Day/month/year (01/02/2014 = 1 Feb)'], ['mdy', 'Month/day/year (01/02/2014 = 2 Jan)']].map(([value, label]) => ({ label, style: chip(value === (S.tsDateOrder || tread.guess || tread.order)), on: value === (S.tsDateOrder || tread.guess || tread.order), click: () => C.setState({ tsDateOrder: value, tsEv: '', tsEvU: {}, tsT0: '', tsT1: '' }) })) : [];
+  out.tsOrderNote = out.tsHasOrder ? (tread.ambiguous && !S.tsDateOrder ? 'Dates like 01/02/2014 could be read either way; they are read as ' + (tread.guess === 'dmy' ? 'day/month/year' : 'month/day/year') + '. Check and switch if needed:' : 'Dates like 01/02/2014 are read as ' + ((S.tsDateOrder || tread.order) === 'dmy' ? 'day/month/year' : 'month/day/year') + ':') : '';
   const records = S.tsRows === 'records';
   out.tsRowBtns = opts('tsRows', records ? 'records' : 'periods', [['periods', 'One period (or one unit in one period)'], ['records', 'One person / record (survey) → collapse']]);
   out.tsRecords = records;
@@ -192,7 +217,7 @@ export function tsSetupControls(C, out, picker, chip) {
   out.tsStatHint = { mean: 'Average of each unit-period’s records; for a 0/1 variable this is the share coded 1.', median: 'Middle value of each unit-period’s records (weighted median with a weight).', sum: 'Total of each unit-period’s records (weighted total with a weight).', min: 'Smallest value in each unit-period.', max: 'Largest value in each unit-period.', range: 'Largest minus smallest value in each unit-period.' }[stat] + (S.tsW && ['min', 'max', 'range'].includes(stat) ? ' Weights do not change minimum, maximum or range.' : '');
   const moreUsed = [source ? 'source filter' : '', target !== 'same' ? 'frequency change' : '', (S.tsAggregate || 'none') === 'rate' ? 'population rate' : ''].filter(Boolean);
   out.tsMoreLabel = 'More data preparation — source filter, change frequency, population rates' + (moreUsed.length ? ' (in use: ' + moreUsed.join(', ') + ')' : '');
-  const config = { collapse: records ? { stat, weight: S.tsW ? nums(S.tsW) : null, id: S.tsId ? vals(S.tsId) : null } : null, mode, frequency, target, aggregate, time: tread ? textTime : nums(tv), part: nums(part), y: nums(yv), unit: vals(uv), source: sv, sourceValue: S.tsSourceValue, numerator: nums(S.tsCount), population: nums(S.tsPop), scale: Number(S.tsScale || 100000), mask: C.mask() };
+  const config = { collapse: records ? { stat, weight: S.tsW ? nums(S.tsW) : null, id: S.tsId ? vals(S.tsId) : null } : null, mode, frequency, target, aggregate, time: tread ? textTime : frequency === 'trading' && nums(tv) ? Float64Array.from(nums(tv), t => tsDayTo(t, 'trading')) : nums(tv), part: nums(part), y: nums(yv), unit: vals(uv), source: sv, sourceValue: S.tsSourceValue, numerator: nums(S.tsCount), population: nums(S.tsPop), scale: Number(S.tsScale || 100000), mask: C.mask() };
   const fullTime = config.time ? Array.from(config.time, (t, i) => {
     if (config.mask && !config.mask[i] || source && String(sv?.[i]) !== String(S.tsSourceValue)) return NaN;
     if (mode === 'parts') { const p = config.part?.[i], n = frequency === 'quarterly' ? 4 : 12; return Number.isInteger(t) && Number.isInteger(p) && p >= 1 && p <= n ? (t - 1960) * n + p - 1 : NaN; } return t;
@@ -201,9 +226,66 @@ export function tsSetupControls(C, out, picker, chip) {
   const levelCounts = new Map();
   if (config.unit) for (const v of config.unit) if (v != null && v !== '' && (typeof v !== 'number' || Number.isFinite(v))) levelCounts.set(String(v),(levelCounts.get(String(v)) || 0)+1);
   const levels = { rows: [...levelCounts].map(([label,c])=>({label,c})) };
-  return { tv, uv, yv, part, source, mode, frequency, effective, config, fullTime, fields, levels, okT: !!(config.time && (mode !== 'parts' || config.part)), okU: !!(uv && C.effMeta(uv)), okY: !!config.y };
+  // build .117: how the scripts read a text time variable (null for numeric times)
+  const textRead = tread && textTime && mode !== 'parts' ? { rawFreq: tread.rawFreq, freq: textTime === tread.codes ? tread.freq : 'daily', order: tread.order || 'mdy' } : null;
+  return { tv, uv, yv, part, source, mode, frequency, effective, config, fullTime, fields, levels, textDates: textRead, okT: !!(config.time && (mode !== 'parts' || config.part)), okU: !!(uv && C.effMeta(uv)), okY: !!config.y };
 }
 
+// build .117: text dates in the Stata and R scripts are read as the app reads them (tsdReadText): the same patterns
+// in the same order, English and Spanish month names, the d/m/y order the app settled on, and dates that all fall on
+// the first or last day of a period turned into that period (tsdFromDays). Only the patterns of the frequency the
+// app found are used, so a value the app leaves out stays missing and the script stops, as the app does.
+const TSD_MONTH_KEYS = [['january', 'enero', 'jan', 'ene'], ['february', 'febrero', 'feb'], ['march', 'marzo', 'mar'], ['april', 'abril', 'apr', 'abr'], ['mayo', 'may'], ['june', 'junio', 'jun'], ['july', 'julio', 'jul'], ['august', 'agosto', 'aug', 'ago'], ['septiembre', 'setiembre', 'september', 'sept', 'sep', 'set'], ['october', 'octubre', 'oct'], ['november', 'noviembre', 'nov'], ['december', 'diciembre', 'dec', 'dic']];
+export function tsDateScript(v, TD, t) {
+  const fam = TD.rawFreq, D = '[0-9]';
+  const all = [
+    ['daily', '^(' + D + '{4})[-/.](' + D + '{1,2})[-/.](' + D + '{1,2})([ t].*)?$', [1, 2, 3]],
+    ['monthly', '^(' + D + '{4})[-/.](' + D + '{1,2})$', [1, 2]],
+    ['monthly', '^(' + D + '{4}) ?m(' + D + '{1,2})$', [1, 2]],
+    ['quarterly', '^(' + D + '{4}) ?[-/ ]? ?q([1-4])$', [1, 2]],
+    ['quarterly', '^q([1-4]) ?[-/ ]? ?(' + D + '{4})$', [2, 1]],
+    ['yearly', '^(' + D + '{4})$', [1]],
+    ['daily', '^@(' + D + '{2})@[.]? (' + D + '{1,2}),? (' + D + '{4})$', [3, 1, 2], true],
+    ['daily', '^(' + D + '{1,2})[ -]?(de )?@(' + D + '{2})@[.]?,?[ -]?(de )?(' + D + '{4})$', [5, 3, 1], true],
+    ['monthly', '^@(' + D + '{2})@[.]?[ -](de )?(' + D + '{4})$', [3, 1], true],
+    ['monthly', '^(' + D + '{4})[ -]@(' + D + '{2})@$', [1, 2], true],
+    ['daily', '^(' + D + '{1,2})[/.-](' + D + '{1,2})[/.-](' + D + '{4})$', TD.order === 'dmy' ? [3, 2, 1] : [3, 1, 2], false, true]
+  ], rules = all.filter(r => r[0] === fam), names = rules.some(r => r[3]);
+  const mon = TSD_MONTH_KEYS.map(k => k.slice().sort((a, b) => b.length - a.length).join('|'));
+  const what = { daily: 'dates', monthly: 'months', quarterly: 'quarters', yearly: 'years' }[fam] || 'dates';   // weekly / trading come from dates
+  const to = TD.freq !== fam ? TD.freq : '';
+  const note = v + ' holds text ' + what + ', read as the app reads them' + (fam === 'daily' ? ' (dates like 03/04/2014 as ' + (TD.order === 'dmy' ? 'day/month/year' : 'month/day/year') + ')' : '') + (to ? '; each date stands for its ' + ({ monthly: 'month', quarterly: 'quarter', yearly: 'year', weekly: 'week (from Monday)', trading: 'trading day (Monday to Friday)' })[to] : '');
+  const st = ['* ' + note, 'gen gmts_s = ustrlower(ustrtrim(ustrregexra(' + v + ', "\\s+", " ")))'];
+  if (names) mon.forEach((m, k) => st.push('replace gmts_s = ustrregexra(gmts_s, "(?<!\\p{L})(' + m + ')(?!\\p{L})", "@' + String(k + 1).padStart(2, '0') + '@")'));
+  st.push('gen double ' + t + ' = .');
+  const g = i => 'real(ustrregexs(' + i + '))';
+  for (const [, re, ix] of rules) {
+    const yr = 'inrange(' + g(ix[0]) + ', 1000, 2999)';
+    if (fam === 'daily') st.push('replace ' + t + ' = mdy(' + g(ix[1]) + ', ' + g(ix[2]) + ', ' + g(ix[0]) + ') if missing(' + t + ') & ustrregexm(gmts_s, "' + re + '") & ' + yr);
+    else if (fam === 'monthly') st.push('replace ' + t + ' = ym(' + g(ix[0]) + ', ' + g(ix[1]) + ') if missing(' + t + ') & ustrregexm(gmts_s, "' + re + '") & ' + yr + ' & inrange(' + g(ix[1]) + ', 1, 12)');
+    else if (fam === 'quarterly') st.push('replace ' + t + ' = yq(' + g(ix[0]) + ', ' + g(ix[1]) + ') if missing(' + t + ') & ustrregexm(gmts_s, "' + re + '") & ' + yr);
+    else st.push('replace ' + t + ' = ' + g(ix[0]) + ' if missing(' + t + ') & ustrregexm(gmts_s, "' + re + '")');
+  }
+  if (to === 'weekly') st.push('replace ' + t + ' = floor((' + t + ' - 3)/7)   // weeks starting on Monday');
+  else if (to === 'trading') st.push('assert mod(' + t + ' - 3, 7) < 5 if !missing(' + t + ')   // Monday to Friday only', 'replace ' + t + ' = 5*floor((' + t + ' - 3)/7) + mod(' + t + ' - 3, 7)   // trading days: weekends are not periods');
+  else if (to) st.push('replace ' + t + ' = ' + ({ monthly: 'mofd', quarterly: 'qofd', yearly: 'year' })[to] + '(' + t + ')');
+  st.push('drop gmts_s');
+  const rq = s => JSON.stringify(s);
+  const rr = ['# ' + note, 'gmts_read <- function(x) {', '  s <- tolower(trimws(gsub("[[:space:]]+", " ", as.character(x))))'];
+  if (names) rr.push('  mon <- c(' + mon.map(rq).join(', ') + ')', '  for (k in 1:12) s <- gsub(paste0("(?<!\\\\p{L})(", mon[k], ")(?!\\\\p{L})"), sprintf("@%02d@", k), s, perl = TRUE)');
+  rr.push('  out <- rep(NA_real_, length(s))',
+    '  rule <- function(re, f) { hit <- is.na(out) & !is.na(s) & grepl(re, s, perl = TRUE); if (any(hit)) { m <- do.call(rbind, regmatches(s[hit], regexec(re, s[hit], perl = TRUE))); G <- suppressWarnings(matrix(as.numeric(m[, -1, drop = FALSE]), nrow(m))); out[hit] <<- f(G) } }');
+  const fn = { daily: ix => 'function(G) { y <- G[, ' + ix[0] + ']; v <- as.numeric(as.Date(sprintf("%04d-%02d-%02d", as.integer(y), as.integer(G[, ' + ix[1] + ']), as.integer(G[, ' + ix[2] + '])), format = "%Y-%m-%d") - as.Date("1960-01-01")); ifelse(y >= 1000 & y <= 2999, v, NA) }',
+    monthly: ix => 'function(G) { y <- G[, ' + ix[0] + ']; m <- G[, ' + ix[1] + ']; ifelse(y >= 1000 & y <= 2999 & m >= 1 & m <= 12, (y - 1960) * 12 + m - 1, NA) }',
+    quarterly: ix => 'function(G) { y <- G[, ' + ix[0] + ']; ifelse(y >= 1000 & y <= 2999, (y - 1960) * 4 + G[, ' + ix[1] + '] - 1, NA) }',
+    yearly: ix => 'function(G) G[, ' + ix[0] + ']' }[fam];
+  for (const [, re, ix] of rules) rr.push('  rule(' + rq(re) + ', ' + fn(ix) + ')');
+  if (to === 'weekly') rr.push('  out <- floor((out - 3) / 7)   # weeks starting on Monday');
+  else if (to === 'trading') rr.push('  stopifnot(all((out - 3) %% 7 < 5, na.rm = TRUE))   # Monday to Friday only', '  out <- 5 * floor((out - 3) / 7) + (out - 3) %% 7   # trading days: weekends are not periods');
+  else if (to) rr.push('  dd <- as.Date(out, origin = "1960-01-01"); y <- as.integer(format(dd, "%Y")); m <- as.integer(format(dd, "%m"))', '  out <- ' + ({ monthly: '(y - 1960) * 12 + m - 1', quarterly: '(y - 1960) * 4 + (m - 1) %/% 3', yearly: 'y' })[to]);
+  rr.push('  out', '}', 'd$' + t + ' <- gmts_read(d$' + v + ')');
+  return { stata: st, r: rr };
+}
 // Scripts reproduce the prepared analysis, leaving the original dataset intact.
 export function tsScripts(c, prep, res) {
   const { setup, state: S } = c, q = v => JSON.stringify(String(v)), freq = prep.frequency;
@@ -223,9 +305,10 @@ export function tsScripts(c, prep, res) {
   const condition = (x, r) => {
     const v = r ? '`' + x.v + '`' : x.v, val = z => numeric(x.v) && z === '.' ? (r ? 'NA' : '.') : literal(x.v,z,r);
     if (x.t === 'in') return r ? v + ' %in% c(' + x.vals.map(val).join(',') + ')' : '(' + x.vals.map(z => v + ' == ' + val(z)).join(' | ') + ')';
-    if (x.t === 'rng') return [x.lo !== '' ? v + ' >= ' + x.lo : '', x.hi !== '' ? v + ' <= ' + x.hi : ''].filter(Boolean).join(' & ');
+    if (x.t === 'rng') return [x.lo !== '' ? v + ' >= ' + x.lo : '', x.hi !== '' ? v + ' <= ' + x.hi : '', !r && x.lo !== '' && x.hi === '' ? '!missing(' + v + ')' : ''].filter(Boolean).join(' & ');
     if (x.val === '.') return (x.op === '!=' ? '!' : '') + (r ? 'is.na(' : 'missing(') + v + ')';
-    return v + ' ' + x.op + ' ' + val(x.val);
+    // build .117: missing never matches on the page; in Stata it is larger than every number and differs from every value
+    return v + ' ' + x.op + ' ' + val(x.val) + (!r && ['>', '>=', '!='].includes(x.op) ? ' & !missing(' + v + ')' : '');
   };
   const name = (v,r) => r ? '`' + v + '`' : v;
   const filters = r => c.conditions.map(x => '(' + condition(x,r) + ')').concat(setup.source ? ['(' + name(setup.source,r) + ' == ' + literal(setup.source,S.tsSourceValue,r) + ')'] : []).concat(setup.uv && !S.tsAll ? ['(' + S.tsSel.map(v => name(setup.uv,r) + ' == ' + literal(setup.uv,v,r)).join(' | ') + ')'] : []).filter(Boolean);
@@ -235,8 +318,12 @@ export function tsScripts(c, prep, res) {
   if (sf) st.push('keep if ' + sf); if (rf) rr.push('d <- subset(d, ' + rf + ')');
   const n = setup.frequency === 'quarterly' ? 4 : 12;
   const ti = setup.mode === 'parts' ? (setup.frequency === 'quarterly' ? 'yq' : 'ym') + '(' + setup.tv + ', ' + setup.part + ')' : setup.tv;
-  st.push('gen double ' + t + ' = ' + ti);
-  rr.push('d$' + t + ' <- ' + (setup.mode === 'parts' ? '(d$' + setup.tv + ' - 1960) * ' + n + ' + d$' + setup.part + ' - 1' : 'd$' + setup.tv));
+  if (setup.textDates) { const ds = tsDateScript(setup.tv, setup.textDates, t); st.push(...ds.stata); rr.push(...ds.r); }
+  else {
+    st.push('gen double ' + t + ' = ' + ti);
+    rr.push('d$' + t + ' <- ' + (setup.mode === 'parts' ? '(d$' + setup.tv + ' - 1960) * ' + n + ' + d$' + setup.part + ' - 1' : 'd$' + setup.tv));
+    if (setup.frequency === 'trading' && setup.mode !== 'parts') { st.push('replace ' + t + ' = cond(mod(' + t + ' - 3, 7) < 5, 5*floor((' + t + ' - 3)/7) + mod(' + t + ' - 3, 7), .)   // trading days (Monday to Friday); weekend days are missing, as in the app'); rr.push('d$' + t + ' <- ifelse((d$' + t + ' - 3) %% 7 < 5, 5 * floor((d$' + t + ' - 3) / 7) + (d$' + t + ' - 3) %% 7, NA)   # trading days (Monday to Friday)'); }
+  }
   const unit = setup.uv || u;
   if (!setup.uv) { st.push('gen byte ' + u + ' = 1'); rr.push('d$' + u + ' <- 1L'); }
   st.push('assert !missing(' + t + ', ' + unit + ')'); if (!prep.collapse) st.push('isid ' + unit + ' ' + t);
@@ -257,7 +344,7 @@ export function tsScripts(c, prep, res) {
     // records → one value per unit and period, like Stata's collapse (weights for mean, median and sum)
     const stat = prep.collapse, w = S.tsW || '', wt = w && ['mean', 'median', 'sum'].includes(stat), lo = p + 'min';
     st.push('drop if missing(' + y + ')'); if (w) st.push('drop if missing(' + w + ') | ' + w + ' <= 0');
-    st.push(stat === 'range' ? 'collapse (max) ' + y + ' (min) ' + lo + '=' + y + ', by(' + unit + ' ' + t + ')' : 'collapse (' + stat + ') ' + y + (wt ? ' [pw=' + w + ']' : '') + ', by(' + unit + ' ' + t + ')');
+    st.push(stat === 'range' ? 'collapse (max) ' + y + ' (min) ' + lo + '=' + y + ', by(' + unit + ' ' + t + ')' : 'collapse (' + stat + ') ' + y + (wt ? (stat === 'sum' ? ' [iw=' + w + ']' : ' [pw=' + w + ']') : '') + ', by(' + unit + ' ' + t + ')');
     if (stat === 'range') st.push('replace ' + y + ' = ' + y + ' - ' + lo);
     rr.push('d <- d[is.finite(d$' + y + ')' + (w ? ' & is.finite(d$' + w + ') & d$' + w + ' > 0' : '') + ',,drop=FALSE]');
     if (stat === 'median' && wt) rr.push('wmedian <- function(x, w) { o <- order(x); x <- x[o]; cw <- cumsum(w[o]); h <- sum(w)/2; j <- which(cw >= h - 1e-12)[1]; if (abs(cw[j] - h) <= 1e-12 && j < length(x)) (x[j] + x[j+1])/2 else x[j] }');
@@ -276,7 +363,7 @@ export function tsScripts(c, prep, res) {
     const expectedDaily = freq === 'yearly' ? expectedR : 'as.numeric(as.Date(sprintf("%04d-%02d-01",1960+(b$' + t + ' %/% ' + (freq === 'monthly' ? 12 : 4) + '), (b$' + t + ' %% ' + (freq === 'monthly' ? 12 : 4) + ')*' + (freq === 'monthly' ? 1 : 3) + '+1)) + 0)';
     rr.push('d <- do.call(rbind, lapply(split(d, interaction(d$' + unit + ',d$' + t + ',drop=TRUE)), function(g) {', '  b <- g[1,,drop=FALSE]');
     if (setup.frequency === 'daily' && freq !== 'yearly') rr.push('  begin <- as.Date(sprintf("%04d-%02d-01",1960+b$' + t + ' %/% ' + (freq === 'monthly' ? 12 : 4) + ', (b$' + t + ' %% ' + (freq === 'monthly' ? 12 : 4) + ')*' + (freq === 'monthly' ? 1 : 3) + '+1))', '  expected <- as.numeric(seq(begin,by="' + (freq === 'monthly' ? 'month' : '3 months') + '",length.out=2)[2]-begin)');
-    else rr.push('  expected <- ' + expectedDaily);
+    else rr.push('  expected <- ' + (setup.frequency === 'daily' ? expectedDaily : expectedR));   // build .117: months or quarters, not days
     if (ag === 'rate') rr.push('  stopifnot(length(unique(g$' + pop + ')) == 1L)');
     rr.push('  b$' + y + ' <- if(nrow(g)!=expected || anyNA(g$' + y + ')) NA_real_ else ' + (ag === 'mean' ? 'mean' : 'sum') + '(g$' + y + ')', '  b', '}))');
   }
@@ -316,7 +403,9 @@ export function tsScripts(c, prep, res) {
   // The console shows the key lines only; the full script goes to the .do / .R download and "Stata / R script".
   const about = 'trend / interrupted time series of ' + setup.yv + ' over ' + setup.tv + (setup.uv ? ', units ' + setup.uv : '') + (prep.collapse ? ', records collapsed (' + prep.collapse + ')' : '') + ' — full script under "Stata / R script"';
   const short = { stata: ['* ' + about, ...st.filter(x => /^(collapse|xtset|tsset|regress|newey) /.test(x))].join('\n'), r: rx(['# ' + about, ...rr.filter(x => /^(m <- lm\(|coeftest\()/.test(x))].join('\n')) };
-  return { stata: st.join('\n'), r: rx(rr.join('\n')), short };
+  // build .117: the rows the page uses (IF bar, subgroup, source filter), for the commands that add variables
+  const rows = r => c.conditions.map(x => '(' + condition(x,r) + ')').concat(setup.source ? ['(' + name(setup.source,r) + ' == ' + literal(setup.source,S.tsSourceValue,r) + ')'] : []);
+  return { stata: st.join('\n'), r: rx(rr.join('\n')), short, keep: { stata: rows(false).join(' & '), r: rows(true).join(' & ') } };
 }
 
 // Summary of a unit-period's records (Stata collapse): mean, median, sum, min, max or range; weights apply to

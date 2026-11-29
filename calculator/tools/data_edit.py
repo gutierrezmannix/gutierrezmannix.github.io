@@ -177,7 +177,7 @@ def integrate_component(c):
     const q = x => { x = code(x); return isCat && !bare(x) ? '"' + x + '"' : x; };""", 'condExpr quoting')
     c = _one(c, """    return c.v + ' ' + c.op + ' ' + (c.cat ? '"' + c.val + '"' : c.val);
   }
-  withIf(base, sg, dial) {""", """    return c.v + ' ' + c.op + ' ' + (c.cat && !bare(code(c.val)) ? '"' + c.val + '"' : code(c.val));
+  withIf(base, sg, dial) {""", """    return c.v + ' ' + c.op + ' ' + (c.cat && !bare(code(c.val)) ? '"' + c.val + '"' : code(c.val)) + (c.val !== '.' && ['>', '>=', '!='].includes(c.op) ? nm : '');
   }
   withIf(base, sg, dial) {""", 'condExpr op quoting')
     c = _one(c, '"route":{"tab":"data"}', '"route":{"tab":"data","deTask":"scale"}', 'model guide route')

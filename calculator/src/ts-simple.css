@@ -37,3 +37,6 @@
 .ts-gap-what{font-weight:700;font-size:13px}.ts-gap-ctx{font-size:12px;margin-top:4px;color:var(--c5D5648,#5D5648)}
 .ts-gap-input{width:120px;padding:5px 8px;border:1px solid var(--cD2C5AF,#D2C5AF);border-radius:6px;font-family:var(--fMono,'Space Mono',monospace)}
 .ts-gap-note{font-size:11.5px;color:var(--c5D5648,#5D5648);margin:8px 0 0}
+
+/* build .117: on a phone, time-series charts scroll sideways inside their box so their text stays readable */
+@media (max-width: 640px) { .ts-fig { overflow-x: auto; max-width: 100%; } .ts-fig svg { min-width: 560px; } }

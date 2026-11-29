@@ -155,6 +155,45 @@
       button(S.analysisBusy?'Running…':'Run analysis',()=>this.asRun(),{disabled:!!S.analysisBusy||!ready,className:'as-run',title:ready?'':(b.errors[0]||(kind==='system'?'Choose two or more variables.':'Choose the dependent variable.'))}),this.asRunStatus(h,button));
   }
   // Time series tab: survey records → one value per unit and period (Stata collapse)
+  // build .117: Stata and R commands that recreate the variables added from the Time series tab, on the rows the page
+  // uses (IF bar, subgroup, source filter), with the event dates of the fitted model in the data's period codes
+  tsVarsScript(o){
+    const E=this._E,{setup,okU,uv,tv,yv,add,apply,all,sel,evv,events,common,step,names,keep}=o;
+    let p='gmts_';while(this._raw.names.some(n=>n.startsWith(p)))p+='x';
+    const t=p+'time',ev=p+'event',col=n=>/^[A-Za-z.][A-Za-z0-9._]*$/.test(n)?'df$'+n:'df[['+JSON.stringify(n)+']]';
+    const kinds=['post','since','pulse','lag','diff'].filter(k=>add[k]),nm={};kinds.forEach((k,i)=>{nm[k]=names[i];});
+    const lit=(u,d)=>this.condExpr({v:uv,t:'in',vals:[String(u)]},d),needEv=add.post||add.since||add.pulse;
+    const st=['* variables added from the Time series tab: '+names.join(', ')],rr=['# variables added from the Time series tab: '+names.join(', ')];
+    if(setup.textDates){const ds=E.tsDateScript(tv,setup.textDates,t);st.push(...ds.stata);rr.push(...ds.r.map(l=>l.replace(/\bd\$/g,'df$')));}
+    else if(setup.mode==='parts'){const n=setup.frequency==='quarterly'?4:12;st.push('gen double '+t+' = '+(n===4?'yq':'ym')+'('+tv+', '+setup.part+')');rr.push('df$'+t+' <- ('+col(tv)+' - 1960) * '+n+' + '+col(setup.part)+' - 1');}
+    else{st.push('gen double '+t+' = '+tv);rr.push('df$'+t+' <- '+col(tv));
+      if(setup.frequency==='trading'){st.push('replace '+t+' = cond(mod('+t+' - 3, 7) < 5, 5*floor(('+t+' - 3)/7) + mod('+t+' - 3, 7), .)   // trading days (Monday to Friday)');rr.push('df$'+t+' <- ifelse((df$'+t+' - 3) %% 7 < 5, 5 * floor((df$'+t+' - 3) / 7) + (df$'+t+' - 3) %% 7, NA)   # trading days (Monday to Friday)');}}
+    if(keep&&keep.stata){st.push('replace '+t+' = . if !('+keep.stata+')   // rows outside the analysis stay missing');rr.push('df$'+t+'[!(with(df, '+keep.r+') %in% TRUE)] <- NA   # rows outside the analysis stay missing');}
+    if(needEv){
+      if(evv&&okU){st.push('bysort '+uv+': egen double '+ev+' = max(cond(!missing('+t+'), '+evv+', .))   // each unit’s date from '+evv);rr.push('df$'+ev+' <- ave(ifelse(is.na(df$'+t+'), NA_real_, '+col(evv)+'), as.character('+col(uv)+'), FUN = function(x) if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE))   # each unit’s date from '+evv);}
+      else{const only=okU&&apply==='sel'&&!all,base=only||evv||!isFinite(common)?'':String(common);
+        st.push('gen double '+ev+' = '+(base||'.')+'   // event date in the data’s period codes');rr.push('df$'+ev+' <- '+(base||'NA_real_')+'   # event date in the data’s period codes');
+        const units=only?sel:Object.keys(events).filter(u=>isFinite(events[u])&&events[u]!==common);
+        units.forEach(u=>{const e=events[u]!=null&&isFinite(events[u])?events[u]:common;if(!isFinite(e))return;st.push('replace '+ev+' = '+e+' if '+lit(u,'stata'));rr.push('df$'+ev+'[with(df, '+lit(u,'r')+') %in% TRUE] <- '+e);});}
+      if(okU){st.push('replace '+ev+' = . if missing('+uv+')');rr.push('df$'+ev+'[is.na('+col(uv)+')] <- NA');}
+      const ok=' if !missing('+t+', '+ev+')';
+      if(add.post){st.push('capture drop '+nm.post,'gen byte '+nm.post+' = '+t+' >= '+ev+ok);rr.push(col(nm.post)+' <- as.numeric(df$'+t+' >= df$'+ev+')');}
+      if(add.since){st.push('capture drop '+nm.since,'gen double '+nm.since+' = max(0, '+t+' - '+ev+')'+ok);rr.push(col(nm.since)+' <- pmax(0, df$'+t+' - df$'+ev+')');}
+      if(add.pulse){st.push('capture drop '+nm.pulse,'gen byte '+nm.pulse+' = '+t+' == '+ev+ok);rr.push(col(nm.pulse)+' <- as.numeric(df$'+t+' == df$'+ev+')');}
+    }
+    if(add.lag||add.diff){
+      const gap=' if '+t+' - '+t+'[_n-1] == '+step+(okU?' & !missing('+uv+')':'');
+      if(!okU)st.push('sort '+t);
+      if(add.lag)st.push('capture drop '+nm.lag,(okU?'bysort '+uv+' ('+t+'): ':'')+'gen double '+nm.lag+' = '+yv+'[_n-1]'+gap);
+      if(add.diff)st.push('capture drop '+nm.diff,(okU?'bysort '+uv+' ('+t+'): ':'')+'gen double '+nm.diff+' = '+yv+' - '+yv+'[_n-1]'+gap);
+      rr.push('k <- '+(okU?'as.character('+col(uv)+')':'rep("all", nrow(df))')+'; o <- order(k, df$'+t+'); i <- o[-1]; j <- o[-length(o)]','ok <- which(k[i] == k[j] & df$'+t+'[i] - df$'+t+'[j] == '+step+')   # the previous row is the previous period of the same unit');
+      if(add.lag)rr.push(col(nm.lag)+' <- NA_real_; '+col(nm.lag)+'[i[ok]] <- '+col(yv)+'[j[ok]]');
+      if(add.diff)rr.push(col(nm.diff)+' <- NA_real_; '+col(nm.diff)+'[i[ok]] <- '+col(yv)+'[i[ok]] - '+col(yv)+'[j[ok]]');
+      rr.push('rm(k, o, i, j, ok)');
+    }
+    st.push('drop '+t+(needEv?' '+ev:''));rr.push('df$'+t+' <- NULL'+(needEv?'; df$'+ev+' <- NULL':'')+(setup.textDates?'; rm(gmts_read)':''));
+    return {stata:st.join('\n'),r:rr.join('\n')};
+  }
   tsMakeId(){
     const raw=this._raw;if(!raw)return;let name='obs_id',k=2;while(raw.names.includes(name))name='obs_id'+k++;
     this.addDerivedCol(name,{k:'n',a:Float64Array.from({length:raw.n},(_,i)=>i+1)},'observation identifier (row number)','id');
@@ -172,9 +211,9 @@
   // shows the results (they then follow later changes to the setup).
   tsRunNow(){
     const d=this._tsLast,go=sel=>setTimeout(()=>{try{document.querySelector(sel)?.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}},80);
-    if(!d){this.setState({tsRunMsg:'Not run: '+(this._tsWhy||'complete the setup above.')});go('#ts-results-anchor');return;}
+    if(!d){this.setState({tsRunMsg:'Not run: '+(this._tsWhy||'complete the setup above.'),tsRunMsgSig:this._tsSig});go('#ts-results-anchor');return;}
     const at=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    this.pushLog({...d});this.setState({tsRan:true,tsRunMsg:'✓ Fitted at '+at+' — the command and result are also in the console and Output.'});go('#ts-results-anchor');
+    const {sig,...dd}=d;this.pushLog(dd);this.setState({tsRan:true,tsRanSig:sig,tsRunMsg:'✓ Fitted at '+at+' — the command and result are also in the console and Output.'});go('#ts-results-anchor');
   }
   // The console shows what Stata and R print for the exported commands (newey / regress, vce(cluster); coeftest()
   // with NeweyWest / vcovCL), with the script's variable names and the app's estimates.
