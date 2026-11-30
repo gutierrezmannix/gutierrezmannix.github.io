@@ -15,3 +15,5 @@
 .ov-figure figcaption{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;color:var(--c433D31,#433D31)}
 .ov-figure figcaption span{flex:1}
 .ov-empty{margin:0;padding:24px;text-align:center;color:var(--c5D5648,#5D5648);background:var(--cFFFFFF,#FFFFFF);border:1px dashed var(--cD2C5AF,#D2C5AF);border-radius:9px}
+.ov-err{margin:6px 0 12px;padding:8px 10px;border-left:3px solid var(--cB0342C,#B0342C);background:var(--cFBF1EC,#FBF1EC);font:12.5px/1.5 var(--fMono,'Space Mono',monospace);color:var(--cB0342C,#8E2A22);white-space:pre-wrap}
+.ov-line:focus-visible{outline:2px solid var(--c194F39,#1D5443);outline-offset:2px}

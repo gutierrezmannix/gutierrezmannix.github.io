@@ -16,7 +16,10 @@
     const S=this.state,models=this.modelGuideData(),current=this.modelGuideCurrent();
     const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9\s]/g,' ');
     const query=S.modelGuideQuery||'',category=S.modelGuideCategory||'';
-    const words=norm(query).trim().split(/\s+/).filter(Boolean);
+    // build .119: a query word matches the start of a word (chi finds chi-square, not machine or which), and common
+    // Spanish terms find their English entries (regresión, correlación, medias, encuesta …)
+    const ES={regresion:'regression',regresiones:'regression',correlacion:'correlation',correlaciones:'correlation',media:'mean',medias:'means',mediana:'median',prueba:'test',pruebas:'test',proporcion:'proportion',proporciones:'proportion',varianza:'variance',encuesta:'survey',encuestas:'survey',supervivencia:'survival',sobrevivencia:'survival',texto:'text',textos:'text',redes:'network',red:'network',series:'series',tiempo:'time',logistica:'logistic',multinivel:'multilevel',conglomerados:'cluster',conglomerado:'cluster',imputacion:'impute',faltantes:'missing',perdidos:'missing',ponderacion:'weight',pesos:'weight',factorial:'factor',factores:'factor',cuadrado:'square',ji:'chi',grupos:'group',grupo:'group',comparar:'compare',diferencia:'difference',ecuaciones:'equation',estructurales:'structural',temas:'topic',sentimiento:'sentiment',prediccion:'predict',clasificacion:'classification',arbol:'tree',bosque:'forest',muestra:'sample',potencia:'power',tamano:'size',confiabilidad:'reliability',escala:'scale'};
+    const words=norm(query).trim().split(/\s+/).filter(Boolean).map(w=>ES[w]||w),hayWords=t=>norm(t).split(/\s+/).filter(Boolean),hit=(hay,w)=>hay.some(x=>x.startsWith(w)),strong=m=>words.length&&words.every(w=>hit(hayWords([m.id,m.aliases||'',m.title].join(' ')),w))?1:0;   // title matches first
     out.modelGuideQuery=query;out.modelGuideCategory=category;
     out.modelGuideQuerySet=e=>this.setState({modelGuideQuery:e.target.value});
     out.modelGuideCategorySet=e=>this.setState({modelGuideCategory:e.target.value,modelGuideId:''});
@@ -26,7 +29,7 @@
     out.modelGuideCategories=[['summary','Descriptive analysis'],['means','Compare means'],['association','Association'],['regression','Regression'],
       ['text','Text analysis'],['time','Time series'],['networks','Networks analysis'],['sem','Structural equation modeling'],['other','Other tools'],['basics','Key terms']].map(([id,label])=>({id,label}));
     const selected=S.modelGuideId==null?current:S.modelGuideId;
-    out.modelGuideEntries=models.filter(m=>(!category||m.category===category)&&words.every(w=>norm([m.id,m.aliases||'',m.title,m.question,m.what,m.use,m.data,m.read,m.caution,m.example].join(' ')).includes(w))).map(m=>({
+    out.modelGuideEntries=models.filter(m=>(!category||m.category===category)&&(hay=>words.every(w=>hit(hay,w)))(hayWords([m.id,m.aliases||'',m.title,m.question,m.what,m.use,m.data,m.read,m.caution,m.example].join(' ')))).sort((a,b)=>strong(b)-strong(a)).map(m=>({
       id:m.id,title:m.title,question:m.question,open:selected===m.id,hasRoute:!!m.route,
       toggle:()=>this.setState({modelGuideId:selected===m.id?'':m.id}),
       fields:[['What it does',m.what],['Use it for',m.use],['Data needed',m.data],['Read the result',m.read],['Keep in mind',m.caution],['Example',m.example]].map(([label,text])=>({label,text})),

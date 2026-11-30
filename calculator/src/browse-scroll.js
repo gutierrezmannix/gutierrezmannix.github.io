@@ -34,7 +34,8 @@
     if (d && this._raw === d.raw && d.r < d.raw.n && d.idx < d.raw.cols.length) {
       const col = d.raw.cols[d.idx], v = col.a[d.r], t = String(d.value).trim();
       const same = col.k === 'n' ? ((t === '' || t === '.') ? !Number.isFinite(v) : Number(t) === v) : String(v == null ? '' : v) === t;
-      if (!same) this.commitCell(d.r, d.idx, d.value);
+      // build .119: a value the cell refuses (text in a numeric cell) is put back on screen, and the cursor stays there
+      if (!same && this.commitCell(d.r, d.idx, d.value) === false) { try { const el = document.querySelector('input.mf-browse-cell[data-ck="' + d.ck + '"]'); if (el) { el.value = col.k === 'n' ? (Number.isFinite(v) ? this.numberText(v) : '') : String(v == null ? '' : v); el.select(); } } catch (e) {} return false; }
     }
   }
   browseAfterUpdate() {
@@ -77,7 +78,7 @@
   }
   browseMove(pos, col) {
     // save first: a value typed in the new-observation row adds that observation, so the next row exists to move to
-    this.browseSaveDraft();
+    if (this.browseSaveDraft() === false) return false;
     const ix = this.browseIndex(), cols = this._browseColumns, el = this._browseEl, g = this._browseGeometry;
     if (!el || !g || pos < 0 || pos >= ix.count + ix.extra || col < 0 || col >= cols.length) return false;
     const r = ix.rows ? ix.rows[pos] : pos;
@@ -105,7 +106,9 @@
     const visible = columns.slice(g.colFirst, g.colEnd), nodes = [], headers = [];
     for (let ci = g.colFirst; ci < g.colEnd; ci++) {
       const c = columns[ci];
-      headers.push(h('button', { key: c.name, role: 'columnheader', 'aria-colindex': ci + 2, title: 'Edit ' + c.name + ' in Data', style: { left: g.nw + ci * g.cw }, onClick: () => { this.browseSaveDraft(); this.openColPanel(c.name); this.setState({ tab: 'data' }); } }, c.name));
+      // build .119: header and cell wrappers carry the grid roles (display: contents, so the layout is unchanged); the
+      // header stays a button and the cell an input for screen readers
+      headers.push(h('div', { key: c.name, role: 'columnheader', 'aria-colindex': ci + 2, className: 'mf-browse-gc' }, h('button', { type: 'button', title: 'Edit ' + c.name + ' in Data', style: { left: g.nw + ci * g.cw }, onClick: () => { this.browseSaveDraft(); this.openColPanel(c.name); this.setState({ tab: 'data' }); } }, c.name)));
     }
     nodes.push(h('div', { key: 'head', role: 'row', 'aria-rowindex': 1, className: 'mf-browse-head' }, h('div', { className: 'mf-browse-number', role: 'columnheader' }, 'Row'), ...headers));
     // no visible variables: no empty rows under the message (build .109)
@@ -117,24 +120,25 @@
         const value = missing ? '' : num ? this.numberText(v) : String(v), ck = r + ':' + c.idx;
         const label = !missing && num && raw.vlabs && raw.vlabs[c.name] ? raw.vlabs[c.name].get(v) : '';
         const draft = this._browseDraft;
-        return h('input', { key: ck + '|' + (S.dver || 0), className: 'mf-browse-cell', 'data-ck': ck,
-          'aria-label': c.name + ', row ' + (r + 1) + (isNew ? ' (new observation)' : ''), 'aria-colindex': ci + 2,
+        return h('div', { key: ck + '|' + (S.dver || 0), role: 'gridcell', 'aria-colindex': ci + 2, className: 'mf-browse-gc' }, h('input', { className: 'mf-browse-cell', 'data-ck': ck,
+          'aria-label': c.name + ', row ' + (r + 1) + (isNew ? ' (new observation)' : ''),
           defaultValue: draft && draft.ck === ck ? draft.value : value, placeholder: isNew ? '' : missing ? '.' : undefined,
           title: label ? value + ' — ' + label : value, spellCheck: false,
           style: { left: g.nw + ci * g.cw, textAlign: num ? 'right' : 'left', color: !num ? 'var(--cB0342C, #B0342C)' : label ? 'var(--c194F39, #1D5443)' : undefined },
-          onFocus: e => { this._browseDraft = { ck, raw, r, idx: c.idx, pos, col: ci, value: e.target.value }; },
+          onFocus: e => { this._browseDraft = { ck, raw, r, idx: c.idx, pos, col: ci, value: e.target.value }; this._browsePending = null; const t = e.target; setTimeout(() => { try { if (document.activeElement === t) t.select(); } catch (er) {} }, 0); },   // build .119: typing replaces the value
           onChange: e => { this._browseDraft = { ck, raw, r, idx: c.idx, pos, col: ci, value: e.target.value }; },
           onBlur: () => { if (this._browseDraft && this._browseDraft.ck === ck) this.browseSaveDraft(); },
           onKeyDown: e => {
-            if (e.key === 'Escape') { this._browseDraft = null; e.target.value = value; e.target.blur(); return; }
-            let row = pos, column = ci;
+            if (e.key === 'Escape') { this._browseDraft = null; e.target.value = value; e.target.select(); return; }   // build .119: Escape undoes the typing and keeps the cell
+            const pend = this._browsePending && Date.now() - this._browsePending.at < 500 ? this._browsePending : null;   // build .119: Tabs faster than a repaint
+            let row = pend ? pend.pos : pos, column = pend ? pend.col : ci;
             if (e.key === 'Enter' || e.key === 'ArrowDown') row += e.shiftKey && e.key === 'Enter' ? -1 : 1;
             else if (e.key === 'ArrowUp') row--;
             else if (e.key === 'Tab') { column += e.shiftKey ? -1 : 1; if (column >= columns.length) { column = 0; row++; } if (column < 0) { column = columns.length - 1; row--; } }
             else return;
-            if (row >= 0 && row <= ix.count + ix.extra && column >= 0 && column < columns.length) { e.preventDefault(); this.browseMove(row, column); }
+            if (row >= 0 && row <= ix.count + ix.extra && column >= 0 && column < columns.length && this.browseMove(row, column)) { e.preventDefault(); this._browsePending = { pos: row, col: column, at: Date.now() }; }   // build .119: where there is no cell to move to, Tab leaves the grid
           }
-        });
+        }));
       });
       nodes.push(h('div', { key: 'row-' + r, className: 'mf-browse-row' + (isNew ? ' mf-browse-new' : ''), role: 'row', 'aria-rowindex': pos + 2, title: isNew ? 'Type here to add observation ' + (r + 1) : undefined,
         style: { top: g.hh + g.top + pos * g.rh - g.logical } },
@@ -155,7 +159,7 @@
       } else this.browseSaveDraft();
     };
     out.browseGridEl = h('div', { className: 'mf-browse-scroll', ref: this._browseRef, onScroll: () => this.browseSchedule(), tabIndex: 0, role: 'region', 'aria-label': 'Scrollable dataset. Scroll vertically for rows and horizontally for variables.' },
-      h('div', { className: 'mf-browse-canvas', role: 'table', 'aria-label': 'Dataset', 'aria-rowcount': ix.count + 1, 'aria-colcount': columns.length + 1, style: { height: Math.max(g.height, 140), width: g.width } }, ...nodes));
+      h('div', { className: 'mf-browse-canvas', role: 'grid', 'aria-label': 'Dataset', 'aria-rowcount': ix.count + 1, 'aria-colcount': columns.length + 1, style: { height: Math.max(g.height, 140), width: g.width } }, ...nodes));
     out.bNoVars = !columns.length; out.bShowAdd = !!S.bEdit || !columns.length;
     out.browseNote = (ix.count ? this.fmtN(ix.count) : '0') + ' ROWS' + (ix.mask ? ' IN SUBGROUP · ' + this.fmtN(raw.n) + ' TOTAL' : '') + ' × ' + columns.length + ' VARIABLES · SCROLL TO BROWSE · CLICK TO EDIT · ENTER ↓ · TAB → · SAVE AS CSV TO KEEP EDITS';
   }

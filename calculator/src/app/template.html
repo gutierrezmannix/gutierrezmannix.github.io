@@ -14,7 +14,9 @@
 .ov-plot svg{width:100%;height:auto;display:block}
 .ov-figure figcaption{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;color:var(--c433D31,#433D31)}
 .ov-figure figcaption span{flex:1}
-.ov-empty{margin:0;padding:24px;text-align:center;color:var(--c5D5648,#5D5648);background:var(--cFFFFFF,#FFFFFF);border:1px dashed var(--cD2C5AF,#D2C5AF);border-radius:9px}</style><!-- GM26 time-series setup css --><style>.ts-sec{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--cE3DCCE,#E3DCCE)}
+.ov-empty{margin:0;padding:24px;text-align:center;color:var(--c5D5648,#5D5648);background:var(--cFFFFFF,#FFFFFF);border:1px dashed var(--cD2C5AF,#D2C5AF);border-radius:9px}
+.ov-err{margin:6px 0 12px;padding:8px 10px;border-left:3px solid var(--cB0342C,#B0342C);background:var(--cFBF1EC,#FBF1EC);font:12.5px/1.5 var(--fMono,'Space Mono',monospace);color:var(--cB0342C,#8E2A22);white-space:pre-wrap}
+.ov-line:focus-visible{outline:2px solid var(--c194F39,#1D5443);outline-offset:2px}</style><!-- GM26 time-series setup css --><style>.ts-sec{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--cE3DCCE,#E3DCCE)}
 .ts-sec h3{margin:0 0 4px;font-size:15px}
 .ts-lead{margin:0 0 10px;font-size:13px;color:var(--c5D5648,#5D5648)}
 .ts-hint{font-size:12px;color:var(--c5D5648,#5D5648)}
@@ -1041,6 +1043,7 @@ code, kbd, samp { font-family: var(--font-mono); }
 .mf-browse-empty code { font-family: var(--fMono, 'Space Mono', monospace); font-size: .9em; color: var(--c194F39, #194F39); background: var(--cEDF5F0, #EDF5F0); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
 .mf-browse-new .mf-browse-number { color: var(--c8A8070, #8A8070); font-style: italic; }
 .mf-browse-new .mf-browse-cell { background: var(--cFBFAF6, #FBFAF6); border-bottom-style: dashed; }
+.mf-browse-gc { display: contents; }   /* build .119: grid roles without changing the layout */
 </style><!-- GM26 fluid workspace end -->
 <nav class="site-back" aria-label="Site"><!-- GM26 Jade display markup --><svg class="mf-ginkgo" width="35" height="24" sc-camel-view-box="0 0 60 42" aria-hidden="true" fill="currentColor"><path d="M29 35C23 30 8 32 2 24C4 11 14 3 23 3C27 3 29 9 30 11C32 7 33 3 37 3C47 3 57 13 58 24C52 31 39 30 31 35L31 41H28Z"></path><path d="M30 34L11 15M30 34L20 8M30 34L30 14M30 34L40 8M30 34L50 15" fill="none" stroke="#1C4A3D" stroke-width=".8" opacity=".55"></path></svg>
     <a href="../">
@@ -4197,7 +4200,7 @@ code, kbd, samp { font-family: var(--font-mono); }
   </sc-if>
 
   <footer style="border-top: 1px solid var(--cC3CAD1, #C3CAD1); padding: 10px 24px; display: flex; justify-content: center; gap: 20px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; color: var(--c6B6455, #6B6455); letter-spacing: 0.1em;">
-    <span>GM 26.11</span><span>·</span><span>BUILD 2026-11-30.119</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
+    <span>GM 26.11</span><span>·</span><span>BUILD 2026-11-30.120</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
   </footer>
 </div>
 </x-dc>

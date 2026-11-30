@@ -92,10 +92,14 @@
     for (const it of items) {
       if (it.err) { const e = it.err; if (e.kind === 'err' || e.inner || !e.cmd) continue; if (e.run && seen.has(e.run) && !e.raw) continue; if (e.run) seen.add(e.run); out.push(e.raw || (dial === 'r' ? e.cmd : e.typed || e.cmd)); continue; }
       const d = it.d; if (d.src === 'inner') continue;
-      if (d.src === 'typed' && d.typed && dial !== 'r') { if (seen.has(d.run)) continue; seen.add(d.run); out.push(d.typed); continue; }
-      out.push(this.cpCmdOf(d, dial));
+      // build .119: a typed command the page ran with the active weight is saved as it ran ([aw=w]), so the do-file
+      // gives the same numbers; the R line says when it is unweighted
+      const st = this.cpCmdOf(d, 'stata'), wm = /\[(?:aw|pw|fw|iw|aweight|pweight|fweight)\s*=\s*([^\]\s]+)\]/.exec(st || '');
+      if (d.src === 'typed' && d.typed && dial !== 'r') { if (seen.has(d.run)) continue; seen.add(d.run); out.push(wm && !/\[/.test(d.typed) ? st : d.typed); continue; }
+      const cmd = this.cpCmdOf(d, dial);
+      out.push(dial === 'r' && wm && cmd && !cmd.includes(wm[1]) ? '# the page weighted this by ' + wm[1] + '; this R line is unweighted\n' + cmd : cmd);
     }
-    return (dial === 'r' ? '# ' : '* ') + 'Commands from GM26 · ' + (this.state.fileName || '') + '\n' + out.filter(Boolean).join('\n') + '\n';
+    return [...(this.scriptHead ? this.scriptHead(dial) : [(dial === 'r' ? '# ' : '* ') + 'Commands from GM26 · ' + (this.state.fileName || '')]), ...out.filter(Boolean)].join('\n') + '\n';
   }
   cpCmdOf(d, dial) { try { return this.cmdText(d, dial) || ''; } catch (e) { return ''; } }
   cpTblOf(d, dial) { try { return this.conTable(d, dial) || ''; } catch (e) { return ''; } }

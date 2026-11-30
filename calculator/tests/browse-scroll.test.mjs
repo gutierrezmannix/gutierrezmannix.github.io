@@ -51,7 +51,7 @@ el.scrollTop=30000;c.browseSchedule();frame();assert.equal(saves.pop().value,'42
 // Tab, Enter and Shift+Tab cross virtual boundaries and filtered rows correctly.
 el.scrollTop=0;el.scrollLeft=0;out={};c.browseScrollVals(out,c.state.cols);
 const row0=inputs(out)[0];let prevented=0;row0.props.onKeyDown({key:'Tab',preventDefault(){prevented++;}});assert.equal(c._focusNext,'0:1');
-row0.props.onKeyDown({key:'Enter',preventDefault(){prevented++;}});assert.equal(c._focusNext,'1:0');assert.equal(prevented,2);
+row0.props.onKeyDown({key:'Enter',preventDefault(){prevented++;}});assert.equal(c._focusNext,'1:1','build .119: a key pressed before the repaint moves on from where the last one went');assert.equal(prevented,2);c._browsePending=null;
 assert.ok(c.browseMove(1000000,85));assert.equal(c._focusNext,'1000000:85');assert.ok(el.scrollTop>0&&el.scrollLeft>0);
 assert.equal(c.browseMove(a.length,0),true,'the row after the last is the new-observation row (build .110)');assert.equal(c.browseMove(a.length+1,0),false);
 // Window fitting accounts for text-size zoom and is stable after page scrolling.

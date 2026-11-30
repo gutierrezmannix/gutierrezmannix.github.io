@@ -32,9 +32,9 @@ const c=await make();c._raw={n:values.length,names:['precise','text'],labels:[''
 c.state={...c.state,cols:c._raw.names.map((_,i)=>E.profileCol(c._raw,i)),nRows:values.length};
 c.retypeCol('precise',true);c.retypeCol('precise',false);
 values.forEach((v,i)=>assert.ok(Object.is(v,c._raw.cols[0].a[i]),'type conversion loses value '+i));
-// Inserting text into a numeric cell uses the same lossless conversion.
-c.commitCell(0,0,'a string');
-assert.equal(c._raw.cols[0].a[3],String(values[3]));
+// build .119: text typed into a numeric cell is refused (as Stata's Data Editor); the variable stays numeric and exact.
+assert.equal(c.commitCell(0,0,'a string'),false);assert.equal(c._raw.cols[0].k,'n');assert.ok(Object.is(c._raw.cols[0].a[3],values[3]));
+assert.equal(c.commitCell(0,0,'3,5'),true);assert.equal(c._raw.cols[0].a[0],3.5);assert.equal(c.commitCell(1,0,'0x1A'),false);
 c._raw.cols[0]={k:'n',a:Float64Array.from(values)};
 let csvBlob;const nativeURL=globalThis.URL;
 globalThis.URL={createObjectURL(blob){csvBlob=blob;return 'blob:test';},revokeObjectURL(){}};

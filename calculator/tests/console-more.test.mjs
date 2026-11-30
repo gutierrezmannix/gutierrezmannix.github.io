@@ -116,7 +116,9 @@ test('build .111: the do-file holds what was typed — a loop as typed, not the 
   await new Promise(res => { c.cpRunMany('summarize y\nforeach v in y x {\nsummarize `v\'\n}\nbysort g: summarize y\nquietly summarize x\ndisplay r(mean)'); setTimeout(res, 4000); });
   await wait(500);
   const items = c.cpItems(), text = c.cpDoFileText(items, 'stata');
-  assert.equal(text.split('\n').slice(1).filter(Boolean).join('\n'), 'summarize y\nforeach v in y x {\nsummarize `v\'\n}\nbysort g: summarize y\nquietly summarize x\ndisplay r(mean)');
+  // build .119: the do-file starts with the same header as File → Save do-file (import line, missing codes)
+  const head = c.scriptHead('stata').filter(Boolean); assert.ok(text.startsWith(head[0])); assert.ok(head.some(l => /^(use|import) /.test(l)));
+  assert.equal(text.split('\n').filter(Boolean).slice(head.length).join('\n'), 'summarize y\nforeach v in y x {\nsummarize `v\'\n}\nbysort g: summarize y\nquietly summarize x\ndisplay r(mean)');
   // Results still have every output: the loop's two summaries and the two by-groups
   assert.equal(c.state.conLog.filter(d => d.src === 'inner').length, 4);
 });

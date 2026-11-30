@@ -224,7 +224,10 @@ class Component extends DCLogic {
     const S=this.state,models=this.modelGuideData(),current=this.modelGuideCurrent();
     const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9\s]/g,' ');
     const query=S.modelGuideQuery||'',category=S.modelGuideCategory||'';
-    const words=norm(query).trim().split(/\s+/).filter(Boolean);
+    // build .119: a query word matches the start of a word (chi finds chi-square, not machine or which), and common
+    // Spanish terms find their English entries (regresión, correlación, medias, encuesta …)
+    const ES={regresion:'regression',regresiones:'regression',correlacion:'correlation',correlaciones:'correlation',media:'mean',medias:'means',mediana:'median',prueba:'test',pruebas:'test',proporcion:'proportion',proporciones:'proportion',varianza:'variance',encuesta:'survey',encuestas:'survey',supervivencia:'survival',sobrevivencia:'survival',texto:'text',textos:'text',redes:'network',red:'network',series:'series',tiempo:'time',logistica:'logistic',multinivel:'multilevel',conglomerados:'cluster',conglomerado:'cluster',imputacion:'impute',faltantes:'missing',perdidos:'missing',ponderacion:'weight',pesos:'weight',factorial:'factor',factores:'factor',cuadrado:'square',ji:'chi',grupos:'group',grupo:'group',comparar:'compare',diferencia:'difference',ecuaciones:'equation',estructurales:'structural',temas:'topic',sentimiento:'sentiment',prediccion:'predict',clasificacion:'classification',arbol:'tree',bosque:'forest',muestra:'sample',potencia:'power',tamano:'size',confiabilidad:'reliability',escala:'scale'};
+    const words=norm(query).trim().split(/\s+/).filter(Boolean).map(w=>ES[w]||w),hayWords=t=>norm(t).split(/\s+/).filter(Boolean),hit=(hay,w)=>hay.some(x=>x.startsWith(w)),strong=m=>words.length&&words.every(w=>hit(hayWords([m.id,m.aliases||'',m.title].join(' ')),w))?1:0;   // title matches first
     out.modelGuideQuery=query;out.modelGuideCategory=category;
     out.modelGuideQuerySet=e=>this.setState({modelGuideQuery:e.target.value});
     out.modelGuideCategorySet=e=>this.setState({modelGuideCategory:e.target.value,modelGuideId:''});
@@ -234,7 +237,7 @@ class Component extends DCLogic {
     out.modelGuideCategories=[['summary','Descriptive analysis'],['means','Compare means'],['association','Association'],['regression','Regression'],
       ['text','Text analysis'],['time','Time series'],['networks','Networks analysis'],['sem','Structural equation modeling'],['other','Other tools'],['basics','Key terms']].map(([id,label])=>({id,label}));
     const selected=S.modelGuideId==null?current:S.modelGuideId;
-    out.modelGuideEntries=models.filter(m=>(!category||m.category===category)&&words.every(w=>norm([m.id,m.aliases||'',m.title,m.question,m.what,m.use,m.data,m.read,m.caution,m.example].join(' ')).includes(w))).map(m=>({
+    out.modelGuideEntries=models.filter(m=>(!category||m.category===category)&&(hay=>words.every(w=>hit(hay,w)))(hayWords([m.id,m.aliases||'',m.title,m.question,m.what,m.use,m.data,m.read,m.caution,m.example].join(' ')))).sort((a,b)=>strong(b)-strong(a)).map(m=>({
       id:m.id,title:m.title,question:m.question,open:selected===m.id,hasRoute:!!m.route,
       toggle:()=>this.setState({modelGuideId:selected===m.id?'':m.id}),
       fields:[['What it does',m.what],['Use it for',m.use],['Data needed',m.data],['Read the result',m.read],['Keep in mind',m.caution],['Example',m.example]].map(([label,text])=>({label,text})),
@@ -281,7 +284,8 @@ class Component extends DCLogic {
     if (d && this._raw === d.raw && d.r < d.raw.n && d.idx < d.raw.cols.length) {
       const col = d.raw.cols[d.idx], v = col.a[d.r], t = String(d.value).trim();
       const same = col.k === 'n' ? ((t === '' || t === '.') ? !Number.isFinite(v) : Number(t) === v) : String(v == null ? '' : v) === t;
-      if (!same) this.commitCell(d.r, d.idx, d.value);
+      // build .119: a value the cell refuses (text in a numeric cell) is put back on screen, and the cursor stays there
+      if (!same && this.commitCell(d.r, d.idx, d.value) === false) { try { const el = document.querySelector('input.mf-browse-cell[data-ck="' + d.ck + '"]'); if (el) { el.value = col.k === 'n' ? (Number.isFinite(v) ? this.numberText(v) : '') : String(v == null ? '' : v); el.select(); } } catch (e) {} return false; }
     }
   }
   browseAfterUpdate() {
@@ -324,7 +328,7 @@ class Component extends DCLogic {
   }
   browseMove(pos, col) {
     // save first: a value typed in the new-observation row adds that observation, so the next row exists to move to
-    this.browseSaveDraft();
+    if (this.browseSaveDraft() === false) return false;
     const ix = this.browseIndex(), cols = this._browseColumns, el = this._browseEl, g = this._browseGeometry;
     if (!el || !g || pos < 0 || pos >= ix.count + ix.extra || col < 0 || col >= cols.length) return false;
     const r = ix.rows ? ix.rows[pos] : pos;
@@ -352,7 +356,9 @@ class Component extends DCLogic {
     const visible = columns.slice(g.colFirst, g.colEnd), nodes = [], headers = [];
     for (let ci = g.colFirst; ci < g.colEnd; ci++) {
       const c = columns[ci];
-      headers.push(h('button', { key: c.name, role: 'columnheader', 'aria-colindex': ci + 2, title: 'Edit ' + c.name + ' in Data', style: { left: g.nw + ci * g.cw }, onClick: () => { this.browseSaveDraft(); this.openColPanel(c.name); this.setState({ tab: 'data' }); } }, c.name));
+      // build .119: header and cell wrappers carry the grid roles (display: contents, so the layout is unchanged); the
+      // header stays a button and the cell an input for screen readers
+      headers.push(h('div', { key: c.name, role: 'columnheader', 'aria-colindex': ci + 2, className: 'mf-browse-gc' }, h('button', { type: 'button', title: 'Edit ' + c.name + ' in Data', style: { left: g.nw + ci * g.cw }, onClick: () => { this.browseSaveDraft(); this.openColPanel(c.name); this.setState({ tab: 'data' }); } }, c.name)));
     }
     nodes.push(h('div', { key: 'head', role: 'row', 'aria-rowindex': 1, className: 'mf-browse-head' }, h('div', { className: 'mf-browse-number', role: 'columnheader' }, 'Row'), ...headers));
     // no visible variables: no empty rows under the message (build .109)
@@ -364,24 +370,25 @@ class Component extends DCLogic {
         const value = missing ? '' : num ? this.numberText(v) : String(v), ck = r + ':' + c.idx;
         const label = !missing && num && raw.vlabs && raw.vlabs[c.name] ? raw.vlabs[c.name].get(v) : '';
         const draft = this._browseDraft;
-        return h('input', { key: ck + '|' + (S.dver || 0), className: 'mf-browse-cell', 'data-ck': ck,
-          'aria-label': c.name + ', row ' + (r + 1) + (isNew ? ' (new observation)' : ''), 'aria-colindex': ci + 2,
+        return h('div', { key: ck + '|' + (S.dver || 0), role: 'gridcell', 'aria-colindex': ci + 2, className: 'mf-browse-gc' }, h('input', { className: 'mf-browse-cell', 'data-ck': ck,
+          'aria-label': c.name + ', row ' + (r + 1) + (isNew ? ' (new observation)' : ''),
           defaultValue: draft && draft.ck === ck ? draft.value : value, placeholder: isNew ? '' : missing ? '.' : undefined,
           title: label ? value + ' — ' + label : value, spellCheck: false,
           style: { left: g.nw + ci * g.cw, textAlign: num ? 'right' : 'left', color: !num ? 'var(--cB0342C, #B0342C)' : label ? 'var(--c194F39, #1D5443)' : undefined },
-          onFocus: e => { this._browseDraft = { ck, raw, r, idx: c.idx, pos, col: ci, value: e.target.value }; },
+          onFocus: e => { this._browseDraft = { ck, raw, r, idx: c.idx, pos, col: ci, value: e.target.value }; this._browsePending = null; const t = e.target; setTimeout(() => { try { if (document.activeElement === t) t.select(); } catch (er) {} }, 0); },   // build .119: typing replaces the value
           onChange: e => { this._browseDraft = { ck, raw, r, idx: c.idx, pos, col: ci, value: e.target.value }; },
           onBlur: () => { if (this._browseDraft && this._browseDraft.ck === ck) this.browseSaveDraft(); },
           onKeyDown: e => {
-            if (e.key === 'Escape') { this._browseDraft = null; e.target.value = value; e.target.blur(); return; }
-            let row = pos, column = ci;
+            if (e.key === 'Escape') { this._browseDraft = null; e.target.value = value; e.target.select(); return; }   // build .119: Escape undoes the typing and keeps the cell
+            const pend = this._browsePending && Date.now() - this._browsePending.at < 500 ? this._browsePending : null;   // build .119: Tabs faster than a repaint
+            let row = pend ? pend.pos : pos, column = pend ? pend.col : ci;
             if (e.key === 'Enter' || e.key === 'ArrowDown') row += e.shiftKey && e.key === 'Enter' ? -1 : 1;
             else if (e.key === 'ArrowUp') row--;
             else if (e.key === 'Tab') { column += e.shiftKey ? -1 : 1; if (column >= columns.length) { column = 0; row++; } if (column < 0) { column = columns.length - 1; row--; } }
             else return;
-            if (row >= 0 && row <= ix.count + ix.extra && column >= 0 && column < columns.length) { e.preventDefault(); this.browseMove(row, column); }
+            if (row >= 0 && row <= ix.count + ix.extra && column >= 0 && column < columns.length && this.browseMove(row, column)) { e.preventDefault(); this._browsePending = { pos: row, col: column, at: Date.now() }; }   // build .119: where there is no cell to move to, Tab leaves the grid
           }
-        });
+        }));
       });
       nodes.push(h('div', { key: 'row-' + r, className: 'mf-browse-row' + (isNew ? ' mf-browse-new' : ''), role: 'row', 'aria-rowindex': pos + 2, title: isNew ? 'Type here to add observation ' + (r + 1) : undefined,
         style: { top: g.hh + g.top + pos * g.rh - g.logical } },
@@ -402,7 +409,7 @@ class Component extends DCLogic {
       } else this.browseSaveDraft();
     };
     out.browseGridEl = h('div', { className: 'mf-browse-scroll', ref: this._browseRef, onScroll: () => this.browseSchedule(), tabIndex: 0, role: 'region', 'aria-label': 'Scrollable dataset. Scroll vertically for rows and horizontally for variables.' },
-      h('div', { className: 'mf-browse-canvas', role: 'table', 'aria-label': 'Dataset', 'aria-rowcount': ix.count + 1, 'aria-colcount': columns.length + 1, style: { height: Math.max(g.height, 140), width: g.width } }, ...nodes));
+      h('div', { className: 'mf-browse-canvas', role: 'grid', 'aria-label': 'Dataset', 'aria-rowcount': ix.count + 1, 'aria-colcount': columns.length + 1, style: { height: Math.max(g.height, 140), width: g.width } }, ...nodes));
     out.bNoVars = !columns.length; out.bShowAdd = !!S.bEdit || !columns.length;
     out.browseNote = (ix.count ? this.fmtN(ix.count) : '0') + ' ROWS' + (ix.mask ? ' IN SUBGROUP · ' + this.fmtN(raw.n) + ' TOTAL' : '') + ' × ' + columns.length + ' VARIABLES · SCROLL TO BROWSE · CLICK TO EDIT · ENTER ↓ · TAB → · SAVE AS CSV TO KEEP EDITS';
   }
@@ -2674,23 +2681,26 @@ class Component extends DCLogic {
     const S=this.state,dial=S.dialect==='r'?'r':'stata',prompt=dial==='stata'?'. ':'> ';
     const log=(S.conLog||[]).map((d,i)=>({key:'c'+i,at:d.at||0,order:i,d})),plots=(this._plots||[]).map((p,i)=>({key:'p'+p.id,at:p.at||0,order:i,p}));
     const items=[...log,...plots].sort((a,b)=>a.at-b.at||(a.d?0:1)-(b.d?0:1)||a.order-b.order);
-    const cmdBox=h('form',{className:'ov-cmd',onSubmit:e=>{e.preventDefault();const t=String(S.ovCmd||'').trim();if(!t)return;this.setState({ovCmd:''});this.runCmdLine(t);}},
+    const cmdBox=h('form',{className:'ov-cmd',onSubmit:e=>{e.preventDefault();const t=String(S.ovCmd||'').trim();if(!t)return;this.setState({ovCmd:'',ovRan:t,mfCmdErr:''},()=>this.runCmdLine(t));}},
       h('span',{className:'ov-prompt','aria-hidden':true},dial==='stata'?'.':'>'),
-      h('input',{'aria-label':(dial==='stata'?'Stata':'R')+' command',value:S.ovCmd||'',placeholder:dial==='stata'?'Type a Stata command — e.g. summarize edad · tab sexo · regress y x1 x2':'Type a command — e.g. summary(df$edad)',onChange:e=>this.setState({ovCmd:e.target.value})}),
+      h('input',{'aria-label':(dial==='stata'?'Stata':'R')+' command',value:S.ovCmd||'',placeholder:dial==='stata'?'Type a Stata command — e.g. summarize edad · tab sexo · regress y x1 x2':'Type a command — e.g. summary(df$edad)',onChange:e=>this.setState({ovCmd:e.target.value,ovRan:''})}),
       button('Run',null,{type:'submit'}));
+    // build .119: a command the page cannot run says so here (it used to vanish without a word)
+    const cmdErr=S.ovRan&&S.mfCmdErr?h('p',{className:'ov-err',role:'alert'},prompt+S.ovRan+' — '+S.mfCmdErr):null;
     const entry=it=>{
       if(it.d){const d=it.d,out=this.conTable(d,dial);let cmd='';try{cmd=this.cmdText(d,dial);}catch(e){cmd='';}
-        return h('article',{key:it.key,className:'ov-entry'},h('pre',{className:'ov-line',title:'Click to run again',onClick:()=>this.rerunCmd(d)},prompt+cmd),out?h('pre',{className:'ov-out'},out):d.res?h('pre',{className:'ov-res'},d.res):null);}
-      const p=it.p,prev=items[items.indexOf(it)-1],prevCmd=prev?(prev.d?(()=>{try{return this.cmdText(prev.d,dial);}catch(e){return '';}})():prev.p.cmd):'';
-      return h('figure',{key:it.key,className:'ov-figure'},p.cmd&&p.cmd!==prevCmd?h('pre',{className:'ov-line'},prompt+p.cmd):null,h('div',{className:'ov-plot',role:'img','aria-label':p.title,dangerouslySetInnerHTML:{__html:p.xml}}),
+        return h('article',{key:it.key,className:'ov-entry'},h('pre',{className:'ov-line',title:'Click to run again',role:'button',tabIndex:0,'aria-label':'Run again: '+cmd,onClick:()=>this.rerunCmd(d),onKeyDown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();this.rerunCmd(d);}}},prompt+cmd),out?h('pre',{className:'ov-out'},out):d.res?h('pre',{className:'ov-res'},d.res):null);}
+      const p=it.p,prev=items[items.indexOf(it)-1],sameAct=prev&&prev.d&&Math.abs((p.at||0)-(prev.at||0))<3000,prevCmd=prev?(prev.d?(()=>{try{return this.cmdText(prev.d,dial);}catch(e){return '';}})():prev.p.cmd):'';
+      return h('figure',{key:it.key,className:'ov-figure'},p.cmd&&p.cmd!==prevCmd&&!sameAct?h('pre',{className:'ov-line'},prompt+p.cmd):null,h('div',{className:'ov-plot',role:'img','aria-label':p.title,dangerouslySetInnerHTML:{__html:p.xml}}),
         h('figcaption',null,h('span',null,p.title+(p.sg?' · '+p.sg:'')),button('PNG',async()=>{try{const url=await this.plotPng(p,2);this.dlBlob(new Blob([this.b64bytes(url)],{type:'image/png'}),p.name+'.png');}catch(e){this.flash('Could not render this chart as PNG');}}),button('SVG',()=>this.dlBlob(new Blob([this.svgExport(p.xml,p.title)||p.xml],{type:'image/svg+xml'}),p.name+'.svg'))));
     };
     return h('section',{className:'ov-view','aria-label':'Output'},
       h('header',{className:'ov-head'},h('h2',null,'Output'),h('p',null,'Every command, result and chart from this session, in order. Choose an analysis from Tests ▾ or a chart from Charts ▾; you can also type commands here.')),
-      cmdBox,
+      cmdBox,cmdErr,
       items.length?h('div',{className:'ov-list'},...items.map(entry)):h('p',{className:'ov-empty'},'Nothing has been run yet. Results and charts will appear here as you work.'));
   }
   // An open toolbar menu ends above the bottom of the window, with one scrollbar (its own).
+  menuFit(){try{for(const m of document.querySelectorAll('.mf-menu')){if(!m.getClientRects().length)continue;const z=parseFloat(document.documentElement.style.zoom)||1,top=m.getBoundingClientRect().top,room=Math.max(160,Math.floor((window.innerHeight-top-12)/z));m.style.boxSizing='border-box';if(m.style.maxHeight!==room+'px')m.style.maxHeight=room+'px';m.style.overflowY='auto';}}catch(e){}}
   // build .93: a variable list (every searchable picker) fits the window: it opens upward when there is more room above,
   // and its height is the room there is (it was 320 px downward, so near the bottom of the window most of the list,
   // and its scroll bar, were below the screen: "only 4 variables shown")
@@ -7737,7 +7747,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-11-30.119') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-11-30.120') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -8946,7 +8956,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-11-30.119 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-11-30.120 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -9154,10 +9164,14 @@ class Component extends DCLogic {
     for (const it of items) {
       if (it.err) { const e = it.err; if (e.kind === 'err' || e.inner || !e.cmd) continue; if (e.run && seen.has(e.run) && !e.raw) continue; if (e.run) seen.add(e.run); out.push(e.raw || (dial === 'r' ? e.cmd : e.typed || e.cmd)); continue; }
       const d = it.d; if (d.src === 'inner') continue;
-      if (d.src === 'typed' && d.typed && dial !== 'r') { if (seen.has(d.run)) continue; seen.add(d.run); out.push(d.typed); continue; }
-      out.push(this.cpCmdOf(d, dial));
+      // build .119: a typed command the page ran with the active weight is saved as it ran ([aw=w]), so the do-file
+      // gives the same numbers; the R line says when it is unweighted
+      const st = this.cpCmdOf(d, 'stata'), wm = /\[(?:aw|pw|fw|iw|aweight|pweight|fweight)\s*=\s*([^\]\s]+)\]/.exec(st || '');
+      if (d.src === 'typed' && d.typed && dial !== 'r') { if (seen.has(d.run)) continue; seen.add(d.run); out.push(wm && !/\[/.test(d.typed) ? st : d.typed); continue; }
+      const cmd = this.cpCmdOf(d, dial);
+      out.push(dial === 'r' && wm && cmd && !cmd.includes(wm[1]) ? '# the page weighted this by ' + wm[1] + '; this R line is unweighted\n' + cmd : cmd);
     }
-    return (dial === 'r' ? '# ' : '* ') + 'Commands from GM26 · ' + (this.state.fileName || '') + '\n' + out.filter(Boolean).join('\n') + '\n';
+    return [...(this.scriptHead ? this.scriptHead(dial) : [(dial === 'r' ? '# ' : '* ') + 'Commands from GM26 · ' + (this.state.fileName || '')]), ...out.filter(Boolean)].join('\n') + '\n';
   }
   cpCmdOf(d, dial) { try { return this.cmdText(d, dial) || ''; } catch (e) { return ''; } }
   cpTblOf(d, dial) { try { return this.conTable(d, dial) || ''; } catch (e) { return ''; } }
@@ -10496,6 +10510,8 @@ class Component extends DCLogic {
     if (d.t === 'rename') return dial === 'stata' ? 'rename ' + d.from + ' ' + d.to : 'names(df)[names(df) == "' + d.from + '"] <- "' + d.to + '"';
     if (d.t === 'dropv') return dial === 'stata' ? 'drop ' + d.list.join(' ') : d.list.map(v => 'df$' + v + ' <- NULL').join('; ');
     if (d.t === 'restorev') return dial === 'stata' ? '* restored hidden variables (data was never deleted)' : '# restored hidden variables (data was never deleted)';
+    if (d.t === 'addobs') return dial === 'stata' ? 'set obs ' + d.n : 'df[(nrow(df) + 1):' + d.n + ', ] <- NA';   // build .119
+    if (d.t === 'cell') { const val = d.num ? (d.val == null ? (dial === 'stata' ? '.' : 'NA') : this.numberText(d.val)) : JSON.stringify(String(d.val ?? '')), rv = /^[A-Za-z.][A-Za-z0-9._]*$/.test(d.v) ? 'df$' + d.v : 'df[["' + d.v + '"]]'; return dial === 'stata' ? 'replace ' + d.v + ' = ' + val + ' in ' + d.row : rv + '[' + d.row + '] <- ' + val; }   // build .119
     if (d.t === 'filter') { const numStore = (this.effMeta(d.v) || {}).type === 'numeric' && d.val !== '' && isFinite(Number(d.val)), q = d.cat && !numStore ? '"' + d.val + '"' : d.val, miss = d.val !== '.' && (d.op === '!=' || (numStore && (d.op === '>' || d.op === '>='))) ? ' & !missing(' + d.v + ')' : ''; return dial === 'stata' ? 'keep if ' + d.v + ' ' + d.op + ' ' + q + miss : 'df <- subset(df, ' + d.v + ' ' + d.op + ' ' + q + ')'; }
     if (d.t === 'unfilter') return dial === 'stata' ? '* filter cleared — all rows restored' : '# filter cleared — all rows restored';
     if (d.t === 'cralpha') return dial === 'stata' ? 'alpha ' + d.items.join(' ') + (d.rev && d.rev.length ? ', reverse(' + d.rev.join(' ') + ') item' : ', asis') : 'psych::alpha(df[, c(' + d.items.map(v => '"' + v + '"').join(', ') + ')]' + (d.rev && d.rev.length ? ', keys = c(' + d.rev.map(v => '"' + v + '"').join(', ') + ')' : '') + ')';
@@ -10875,7 +10891,7 @@ class Component extends DCLogic {
   }
   resFor(d) {
     if (d.t === 'ttestx' || d.t === 'cx') return d.res || '';
-    if (d.t === 'ts' || d.t === 'asx') return d.res || '';
+    if (d.t === 'ts' || d.t === 'asx' || d.t === 'cell' || d.t === 'addobs') return d.res || '';
     if (d.t === 'describe') { const r = this._raw; return r ? 'obs ' + this.fmtN(r.n) + ' · vars ' + this.fmtN(this.state.cols.length) : ''; }
     if (d.t === 'codebook') { const m = this.state.cols.find(c => c.name === d.x); return m ? (m.treatAs === 'numeric' ? 'numeric' : 'categorical') + ' · ' + this.fmtN(m.valid) + ' valid · ' + this.fmtN(m.miss) + ' missing · ' + (m.distinct > 1200 ? '>1200' : m.distinct) + ' unique' : ''; }
     const M = this.memoView(), E = this._E;
@@ -10902,6 +10918,7 @@ class Component extends DCLogic {
     if (d.t === 'cx') return d.expl || 'Typed command';
     if (d.t === 'ct' && d.cxo) return 'Two-way table of ' + d.y + ' by ' + d.x + ' (' + ['frequencies', d.cxo.row ? 'row %' : '', d.cxo.column || d.cxo.col ? 'column %' : '', d.cxo.cell ? 'cell %' : '', d.cxo.chi2 ? 'chi-square test' : ''].filter(Boolean).join(', ') + ')';
     if (d.t === 'asx') return d.res || d.title || 'Analysis';
+    if (d.t === 'cell') return 'Edits one value in Browse: ' + (d.res || '');
     if (d.t === 'ts') return 'Time series with explicit calendar preparation: ' + (d.res || '');
     if (d.t === 'stata') return 'Typed command';
     if (d.t === 'describe') return 'Dataset overview: every variable with its storage type and label';
@@ -10919,6 +10936,8 @@ class Component extends DCLogic {
     if (d.t === 'replace') return 'Sets ' + d.name + ' to ' + d.val + ((d.conds || []).length ? ' only in rows where ' + d.conds.map(c => this.condLabel(c)).join(' and ') : ' in every row');
     if (d.t === 'gen') return 'Creates a new variable ' + d.name + ' computed row-by-row as ' + d.expr;
     if (d.t === 'recode') return 'Collapses ' + d.v + ' into ' + d.rows.length + ' labeled groups as new variable ' + d.name;
+    if (d.t === 'addobs') return 'Adds empty observations at the end (typed in Browse)';
+    if (d.t === 'cell') return 'Sets ' + d.v + ' in row ' + d.row + ' (typed in Browse)';
     if (d.t === 'rename') return 'Renames ' + d.from + ' to ' + d.to;
     if (d.t === 'dropv') return 'Hides ' + d.list.join(', ') + ' from the variable lists (reversible here — real Stata deletes them)';
     if (d.t === 'restorev') return 'Brings back all hidden variables';
@@ -11475,6 +11494,9 @@ class Component extends DCLogic {
   }
   commitCell(r, idx, text) {
     const raw = this._raw, col = raw.cols[idx]; if (!col) return;
+    // build .119: a numeric cell takes numbers only, as Stata's Data Editor (one stray word used to turn the whole variable
+    // into text without a word). A decimal comma (3,5) is read as 3.5; 0x1A and other forms are refused.
+    if (col.k === 'n') { const t1 = String(text == null ? '' : text).trim(); if (/^[-+]?\d+,\d+$/.test(t1)) text = t1.replace(',', '.'); else if (t1 !== '' && t1 !== '.' && !/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t1)) { this.flash(raw.names[idx] + ' holds numbers: type a number, or . for missing. To store text, change the variable to text first (click its name → Type).'); return false; } }
     { const t0 = String(text == null ? '' : text).trim(), cur = col.a[r]; const same = col.k === 'n' ? ((t0 === '' || t0 === '.') ? !isFinite(cur) : Number(t0) === cur) : String(cur == null ? '' : cur) === t0; if (!same) { this._snapT = 0; this.snap('edit ' + raw.names[idx] + ' row ' + (r + 1), [idx]); } }
     const t = String(text == null ? '' : text).trim(), miss = t === '' || t === '.';
     const prev = col.k === 'n' ? col.a[r] : col.a[r];
@@ -11485,7 +11507,8 @@ class Component extends DCLogic {
       else { const s = Array.from(col.a, v => this.numberText(v)); s[r] = t; raw.cols[idx] = { k: 's', a: s }; }
     } else col.a[r] = miss ? '' : t;
     const now = raw.cols[idx].a[r];
-    if (!(prev === now || (typeof prev === 'number' && typeof now === 'number' && isNaN(prev) && isNaN(now)))) this.reprofile([idx]);
+    if (!(prev === now || (typeof prev === 'number' && typeof now === 'number' && isNaN(prev) && isNaN(now)))) { this.reprofile([idx]); this.pushLog({ t: 'cell', v: raw.names[idx], row: r + 1, val: col.k === 'n' ? (Number.isFinite(now) ? now : null) : now, num: col.k === 'n', res: raw.names[idx] + ' in row ' + (r + 1) + ' set to ' + (col.k === 'n' ? (Number.isFinite(now) ? this.numberText(now) : '.') : JSON.stringify(now)) }); }   // build .119: Browse edits reach the do-file and R script
+    return true;
   }
   colIdx(name) { return this._raw ? this._raw.names.indexOf(name) : -1; }
   openColPanel(name) { this._deRn = null; this.setState(s => ({ bColMenu: name, bcName: name, bcMap: {}, bcMsg: '', bcErr: '', bcDelArm: false, rnErr: '', rpMsg: '', rpErr: '', rcErr: '', rcMsg: '', deTask: '', de: Object.assign({}, s.de, { task: 'var', v: name, armDel: '', vl: null }) })); }
@@ -11553,6 +11576,7 @@ class Component extends DCLogic {
       else for (let j = 0; j < k; j++) c.a.push('');
     }
     raw.n += k;
+    this.pushLog({ t: 'addobs', n: raw.n, k, res: k + (k === 1 ? ' observation' : ' observations') + ' added (now ' + raw.n + ')' });   // build .119
     this.setState({ bErr: '' });
     this.reprofile(raw.cols.map((_, i) => i));
   }
@@ -12227,7 +12251,7 @@ class Component extends DCLogic {
       this.dlBlob(this.zipStore(files), base + '-plots.zip'); this.flash('Downloaded ' + files.length + ' plots as a ZIP'); return;
     }
     const imgs = []; for (let i = 0; i < P.length; i++) { try { imgs.push({ p: P[i], src: await this.plotPng(P[i], 2) }); } catch (e) {} }
-    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');   // build .119: quotes too (titles go into alt="…")
     const body = imgs.map(({ p, src }, i) => '<div style="page-break-inside: avoid; margin: 0 0 18pt;"><p style="margin: 0 0 4pt; font-weight: bold;">' + (i + 1) + '. ' + esc(p.title) + '</p>' + (p.cmd ? '<p style="margin: 0 0 4pt; font-family: Consolas, Courier New, monospace; font-size: 9pt; color: #555;">' + esc(p.cmd) + '</p>' : '') + '<img src="' + src + '" width="' + Math.round(Math.min(620, p.w)) + '"></div>').join('');
     const title = base + ' — plots';
     if (fmt === 'word') { this.dlBlob(this.docxBlob([{ k: 'title', t: title }].concat(imgs.flatMap(({ p, src }) => [{ k: 'img', src, svg: this.svgExport(p.xml), w: Math.min(620, p.w), h: p.h, title: p.title }].concat(p.cmd ? [{ k: 'p', small: true, t: [{ t: p.cmd, mono: true }] }] : [])))), base + '-plots.docx'); this.flash('Downloaded ' + imgs.length + ' plots in one Word file'); return; }
@@ -12258,10 +12282,14 @@ class Component extends DCLogic {
     this.printHTML(body, title);
   }
   // ===== Mainframe: command line =====
+  // build .119: the top of every saved script (the console page's too): where the data come from and the missing codes
+  scriptHead(dial) {
+    const S = this.state, c = dial === 'stata' ? '* ' : '# ', isDta = /\.dta$/i.test(S.fileName || '');
+    return [c + 'GM 26.11 session — ' + S.fileName + ' — ' + new Date().toLocaleString(), c + 'Every command run in this session, in order.' + (dial === 'stata' ? '' : '  df = your data frame'), dial === 'stata' ? (isDta ? 'use "' + S.fileName + '", clear' : this.cxImportCmd('stata')) : (isDta ? 'library(haven); df <- read_dta("' + S.fileName + '")' : this.cxImportCmd('r')), ...this.missingDecodeLines(dial), ''];
+  }
   dlDoFile() {
     const S = this.state, dial = S.dialect, base = String(S.fileName || 'gm26').replace(/\.[^.]+$/, ''), c = dial === 'stata' ? '* ' : '# ';
-    const isDta = /\.dta$/i.test(S.fileName || '');
-    const head = [c + 'GM 26.11 session — ' + S.fileName + ' — ' + new Date().toLocaleString(), c + 'Every command run in this session, in order.' + (dial === 'stata' ? '' : '  df = your data frame'), dial === 'stata' ? (isDta ? 'use "' + S.fileName + '", clear' : this.cxImportCmd('stata')) : (isDta ? 'library(haven); df <- read_dta("' + S.fileName + '")' : this.cxImportCmd('r')), ...this.missingDecodeLines(dial), ''];
+    const head = this.scriptHead(dial);
     const body = S.conLog.map(d => { let s = ''; try { s = d.t === 'ts' ? (dial === 'stata' ? d.stata : d.r) : this.cmdText(d, dial); } catch (e) {} if (!s) return ''; let ex = ''; try { ex = this.explFor(d); } catch (e) {} return (ex ? c + ex + '\n' : '') + s + '\n'; }).filter(Boolean);
     if (!body.length) { this.flash('Nothing has been run yet'); return; }
     this.dlBlob(new Blob([head.concat(body).join('\n') + '\n'], { type: 'text/plain' }), base + (dial === 'stata' ? '.do' : '.R'));
@@ -12961,7 +12989,7 @@ class Component extends DCLogic {
   }
   // blocks: { k: 'title'|'h'|'p'|'pre'|'pb'|'table'|'img'|'raw' } -> HTML (web page, print, clipboard) or .docx
   blocksHTML(B, ctr) {
-    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');   // build .119: quotes too (titles go into alt="…")
     const run = r => { if (typeof r === 'string') return esc(r); let s = esc(r.t); if (r.mono) s = '<span style="font-family: Consolas, \'Courier New\', monospace; font-size: 9pt;">' + s + '</span>'; if (r.i) s = '<i>' + s + '</i>'; if (r.b) s = '<b>' + s + '</b>'; return s; };
     const runs = t => Array.isArray(t) ? t.map(run).join('') : esc(t);
     const css = (j, top, bot) => 'padding: 2pt 7pt; text-align: ' + (j ? 'right' : 'left') + '; vertical-align: bottom;' + (top ? ' border-top: ' + top + ' solid #000;' : '') + (bot ? ' border-bottom: ' + bot + ' solid #000;' : '');
@@ -13041,7 +13069,7 @@ class Component extends DCLogic {
   pinFallback(p) { const out = [], re = /<img src="(data:image\/png;base64,[^"]+)"(?: width="(\d+)")?/g; let m; if (p.txt && p.kind !== 'plot') out.push({ k: 'pre', t: p.txt }); while ((m = re.exec(p.html || ''))) out.push({ k: 'img', src: m[1], w: m[2] ? +m[2] : 0, title: p.kind === 'plot' ? p.title : '' }); return out; }
   reportBlocks() {
     const S = this.state, title = (S.mfRepTitle || 'Analysis report').trim() || 'Analysis report';
-    const B = [{ k: 'title', t: title }, { k: 'p', muted: true, t: S.fileName + ' · ' + this.fmtN(S.nRows) + ' observations · ' + new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) + ' · GM26.1' }];
+    const B = [{ k: 'title', t: title }, { k: 'p', muted: true, t: S.fileName + ' · ' + this.fmtN(S.nRows) + ' observations · ' + new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) + ' · GM 26.11' }];
     (S.pins || []).forEach(p => { B.push({ k: 'h', t: p.title }); if (Array.isArray(p.blocks)) B.push(...p.blocks); else B.push({ k: 'raw', html: p.html, fb: this.pinFallback(p) }); });
     if (S.mfRepApp !== false && S.conLog.length) B.push({ k: 'pb' }, { k: 'h', t: 'Appendix · command log (' + (S.dialect === 'stata' ? 'Stata' : 'R') + ')' }, { k: 'pre', t: S.conLog.map(d => { try { return (S.dialect === 'stata' ? '. ' : '> ') + this.cmdText(d, S.dialect); } catch (e) { return ''; } }).filter(Boolean).join('\n') });
     return { title, B };
@@ -13178,7 +13206,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-11-30.119') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-11-30.120') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -13587,7 +13615,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-11-30.119)', () => { this.setState(closeMenu); this.dlProgram(); }]
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-11-30.120)', () => { this.setState(closeMenu); this.dlProgram(); }]
       ]],
       ['Data', { tab: 'data' }, 'Create, replace, recode and rename variables', [
         [(this._undo || []).length ? 'Undo: ' + (S.undoLabel || 'last change') + '   (Ctrl/\u2318+Z)' : 'Undo (nothing to undo)', () => { this.setState(closeMenu); this.undo(); }],
