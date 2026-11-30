@@ -31,7 +31,9 @@
     const E = this._E, P = this.prS(), out = this.prOutcome(P); if (!out) return;
     const { rows, w } = this.prRows(P, out), leaks = new Set(this.prLeaks(P, out, rows).map(l => l.name)), vars = this.prPredictorVars(P, out).filter(v => !leaks.has(v.name) || (P.leakKeep || []).includes(v.name));
     if (!vars.length) { this.flash('Pick at least one predictor'); return; }
-    const D = E.prDesign(vars, rows), yR = Float64Array.from(rows, i => out.y[i]), wR = w ? Float64Array.from(rows, i => w[i]) : null;
+    let D; try { D = E.prDesign(vars, rows); } catch (e) { this._pr = { sig: this.prSig(P, out), status: 'error', err: String(e && e.message || e) }; this.forceUpdate(); return; }
+    if (!D.feats.length) { this._pr = { sig: this.prSig(P, out), status: 'error', err: 'None of the predictors can be used: ' + D.skipped.map(s => s.name + (s.why === 'rare' ? ' (every category has fewer than ' + Math.min(20, Math.max(2, Math.floor(rows.length * 0.01))) + ' rows)' : ' (one value)')).join(', ') + '. Pick other predictors, or merge categories in Edit data.' }; this.forceUpdate(); return; }
+    const yR = Float64Array.from(rows, i => out.y[i]), wR = w ? Float64Array.from(rows, i => w[i]) : null;
     const spec = { binary: out.kind === 'binary', folds: +P.folds || 5, seed: +P.seed || 2611, models: P.models, trees: +P.trees || 200, metric: P.metric || (out.kind === 'binary' ? 'auc' : 'rmse'), split: { kind: P.split, testShare: Math.min(0.5, Math.max(0.05, (+P.share || 20) / 100)) } };
     if (P.split === 'time' && P.timeVar) { const t = this.nvA(P.timeVar); spec.split.t = Float64Array.from(rows, i => t[i]); spec.split.cut = +P.cut; }
     if (P.split === 'group' && P.groupVar) { const g = this.groupLab(P.groupVar) || []; spec.split.g = Array.from(rows, i => g[i]); spec.split.hold = P.hold; }
@@ -43,7 +45,7 @@
       let res = null; const wk = await this.wkStart('prRun', [Dsend, yR, wR, spec], q => { if (q && typeof q === 'object') { job.p = q.p; job.label = q.label; } paint(); });
       if (wk) { job.worker = wk.w; const r = await wk.done; if (r.ok) res = r.v; else job.err = r.e || 'The run failed'; }
       else { const g = E.prRun(D, yR, wR, spec); let r; while (!(r = g.next()).done) { job.p = r.value.p; job.label = r.value.label; } res = r.value; }
-      if (res) { job.out = res; job.status = 'done'; this.prSet({ reveal: false, show: res.best || '', thr: null, step: 'evaluate' }); if (this.pushLog) { let code = null; try { code = this.prCodeLines(P, out); } catch (e) {} const summ = (res.binary ? 'Classification' : 'Regression') + ' of ' + P.y + ' with ' + vars.length + ' predictors · ' + res.results.filter(r => r.model).length + ' models · ' + res.nTrain + ' train / ' + res.nTest + ' test · best: ' + (res.best || '—'); this.pushLog(code ? { t: 'stata', stata: code.ST.join('\n'), r: code.R.join('\n'), res: summ } : { t: 'cmd', cmd: '* Predict: ' + summ }); } } else job.status = 'error';
+      if (res) { job.out = res; job.status = 'done'; this.prSet({ reveal: false, revealed: '', show: res.best || '', thr: null, step: 'evaluate' }); if (this.pushLog) { let code = null; try { code = this.prCodeLines(P, out, res, job); } catch (e) {} const summ = (res.binary ? 'Classification' : 'Regression') + ' of ' + P.y + ' with ' + vars.length + ' predictors · ' + res.results.filter(r => r.model).length + ' models · ' + res.nTrain + ' train / ' + res.nTest + ' test · best: ' + (res.best || '—'); this.pushLog(code ? { t: 'stata', stata: code.ST.join('\n'), r: code.R.join('\n'), res: summ } : { t: 'cmd', cmd: '* Predict: ' + summ }); } } else job.status = 'error';
     } catch (e) { job.err = String(e && e.message || e); job.status = 'error'; }
     if (job.worker) job.worker = null; this.forceUpdate();
   }
@@ -53,7 +55,8 @@
   prRender() {
     const h = React.createElement, P = this.prS(), E = this._E, S = this.state, out = this.prOutcome(P), J = this._pr, fresh = J && J.status === 'done' && out && J.sig === this.prSig(P, out);
     const steps = [['setup', 'Setup'], ['split', 'Split'], ['models', 'Models'], ['evaluate', 'Evaluate'], ['interpret', 'Interpret'], ['use', 'Use']], cur = Math.max(0, steps.findIndex(s => s[0] === P.step));
-    const bar = h('nav', { className: 'tl-steps', 'aria-label': 'Predict steps' }, steps.map(([k, l], i) => [i ? h('span', { key: 's' + i, className: 'tl-sep', 'aria-hidden': 'true' }) : null, h('button', { key: k, type: 'button', className: 'tl-step' + (i === cur ? ' on' : i < cur ? ' done' : ''), 'aria-current': i === cur ? 'step' : undefined, onClick: () => this.prSet({ step: k }) }, h('i', null, i < cur ? '✓' : String(i + 1)), l)]),
+    const spOk = (() => { if (!out) return false; const { sp } = this.prSplitCheck(P, out); return !!sp && sp.train.length >= 30 && sp.test.length >= 10; })();   // build .117
+    const bar = h('nav', { className: 'tl-steps', 'aria-label': 'Predict steps' }, steps.map(([k, l], i) => [i ? h('span', { key: 's' + i, className: 'tl-sep', 'aria-hidden': 'true' }) : null, h('button', { key: k, type: 'button', className: 'tl-step' + (i === cur ? ' on' : i < cur ? ' done' : ''), 'aria-current': i === cur ? 'step' : undefined, disabled: i >= 2 && i !== cur && !spOk, title: i >= 2 && !spOk ? 'Finish the split in step 2 first' : undefined, onClick: () => this.prSet({ step: k }) }, h('i', null, i < cur ? '✓' : String(i + 1)), l)]),
       h('span', { className: 'tl-steps-r' }, this.tlBtn(P.code ? 'Hide code' : 'R · Stata code', () => this.prSet({ code: !P.code }), '', { 'aria-expanded': P.code ? 'true' : 'false' })));
     let body;
     if (P.step === 'setup') body = this.prStepSetup(P, out);
@@ -81,6 +84,13 @@
     return h('div', { className: 'tl-col' }, this.tlPanel('1 · What to predict', 'a yes / no answer, or a number', null, head, h('p', { className: 'pr-task' }, task), predF, leakEl,
       h('div', { className: 'tl-row' }, this.tlBtn('Next: split →', () => this.prSet({ step: 'split' }), 'primary', { disabled: !preds.length }))));
   }
+  // build .117: the split as step 2 shows it, with a message instead of a crash when a variable is not picked yet
+  prSplitCheck(P, out, rows) {
+    const E = this._E; if (!out) return { sp: null, err: '' }; rows = rows || this.prRows(P, out).rows;
+    if (P.split === 'group' && !(P.groupVar && P.hold != null && P.hold !== '')) return { sp: null, err: 'Pick the group variable and the group to hold out for the test.' };
+    if (P.split === 'time' && !(P.timeVar && P.cut !== '' && P.cut != null && isFinite(+P.cut))) return { sp: null, err: 'Pick the time variable and where the test set starts.' };
+    try { const spec = { binary: out.kind === 'binary', kind: P.split, testShare: (+P.share || 20) / 100 }; if (P.split === 'time') { const t = this.nvA(P.timeVar); spec.t = Float64Array.from(rows, i => t[i]); spec.cut = +P.cut; } if (P.split === 'group') { const gl = this.groupLab(P.groupVar) || []; spec.g = Array.from(rows, i => gl[i]); spec.hold = P.hold; } return { sp: E.prSplit(Float64Array.from(rows, i => out.y[i]), null, spec, E.prRng(+P.seed || 2611)), err: '' }; } catch (e) { return { sp: null, err: e.message }; }
+  }
   prStepSplit(P, out) {
     const h = React.createElement, S = this.state, E = this._E; if (!out) return this.prNeed(out);
     const { rows, w } = this.prRows(P, out), numCols = (S.cols || []).filter(c => (this.effMeta(c.name) || {}).type === 'numeric' && c.name !== P.y), grpCols = this.tlGroupCols(P.y);
@@ -91,12 +101,12 @@
     const g = [this.tlField('Tuning', this.tlSeg([['5', '5-fold CV'], ['10', '10-fold CV']], String(P.folds), v => this.prSet({ folds: +v }))), this.tlField('Seed', this.tlNum(P.seed, v => this.prSet({ seed: v }), { min: 1, max: 1e9, aria: 'Seed' })),
       S.weightVar ? this.tlField('Weight', this.tlSeg([['1', 'Use ' + S.weightVar], ['0', 'Unweighted']], P.useW ? '1' : '0', v => this.prSet({ useW: v === '1' }))) : h('span', { className: 'tl-hint' }, 'No survey weight set (Settings → Weight): rows count equally.')];
     // what the split gives, before anything runs
-    let sp = null, err = ''; try { const spec = { binary: out.kind === 'binary', kind: P.split, testShare: (+P.share || 20) / 100 }; if (P.split === 'time' && P.timeVar) { const t = this.nvA(P.timeVar); spec.t = Float64Array.from(rows, i => t[i]); spec.cut = +P.cut; } if (P.split === 'group' && P.groupVar) { const gl = this.groupLab(P.groupVar) || []; spec.g = Array.from(rows, i => gl[i]); spec.hold = P.hold; } sp = E.prSplit(Float64Array.from(rows, i => out.y[i]), null, spec, E.prRng(+P.seed || 2611)); } catch (e) { err = e.message; }
+    const { sp, err } = this.prSplitCheck(P, out, rows);
     const share = idx => { let s = 0; for (const r of idx) s += out.y[rows[r]]; return idx.length ? s / idx.length : NaN; };
     const cards = sp ? h('div', { className: 'pr-two' }, h('div', { className: 'pr-card' }, h('b', null, 'Training set · ' + this.fmtN(sp.train.length) + ' rows'), h('div', { className: 'tl-hint' }, (out.kind === 'binary' ? this.tlPct(share(sp.train)) + ' ' + out.ansLabel + ' · ' : '') + 'used to fit and to tune (' + P.folds + ' folds, so every row is validated once). Dummies, medians and scaling are computed inside each fold.')),
       h('div', { className: 'pr-card lock' }, h('b', null, '🔒 Test set · ' + this.fmtN(sp.test.length) + ' rows · locked'), h('div', { className: 'tl-hint' }, (out.kind === 'binary' ? this.tlPct(share(sp.test)) + ' ' + out.ansLabel + ' · ' : '') + 'no model sees it until step 4, where it is opened once. That is the result you report.'))) : this.tlBanner('warn', err || 'Choose the split.');
-    const bad = sp && (sp.train.length < 30 || sp.test.length < 10);
-    return h('div', { className: 'tl-col' }, this.tlPanel('2 · Split and tuning', 'the rows the models learn from, and the rows that judge them', null, h('div', { className: 'tl-row wide' }, ...f), h('div', { className: 'tl-row wide' }, ...g), cards, bad ? this.tlBanner('warn', 'Too few rows on one side of the split.') : null,
+    const bad = sp && (sp.train.length < 30 || sp.test.length < 10), badWhy = !bad ? '' : sp.test.length === 0 ? (P.split === 'group' ? 'No rows are in the held-out group "' + P.hold + '" (after the IF bar and the missing outcomes): pick another group.' : P.split === 'time' ? 'No rows have ' + P.timeVar + ' from ' + P.cut + ' on: pick an earlier start for the test set.' : 'The test set is empty: raise the test share.') : sp.test.length < 10 ? 'Only ' + sp.test.length + (sp.test.length === 1 ? ' row is' : ' rows are') + ' in the test set (10 or more are needed).' : 'Only ' + sp.train.length + (sp.train.length === 1 ? ' row is' : ' rows are') + ' left to train on (30 or more are needed).';
+    return h('div', { className: 'tl-col' }, this.tlPanel('2 · Split and tuning', 'the rows the models learn from, and the rows that judge them', null, h('div', { className: 'tl-row wide' }, ...f), h('div', { className: 'tl-row wide' }, ...g), cards, bad ? this.tlBanner('warn', badWhy) : null,
       h('div', { className: 'tl-row' }, this.tlBtn('Next: models →', () => this.prSet({ step: 'models' }), 'primary', { disabled: !!bad || !sp }))));
   }
   prStepModels(P, out, J, fresh) {
@@ -108,7 +118,8 @@
       h('div', { className: 'tl-row wide' }, this.tlField('Rank by', this.tlSeg(metrics, P.metric || metrics[0][0], v => this.prSet({ metric: v }))), P.models.includes('forest') ? this.tlField('Trees in the forest', this.tlNum(P.trees, v => this.prSet({ trees: v }), { min: 50, max: 1000, aria: 'Trees' })) : null,
         this.tlField('Performance by group (step 5)', this.tlSelect(P.groupBy, [['', 'none']].concat(this.tlGroupCols(P.y).map(n => [n, n])), v => this.prSet({ groupBy: v }), 'Performance by group'))),
       h('div', { className: 'tl-row' }, running ? this.tlBtn('Cancel', () => this.prCancel()) : this.tlBtn(fresh ? 'Run again' : 'Run ' + P.models.length + ' model' + (P.models.length > 1 ? 's' : ''), () => this.prStart(), 'primary', { disabled: !nPred || !P.models.length, 'data-mf-run': '1' }), h('span', { className: 'tl-hint' }, nPred + ' predictor' + (nPred === 1 ? '' : 's') + ' · ' + P.folds + '-fold CV · seed ' + P.seed + ' · runs in the background, offline; the result is reproducible from the seed.')),
-      running ? this.tlPending(J.label || 'Running', J.p) : null, J && J.status === 'error' ? this.tlBanner('warn', 'The run failed: ' + J.err) : null,
+      running ? this.tlPending((J.label || 'Running') + (J.p ? ' · ' + Math.round(100 * J.p) + '%' : ''), J.p) : null, J && J.status === 'error' ? this.tlBanner('warn', 'The run failed: ' + J.err) : null,
+      J && J.D && J.D.skipped && J.D.skipped.length && J.sig === this.prSig(P, out) ? this.tlBanner('info', 'Left out of the models: ' + J.D.skipped.map(s => s.name + (s.why === 'rare' ? ' (every category is rare: fewer than 1% of the rows and fewer than 20)' : ' (one value)')).join(', ') + '. Rare categories pool into "other"; a variable with nothing left to compare is dropped.') : null,
       fresh ? h('div', { className: 'tl-row' }, this.tlBtn('Next: evaluate →', () => this.prSet({ step: 'evaluate' }), 'primary')) : null);
     return this.tlPanel('3 · Models', 'the same folds for every model, the ' + (bin ? 'logit' : 'linear regression') + ' you already know among them', null, ctl);
   }
@@ -116,19 +127,19 @@
     const h = React.createElement, bin = R.binary, metric = R.metric, M = bin ? [['auc', 'AUC'], ['bal', 'bal. acc.'], ['brier', 'Brier'], ['logloss', 'log loss']] : [['rmse', 'RMSE'], ['mae', 'MAE'], ['r2', 'R²']];
     const f = (v, k) => k === 'logloss' || k === 'brier' ? this.prFmt(v, 3) : k === 'rmse' || k === 'mae' ? this.prFmt(v, 2) : this.prFmt(v, 3);
     return h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl pr-lb' }, h('thead', null, h('tr', null, h('th', null, 'model'), h('th', { className: 'n' }, 'CV ' + M.find(m => m[0] === metric)[1] + ' ± sd'), ...M.filter(m => m[0] !== metric).map(m => h('th', { key: m[0], className: 'n' }, 'CV ' + m[1])), h('th', null, 'tuned'), h('th', null, ''))),
-      h('tbody', null, R.results.map(r => h('tr', { key: r.kind, className: (r.kind === R.best ? 'best' : '') + (r.kind === 'null' ? ' null' : '') }, h('td', null, r.label), h('td', { className: 'n' }, r.cv ? f(r.cv.mean, metric) + ' ± ' + this.prFmt(r.cv.sd, 3) : f(r.test[metric], metric) + ' (by definition)'),
-        ...M.filter(m => m[0] !== metric).map(m => h('td', { key: m[0], className: 'n' }, r.cv ? f(r.cv.all[m[0]], m[0]) : f(r.test[m[0]], m[0]))), h('td', null, r.tuned), h('td', null, r.kind === R.best ? h('span', { className: 'pr-pill g' }, 'best by ' + M.find(m => m[0] === metric)[1]) : r.withinSd ? h('span', { className: 'pr-pill o' }, 'within 1 sd of best') : r.kind === 'logit' ? h('span', { className: 'pr-pill b' }, 'interpretable') : null))))));
+      h('tbody', null, R.results.map(r => h('tr', { key: r.kind, className: (r.kind === R.best ? 'best' : '') + (r.kind === 'null' ? ' null' : '') }, h('td', null, r.label), h('td', { className: 'n' }, r.cv ? f(r.cv.mean, metric) + ' ± ' + this.prFmt(r.cv.sd, 3) : '—'),
+        ...M.filter(m => m[0] !== metric).map(m => h('td', { key: m[0], className: 'n' }, r.cv ? f(r.cv.all[m[0]], m[0]) : '—')), h('td', null, r.tuned), h('td', null, r.kind === R.best ? h('span', { className: 'pr-pill g' }, 'best by ' + M.find(m => m[0] === metric)[1]) : r.withinSd ? h('span', { className: 'pr-pill o' }, 'within 1 sd of best') : r.kind === 'logit' ? h('span', { className: 'pr-pill b' }, 'interpretable') : null))))));
   }
   prStepEvaluate(P, out, J, fresh) {
     const h = React.createElement, E = this._E; if (!out) return this.prNeed(out); if (!fresh) return this.tlPanel('4 · Evaluate', null, null, this.tlBanner('info', J && J.status === 'run' ? 'The models are still running (step 3).' : J && J.out ? 'The settings changed since the last run: run the models again (step 3).' : 'Run the models in step 3 first.'));
     const R = J.out, bin = R.binary, best = R.results.find(r => r.kind === R.best), logit = R.results.find(r => r.kind === 'logit'), mName = R.metric.toUpperCase().replace('LOGLOSS', 'log loss').replace('BAL', 'balanced accuracy').replace('R2', 'R²');
-    const reading = bin ? 'The ' + best.label.toLowerCase().replace(' (baseline)', '') + ' separates the two answers best (CV AUC ' + this.prFmt(best.cv.mean, 2) + ')' + (logit && logit !== best ? ', ' + Math.round(100 * (best.cv.mean - logit.cv.mean)) + ' points more than the logit you can read coefficient by coefficient' : '') + '. Accuracy is not the first column because ' + this.tlPct(1 - R.baseRate, 0) + ' give the other answer: a model that always says so is ' + this.tlPct(1 - R.baseRate, 0) + ' accurate and useless.'
-      : 'The ' + best.label.toLowerCase().replace(' (baseline)', '') + ' predicts closest (CV RMSE ' + this.prFmt(best.cv.mean, 2) + ')' + (logit && logit !== best ? ' against ' + this.prFmt(logit.cv.mean, 2) + ' for linear regression' : '') + '. The null model (the mean) has RMSE ' + this.prFmt(R.results[0].test.rmse, 2) + ': every model is read against it.';
-    const choose = this.tlField('Open the test set for', this.tlSelect(P.show || R.best, R.results.filter(r => r.model).map(r => [r.kind, r.label]), v => this.prSet({ show: v, thr: null }), 'Model to test', { native: true }));
-    const reveal = h('div', { className: 'pr-card lock' }, h('div', { className: 'tl-row' }, choose, this.tlBtn(P.reveal ? '🔓 Test set open' : '🔒 Reveal the test set · once', () => this.prSet({ reveal: true }), P.reveal ? '' : 'primary', { disabled: P.reveal }), h('span', { className: 'tl-hint' }, this.fmtN(R.nTest) + ' rows no model has seen. Open it once, for the model you choose; a second look is a second test.')));
+    const reading = bin ? 'The ' + best.label.toLowerCase().replace(' (baseline)', '') + ' separates the two answers best (CV AUC ' + this.prFmt(best.cv.mean, 2) + ')' + (logit && logit !== best ? (() => { const d = Math.round(100 * (best.cv.mean - logit.cv.mean)); return d < 1 ? ', about the same as the logit you can read coefficient by coefficient' : ', ' + d + (d === 1 ? ' point' : ' points') + ' more than the logit you can read coefficient by coefficient'; })() : '') + '. Accuracy is not the first column because ' + this.tlPct(1 - R.baseRate, 0) + ' give the other answer: a model that always says so is ' + this.tlPct(1 - R.baseRate, 0) + ' accurate and useless.'
+      : 'The ' + best.label.toLowerCase().replace(' (baseline)', '') + ' predicts closest (CV RMSE ' + this.prFmt(best.cv.mean, 2) + ')' + (logit && logit !== best ? ' against ' + this.prFmt(logit.cv.mean, 2) + ' for linear regression' : '') + '. The null model (the training mean) has CV RMSE ' + this.prFmt(R.results[0].cv ? R.results[0].cv.mean : NaN, 2) + ': every model is read against it.';
+    const choose = this.tlField(P.reveal ? 'Test set opened for' : 'Open the test set for', this.tlSelect(P.reveal ? (P.revealed || P.show || R.best) : (P.show || R.best), R.results.filter(r => r.model).map(r => [r.kind, r.label]), v => { if (!P.reveal) this.prSet({ show: v, thr: null }); }, 'Model to test', { native: true, disabled: !!P.reveal }));   // build .117: locked once opened
+    const reveal = h('div', { className: 'pr-card lock' }, h('div', { className: 'tl-row' }, choose, this.tlBtn(P.reveal ? '🔓 Test set open' : '🔒 Reveal the test set · once', () => this.prSet({ reveal: true, revealed: P.show || R.best }), P.reveal ? '' : 'primary', { disabled: P.reveal }), h('span', { className: 'tl-hint' }, this.fmtN(R.nTest) + ' rows no model has seen. ' + (P.reveal ? 'Opened for ' + ((R.results.find(q => q.kind === (P.revealed || P.show || R.best)) || {}).label || 'the chosen model') + '. To test another model, change a setting and run again: a second look is a second test.' : 'Open it once, for the model you choose; a second look is a second test.'))));
     let testEl = null;
     if (P.reveal) {
-      const r = R.results.find(q => q.kind === (P.show || R.best)) || best, pred = r.pred, test = R.test, y = J.yR, w = J.wR, thr = P.thr == null ? R.thr : +P.thr;
+      const r = R.results.find(q => q.kind === (P.revealed || P.show || R.best)) || best, pred = r.pred, test = R.test, y = J.yR, w = J.wR, thr = P.thr == null ? R.thr : +P.thr;
       if (bin) {
         const m = E.prBinMetrics(y, pred, w, test, thr), ex = r.kind === R.best ? R.extras : E.prExtras(J.D, y, w, r, test, true, thr, J.spec, E.prRng(+P.seed || 2611)), lg = logit && logit !== r ? E.prBinMetrics(y, logit.pred, w, test, thr) : null;
         testEl = h('div', { className: 'tl-col' }, h('div', { className: 'pr-three' },
@@ -171,7 +182,7 @@
       this.flash('Added ' + made.join(', ')); this.stataLog && this.stataLog('* predict: ' + made.join(' ') + ' added by the Predict tab'); };
     const card = this.prModelCard(P, out, J, r);
     return h('div', { className: 'tl-col' }, this.tlPanel('6 · Use', 'predictions as variables, and a model card for the write-up', null,
-      h('div', { className: 'pr-card' }, h('b', null, 'Save predictions to the data'), h('div', { className: 'tl-row' }, this.tlChip(names.p + ' (probability)', P.saveP, () => this.prSet({ saveP: !P.saveP })), bin ? this.tlChip(names.c + ' (class)', P.saveC, () => this.prSet({ saveC: !P.saveC })) : null, this.tlChip(names.f + ' (fold, 0 = test)', P.saveF, () => this.prSet({ saveF: !P.saveF })), this.tlBtn('Add the variables', save, 'primary')), h('span', { className: 'tl-hint' }, 'Rows outside the run (missing outcome, left-out answers, outside the subgroup) stay missing. The variables feed maps, timelines and regressions like any other.')),
+      h('div', { className: 'pr-card' }, h('b', null, 'Save predictions to the data'), h('div', { className: 'tl-row' }, this.tlChip(names.p + (bin ? ' (probability)' : ' (prediction)'), P.saveP, () => this.prSet({ saveP: !P.saveP })), bin ? this.tlChip(names.c + ' (class)', P.saveC, () => this.prSet({ saveC: !P.saveC })) : null, this.tlChip(names.f + ' (fold, 0 = test)', P.saveF, () => this.prSet({ saveF: !P.saveF })), this.tlBtn('Add the variables', save, 'primary')), h('span', { className: 'tl-hint' }, 'Rows outside the run (missing outcome, left-out answers, outside the subgroup) stay missing. The variables feed maps, timelines and regressions like any other.')),
       h('div', { className: 'pr-card' }, h('div', { className: 'tl-row' }, h('b', null, 'Model card'), this.tlBtn(this.state.copied === 'prcard' ? 'Copied ✓' : 'Copy for Word', () => this.copyTSV('prcard', card))), h('pre', { className: 'pr-pre' }, card))));
   }
   prModelCard(P, out, J, r) {
@@ -186,7 +197,7 @@
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build ' + (this._E.BUILD || '') + ' · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-11-29.117 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -217,27 +228,86 @@
       h('text', { x: W - R - 4, y: H - Bm - 6, fontSize: 9, textAnchor: 'end', fill: '#7E7563', fontFamily: F }, 'predicted (decile mean)'), h('text', { x: L + 4, y: T + 10, fontSize: 9, fill: '#7E7563', fontFamily: F }, 'observed'));
   }
   // ---- R and Stata code for what was run
-  prCodeLines(P, out) {
-    const S = this.state, bin = !out || out.kind === 'binary', y = P.y || 'y', preds = (P.preds || []).join(', '), wgt = P.useW && S.weightVar ? S.weightVar : '', rv = this.tlRvec ? this.tlRvec(P.preds || []) : 'c(' + (P.preds || []).map(p => '"' + p + '"').join(', ') + ')';
-    const yx = bin && out ? 'df$y01 <- ifelse(df$' + y + ' %in% c(' + out.ans.join(', ') + '), 1, ifelse(df$' + y + ' %in% c(' + out.drop.join(', ') + '), NA, 0))' : 'df$y01 <- df$' + y;
-    const R = ['library(rsample); library(glmnet); library(rpart); library(ranger); library(class); library(pROC)', 'set.seed(' + P.seed + ')', yx, 'd <- df[!is.na(df$y01), c("y01", ' + rv + (wgt ? ', "' + wgt + '"' : '') + ')]',
-      'X <- model.matrix(~ ., d[, ' + rv + '])[, -1]           # dummies against the most frequent level; the page imputes medians inside each fold',
-      P.split === 'random' ? 'sp <- initial_split(d, prop = ' + ((100 - P.share) / 100) + ', strata = y01); tr <- training(sp); te <- testing(sp)' : P.split === 'time' ? 'tr <- d[df$' + P.timeVar + '[!is.na(df$y01)] < ' + P.cut + ', ]; te <- d[df$' + P.timeVar + '[!is.na(df$y01)] >= ' + P.cut + ', ]' : 'te <- d[df$' + P.groupVar + '[!is.na(df$y01)] == "' + P.hold + '", ]; tr <- d[df$' + P.groupVar + '[!is.na(df$y01)] != "' + P.hold + '", ]',
-      'folds <- vfold_cv(tr, v = ' + P.folds + ', strata = y01)',
-      bin ? 'm_logit <- glm(y01 ~ ., data = tr' + (wgt ? ', weights = ' + wgt + ' / mean(' + wgt + ')' : '') + ', family = binomial)' : 'm_lm <- lm(y01 ~ ., data = tr' + (wgt ? ', weights = ' + wgt : '') + ')',
-      P.models.includes('lasso') ? 'm_lasso <- cv.glmnet(X[rownames(tr), ], tr$y01, family = "' + (bin ? 'binomial' : 'gaussian') + '", alpha = 1, nfolds = ' + P.folds + (wgt ? ', weights = tr$' + wgt : '') + ')   # lambda.1se' : null,
-      P.models.includes('tree') ? 'm_tree <- rpart(y01 ~ ., data = tr, method = "' + (bin ? 'class' : 'anova') + '"' + (wgt ? ', weights = ' + wgt : '') + ', control = rpart.control(cp = -1, maxdepth = 4))   # depth chosen by CV' : null,
-      P.models.includes('forest') ? 'm_rf <- ranger(' + (bin ? 'factor(y01)' : 'y01') + ' ~ ., data = tr, num.trees = ' + P.trees + (wgt ? ', case.weights = tr$' + wgt : '') + (bin ? ', probability = TRUE' : '') + ', importance = "permutation")' : null,
-      P.models.includes('knn') ? 'p_knn <- knn(scale(X[rownames(tr), ]), scale(X[rownames(te), ]), tr$y01, k = 15, prob = TRUE)' : null,
-      bin ? 'roc(te$y01, predict(m_rf, te)$predictions[, 2])            # test set, once' : 'sqrt(mean((te$y01 - predict(m_rf, te)$predictions)^2))   # test RMSE'].filter(Boolean);
-    const ST = ['* Stata 17+: splitsample and lasso are built in; rforest is from ssc (ssc install rforest)', 'set seed ' + P.seed, bin && out ? 'gen y01 = inlist(' + y + ', ' + out.ans.join(', ') + ') if !inlist(' + y + ', ' + out.drop.join(', ') + ')' : 'gen y01 = ' + y, 'splitsample, generate(sample) split(' + ((100 - P.share) / 100) + ' ' + (P.share / 100) + ') rround' + (bin ? ' cluster(y01)' : ''),
-      bin ? 'logit y01 ' + (P.preds || []).map(p => ((this.effMeta(p) || {}).treatAs === 'numeric' ? 'c.' : 'i.') + p).join(' ') + ' if sample == 1' + (wgt ? ' [pw = ' + wgt + ']' : '') : 'regress y01 ' + (P.preds || []).map(p => ((this.effMeta(p) || {}).treatAs === 'numeric' ? 'c.' : 'i.') + p).join(' ') + ' if sample == 1' + (wgt ? ' [pw = ' + wgt + ']' : ''),
-      bin ? 'lasso logit y01 ' + (P.preds || []).map(p => ((this.effMeta(p) || {}).treatAs === 'numeric' ? 'c.' : 'i.') + p).join(' ') + ' if sample == 1, selection(cv, folds(' + P.folds + ')) rseed(' + P.seed + ')' : 'lasso linear y01 ' + (P.preds || []).map(p => ((this.effMeta(p) || {}).treatAs === 'numeric' ? 'c.' : 'i.') + p).join(' ') + ' if sample == 1, selection(cv, folds(' + P.folds + ')) rseed(' + P.seed + ')',
-      P.models.includes('forest') ? 'rforest y01 ' + preds.replace(/, /g, ' ') + ' if sample == 1, type(' + (bin ? 'class' : 'reg') + ') iterations(' + P.trees + ') seed(' + P.seed + ')' : null, 'predict p_hat if sample == 2' + (bin ? ', pr' : ''), bin ? 'roctab y01 p_hat if sample == 2' : 'gen sq = (y01 - p_hat)^2 if sample == 2; summarize sq; display sqrt(r(mean))'].filter(Boolean);
+  // build .117: the R and Stata code repeat the page's design — the rows of the IF bar and subgroup, the outcome coded as
+  // on the page (dropped answers and missing values are NA), categories as factors with a missing level, rare levels
+  // (fewer than 1% of the rows and fewer than 20) pooled into "other" and the most frequent level as the reference,
+  // training medians for missing numbers, the weight never a predictor, the same split, and the tuned settings of the
+  // run (depth, mtry, k, rounds). The split and folds use R's or Stata's random numbers, so their numbers differ a little.
+  prCodeLines(P, out, res, J) {
+    const S = this.state, raw = this._raw, bin = !out || out.kind === 'binary', y = P.y || 'y', wgt = P.useW && S.weightVar ? S.weightVar : '';
+    const all = this.prPredictorVars(P, out || { kind: 'num' }), usedIx = J && J.D ? new Set(J.D.feats.map(f => f.v)) : null, vars = J && J.vars ? J.vars.filter((_, i) => !usedIx || usedIx.has(i)) : all;
+    const skipped = J && J.D && J.D.skipped ? J.D.skipped.map(q => q.name + (q.why === 'rare' ? ', every category rare' : ', one value')) : [];
+    const cats = vars.filter(v => v.kind !== 'num').map(v => v.name), nums = vars.filter(v => v.kind === 'num').map(v => v.name), preds = vars.map(v => v.name);
+    const isNumStore = v => { const i = raw ? raw.names.indexOf(v) : -1; return i >= 0 && raw.cols[i].k === 'n'; }, lit = (v, k) => isNumStore(v) ? String(k) : JSON.stringify(String(k));
+    const rq = s => JSON.stringify(s), rv = 'c(' + preds.map(rq).join(', ') + ')', col = n => /^[A-Za-z.][A-Za-z0-9._]*$/.test(n) ? 'd$' + n : 'd[[' + rq(n) + ']]';
+    const res0 = res && res.results ? res.results : [], gOf = k => (res0.find(r => r.kind === k) || {}).g || {}, best = res && res.best ? res.best : 'logit', K = +P.folds || 5, seed = +P.seed || 2611;
+    const minLeaf = Math.max(5, Math.round((res ? res.nTrain : 100) * 0.01)), share = Math.min(0.5, Math.max(0.05, (+P.share || 20) / 100));
+    const conds = this.conds(), rCond = c => { if (c.t === 'op' && c.val === '.') return (c.op === '!=' || c.op === '<' ? '!' : '') + 'is.na(' + c.v + ')'; return this.condExpr(c, 'r'); };
+    let px = 'pr_'; while (raw && raw.names.some(n => n.startsWith(px))) px += 'x';
+    const nm = (s, v) => (px + s + (v ? '_' + v : '')).slice(0, 32), models = (P.models || []).filter(k => ['logit', 'lasso', 'tree', 'forest', 'boost', 'knn'].includes(k));
+    // ---- R
+    const what = 'Predict ' + (bin && out ? y + ' = ' + out.ans.join(' or ') + ' (1) against the other answers (0)' : y), left = skipped.length ? ' · left out: ' + skipped.join('; ') : '';
+    const R = ['# ' + what + ' from ' + preds.join(', ') + ' — the same design as the page' + left,
+      'library(glmnet); library(rpart); library(ranger); library(gbm); library(pROC)', 'set.seed(' + seed + ')', 'd <- df'];
+    if (conds.length) R.push('d <- d[with(d, ' + conds.map(rCond).join(' & ') + ') %in% TRUE, ]   # the IF bar and subgroup');
+    R.push(bin && out ? 'd$pr_y <- ifelse(' + col(y) + ' %in% c(' + out.ans.map(k => lit(y, k)).join(', ') + '), 1, 0)' + (out.drop.length ? '\nd$pr_y[' + col(y) + ' %in% c(' + out.drop.map(k => lit(y, k)).join(', ') + ')] <- NA   # answers left out' : '') + '\nd$pr_y[is.na(' + col(y) + ')] <- NA' : 'd$pr_y <- ' + col(y));
+    R.push('d <- d[!is.na(d$pr_y)' + (wgt ? ' & !is.na(' + col(wgt) + ') & ' + col(wgt) + ' > 0' : '') + ', ]', wgt ? 'd$pr_w <- ' + col(wgt) + '   # the weight (never a predictor)' : 'd$pr_w <- 1');
+    if (cats.length) R.push('# categories: a missing answer is a level; levels with fewer than minN rows pool into "other"; the most frequent level is the reference',
+      'minN <- min(20, max(2, floor(nrow(d) * 0.01)))', 'pool <- function(x) { x <- as.character(x); x[is.na(x) | x == ""] <- "(missing)"; n <- table(x); x[x %in% names(n)[n < minN]] <- "other"; n <- sort(table(x), decreasing = TRUE); factor(x, levels = c(setdiff(names(n), "other"), intersect("other", names(n)))) }',
+      'for (v in c(' + cats.map(rq).join(', ') + ')) d[[v]] <- pool(d[[v]])');
+    if (P.split === 'time' && P.timeVar) R.push('test <- which(!is.na(' + col(P.timeVar) + ') & ' + col(P.timeVar) + ' >= ' + (+P.cut) + ')   # the test set: ' + P.timeVar + ' from ' + P.cut + ' on');
+    else if (P.split === 'group' && P.groupVar) R.push('test <- which(with(d, ' + this.condExpr({ v: P.groupVar, t: 'in', vals: [String(P.hold)] }, 'r') + ') %in% TRUE)   # the held-out group');
+    else R.push('s <- ' + (bin ? 'd$pr_y' : 'cut(d$pr_y, unique(quantile(d$pr_y, 0:5 / 5)), include.lowest = TRUE)') + '   # stratified: the same share of each ' + (bin ? 'answer' : 'fifth of the outcome') + ' in both parts',
+      'test <- unlist(lapply(split(seq_len(nrow(d)), s), function(i) i[sample.int(length(i), round(length(i) * ' + share + '))]))');
+    R.push('tr <- d[-test, ]; te <- d[test, ]');
+    if (nums.length) R.push('for (v in c(' + nums.map(rq).join(', ') + ')) { m <- median(tr[[v]], na.rm = TRUE); tr[[v]][is.na(tr[[v]])] <- m; te[[v]][is.na(te[[v]])] <- m }   # training medians');
+    R.push('f <- reformulate(' + rv + ', "pr_y")', 'mm <- function(x) model.matrix(f, x)[, -1, drop = FALSE]   # dummies, as the page (the same columns for both parts)', 'Xtr <- mm(tr); Xte <- mm(te); dtr <- data.frame(pr_y = tr$pr_y, Xtr); dte <- data.frame(Xte)');
+    const pv = {};
+    for (const k of models) {
+      if (k === 'logit') { R.push(bin ? 'm_logit <- suppressWarnings(glm(pr_y ~ ., data = dtr, family = binomial, weights = tr$pr_w))' : 'm_logit <- lm(pr_y ~ ., data = dtr, weights = tr$pr_w)'); pv.logit = bin ? 'suppressWarnings(predict(m_logit, dte, type = "response"))' : 'suppressWarnings(predict(m_logit, dte))'; }
+      if (k === 'lasso') { R.push('m_lasso <- cv.glmnet(Xtr, tr$pr_y, family = "' + (bin ? 'binomial' : 'gaussian') + '", alpha = 1, nfolds = ' + K + ', weights = tr$pr_w)'); pv.lasso = 'as.numeric(predict(m_lasso, Xte, s = "lambda.1se", type = "response"))   # the 1-se lambda, as the page'; }
+      if (k === 'tree') { const g = gOf('tree'); R.push('m_tree <- rpart(pr_y ~ ., data = dtr, method = "' + (bin ? 'class' : 'anova') + '", weights = tr$pr_w, control = rpart.control(maxdepth = ' + (g.maxDepth || 4) + ', minbucket = ' + minLeaf + ', cp = 0, xval = 0))' + (g.maxDepth ? '   # depth chosen by CV on the page' : '   # the page chooses the depth (2, 3, 4 or 6) by CV')); pv.tree = bin ? 'predict(m_tree, dte, type = "prob")[, "1"]' : 'predict(m_tree, dte)'; }
+      if (k === 'forest') { const g = gOf('forest'); R.push('m_forest <- ranger(pr_y ~ ., data = ' + (bin ? 'transform(dtr, pr_y = factor(pr_y))' : 'dtr') + ', num.trees = ' + (+P.trees || 200) + (g.mtry ? ', mtry = ' + g.mtry : '') + ', case.weights = tr$pr_w' + (bin ? ', probability = TRUE' : '') + ', importance = "permutation", seed = ' + seed + ')'); pv.forest = bin ? 'predict(m_forest, dte)$predictions[, "1"]' : 'predict(m_forest, dte)$predictions'; }
+      if (k === 'boost') { const g = gOf('boost'); R.push('m_boost <- gbm(pr_y ~ ., data = dtr, distribution = "' + (bin ? 'bernoulli' : 'gaussian') + '", n.trees = ' + (g.rounds || 100) + ', interaction.depth = 3, shrinkage = 0.1, bag.fraction = 0.8, weights = tr$pr_w)'); pv.boost = 'predict(m_boost, dte, n.trees = ' + (g.rounds || 100) + ', type = "response")'; }
+      if (k === 'knn') { const g = gOf('knn'); R.push('Ztr <- scale(Xtr); Zte <- scale(Xte, attr(Ztr, "scaled:center"), attr(Ztr, "scaled:scale")); Ztr[is.na(Ztr)] <- 0; Zte[is.na(Zte)] <- 0',
+        'knn_reg <- function(A, B, y, k) apply(B, 1, function(z) mean(y[order(colSums((t(A) - z)^2))[1:k]]))   # the mean outcome of the k nearest rows'); pv.knn = 'knn_reg(Ztr, Zte, tr$pr_y, ' + (g.k || 15) + ')'; }
+    }
+    for (const k of models) R.push('p_' + k + ' <- ' + pv[k]);
+    const pb = models.includes(best) ? 'p_' + best : 'p_' + (models[0] || 'logit');
+    R.push(bin ? 'auc(te$pr_y, ' + pb + ', quiet = TRUE)   # the test set, once, for the chosen model' : 'sqrt(weighted.mean((te$pr_y - ' + pb + ')^2, te$pr_w))   # test RMSE, once, for the chosen model');
+    // ---- Stata
+    const sl = (v, s) => nm(s, v.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 24)), fv = [];
+    const ST = ['* ' + what + ' from ' + preds.join(' ') + ' — the same design as the page (Stata 17 or later)' + left, 'preserve'];
+    if (conds.length) ST.push('keep if ' + conds.map(c => this.condExpr(c, 'stata')).join(' & ') + '   // the IF bar and subgroup');
+    ST.push(bin && out ? 'gen byte ' + nm('y') + ' = inlist(' + y + ', ' + out.ans.map(k => lit(y, k)).join(', ') + ') if !missing(' + y + ')' + (out.drop.length ? ' & !inlist(' + y + ', ' + out.drop.map(k => lit(y, k)).join(', ') + ')' : '') : 'gen double ' + nm('y') + ' = ' + y);
+    ST.push('drop if missing(' + nm('y') + ')' + (wgt ? ' | missing(' + wgt + ') | ' + wgt + ' <= 0' : ''));
+    if (cats.length) {
+      ST.push('* categories: a missing answer is a level; levels with fewer than `minN\' rows pool into "other"; the most frequent level is the base', 'quietly count', 'local minN = min(20, max(2, floor(r(N) * 0.01)))');
+      for (const v of cats) {
+        const c = sl(v, 'c');
+        if (isNumStore(v)) ST.push('gen double ' + c + ' = cond(missing(' + v + '), -999999, ' + v + ')   // -999999: missing');
+        else ST.push('gen strL ' + nm('s') + ' = cond(' + v + ' == "", "(missing)", ' + v + ')', 'encode ' + nm('s') + ', gen(' + c + ')', 'drop ' + nm('s'));
+        ST.push('bysort ' + c + ': gen long ' + nm('n') + ' = _N', 'replace ' + c + ' = 999999 if ' + nm('n') + ' < `minN\'   // 999999: other', 'drop ' + nm('n'), 'fvset base frequent ' + c);
+        fv.push('i.' + c);
+      }
+    }
+    ST.push('set seed ' + seed);
+    if (P.split === 'time' && P.timeVar) ST.push('gen byte ' + nm('test') + ' = ' + P.timeVar + ' >= ' + (+P.cut) + ' & !missing(' + P.timeVar + ')');
+    else if (P.split === 'group' && P.groupVar) ST.push('gen byte ' + nm('test') + ' = ' + this.condExpr({ v: P.groupVar, t: 'in', vals: [String(P.hold)] }, 'stata'));
+    else { if (!bin) ST.push('xtile ' + nm('bin') + ' = ' + nm('y') + ', nq(5)'); ST.push('splitsample, generate(' + nm('part') + ') split(' + (1 - share) + ' ' + share + ') balance(' + (bin ? nm('y') : nm('bin')) + ') rseed(' + seed + ')', 'gen byte ' + nm('test') + ' = ' + nm('part') + ' == 2'); }
+    for (const v of nums) { const c = sl(v, 'v'); ST.push('gen double ' + c + ' = ' + v, 'quietly summarize ' + c + ' if !' + nm('test') + ', detail', 'replace ' + c + ' = r(p50) if missing(' + c + ')   // the training median'); fv.push('c.' + c); }
+    const xs = fv.join(' '), tr = ' if !' + nm('test');
+    ST.push((bin ? 'logit ' : 'regress ') + nm('y') + ' ' + xs + tr + (wgt ? ' [pw=' + wgt + ']' : ''), 'estimates store ' + nm('logit'));
+    if (models.includes('lasso')) ST.push('lasso ' + (bin ? 'logit ' : 'linear ') + nm('y') + ' ' + xs + tr + (wgt ? ' [iw=' + wgt + ']' : '') + ', selection(cv, folds(' + K + ') serule) rseed(' + seed + ')   // the 1-se lambda, as the page', 'estimates store ' + nm('lasso'));
+    if (models.some(k => !['logit', 'lasso'].includes(k))) ST.push('* trees, forests, boosting and k-nearest neighbours have no built-in Stata command: see the R code');
+    const sb = ['logit', 'lasso'].includes(best) && (best !== 'lasso' || models.includes('lasso')) ? best : 'logit';
+    if (sb !== best) ST.push('* the page’s best model has no built-in Stata command, so the test below uses the ' + (bin ? 'logit' : 'linear regression'));
+    ST.push('estimates restore ' + nm(sb), 'predict double ' + nm('hat') + ' if ' + nm('test') + (bin ? ', pr' : ', xb') + (sb === 'lasso' ? ' penalized' : '') + '   // the test set, once');
+    ST.push(...(bin ? ['roctab ' + nm('y') + ' ' + nm('hat') + ' if ' + nm('test')] : ['gen double ' + nm('sq') + ' = (' + nm('y') + ' - ' + nm('hat') + ')^2 if ' + nm('test'), 'summarize ' + nm('sq') + (wgt ? ' [aw=' + wgt + ']' : ''), 'display "test RMSE = " sqrt(r(mean))']), 'restore');
     return { R, ST };
   }
   prCodePanel(P, out, J) {
-    const h = React.createElement, { R, ST } = this.prCodeLines(P, out);
+    const h = React.createElement, fresh = J && J.out && J.sig === this.prSig(P, out), { R, ST } = this.prCodeLines(P, out, fresh ? J.out : null, fresh ? J : null);
     return h('section', { className: 'tl-panel' }, h('div', { className: 'tl-ptitle' }, h('h3', null, 'R and Stata code'), h('span', null, 'the same analysis outside the calculator (the page\'s own fits are in the engine, validated against these packages)')), h('div', { className: 'pr-two' }, h('div', null, h('p', { className: 'tl-lbl' }, 'R'), h('pre', { className: 'tl-code' }, R.join('\n'))), h('div', null, h('p', { className: 'tl-lbl' }, 'Stata'), h('pre', { className: 'tl-code' }, ST.join('\n')))));
   }
   // GM26 predict lab end

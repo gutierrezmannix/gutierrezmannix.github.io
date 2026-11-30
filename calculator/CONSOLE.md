@@ -196,3 +196,15 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
   (`summarize`, `mean`, `tabstat`, `ci`, `proportion`, `count`). After one that fills a tab (`regress`,
   `tabulate`, a graph), it comes back when you leave that tab or type the next command. Before, the menus stayed
   unweighted without saying so.
+
+## Build .118
+
+- `label list` takes label-set names as Stata does (`label list region_lb`), as well as variable names.
+  `label dir` lists the sets. Label-set names are read from `.dta` files.
+- Typed conditions are translated to R:
+  - `missing(x)` → `is.na(x)`;
+  - `x == .` → `is.na(x)`, `x != .` → `!is.na(x)`;
+  - `inlist(x, 1, 3)` → `x %in% c(1, 3)`;
+  - `inrange(x, a, b)` → `(x >= a & x <= b)`.
+
+  This covers `count if …` and the IF bar's missing-value conditions.

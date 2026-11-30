@@ -64,11 +64,11 @@
         const models=S.regTab||[];if(!models.length)throw Error('Add models to the regression table in Tests → Regression first.');if(new Set(models.map(m=>m.mdl)).size>1)throw Error('Compare models from the same model family, or import estimates on a common scale.');const rr=models.flatMap((m,i)=>m.rows.filter(q=>!q.tail).map(q=>{const z=E.ttCritical(this.alpha(),m.df||1e9);return {x:this.termLab(q.term),g:'Model '+(i+1)+' · '+m.dep,y:q.b,lo:q.b-z*q.se,hi:q.b+z*q.se,w:1};}));data={rows:rr,n:rr.length,excluded:0,panels:new Map([['All',rr]])};
       }else {
         const facetName=id==='panel'?c.group:c.facet;
-        data=E.csPrepare(id,{x:get('x',catX),y:get('y',catY),lo:get('lo'),hi:get('hi'),g:get('group',true),facet:facetName?this.groupLab(facetName):[],w:estimate?null:this.wArr(),mask:this.mask(),missing:c.missing,groupRequired:!!c.group,facetRequired:!!facetName});
+        data=E.csPrepare(id,{x:get('x',catX),y:get('y',catY),lo:get('lo'),hi:get('hi'),g:get('group',true),facet:facetName?this.groupLab(facetName):[],w:estimate?null:this.wRawArr(),mask:this.mask(),missing:c.missing,groupRequired:!!c.group,facetRequired:!!facetName});
       }
       if(id==='multiline'&&(c.ys||[]).length){
         data.rows.forEach(r=>{r.g=c.y+(c.group?' · '+r.g:'');});
-        for(const name of c.ys){if(name===c.y||!this.numVals(name))continue;const more=E.csPrepare(id,{x:get('x'),y:this.numVals(name).a,g:get('group',true),facet:c.facet?this.groupLab(c.facet):[],w:this.wArr(),mask:this.mask(),groupRequired:!!c.group,facetRequired:!!c.facet});more.rows.forEach(r=>r.g=name+(c.group?' · '+r.g:''));for(const r of more.rows)data.rows.push(r);data.n+=more.n;data.excluded+=more.excluded;}
+        for(const name of c.ys){if(name===c.y||!this.numVals(name))continue;const more=E.csPrepare(id,{x:get('x'),y:this.numVals(name).a,g:get('group',true),facet:c.facet?this.groupLab(c.facet):[],w:this.wRawArr(),mask:this.mask(),groupRequired:!!c.group,facetRequired:!!c.facet});more.rows.forEach(r=>r.g=name+(c.group?' · '+r.g:''));for(const r of more.rows)data.rows.push(r);data.n+=more.n;data.excluded+=more.excluded;}
         data.panels=new Map();for(const r of data.rows){if(!data.panels.has(r.f))data.panels.set(r.f,[]);data.panels.get(r.f).push(r);}
       }
       if(id==='conjoint'&&c.attr){const al=this.groupLab(c.attr)||[];data.rows.forEach(r=>{r.a=al[r.i]==null?'':String(al[r.i]);});}

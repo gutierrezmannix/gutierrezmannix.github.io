@@ -165,3 +165,15 @@ What happens now:
   - picking `ent` takes 1.3 s and finds 32 of 32 states;
   - drawing the mean of a number takes 0.9 s, and the % of a coded question 3 s;
   - memory stays at about 8 GB, the same as with the file just open. Before this build, the page crashed.
+
+## Build .118 — audit fixes
+
+- **Few distinct values get one colour each.** With values 0/1 (or 1–3), every value now has its own class and
+  the legend labels each box with its value. Before, 0 and 1 shared a colour.
+- **Weighted values**: counts and totals use the weights in their own units, and the **median is weighted**
+  (Stata's `_pctile [pw]`, p(50)), as means and percentages already were.
+- **Legend**: neighbouring edges get enough decimals never to print the same number.
+- **Years**: the year list is in order, and "All years together" titles the map with the years pooled
+  ("2015–2022 pooled (8 years)").
+- **World maps**: the table's Code column shows the ISO3 code, and Kosovo matches XK, XKX or KOS.
+- Plurals in the notes ("1 row has …").

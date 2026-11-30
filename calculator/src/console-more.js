@@ -269,10 +269,12 @@
         this.cqPrint(s, '', 'stopifnot(!anyDuplicated(df[c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')]))'); return ok();
       }
       case 'label': case 'lab': case 'labe': {
-        const names = T.slice(1).length ? list(T.slice(1)) : raw.names.filter(v => raw.vlabs && raw.vlabs[v] && raw.vlabs[v].size), out = [];
-        if (/^dir$/i.test(T[0])) { this.cqPrint(s, names.join('\n')); return ok(); }
-        for (const v of names) { const m = raw.vlabs && raw.vlabs[v]; if (!m || !m.size) continue; out.push(v + ':', ...[...m.entries()].sort((a, b) => a[0] - b[0]).map(([k, l]) => R(this.cqXName(k), 12) + ' ' + l)); }
-        this.cqPrint(s, out.join('\n'), names.length === 1 ? 'attr(' + rcode(names[0]) + ', "labels")' : '# value labels: attr(df$x, "labels")'); return ok();
+        // build .117: label list takes label-set names (region_lb), as Stata does; a variable name works for sets named after it
+        const VN = raw.vlabNames || {}, setOf = v => VN[v] || v, sets = new Map(); raw.names.forEach(v => { const m = raw.vlabs && raw.vlabs[v]; if (m && m.size && !sets.has(setOf(v))) sets.set(setOf(v), m); });
+        if (/^dir$/i.test(T[0])) { this.cqPrint(s, [...sets.keys()].join('\n')); return ok(); }
+        const want = T.slice(1).length ? T.slice(1) : [...sets.keys()], out = [], names = [];
+        for (const t of want) { let key = sets.has(t) ? t : null; if (!key) { const L = this.cxVarlist(t); if (L.vars.length === 1 && raw.vlabs && raw.vlabs[L.vars[0]] && raw.vlabs[L.vars[0]].size) key = setOf(L.vars[0]); } if (!key) return fail('value label ' + t + ' not found'); names.push(raw.names.find(v => setOf(v) === key) || t); const m = sets.get(key); out.push(key + ':', ...[...m.entries()].sort((a, b) => a[0] - b[0]).map(([k, l]) => R(this.cqXName(k), 12) + ' ' + l)); }
+        this.cqPrint(s, out.join('\n'), names.length === 1 ? 'attr(' + rcode(names[0]) + ', "labels")' : 'Filter(Negate(is.null), lapply(df[c(' + names.map(n => JSON.stringify(n)).join(', ') + ')], attr, "labels"))'); return ok();
       }
       case 'table': {
         if (T.length < 1 || T.length > 2) return fail('table takes one or two variables here (Stata 17: table rowvar colvar)'); const vars = list(T), mk = maskOf();

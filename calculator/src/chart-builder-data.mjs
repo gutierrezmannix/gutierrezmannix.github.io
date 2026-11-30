@@ -4,8 +4,13 @@
 // text naturally, and “Other (combined)” always last
 export const CB_OTHER = 'Other (combined)';
 const cbLead = s => { const m = /^\s*(-?[\d,]*\d(?:\.\d+)?)/.exec(s); return m ? +m[1].replace(/,/g, '') : NaN; };
+// build .117: labelled answers sort by their codes (Nada 1 → Poco 2 → Algo 3 …), not alphabetically; the page sets the
+// codes of the chart's variables while it computes the chart
+let CB_RANK = null;
+export function cbSetRank(m) { CB_RANK = m && m.size ? m : null; }
 export const cbNatural = (a, b) => {
   a = String(a); b = String(b); if (a === CB_OTHER || b === CB_OTHER) return (a === CB_OTHER) - (b === CB_OTHER);
+  if (CB_RANK) { const ra = CB_RANK.get(a), rb = CB_RANK.get(b); if (ra != null && rb != null && ra !== rb) return ra - rb; }
   const x = cbLead(a), y = cbLead(b); if (isFinite(x) && isFinite(y) && x !== y) return x - y;
   return a.localeCompare(b, undefined, { numeric: true });
 };
@@ -105,7 +110,9 @@ export function cbHistBins(d, nb) {
 }
 // box statistics from descNum output (whiskers as the legacy chart: 1.5 × IQR, clipped to the data)
 export function cbBoxStats(key, d) {
-  const iqr = d.q3 - d.q1, wlo = Math.max(d.mn, d.q1 - 1.5 * iqr), whi = Math.min(d.mx, d.q3 + 1.5 * iqr), out = [];
+  // build .117: whiskers end at the last data point inside 1.5 × IQR (R's boxplot, Stata's graph box), not at the fence
+  const iqr = d.q3 - d.q1, flo = d.q1 - 1.5 * iqr, fhi = d.q3 + 1.5 * iqr, out = []; let wlo = Math.max(d.mn, flo), whi = Math.min(d.mx, fhi);
+  if (d.xs && d.n) { let a = Infinity, b = -Infinity; for (let i = 0; i < d.n; i++) { const v = d.xs[i]; if (v >= flo && v < a) a = v; if (v <= fhi && v > b) b = v; } if (isFinite(a)) wlo = a; if (isFinite(b)) whi = b; }
   if (d.xs) for (let i = 0; i < d.n && out.length < 250; i += Math.max(1, Math.floor(d.n / 4000))) { const v = d.xs[i]; if (v < wlo || v > whi) out.push(v); }
   return { key, q1: d.q1, med: d.med, q3: d.q3, wlo, whi, mean: d.mean, n: d.n, out, lo: d.mn, hi: d.mx };
 }
@@ -151,15 +158,16 @@ export function cbModel(kind, data, o = {}) {
   }
   if (kind === 'mean' || kind === 'proportion') {
     const cats = cbU(rows, 'x'); cbCap(cats);
-    const byX = cbBy(rows, r => r.x), est = cats.map(k => { const rr = byX.get(k) || [], d = csSummary(rr, o.critical); if (rr.length < 2 && kind === 'mean') throw Error('Every group needs at least two complete observations for mean confidence intervals.'); if (kind === 'proportion') { const b = csWilson(sum(rr.map(r => r.y)), rr.length, o.z); d.lo = b[0]; d.hi = b[1]; } return { x: k, ...d }; });
+    const byX = cbBy(rows, r => r.x), est = cats.map(k => { const rr = byX.get(k) || [], d = csSummary(rr, o.critical); if (rr.length < 2 && kind === 'mean') throw Error('Every group needs at least two complete observations for mean confidence intervals.'); if (kind === 'proportion') { const b = csPropCI(rr, d, o); d.lo = b[0]; d.hi = b[1]; } return { x: k, ...d }; });
     const k = kind === 'proportion' && o.asPercent !== false ? 100 : 1;
-    return Object.assign(base, { type: 'cat', mode: 'ci', cats, series: ['All'], seriesKeys: ['All'], colorBy: 'cat', vals: est.map(p => [{ v: k * p.mean, lo: k * p.lo, hi: k * p.hi, n: p.n }]), pct: k === 100, zero: kind === 'proportion', table: est.map(p => [p.x, p.n, p.mean, p.lo, p.hi]), headers: ['Group', 'N', 'Estimate', 'Lower CI', 'Upper CI'], note: kind === 'mean' ? 'Group means with Student t confidence intervals.' : 'Proportions with Wilson score confidence intervals.' });
+    return Object.assign(base, { type: 'cat', mode: 'ci', cats, series: ['All'], seriesKeys: ['All'], colorBy: 'cat', vals: est.map(p => [{ v: k * p.mean, lo: k * p.lo, hi: k * p.hi, n: p.n }]), pct: k === 100, zero: kind === 'proportion', table: est.map(p => [p.x, p.n, p.mean, p.lo, p.hi]), headers: ['Group', 'N', 'Estimate', 'Lower CI', 'Upper CI'], note: (est.some(p => p.weighted) ? (kind === 'mean' ? 'Weighted group means; standard errors as Stata\u2019s mean [pw] (linearised), t with n \u2212 1 df.' : 'Weighted proportions; intervals as Stata\u2019s proportion [pw] (logit transform of the linearised SE).') : kind === 'mean' ? 'Group means with Student t confidence intervals.' : 'Proportions with Wilson score confidence intervals.') });
   }
   if (['dumbbell', 'slope', 'paired'].includes(kind)) {
-    const paired = kind === 'paired', cats = cbU(rows, 'x'); if (!paired) cbCap(cats);
-    const byXp = paired ? null : cbBy(rows, r => r.x), pts = paired ? rows.map(r => ({ label: String(r.i + 1), before: r.x, after: r.y })) : cats.map(k => { const rr = byXp.get(k) || []; if (rr.some(r => !(typeof r.lo === 'number' && isFinite(r.lo)))) throw Error('Select the first-value column as well as the second-value column.'); return { label: k, before: csSummary(rr.map(r => ({ ...r, y: r.lo }))).mean, after: csSummary(rr).mean }; });
+    const paired = kind === 'paired', cats = cbU(rows, 'x'); if (!paired) cbCap(cats); let dropPairs = 0;
+    const byXp = paired ? null : cbBy(rows, r => r.x), pts = paired ? rows.map(r => ({ label: String(r.i + 1), before: r.x, after: r.y })) : cats.map(k => { const r0 = byXp.get(k) || [], rr = r0.filter(r => typeof r.lo === 'number' && isFinite(r.lo)); dropPairs += r0.length - rr.length; if (!rr.length) throw Error(r0.length ? 'No row of “' + k + '” has the first value: select the first-value column, or check its missing values.' : 'Select the first-value column as well as the second-value column.'); return { label: k, before: csSummary(rr.map(r => ({ ...r, y: r.lo }))).mean, after: csSummary(rr).mean }; });   // build .117: complete pairs only, counted below
     const names = [o.firstLabel || (paired ? o.x : o.lo) || 'First value', o.secondLabel || o.y || 'Second value'];
     const M = Object.assign(base, { type: 'pair', kind, pts, names, seriesNames: { __first: names[0], __second: names[1] }, seriesKeys: kind === 'slope' ? pts.map(p => p.label) : ['__first', '__second'], table: pts.map(p => [p.label, p.before, p.after, p.after - p.before]), headers: ['Category', names[0], names[1], 'Change'] });
+    if (!paired && dropPairs) M.note = 'Both means use the rows that have both values: ' + dropPairs + (dropPairs === 1 ? ' row with only the second value is' : ' rows with only the second value are') + ' left out.';
     if (paired) { const n = pts.length, mb = sum(pts.map(p => p.before)) / n, ma = sum(pts.map(p => p.after)) / n, up = pts.filter(p => p.after > p.before).length, dn = pts.filter(p => p.after < p.before).length; M.meanBefore = mb; M.meanAfter = ma; M.note = 'Mean ' + cbFmt(mb) + ' → ' + cbFmt(ma) + ' (change ' + (ma - mb >= 0 ? '+' : '') + cbFmt(ma - mb) + '). ' + up + ' of ' + n + ' pairs increased (blue), ' + dn + ' decreased (rust).'; }
     else M.note = 'Each ' + (kind === 'slope' ? 'line' : 'pair of dots') + ' joins the mean of ' + names[0] + ' to the mean of ' + names[1] + ' within a category.';
     return M;

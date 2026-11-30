@@ -133,6 +133,8 @@
 .cb .cb-score{gap:6px}
 .cb .cb-scorev{display:inline-flex;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;background:var(--c194F39,#194F39);color:#fff}
 .cb .cb-strip{margin-top:-6px}
+/* build .117: on a phone the chart keeps a readable size and scrolls sideways in its box (text stayed near 5 px) */
+@media (max-width:640px){.cb .cb-fig{overflow-x:auto;-webkit-overflow-scrolling:touch}.cb .cb-fig svg{min-width:640px}}
 </style><!-- GM26 chart builder end --><!-- GM26 map lab begin --><style>/* GM26 Map page — builds on the chart builder (.cb) and the shared .tl styles */
 .cb.ml .ml-sec{display:flex;flex-direction:column;gap:10px}
 .cb.ml .ml-h{margin:0;font-family:var(--fMono,'Space Mono',monospace);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c194F39,#194F39)}
@@ -1193,7 +1195,7 @@ code, kbd, samp { font-family: var(--font-mono); }
 <sc-for list="{{ mfNavGroups }}" as="g" hint-placeholder-count="1">                <sc-for list="{{ g.items }}" as="t" hint-placeholder-count="4">
                   <div class="mf-navwrap">
                     <button class="mf-nav" data-nav="{{ t.key }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}" title="{{ t.title }}">{{ t.label }}</button>
-                    <sc-if value="{{ t.hasMenu }}" hint-placeholder-val="{{ false }}"><button class="mf-caret" sc-camel-on-click="{{ t.caret }}" style="{{ t.caretStyle }}" title="More options">▾</button></sc-if>
+                    <sc-if value="{{ t.hasMenu }}" hint-placeholder-val="{{ false }}"><button class="mf-caret" sc-camel-on-click="{{ t.caret }}" style="{{ t.caretStyle }}" title="More options" aria-label="{{ t.caretLabel }}" aria-haspopup="true" aria-expanded="{{ t.open }}">▾</button></sc-if>
                     <sc-if value="{{ t.open }}" hint-placeholder-val="{{ false }}">
                       <div class="mf-menu">{{ t.content }}
                         <sc-for list="{{ t.items }}" as="it" hint-placeholder-count="3"><div class="mf-menu-item" sc-camel-on-click="{{ it.click }}">{{ it.label }}</div></sc-for>
@@ -4195,7 +4197,7 @@ code, kbd, samp { font-family: var(--font-mono); }
   </sc-if>
 
   <footer style="border-top: 1px solid var(--cC3CAD1, #C3CAD1); padding: 10px 24px; display: flex; justify-content: center; gap: 20px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; color: var(--c6B6455, #6B6455); letter-spacing: 0.1em;">
-    <span>GM 26.11</span><span>·</span><span>BUILD 2026-11-29.117</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
+    <span>GM 26.11</span><span>·</span><span>BUILD 2026-11-29.118</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
   </footer>
 </div>
 </x-dc>

@@ -33,7 +33,7 @@
     const R = rows.length, Cn = cols.length, keepVals = stat === 'median' || stat === 'min' || stat === 'max';
     const mk = () => ({ n: 0, wN: 0, wHit: 0, nNum: 0, wNum: 0, wSum: 0, mu: 0, m2: 0, vals: keepVals ? [] : null, wv: keepVals && w ? [] : null, lev: new Map(), levN: new Map() });
     const grid = Array.from({ length: R + 1 }, () => Array.from({ length: Cn + 1 }, mk));
-    let dropG = 0, dropV = 0;
+    let dropG = 0, dropV = 0, dropW = 0;
     const add = (c, i, wi) => {
       c.n++; c.wN += wi; const lab = vl[i]; if (lab === level) c.wHit += wi; c.lev.set(lab, (c.lev.get(lab) || 0) + wi); c.levN.set(lab, (c.levN.get(lab) || 0) + 1);
       if (vn) { const x = vn.a[i]; if (isFinite(x)) { c.nNum++; const wn = c.wNum + wi, dx = x - c.mu; c.mu += dx * wi / wn; c.m2 += wi * dx * (x - c.mu); c.wNum = wn; c.wSum += wi * x; if (c.vals) { c.vals.push(x); if (c.wv) c.wv.push(wi); } } } // GM26 .66: running (Welford) mean and sum of squares, exact for large values
@@ -42,12 +42,12 @@
       const rlab = rl[i]; if (rlab == null) { if (vl[i] != null) dropG++; continue; }
       let ci = Cn; if (colsV) { const clab = cl[i]; if (clab == null) { if (vl[i] != null) dropG++; continue; } ci = cIdx.get(clab); }
       if (vl[i] == null) { dropV++; continue; }
-      const wi = w ? w[i] * wf : 1; if (!(wi > 0)) continue;
+      const wi = w ? w[i] * wf : 1; if (!(wi > 0)) { dropW++; continue; }   // build .117: counted in the note
       const ri = rIdx.get(rlab);
       add(grid[ri][ci], i, wi); add(grid[R][ci], i, wi);
       if (colsV) { add(grid[ri][Cn], i, wi); add(grid[R][Cn], i, wi); }
     }
-    return { rows, cols, grid, dropG, dropV, vLevels: this.obLevels(v, vl, vn, false).map(x => x.label) };
+    return { rows, cols, grid, dropG, dropV, dropW, vLevels: this.obLevels(v, vl, vn, false).map(x => x.label) };
   }
   obValue(c, stat) {
     if (!c || !c.n) return NaN;
@@ -80,7 +80,7 @@
     const ctl = h('div', { className: 'tl-col' },
       h('div', { className: 'tl-row wide' },
         this.tlField('Rows', this.tlSelect(O.rows, rowsOpt, x => set({ rows: x, cell: null }), 'Break down by (rows)')),
-        this.tlField('Columns (optional)', this.tlSelect(O.cols === O.rows ? '' : O.cols, colsOpt, x => set({ cols: x, cell: null }), 'Break down by (columns)')),
+        this.tlField('Columns (optional)', h('span', { className: 'tl-col' }, this.tlSelect(O.cols === O.rows ? '' : O.cols, colsOpt, x => set({ cols: x, cell: null }), 'Break down by (columns)'), h('span', { className: 'tl-hint' }, 'Variables with up to 40 values; for more, use Rows (or group the values in Edit data).'))),   /* build .117: the limit is said */
         isCat && (stat === 'pct' || stat === 'count') ? this.tlField(v + ' =', this.tlSelect(level, levels.map(l => [l, l]), x => set({ level: x }), 'Category to count')) : null),
       this.tlField('Show in each cell', this.tlSeg(stats, stat, x => set({ stat: x }))),
       h('div', { className: 'tl-row' }, this.tlChip('Every value in the range', O.fill, () => set({ fill: !O.fill }), { title: 'Show every year (or other whole number) between the lowest and highest, even with no data' }), this.tlChip('Show N', O.showN, () => set({ showN: !O.showN })), this.tlChip('Totals', O.totals, () => set({ totals: !O.totals }))));
@@ -150,9 +150,17 @@
       (tabSt && !(S.weightVar && stat === 'sum') ? 'tabstat ' + v + wS + ifS + ', by(' + O.rows + ') statistics(' + (tabSt === 'n' ? 'n' : tabSt + ' n') + ')\n' : '') + (ex ? '* one cell:\n' + ex + '\n' : '');
     const rW = S.weightVar ? S.weightVar : null;
     const rStat = { pct: '100 * ' + (rW ? 'weighted.mean(' + v + ' == ' + codeOf(v, level) + ', ' + rW + ', na.rm = TRUE)' : 'mean(' + v + ' == ' + codeOf(v, level) + ', na.rm = TRUE)'), count: 'sum(' + (rW ? rW + ' * ' : '') + '(' + v + ' == ' + codeOf(v, level) + '), na.rm = TRUE)', mean: rW ? 'weighted.mean(' + v + ', ' + rW + ', na.rm = TRUE)' : 'mean(' + v + ', na.rm = TRUE)', sum: 'sum(' + (rW ? rW + ' * ' : '') + v + ', na.rm = TRUE)', sd: rW ? 'sqrt(sum(' + rW + ' * (' + v + ' - weighted.mean(' + v + ', ' + rW + '))^2) / sum(' + rW + ') * n() / (n() - 1))' : 'sd(' + v + ', na.rm = TRUE)', median: rW ? 'wmed(' + v + ', ' + rW + ')' : 'median(' + v + ', na.rm = TRUE)', min: 'min(' + v + ', na.rm = TRUE)', max: 'max(' + v + ', na.rm = TRUE)', n: 'dplyr::n()', wn: 'sum(' + (rW || '1') + ')', tab: rW ? 'sum(' + rW + ')' : 'dplyr::n()' }[stat];
-    const r = 'library(dplyr)\n' + (rW && stat === 'median' ? 'wmed <- function(x, w) { o <- order(x); x <- x[o]; cw <- cumsum(w[o]) / sum(w); i <- which(cw >= 0.5 - 1e-12)[1]; if (abs(cw[i] - 0.5) < 1e-12) (x[i] + x[i + 1]) / 2 else x[i] }   # weighted median, as Stata\n' : '') + 'df |>' + (ifS ? ' filter(' + this.conds().map(c => this.condExpr(c, 'r')).join(', ') + ') |>' : '') + ' filter(!is.na(' + v + '), !is.na(' + O.rows + ')' + (colsV ? ', !is.na(' + colsV + ')' : '') + (rW ? ', !is.na(' + rW + ')' : '') + ') |>\n  group_by(' + O.rows + (colsV ? ', ' + colsV : '') + (stat === 'tab' ? ', ' + v : '') + ') |>\n  summarise(value = ' + rStat + ', n = n()' + ') |>\n  tidyr::pivot_wider(names_from = ' + (stat === 'tab' ? v : colsV || O.rows) + ', values_from = ' + (stat === 'tab' ? 'n' : 'value') + ')' + (colsV || stat === 'tab' ? '' : '   # one column per value of ' + O.rows);
+    // build .117: the R code gives the table on screen: rows down the side, one column per value of the column variable,
+    // shares of each answer that add to 100 within a row, and the totals row and column as their own lines
+    const flt = (ifS ? ' filter(' + this.conds().map(c => this.condExpr(c, 'r')).join(', ') + ') |>' : '') + ' filter(!is.na(' + v + '), !is.na(' + O.rows + ')' + (colsV ? ', !is.na(' + colsV + ')' : '') + (rW ? ', !is.na(' + rW + '), ' + rW + ' > 0' : '') + ')';
+    const grpBy = [O.rows, colsV].filter(Boolean), byT = stat === 'tab' ? [...grpBy, v] : grpBy;
+    const sumLine = g => (g.length ? '  group_by(' + g.join(', ') + ') |>\n' : '') + '  summarise(value = ' + rStat + ', .groups = "drop")';
+    const tabPct = stat === 'tab' ? ' |>\n  group_by(' + grpBy.join(', ') + ') |>\n  mutate(value = 100 * value / sum(value)) |>\n  ungroup()' : '';
+    const wide = stat === 'tab' ? ' |>\n  tidyr::pivot_wider(id_cols = c(' + grpBy.join(', ') + '), names_from = ' + v + ', values_from = value)   # % of each answer of ' + v : colsV ? ' |>\n  tidyr::pivot_wider(id_cols = ' + O.rows + ', names_from = ' + colsV + ', values_from = value)   # one column per value of ' + colsV : '';
+    const totals = O.totals && stat !== 'tab' ? '\n# totals: ' + (colsV ? 'the Total row (by ' + colsV + '), the Total column (by ' + O.rows + ') and the corner' : 'the Total row') + '\n' + (colsV ? 'd |>\n' + sumLine([colsV]) + '\nd |>\n' + sumLine([O.rows]) + '\n' : '') + 'd |>\n' + sumLine([]) : '';
+    const r = 'library(dplyr)\n' + (rW && stat === 'median' ? 'wmed <- function(x, w) { o <- order(x); x <- x[o]; cw <- cumsum(w[o]) / sum(w); i <- which(cw >= 0.5 - 1e-12)[1]; if (abs(cw[i] - 0.5) < 1e-12) (x[i] + x[i + 1]) / 2 else x[i] }   # weighted median, as Stata\n' : '') + 'd <- df |>' + flt + '\nd |>\n' + sumLine(byT) + tabPct + wide + totals;
     const code = S.dialect === 'r' ? r : stata;
-    const note = [res.dropV ? this.fmtN(res.dropV) + ' rows with a missing ' + v + ' left out' : null, res.dropG ? this.fmtN(res.dropG) + ' rows with a missing ' + O.rows + (colsV ? ' or ' + colsV : '') + ' left out' : null, S.weightVar ? 'weighted by ' + S.weightVar + ': %, means, SDs and medians use the weights (as Stata [aw=]), counts and sums are weighted totals (population estimates, [pw=]), N is the number of observations' : null, rows.some(r0 => r0.empty) ? rows.filter(r0 => r0.empty).length + ' values of ' + O.rows + ' in the range have no observations (—)' : null].filter(Boolean).join(' · ');
+    const pl = (k, a, b) => this.fmtN(k) + (k === 1 ? a : b), note = [res.dropV ? pl(res.dropV, ' row', ' rows') + ' with a missing ' + v + ' left out' : null, res.dropG ? pl(res.dropG, ' row', ' rows') + ' with a missing ' + O.rows + (colsV ? ' or ' + colsV : '') + ' left out' : null, res.dropW ? pl(res.dropW, ' row', ' rows') + ' with a missing or zero ' + S.weightVar + ' left out' : null, S.weightVar ? 'weighted by ' + S.weightVar + ': %, means, SDs and medians use the weights (as Stata [aw=]), counts and sums are weighted totals (population estimates, [pw=]), N is the number of observations' : null, rows.some(r0 => r0.empty) ? (() => { const k = rows.filter(r0 => r0.empty).length; return k + (k === 1 ? ' value of ' + O.rows + ' in the range has' : ' values of ' + O.rows + ' in the range have') + ' no observations (—)'; })() : null].filter(Boolean).join(' · ');
     const tsv = () => { const ck = colsV ? cols.map((c, ci) => ci).concat(O.totals ? [Cn] : []) : [Cn]; const lines = [[colsV ? O.rows + '\\' + colsV : O.rows].concat(ck.map(ci => ci === Cn ? (colsV ? 'Total' : stat) : cols[ci].label)).join('\t')]; rows.map((r0, ri) => ri).concat(O.totals ? [Rn] : []).forEach(ri => lines.push([ri === Rn ? 'Total' : rows[ri].label].concat(ck.map(ci => { const x = this.obValue(grid[ri][ci], stat === 'tab' ? 'n' : stat); return isFinite(x) ? (Math.round(x * 1e4) / 1e4) : ''; })).join('\t'))); return lines.join('\n'); };
     return head([
       note ? h('span', { className: 'tl-hint' }, note) : null,

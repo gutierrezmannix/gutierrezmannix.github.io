@@ -299,7 +299,8 @@ function cbDrawXY(C, M) {
     xt = []; for (let t = t0; t <= hi + 1e-9 && xt.length < 400; t += st) xt.push(t);
   } else if (xStep && (xr[1] - xr[0]) / xStep <= 400) { xt = []; for (let k = Math.ceil(xr[0] / xStep - 1e-9); k * xStep <= xr[1] + 1e-9; k++) xt.push(Number((k * xStep).toPrecision(12))); }
   else xt = cbTicks(xr[0], xr[1], Math.max(3, Math.min(10, Math.floor(PW / 90))), !!M.xTime && obsX.every(Number.isInteger));
-  const xtTxt = t => M.xTime ? xLab(t) : tickFmt(t, xt, false, {}), xtW = Math.max(20, ...xt.map(t => cbTextW(xtTxt(t), C.F.tick, true)));
+  const yearish = xt.length > 1 && xt.every(t => Number.isInteger(t) && t >= 1800 && t <= 2200);   // build .117: years print as 2016, not 2,016
+  const xtTxt = t => M.xTime ? xLab(t) : yearish ? String(t) : tickFmt(t, xt, false, {}), xtW = Math.max(20, ...xt.map(t => cbTextW(xtTxt(t), C.F.tick, true)));
   const xRot = xt.length > 1 && xt.length * xtW * 1.15 > PW; // labels that would touch are tilted, never dropped
   const B = 30 + (xRot ? Math.round(xtW * 0.7) : 0) + foot.h + (xTitle ? C.F.lab + 14 : 0) + bottomLeg, PH = H - T - B;
   const X = x => L + (x - xr[0]) / (xr[1] - xr[0]) * PW;

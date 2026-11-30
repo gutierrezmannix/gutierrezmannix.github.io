@@ -283,9 +283,13 @@
   }
   // compute the chart model(s) — memoized on everything that changes the numbers, so restyling is instant
   cbBuild(id) {
-    const S = this.state, E = this._E, c = this.cbC(), w = this.wArr(), mask = this.mask();
+    const S = this.state, E = this._E, c = this.cbC(), w = this.wRawArr(), mask = this.mask();   // build .117: weighted counts and sums in the weights' units
     const dataKey = JSON.stringify([id, ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'ci', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'order', 'neutral', 'sort', 'other', 'missing', 'bins', 'points', 'source', 'attr', 'refLine', 'labVar', 'labels', 'grp'].map(k => c[k]), S.weightVar, this.filterSig(), S.dver || 0, this.alpha()]);
-    return this.memo('cb|' + dataKey, () => this.cbCompute(id, c, w, mask));
+    return this.memo('cb|' + dataKey, () => {
+      // build .117: labelled codes keep their code order in bars, stacks and Likert charts
+      const vl = this._raw.vlabs || {}, rank = new Map(); ['x', 'group', 'y', 'facet'].forEach(k => { const v = c[k], L = v && vl[v]; if (L) for (const [code, lab] of (L instanceof Map ? L.entries() : L)) { const n = Number(code); if (isFinite(n) && !rank.has(String(lab))) rank.set(String(lab), n); } });
+      E.cbSetRank(rank); try { return this.cbCompute(id, c, w, mask); } finally { E.cbSetRank(null); }
+    });
   }
   cbCompute(id, c, w, mask) {
     const E = this._E, need = (...ks) => { for (const k of ks) if (!c[k] || !this.effMeta(c[k])) throw Error('Choose the variables above to draw the chart.'); };
@@ -305,7 +309,7 @@
       const bins = E.cbHistBins(d, +c.bins || 0), pct = c.stat === 'percent', tot = bins.reduce((t, b) => t + b.c, 0); if (pct) bins.forEach(b => { b.c = 100 * b.c / tot; });
       return { models: [{ type: 'xy', bins, series: [], seriesKeys: ['All'], zero: true, pct, xTitle: c.x, yTitle: pct ? 'Percent' : (w ? 'Weighted count' : 'Count'), n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', pct ? 'Percent' : 'Count'], note: bins.length + ' bars of equal width' + (+c.bins ? '' : ' (Freedman–Diaconis rule)') + '.' }], data: d, roles }; }
     if (id === 'gbox') { need('x', 'y'); const G = E.groupsOf(lab(c.x), this.nvA(c.y), w, 40), L = G.levels.filter(g => g.n >= 2 && isFinite(g.sd)).sort((a, b) => E.cbNatural(a.label, b.label)); if (L.length < 1) throw Error('Need at least one group with 2 or more values.'); roles.series = c.x;
-      return { models: [{ type: 'box', groups: L.map(g => E.cbBoxStats(String(g.label), g)), seriesKeys: L.map(g => String(g.label)), showN: true, yTitle: c.y, xTitle: c.x, n: L.reduce((t, g) => t + g.n, 0), excluded: 0, table: L.map(g => [g.label, g.n, g.q1, g.med, g.q3, g.mean]), headers: ['Group', 'n', 'Q1', 'Median', 'Q3', 'Mean'], note: G.capped ? 'Showing the 40 largest of ' + G.totalLevels + ' groups.' : '' }], data: G, roles }; }
+      return { models: [{ type: 'box', groups: L.map(g => E.cbBoxStats(String(g.label), g)), seriesKeys: L.map(g => String(g.label)), showN: true, yTitle: c.y, xTitle: c.x, n: L.reduce((t, g) => t + g.n, 0), excluded: 0, table: L.map(g => [g.label, g.n, g.q1, g.med, g.q3, g.mean]), headers: ['Group', 'n', 'Q1', 'Median', 'Q3', 'Mean'], note: [G.capped ? 'Showing the 40 largest of ' + G.totalLevels + ' groups.' : '', (() => { const dr = G.levels.filter(g => !(g.n >= 2 && isFinite(g.sd))); return dr.length ? (dr.length === 1 ? 'Not drawn: "' + dr[0].label + '" has a single value.' : 'Not drawn: ' + dr.length + ' groups with a single value (' + dr.slice(0, 4).map(g => g.label).join(', ') + (dr.length > 4 ? '…' : '') + ').') : ''; })()].filter(Boolean).join(' ') }], data: G, roles }; }   /* build .117: dropped groups are named */
     if (['line', 'area', 'panel', 'multiline'].includes(id)) return this.cbTlCompute(id, c, w, mask, need, num, lab, roles);
     if (id === 'scatter') {
       need('x', 'y'); const cr = this.bgMemo('pcorr|' + c.x + '|' + c.y, 'corr', () => [this.nvA(c.x), this.nvA(c.y), w], 'Computing the scatterplot');
@@ -338,7 +342,7 @@
     const needs = { density: ['x'], violin: ['x', 'y'], mean: ['x', 'y'], proportion: ['x', 'y'], dumbbell: ['x', 'lo', 'y'], slope: ['x', 'lo', 'y'], paired: ['x', 'y'], heatmap: ['x', 'group', 'y'], scatterplain: ['x', 'y'], smooth: ['x', 'y'], hexbin: ['x', 'y'], survival: ['x', 'y'] }[id] || ['x'];
     need(...needs);
     const getN = k => c[k] ? num(c[k]) : [];
-    const d = prep(id, { x: catX ? lab(c.x) : getN('x'), y: getN('y'), lo: getN('lo'), g: c.group ? lab(c.group) : [], facet: c.facet ? lab(c.facet) : [], groupRequired: !!c.group, facetRequired: !!c.facet, w: ['proportion', 'survival', 'paired', 'mean'].includes(id) ? null : w });
+    const d = prep(id, { x: catX ? lab(c.x) : getN('x'), y: getN('y'), lo: getN('lo'), g: c.group ? lab(c.group) : [], facet: c.facet ? lab(c.facet) : [], groupRequired: !!c.group, facetRequired: !!c.facet, w: ['survival', 'paired'].includes(id) ? null : w });   // build .117: means and proportions are weighted (Stata's mean / proportion [pw] intervals)
     roles.panels = c.facet || null;
     if (['density', 'scatterplain', 'smooth', 'survival'].includes(id)) roles.series = c.group || null;
     if (id === 'violin') roles.series = c.x; if (id === 'slope') roles.series = c.x; if (id === 'heatmap') { roles.cats = c.x; roles.series = c.group; roles.rows = c.group; }
@@ -407,7 +411,7 @@
     const src = [];
     const m0 = (res.models || [])[0] || {};
     if (m0.n != null) src.push('n = ' + Number(m0.n).toLocaleString('en-US') + (m0.excluded ? ' (' + Number(m0.excluded).toLocaleString('en-US') + ' left out)' : ''));
-    if (S.weightVar && this.wArr()) src.push('weighted by ' + S.weightVar);
+    if (S.weightVar && this.wArr() && !['survival', 'paired'].includes(id)) src.push('weighted by ' + S.weightVar);   // build .117: only charts that use the weight say so
     const cs = this.conds(); if (cs.length) src.push('rows: ' + cs.map(q => this.condLabel(q)).join(' & '));
     if (S.fileName) src.unshift(String(S.fileName).replace(/\.[^.]+$/, ''));
     return {

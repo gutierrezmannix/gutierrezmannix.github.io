@@ -7,7 +7,7 @@ const d=E.csSummary([1,2,3].map(y=>({y,w:1})),df=>E.ttCritical(.05,df));near(d.m
 const wi=E.csWilson(3,10);near(wi[0],.107791267406301,1e-12);near(wi[1],.603221852538854,1e-12);
 const km=E.csSurvival([{x:1,y:1},{x:1,y:0},{x:2,y:1},{x:3,y:0}]);near(km.pts[1].y,.75);near(km.pts[2].y,.375);assert.equal(km.pts[1].risk,4);assert.equal(km.censors.length,2);
 const p=E.csPrepare('pie',{x:['A','B',null,'A'],w:[1,2,3,4],mask:[1,1,1,0]});assert.equal(p.n,2);assert.equal(p.excluded,1);const pie=E.csScene('pie',p);near(pie.table.find(r=>r[0]==='B')[2],200/3);assert.equal(E.csPrepare('pie',{x:['A',null],missing:true}).n,2);
-assert.throws(()=>E.csPrepare('survival',{x:[1,2],y:[0,2]}),/event status/);assert.throws(()=>E.csPrepare('proportion',{x:['A','A'],y:[0,1],w:[1,1]}),/Clear the weight/);
+assert.throws(()=>E.csPrepare('survival',{x:[1,2],y:[0,2]}),/event status/);assert.throws(()=>E.csPrepare('survival',{x:[1,2],y:[0,1],w:[1,1]}),/Clear the weight/);assert.doesNotThrow(()=>E.csPrepare('proportion',{x:['A','A'],y:[0,1],w:[1,2]}));/* build .117: weighted proportions and means are allowed */
 const complete=E.csPrepare('paired',{x:[1,2,NaN,4],y:[2,NaN,3,5]});assert.equal(complete.n,2);assert.equal(complete.excluded,2);
 const bounds={rows:[{x:'<script>',y:.4,lo:.2,hi:.6,g:'M',w:1}],n:1,excluded:0};assert.ok(E.csScene('coefficient',bounds).markup.includes('&lt;script&gt;'));assert.throws(()=>E.csScene('coefficient',{...bounds,rows:[{...bounds.rows[0],lo:.5}]}),/confidence bounds/);
 assert.equal(new Set(E.CS_CATALOG.flatMap(c=>c[1].map(i=>i[0]))).size,37);

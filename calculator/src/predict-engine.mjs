@@ -16,21 +16,22 @@ const pr_sortIdx = (idx, key) => idx.slice().sort((p, q) => key[p] - key[q]);
 // ---- the design matrix: columns of Float64Array (NaN = missing number); every column belongs to one variable
 // vars: [{ name, kind: 'num' | 'cat', a: Float64Array | Array, labels?: Map code → label }]; rows: Int32Array of row ids
 export function prDesign(vars, rows, o = {}) {
-  const feats = [], groups = [], n = rows.length;
+  const feats = [], groups = [], n = rows.length, skipped = [];
   for (let v = 0; v < vars.length; v++) {
     const V = vars[v];
     if (V.kind === 'num') { const a = new Float64Array(n); let miss = 0; for (let i = 0; i < n; i++) { const x = V.a[rows[i]]; a[i] = pr_isNum(x) ? x : NaN; if (!pr_isNum(x)) miss++; } feats.push({ name: V.name, v, kind: 'num', a, miss }); groups.push([feats.length - 1]); continue; }
     // codes: count the levels on the rows given; the most frequent level is the reference; rare levels (< 1% and < 20 rows) pool into "other"
     const cnt = new Map(), key = new Array(n);
     for (let i = 0; i < n; i++) { const x = V.a[rows[i]]; const k = x == null || x === '' || (typeof x === 'number' && !isFinite(x)) ? '\u0000missing' : String(x); key[i] = k; cnt.set(k, (cnt.get(k) || 0) + 1); }
-    const lv = [...cnt.entries()].sort((p, q) => q[1] - p[1]); if (lv.length < 2) continue;
+    const lv = [...cnt.entries()].sort((p, q) => q[1] - p[1]); if (lv.length < 2) { skipped.push({ name: V.name, why: 'one value' }); continue; }
     const minN = Math.min(20, Math.max(2, Math.floor(n * 0.01))), keep = lv.filter(e => e[1] >= minN), rare = new Set(lv.filter(e => e[1] < minN).map(e => e[0]));
     const levels = keep.map(e => e[0]); if (rare.size) levels.push('\u0000other');
+    if (levels.length < 2) { skipped.push({ name: V.name, why: 'rare' }); continue; }   // build .117: every level rare (each under 1% of the rows and under 20) — nothing to compare against
     const ref = levels[0], g = [];
     for (let L = 1; L < levels.length; L++) { const lev = levels[L], a = new Float64Array(n); for (let i = 0; i < n; i++) a[i] = (lev === '\u0000other' ? rare.has(key[i]) : key[i] === lev) ? 1 : 0; const lab = lev === '\u0000missing' ? 'missing' : lev === '\u0000other' ? 'other' : (V.labels && V.labels.get(Number(lev))) || lev; feats.push({ name: V.name + ' = ' + lab, v, kind: 'dummy', level: lev, levelLabel: lab, a, miss: 0 }); g.push(feats.length - 1); }
     groups.push(g); feats[g[0]].ref = (V.labels && V.labels.get(Number(ref))) || (ref === '\u0000missing' ? 'missing' : ref);
   }
-  return { n, feats, groups, names: vars.map(v => v.name), X: feats.map(f => f.a) };
+  return { n, feats, groups, names: vars.map(v => v.name), X: feats.map(f => f.a), skipped };
 }
 
 // ---- splits
@@ -278,8 +279,12 @@ export function* prRun(D, y, w, spec) {
   const metricOf = (idx, p) => binary ? prBinMetrics(y, p, w, idx, spec.thr == null ? null : spec.thr) : prRegMetrics(y, p, w, idx);
   const baseRate = (() => { let s = 0, sw = 0; for (const i of train) { s += (w ? w[i] : 1) * y[i]; sw += w ? w[i] : 1; } return s / sw; })();
   const thr = spec.thr == null ? (binary ? baseRate : null) : spec.thr;
-  // the null model: the training mean for everyone
-  { const p = new Float64Array(n).fill(baseRate); const te = binary ? prBinMetrics(y, p, w, test, thr) : prRegMetrics(y, p, w, test); results.push({ kind: 'null', label: binary ? 'Always the most common answer (null model)' : 'The mean of the training set (null model)', cv: null, test: te, tuned: '' }); }
+  // the null model: the training mean for everyone; build .117: scored by the same folds (the test set stays closed)
+  { const p = new Float64Array(n).fill(baseRate); const te = binary ? prBinMetrics(y, p, w, test, thr) : prRegMetrics(y, p, w, test);
+    const per = byFold.map(({ tr, va }) => { let s = 0, sw = 0; for (const i of tr) { s += (w ? w[i] : 1) * y[i]; sw += w ? w[i] : 1; } return metricOf(va, new Float64Array(n).fill(s / sw)); });
+    const vals = per.map(q => q[metric]).filter(pr_isNum), mean = vals.reduce((a, b) => a + b, 0) / (vals.length || 1), sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / Math.max(1, vals.length - 1));
+    const allm = {}; for (const k of Object.keys(per[0] || {})) { const v = per.map(q => q[k]).filter(pr_isNum); allm[k] = v.reduce((a, b) => a + b, 0) / (v.length || 1); }
+    results.push({ kind: 'null', label: binary ? 'The training share for everyone (null model)' : 'The mean of the training set (null model)', cv: { mean, sd, all: allm, per: per.map(q => q[metric]), grid: 1 }, test: te, tuned: '' }); }
   for (const kind of kinds) {
     const grid = prGrid(kind, X.length, train.length, binary); let best = null;
     const cands = kind === 'boost' ? [grid] : grid.map(g => [g]);   // boosting: one fit per fold, the rounds read off the same sequence
@@ -303,7 +308,7 @@ export function* prRun(D, y, w, spec) {
     const pred = prPredict(m, X, Int32Array.from(Array.from({ length: n }, (_, i) => i)));
     const te = metricOf(test, pred);
     const tuned = kind === 'lasso' ? 'λ = ' + m.lambda.toPrecision(3) + ' (1-se) · ' + m.nonzero + ' of ' + X.length + ' terms kept' : kind === 'tree' ? 'depth ' + best.g.maxDepth : kind === 'forest' ? (spec.trees || 200) + ' trees · mtry ' + best.g.mtry : kind === 'boost' ? best.g.rounds + ' rounds · depth 3' : kind === 'knn' ? 'k = ' + best.g.k : '—';
-    results.push({ kind, label: binary ? PR_MODELS[kind] : PR_MODELS_REG[kind], cv: { mean: best.mean, sd: best.sd, all: best.all, per: best.per.map(q => q[metric]), grid: grid.length }, test: te, tuned, model: m, pred, oof: best.oof });
+    results.push({ kind, label: binary ? PR_MODELS[kind] : PR_MODELS_REG[kind], cv: { mean: best.mean, sd: best.sd, all: best.all, per: best.per.map(q => q[metric]), grid: grid.length }, test: te, tuned, g: best.g, model: m, pred, oof: best.oof });
     yield { p: done / steps, label: PR_MODELS[kind] + ' done' };
   }
   // ranking, and the extras for the best model

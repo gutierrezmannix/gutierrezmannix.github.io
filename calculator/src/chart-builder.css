@@ -78,3 +78,5 @@
 .cb .cb-score{gap:6px}
 .cb .cb-scorev{display:inline-flex;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;background:var(--c194F39,#194F39);color:#fff}
 .cb .cb-strip{margin-top:-6px}
+/* build .117: on a phone the chart keeps a readable size and scrolls sideways in its box (text stayed near 5 px) */
+@media (max-width:640px){.cb .cb-fig{overflow-x:auto;-webkit-overflow-scrolling:touch}.cb .cb-fig svg{min-width:640px}}

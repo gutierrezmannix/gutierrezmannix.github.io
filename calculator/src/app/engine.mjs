@@ -223,11 +223,11 @@ async function dtaRead(buf, prog) {
       vmaps[lname] = m;
       if (asc(vp, vp + 6) === '</lbl>') vp += 6; else vp = tStart + tableLen;
     }
-    const vlabs = Object.create(null); names.forEach((nm, i) => { if (lblNames[i] && vmaps[lblNames[i]]) vlabs[nm] = vmaps[lblNames[i]]; });
+    const vlabs = Object.create(null), vlabNames = Object.create(null); names.forEach((nm, i) => { if (lblNames[i] && vmaps[lblNames[i]]) { vlabs[nm] = vmaps[lblNames[i]]; vlabNames[nm] = lblNames[i]; } });   // build .117: the label set's own name, for  label list name
     // Stata dates are numbers with a display format: %td days, %tc / %tC milliseconds and %tm months since 1960. They are
     // read as dates (2019-01-02, 2019-01-02 07:30:00, 2019-01), as Excel dates are, so time charts and text over time find them.
     dtaDates(cols, rdFixed(skipTag(offs[5]), rel === 117 ? 49 : 57, K), N);
-    return { names, labels: varLabels, cols, vlabs, n: N };
+    return { names, labels: varLabels, cols, vlabs, vlabNames, n: N };
   }
   const ver = u8[0];
   if (![105, 108, 110, 111, 113, 114, 115].includes(ver)) throw new Error('unsupported .dta version (' + ver + '). Export as CSV, or save it again from a newer Stata (File → Save as).');
@@ -291,9 +291,9 @@ async function dtaRead(buf, prog) {
       vmaps[lname] = m;
     }
   } catch (e) { /* value labels are optional */ }
-  const vlabs = Object.create(null); names.forEach((nm, i) => { if (lblNames[i] && vmaps[lblNames[i]]) vlabs[nm] = vmaps[lblNames[i]]; });
+  const vlabs = Object.create(null), vlabNames = Object.create(null); names.forEach((nm, i) => { if (lblNames[i] && vmaps[lblNames[i]]) { vlabs[nm] = vmaps[lblNames[i]]; vlabNames[nm] = lblNames[i]; } });   // build .117: the label set's own name, for  label list name
   dtaDates(cols, fmts, N);
-  return { names, labels: varLabels, cols, vlabs, n: N };
+  return { names, labels: varLabels, cols, vlabs, vlabNames, n: N };
 }
 
 // ---------- SPSS .sav / .zsav ----------
@@ -2417,6 +2417,7 @@ function mapPrep(geo) {
   }
   const ALIAS_ES = {"BR":"Brasil","US":"Estados Unidos|EE.UU.|EEUU|Estados Unidos de America","DO":"Republica Dominicana|Rep. Dominicana","TT":"Trinidad y Tobago","BZ":"Belice","SR":"Surinam","MX":"Mejico","ES":"Espana","FR":"Francia","DE":"Alemania","GB":"Reino Unido|Inglaterra|Gran Bretana","IT":"Italia","NL":"Paises Bajos|Holanda","CH":"Suiza","SE":"Suecia","NO":"Noruega","DK":"Dinamarca","FI":"Finlandia","BE":"Belgica","RU":"Rusia","JP":"Japon","KR":"Corea del Sur","KP":"Corea del Norte","ZA":"Sudafrica","EG":"Egipto","MA":"Marruecos","TR":"Turquia","GR":"Grecia","PL":"Polonia","UA":"Ucrania","IE":"Irlanda","NZ":"Nueva Zelanda","PH":"Filipinas","SA":"Arabia Saudita|Arabia Saudi","IR":"Iran","IQ":"Irak","SY":"Siria","LB":"Libano","JO":"Jordania","PK":"Pakistan","AF":"Afganistan","KZ":"Kazajistan","UZ":"Uzbekistan","ET":"Etiopia","KE":"Kenia","CM":"Camerun","DZ":"Argelia","TN":"Tunez","LY":"Libia","SD":"Sudan","CI":"Costa de Marfil","RO":"Rumania","HU":"Hungria","CZ":"Republica Checa|Chequia","SK":"Eslovaquia","HR":"Croacia","BY":"Bielorrusia","LT":"Lituania","LV":"Letonia","EE":"Estonia","IS":"Islandia","GL":"Groenlandia","TH":"Tailandia","KH":"Camboya","MY":"Malasia","MM":"Birmania","BD":"Banglades","SI":"Eslovenia","AT":"Austria","CN":"China","HT":"Haiti","PE":"Peru","PA":"Panama","CA":"Canada"};
   for (const [a2, names] of Object.entries(ALIAS_ES)) { const fi = look.get(mapNorm(a2)); if (fi == null) continue; names.split('|').forEach(n => look.set(mapNorm(n), fi)); }
+  { const k = feats.findIndex(f => /kosovo/i.test(String(f.name))); if (k >= 0) ['xk', 'xkx', 'kos', 'kosovo'].forEach(c => { if (!look.has(c)) look.set(c, k); }); }   // build .117: Kosovo's user-assigned codes (no ISO code in Natural Earth)
   feats.forEach((f, i) => { if (!look.has(mapNorm(f.name))) look.set(mapNorm(f.name), i); if (!f.nice) f.nice = f.name; });
   let X0 = Infinity, X1 = -Infinity, Y0 = Infinity, Y1 = -Infinity;
   feats.forEach(f => { X0 = Math.min(X0, f.bb[0]); Y0 = Math.min(Y0, f.bb[1]); X1 = Math.max(X1, f.bb[2]); Y1 = Math.max(Y1, f.bb[3]); });
@@ -3160,7 +3161,11 @@ export function csPretty(lo,hi,n=5,integer=false){const span=hi-lo;if(!(span>0)|
 // for another series, or a step of a time grid that is mostly regular, e.g. annual data).
 export function csSegments(pts,times){const U=[...new Set(times)].filter(num).sort((a,b)=>a-b),at=new Map(U.map((t,i)=>[t,i])),d=U.slice(1).map((v,i)=>v-U[i]),s=Math.min(...d),regular=s>0&&d.every(v=>Math.abs(v/s-Math.round(v/s))<1e-6)&&d.filter(v=>v<s*(1+1e-6)).length*2>d.length;const segs=[];let cur=[];pts.forEach((p,i)=>{if(i){const q=pts[i-1];if(at.get(p.x)-at.get(q.x)>1||(regular&&p.x-q.x>s*(1+1e-6))){segs.push(cur);cur=[];}}cur.push(p);});if(cur.length)segs.push(cur);return segs;}
 export function csRange(a,zero=false){let lo=Infinity,hi=-Infinity;for(const v of a)if(num(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}if(!num(lo))return [0,1];if(zero){lo=Math.min(0,lo);hi=Math.max(0,hi);}if(lo===hi){const d=Math.abs(lo)*.05||.5;return [lo-d,hi+d];}return [lo,hi];}
-export function csSummary(points,critical){const n=points.length;if(!n)return null;let sw=0,sw2=0,sy=0;for(const p of points){sw+=p.w;sw2+=p.w*p.w;sy+=p.y*p.w;}const mean=sy/sw,den=sw-sw2/sw;let ss=0;for(const p of points)ss+=p.w*(p.y-mean)**2;const variance=den>0?ss/den:NaN,neff=sw*sw/sw2,se=Math.sqrt(variance/neff),z=critical?critical(neff-1):1.96;return {n,weight:sw,mean,sd:Math.sqrt(variance),se,lo:mean-z*se,hi:mean+z*se,neff};}
+// build .117: the standard error is Stata's  mean y [pw=w]  (linearised: n/(n-1) Σ w²(y−m)², over (Σw)², df n−1); without a
+// weight it is s/√n, the Student t interval
+export function csSummary(points,critical){const n=points.length;if(!n)return null;let sw=0,sw2=0,sy=0;for(const p of points){sw+=p.w;sw2+=p.w*p.w;sy+=p.y*p.w;}const mean=sy/sw,den=sw-sw2/sw;let ss=0,s2=0;for(const p of points){ss+=p.w*(p.y-mean)**2;s2+=p.w*p.w*(p.y-mean)**2;}const variance=den>0?ss/den:NaN,neff=sw*sw/sw2,se=n>1?Math.sqrt(n/(n-1)*s2)/sw:NaN,z=critical?critical(n-1):1.96;return {n,weight:sw,mean,sd:Math.sqrt(variance),se,lo:mean-z*se,hi:mean+z*se,neff,weighted:points.some(p=>p.w!==points[0].w)};}
+// a proportion's interval: Wilson without a weight; with one, Stata's  proportion [pw]  (logit transform of the linearised SE)
+export function csPropCI(rows,d,o={}){if(!d.weighted)return csWilson(rows.reduce((t,r)=>t+r.y,0),rows.length,o.z);const p=d.mean,t=o.critical?o.critical(d.n-1):(o.z||1.959963984540054);if(!(p>0&&p<1))return [p,p];const l=Math.log(p/(1-p)),h=t*d.se/(p*(1-p)),f=x=>1/(1+Math.exp(-x));return [f(l-h),f(l+h)];}
 export function csWilson(success,n,z=1.959963984540054){if(n<=0)return [NaN,NaN];const p=success/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return [Math.max(0,c-h),Math.min(1,c+h)];}
 export function csSurvival(rows){const sorted=rows.slice().sort((a,b)=>a.x-b.x),pts=[{x:0,y:1,lo:1,hi:1}],censors=[];let risk=sorted.length,s=1,g=0;for(let i=0;i<sorted.length;){const t=sorted[i].x;let d=0,c=0;while(i<sorted.length&&sorted[i].x===t){sorted[i++].y===1?d++:c++;}if(d){s*=1-d/risk;if(risk>d)g+=d/(risk*(risk-d));const se=s*Math.sqrt(g);pts.push({x:t,y:s,lo:Math.max(0,s-1.96*se),hi:Math.min(1,s+1.96*se),risk,events:d});}if(c)censors.push({x:t,y:s,n:c});risk-=d+c;}return {pts,censors,n:sorted.length};}
 function kde(rows,grid){const d=csSummary(rows),h=1.06*(d.sd||Math.abs(d.mean)*.01||1)*Math.max(2,d.neff)**(-.2),sw=d.weight;let evalRows=rows;if(rows.length>20000){const lo=grid[0],hi=grid[grid.length-1],step=(hi-lo)/2047||1,bins=new Float64Array(2048);for(const p of rows)bins[Math.min(2047,Math.max(0,Math.round((p.y-lo)/step)))]+=p.w;evalRows=Array.from(bins,(w,i)=>({y:lo+i*step,w})).filter(p=>p.w>0);}return grid.map(x=>{let s=0;for(const p of evalRows)s+=p.w*Math.exp(-.5*((x-p.y)/h)**2);return {x,y:s/(sw*h*Math.sqrt(2*Math.PI))};});}
@@ -3177,7 +3182,7 @@ export function csPrepare(kind,o={}){
   rows.push({x:xx,y:yy,w:ww,g:g[i]==null?'All':String(g[i]),f:facet[i]==null?'All':String(facet[i]),lo:lo[i],hi:hi[i],i});
  }
  if(!rows.length)throw Error('No complete observations for these selections.');
- if(rows.length>0&&['proportion','survival','paired','mean'].includes(kind)&&w)throw Error('Clear the weight in Settings for this chart. Confidence intervals and paired/survival displays currently require unweighted observations.');
+ if(rows.length>0&&['survival','paired'].includes(kind)&&w)throw Error('Clear the weight in Settings for this chart: paired and survival displays use unweighted observations.');/* build .117: means and proportions take the weight (Stata's mean / proportion [pw] intervals) */
  if(kind==='survival'&&rows.some(r=>r.x<0||![0,1].includes(r.y)))throw Error('Duration must be nonnegative and event status must be 0 (censored) or 1 (event).');
  if(kind==='proportion'&&rows.some(r=>![0,1].includes(r.y)))throw Error('Select a numeric outcome coded 0 / 1 for proportions.');
  const panels=new Map();for(const r of rows){if(!panels.has(r.f))panels.set(r.f,[]);panels.get(r.f).push(r);}if(panels.size>24)throw Error('Choose a facet variable with no more than 24 observed categories.');
@@ -3210,7 +3215,7 @@ export function csScene(kind,data,o={}){
   let parts=groups.map(k=>({label:k,rows:rows.filter(r=>r.g===k)}));if(kind==='violin')parts=unique(rows,'x').map(k=>({label:k,rows:rows.filter(r=>r.x===k)}));groupCheck(parts);const range=csRange(rows.map(r=>r.y)),grid=Array.from({length:100},(_,i)=>range[0]+i*(range[1]-range[0])/99);const curves=parts.map(p=>({...p,curve:kde(p.rows,grid)}));
   if(kind==='density'){axes(grid,curves.flatMap(p=>p.curve.map(q=>q.y)),true);curves.forEach((p,i)=>a.push(`<path d="${path(p.curve)}" fill="none" stroke="${color(i)}" stroke-width="2.5"/>`));legend(parts.map(p=>p.label));}else{axes([0,parts.length],grid);curves.forEach((p,i)=>{const peak=Math.max(...p.curve.map(q=>q.y)),cx=L+(i+.5)*PW/parts.length,hw=PW/parts.length*.4;const pts=p.curve.map(q=>[cx+hw*q.y/peak,Y(q.x)]).concat(p.curve.slice().reverse().map(q=>[cx-hw*q.y/peak,Y(q.x)]));a.push(`<path d="M${pts.map(p=>p.join(',')).join('L')}Z" fill="${color(i)}" fill-opacity=".55" stroke="#20362F"/>`);if(o.points)p.rows.filter((p,j)=>j%Math.max(1,Math.ceil(p.rows.length/400))===0).forEach((r,j)=>a.push(circle(cx+((j*137%101)/100-.5)*hw*.7,Y(r.y),'#20362F',2)));});labels(parts.map(p=>p.label));}table=parts.map(p=>{const d=csSummary(p.rows);return [p.label,d.n,d.mean,d.sd];});note='Gaussian kernel; bandwidth = 1.06 × SD × effective N^(−1/5). Density evaluated over the observed range; groups over 20,000 observations use a 2,048-bin approximation. Individual points, when enabled, are capped at 400 per violin.';
  }else if(['mean','proportion'].includes(kind)){
-  const cats=unique(rows,'x');groupCheck(cats);const estimates=cats.map(k=>{const rr=rows.filter(r=>r.x===k),d=csSummary(rr,o.critical);if(rr.length<2&&kind==='mean')throw Error('Every group needs at least two complete observations for mean confidence intervals.');if(kind==='proportion'){const b=csWilson(sum(rr.map(r=>r.y)),rr.length,o.z);d.lo=b[0];d.hi=b[1];}return {x:k,...d};});axes([0,cats.length],estimates.flatMap(p=>[p.lo,p.hi]),kind==='proportion');estimates.forEach((p,i)=>{const x=L+(i+.5)*PW/cats.length;a.push(line(x,Y(p.lo),x,Y(p.hi),`stroke="${color(i)}" stroke-width="2"`),line(x-5,Y(p.lo),x+5,Y(p.lo),'stroke="#20362F"'),line(x-5,Y(p.hi),x+5,Y(p.hi),'stroke="#20362F"'),circle(x,Y(p.mean),color(i)));table.push([p.x,p.n,p.mean,p.lo,p.hi]);});labels(cats);note=kind==='mean'?'Unweighted group means with Student t confidence intervals.':'Unweighted proportions with Wilson score confidence intervals.';
+  const cats=unique(rows,'x');groupCheck(cats);const estimates=cats.map(k=>{const rr=rows.filter(r=>r.x===k),d=csSummary(rr,o.critical);if(rr.length<2&&kind==='mean')throw Error('Every group needs at least two complete observations for mean confidence intervals.');if(kind==='proportion'){const b=csPropCI(rr,d,o);d.lo=b[0];d.hi=b[1];}return {x:k,...d};});axes([0,cats.length],estimates.flatMap(p=>[p.lo,p.hi]),kind==='proportion');estimates.forEach((p,i)=>{const x=L+(i+.5)*PW/cats.length;a.push(line(x,Y(p.lo),x,Y(p.hi),`stroke="${color(i)}" stroke-width="2"`),line(x-5,Y(p.lo),x+5,Y(p.lo),'stroke="#20362F"'),line(x-5,Y(p.hi),x+5,Y(p.hi),'stroke="#20362F"'),circle(x,Y(p.mean),color(i)));table.push([p.x,p.n,p.mean,p.lo,p.hi]);});labels(cats);note=kind==='mean'?'Unweighted group means with Student t confidence intervals.':'Unweighted proportions with Wilson score confidence intervals.';
  }else if(['dumbbell','slope','paired'].includes(kind)){
   
   const paired=kind==='paired',cats=unique(rows,'x');if(!paired)groupCheck(cats);const pts=paired?rows.map(r=>({label:String(r.i+1),before:r.x,after:r.y})):cats.map(k=>{const rr=rows.filter(r=>r.x===k);if(rr.some(r=>!num(r.lo)))throw Error('Select the first-value column as well as the second-value column.');return {label:k,before:csSummary(rr.map(r=>({...r,y:r.lo}))).mean,after:csSummary(rr).mean};});const names=[o.firstLabel||(paired?o.x:o.lo)||'First value',o.secondLabel||o.y||'Second value'],vr=csRange(pts.flatMap(p=>[p.before,p.after])),vpad=(vr[1]-vr[0])*.06;axes(kind==='dumbbell'?[vr[0]-vpad,vr[1]+vpad]:kind==='slope'?[-.12,1.42]:[-.08,1.08],kind==='dumbbell'?[0,pts.length]:[vr[0]-vpad,vr[1]+vpad]);if(kind!=='dumbbell')names.forEach((n,j)=>a.push(tx(X(j),T+PH+22,n,'text-anchor="middle" font-weight="bold"')));const ends=[];pts.filter((p,i)=>i%Math.max(1,Math.ceil(pts.length/2000))===0).forEach((p,i)=>{if(kind==='dumbbell'){const y=T+(i+.5)*PH/pts.length;a.push(line(X(p.before),y,X(p.after),y,'stroke="#536159" stroke-width="2"'),circle(X(p.before),y,color(0)),circle(X(p.after),y,color(1)),tx(L-8,y+4,p.label,'text-anchor="end"'));}else if(paired){const dir=p.after>p.before?'#357F93':p.after<p.before?'#B0572F':'#8A8F86';a.push(line(X(0),Y(p.before),X(1),Y(p.after),`stroke="${dir}" stroke-opacity="${pts.length>200?.3:.6}"`),circle(X(0),Y(p.before),color(0),2),circle(X(1),Y(p.after),color(1),2));}else{a.push(line(X(0),Y(p.before),X(1),Y(p.after),`stroke="${color(i)}" stroke-width="2" stroke-opacity="1"`),circle(X(0),Y(p.before),color(i),4,p.label+': '+fmt(p.before)),circle(X(1),Y(p.after),color(i),4,p.label+': '+fmt(p.after)));ends.push({y:Y(p.after),label:p.label,c:color(i)});}});
@@ -3282,7 +3287,6 @@ export function csGeoScene(data,o={}){
  for(const p of paths){let d='';for(const poly of p.polys)for(const ring of poly)d+='M'+ring.map(q=>X(q[0])+','+Y(-q[1])).join('L')+'Z';markup+=`<path d="${d}" fill="${p.v==null?'#D8DED2':o.color||'#2E7D58'}" fill-opacity="${p.v==null?1:.15+.85*(p.v-min)/(max-min)}" stroke="#20362F" stroke-width=".7" fill-rule="evenodd"><title>${esc(p.id+': '+(p.v==null?'No data':fmt(p.v)))}</title></path>`;table.push([p.id,p.v]);}markup+=`<text x="40" y="480" font-family="sans-serif" font-size="13">${esc('Value scale: '+fmt(min)+' to '+fmt(max)+'; gray = no matched data')}</text>`;
  return {markup,width:820,height:500,table,n:data.n,excluded:data.excluded,note:matched+' matched areas; '+unmatched+' boundary areas without data; '+[...values.keys()].filter(k=>!seen.has(k)).length+' dataset identifiers without boundaries. Mean values; planar view of supplied coordinates.'};
 }
-
 // GM26 chart engine end
 // GM26 chart builder begin
 // ---- GM26 chart builder: one look for every chart — names for categories, values on the chart, a color per category.
@@ -3586,7 +3590,8 @@ function cbDrawXY(C, M) {
     xt = []; for (let t = t0; t <= hi + 1e-9 && xt.length < 400; t += st) xt.push(t);
   } else if (xStep && (xr[1] - xr[0]) / xStep <= 400) { xt = []; for (let k = Math.ceil(xr[0] / xStep - 1e-9); k * xStep <= xr[1] + 1e-9; k++) xt.push(Number((k * xStep).toPrecision(12))); }
   else xt = cbTicks(xr[0], xr[1], Math.max(3, Math.min(10, Math.floor(PW / 90))), !!M.xTime && obsX.every(Number.isInteger));
-  const xtTxt = t => M.xTime ? xLab(t) : tickFmt(t, xt, false, {}), xtW = Math.max(20, ...xt.map(t => cbTextW(xtTxt(t), C.F.tick, true)));
+  const yearish = xt.length > 1 && xt.every(t => Number.isInteger(t) && t >= 1800 && t <= 2200);   // build .117: years print as 2016, not 2,016
+  const xtTxt = t => M.xTime ? xLab(t) : yearish ? String(t) : tickFmt(t, xt, false, {}), xtW = Math.max(20, ...xt.map(t => cbTextW(xtTxt(t), C.F.tick, true)));
   const xRot = xt.length > 1 && xt.length * xtW * 1.15 > PW; // labels that would touch are tilted, never dropped
   const B = 30 + (xRot ? Math.round(xtW * 0.7) : 0) + foot.h + (xTitle ? C.F.lab + 14 : 0) + bottomLeg, PH = H - T - B;
   const X = x => L + (x - xr[0]) / (xr[1] - xr[0]) * PW;
@@ -3822,8 +3827,13 @@ function cbDrawMatrix(C, M) {
 // text naturally, and “Other (combined)” always last
 export const CB_OTHER = 'Other (combined)';
 const cbLead = s => { const m = /^\s*(-?[\d,]*\d(?:\.\d+)?)/.exec(s); return m ? +m[1].replace(/,/g, '') : NaN; };
+// build .117: labelled answers sort by their codes (Nada 1 → Poco 2 → Algo 3 …), not alphabetically; the page sets the
+// codes of the chart's variables while it computes the chart
+let CB_RANK = null;
+export function cbSetRank(m) { CB_RANK = m && m.size ? m : null; }
 export const cbNatural = (a, b) => {
   a = String(a); b = String(b); if (a === CB_OTHER || b === CB_OTHER) return (a === CB_OTHER) - (b === CB_OTHER);
+  if (CB_RANK) { const ra = CB_RANK.get(a), rb = CB_RANK.get(b); if (ra != null && rb != null && ra !== rb) return ra - rb; }
   const x = cbLead(a), y = cbLead(b); if (isFinite(x) && isFinite(y) && x !== y) return x - y;
   return a.localeCompare(b, undefined, { numeric: true });
 };
@@ -3923,7 +3933,9 @@ export function cbHistBins(d, nb) {
 }
 // box statistics from descNum output (whiskers as the legacy chart: 1.5 × IQR, clipped to the data)
 export function cbBoxStats(key, d) {
-  const iqr = d.q3 - d.q1, wlo = Math.max(d.mn, d.q1 - 1.5 * iqr), whi = Math.min(d.mx, d.q3 + 1.5 * iqr), out = [];
+  // build .117: whiskers end at the last data point inside 1.5 × IQR (R's boxplot, Stata's graph box), not at the fence
+  const iqr = d.q3 - d.q1, flo = d.q1 - 1.5 * iqr, fhi = d.q3 + 1.5 * iqr, out = []; let wlo = Math.max(d.mn, flo), whi = Math.min(d.mx, fhi);
+  if (d.xs && d.n) { let a = Infinity, b = -Infinity; for (let i = 0; i < d.n; i++) { const v = d.xs[i]; if (v >= flo && v < a) a = v; if (v <= fhi && v > b) b = v; } if (isFinite(a)) wlo = a; if (isFinite(b)) whi = b; }
   if (d.xs) for (let i = 0; i < d.n && out.length < 250; i += Math.max(1, Math.floor(d.n / 4000))) { const v = d.xs[i]; if (v < wlo || v > whi) out.push(v); }
   return { key, q1: d.q1, med: d.med, q3: d.q3, wlo, whi, mean: d.mean, n: d.n, out, lo: d.mn, hi: d.mx };
 }
@@ -3969,15 +3981,16 @@ export function cbModel(kind, data, o = {}) {
   }
   if (kind === 'mean' || kind === 'proportion') {
     const cats = cbU(rows, 'x'); cbCap(cats);
-    const byX = cbBy(rows, r => r.x), est = cats.map(k => { const rr = byX.get(k) || [], d = csSummary(rr, o.critical); if (rr.length < 2 && kind === 'mean') throw Error('Every group needs at least two complete observations for mean confidence intervals.'); if (kind === 'proportion') { const b = csWilson(sum(rr.map(r => r.y)), rr.length, o.z); d.lo = b[0]; d.hi = b[1]; } return { x: k, ...d }; });
+    const byX = cbBy(rows, r => r.x), est = cats.map(k => { const rr = byX.get(k) || [], d = csSummary(rr, o.critical); if (rr.length < 2 && kind === 'mean') throw Error('Every group needs at least two complete observations for mean confidence intervals.'); if (kind === 'proportion') { const b = csPropCI(rr, d, o); d.lo = b[0]; d.hi = b[1]; } return { x: k, ...d }; });
     const k = kind === 'proportion' && o.asPercent !== false ? 100 : 1;
-    return Object.assign(base, { type: 'cat', mode: 'ci', cats, series: ['All'], seriesKeys: ['All'], colorBy: 'cat', vals: est.map(p => [{ v: k * p.mean, lo: k * p.lo, hi: k * p.hi, n: p.n }]), pct: k === 100, zero: kind === 'proportion', table: est.map(p => [p.x, p.n, p.mean, p.lo, p.hi]), headers: ['Group', 'N', 'Estimate', 'Lower CI', 'Upper CI'], note: kind === 'mean' ? 'Group means with Student t confidence intervals.' : 'Proportions with Wilson score confidence intervals.' });
+    return Object.assign(base, { type: 'cat', mode: 'ci', cats, series: ['All'], seriesKeys: ['All'], colorBy: 'cat', vals: est.map(p => [{ v: k * p.mean, lo: k * p.lo, hi: k * p.hi, n: p.n }]), pct: k === 100, zero: kind === 'proportion', table: est.map(p => [p.x, p.n, p.mean, p.lo, p.hi]), headers: ['Group', 'N', 'Estimate', 'Lower CI', 'Upper CI'], note: (est.some(p => p.weighted) ? (kind === 'mean' ? 'Weighted group means; standard errors as Stata\u2019s mean [pw] (linearised), t with n \u2212 1 df.' : 'Weighted proportions; intervals as Stata\u2019s proportion [pw] (logit transform of the linearised SE).') : kind === 'mean' ? 'Group means with Student t confidence intervals.' : 'Proportions with Wilson score confidence intervals.') });
   }
   if (['dumbbell', 'slope', 'paired'].includes(kind)) {
-    const paired = kind === 'paired', cats = cbU(rows, 'x'); if (!paired) cbCap(cats);
-    const byXp = paired ? null : cbBy(rows, r => r.x), pts = paired ? rows.map(r => ({ label: String(r.i + 1), before: r.x, after: r.y })) : cats.map(k => { const rr = byXp.get(k) || []; if (rr.some(r => !(typeof r.lo === 'number' && isFinite(r.lo)))) throw Error('Select the first-value column as well as the second-value column.'); return { label: k, before: csSummary(rr.map(r => ({ ...r, y: r.lo }))).mean, after: csSummary(rr).mean }; });
+    const paired = kind === 'paired', cats = cbU(rows, 'x'); if (!paired) cbCap(cats); let dropPairs = 0;
+    const byXp = paired ? null : cbBy(rows, r => r.x), pts = paired ? rows.map(r => ({ label: String(r.i + 1), before: r.x, after: r.y })) : cats.map(k => { const r0 = byXp.get(k) || [], rr = r0.filter(r => typeof r.lo === 'number' && isFinite(r.lo)); dropPairs += r0.length - rr.length; if (!rr.length) throw Error(r0.length ? 'No row of “' + k + '” has the first value: select the first-value column, or check its missing values.' : 'Select the first-value column as well as the second-value column.'); return { label: k, before: csSummary(rr.map(r => ({ ...r, y: r.lo }))).mean, after: csSummary(rr).mean }; });   // build .117: complete pairs only, counted below
     const names = [o.firstLabel || (paired ? o.x : o.lo) || 'First value', o.secondLabel || o.y || 'Second value'];
     const M = Object.assign(base, { type: 'pair', kind, pts, names, seriesNames: { __first: names[0], __second: names[1] }, seriesKeys: kind === 'slope' ? pts.map(p => p.label) : ['__first', '__second'], table: pts.map(p => [p.label, p.before, p.after, p.after - p.before]), headers: ['Category', names[0], names[1], 'Change'] });
+    if (!paired && dropPairs) M.note = 'Both means use the rows that have both values: ' + dropPairs + (dropPairs === 1 ? ' row with only the second value is' : ' rows with only the second value are') + ' left out.';
     if (paired) { const n = pts.length, mb = sum(pts.map(p => p.before)) / n, ma = sum(pts.map(p => p.after)) / n, up = pts.filter(p => p.after > p.before).length, dn = pts.filter(p => p.after < p.before).length; M.meanBefore = mb; M.meanAfter = ma; M.note = 'Mean ' + cbFmt(mb) + ' → ' + cbFmt(ma) + ' (change ' + (ma - mb >= 0 ? '+' : '') + cbFmt(ma - mb) + '). ' + up + ' of ' + n + ' pairs increased (blue), ' + dn + ' decreased (rust).'; }
     else M.note = 'Each ' + (kind === 'slope' ? 'line' : 'pair of dots') + ' joins the mean of ' + names[0] + ' to the mean of ' + names[1] + ' within a category.';
     return M;
@@ -4121,7 +4134,7 @@ function mlLayout(PJ, fis, maxInsets) {
 export function mlBreaks(values, method, k, custom) {
   const v = values.filter(x => typeof x === 'number' && isFinite(x)).sort((a, b) => a - b); if (!v.length) return [];
   if (method === 'custom') { const c = String(custom || '').split(/[;,\s]+/).map(Number).filter(isFinite).sort((a, b) => a - b); return [...new Set(c)].filter(x => x > v[0] && x < v[v.length - 1] || x > v[0] && x <= v[v.length - 1]).slice(0, 9); }
-  k = Math.max(2, Math.min(9, k || 5)); const u = [...new Set(v)]; if (u.length <= k) return u.slice(1);
+  k = Math.max(2, Math.min(9, k || 5)); const u = [...new Set(v)]; if (u.length <= k) return u.slice(0, -1);   // build .117: one class per value (a value is the top of its class), so 0 and 1 differ
   if (method === 'equal') { const lo = v[0], hi = v[v.length - 1]; return Array.from({ length: k - 1 }, (_, i) => lo + (hi - lo) * (i + 1) / k); }
   if (method === 'jenks') return mlJenks(v, k);
   const q = []; for (let i = 1; i < k; i++) { const x = (v.length - 1) * i / k, lo = Math.floor(x); q.push(v[lo] + (v[Math.min(lo + 1, v.length - 1)] - v[lo]) * (x - lo)); }
@@ -4260,9 +4273,15 @@ function mlDraw(C, M) {
       const gw = Math.min(320, PW * 0.5); for (let i = 0; i < 48; i++) parts.push(`<rect x="${(24 + i * gw / 48).toFixed(1)}" y="${ly}" width="${(gw / 48 + 0.6).toFixed(1)}" height="12" fill="${colorOf(-1) && (() => { const x = i / 47 * 8, j = Math.min(7, Math.floor(x)); return cbMix(ramp[j], ramp[j + 1], x - j); })()}"/>`);
       parts.push(C.T(24, ly + 28, fmtV(vmin), `fill="${CBC.mut}"`, C.F.tick, true), C.T(24 + gw, ly + 28, fmtV(vmax), `text-anchor="end" fill="${CBC.mut}"`, C.F.tick, true));
     } else {
-      const edges = [vmin, ...breaks, vmax], bw = Math.min(110, (PW - 120) / ramp.length);
+      const edges = [vmin, ...breaks, vmax], bw = Math.min(110, (PW - 120) / ramp.length), uq = [...new Set(vals)].sort((a, b) => a - b), discrete = method !== 'custom' && uq.length === ramp.length && breaks.length === uq.length - 1 && breaks.every((b, i) => b === uq[i]);
       ramp.forEach((c, i) => { const x = 24 + i * bw, cnt = vals.filter(v => classOf(v) === i).length; parts.push(`<rect x="${x.toFixed(1)}" y="${ly}" width="${(bw - 2).toFixed(1)}" height="13" fill="${c}"><title>${cbEsc(cnt + ' areas')}</title></rect>`); });
-      edges.forEach((e, i) => parts.push(C.T(24 + i * bw - (i === 0 ? 0 : 1), ly + 29, fmtV(i === 0 || i === edges.length - 1 ? e : mlNice(e)), `text-anchor="${i === 0 ? 'start' : i === edges.length - 1 ? 'end' : 'middle'}" fill="${CBC.mut}"`, C.F.tick, true)));
+      if (discrete) uq.forEach((e, i) => parts.push(C.T(24 + i * bw + (bw - 2) / 2, ly + 29, fmtV(e), `text-anchor="middle" fill="${CBC.mut}"`, C.F.tick, true)));   // build .117: few values, one label per box
+      else {
+        // build .117: enough decimals that neighbouring edges never print the same number
+        const ev = edges.map((e, i) => i === 0 || i === edges.length - 1 ? e : mlNice(e)); let labs = ev.map(fmtV);
+        if (o.decimals == null && typeof cbFmt === 'function') for (let d = 0; d <= 4 && labs.some((t, i) => i && t === labs[i - 1]); d++) labs = ev.map(v => cbFmt(v, { pct: M.pct || o.fmt === 'pct', fmt: o.fmt, decimals: d }));
+        edges.forEach((e, i) => parts.push(C.T(24 + i * bw - (i === 0 ? 0 : 1), ly + 29, labs[i], `text-anchor="${i === 0 ? 'start' : i === edges.length - 1 ? 'end' : 'middle'}" fill="${CBC.mut}"`, C.F.tick, true)));
+      }
     }
     const nx = 24 + Math.min(PW - 110, (method === 'continuous' ? Math.min(320, PW * 0.5) : Math.min(110, (PW - 120) / ramp.length) * ramp.length) + 22);
     parts.push(`<rect x="${nx}" y="${ly}" width="13" height="13" fill="${noData}" stroke="#CFC7B8"/>`, C.T(nx + 19, ly + 11, 'No data', `fill="${CBC.mut}"`, C.F.leg));
@@ -4371,21 +4390,22 @@ const pr_sortIdx = (idx, key) => idx.slice().sort((p, q) => key[p] - key[q]);
 // ---- the design matrix: columns of Float64Array (NaN = missing number); every column belongs to one variable
 // vars: [{ name, kind: 'num' | 'cat', a: Float64Array | Array, labels?: Map code → label }]; rows: Int32Array of row ids
 export function prDesign(vars, rows, o = {}) {
-  const feats = [], groups = [], n = rows.length;
+  const feats = [], groups = [], n = rows.length, skipped = [];
   for (let v = 0; v < vars.length; v++) {
     const V = vars[v];
     if (V.kind === 'num') { const a = new Float64Array(n); let miss = 0; for (let i = 0; i < n; i++) { const x = V.a[rows[i]]; a[i] = pr_isNum(x) ? x : NaN; if (!pr_isNum(x)) miss++; } feats.push({ name: V.name, v, kind: 'num', a, miss }); groups.push([feats.length - 1]); continue; }
     // codes: count the levels on the rows given; the most frequent level is the reference; rare levels (< 1% and < 20 rows) pool into "other"
     const cnt = new Map(), key = new Array(n);
     for (let i = 0; i < n; i++) { const x = V.a[rows[i]]; const k = x == null || x === '' || (typeof x === 'number' && !isFinite(x)) ? '\u0000missing' : String(x); key[i] = k; cnt.set(k, (cnt.get(k) || 0) + 1); }
-    const lv = [...cnt.entries()].sort((p, q) => q[1] - p[1]); if (lv.length < 2) continue;
+    const lv = [...cnt.entries()].sort((p, q) => q[1] - p[1]); if (lv.length < 2) { skipped.push({ name: V.name, why: 'one value' }); continue; }
     const minN = Math.min(20, Math.max(2, Math.floor(n * 0.01))), keep = lv.filter(e => e[1] >= minN), rare = new Set(lv.filter(e => e[1] < minN).map(e => e[0]));
     const levels = keep.map(e => e[0]); if (rare.size) levels.push('\u0000other');
+    if (levels.length < 2) { skipped.push({ name: V.name, why: 'rare' }); continue; }   // build .117: every level rare (each under 1% of the rows and under 20) — nothing to compare against
     const ref = levels[0], g = [];
     for (let L = 1; L < levels.length; L++) { const lev = levels[L], a = new Float64Array(n); for (let i = 0; i < n; i++) a[i] = (lev === '\u0000other' ? rare.has(key[i]) : key[i] === lev) ? 1 : 0; const lab = lev === '\u0000missing' ? 'missing' : lev === '\u0000other' ? 'other' : (V.labels && V.labels.get(Number(lev))) || lev; feats.push({ name: V.name + ' = ' + lab, v, kind: 'dummy', level: lev, levelLabel: lab, a, miss: 0 }); g.push(feats.length - 1); }
     groups.push(g); feats[g[0]].ref = (V.labels && V.labels.get(Number(ref))) || (ref === '\u0000missing' ? 'missing' : ref);
   }
-  return { n, feats, groups, names: vars.map(v => v.name), X: feats.map(f => f.a) };
+  return { n, feats, groups, names: vars.map(v => v.name), X: feats.map(f => f.a), skipped };
 }
 
 // ---- splits
@@ -4633,8 +4653,12 @@ export function* prRun(D, y, w, spec) {
   const metricOf = (idx, p) => binary ? prBinMetrics(y, p, w, idx, spec.thr == null ? null : spec.thr) : prRegMetrics(y, p, w, idx);
   const baseRate = (() => { let s = 0, sw = 0; for (const i of train) { s += (w ? w[i] : 1) * y[i]; sw += w ? w[i] : 1; } return s / sw; })();
   const thr = spec.thr == null ? (binary ? baseRate : null) : spec.thr;
-  // the null model: the training mean for everyone
-  { const p = new Float64Array(n).fill(baseRate); const te = binary ? prBinMetrics(y, p, w, test, thr) : prRegMetrics(y, p, w, test); results.push({ kind: 'null', label: binary ? 'Always the most common answer (null model)' : 'The mean of the training set (null model)', cv: null, test: te, tuned: '' }); }
+  // the null model: the training mean for everyone; build .117: scored by the same folds (the test set stays closed)
+  { const p = new Float64Array(n).fill(baseRate); const te = binary ? prBinMetrics(y, p, w, test, thr) : prRegMetrics(y, p, w, test);
+    const per = byFold.map(({ tr, va }) => { let s = 0, sw = 0; for (const i of tr) { s += (w ? w[i] : 1) * y[i]; sw += w ? w[i] : 1; } return metricOf(va, new Float64Array(n).fill(s / sw)); });
+    const vals = per.map(q => q[metric]).filter(pr_isNum), mean = vals.reduce((a, b) => a + b, 0) / (vals.length || 1), sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / Math.max(1, vals.length - 1));
+    const allm = {}; for (const k of Object.keys(per[0] || {})) { const v = per.map(q => q[k]).filter(pr_isNum); allm[k] = v.reduce((a, b) => a + b, 0) / (v.length || 1); }
+    results.push({ kind: 'null', label: binary ? 'The training share for everyone (null model)' : 'The mean of the training set (null model)', cv: { mean, sd, all: allm, per: per.map(q => q[metric]), grid: 1 }, test: te, tuned: '' }); }
   for (const kind of kinds) {
     const grid = prGrid(kind, X.length, train.length, binary); let best = null;
     const cands = kind === 'boost' ? [grid] : grid.map(g => [g]);   // boosting: one fit per fold, the rounds read off the same sequence
@@ -4658,7 +4682,7 @@ export function* prRun(D, y, w, spec) {
     const pred = prPredict(m, X, Int32Array.from(Array.from({ length: n }, (_, i) => i)));
     const te = metricOf(test, pred);
     const tuned = kind === 'lasso' ? 'λ = ' + m.lambda.toPrecision(3) + ' (1-se) · ' + m.nonzero + ' of ' + X.length + ' terms kept' : kind === 'tree' ? 'depth ' + best.g.maxDepth : kind === 'forest' ? (spec.trees || 200) + ' trees · mtry ' + best.g.mtry : kind === 'boost' ? best.g.rounds + ' rounds · depth 3' : kind === 'knn' ? 'k = ' + best.g.k : '—';
-    results.push({ kind, label: binary ? PR_MODELS[kind] : PR_MODELS_REG[kind], cv: { mean: best.mean, sd: best.sd, all: best.all, per: best.per.map(q => q[metric]), grid: grid.length }, test: te, tuned, model: m, pred, oof: best.oof });
+    results.push({ kind, label: binary ? PR_MODELS[kind] : PR_MODELS_REG[kind], cv: { mean: best.mean, sd: best.sd, all: best.all, per: best.per.map(q => q[metric]), grid: grid.length }, test: te, tuned, g: best.g, model: m, pred, oof: best.oof });
     yield { p: done / steps, label: PR_MODELS[kind] + ' done' };
   }
   // ranking, and the extras for the best model

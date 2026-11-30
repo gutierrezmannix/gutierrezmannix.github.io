@@ -76,3 +76,15 @@ with **← Back to Create it · Change values**. The Make a new variable tab alw
 recipe still open it directly. Create your own dataset and File → Create a new dataset open here too.
 Tests: `tests/data-edit-component.test.mjs` (generate 0 / 1 / text, replace with two conditions, the logged
 commands, a name that exists) and `tests/data-edit-e2e.cjs` (the steps in the browser).
+
+## Build .118 — audit fixes
+
+- **Undo keeps the scripts in step.** The commands of an undone change stay in the console, but the do-file and
+  R script print them as comments (`* undone: recode region (6=5)`). Re-running the script then gives the data on
+  screen.
+- **A `generate` line is never lost.** The automatic console entry for the analysis on screen used to be written
+  from an old copy of the log. A variable created in the same moment could then lose its `generate` line, and
+  Stata stopped at the next `replace`. It is now added to the log as it stands.
+- **Value labels reach the R script**: `label values x x_lb` becomes `attr(df$x, "labels") <- c("Norte" = 1, …)`
+  (what `haven::read_dta` gives), and removing labels becomes `attr(df$x, "labels") <- NULL`. Before, they were
+  only comments.

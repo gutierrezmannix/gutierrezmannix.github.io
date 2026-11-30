@@ -59,8 +59,9 @@ def integrate_component(c):
     c = _one(c, "      if (d && (this._cxQuiet || fltQuiet)) d = null; if (d) d = this.cxAdopt(d);",
              "      if (d && (this._cxQuiet || fltQuiet)) d = null; if (d && !this.cpArmed()) d = null; let cpSrc = ''; if (d) { cpSrc = this.cpTakeArm(); d = this.cxAdopt(d); }",
              'log only when armed')
-    c = _one(c, "upd.conLog = [...this.state.conLog, this.tagSg({ ...d, res, tbl,", "upd.conLog = [...this.state.conLog, this.tagSg({ ...d, src: cpSrc, res, tbl,", 'auto-log source')
-    c = _one(c, "this.regRText(d) : d.tblR })].slice(-60); }", "this.regRText(d) : d.tblR })].slice(-500); }", 'auto-log length')
+    # build .117: the auto-log entry is appended to the log as it is when the update applies (upd.entry, then conLog in a function)
+    c = _one(c, "upd.conLog = [...this.state.conLog, this.tagSg({ ...d, res, tbl,", "upd.entry = this.tagSg({ ...d, src: cpSrc, res, tbl,", 'auto-log source')
+    c = _one(c, "this.regRText(d) : d.tblR })].slice(-60); }", "conLog: [...(s.conLog || []), entry].slice(-500)", 'auto-log length')
     c = _one(c, "return { conLog: [...base, this.tagSg({ ...d, res, tbl,", "return { conLog: [...base, this.tagSg({ ...d, src: this.cpSrc(), res, tbl,", 'runDirect source')
     c = _one(c, "this.regRText(d) : d.tblR })].slice(-60) };", "this.regRText(d) : d.tblR })].slice(-500) };", 'runDirect length')
     c = _one(c, "  pushLog(entry) { entry = this.tagSg(entry);", "  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc();", 'pushLog source')

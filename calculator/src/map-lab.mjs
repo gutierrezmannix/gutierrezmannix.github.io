@@ -94,7 +94,7 @@ function mlLayout(PJ, fis, maxInsets) {
 export function mlBreaks(values, method, k, custom) {
   const v = values.filter(x => typeof x === 'number' && isFinite(x)).sort((a, b) => a - b); if (!v.length) return [];
   if (method === 'custom') { const c = String(custom || '').split(/[;,\s]+/).map(Number).filter(isFinite).sort((a, b) => a - b); return [...new Set(c)].filter(x => x > v[0] && x < v[v.length - 1] || x > v[0] && x <= v[v.length - 1]).slice(0, 9); }
-  k = Math.max(2, Math.min(9, k || 5)); const u = [...new Set(v)]; if (u.length <= k) return u.slice(1);
+  k = Math.max(2, Math.min(9, k || 5)); const u = [...new Set(v)]; if (u.length <= k) return u.slice(0, -1);   // build .117: one class per value (a value is the top of its class), so 0 and 1 differ
   if (method === 'equal') { const lo = v[0], hi = v[v.length - 1]; return Array.from({ length: k - 1 }, (_, i) => lo + (hi - lo) * (i + 1) / k); }
   if (method === 'jenks') return mlJenks(v, k);
   const q = []; for (let i = 1; i < k; i++) { const x = (v.length - 1) * i / k, lo = Math.floor(x); q.push(v[lo] + (v[Math.min(lo + 1, v.length - 1)] - v[lo]) * (x - lo)); }
@@ -233,9 +233,15 @@ function mlDraw(C, M) {
       const gw = Math.min(320, PW * 0.5); for (let i = 0; i < 48; i++) parts.push(`<rect x="${(24 + i * gw / 48).toFixed(1)}" y="${ly}" width="${(gw / 48 + 0.6).toFixed(1)}" height="12" fill="${colorOf(-1) && (() => { const x = i / 47 * 8, j = Math.min(7, Math.floor(x)); return cbMix(ramp[j], ramp[j + 1], x - j); })()}"/>`);
       parts.push(C.T(24, ly + 28, fmtV(vmin), `fill="${CBC.mut}"`, C.F.tick, true), C.T(24 + gw, ly + 28, fmtV(vmax), `text-anchor="end" fill="${CBC.mut}"`, C.F.tick, true));
     } else {
-      const edges = [vmin, ...breaks, vmax], bw = Math.min(110, (PW - 120) / ramp.length);
+      const edges = [vmin, ...breaks, vmax], bw = Math.min(110, (PW - 120) / ramp.length), uq = [...new Set(vals)].sort((a, b) => a - b), discrete = method !== 'custom' && uq.length === ramp.length && breaks.length === uq.length - 1 && breaks.every((b, i) => b === uq[i]);
       ramp.forEach((c, i) => { const x = 24 + i * bw, cnt = vals.filter(v => classOf(v) === i).length; parts.push(`<rect x="${x.toFixed(1)}" y="${ly}" width="${(bw - 2).toFixed(1)}" height="13" fill="${c}"><title>${cbEsc(cnt + ' areas')}</title></rect>`); });
-      edges.forEach((e, i) => parts.push(C.T(24 + i * bw - (i === 0 ? 0 : 1), ly + 29, fmtV(i === 0 || i === edges.length - 1 ? e : mlNice(e)), `text-anchor="${i === 0 ? 'start' : i === edges.length - 1 ? 'end' : 'middle'}" fill="${CBC.mut}"`, C.F.tick, true)));
+      if (discrete) uq.forEach((e, i) => parts.push(C.T(24 + i * bw + (bw - 2) / 2, ly + 29, fmtV(e), `text-anchor="middle" fill="${CBC.mut}"`, C.F.tick, true)));   // build .117: few values, one label per box
+      else {
+        // build .117: enough decimals that neighbouring edges never print the same number
+        const ev = edges.map((e, i) => i === 0 || i === edges.length - 1 ? e : mlNice(e)); let labs = ev.map(fmtV);
+        if (o.decimals == null && typeof cbFmt === 'function') for (let d = 0; d <= 4 && labs.some((t, i) => i && t === labs[i - 1]); d++) labs = ev.map(v => cbFmt(v, { pct: M.pct || o.fmt === 'pct', fmt: o.fmt, decimals: d }));
+        edges.forEach((e, i) => parts.push(C.T(24 + i * bw - (i === 0 ? 0 : 1), ly + 29, labs[i], `text-anchor="${i === 0 ? 'start' : i === edges.length - 1 ? 'end' : 'middle'}" fill="${CBC.mut}"`, C.F.tick, true)));
+      }
     }
     const nx = 24 + Math.min(PW - 110, (method === 'continuous' ? Math.min(320, PW * 0.5) : Math.min(110, (PW - 120) / ramp.length) * ramp.length) + 22);
     parts.push(`<rect x="${nx}" y="${ly}" width="13" height="13" fill="${noData}" stroke="#CFC7B8"/>`, C.T(nx + 19, ly + 11, 'No data', `fill="${CBC.mut}"`, C.F.leg));

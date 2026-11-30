@@ -25,7 +25,7 @@ leaderboard is marked stale until the models are run again.
 
 | Model | Implementation | R reference |
 |---|---|---|
-| Logit / linear regression | weighted IRLS / weighted least squares, one-hot coding with the first level as reference, medians for missing numbers, a "missing" level for missing codes | `glm`, `lm` |
+| Logit / linear regression | weighted IRLS / weighted least squares, one-hot coding with the most frequent level as reference, levels under 1% of the rows and under 20 rows pooled into "other", medians for missing numbers, a "missing" level for missing codes | `glm`, `lm` |
 | Lasso | coordinate descent on standardised columns, 100 λ values, λ by inner 5-fold CV (1-se rule) | `glmnet::cv.glmnet` |
 | Decision tree | CART, weighted Gini / SSE, depth and minimum leaf tuned by CV | `rpart` |
 | Random forest | weighted bootstrap, mtry √p, OOB and CV | `ranger` |
@@ -50,3 +50,39 @@ for description and further modelling, not for individual decisions.
 `src/predict-engine.mjs` (design, splits, fits, metrics, importance, partial dependence),
 `src/predict-lab.js` (the six steps, worker call, save, model card, code),
 `src/predict-lab.css`, `tools/predict_lab.py` (integration into `src/app/`).
+
+## Build .118 — audit fixes
+
+- **The IF bar and the subgroup apply to Predict**: the outcome, the predictors, the split and the saved
+  predictions use the same rows as every other tab.
+- **The null model is cross-validated** like the other models: the same folds, so the leaderboard shows no
+  test-set number before the test set is opened. In the binary case it gives everyone the training share.
+- **The test set opens once, for one model.** After it is opened, the model choice is locked; to test
+  another model, change a setting and run again.
+- **Categories**: the most frequent level is the reference. Levels with fewer than 1% of the rows and fewer
+  than 20 rows (at least 2) pool into "other", and a missing answer is a level of its own. A variable left with
+  fewer than two levels (one value, or every level rare) is dropped from the models, and the page says so. If
+  nothing is left, the run stops with a message instead of failing silently.
+- **Split**: a group or time split without its variable says what to pick. Steps 3–6 wait until the split
+  has 30 training rows and 10 test rows. An empty test set says why.
+- **R and Stata code** repeat the page's design:
+  - the rows of the IF bar and subgroup;
+  - the outcome coded as on the page (answers left out and missing values are NA);
+  - categories as factors, with the missing level, rare-level pooling and the most frequent level as the base;
+  - training medians for missing numbers;
+  - the weight as a weight, never as a predictor;
+  - the same random, time or group split;
+  - the tuned depth, mtry, k and rounds of the run;
+  - the test metric for the chosen model.
+
+  In R the code runs as written (glmnet, rpart, ranger, gbm, pROC). For time and group splits it reproduces
+  the page's test RMSE and AUC. For a random split, R draws its own split, so the numbers differ slightly.
+  Stata has the logit or regression and the lasso (`selection(cv, serule)`, the 1-se rule as on the page).
+  For tree and forest models it points to the R code.
+- **Wording**:
+  - the progress bar shows the percentage;
+  - "about the same as the logit" replaces "0 points more";
+  - a numeric outcome saves a prediction, not a probability;
+  - the model card names the build;
+  - axis ticks keep the decimals the values need;
+  - download buttons name their chart.

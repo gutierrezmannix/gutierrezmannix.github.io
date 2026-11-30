@@ -34,7 +34,8 @@
     if (scope === 'world') {
       const W = this.mlLoad('world'); if (!W) return { wait: !D.worldErr, error: D.worldErr };
       const G = this.memo('mlG|world', () => E.mlFromTopo(W.TOPO, 'countries'));
-      return { key: 'world|' + (c.region || ''), G, scope: 'world', title: 'the world', unit: 'countries', areas: G.feats.map(f => ({ id: String(f.props.name || ''), name: String(f.props.name || '') })), world: W };
+      const a3 = this.memo('mlA3|world', () => { const m = new Map(); for (const [, c3] of (W.CODES || [])) { const fi = E.mapMatch(W, c3); if (fi >= 0 && !m.has(fi)) m.set(fi, c3); } return m; });   // build .117: the ISO3 code in the table's Code column
+      return { key: 'world|' + (c.region || ''), G, scope: 'world', title: 'the world', unit: 'countries', areas: G.feats.map(f => ({ id: String(f.props.name || ''), name: String(f.props.name || ''), code: a3.get(f.i) || (/kosovo/i.test(String(f.props.name || '')) ? 'XKX' : '') })), world: W };
     }
     if (scope === 'file') {
       // a file read on this page, or the boundaries saved with a session by the older page (geo + geoKey)
@@ -128,7 +129,7 @@
     const E = this._E, col = this.mlId(c), st = c.stat || 'mean', S = this.state;
     return this.memo('mlA|' + sel.key + '|' + JSON.stringify([col, c.id2, st, c.y, c.level1, c.wt, c.yearVar, c.year, c.match && c.match[col]]) + '|' + this.filterSig() + '|' + (S.weightVar || '') + '|' + (S.dver || 0), () => {
       const nF = sel.G.feats.length, sw = new Float64Array(nF), swy = new Float64Array(nF), nn = new Float64Array(nF), med = st === 'median' ? Array.from({ length: nF }, () => []) : null;
-      const cv = this.vals(col), y = st === 'count' ? null : this.nvA(c.y), w = c.wt !== false && S.weightVar ? this.wArr() : null, mask = this.mask();
+      const cv = this.vals(col), y = st === 'count' ? null : this.nvA(c.y), w = c.wt !== false && S.weightVar ? this.wRawArr() : null, mask = this.mask();
       const yr = c.yearVar && c.year !== '' && c.year != null && c.year !== 'all' ? this.nvA(c.yearVar) : null, yv = yr ? +c.year : NaN, lev = c.level1 != null && c.level1 !== '' ? +c.level1 : 1;
       const two = sel.unit === 'municipalities' && c.id2 ? (this.groupLab(c.id2) || []) : null;
       const memoKey = new Map(); const areasOf = i => { let x = cv.a[i]; if (cv.kind === 'num') { if (!isFinite(x)) return null; } else if (x == null || x === '') return null; if (two) { const p = two[i]; if (p == null || p === '') return null; const id = (cv.kind === 'num' ? E.numLab(x) : String(x)) + '\u0001' + p; return M.pick.get(id) || null; } let r = memoKey.get(x); if (r === undefined) { r = M.pick.get(cv.kind === 'num' ? E.numLab(x) : String(x)) || null; memoKey.set(x, r); } return r; };
@@ -138,10 +139,10 @@
         const wi = w ? w[i] : 1; if (!(wi > 0)) continue;
         const A = areasOf(i); if (!A) { noPlace++; continue; }
         let v = 1; if (y) { v = y[i]; if (!(typeof v === 'number' && isFinite(v))) { noValue++; continue; } if (st === 'pct') v = v === lev ? 1 : 0; }
-        used++; for (const fi of A) { sw[fi] += wi; swy[fi] += wi * v; nn[fi]++; if (med) med[fi].push(v); }
+        used++; for (const fi of A) { sw[fi] += wi; swy[fi] += wi * v; nn[fi]++; if (med) med[fi].push(w ? [v, wi] : v); }
       }
       const values = new Float64Array(nF).fill(NaN);
-      for (let fi = 0; fi < nF; fi++) { if (!nn[fi]) continue; values[fi] = st === 'mean' ? swy[fi] / sw[fi] : st === 'pct' ? 100 * swy[fi] / sw[fi] : st === 'sum' ? swy[fi] : st === 'count' ? (w ? sw[fi] : nn[fi]) : (() => { const a = med[fi].sort((p, q) => p - q), m = a.length; return m % 2 ? a[(m - 1) / 2] : (a[m / 2 - 1] + a[m / 2]) / 2; })(); }
+      for (let fi = 0; fi < nF; fi++) { if (!nn[fi]) continue; values[fi] = st === 'mean' ? swy[fi] / sw[fi] : st === 'pct' ? 100 * swy[fi] / sw[fi] : st === 'sum' ? swy[fi] : st === 'count' ? (w ? sw[fi] : nn[fi]) : (() => { if (w) { const a = med[fi].sort((p, q) => p[0] - q[0]), h = sw[fi] / 2; let cw = 0; for (let j = 0; j < a.length; j++) { cw += a[j][1]; if (cw >= h - 1e-12 * sw[fi]) return Math.abs(cw - h) <= 1e-12 * sw[fi] && j < a.length - 1 ? (a[j][0] + a[j + 1][0]) / 2 : a[j][0]; } return a[a.length - 1][0]; } const a = med[fi].sort((p, q) => p - q), m = a.length; return m % 2 ? a[(m - 1) / 2] : (a[m / 2 - 1] + a[m / 2]) / 2; })(); }   // build .117: the weighted median with a weight (Stata's  _pctile [pw], p(50) )
       return { values: Array.from(values), n: Array.from(nn), used, rows, noPlace, noValue, weighted: !!w, maxN: Math.max(0, ...nn) };
     });
   }
@@ -218,7 +219,7 @@
     const wGuess = !S.weightVar ? (S.cols || []).find(v => /^(factor|factor_?(exp|expansion|hog|per|viv)|fac_?(hog|viv|per|exp)?|peso|pesos|ponderador|pondera|expansion)$/i.test(v.name) && this.numVals(v.name)) : null;
     if (wGuess) show.push(h('div', { className: 'tl-row ml-wt' }, h('span', { className: 'tl-hint' }, wGuess.name + ' looks like the survey weight (expansion factor). Results are usually shown with it.'), this.tlBtn('Use ' + wGuess.name + ' as the weight', () => { this.clearMemo(); this.setState({ weightVar: wGuess.name, weightAuto: false }); this.cbSet({ wt: true }); })));
     const yv = c.yearVar != null ? c.yearVar : (yearC[0] ? yearC[0].name : '');
-    show.push(this.tlField('Year', h('div', { className: 'tl-row' }, this.tlSelect(yv, [['', 'No year column']].concat((S.cols || []).filter(v => (this.effMeta(v.name) || {}).type === 'numeric').map(v => [v.name, v.name])), v => this.cbSet({ yearVar: v, year: '' }), 'Year column'), yv ? this.tlSelect(String(c.year || ''), [['', 'Latest'], ['all', 'All years together']].concat(this.cbLevels(yv, 80).map(x => [x, x])), v => this.cbSet({ year: v }), 'Which year') : null)));
+    show.push(this.tlField('Year', h('div', { className: 'tl-row' }, this.tlSelect(yv, [['', 'No year column']].concat((S.cols || []).filter(v => (this.effMeta(v.name) || {}).type === 'numeric').map(v => [v.name, v.name])), v => this.cbSet({ yearVar: v, year: '' }), 'Year column'), yv ? this.tlSelect(String(c.year || ''), [['', 'Latest'], ['all', 'All years together']].concat(this.cbLevels(yv, 80).slice().sort((p, q) => (+p) - (+q) || String(p).localeCompare(String(q))).map(x => [x, x])), v => this.cbSet({ year: v }), 'Which year') : null)));
     body.push(panel('3 · What to show', h('div', { className: 'cb-fields' }, ...show)));
     if (st !== 'count' && !(c.y && this.numVals(c.y))) { body.push(this.tlBanner('info', 'Pick the variable to show on the map.')); return h('div', { className: 'tl cb ml' }, ...body); }
     // the map
@@ -231,13 +232,13 @@
     const microdata = A.maxN > 1, minN = c.minN != null && c.minN !== '' ? +c.minN : (microdata && st !== 'count' && st !== 'sum' ? 30 : 0);
     const model = { type: 'map', geo: G, scope: sel.scope, fis, values: A.values, n: A.n, names: G.feats.map(f => sel.scope === 'world' ? String(f.props.name || '') : (sel.areas[f.i] || {}).name || ''), codes: G.feats.map(f => (sel.areas[f.i] || {}).code || (sel.areas[f.i] || {}).iso || ''), parent: sel.unit === 'municipalities' ? G.feats.map(f => f.props.c.slice(0, 2)) : null, group: grp, valueTitle, pct: st === 'pct', region: sel.scope === 'world' && c.region ? E.MAP_REGIONS[c.region] : null };
     const one = u => /ies$/.test(u) ? u.replace(/ies$/, 'y') : /(ch|sh|x)es$/.test(u) ? u.replace(/es$/, '') : u.replace(/\s*\(.*\)$/, '').replace(/s$/, '');
-    const auto = valueTitle + ' by ' + (sel.scope === 'world' ? 'country' : one(sel.unit)) + (sel.scope === 'country' && sel.title ? ', ' + sel.title : '') + (year && year !== 'all' ? ', ' + year : '');
+    const auto = valueTitle + ' by ' + (sel.scope === 'world' ? 'country' : one(sel.unit)) + (sel.scope === 'country' && sel.title ? ', ' + sel.title : '') + (year && year !== 'all' ? ', ' + year : year === 'all' && years.length ? ', ' + (Math.min(...years) === Math.max(...years) ? String(years[0]) : Math.min(...years) + '–' + Math.max(...years)) + ' pooled' + (years.length > 1 ? ' (' + years.length + ' years)' : '') : '');   // build .117: the years pooled
     const src = [S.fileName ? String(S.fileName).replace(/\.[^.]+$/, '') : null, 'n = ' + A.used.toLocaleString('en-US'), A.weighted ? 'weighted by ' + S.weightVar : null, this.conds().length ? 'rows: ' + this.conds().map(q => this.condLabel(q)).join(' & ') : null, sel.scope === 'world' ? 'Boundaries: Natural Earth' : sel.iso === 'MEX' ? 'Boundaries: INEGI 2023' : sel.iso ? 'Boundaries: geoBoundaries' : null].filter(Boolean).join(' · ');
     const pal = E.CB_PALETTES[c.palette || 'sendero'] || E.CB_PALETTES.sendero, pal2 = c.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
     const opt = { title: c.title || auto, subtitle: c.subtitle || undefined, source: c.source2 || src, palette: pal2, classes: c.classes || 'quantile', nClasses: +(c.nClasses || 5), breaks: c.breaks || '', scheme: c.scheme || 'chart', reverse: !!c.reverse, areaLabels: c.areaLabels || 'none', values: 'none', fmt: c.fmt || 'auto', decimals: c.decimals === '' || c.decimals == null ? null : +c.decimals, minN, legendTitle: c.legendTitle, parentBorders: c.parentBorders !== false, insets: c.insets !== false, size: c.size || 'auto', text: c.text || 'm', clipId: 'cbmap' };
     let sc; try { sc = E.cbScene(model, opt); } catch (e) { body.push(this.tlBanner('warn', 'The map could not be drawn: ' + e.message)); return h('div', { className: 'tl cb ml' }, ...body); }
     (this._plotName || (this._plotName = {}))['cb-map'] = opt.title;
-    const notes = [A.noPlace ? A.noPlace.toLocaleString('en-US') + ' rows have a place that is not matched yet' : null, A.noValue ? A.noValue.toLocaleString('en-US') + ' rows have no value of ' + c.y : null, sc.notShown && sc.notShown.length ? 'Not shown (too far to draw): ' + sc.notShown.slice(0, 8).join(', ') : null, sc.hatched ? 'Hatched: fewer than ' + minN + ' observations' + (sel.unit === 'municipalities' ? ' — surveys are usually designed for state or national results, so municipal values are often unreliable' : '') : null].filter(Boolean);
+    const notes = [A.noPlace ? A.noPlace.toLocaleString('en-US') + (A.noPlace === 1 ? ' row has' : ' rows have') + ' a place that is not matched yet' : null, A.noValue ? A.noValue.toLocaleString('en-US') + (A.noValue === 1 ? ' row has' : ' rows have') + ' no value of ' + c.y : null, sc.notShown && sc.notShown.length ? 'Not shown (too far to draw): ' + sc.notShown.slice(0, 8).join(', ') : null, sc.hatched ? 'Hatched: fewer than ' + minN + ' observations' + (sel.unit === 'municipalities' ? ' — surveys are usually designed for state or national results, so municipal values are often unreliable' : '') : null].filter(Boolean);
     const fname = String(opt.title).replace(/[^\w\-áéíóúñÁÉÍÓÚÑ ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'map';
     const shownF = (fis || G.feats.map(f => f.i)), rowsT = shownF.map(fi => [model.names[fi], model.codes[fi], A.values[fi], A.n[fi]]).sort((a, b) => (isFinite(b[2]) ? b[2] : -Infinity) - (isFinite(a[2]) ? a[2] : -Infinity));
     const tsv = ['Area\tCode\t' + valueTitle + '\tN'].concat(rowsT.map(r => [r[0], r[1], isFinite(r[2]) ? Math.round(r[2] * 1e4) / 1e4 : '', r[3] || 0].join('\t'))).join('\n');

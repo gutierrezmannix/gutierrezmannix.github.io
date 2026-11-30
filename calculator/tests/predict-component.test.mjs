@@ -36,9 +36,9 @@ test('Predict: the six steps on a yes / no outcome, inline run, locked test set,
   c.state.pr = { ...c.state.pr, step: 'models', models: ['logit', 'tree', 'knn'], groupBy: 'sexo' }; t = render(c); assert.match(text(t), /Run 3 models/); assert.match(text(t), /Logit \(baseline\)/);
   await c.prStart(); assert.equal(c._pr.status, 'done', c._pr.err); assert.equal(c.prS().step, 'evaluate');
   // build .104: a finished run prints its Stata commands (and R in the R view) in the console, once
-  assert.equal(c.logged.length, 1); assert.equal(c.logged[0].t, 'stata'); assert.match(c.logged[0].stata, /splitsample/); assert.match(c.logged[0].stata, /logit y01/); assert.match(c.logged[0].r, /set\.seed/); assert.match(c.logged[0].res, /best:/);
+  assert.equal(c.logged.length, 1); assert.equal(c.logged[0].t, 'stata'); assert.match(c.logged[0].stata, /splitsample/); assert.match(c.logged[0].stata, /logit pr_y /); assert.match(c.logged[0].r, /set\.seed/); assert.match(c.logged[0].res, /best:/);
   const R = c._pr.out; assert.deepEqual(R.results.map(r => r.kind), ['null', 'logit', 'tree', 'knn']); assert.equal(R.nTrain, 960); assert.equal(R.nTest, 240);
-  t = render(c); const ev = text(t); assert.match(ev, /null model.*0\.500 \(by definition\)/); assert.match(ev, /best by AUC/); assert.match(ev, /Reading:\s+The/); assert.match(ev, /Reveal the test set/); assert.equal(find(t, n => n.tag === 'svg').length, 0, 'nothing from the test set before it is opened');
+  t = render(c); const ev = text(t); assert.match(ev, /null model\)\s*0\.500 ± 0\.000/); assert.doesNotMatch(ev, /by definition/); assert.match(ev, /best by AUC/); assert.match(ev, /Reading:\s+The/); assert.match(ev, /Reveal the test set/); assert.equal(find(t, n => n.tag === 'svg').length, 0, 'nothing from the test set before it is opened');
   btn(t, /Reveal the test set/).props.onClick(); t = render(c); assert.deepEqual(find(t, n => n.tag === 'svg').map(n => n.props['aria-label']), ['ROC curve', 'Calibration', 'Confusion matrix']); assert.match(text(t), /AUC\s+0\.\d+\s+\[0\.\d+, 0\.\d+\]\s*bootstrap/); assert.match(text(t), /Test set open/);
   // threshold slider: the confusion matrix follows it
   const m0 = text(t).match(/Sensitivity (0\.\d+)/)[1]; c.state.pr = { ...c.state.pr, thr: 0.8 }; t = render(c); const m1 = text(t).match(/Sensitivity (0\.\d+)/)[1]; assert.ok(+m1 < +m0, 'a higher threshold lowers sensitivity: ' + m0 + ' → ' + m1);
@@ -48,7 +48,7 @@ test('Predict: the six steps on a yes / no outcome, inline run, locked test set,
   c.state.pr = { ...c.state.pr, step: 'use' }; t = render(c); assert.match(text(t), /MODEL CARD · classification of y = Sí/); assert.match(text(t), /Test set, opened once: AUC/); assert.match(text(t), /Not for: causal claims/);
   const n0 = c._raw.names.length; btn(t, /^Add the variables$/).props.onClick(); assert.deepEqual(c._raw.names.slice(n0), ['p_y_' + R.best, 'y_' + R.best + '_hat', 'y_fold']);
   const p = c._raw.cols[n0].a, f = c._raw.cols[n0 + 2].a; assert.equal(Array.from(p).filter(isFinite).length, 1200); assert.equal(Array.from(f).filter(v => v === 0).length, 240, '240 rows marked as the test set'); assert.ok(Array.from(p).every(v => !isFinite(v) || (v >= 0 && v <= 1)));
-  c.state.pr = { ...c.state.pr, code: true }; t = render(c); const code = text(t); assert.match(code, /cv\.glmnet|glm\(y01 ~ \./); assert.match(code, /splitsample, generate\(sample\)/); assert.match(code, /logit y01 i\.sexo c\.edad/); assert.match(code, /\[pw = w\]/);
+  c.state.pr = { ...c.state.pr, code: true }; t = render(c); const code = text(t); assert.match(code, /cv\.glmnet\(Xtr, tr\$pr_y|glm\(pr_y ~ \., data = dtr/); assert.match(code, /splitsample, generate\(pr_part\) split\(0\.8 0\.2\) balance\(pr_y\)/); assert.match(code, /logit pr_y i\.pr_c_sexo .*c\.pr_v_edad/); assert.match(code, /\[pw=w\]/); assert.doesNotMatch(code, /;$/m);
   // settings changed → the results are stale until a new run
   c.state.pr = { ...c.state.pr, step: 'evaluate', seed: 7 }; t = render(c); assert.match(text(t), /settings changed since the last run/);
 });

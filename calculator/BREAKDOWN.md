@@ -31,3 +31,15 @@ for every combination at once: pick **Rows** (e.g. `year`) and, optionally, **Co
 
 Source: `src/breakdown.js`, integrated by `tools/breakdown.py` (run by `tools/build.py`).
 Test: `node --test calculator/tests/breakdown.test.mjs`.
+
+## Build .118 — audit fixes
+
+- **The R code gives the table on screen**:
+  - rows down the side, one column per value of the column variable (`pivot_wider(id_cols = …)`);
+  - for "% of each answer", shares that add to 100 within a row;
+  - the Total row, column and corner as their own lines.
+
+  In R it reproduces the page's weighted means, sums and totals exactly.
+- **Rows with a missing or zero weight are counted** in the note ("9 rows with a missing or zero w left out"), as
+  rows with a missing value or group already were.
+- The Columns picker says why it lists only variables with up to 40 values. Plurals in the notes.

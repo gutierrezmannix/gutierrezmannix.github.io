@@ -277,3 +277,27 @@ What happens now:
   `.b`, `9`). They count as non-substantive answers, so they are drawn in grey and the mean score leaves them out.
 - `tests/timeline-coded.test.mjs` checks the same question coded three ways against R's `survey`: as 3/9, as `.a`/`.b`
   in Stata 15 and Stata 12 files, and as SPSS user-missing codes.
+
+## Build .118 — audit fixes
+
+- **Weighted totals are real totals.** Charts and maps use the weights in their own units (Settings → Weight),
+  so a weighted bar shows the sum of the weights (a population estimate), not a count rescaled to the number of
+  rows. Bars, stacks, timelines and maps now agree with each other and with R's `sum(w)`.
+- **Means and proportions with intervals take the weight.** Before, they were unweighted while still labelled
+  "weighted". With a weight:
+  - a mean's standard error is Stata's `mean y [pw=w]` (linearised: n/(n−1) Σ w²(y−m)², over (Σw)², t with
+    n − 1 df);
+  - a proportion's interval is Stata's `proportion [pw=w]` (the logit transform of that standard error).
+
+  Without a weight, the intervals are unchanged (Student t, Wilson). Paired and survival charts still need
+  unweighted rows, and only charts that use the weight say "weighted by".
+- **Labelled answers keep their code order** (Nada → Poco → Algo → Mucho → Muchísimo) in bars, stacks and Likert
+  charts, so Likert charts put each answer on its side.
+- **Box plots**: the whiskers end at the last data point inside 1.5 × IQR, as R's `boxplot` and Stata's `graph
+  box` draw them, not at the 1.5 × IQR limit itself. Groups with a single value are named in the note.
+- **Dumbbell**: both means use the rows that have both values, and the note counts the rest.
+- **Years** on a numeric x axis print as 2016, not 2,016. Axis ticks of small values keep the decimals they need.
+- **Phones**: charts keep a readable size (at least 640 px wide) and scroll sideways in their box.
+- Download buttons name their chart; the menu caret buttons say what they open and whether it is open.
+
+Checked in `tests/audit118.test.mjs` against the formulas computed in R.
