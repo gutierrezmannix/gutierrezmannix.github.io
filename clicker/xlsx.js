@@ -144,11 +144,15 @@ export function xlsxBytes(sheets) {
   ]);
 }
 
+// CSV for spreadsheets. Text that a spreadsheet would run as a formula (starting
+// with = + - @, a tab or a carriage return) gets a leading ' so it stays text.
+// Numbers stay numbers. (The .xlsx writer stores text as text, so it needs no change.)
 export function csvText(rows) {
   return rows.map(r => r.map(c => {
     const v = c && typeof c === "object" ? c.v : c;
     if (v == null) return "";
-    const s = String(v);
+    let s = String(v);
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }).join(",")).join("\r\n");
 }

@@ -10,8 +10,13 @@ It uses the same Firebase project as the Documentary Feed (`documentaryfeed-c9b1
 
 ## One-time setup
 
-1. Firebase console → project **DocumentaryFeed** → **Firestore Database → Rules**.
-2. Replace everything with the contents of [`firestore.rules`](firestore.rules) and click **Publish**.
+1. Firebase console → project **DocumentaryFeed** → **Authentication → Sign-in method** → **Add new provider** →
+   **Anonymous** → **Enable** → **Save**. Phones sign in anonymously (no account, no email), so a phone can only
+   join and answer as itself. Until this is on, phones show "The teacher needs to turn on student sign-in."
+2. Firebase console → **Firestore Database → Rules**.
+3. Replace everything with the contents of [`firestore.rules`](firestore.rules) and click **Publish**.
+
+Do both steps whenever this file changes (the rules were last changed when student sign-in was added).
 
 That file is the whole rules file for the project. It keeps every Documentary Feed rule unchanged and adds the clicker rules at the end. If you ever paste the Documentary Feed's own `firestore.rules` again, the clicker stops working, so always paste this one.
 
@@ -27,7 +32,11 @@ Each activation is saved as a separate run, so two sections can take the same qu
 
 ## Privacy
 
-Names, IDs and answers are stored only in Firestore, never in this repository. Only the signed-in owner account can read quizzes, answer keys, students or answers. Phones can read only the current question, and get the correct answer only when you reveal it. **Delete this run** in Results removes a run's answers for good.
+Names, IDs and answers are stored only in Firestore, never in this repository. Only the signed-in owner account can read quizzes, answer keys, students or answers. Phones can read only the current question, and get the correct answer only when you reveal it (Reopen voting takes it back off). **Delete this run** in Results removes a run's answers for good.
+
+- Each phone signs in anonymously for that browser tab only. Closing the tab ends it, so the next person on a shared or lab computer starts fresh; the join form never fills in the previous student's ID, and every phone screen offers "Not <name>? Join again".
+- On the projector, **Hide names** shows only how many joined; written answers stay hidden until you click to show them; Results opens with names and scores hidden while a quiz is active and asks before showing them.
+- CSV downloads put a `'` in front of text that a spreadsheet would run as a formula.
 
 ## Files
 

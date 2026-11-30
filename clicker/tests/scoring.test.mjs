@@ -137,3 +137,117 @@ test("the longest text answer is one full Excel cell", () => {
   const b = xlsxBytes([{ name: "Answers", rows: [["Answer"], [long]] }]);
   assert.ok(new TextDecoder().decode(b).includes(long));
 });
+
+// ---------- audit fixes ----------
+import { answered, answerText, answerLong, latestAnswers, groupStudents, reopenPatch, clockSync, pctText, countdown } from "../scoring.js";
+
+test("an answer only counts if it fits the question (no 'undefined', no 'J')", () => {
+  const txt = { type: "text", text: "Name it", accepted: ["Tenth"], points: 1 };
+  // a stray choice on a text question
+  assert.equal(answered({ choice: 2 }, txt), false);
+  assert.equal(autoMark(txt, { choice: 2 }).status, "missing");
+  assert.equal(answerText(txt, { choice: 2 }), "");
+  // a choice past the options (J would be the 10th letter)
+  assert.equal(answered({ choice: 9 }, mc), false);
+  assert.equal(answerText(mc, { choice: 9 }), "");
+  assert.equal(autoMark(mc, { choice: 9 }).status, "missing");
+  assert.equal(answered({ choice: 1.5 }, mc), false);
+  assert.equal(answered({ choice: -1 }, mc), false);
+  // text on a multiple-choice question
+  assert.equal(answered({ text: "B" }, mc), false);
+  assert.equal(answerLong(mc, { choice: 1 }), "B · Tenth");
+  assert.equal(answerLong(mc, { choice: 7 }), "");
+  const r = buildResults([mc, txt], [{ id: "a", name: "Ana", studentId: "1" }], [{ sid: "a", q: 0, choice: 9 }, { sid: "a", q: 1, choice: 0 }], {});
+  assert.deepEqual(r.rows[0].marks.map(m => [m.status, m.answer]), [["missing", ""], ["missing", ""]]);
+  assert.equal(r.perQ[0].answered, 0);
+  // the phone's own key (publicKey) still grades a plain choice
+  assert.equal(autoMark(publicKey(mc), { choice: 1 }).status, "right");
+});
+
+test("CSV: text that a spreadsheet would run as a formula stays text", () => {
+  const out = csvText([["=HYPERLINK(\"x\")", "+1", "-2", "@SUM(A1)", "\tx", "\rx", "Ana", -5, 3.5, "a=b"]]);
+  assert.equal(out, '"\'=HYPERLINK(""x"")",\'+1,\'-2,\'@SUM(A1),\'\tx,"\'\rx",Ana,-5,3.5,a=b');
+});
+
+test("re-joining with the same student ID is one row: the answered one, the latest if both", () => {
+  const qs = [mc, tx, op];
+  const t = s => new Date(Date.UTC(2026, 10, 30, 10, 0, s)).toISOString();
+  const students = [
+    { id: "a1", name: "Ana Garza", studentId: "205", device: "d1", joinedAt: t(0) },
+    { id: "a2", name: "Ana Garza", studentId: " 205 ", device: "d1", joinedAt: t(30) }, // same person, joined again
+    { id: "b", name: "Luis Treviño", studentId: "206", device: "d2", joinedAt: t(5) },
+    { id: "c", name: "No ID", studentId: "", device: "d3", joinedAt: t(6) },
+    { id: "d", name: "No ID", studentId: "", device: "d4", joinedAt: t(7) }
+  ];
+  const answers = [
+    { sid: "a1", q: 0, choice: 1, at: t(10) },          // only the first join answered Q1
+    { sid: "a1", q: 1, text: "Marbury", at: t(20) },     // both answered Q2: the latest counts
+    { sid: "a2", q: 1, text: "McCulloch", at: t(40) },
+    { sid: "b", q: 0, choice: 0, at: t(11) }
+  ];
+  const r = buildResults(qs, students, answers, { "a2_1": 1 });
+  assert.equal(r.rows.length, 4, "two blank IDs stay separate; the two Ana joins merge");
+  const ana = r.rows.find(x => x.name === "Ana Garza");
+  assert.deepEqual(ana.sids, ["a2", "a1"]);
+  assert.equal(ana.marks[0].answer, "B");
+  assert.equal(ana.marks[0].sid, "a1");
+  assert.equal(ana.marks[1].answer, "McCulloch");
+  assert.equal(ana.marks[1].sid, "a2");
+  assert.equal(ana.marks[1].points, 1, "the override on the counted answer applies");
+  assert.equal(ana.total, 2 + 1);
+  assert.ok(ana.flags.some(f => /Joined 2 times/.test(f)));
+  assert.ok(!ana.flags.includes("Same phone as another name"), "one person on one phone isn't flagged");
+  assert.ok(!ana.flags.includes("Name used twice"));
+  assert.equal(r.avg, (3 + 0 + 0 + 0) / 4);
+  // a different name under the same ID is merged too, and flagged
+  const r2 = buildResults(qs, [...students, { id: "z", name: "Zoe Ruiz", studentId: "205", joinedAt: t(50) }], answers, {});
+  assert.ok(r2.rows.find(x => x.name === "Zoe Ruiz").flags.some(f => /used by 2 names: Zoe Ruiz \/ Ana Garza/.test(f)));
+  // with no answer, an override on any of the joins counts (and the cell points at it)
+  const r3 = buildResults(qs, students, answers, { "a1_2": 1 });
+  const m3 = r3.rows.find(x => x.name === "Ana Garza").marks[2];
+  assert.equal(m3.points, 1); assert.equal(m3.sid, "a1");
+  assert.equal(groupStudents(students).length, 4);
+  // the projector counts one answer per student
+  assert.deepEqual(latestAnswers(qs, students, answers, 1).map(a => a.text).sort(), ["McCulloch"]);
+  assert.equal(latestAnswers(qs, students, answers, 0).length, 2);
+});
+
+test("% right counts only students who answered; unanswered questions aren't 'hardest'", () => {
+  const easy = { ...mc, text: "easy" }, none = { ...mc, text: "nobody answered" };
+  const students = [{ id: "a", name: "A", studentId: "1" }, { id: "b", name: "B", studentId: "2" }, { id: "c", name: "C", studentId: "3" }, { id: "d", name: "D", studentId: "4" }];
+  const answers = [{ sid: "a", q: 0, choice: 1 }, { sid: "b", q: 0, choice: 0 }, { sid: "a", q: 1, choice: 1 }];
+  const r = buildResults([mc, easy, none], students, answers, {});
+  assert.equal(r.perQ[0].pctRight, 0.5, "1 right of 2 who answered (not of 4 who joined)");
+  assert.equal(r.perQ[1].pctRight, 1);
+  assert.equal(r.perQ[2].pctRight, null);
+  assert.equal(r.hardest, 0, "the question nobody answered is skipped");
+  assert.equal(pctText(r.perQ[0].pctRight), "50%");
+  assert.equal(pctText(null), "—");
+  assert.equal(buildResults([none], students, [], {}).hardest, -1);
+});
+
+test("Reopen voting takes the revealed answer off the live doc", () => {
+  const live = { q: 1, phase: "revealed", reveal: publicKey(tx), keys: { 0: publicKey(mc), 1: publicKey(tx) }, advance: { seconds: 8 } };
+  const p = reopenPatch(live, 30, 1000);
+  assert.equal(p.phase, "open");
+  assert.equal(p.reveal, null);
+  assert.deepEqual(Object.keys(p.keys), ["0"]);
+  assert.equal(p.advance, null);
+  assert.deepEqual(p.timer, countdown(30, 1000));
+  assert.equal(live.keys[1].label, publicKey(tx).label, "the old state isn't changed in place");
+  assert.equal(reopenPatch(live, 0, 1000).timer, null);
+});
+
+test("clock offset comes from server timestamps; the freshest sample wins", () => {
+  const c = clockSync(3);
+  assert.equal(c.offset(), 0);
+  assert.equal(c.now(5000), 5000);
+  c.add(100000, 160400); // this device is ~60 s fast; the sample arrived 400 ms late
+  c.add(200000, 260100); // 100 ms late
+  assert.equal(c.offset(), -60100);
+  assert.equal(c.now(260100), 200000);
+  c.add(0, 1); c.add(NaN, 1); // ignored
+  assert.equal(c.offset(), -60100);
+  c.add(300000, 300000); c.add(300000, 300000); c.add(300000, 300000); // clock fixed: old samples age out
+  assert.equal(c.offset(), 0);
+});

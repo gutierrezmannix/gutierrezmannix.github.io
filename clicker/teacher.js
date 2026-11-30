@@ -1,12 +1,13 @@
 // Teacher page (/clicker/#teacher): quizzes, editor, projector view, results.
-import { getStore, DEMO, EMU, toDate } from "./store.js?v=5";
+import { getStore, DEMO, EMU, toDate } from "./store.js?v=6";
 import {
   LETTERS, kindOf, pts, fmtPts, keyText, publicKey, buildResults, makeCode, shortName,
-  cleanQuiz, problems, maxPoints, norm, acceptedList, randomId, answered, mark, secs, clock, timeLeft
-} from "./scoring.js?v=5";
-import { ADMIN_EMAIL, STUDENT_URL } from "./config.js?v=5";
-import { xlsxBytes, csvText } from "./xlsx.js?v=5";
-import { dialHtml, updateDials } from "./aztec.js?v=5";
+  cleanQuiz, problems, maxPoints, norm, acceptedList, randomId, mark, secs, clock, timeLeft,
+  answerLong, latestAnswers, groupStudents, pctText, countdown, reopenPatch, clockSync, ms
+} from "./scoring.js?v=6";
+import { ADMIN_EMAIL, STUDENT_URL } from "./config.js?v=6";
+import { xlsxBytes, csvText } from "./xlsx.js?v=6";
+import { dialHtml, updateDials } from "./aztec.js?v=6";
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const plural = (n, w) => fmtPts(n) + " " + w + (Number(n) === 1 ? "" : "s");
@@ -33,16 +34,25 @@ const quizMinutes = q => {
   return t ? Math.max(1, Math.round(t / 60)) : 0;
 };
 const typeLabel = q => (q.type === "text" ? "Text" : "Multiple choice") + (q.opinion ? " · opinion" : "");
+const resultWord = { right: "right", wrong: "wrong", partial: "partial", counted: "opinion (counted)", pending: "not graded yet", missing: "no answer" };
+const pref = {
+  get(k) { try { return localStorage.getItem("clicker.teacher." + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem("clicker.teacher." + k, v); } catch (e) { /* ignore */ } }
+};
 
 export async function mountTeacher(root) {
-  const store = await getStore();
+  const store = await getStore("teacher");
   const S = {
     user: undefined, view: "quizzes", quizzes: null, runs: null, live: null, err: "",
     edit: null, codes: {},
     liveRunId: null, liveStudents: [], liveAnswers: [],
-    resRun: null, resSubId: null, resStudents: [], resAnswers: []
+    resRun: null, resSubId: null, resStudents: [], resAnswers: [],
+    // Privacy on the projector: names in the lobby, written answers after Reveal,
+    // and Results while a quiz is active stay hidden until you show them.
+    lobbyNames: pref.get("lobbyNames") !== "hide", shownText: {}, resPrivate: false
   };
   let subs = [], liveSubs = [], resSubs = [];
+  let paintedView = null; // the view last drawn (see paint)
   if (EMU) window.__clickerState = S; // tests only (localhost emulator runs)
   const off = list => { list.forEach(u => { try { typeof u === "function" && u(); } catch (e) { /* ignore */ } }); list.length = 0; };
   const isAdmin = u => !!u && (DEMO ? true : String(u.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase());
@@ -51,6 +61,10 @@ export async function mountTeacher(root) {
     S.err = e && e.code === "permission-denied" ? "rules" : "net";
     render();
   };
+  // Server time, as this laptop estimates it from the live doc's server timestamps.
+  // Timer deadlines are written in server time so phones with other clocks agree.
+  const clk = clockSync();
+  const nowS = () => clk.now();
 
   // ---------- helpers: toast + modal ----------
   let toastT;
@@ -61,10 +75,15 @@ export async function mountTeacher(root) {
     clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2800);
   }
   function modal(title, bodyHtml, actions, onMount) {
+    const back = focusKey(document.activeElement); // focus returns here when the dialog closes
     const bg = document.createElement("div");
     bg.className = "modal-bg";
     bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div>${bodyHtml}</div><div class="acts"></div></div>`;
-    const close = () => { bg.remove(); document.removeEventListener("keydown", onKey); };
+    const close = () => {
+      bg.remove(); document.removeEventListener("keydown", onKey);
+      const el = back && root.querySelector(back);
+      if (el && (!document.activeElement || document.activeElement === document.body)) el.focus({ preventScroll: true });
+    };
     const onKey = e => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     bg.addEventListener("click", e => { if (e.target === bg) close(); });
@@ -94,9 +113,13 @@ export async function mountTeacher(root) {
     if (isAdmin(u)) {
       subs.push(store.watchQuizzes(q => { S.quizzes = q; if (S.view !== "edit") render(); }, onErr));
       subs.push(store.watchRuns(r => { S.runs = r; r.forEach(x => { if (x.code) S.codes[x.id] = x.code; }); if (S.view !== "edit") render(); }, onErr));
-      let first = true;
-      subs.push(store.watchLive(l => {
+      let first = true, lastStamp = 0;
+      subs.push(store.watchLive((l, meta) => {
         if (EMU) console.log("live snapshot " + JSON.stringify({ active: l && l.active, runId: l && l.runId, phase: l && l.phase }));
+        // Clock offset: from fresh, server-confirmed changes only (not the first read).
+        const st = ms(l && l.updatedAt);
+        if (!first && meta && !meta.pending && !meta.fromCache && st && st !== lastStamp) clk.add(st, Date.now());
+        if (!meta || !meta.pending) lastStamp = st;
         S.live = l || { active: false };
         // Opening the teacher page while a quiz is running goes straight to the live screen.
         if (first && S.live.active && S.view === "quizzes") S.view = "live";
@@ -129,6 +152,7 @@ export async function mountTeacher(root) {
   const activeQuizId = () => (S.live && S.live.active ? S.live.quizId : null);
 
   // ---------- frame ----------
+  // Parts of the page carry data-r keys so updates can replace only what changed (see paint).
   function frame(main) {
     const u = S.user;
     const tabs = isAdmin(u) ? `<nav class="tc-tabs" aria-label="Sections">
@@ -136,9 +160,9 @@ export async function mountTeacher(root) {
         <button type="button" data-view="live" ${S.view === "live" ? 'aria-current="page"' : ""}>Live${S.live && S.live.active ? '<span class="dot" aria-label="active"></span>' : ""}</button>
         <button type="button" data-view="results" ${S.view === "results" ? 'aria-current="page"' : ""}>Results</button></nav>` : "";
     const right = u ? `<div class="tc-right"><span class="mono">${esc(STUDENT_URL)}</span><button class="btn small" type="button" data-act="copylink">Copy student link</button><button class="btn small" type="button" data-act="signout">Sign out</button></div>` : "";
-    return (DEMO ? `<div class="demo-bar">Demo mode: everything stays in this browser. Student side: <a href="./?demo" target="_blank" rel="noopener">open it in a new tab</a> (or on a second window) · <a href="#" data-act="resetdemo">Reset demo</a></div>` : "") +
-      `<div class="tc"><header class="tc-bar"><div class="tc-bar-in"><span class="tc-brand">Clicker<small>teacher</small></span>${tabs}${right}</div></header>
-       <main class="tc-main${S.view === "live" ? " wide" : ""}" id="tcMain">${main}</main></div>`;
+    return (DEMO ? `<div class="demo-bar" data-r="demo">Demo mode: everything stays in this browser. Student side: <a href="./?demo" target="_blank" rel="noopener">open it in a new tab</a> (or on a second window) · <a href="#" data-act="resetdemo">Reset demo</a></div>` : "") +
+      `<div class="tc" data-r="tc"><header class="tc-bar" data-r="bar"><div class="tc-bar-in"><span class="tc-brand">Clicker<small>teacher</small></span>${tabs}${right}</div></header>
+       <main class="tc-main${S.view === "live" ? " wide" : ""}" id="tcMain" data-r="main-${S.view}">${main}</main></div>`;
   }
 
   function render() {
@@ -153,19 +177,74 @@ export async function mountTeacher(root) {
     else if (S.view === "live") main = liveHtml();
     else if (S.view === "results") main = resultsHtml();
     else main = quizzesHtml();
-    root.innerHTML = frame(main);
-    wireCommon();
-    if (S.view === "live") { updateDials(root, S.live, Date.now(), timeLeft); wireLive(); }
-    if (S.view === "results") wireResults();
-    if (S.view === "quizzes") wireQuizzes();
+    paint(frame(main));
+    if (S.view === "live") updateDials(root, S.live, nowS(), timeLeft);
+  }
+
+  // ---------- updating the page without losing your place ----------
+  // Database updates arrive often (every answer). Instead of rebuilding the whole page,
+  // replace only the parts (data-r) whose HTML changed. Keyboard focus, text selection,
+  // the scroll of the results table, an open dropdown and full screen all survive; if the
+  // focused button itself was replaced, focus moves to its replacement.
+  function focusKey(el) {
+    if (!el || el === document.body || !root.contains(el)) return null;
+    if (el.id) return "#" + CSS.escape(el.id);
+    const attrs = [...el.attributes].filter(a => a.name.startsWith("data-") && a.name !== "data-r");
+    if (!attrs.length) return null;
+    let sel = el.tagName.toLowerCase() + attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
+    const card = el.parentElement && el.parentElement.closest("[data-qid]");
+    if (card) sel = `[data-qid="${CSS.escape(card.dataset.qid)}"] ` + sel;
+    return sel;
+  }
+  function syncKids(oldP, newP) {
+    const o = [...oldP.children], n = [...newP.children];
+    const same = o.length === n.length && n.every((x, i) => x.dataset.r && x.dataset.r === o[i].dataset.r && x.tagName === o[i].tagName);
+    if (!same) { oldP.replaceChildren(...newP.childNodes); return; }
+    n.forEach((x, i) => {
+      const y = o[i];
+      if (y._src === x._src) return; // unchanged: keep it (and whatever the timers did to it)
+      const kids = [...x.children];
+      if (kids.length && kids.every(k => k.dataset.r) && y.children.length) {
+        for (const a of [...y.attributes]) if (!x.hasAttribute(a.name)) y.removeAttribute(a.name);
+        for (const a of [...x.attributes]) if (y.getAttribute(a.name) !== a.value) y.setAttribute(a.name, a.value);
+        syncKids(y, x);
+        y._src = x._src;
+      } else y.replaceWith(x);
+    });
+  }
+  function paint(html) {
+    const act = document.activeElement;
+    const fkey = focusKey(act);
+    const sel = act && typeof act.selectionStart === "number" ? [act.selectionStart, act.selectionEnd] : null;
+    const sameView = paintedView === S.view;
+    const scrolls = sameView ? [...root.querySelectorAll("[data-keep-scroll]")].map(el => [el.dataset.keepScroll, el.scrollLeft, el.scrollTop]) : [];
+    const wx = window.scrollX, wy = window.scrollY;
+    const t = document.createElement("template");
+    t.innerHTML = html;
+    t.content.querySelectorAll("[data-r]").forEach(el => { el._src = el.outerHTML; });
+    syncKids(root, t.content);
+    paintedView = S.view;
+    for (const [k, x, y] of scrolls) {
+      const el = root.querySelector(`[data-keep-scroll="${CSS.escape(k)}"]`);
+      if (el && (el.scrollLeft !== x || el.scrollTop !== y)) { el.scrollLeft = x; el.scrollTop = y; }
+    }
+    if (sameView && (window.scrollX !== wx || window.scrollY !== wy)) window.scrollTo(wx, wy);
+    const now = document.activeElement;
+    if (fkey && (!now || now === document.body || !now.isConnected)) {
+      const el = root.querySelector(fkey);
+      if (el && !el.disabled) {
+        el.focus({ preventScroll: true });
+        if (sel && typeof el.setSelectionRange === "function") { try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* not a text field */ } }
+      }
+    }
   }
 
   function signInHtml() {
     return `<div class="panel signin" style="padding:24px;display:grid;gap:14px">
       <span class="eyebrow">Instructor</span><h1 style="font-size:1.8rem">Sign in to run the clicker</h1>
-      <p>Use the Google account that owns the clicker. Students don't sign in; they use <span class="mono">${esc(STUDENT_URL)}</span>.</p>
+      <p>Use the Google account that owns the clicker. Students don't need an account; they use <span class="mono">${esc(STUDENT_URL)}</span>.</p>
       <button class="btn primary" type="button" data-act="signin">Sign in with Google</button>
-      <p class="err" id="siErr" hidden></p></div>`;
+      <p class="err" id="siErr" role="alert" hidden></p></div>`;
   }
   function errHtml() {
     if (S.err === "rules") return `<div class="panel setup"><h2>One step left: publish the rules</h2>
@@ -173,7 +252,8 @@ export async function mountTeacher(root) {
       <ol><li>Open the Firebase console, project <b>DocumentaryFeed</b>.</li>
       <li>Go to <b>Firestore Database → Rules</b>.</li>
       <li>Replace everything with the file <span class="mono">clicker/firestore.rules</span> from the website repository (it keeps the Documentary Feed rules).</li>
-      <li>Click <b>Publish</b>, then reload this page.</li></ol>
+      <li>Click <b>Publish</b>, then reload this page.</li>
+      <li>Also turn on <b>Authentication → Sign-in method → Anonymous</b>, so phones can join.</li></ol>
       <div><button class="btn" type="button" data-act="reload">Reload</button></div></div>`;
     return `<div class="panel setup"><h2>Can't reach Firebase</h2><p>Check the internet connection and reload.</p><div><button class="btn" type="button" data-act="reload">Reload</button></div></div>`;
   }
@@ -188,14 +268,14 @@ export async function mountTeacher(root) {
     const act = activeQuizId();
     const t = x => { const d = toDate(x.updatedAt); return d ? d.getTime() : 0; };
     const list = [...S.quizzes].sort((a, b) => (a.id === act ? -1 : b.id === act ? 1 : t(b) - t(a)));
-    const banner = S.live && S.live.active ? `<div class="panel qz active" style="padding:14px 16px">
+    const banner = S.live && S.live.active ? `<div class="panel qz active" style="padding:14px 16px" data-r="banner">
         <div><div class="qz-title">${esc(S.live.title)} <span class="chip on">Active</span></div>
-        <div class="qz-meta">${esc(S.live.course || "")} · ${S.liveStudents.length} joined · ${S.live.phase === "lobby" ? "students are joining" : S.live.phase === "ended" ? "finished" : "question " + (S.live.q + 1) + " of " + S.live.total}</div></div>
+        <div class="qz-meta">${esc(S.live.course || "")} · ${groupStudents(S.liveStudents).length} joined · ${S.live.phase === "lobby" ? "students are joining" : S.live.phase === "ended" ? "finished" : "question " + (S.live.q + 1) + " of " + S.live.total}</div></div>
         <div class="qz-acts"><button class="btn primary" type="button" data-view="live">Open live screen</button><button class="btn" type="button" data-act="deactivate">Deactivate</button></div></div>` : "";
     const rows = list.map(q => {
       const n = (q.questions || []).length, isAct = q.id === act;
       const lu = lastUsed(q.id);
-      return `<div class="panel qz${isAct ? " active" : ""}" data-qid="${esc(q.id)}">
+      return `<div class="panel qz${isAct ? " active" : ""}" data-qid="${esc(q.id)}" data-r="q-${esc(q.id)}">
         <div><div class="qz-title">${esc(q.title || "Untitled quiz")} ${isAct ? '<span class="chip on">Active</span>' : '<span class="chip off">Off</span>'}</div>
         <div class="qz-meta">${esc(q.course || "No course")} · ${plural(n, "question")} · ${plural(maxPoints(q.questions || []), "point")}${quizMinutes(q) ? " · about " + quizMinutes(q) + " min with timers" : ""}${lu ? " · last used " + esc(day(lu)) : " · not used yet"}</div></div>
         <div class="qz-acts">
@@ -207,40 +287,34 @@ export async function mountTeacher(root) {
           <button class="btn ghost" type="button" data-act="del" ${isAct ? "disabled title='Deactivate it first'" : ""}>Delete</button>
         </div></div>`;
     }).join("");
-    return `<div class="tc-head"><div><span class="eyebrow">Your quizzes</span><h1>Quizzes</h1></div>
+    return `<div class="tc-head" data-r="head"><div><span class="eyebrow">Your quizzes</span><h1>Quizzes</h1></div>
         <button class="btn primary" type="button" data-act="new">+ New quiz</button></div>
-      <p class="muted">One quiz can be active at a time. Students who open <span class="mono">${esc(STUDENT_URL)}</span> see the active quiz; with none active they see “No quiz right now”.</p>
+      <p class="muted" data-r="intro">One quiz can be active at a time. Students who open <span class="mono">${esc(STUDENT_URL)}</span> see the active quiz; with none active they see “No quiz right now”.</p>
       ${banner}
-      <div class="qz-list">${rows || `<div class="panel empty"><p>No quizzes yet.</p><button class="btn primary" type="button" data-act="new">Write your first quiz</button></div>`}</div>`;
+      <div class="qz-list" data-r="list">${rows || `<div class="panel empty"><p>No quizzes yet.</p><button class="btn primary" type="button" data-act="new">Write your first quiz</button></div>`}</div>`;
   }
-  function wireQuizzes() {
-    root.querySelectorAll("[data-act=new]").forEach(b => b.addEventListener("click", () => {
-      const course = S.quizzes && S.quizzes[0] ? S.quizzes[0].course || "" : "";
-      openEditor(null, { title: "", course, needCode: true, showText: true, questions: [newMC()] });
-    }));
-    root.querySelectorAll(".qz[data-qid]").forEach(card => {
-      const q = S.quizzes.find(x => x.id === card.dataset.qid);
-      card.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", async () => {
-        const a = b.dataset.act;
-        if (a === "activate") activate(q);
-        else if (a === "edit") openEditor(q.id, q);
-        else if (a === "dup") {
-          const c = cleanQuiz(q);
-          await store.saveQuiz(null, { ...c, title: c.title + " (copy)" });
-          toast("Copied: " + c.title + " (copy)");
-        } else if (a === "results") {
-          const r = (S.runs || []).find(x => x.quizId === q.id);
-          S.resRun = r ? r.id : null; S.view = "results"; render();
-        } else if (a === "del") {
-          if (await confirmBox("Delete this quiz?", `“${esc(q.title)}” and its questions will be deleted. Results from past runs stay in Results.`, "Delete", "danger solid")) {
-            await store.deleteQuiz(q.id); toast("Deleted");
-          }
-        }
-      }));
-    });
+  async function quizAction(qid, a) {
+    const q = (S.quizzes || []).find(x => x.id === qid);
+    if (!q) return;
+    if (a === "activate") activate(q);
+    else if (a === "edit") openEditor(q.id, q);
+    else if (a === "dup") {
+      const c = cleanQuiz(q);
+      await store.saveQuiz(null, { ...c, title: c.title + " (copy)" });
+      toast("Copied: " + c.title + " (copy)");
+    } else if (a === "results") {
+      const r = (S.runs || []).find(x => x.quizId === q.id);
+      S.resRun = r ? r.id : null; go("results");
+    } else if (a === "del") {
+      if (await confirmBox("Delete this quiz?", `“${esc(q.title)}” and its questions will be deleted. Results from past runs stay in Results.`, "Delete", "danger solid")) {
+        await store.deleteQuiz(q.id); toast("Deleted");
+      }
+    }
   }
 
   // ---------- activate / live control ----------
+  // What phones may see of a question: never the correct answer. Type and the number
+  // of options are there so the rules can check that an answer fits the question.
   function pubQuestion(q, showText) {
     const out = { type: q.type, points: pts(q), opinion: !!q.opinion, seconds: Number(q.seconds) || 0, text: showText ? q.text : "" };
     if (q.type === "mc") out.options = (q.options || []).map(o => (showText ? o : ""));
@@ -291,15 +365,15 @@ export async function mountTeacher(root) {
     const r = runOf(S.live && S.live.runId);
     return r ? r.questions || [] : [];
   }
-  const countdown = sec => (sec > 0 ? { seconds: sec, endsAt: Date.now() + sec * 1000, paused: false, remaining: sec * 1000 } : null);
   function openQ(i, auto) {
     const qs = curQuestions();
     if (!qs[i]) return;
-    setLive({ q: i, phase: "open", question: pubQuestion(qs[i], S.live.showText), reveal: null, timer: countdown(Number(qs[i].seconds) || 0), advance: null }, auto);
+    setLive({ q: i, phase: "open", question: pubQuestion(qs[i], S.live.showText), reveal: null, timer: countdown(Number(qs[i].seconds) || 0, nowS()), advance: null }, auto);
   }
+  // Voting opens again and the revealed answer comes off the phones (and the live doc).
   function reopen() {
     const q = curQuestions()[S.live.q];
-    setLive({ phase: "open", timer: countdown(q ? Number(q.seconds) || 0 : 0), advance: null });
+    setLive(reopenPatch(S.live, q ? Number(q.seconds) || 0 : 0, nowS()));
   }
   function closeVoting() { setLive({ phase: "closed", timer: null }); }
   function goPrev() {
@@ -315,7 +389,7 @@ export async function mountTeacher(root) {
     const run = runOf(S.live.runId) || {};
     const go = run.autoNext !== false && (Number(q.seconds) || 0) > 0;
     setLive({ phase: "revealed", reveal: k, keys: { ...(S.live.keys || {}), [S.live.q]: k }, timer: null,
-      advance: go ? countdown(secs(run.revealSeconds, 2, 300, 8)) : null }, auto === true);
+      advance: go ? countdown(secs(run.revealSeconds, 2, 300, 8), nowS()) : null }, auto === true);
   }
   function nextQ(auto) {
     if (S.live.q + 1 < S.live.total) openQ(S.live.q + 1, auto === true);
@@ -324,13 +398,13 @@ export async function mountTeacher(root) {
   function pauseToggle(field) {
     const t = S.live[field];
     if (!t) return;
-    const now = Date.now();
+    const now = nowS();
     setLive({ [field]: t.paused ? { ...t, paused: false, endsAt: now + (Number(t.remaining) || 0) } : { ...t, paused: true, remaining: timeLeft(t, now) } });
   }
   function addTime(field, sec) {
     const t = S.live[field];
     if (!t) return;
-    const now = Date.now(), left = timeLeft(t, now) + sec * 1000;
+    const now = nowS(), left = timeLeft(t, now) + sec * 1000;
     setLive({ [field]: { ...t, seconds: Math.max(Number(t.seconds) || 0, Math.ceil(left / 1000)), endsAt: now + left, remaining: left } });
   }
   async function endQuiz(auto) {
@@ -360,68 +434,76 @@ export async function mountTeacher(root) {
   function liveHtml() {
     const L = S.live;
     if (!L || !L.active) {
-      return `<div class="panel empty"><h2>No quiz is active</h2><p>Go to Quizzes and press <b>Activate</b> on the quiz you want. Students will see it right away.</p>
+      return `<div class="panel empty" data-r="none"><h2>No quiz is active</h2><p>Go to Quizzes and press <b>Activate</b> on the quiz you want. Students will see it right away.</p>
         <button class="btn primary" type="button" data-view="quizzes">Go to quizzes</button></div>`;
     }
     const qs = curQuestions();
     const q = qs[L.q];
     const code = S.codes[L.runId] || (runOf(L.runId) || {}).code || "····";
-    const joined = S.liveStudents.length;
-    const top = `<div class="pj-top"><span><b>${esc(L.title)}</b>${L.course ? " · " + esc(L.course) : ""}</span>
+    const people = groupStudents(S.liveStudents).map(g => g.members[0]); // one per student ID
+    const joined = people.length;
+    const top = `<div class="pj-top" data-r="top"><span><b>${esc(L.title)}</b>${L.course ? " · " + esc(L.course) : ""}</span>
       <span>${L.phase === "lobby" ? "Joining" : L.phase === "ended" ? "Finished" : `Question ${L.q + 1} of ${L.total}`} · ${joined} joined${L.needCode ? ` · code <span class="code">${esc(code)}</span>` : ""}</span></div>`;
     let body = "", hint = "", ctrls = "";
-    const btn = (label, act, cls) => `<button class="btn ${cls || ""}" type="button" data-live="${act}">${label}</button>`;
+    const btn = (label, act, cls, extra) => `<button class="btn ${cls || ""}" type="button" data-live="${act}"${extra || ""}>${label}</button>`;
     if (L.phase === "lobby") {
-      const names = [...S.liveStudents].sort((a, b) => toDate(b.joinedAt) - toDate(a.joinedAt));
-      body = `<div class="join-grid"><div style="display:grid;gap:8px"><span class="muted" style="font-size:1.1rem">On your phone, go to</span>
+      const names = [...people].sort((a, b) => ms(b.joinedAt) - ms(a.joinedAt));
+      body = `<div class="join-grid" data-r="join"><div style="display:grid;gap:8px"><span class="muted" style="font-size:1.1rem">On your phone, go to</span>
           <span class="join-url">${esc(STUDENT_URL).replace(/\//g, "/<wbr>")}</span><span class="muted" style="font-size:1.05rem">Type your name and student ID${L.needCode ? ", then the room code" : ""}.</span></div>
           ${L.needCode ? `<div class="code-box"><span class="muted">Room code</span><span class="c">${esc(code)}</span></div>` : ""}</div>
-        <div style="display:grid;gap:10px"><span><span class="joined-n">${joined}</span> <span class="muted">joined</span></span>
-          <div class="names">${names.slice(0, 60).map(s => `<span>${esc(shortName(s.name))}</span>`).join("")}${names.length > 60 ? `<span>+${names.length - 60}</span>` : ""}</div></div>`;
+        <div style="display:grid;gap:10px" data-r="names"><span><span class="joined-n">${joined}</span> <span class="muted">joined</span></span>
+          ${S.lobbyNames
+            ? `<div class="names">${names.slice(0, 60).map(s => `<span>${esc(shortName(s.name))}</span>`).join("")}${names.length > 60 ? `<span>+${names.length - 60}</span>` : ""}</div>`
+            : `<p class="muted">Names are hidden. Each student sees their own name on their phone.</p>`}</div>`;
       hint = "Students can join now. Late arrivals can still join during the quiz.";
-      ctrls = btn(`Start question 1 →`, "primary", "primary");
+      ctrls = btn(S.lobbyNames ? "Hide names" : "Show names", "names", "ghost", ` aria-pressed="${S.lobbyNames ? "false" : "true"}"`) + btn(`Start question 1 →`, "primary", "primary");
     } else if (L.phase === "ended") {
       const res = buildResults(qs, S.liveStudents, S.liveAnswers, (runOf(L.runId) || {}).overrides);
-      body = `<h2 style="font-size:2rem">Quiz complete</h2><div class="stats">
+      const h = res.hardest >= 0 ? res.perQ[res.hardest] : null;
+      body = `<h2 style="font-size:2rem" data-r="h">Quiz complete</h2><div class="stats" data-r="stats">
         <div class="stat"><b>${res.rows.length}</b><span>students</span></div>
         <div class="stat"><b>${fmtPts(Math.round(res.avg * 10) / 10)} / ${fmtPts(res.max)}</b><span>class average (points)</span></div>
-        <div class="stat"><b>${res.hardest >= 0 ? "Q" + (res.hardest + 1) + " · " + Math.round(res.perQ[res.hardest].pctRight * 100) + "%" : "—"}</b><span>hardest question</span></div></div>
-        <p class="muted">Students see their own score on their phones. ${res.pending ? `${res.pending} written answer${res.pending === 1 ? "" : "s"} still need grading in Results.` : ""}</p>`;
-      hint = "Results are saved.";
+        <div class="stat"><b>${h ? "Q" + (res.hardest + 1) + " · " + pctText(h.pctRight) : "—"}</b><span>hardest question (% right of those who answered)</span></div></div>
+        <p class="muted" data-r="note">Students see their own score on their phones. ${res.pending ? `${res.pending} written answer${res.pending === 1 ? "" : "s"} still need grading in Results.` : ""}</p>`;
+      hint = "Results are saved. Names and scores stay off this screen until you choose to show them.";
       ctrls = btn("See results", "results", "primary") + btn("Deactivate", "deactivate", "");
     } else if (q) {
-      const ansQ = S.liveAnswers.filter(a => a.q === L.q);
+      const ansQ = latestAnswers(qs, S.liveStudents, S.liveAnswers, L.q); // one valid answer per student
       const nAns = ansQ.length;
       const revealed = L.phase === "revealed";
       let content = "";
       if (q.type === "mc") {
-        const counts = (q.options || []).map((_, i) => ansQ.filter(a => a.choice === i).length);
+        const counts = (q.options || []).map((_, i) => ansQ.filter(a => Number(a.choice) === i).length);
         const tot = Math.max(1, nAns);
-        content = `<div class="pgrid">${(q.options || []).map((o, i) => {
+        content = `<div class="pgrid" data-r="grid">${(q.options || []).map((o, i) => {
           const right = revealed && !q.opinion && i === q.correct;
           const pct = Math.round(100 * counts[i] / tot);
           return `<div class="popt${right ? " right" : ""}"><span class="fill" style="width:${revealed ? pct : 0}%"></span><span class="letter">${LETTERS[i]}</span><span class="ot">${esc(o)}</span><span class="ct">${revealed ? (right ? "✓ " : "") + counts[i] + " · " + pct + "%" : ""}</span></div>`;
         }).join("")}</div>`;
         if (revealed) {
-          const r = ansQ.filter(a => a.choice === q.correct).length;
-          content += `<p class="muted" style="font-size:1.05rem">${q.opinion ? "Opinion question: every answer gets the points." : `${Math.round(100 * r / Math.max(1, nAns))}% got it right`} · ${nAns} of ${joined} answered</p>`;
+          const r = ansQ.filter(a => Number(a.choice) === Number(q.correct)).length;
+          content += `<p class="muted" style="font-size:1.05rem" data-r="sum">${q.opinion ? "Opinion question: every answer gets the points." : nAns ? `${pctText(r / nAns)} of those who answered got it right` : "Nobody answered"} · ${nAns} of ${joined} answered</p>`;
         }
       } else {
-        if (!revealed) content = `<p class="muted" style="font-size:1.2rem">Type your answer on your phone and press Send.</p>`;
+        if (!revealed) content = `<p class="muted" style="font-size:1.2rem" data-r="ask">Type your answer on your phone and press Send.</p>`;
         else {
           const acc = acceptedList(q).map(norm);
           const groups = {};
           ansQ.forEach(a => { const k = norm(a.text); if (!k) return; (groups[k] ||= { text: a.text, n: 0 }).n++; });
           const list = Object.entries(groups).sort((a, b) => b[1].n - a[1].n).slice(0, 14);
-          content = `<p class="keyline">${q.opinion ? "Opinion question: every answer gets the points." : kindOf(q) === "manual" ? "Graded by hand after class." : "Answer: " + esc(acceptedList(q).join(" / "))}</p>
-            <div class="textlist">${list.map(([k, g]) => `<div class="${!q.opinion && acc.includes(k) ? "right" : ""}"><span>${esc(g.text)}</span><span class="n">${g.n}</span></div>`).join("") || `<p class="muted">No answers.</p>`}</div>
-            <p class="muted">${nAns} of ${joined} answered${Object.keys(groups).length > 14 ? " · showing the 14 most common answers" : ""}</p>`;
+          const shown = !!S.shownText[L.runId + ":" + L.q];
+          // Students' own words stay off the projector until you choose to show them.
+          content = `<p class="keyline" data-r="key">${q.opinion ? "Opinion question: every answer gets the points." : kindOf(q) === "manual" ? "Graded by hand after class." : "Answer: " + esc(acceptedList(q).join(" / "))}</p>
+            ${shown
+              ? `<div class="textlist" data-r="list">${list.map(([k, g]) => `<div class="${!q.opinion && acc.includes(k) ? "right" : ""}"><span>${esc(g.text)}</span><span class="n">${g.n}</span></div>`).join("") || `<p class="muted">No answers.</p>`}</div>`
+              : `<div class="text-hidden" data-r="list"><p class="muted">Students' answers are hidden.</p>${nAns ? btn("Show students' answers", "show-text", "") : ""}</div>`}
+            <p class="muted" data-r="sum">${nAns} of ${joined} answered${shown && Object.keys(groups).length > 14 ? " · showing the 14 most common answers" : ""}</p>`;
         }
       }
-      const cd = L.phase === "revealed" && L.advance ? `<span class="cd next${L.advance.paused ? " paused" : ""}" data-cd="advance" role="timer">${L.q + 1 >= L.total ? "Final scores" : "Next question"} in <span class="cd-n">${clock(timeLeft(L.advance, Date.now()))}</span></span>` : "";
-      body = `<div class="pj-qhead"><span>Question ${L.q + 1} of ${L.total} · ${plural(pts(q), "point")} · ${esc(typeLabel(q))}</span>${L.phase === "closed" ? '<span class="closed-tag">■ Voting closed</span>' : ""}${cd}</div>
-        <div class="pj-qrow"><div class="pj-q">${esc(q.text)}</div>${L.phase === "open" && L.timer ? dialHtml("timer", "az-proj") : ""}</div>${content}
-        ${revealed ? "" : `<div class="answered"><div class="lab"><span>Answered</span><b>${nAns} of ${joined}</b></div><div class="track"><i style="width:${joined ? Math.round(100 * nAns / joined) : 0}%"></i></div></div>`}`;
+      const cd = L.phase === "revealed" && L.advance ? `<span class="cd next${L.advance.paused ? " paused" : ""}" data-cd="advance" role="timer">${L.q + 1 >= L.total ? "Final scores" : "Next question"} in <span class="cd-n">${clock(timeLeft(L.advance, nowS()))}</span></span>` : "";
+      body = `<div class="pj-qhead" data-r="qhead"><span>Question ${L.q + 1} of ${L.total} · ${plural(pts(q), "point")} · ${esc(typeLabel(q))}</span>${L.phase === "closed" ? '<span class="closed-tag">■ Voting closed</span>' : ""}${cd}</div>
+        <div class="pj-qrow" data-r="qrow"><div class="pj-q">${esc(q.text)}</div>${L.phase === "open" && L.timer ? dialHtml("timer", "az-proj") : ""}</div>${content}
+        ${revealed ? "" : `<div class="answered" data-r="answered"><div class="lab"><span>Answered</span><b>${nAns} of ${joined}</b></div><div class="track"><i style="width:${joined ? Math.round(100 * nAns / joined) : 0}%"></i></div></div>`}`;
       const prev = L.q > 0 ? btn("← Previous", "prev", "ghost") : "";
       const last = L.q + 1 >= L.total;
       if (L.phase === "open" && L.timer) {
@@ -430,29 +512,28 @@ export async function mountTeacher(root) {
       } else if (L.phase === "open") { hint = "Voting open. Answers stay hidden until you reveal."; ctrls = prev + btn("Close voting", "primary", "primary"); }
       else if (L.phase === "closed") { hint = `${joined - nAns > 0 ? joined - nAns + " didn't answer." : "Everyone answered."}`; ctrls = prev + btn("Reopen voting", "reopen", "") + btn("Reveal answer", "primary", "primary"); }
       else if (L.advance) {
-        hint = `<span data-cd="advance" class="cd inline">${last ? "Final scores" : "Next question"} in <span class="cd-n">${clock(timeLeft(L.advance, Date.now()))}</span>${L.advance.paused ? " (paused)" : ""}</span>`;
+        hint = `<span data-cd="advance" class="cd inline">${last ? "Final scores" : "Next question"} in <span class="cd-n">${clock(timeLeft(L.advance, nowS()))}</span>${L.advance.paused ? " (paused)" : ""}</span>`;
         ctrls = prev + btn("Reopen voting", "reopen", "ghost") + btn(L.advance.paused ? "Resume" : "Pause", "pause-advance", "") + btn(last ? "End quiz now" : "Next question now →", "primary", "primary");
       } else { hint = last ? "That was the last question." : `Next: question ${L.q + 2} of ${L.total}`; ctrls = prev + btn("Reopen voting", "reopen", "ghost") + btn(last ? "End quiz" : "Next question →", "primary", "primary"); }
     } else {
-      body = `<p class="muted">Loading the question…</p>`;
+      body = `<p class="muted" data-r="wait">Loading the question…</p>`;
     }
     const tail = btn("Full screen", "fs", "ghost") + (L.phase !== "ended" ? btn("Deactivate", "deactivate", "ghost") : "");
-    return `<section class="pj" id="pj">${top}<div class="pj-body">${body}</div>
-      <div class="pj-bar"><span class="hint">${hint} <span class="muted">· Space or → also works</span></span><div class="pj-ctrls">${ctrls}${tail}</div></div></section>`;
+    return `<section class="pj" id="pj" data-r="pj">${top}<div class="pj-body" data-r="body">${body}</div>
+      <div class="pj-bar" data-r="ctl"><span class="hint">${hint} <span class="muted">· Space or → also works</span></span><div class="pj-ctrls">${ctrls}${tail}</div></div></section>`;
   }
-  function wireLive() {
-    root.querySelectorAll("[data-live]").forEach(b => b.addEventListener("click", () => {
-      const a = b.dataset.live;
-      if (a === "primary") { const f = primaryAction(); if (f) f(); }
-      else if (a === "prev") goPrev();
-      else if (a === "reopen") reopen();
-      else if (a === "pause-timer") pauseToggle("timer");
-      else if (a === "add-timer") addTime("timer", 10);
-      else if (a === "pause-advance") pauseToggle("advance");
-      else if (a === "deactivate") deactivate();
-      else if (a === "results") { S.resRun = S.live.runId; S.view = "results"; render(); }
-      else if (a === "fs") { const el = document.getElementById("pj"); if (document.fullscreenElement) document.exitFullscreen(); else if (el && el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
-    }));
+  function liveAction(a) {
+    if (a === "primary") { const f = primaryAction(); if (f) f(); }
+    else if (a === "prev") goPrev();
+    else if (a === "reopen") reopen();
+    else if (a === "pause-timer") pauseToggle("timer");
+    else if (a === "add-timer") addTime("timer", 10);
+    else if (a === "pause-advance") pauseToggle("advance");
+    else if (a === "deactivate") deactivate();
+    else if (a === "names") { S.lobbyNames = !S.lobbyNames; pref.set("lobbyNames", S.lobbyNames ? "show" : "hide"); render(); }
+    else if (a === "show-text") { if (S.live) S.shownText[S.live.runId + ":" + S.live.q] = true; render(); }
+    else if (a === "results") { S.resRun = S.live.runId; go("results"); }
+    else if (a === "fs") { const el = document.getElementById("pj"); if (document.fullscreenElement) document.exitFullscreen(); else if (el && el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
   }
   document.addEventListener("keydown", e => {
     if (S.view !== "live" || document.querySelector(".modal-bg")) return;
@@ -468,17 +549,12 @@ export async function mountTeacher(root) {
   document.addEventListener("fullscreenchange", () => { if (S.view === "live") render(); });
 
   // Countdown: redraw the clocks and, on the device that runs the timers, move on when time is up.
-  function cdHtml(field, t) {
-    const left = timeLeft(t, Date.now());
-    const pct = t.seconds ? Math.round(100 * left / (t.seconds * 1000)) : 0;
-    return `<span class="cd${t.paused ? " paused" : ""}${left <= 5000 && !t.paused ? " low" : ""}" data-cd="${field}" role="timer"><span class="cd-n">${clock(left)}</span><span class="cd-track"><i style="width:${pct}%"></i></span></span>`;
-  }
   const fired = new Set();
   const fireOnce = (key, fn) => { if (fired.has(key)) return; fired.add(key); fn(); };
   setInterval(() => {
     const L = S.live;
     if (!L || !L.active || !isAdmin(S.user)) return;
-    const now = Date.now();
+    const now = nowS();
     updateDials(document, L, now, timeLeft);
     document.querySelectorAll("[data-cd]").forEach(el => {
       const t = L[el.dataset.cd];
@@ -512,111 +588,125 @@ export async function mountTeacher(root) {
   function resultsHtml() {
     if (!S.runs) return `<p class="muted">Loading results…</p>`;
     const d = resultsData();
-    if (!d) return `<div class="tc-head"><div><span class="eyebrow">After class</span><h1>Results</h1></div></div>
-      <div class="panel empty"><p>No results yet. They appear here after you activate a quiz.</p></div>`;
+    const head = `<div class="tc-head" data-r="head"><div><span class="eyebrow">After class</span><h1>Results</h1></div></div>`;
+    if (!d) return head + `<div class="panel empty" data-r="none"><p>No results yet. They appear here after you activate a quiz.</p></div>`;
     const { run, res } = d;
     const qs = run.questions || [];
     const isLive = S.live && S.live.active && S.live.runId === run.id;
+    const hidden = S.resPrivate && S.live && S.live.active;
     const opts = S.runs.map(r => `<option value="${esc(r.id)}" ${r.id === run.id ? "selected" : ""}>${esc(r.title)}${r.course ? " · " + esc(r.course) : ""} · ${esc(when(r.startedAt))}${S.live && S.live.active && S.live.runId === r.id ? " · active" : ""}</option>`).join("");
-    const head = `<tr><th class="l sticky">Student</th><th class="l">ID</th>${qs.map((q, i) => `<th>${q.type === "text" && kindOf(q) !== "opinion" ? `<button class="btn small ghost" type="button" data-grade="${i}" title="Grade this question's answers">Q${i + 1} ✎</button>` : "Q" + (i + 1)}<small>${plural(pts(q), "pt")}</small></th>`).join("")}<th>Total<small>of ${fmtPts(res.max)}</small></th><th>%</th></tr>`;
-    const keyRow = `<tr class="keyrow"><td class="l sticky" style="color:var(--muted);font-weight:400">Answer key</td><td></td>${qs.map(q => `<td title="${esc(keyText(q))}">${esc(q.type === "mc" && !q.opinion ? LETTERS[q.correct] : kindOf(q) === "opinion" ? "opinion" : kindOf(q) === "manual" ? "by hand" : acceptedList(q)[0] || "")}</td>`).join("")}<td></td><td></td></tr>`;
-    const body = res.rows.map(r => `<tr><td class="l sticky">${esc(r.name)}${r.flags.length ? `<span class="flag" title="${esc(r.flags.join(". "))}">⚑</span>` : ""}</td><td class="id">${esc(r.studentId)}</td>` +
+    const th = `<tr><th class="l sticky" scope="col">Student</th><th class="l" scope="col">ID</th>${qs.map((q, i) => `<th scope="col">${q.type === "text" && kindOf(q) !== "opinion" ? `<button class="btn small ghost" type="button" data-grade="${i}" title="Grade this question's answers" aria-label="Grade question ${i + 1}">Q${i + 1} ✎</button>` : "Q" + (i + 1)}<small>${plural(pts(q), "pt")}</small></th>`).join("")}<th scope="col">Total<small>of ${fmtPts(res.max)}</small></th><th scope="col">%</th></tr>`;
+    const keyRow = `<tr class="keyrow"><th class="l sticky" scope="row">Answer key</th><td></td>${qs.map(q => `<td title="${esc(keyText(q))}">${esc(q.type === "mc" && !q.opinion ? LETTERS[q.correct] : kindOf(q) === "opinion" ? "opinion" : kindOf(q) === "manual" ? "by hand" : acceptedList(q)[0] || "")}</td>`).join("")}<td></td><td></td></tr>`;
+    const body = res.rows.map(r => `<tr><th class="l sticky" scope="row">${esc(r.name)}${r.flags.length ? `<span class="flag" title="${esc(r.flags.join(". "))}" aria-label="Check: ${esc(r.flags.join(". "))}">⚑</span>` : ""}</th><td class="id">${esc(r.studentId)}</td>` +
       r.marks.map((m, i) => {
-        const label = m.status === "missing" ? "—" : qs[i].type === "text" ? m.answer : m.answer;
+        const label = m.status === "missing" ? "—" : m.answer;
         const tip = `${m.answer ? "Answer: " + m.answer + "\n" : "No answer\n"}${fmtPts(m.points)} of ${fmtPts(pts(qs[i]))} points${m.overridden ? " (changed by you)" : ""}\nClick to change`;
-        return `<td><button type="button" class="cell ${m.status}${m.overridden ? " ov" : ""}${qs[i].type === "text" ? " text" : ""}" data-cell="${esc(r.sid)}|${i}" title="${esc(tip)}">${esc(label)}</button></td>`;
+        const said = m.answer ? (m.answer.length > 80 ? m.answer.slice(0, 80) + "…" : m.answer) + ", " + resultWord[m.status] : "no answer";
+        const name = `${r.name}, question ${i + 1}: ${said}, ${fmtPts(m.points)} of ${fmtPts(pts(qs[i]))} points${m.overridden ? ", changed by you" : ""}. Change points`;
+        return `<td><button type="button" class="cell ${m.status}${m.overridden ? " ov" : ""}${qs[i].type === "text" ? " text" : ""}" data-cell="${esc(m.sid)}|${i}" title="${esc(tip)}" aria-label="${esc(name)}">${esc(label)}</button></td>`;
       }).join("") + `<td class="score">${fmtPts(r.total)}</td><td>${Math.round(r.pct * 1000) / 10}%</td></tr>`).join("");
-    const pct = `<tr class="pct"><td class="l sticky">% right</td><td></td>${res.perQ.map((p, i) => `<td class="${i === res.hardest ? "hard" : ""}">${p.kind === "opinion" ? Math.round(100 * p.answered / Math.max(1, p.n)) + "% ans." : p.kind === "manual" && p.pending ? p.pending + " to grade" : Math.round(100 * p.pctRight) + "%"}</td>`).join("")}<td></td><td></td></tr>`;
-    return `<div class="tc-head"><div><span class="eyebrow">After class</span><h1>Results</h1></div></div>
-      <section class="panel">
-        <div class="res-top"><label class="muted" for="runSel" style="font-size:.85rem">Quiz run</label>
+    const pct = `<tr class="pct"><th class="l sticky" scope="row">% right <small>of those who answered</small></th><td></td>${res.perQ.map((p, i) => `<td class="${i === res.hardest ? "hard" : ""}">${p.kind === "opinion" ? Math.round(100 * p.answered / Math.max(1, p.n)) + "% ans." : p.kind === "manual" && p.pending ? p.pending + " to grade" : pctText(p.pctRight)}</td>`).join("")}<td></td><td></td></tr>`;
+    const h = res.hardest >= 0 ? res.perQ[res.hardest] : null;
+    let table;
+    if (hidden) table = `<div class="res-hidden" data-r="hidden"><p><b>Names and scores are hidden</b> while a quiz is active, because this screen may be on the projector.</p>
+        <button class="btn primary" type="button" data-res="show">Show names and scores</button></div>`;
+    else if (res.rows.length) table = `<div class="tbl-wrap" data-r="tbl" data-keep-scroll="tbl"><table><thead>${th}</thead><tbody>${keyRow}${body}${pct}</tbody></table></div>`;
+    else table = `<div class="empty" data-r="nobody"><p>No students joined this run.</p></div>`;
+    return head + `<section class="panel" data-r="res">
+        <div class="res-top" data-r="top"><label class="muted" for="runSel" style="font-size:.85rem">Quiz run</label>
           <select id="runSel" style="flex:1 1 320px">${opts}</select>
           ${isLive ? '<span class="chip on">Active now · updates live</span>' : ""}</div>
-        <div class="res-sum"><span><b>${res.rows.length}</b> students</span><span><b>${fmtPts(Math.round(res.avg * 10) / 10)}</b> of ${fmtPts(res.max)} points on average</span>
-          ${res.hardest >= 0 ? `<span><b>Q${res.hardest + 1}</b> hardest (${Math.round(res.perQ[res.hardest].pctRight * 100)}% right)</span>` : ""}
+        <div class="res-sum" data-r="sum"><span><b>${res.rows.length}</b> students</span><span><b>${fmtPts(Math.round(res.avg * 10) / 10)}</b> of ${fmtPts(res.max)} points on average</span>
+          ${h ? `<span><b>Q${res.hardest + 1}</b> hardest (${pctText(h.pctRight)} of those who answered got it right)</span>` : ""}
           ${res.pending ? `<span><b>${res.pending}</b> written answers to grade (click Q ✎)</span>` : ""}
           <span>${esc(when(run.startedAt))}</span></div>
-        ${res.rows.length ? `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>${keyRow}${body}${pct}</tbody></table></div>` : `<div class="empty"><p>No students joined this run.</p></div>`}
-        <div class="res-foot"><div class="legend"><span class="cell right">B</span>right <span class="cell wrong">C</span>wrong <span class="cell pending">…</span>to grade <span class="cell counted">✓</span>opinion <span class="cell">—</span>no answer <span>⚑ check name/phone</span> <span>Click any cell to change its points.</span></div>
-          <div class="qz-acts"><button class="btn primary" type="button" data-res="xlsx">Download Excel (.xlsx)</button><button class="btn" type="button" data-res="csv">CSV</button><button class="btn ghost danger" type="button" data-res="delete" ${isLive ? "disabled title='Deactivate the quiz first'" : ""}>Delete this run</button></div></div>
+        ${table}
+        <div class="res-foot" data-r="foot"><div class="legend"><span class="cell right">B</span>right <span class="cell wrong">C</span>wrong <span class="cell pending">…</span>to grade <span class="cell counted">✓</span>opinion <span class="cell">—</span>no answer <span>⚑ check name/phone</span> <span>Click any cell to change its points. Students who joined twice with the same ID share one row.</span></div>
+          <div class="qz-acts">${!hidden && S.live && S.live.active && res.rows.length ? `<button class="btn ghost" type="button" data-res="hide">Hide names</button>` : ""}<button class="btn primary" type="button" data-res="xlsx">Download Excel (.xlsx)</button><button class="btn" type="button" data-res="csv">CSV</button><button class="btn ghost danger" type="button" data-res="delete" ${isLive ? "disabled title='Deactivate the quiz first'" : ""}>Delete this run</button></div></div>
       </section>`;
   }
-  function wireResults() {
-    const sel = document.getElementById("runSel");
-    if (sel) sel.addEventListener("change", () => { S.resRun = sel.value; render(); });
-    const d = S.runs && S.runs.length ? { run: runOf(S.resRun) } : null;
-    if (!d || !d.run) return;
-    const run = d.run;
-    root.querySelectorAll("[data-cell]").forEach(b => b.addEventListener("click", () => {
-      const [sid, qi] = b.dataset.cell.split("|");
-      editCell(run, sid, Number(qi));
-    }));
-    root.querySelectorAll("[data-grade]").forEach(b => b.addEventListener("click", () => gradeQuestion(run, Number(b.dataset.grade))));
-    root.querySelectorAll("[data-res]").forEach(b => b.addEventListener("click", async () => {
-      const a = b.dataset.res;
-      if (a === "xlsx") download(run, "xlsx");
-      else if (a === "csv") download(run, "csv");
-      else if (a === "delete") {
-        if (await confirmBox("Delete this run?", `All answers from “${esc(run.title)}” on ${esc(when(run.startedAt))} will be deleted for good. Download the Excel file first if you need it.`, "Delete", "danger solid")) {
-          await store.deleteRun(run.id); S.resRun = null; toast("Run deleted"); render();
-        }
+  async function resAction(a) {
+    const run = runOf(S.resRun);
+    if (!run) return;
+    if (a === "xlsx") download(run, "xlsx");
+    else if (a === "csv") download(run, "csv");
+    else if (a === "hide") { S.resPrivate = true; render(); }
+    else if (a === "show") {
+      if (await confirmBox("Show names and scores?", "This shows every student's name and score on the screen. If the projector is on, switch it off or to another input first.", "Show them")) {
+        S.resPrivate = false; render();
       }
-    }));
+    } else if (a === "delete") {
+      if (await confirmBox("Delete this run?", `All answers from “${esc(run.title)}” on ${esc(when(run.startedAt))} will be deleted for good. Download the Excel file first if you need it.`, "Delete", "danger solid")) {
+        await store.deleteRun(run.id); S.resRun = null; toast("Run deleted"); render();
+      }
+    }
   }
-  function setOverride(run, key, val) {
+  // Each override is written as its own field, so two tabs grading at once both keep their changes.
+  function setOverrides(run, map) {
     const ov = { ...(run.overrides || {}) };
-    if (val == null) delete ov[key]; else ov[key] = val;
+    for (const [k, v] of Object.entries(map)) { if (v == null) delete ov[k]; else ov[k] = v; }
     run.overrides = ov;
     render();
-    return store.updateRun(run.id, { overrides: ov }).catch(onErr);
+    return store.setOverrides(run.id, map).catch(onErr);
   }
   function editCell(run, sid, i) {
     const q = (run.questions || [])[i];
+    if (!q) return;
     const stu = S.resStudents.find(s => s.id === sid) || { name: "?" };
     const ans = S.resAnswers.find(a => a.sid === sid && a.q === i);
     const key = sid + "_" + i;
     const auto = mark(q, ans, null);
     const cur = (run.overrides || {})[key];
     const full = pts(q);
+    const shown = answerLong(q, ans);
+    const set = v => { const r = runOf(run.id) || run; setOverrides(r, { [key]: v }); };
     modal(`${stu.name} · Q${i + 1}`,
       `<div style="display:grid;gap:10px"><p class="muted" style="font-size:.9rem">${esc(q.text)}</p>
-       <p><b>Answer:</b> ${ans ? esc(q.type === "text" ? ans.text : LETTERS[ans.choice] + " · " + (q.options || [])[ans.choice]) : "<span class='muted'>no answer</span>"}</p>
+       <p><b>Answer:</b> ${shown ? esc(shown) : "<span class='muted'>no answer</span>"}</p>
        <p class="muted" style="font-size:.9rem">Automatic: ${fmtPts(auto.points)} of ${fmtPts(full)}${cur != null ? ` · now ${fmtPts(cur)} (changed by you)` : ""}</p>
        <div class="field"><label for="ovPts">Points (0 to ${fmtPts(full)}, or more for extra credit)</label><input id="ovPts" type="number" min="0" step="0.5" value="${esc(cur != null ? cur : auto.points)}"></div></div>`,
-      [{ label: "Automatic", run: () => setOverride(run, key, null) },
-       { label: "Zero", run: () => setOverride(run, key, 0) },
-       { label: `Full (${fmtPts(full)})`, cls: "go", run: () => setOverride(run, key, full) },
-       { label: "Save", cls: "primary", run: bg => { const v = Number(bg.querySelector("#ovPts").value); if (!Number.isFinite(v) || v < 0) return true; setOverride(run, key, v); } }]);
+      [{ label: "Automatic", run: () => set(null) },
+       { label: "Zero", run: () => set(0) },
+       { label: `Full (${fmtPts(full)})`, cls: "go", run: () => set(full) },
+       { label: "Save", cls: "primary", run: bg => { const v = Number(bg.querySelector("#ovPts").value); if (!Number.isFinite(v) || v < 0) return true; set(v); } }]);
   }
+  // Grade a text question by identical answers (one answer per student: the one that counts).
   function gradeQuestion(run, i) {
     const q = run.questions[i];
     const full = pts(q);
+    const cur = () => runOf(run.id) || run;
     const groups = {};
-    S.resAnswers.filter(a => a.q === i && answered(a)).forEach(a => { const k = norm(a.text); (groups[k] ||= { text: a.text, sids: [] }).sids.push(a.sid); });
+    buildResults(run.questions, S.resStudents, S.resAnswers, run.overrides || {}).rows.forEach(r => {
+      const m = r.marks[i];
+      if (!m.answered) return;
+      const k = norm(m.answer);
+      (groups[k] ||= { text: m.answer, sids: [] }).sids.push(m.sid);
+    });
     const list = Object.entries(groups).sort((a, b) => b[1].sids.length - a[1].sids.length);
     const state = sids => {
-      const v = sids.map(sid => mark(q, S.resAnswers.find(a => a.sid === sid && a.q === i), (run.overrides || {})[sid + "_" + i]).points);
+      const ov = cur().overrides || {};
+      const v = sids.map(sid => mark(q, S.resAnswers.find(a => a.sid === sid && a.q === i), ov[sid + "_" + i]).points);
       return v.every(x => x === v[0]) ? v[0] : null;
     };
     const rowsHtml = () => list.map(([k, g], gi) => {
       const st = state(g.sids);
       return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0">
         <span>${esc(g.text)} <span class="muted mono" style="font-size:.8rem">×${g.sids.length}</span></span>
-        <span style="display:flex;gap:4px"><button type="button" class="cell ${st === full ? "right" : ""}" data-g="${gi}" data-v="full" title="Full points">✓ ${fmtPts(full)}</button><button type="button" class="cell ${st === 0 ? "wrong" : ""}" data-g="${gi}" data-v="zero" title="Zero">✕ 0</button></span></div>`;
+        <span style="display:flex;gap:4px"><button type="button" class="cell ${st === full ? "right" : ""}" data-g="${gi}" data-v="full" title="Full points" aria-label="Full points (${fmtPts(full)}) for ${g.sids.length} with this answer">✓ ${fmtPts(full)}</button><button type="button" class="cell ${st === 0 ? "wrong" : ""}" data-g="${gi}" data-v="zero" title="Zero" aria-label="Zero points for ${g.sids.length} with this answer">✕ 0</button></span></div>`;
     }).join("") || `<p class="muted">No answers to grade.</p>`;
     modal(`Grade Q${i + 1}`, `<p class="muted" style="font-size:.9rem;margin-bottom:8px">${esc(q.text)}<br>Identical answers are grouped (capitals and accents ignored). Marking a group marks every student in it.</p><div id="gList" style="max-height:52vh;overflow:auto">${rowsHtml()}</div>`,
       [{ label: "Done", cls: "primary" }],
       bg => {
-        bg.querySelector("#gList").addEventListener("click", async e => {
+        bg.querySelector("#gList").addEventListener("click", e => {
           const b = e.target.closest("[data-g]");
           if (!b) return;
           const g = list[Number(b.dataset.g)][1];
-          const ov = { ...(run.overrides || {}) };
-          g.sids.forEach(sid => { ov[sid + "_" + i] = b.dataset.v === "full" ? full : 0; });
-          run.overrides = ov;
+          const map = {};
+          g.sids.forEach(sid => { map[sid + "_" + i] = b.dataset.v === "full" ? full : 0; });
+          setOverrides(cur(), map);
+          const keep = `[data-g="${b.dataset.g}"][data-v="${b.dataset.v}"]`;
           bg.querySelector("#gList").innerHTML = rowsHtml();
-          render();
-          store.updateRun(run.id, { overrides: ov }).catch(onErr);
+          const nb = bg.querySelector(keep); if (nb) nb.focus();
         });
       });
   }
@@ -627,21 +717,20 @@ export async function mountTeacher(root) {
     const scores = [[H("Name"), H("Student ID"), ...qs.map((q, i) => H(`Q${i + 1} (${fmtPts(pts(q))} pt)`)), H("Total"), H("Max"), H("Percent"), H("Notes")]];
     res.rows.forEach(r => scores.push([r.name, r.studentId, ...r.marks.map(m => m.points), r.total, res.max, Math.round(r.pct * 1000) / 10, r.flags.join("; ")]));
     const answersS = [[H("Name"), H("Student ID"), H("Question"), H("Type"), H("Answer"), H("Result"), H("Points"), H("Max points"), H("Answered at")]];
-    const resultWord = { right: "right", wrong: "wrong", partial: "partial", counted: "opinion (counted)", pending: "not graded yet", missing: "no answer" };
     res.rows.forEach(r => r.marks.forEach((m, i) => {
       const d = toDate(m.at);
       answersS.push([r.name, r.studentId, i + 1, qs[i].type === "text" ? "text" : "multiple choice", m.answer, resultWord[m.status] + (m.overridden ? " (changed by teacher)" : ""), m.points, pts(qs[i]), d ? d.toLocaleString() : ""]);
     }));
-    const questionsS = [[H("Q"), H("Type"), H("Question"), H("Options"), H("Correct answer"), H("Points"), H("Answered"), H("Right"), H("% right")]];
+    const questionsS = [[H("Q"), H("Type"), H("Question"), H("Options"), H("Correct answer"), H("Points"), H("Answered"), H("Right"), H("% right (of those who answered)")]];
     qs.forEach((q, i) => {
       const p = res.perQ[i];
-      questionsS.push([i + 1, typeLabel(q), q.text, q.type === "mc" ? (q.options || []).map((o, j) => LETTERS[j] + ") " + o).join("  ") : "", keyText(q), pts(q), p.answered, p.kind === "key" ? p.right : "", p.kind === "key" ? Math.round(p.pctRight * 1000) / 10 : ""]);
+      questionsS.push([i + 1, typeLabel(q), q.text, q.type === "mc" ? (q.options || []).map((o, j) => LETTERS[j] + ") " + o).join("  ") : "", keyText(q), pts(q), p.answered, p.kind === "key" ? p.right : "", p.kind === "key" && p.pctRight != null ? Math.round(p.pctRight * 1000) / 10 : ""]);
     });
     const info = [[H("Quiz"), run.title], [H("Course"), run.course || ""], [H("Started"), (toDate(run.startedAt) || new Date()).toLocaleString()], [H("Students"), res.rows.length], [H("Max points"), res.max], [H("Average"), Math.round(res.avg * 100) / 100]];
     return [
       { name: "Scores", rows: scores, widths: [26, 14, ...qs.map(() => 10), 8, 8, 9, 30] },
       { name: "Answers", rows: answersS, widths: [26, 14, 9, 15, 40, 22, 8, 10, 22] },
-      { name: "Questions", rows: questionsS, widths: [5, 18, 60, 50, 30, 8, 10, 8, 9] },
+      { name: "Questions", rows: questionsS, widths: [5, 18, 60, 50, 30, 8, 10, 8, 12] },
       { name: "About", rows: info, widths: [14, 50] }
     ];
   }
@@ -692,7 +781,7 @@ export async function mountTeacher(root) {
       return `<div class="panel qcard${q.opinion ? " opinion" : ""}">${top}<div class="opt-rows">${q.options.map((o, j) => `
         <div class="opt-row${!q.opinion && q.correct === j ? " right" : ""}"><span class="letter">${LETTERS[j]}</span>
           <input type="text" data-of="${j}" data-qi="${i}" value="${esc(o)}" placeholder="Option ${LETTERS[j]}" aria-label="Option ${LETTERS[j]}">
-          <label class="mark"><input type="radio" name="correct-${i}" data-oc="${j}" data-qi="${i}" ${!q.opinion && q.correct === j ? "checked" : ""}> ${!q.opinion && q.correct === j ? "Correct answer" : "Mark correct"}</label>
+          <label class="mark"><input type="radio" name="correct-${i}" data-oc="${j}" data-qi="${i}" ${!q.opinion && q.correct === j ? "checked" : ""} ${q.opinion ? "disabled" : ""}> ${!q.opinion && q.correct === j ? "Correct answer" : q.opinion ? "No correct answer" : "Mark correct"}</label>
           <button class="btn ghost small" type="button" data-qa="delopt" data-qi="${i}" data-oi="${j}" ${q.options.length <= 2 ? "disabled" : ""} title="Remove option" aria-label="Remove option ${LETTERS[j]}">✕</button></div>`).join("")}
         </div><div><button class="btn small" type="button" data-qa="addopt" data-qi="${i}" ${q.options.length >= 6 ? "disabled" : ""}>+ Option</button></div></div>`;
     }
@@ -722,7 +811,7 @@ export async function mountTeacher(root) {
         <div class="ed-save" id="edSave">${edStatus()}<div class="qz-acts"><button class="btn primary" type="button" data-ea="save">Save</button><button class="btn go" type="button" data-ea="saveact" ${isAct ? "disabled" : ""}>Save &amp; activate</button></div></div>
       </div>`;
     root.innerHTML = frame(main);
-    wireCommon();
+    paintedView = "edit";
     wireEditor();
   }
   function touch() {
@@ -829,33 +918,59 @@ export async function mountTeacher(root) {
   }
   window.addEventListener("beforeunload", e => { if (S.view === "edit" && S.edit && S.edit.dirty) { e.preventDefault(); e.returnValue = ""; } });
 
-  // ---------- common wiring ----------
-  function wireCommon() {
-    root.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", async () => {
-      if (S.view === "edit" && S.edit && S.edit.dirty && !(await confirmBox("Leave without saving?", "Your changes to this quiz will be lost.", "Discard changes", "danger solid"))) return;
-      if (S.view === "edit") S.edit = null;
-      S.view = b.dataset.view;
-      render();
-    }));
-    root.querySelectorAll("[data-act=signin]").forEach(b => b.addEventListener("click", async () => {
+  // ---------- one click handler for the whole page ----------
+  // Buttons say what they do in data-* attributes; parts of the page are replaced on
+  // updates, so listeners live on the page root and look up fresh state when clicked.
+  const QUIZ_ACTS = new Set(["activate", "edit", "dup", "results", "del"]);
+  async function go(view) {
+    if (S.view === "edit" && S.edit && S.edit.dirty && !(await confirmBox("Leave without saving?", "Your changes to this quiz will be lost.", "Discard changes", "danger solid"))) return;
+    if (S.view === "edit") S.edit = null;
+    // While a quiz is active this screen is probably on the projector: Results opens with names hidden.
+    if (view === "results" && S.view !== "results") S.resPrivate = !!(S.live && S.live.active);
+    S.view = view;
+    render();
+  }
+  async function commonAction(a, e) {
+    if (a === "signin") {
       try { await store.signIn(); }
-      catch (e) {
+      catch (err) {
         const el = document.getElementById("siErr");
-        if (el) { el.hidden = false; el.textContent = e && e.code === "auth/unauthorized-domain" ? "This web address isn't allowed to sign in yet. In Firebase: Authentication → Settings → Authorized domains → add gutierrezmannix.github.io." : e && e.code === "auth/popup-blocked" ? "The browser blocked the sign-in window. Allow pop-ups for this site and try again." : "Sign-in didn't finish. Try again."; }
+        if (el) { el.hidden = false; el.textContent = err && err.code === "auth/unauthorized-domain" ? "This web address isn't allowed to sign in yet. In Firebase: Authentication → Settings → Authorized domains → add gutierrezmannix.github.io." : err && err.code === "auth/popup-blocked" ? "The browser blocked the sign-in window. Allow pop-ups for this site and try again." : "Sign-in didn't finish. Try again."; }
       }
-    }));
-    root.querySelectorAll("[data-act=signout]").forEach(b => b.addEventListener("click", () => store.signOut()));
-    root.querySelectorAll("[data-act=reload]").forEach(b => b.addEventListener("click", () => location.reload()));
-    root.querySelectorAll("[data-act=deactivate]").forEach(b => b.addEventListener("click", deactivate));
-    root.querySelectorAll("[data-act=copylink]").forEach(b => b.addEventListener("click", async () => {
+    } else if (a === "signout") store.signOut();
+    else if (a === "reload") location.reload();
+    else if (a === "deactivate") deactivate();
+    else if (a === "new") {
+      const course = S.quizzes && S.quizzes[0] ? S.quizzes[0].course || "" : "";
+      openEditor(null, { title: "", course, needCode: true, showText: true, questions: [newMC()] });
+    } else if (a === "copylink") {
       try { await navigator.clipboard.writeText("https://" + STUDENT_URL); toast("Copied https://" + STUDENT_URL); }
-      catch (e) { toast("Student link: https://" + STUDENT_URL); }
-    }));
-    root.querySelectorAll("[data-act=resetdemo]").forEach(b => b.addEventListener("click", async e => {
+      catch (err) { toast("Student link: https://" + STUDENT_URL); }
+    } else if (a === "resetdemo") {
       e.preventDefault();
       if (await confirmBox("Reset the demo?", "This clears the demo quizzes and results in this browser.", "Reset", "danger solid")) { store.resetDemo(); S.view = "quizzes"; S.edit = null; render(); }
-    }));
+    }
   }
+  root.addEventListener("click", e => {
+    const t = e.target.closest("button, a");
+    if (!t || !root.contains(t)) return;
+    const d = t.dataset;
+    if (d.view) { go(d.view); return; }
+    if (d.act) {
+      const card = t.closest(".qz[data-qid]");
+      if (card && QUIZ_ACTS.has(d.act)) quizAction(card.dataset.qid, d.act);
+      else commonAction(d.act, e);
+      return;
+    }
+    if (S.view === "edit") return; // the editor handles its own buttons
+    if (d.live) liveAction(d.live);
+    else if (d.cell) { const [sid, qi] = d.cell.split("|"); const run = runOf(S.resRun); if (run) editCell(run, sid, Number(qi)); }
+    else if (d.grade) { const run = runOf(S.resRun); if (run) gradeQuestion(run, Number(d.grade)); }
+    else if (d.res) resAction(d.res);
+  });
+  root.addEventListener("change", e => {
+    if (e.target && e.target.id === "runSel") { S.resRun = e.target.value; render(); }
+  });
 
   render();
 }
