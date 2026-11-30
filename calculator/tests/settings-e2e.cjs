@@ -86,8 +86,9 @@ const { chromium } = require('playwright'); const path = require('path');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300); check(await p.locator('.mf-settings-view').count() === 0, 'Escape closes Settings');
   await settings.click(); await p.waitForTimeout(300); await panel.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(300);
   check(await p.locator('.mf-settings-view').count() === 0, 'Done closes Settings');
-  const box = p.locator('input[placeholder*="Stata command"]').first(); if (!(await box.isVisible().catch(() => false))) { await p.evaluate(() => [...document.querySelectorAll('button')].find(e => e.offsetParent && /^(Output|Console)/.test(e.textContent.trim()))?.click()); await p.waitForTimeout(400); }
-  await box.fill('generate z = 1'); await box.press('Enter'); await p.waitForTimeout(700);
+  // the console page (Ctrl+K) holds the command line; Ctrl+K again returns to the page
+  await p.keyboard.press('Control+k'); await p.waitForTimeout(600); const box = p.locator('input.cp-in').first();
+  await box.fill('generate z = 1'); await box.press('Enter'); await p.waitForTimeout(700); await p.keyboard.press('Control+k'); await p.waitForTimeout(700);
   await settings.click(); await p.waitForTimeout(300); await panel.getByRole('button', { name: 'Close dataset' }).click(); await p.waitForTimeout(400);
   check(dialogs.some(m => /unsaved changes/.test(m)) && await p.locator('.mf-main').count() === 1, 'Close dataset asks first; No keeps the data');
   const p2 = await ctx.newPage(); await p2.route('**/*', r => /^(file|data|blob):/.test(r.request().url()) ? r.continue() : r.abort());

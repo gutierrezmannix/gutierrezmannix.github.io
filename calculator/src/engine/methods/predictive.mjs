@@ -82,7 +82,7 @@ register(['ridge', 'lasso', 'elastic', 'tree'], ctx => {
   const obs = ho.map(i => yy[i]), mean = a => a.reduce((s, v) => s + v, 0) / a.length;
   const sq = obs.map((v, i) => (v - pp[i]) ** 2);
   ctx.table('Holdout evaluation', ['Training', 'Holdout', 'RMSE', 'MAE', 'Brier'], [[tr.length, obs.length, Math.sqrt(mean(sq)), mean(obs.map((v, i) => Math.abs(v - pp[i]))), fam === 'binomial' ? mean(sq) : null]]);
-  ctx.table('Holdout predictions', ['Source.row', 'Observed', 'Prediction'], ho.map((i, k) => [i + 1, obs[k], pp[k]]));
+  ctx.table('Holdout predictions', ['Analysis.row', 'Observed', 'Prediction'], ho.map((i, k) => [i + 1, obs[k], pp[k]]));
   ctx.note('A random holdout is appropriate for independent observations. Temporal or clustered designs require design-aware splitting.');
 });
 

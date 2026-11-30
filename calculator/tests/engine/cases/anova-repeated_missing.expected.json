@@ -1,14 +1,46 @@
 {
   "id": "repeated",
-  "error": "Repeated ANOVA requires a complete unique subject × condition design.",
+  "error": null,
   "inputN": 24,
-  "analysisN": 23,
+  "analysisN": 7,
   "excludedN": 1,
-  "tables": [],
+  "tables": [
+    {
+      "title": "Repeated-measures ANOVA",
+      "columns": ["Term", "Sum Sq", "num Df", "Error SS", "den Df", "F value", "Pr(>F)", "GG eps", "Pr(>F[GG])", "HF eps", "Pr(>F[HF])"],
+      "rows": [
+        [
+          "condition",
+          12.9326857142857,
+          2,
+          24.3247142857143,
+          12,
+          3.19001133473892,
+          0.0774481806451058,
+          0.855693492235215,
+          0.0887852744761105,
+          1.1635124054275,
+          0.0774481806451058
+        ]
+      ],
+      "totalRows": 1
+    },
+    {
+      "title": "Design",
+      "columns": ["Subjects", "Conditions"],
+      "rows": [
+        [
+          7,
+          3
+        ]
+      ],
+      "totalRows": 1
+    }
+  ],
   "plots": [],
-  "diagnostics": [],
-  "notes": [],
-  "warnings": [],
+  "diagnostics": ["", "Univariate Type III Repeated-Measures ANOVA Assuming Sphericity", "", "            Sum Sq num Df Error SS den Df F value    Pr(>F)    ", "(Intercept) 9704.7      1  103.606      6  562.01 3.698e-07 ***", "condition     12.9      2   24.325     12    3.19   0.07745 .  ", "---", "Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1", "", "", "Mauchly Tests for Sphericity", "", "          Test statistic p-value", "condition        0.83136 0.63019", "", "", "Greenhouse-Geisser and Huynh-Feldt Corrections", " for Departure from Sphericity", "", "           GG eps Pr(>F[GG])  ", "condition 0.85569    0.08879 .", "---", "Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1", "", "            HF eps Pr(>F[HF])", "condition 1.163512 0.07744818"],
+  "notes": ["1 subject was left out for not having a value in every condition (2 rows).", "Diagnostics include sphericity and Greenhouse–Geisser/Huynh–Feldt corrections."],
+  "warnings": "HF eps > 1 treated as 1",
   "labels": {
     "v1": "rt",
     "v2": "id",

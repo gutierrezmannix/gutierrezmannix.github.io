@@ -41,7 +41,7 @@ await pickBy(p, p, 'Auxiliary variables (optional: used to impute, not in the re
 // poisson
 await tab('Setup');await pickBy(p, p, 'Family', 'poisson');await pickBy(p, p, 'Outcome', 'edad');await pickBy(p, p, 'Predictors', ['ingreso','educ']);await run();t=await main();ok(/Rubin-pooled estimates/.test(t),'Poisson runs');
 // console commands
-await p.evaluate(()=>[...document.querySelectorAll('button')].find(e=>e.offsetParent&&/^Console\b/.test(e.textContent.trim()))?.click());await p.waitForTimeout(800);
+await p.evaluate(()=>[...document.querySelectorAll('button')].find(e=>e.offsetParent&&/Console\s*Ctrl/.test(e.textContent.trim()))?.click());await p.waitForTimeout(800);
 const body=await p.locator('body').innerText();ok(/mi impute chained/.test(body),'console shows Stata mi impute chained');
 await p.setViewportSize({width:390,height:844});await p.waitForTimeout(600);ok(await p.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)<=1,'phone width: no sideways scroll');
 ok(!errs.length,'no console errors '+errs.join(' | '));await b.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);})();

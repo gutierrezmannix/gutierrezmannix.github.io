@@ -35,7 +35,7 @@
   ],
   "plots": [],
   "diagnostics": ["", "     Balanced one-way analysis of variance power calculation ", "", "              k = 3", "              n = 40", "              f = 0.2", "      sig.level = 0.05", "          power = 0.4760748", "", "NOTE: n is number in each group", ""],
-  "notes": "For two-sample and balanced ANOVA designs, n denotes observations per group. Round planned sample sizes upward.",
+  "notes": "n is the number of observations in each group. Round planned sample sizes upward.",
   "warnings": [],
   "labels": [],
   "outputData": null

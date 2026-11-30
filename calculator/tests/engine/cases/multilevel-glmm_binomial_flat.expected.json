@@ -656,27 +656,27 @@
         [
           "v2",
           0.662702760070822,
-          0.150533897831528,
-          4.40234903644424,
-          1.07085098734059e-05,
-          0.367661741868596,
-          0.957743778273049
+          0.150533903308122,
+          4.4023488762818,
+          1.07085177809269e-05,
+          0.367661731134669,
+          0.957743789006976
         ],
         [
           "(Intercept)",
           -0.220760958669341,
-          0.137214798224084,
-          -1.60887135736496,
-          0.1076444736873,
-          -0.489697021334477,
-          0.0481751039957946
+          0.13721479881245,
+          -1.60887135046625,
+          0.107644475196092,
+          -0.489697022487652,
+          0.0481751051489703
         ]
       ],
       "totalRows": 2
     }
   ],
   "plots": [],
-  "diagnostics": ["Generalized linear mixed model fit by maximum likelihood (Laplace", "  Approximation) [glmerMod]", " Family: binomial  ( logit )", "Formula: v1 ~ v2 + (1 | v3)", "   Data: d", "", "     AIC      BIC   logLik deviance df.resid ", "   315.7    326.1   -154.8    309.7      237 ", "", "Scaled residuals: ", "    Min      1Q  Median      3Q     Max ", "-1.9724 -0.8488 -0.5349  0.9176  2.3264 ", "", "Random effects:", " Groups Name        Variance Std.Dev.", " v3     (Intercept) 0        0       ", "Number of obs: 240, groups:  v3, 30", "", "Fixed effects:", "            Estimate Std. Error z value Pr(>|z|)    ", "(Intercept)  -0.2208     0.1372  -1.609    0.108    ", "v2            0.6627     0.1505   4.402 1.07e-05 ***", "---", "Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1", "", "Correlation of Fixed Effects:", "   (Intr)", "v2 -0.158", "optimizer (Nelder_Mead) convergence code: 0 (OK)", "boundary (singular) fit: see help('isSingular')", ""],
+  "diagnostics": ["Generalized linear mixed model fit by maximum likelihood (Laplace", "  Approximation) [glmerMod]", " Family: binomial  ( logit )", "Formula: v1 ~ v2 + (1 | v3)", "   Data: d", "", "      AIC       BIC    logLik -2*log(L)  df.resid ", "    315.7     326.1    -154.8     309.7       237 ", "", "Scaled residuals: ", "    Min      1Q  Median      3Q     Max ", "-1.9724 -0.8488 -0.5349  0.9176  2.3264 ", "", "Random effects:", " Groups Name        Variance Std.Dev.", " v3     (Intercept) 0        0       ", "Number of obs: 240, groups:  v3, 30", "", "Fixed effects:", "            Estimate Std. Error z value Pr(>|z|)    ", "(Intercept)  -0.2208     0.1372  -1.609    0.108    ", "v2            0.6627     0.1505   4.402 1.07e-05 ***", "---", "Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1", "", "Correlation of Fixed Effects:", "   (Intr)", "v2 -0.158", "optimizer (Nelder_Mead) convergence code: 0 (OK)", "boundary (singular) fit: see help('isSingular')", ""],
   "notes": ["Mixed-model fixed-effect intervals are asymptotic Wald intervals. Linear mixed-model t statistics have no automatically assigned finite-sample p-values.", "Singular fit: TRUE"],
   "warnings": [],
   "labels": {

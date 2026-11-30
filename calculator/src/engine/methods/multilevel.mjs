@@ -86,7 +86,23 @@ register(['mixed', 'glmm'], ctx => {
       const r = stage2(family, s1.eta, [...o1.par, ...s1.beta], xst, xst.map(v => v * 5e-4));
       r.boundary = true; return r;
     };
-    const stage2 = (family, lp0, start, xst, xt) => { const s2 = glmerStage2(S, family, lp0), opt = nelderMead(s2.f, start, lowerAll, xst, xt); if (opt.status === 'evals') { ctx.warn('failure to converge in 10000 evaluations'); ctx.warn('convergence code 4 from Nelder_Mead: failure to converge in 10000 evaluations'); } return { opt, s2, family }; };
+    // build .119: the stage-2 PIRLS now converges tightly (as lme4 2.x does), so the Laplace deviance is the true one
+    // and the fit reaches lme4 2.x's optimum (before, logLik fell 1e-5 to 7e-4 short and ordinary data could read "did
+    // not converge"). When Nelder–Mead still stops short (lme4's gradient check fails), a few Newton steps on that
+    // deviance (finite differences, step halving, bounds kept) finish the job.
+    const polish = (f, opt) => {
+      let par = opt.par.slice(), val = opt.value;
+      for (let it = 0; it < 25; it++) {
+        const dv = deriv12(f, par, val), g = dv.gradient; if (Math.max(...g.map(Math.abs)) < 1e-8) break;
+        let step = null; try { step = L.solve(dv.Hessian, g); } catch (e) { step = null; }
+        if (!step || !step.every(Number.isFinite) || step.reduce((a, v, i) => a + v * g[i], 0) <= 0) { const gn = Math.sqrt(g.reduce((a, v) => a + v * v, 0)); step = g.map(v => v * 1e-3 / gn); }
+        let t = 1, moved = false;
+        for (let h = 0; h < 40; h++) { const cand = par.map((v, i) => Math.max(lowerAll[i], v - t * step[i])), fv = f(cand); if (Number.isFinite(fv) && fv < val) { par = cand; val = fv; moved = true; break; } t /= 2; }
+        if (!moved) break;
+      }
+      return { ...opt, par, value: val };
+    };
+    const stage2 = (family, lp0, start, xst, xt) => { const s2 = glmerStage2(S, family, lp0); let opt = nelderMead(s2.f, start, lowerAll, xst, xt); if (opt.status === 'evals') { ctx.warn('failure to converge in 10000 evaluations'); ctx.warn('convergence code 4 from Nelder_Mead: failure to converge in 10000 evaluations'); } if (checkConv(deriv12(s2.f, opt.par, opt.value), opt.par, lower, ntheta).some(m => /failed to converge with max/.test(m))) opt = polish(s2.f, opt); return { opt, s2, family }; };
     const finish = r => {
       let par = r.opt.par; const derivs = deriv12(r.s2.f, par, r.opt.value), msgs = checkConv(derivs, par, lower, ntheta);
       if (r.boundary) { const pp = par.slice(); lower.forEach((lo, i) => { if (lo === 0 && par[i] > 0 && par[i] < 1e-5) { const tp = pp.slice(); tp[i] = 0; if (r.s2.f(tp) < r.opt.value) pp[i] = 0; } }); par = pp; r.opt.value = r.s2.f(par); }

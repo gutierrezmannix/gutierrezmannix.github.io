@@ -28,6 +28,9 @@ register(['merge', 'append', 'long', 'wide', 'duplicates'], ctx => {
       preview(ctx, d, d.names, rows); return;
     }
     need(keys.length > 0 && keys.every(k => other.has(k)), 'Both datasets must contain the selected keys.');
+    // build .119: a key stored as a number in one file and as text in the other matches nothing; say so (Stata stops too)
+    const badKey = keys.find(k => d.isNumeric(k) !== other.isNumeric(k));
+    need(!badKey, 'The key ' + (ctx.packet.data[badKey] || {}).name + ' is a number in one dataset and text in the other. Make both the same type first (Stata\'s merge also stops here).');
     const anyNA = fr => { for (let i = 0; i < fr.n; i++) for (const k of keys) if (cell(fr.get(k), i) === null) return true; return false; };
     need(!anyNA(d) && !anyNA(other), 'Merge keys must be nonmissing.');
     const dupl = fr => { const s = new Set(); for (let i = 0; i < fr.n; i++) { const k = keyOf(fr, keys, i); if (s.has(k)) return true; s.add(k); } return false; };
@@ -35,13 +38,16 @@ register(['merge', 'append', 'long', 'wide', 'duplicates'], ctx => {
     const join = ctx.opt('join', 'left'); need(['left', 'right', 'inner', 'full'].includes(join), 'Unknown join.');
     const allX = join === 'left' || join === 'full', allY = join === 'right' || join === 'full';
     const xr = d.names.filter(k => !keys.includes(k)), yr = other.names.filter(k => !keys.includes(k)), both = new Set(xr.filter(k => yr.includes(k)));
-    const names = [...keys, ...xr.map(k => both.has(k) ? k + '.x' : k), ...yr.map(k => both.has(k) ? k + '.y' : k)];
+    const names = [...keys, ...xr.map(k => both.has(k) ? k + '_x' : k), ...yr.map(k => both.has(k) ? k + '_y' : k)];   // build .119: _x/_y, names Stata accepts
     const yIdx = new Map(); for (let j = 0; j < other.n; j++) { const k = keyOf(other, keys, j); if (!yIdx.has(k)) yIdx.set(k, []); yIdx.get(k).push(j); }
-    const rows = [], usedY = new Set(), unX = [];
-    for (let i = 0; i < d.n; i++) { const js = yIdx.get(keyOf(d, keys, i)); if (!js) { unX.push(i); continue; } for (const j of js) { usedY.add(j); rows.push([...keys.map(k => cell(d.get(k), i)), ...xr.map(k => cell(d.get(k), i)), ...yr.map(k => cell(other.get(k), j))]); } }
+    const rows = [], usedY = new Set(), unX = []; let matched = 0;
+    for (let i = 0; i < d.n; i++) { const js = yIdx.get(keyOf(d, keys, i)); if (!js) { unX.push(i); continue; } for (const j of js) { usedY.add(j); matched++; rows.push([...keys.map(k => cell(d.get(k), i)), ...xr.map(k => cell(d.get(k), i)), ...yr.map(k => cell(other.get(k), j))]); } }
     if (allX) for (const i of unX) rows.push([...keys.map(k => cell(d.get(k), i)), ...xr.map(k => cell(d.get(k), i)), ...yr.map(() => null)]);
     if (allY) for (let j = 0; j < other.n; j++) if (!usedY.has(j)) rows.push([...keys.map(k => cell(other.get(k), j)), ...xr.map(() => null), ...yr.map(k => cell(other.get(k), j))]);
-    preview(ctx, d, names, rows); return;
+    preview(ctx, d, names, rows);
+    // build .119: what Stata's merge reports (_merge == 3, 1 and 2)
+    ctx.table('Merge result', ['Matched.rows', 'Master.only', 'Using.only'], [[matched, unX.length, other.n - usedY.size]]);
+    return;
   }
   if (id === 'long') {
     const subj = ctx.subject[0], vars = ctx.variables, sv = d.get(subj), seen = new Set();
@@ -59,6 +65,12 @@ register(['merge', 'append', 'long', 'wide', 'duplicates'], ctx => {
     if (!times.includes(tk)) times.push(tk); if (!idRow.has(sk)) { idRow.set(sk, ids.length); ids.push(s); }
     vals.set(sk + '|' + tk, cell(d.get(yv), i));
   }
-  const rows = ids.map(s => [s, ...times.map(tk => { const v = vals.get(JSON.stringify(s) + '|' + tk); return v === undefined ? null : v; })]);
-  preview(ctx, d, [subj, ...times.map(tk => yv + '.' + tk)], rows);
+  // build .119: variables that stay the same within each subject are kept (as R's reshape and Stata's reshape wide do);
+  // ones that vary are left out with a note (Stata stops on them); new names use _ (score_2019), which Stata accepts
+  const oth = d.names.filter(k => k !== subj && k !== tv && k !== yv), first = new Map(), varying = new Set();
+  for (let i = 0; i < d.n; i++) { const sk = JSON.stringify(cell(d.get(subj), i)); if (!first.has(sk)) { first.set(sk, i); continue; } const i0 = first.get(sk); for (const k of oth) if (!varying.has(k) && cell(d.get(k), i) !== cell(d.get(k), i0)) varying.add(k); }
+  const keep = oth.filter(k => !varying.has(k));
+  const rows = ids.map(s => { const i0 = first.get(JSON.stringify(s)); return [s, ...keep.map(k => cell(d.get(k), i0)), ...times.map(tk => { const v = vals.get(JSON.stringify(s) + '|' + tk); return v === undefined ? null : v; })]; });
+  preview(ctx, d, [subj, ...keep, ...times.map(tk => yv + '_' + tk)], rows);
+  if (varying.size) ctx.note('Left out because they change within a subject: ' + [...varying].map(k => (ctx.packet.data[k] || {}).name || k).join(', ') + '. Stata\'s reshape wide stops on such variables; reshape them too, or drop them.');
 });

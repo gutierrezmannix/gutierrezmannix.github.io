@@ -31,7 +31,7 @@
   ],
   "plots": [],
   "diagnostics": ["", "     proportion power calculation for binomial distribution (arcsine transformation) ", "", "              h = 0.3015253", "              n = 120", "      sig.level = 0.05", "          power = 0.9103771", "    alternative = two.sided", ""],
-  "notes": "For two-sample and balanced ANOVA designs, n denotes observations per group. Round planned sample sizes upward.",
+  "notes": "Round planned sample sizes upward.",
   "warnings": [],
   "labels": [],
   "outputData": null

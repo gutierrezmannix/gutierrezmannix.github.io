@@ -15,7 +15,7 @@
         { k: 'count', g: 'Count outcomes', gx: '0, 1, 2 …', icon: '#', t: 'A count', ex: 'children, doctor visits, arrests', models: ['poisson', 'negbin', 'zeroinfl', 'hurdle'] }],
       models: {
         ols: { cmd: 'regress', t: 'Linear regression (OLS)', sub: 'The usual choice for a number: how much the outcome changes per unit of each predictor.', st: 'regress', r: 'lm()', core: true },
-        robustreg: { cmd: 'rreg', t: 'Robust regression', sub: 'Like OLS, but a few extreme values pull the line much less.', st: 'rreg', r: 'MASS::rlm()' },
+        robustreg: { cmd: 'rlm', t: 'Robust regression (M-estimation)', sub: 'Like OLS, but a few extreme values pull the line much less (Huber M-estimation, R\'s MASS::rlm; Stata\'s rreg is a different estimator).', st: 'no single command', r: 'MASS::rlm()' },
         quantile: { cmd: 'qreg', t: 'Quantile regression', sub: 'The median (or another percentile) instead of the mean; good for skewed outcomes such as income.', st: 'qreg', r: 'quantreg::rq()' },
         spline: { cmd: 'mkspline + regress', t: 'Linear regression with splines', sub: 'Lets numeric predictors bend, for relationships that are not a straight line.', st: 'mkspline, then regress', r: 'lm(y ~ splines::ns(x, df))' },
         gam: { cmd: 'R: mgcv::gam', t: 'Generalized additive model (GAM)', sub: 'Smooth curves for the numeric predictors, their shape chosen from the data.', st: 'no built-in command', r: 'mgcv::gam()' },
@@ -230,7 +230,7 @@
     const num = v => typeof v === 'number' ? v : Number(v), fi = re => cols.findIndex(c => re.test(c.trim()));
     if (cols.length === 2 && /^statistic$/i.test(cols[0]) && /^value$/i.test(cols[1])) {
       const NM = { 'number of observations': 'Number of obs', 'log likelihood': 'Log likelihood', 'pseudo r-squared': 'Pseudo R2', 'r-squared': 'R-squared', 'adjusted r-squared': 'Adj R-squared' };
-      const fv = v => { const x = num(v); return typeof v === 'number' || (v !== '' && v != null && isFinite(x)) ? (Number.isInteger(x) && Math.abs(x) >= 1000 ? this.fmtN(x) : Number.isInteger(x) ? String(x) : this.fmt(x, Math.abs(x) >= 100 ? 2 : 4)) : String(lab(v)); };
+      const fv = v => { const x = num(v); if (v == null || v === '' || (typeof v === 'number' && !Number.isFinite(v))) return '—'; return typeof v === 'number' || (v !== '' && v != null && isFinite(x)) ? (Number.isInteger(x) && Math.abs(x) >= 1000 ? this.fmtN(x) : Number.isInteger(x) ? String(x) : this.fmt(x, Math.abs(x) >= 100 ? 2 : 4)) : String(lab(v)); };
       return h('div', { key: 'tb' + i, className: 'rg-box' }, h('span', { className: 'tl-lbl' }, t.title), h('div', { className: 'stata-fit-cells', role: 'list', 'aria-label': t.title }, rows.map((r, k) => h('div', { key: k, className: 'stata-fit-row', role: 'listitem' }, h('span', { className: 'k' }, NM[String(r[0]).toLowerCase()] || lab(r[0])), h('span', { className: 'eq' }, '='), h('span', { className: 'v' }, fv(r[1]))))));
     }
     const iB = fi(/^(estimate|value|coef\.?|coefficient)$/i), iS = fi(/^std\.? ?err(or|\.)?$/i), iZ = fi(/^(t|z)( value)?$/i), iP = fi(/^(pr\(>\|(t|z)\|\)|p|p-value|p>\|(t|z)\|)$/i), iL = fi(/^lower( ci)?$/i), iU = fi(/^upper( ci)?$/i);
@@ -238,7 +238,7 @@
     const st = iZ >= 0 && /^t/i.test(cols[iZ]) ? 't' : 'z', lead = cols.slice(0, iB).length > 1 ? cols.slice(0, iB - 1) : [];
     const body = rows.map(r => ({ r, cons: /^\(intercept\)$|^_cons$/i.test(String(r[iB - 1])) })), ordered = body.filter(x => !x.cons).concat(body.filter(x => x.cons));
     const cell = (v, f) => { const x = num(v); return v == null || v === '' || !isFinite(x) ? '.' : f(x); };
-    const head = [...lead, 'Term', 'Coef.', 'Std. err.', st, 'P>|' + st + '|', iL >= 0 && iU >= 0 ? '[95% conf. interval]' : null].filter(x => x != null);
+    const head = [...lead, 'Term', 'Coef.', 'Std. err.', st, 'P>|' + st + '|', iL >= 0 && iU >= 0 ? '[' + Math.round((1 - this.alpha()) * 1000) / 10 + '% conf. interval]' : null].filter(x => x != null);
     return h('div', { key: 'tb' + i, className: 'rg-box' }, h('span', { className: 'tl-lbl' }, t.title),
       h('div', { className: 'stata-result-scroll', tabIndex: 0, role: 'region', 'aria-label': t.title }, h('table', { className: 'stata-result-table' },
         h('thead', null, h('tr', null, head.map((c, j) => h('th', { key: j, scope: 'col' }, c)))),
@@ -521,10 +521,10 @@
     };
     const plots = re => arr(r.plots).filter(p => re.test(p.title)).map((p, i) => h('div', { key: 'pl' + i, className: 'rg-box' }, h('span', { className: 'tl-lbl' }, p.title), h('div', { className: 'as-plot', dangerouslySetInnerHTML: { __html: p.svg } })));
     const tabs = arr(r.tables), isPred = t => /^Predictions|^Predicted/.test(t.title);
-    if (part === 'results') return this.rgPanel(5, 'Results', M.t + ' · Analysis N = ' + r.analysisN + ' · input rows ' + r.inputN + ' · ' + (r.runtime || ''), status, ...tabs.filter(t => !isPred(t)).map(table), ...plots(/coef|effect|partial|smooth|spline/i), arr(r.notes).length ? h('div', { key: 'notes', className: 'rg-box' }, h('span', { className: 'tl-lbl' }, 'What the results say'), ...arr(r.notes).map((t, i) => h('p', { key: 'n' + i, className: 'rg-lead small' }, lab(t)))) : null); // GM26 .74: output first, notes below
+    if (part === 'results') return this.rgPanel(5, 'Results', M.t + ' · Analysis N = ' + r.analysisN + ' · input rows ' + r.inputN + ' · ' + (r.runtime || ''), status, ...tabs.filter(t => !isPred(t)).map(table), ...plots(/coef|effect|partial|smooth|spline/i), arr(r.warnings).length ? h('div', { key: 'warn', className: 'rg-box', role: 'status' }, h('span', { className: 'tl-lbl' }, 'Warnings from the model'), ...arr(r.warnings).map((t, i) => h('p', { key: 'w' + i, className: 'rg-lead small as-warning' }, lab(t)))) : null, arr(r.notes).length ? h('div', { key: 'notes', className: 'rg-box' }, h('span', { className: 'tl-lbl' }, 'What the results say'), ...arr(r.notes).map((t, i) => h('p', { key: 'n' + i, className: 'rg-lead small' }, lab(t)))) : null);   // build .119: warnings shown // GM26 .74: output first, notes below
     if (part === 'checks') return this.rgPanel(6, 'Checks', M.t, h('pre', { className: 'rg-code' }, arr(r.diagnostics).map(lab).join('\n') || 'This model has no additional diagnostic output.'), ...plots(/resid|fit|diagn|qq|root/i));
     if (part === 'predictions') { const pt = tabs.filter(isPred); return this.rgPanel(7, 'Predictions', M.t, pt.length ? null : this.tlBanner('info', 'Margins plots with chosen values are available for linear, logit, ordinal and Poisson regression; this model reports its own predictions where it has them.'), ...pt.map(table)); }
-    let cm = null; try { const info = this.asCatalog().find(q => q.id === extra), c = (S.analysisPages || {})[extra] || {}; const x = this.asCommands(info, this.asPacket(info, c)); cm = { st: x.stata ?? x[0], r: x.r ?? x[1] }; } catch (e) { }
+    let cm = null; try { const info = this.asCatalog().find(q => q.id === extra), c = (S.analysisPages || {})[extra] || {}; const x = this.asCmdIf(info, this.asPacket(info, c)); cm = { st: x.stata, r: this.withIf(x.r, x.sg, 'r') }; } catch (e) { }   // build .119: with the subgroup, as in the console
     return this.rgPanel(8, 'Export', M.t, h('div', { className: 'tl-row' }, this.tlBtn('Pin to report', () => this.pinTab()), cm ? this.tlBtn('Copy Stata command', () => this.copyTSV('rgst', cm.st || '')) : null, cm ? this.tlBtn('Copy R command', () => this.copyTSV('rgr', cm.r || '')) : null), cm ? h('pre', { className: 'rg-code' }, (cm.st || '') + '\n\n' + (cm.r || '')) : null);
   }
   // GM26 regression guide end

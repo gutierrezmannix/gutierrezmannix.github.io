@@ -1,6 +1,6 @@
 {
   "id": "repeated",
-  "error": "Repeated ANOVA requires a complete unique subject × condition design.",
+  "error": "Repeated ANOVA needs one value per subject and condition; some subjects have two or more values in the same condition.",
   "inputN": 25,
   "analysisN": 25,
   "excludedN": 0,

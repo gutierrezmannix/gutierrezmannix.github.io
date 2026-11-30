@@ -1,13 +1,27 @@
 {
   "id": "friedman",
-  "error": "Exactly one complete observation per subject × condition is required.",
+  "error": null,
   "inputN": 44,
   "analysisN": 44,
   "excludedN": 0,
-  "tables": [],
+  "tables": [
+    {
+      "title": "Test",
+      "columns": ["Statistic", "DF", "P", "Method"],
+      "rows": [
+        [
+          4.8780487804878,
+          "2",
+          0.0872459279329869,
+          "Friedman rank sum test"
+        ]
+      ],
+      "totalRows": 1
+    }
+  ],
   "plots": [],
   "diagnostics": [],
-  "notes": [],
+  "notes": "1 subject was left out for not having a value in every condition.",
   "warnings": [],
   "labels": {
     "v1": "score",

@@ -447,7 +447,7 @@ export function fitGam(ctx, kOpt, famName, fitout) {
   fitout(ctx, { kind: 'gam', n, coefTable: { rownames: PM.names, columns: ptCols, rows: pt }, crit: 'z', converged: true, logLik: ll, AIC: -2 * ll + 2 * df, BIC: -2 * ll + Math.log(n) * df,
     summaryText: () => ['', 'Family: ' + famLabel, 'Link function: ' + (fam.gaussian ? 'identity' : fam.name === 'binomial' ? 'logit' : 'log'), '', 'Parametric coefficients:', ...printCoefmat(PM.names, ptCols, pt), '', 'Approximate significance of smooth terms:', ...(smooths.length ? printCoefmat(stab.map(r => r[0]), ['edf', 'Ref.df', fam.gaussian ? 'F' : 'Chi.sq', 'p-value'], stab.map(r => r.slice(1))) : []), '', 'REML = ' + fmtSig(f.V, 5) + '  Scale est. = ' + fmtSig(scale, 5) + '  n = ' + n] });
   if (fam.name === 'binomial') need(!f.eta.every((e, i) => (e > 0) === (yv[i] === 1)), 'Perfect classification detected. Check separation before interpreting this binary model.');
-  ctx.warn('not all required variables have been supplied in  newdata!\n');
+  // build .119: R's warning about newdata came from predict(newdata = NULL) in the R engine, not from the model; dropped
   ctx.diag(['', 'Basis dimension (k) checking results (k-index; the randomisation p-value is not computed):', '', '             k\'      edf  k-index', ...kchk]);
 }
 function smoothPlot(smooths, beta, Vb, ctx) {

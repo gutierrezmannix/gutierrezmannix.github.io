@@ -7,7 +7,7 @@
   "tables": [
     {
       "title": "Data preview: first 200 rows",
-      "columns": ["v1", "v2", "v3.x", "v3.y", "v4"],
+      "columns": ["v1", "v2", "v3_x", "v3_y", "v4"],
       "rows": [
         [
           "3",
@@ -72,6 +72,18 @@
         ]
       ],
       "totalRows": 1
+    },
+    {
+      "title": "Merge result",
+      "columns": ["Matched.rows", "Master.only", "Using.only"],
+      "rows": [
+        [
+          4,
+          2,
+          1
+        ]
+      ],
+      "totalRows": 1
     }
   ],
   "plots": [],
@@ -85,7 +97,7 @@
     "v4": "b"
   },
   "outputData": {
-    "names": ["v1", "v2", "v3.x", "v3.y", "v4"],
+    "names": ["v1", "v2", "v3_x", "v3_y", "v4"],
     "rows": [
       [
         "3",

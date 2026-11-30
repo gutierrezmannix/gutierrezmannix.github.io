@@ -6,6 +6,26 @@
   "excludedN": 0,
   "tables": [
     {
+      "title": "Repeated-measures ANOVA",
+      "columns": ["Term", "Sum Sq", "num Df", "Error SS", "den Df", "F value", "Pr(>F)", "GG eps", "Pr(>F[GG])", "HF eps", "Pr(>F[HF])"],
+      "rows": [
+        [
+          "condition",
+          9.92729333333332,
+          4,
+          11.1493866666667,
+          8,
+          1.78077837465499,
+          0.225837167331037,
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "totalRows": 1
+    },
+    {
       "title": "Design",
       "columns": ["Subjects", "Conditions"],
       "rows": [

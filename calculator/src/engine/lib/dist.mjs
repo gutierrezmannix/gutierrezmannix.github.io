@@ -82,6 +82,7 @@ export function qnorm(p, mu = 0, sd = 1, lower = true) {
 // ---------- incomplete gamma ----------
 // Regularized P(a,x) and Q(a,x); series for x < a+1, Lentz continued fraction otherwise.
 export function pgammaRaw(x, a) {
+  if (Number.isNaN(x) || Number.isNaN(a)) return [NaN, NaN];   // build .119: a NaN statistic gives NaN, not p = 0
   if (x <= 0) return [0, 1]; if (!Number.isFinite(x)) return [1, 0];
   const lfac = a * Math.log(x) - x - lgamma(a);
   if (x < a + 1) {

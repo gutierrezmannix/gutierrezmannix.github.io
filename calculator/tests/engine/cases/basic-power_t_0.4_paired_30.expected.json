@@ -31,7 +31,7 @@
   ],
   "plots": [],
   "diagnostics": ["", "     Paired t test power calculation ", "", "              n = 30", "              d = 0.4", "      sig.level = 0.05", "          power = 0.5628136", "    alternative = two.sided", "", "NOTE: n is number of *pairs*", ""],
-  "notes": "For two-sample and balanced ANOVA designs, n denotes observations per group. Round planned sample sizes upward.",
+  "notes": "n is the number of pairs. Round planned sample sizes upward.",
   "warnings": [],
   "labels": [],
   "outputData": null

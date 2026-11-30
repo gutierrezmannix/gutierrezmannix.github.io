@@ -39,7 +39,7 @@ const { chromium } = require('playwright'); const path = require('path'), os = r
   check(asked === 1 && await p.locator('.mf-main').count() === 1, 'the browser reload asks first (Reload site?) and Cancel keeps the data');
   check(/open encuesta\.csv again/.test(t), 'nothing done yet: it says the file would be opened again');
   // some work (a new variable), then Reload without saving: no browser box on top of ours, and the work is offered back
-  await p.keyboard.press('Control+k'); await p.waitForTimeout(300); await p.locator('input.mf-cmdin').fill('gen edad2 = edad * 2'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);
+  await p.keyboard.press('Control+k'); await p.waitForTimeout(300); await p.locator('input.cp-in').fill('gen edad2 = edad * 2'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);
   await p.keyboard.press('Control+Shift+R'); await p.waitForTimeout(300);
   check(/A copy is kept in this browser/.test(await box.innerText()), 'after some work: a copy is kept in the browser');
   await Promise.all([p.waitForEvent('load'), box.getByRole('button', { name: 'Reload without saving' }).click()]); await p.waitForTimeout(1500);

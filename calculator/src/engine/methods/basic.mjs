@@ -48,19 +48,21 @@ function propTest(ctx, x, n, p, level) {
   return { statistic: stat, statName: 'X-squared', parameter: [param], p: D.pchisq(stat, param, false), method, estimate: est, conf: cint, level, alternative: 'two.sided' };
 }
 register(['prop1', 'prop2', 'binomial'], ctx => {
-  const { id, num, opt } = ctx; let sx, ns;
+  const { id, num, opt } = ctx; let sx, ns, gLev = null;
   if (opt('inputMode', 'raw') === 'summary') {
     sx = id === 'prop2' ? [num('successes1', 0, { min: 0, integer: true }), num('successes2', 0, { min: 0, integer: true })] : [num('successes', 0, { min: 0, integer: true })];
     ns = id === 'prop2' ? [num('trials1', 0, { min: 1, integer: true }), num('trials2', 0, { min: 1, integer: true })] : [num('trials', 0, { min: 1, integer: true })];
   } else {
     ctx.clean(); const yy = ctx.value('y'); need(!isFactor(yy) && yy.every(v => v === 0 || v === 1), 'Outcome must be coded 0/1.');
-    if (id === 'prop2') { const gg = ctx.group(ctx.value('group'), 2); sx = gg.levels.map((_, j) => sum(yy.filter((_, i) => gg.codes[i] === j))); ns = gg.counts(); ctx.note('First minus second: ' + gg.levels.join(' minus ')); }
+    if (id === 'prop2') { const gg = ctx.group(ctx.value('group'), 2); gLev = gg.levels; sx = gg.levels.map((_, j) => sum(yy.filter((_, i) => gg.codes[i] === j))); ns = gg.counts(); ctx.note('First minus second: ' + gg.levels.join(' minus ')); }
     else { sx = [sum(yy)]; ns = [yy.length]; }
   }
   need(sx.every((v, i) => v <= ns[i]), 'Successes cannot exceed trials.'); ctx.used = sum(ns);
+  // build .119: prop.test returns NaN when every case is 0 (or every one is 1) in both groups
+  if (id === 'prop2') need(sum(sx) > 0 && sum(sx) < sum(ns), 'The outcome has no variation (every case is 0, or every case is 1, in both groups), so the two proportions cannot be compared.');
   const h = id === 'binomial' ? binomTest(sx[0], ns[0], num('null', 0.5, { min: 0, max: 1 }), ctx.level) : propTest(ctx, sx, ns, id === 'prop2' ? null : num('null', 0.5, { min: 0, max: 1 }), ctx.level);
   test(ctx, h);
-  ctx.table('Sample proportions', ['Group', 'Successes', 'Trials', 'Proportion'], sx.map((v, i) => [i + 1, v, ns[i], v / ns[i]]));
+  ctx.table('Sample proportions', ['Group', 'Successes', 'Trials', 'Proportion'], sx.map((v, i) => [gLev ? gLev[i] : i + 1, v, ns[i], v / ns[i]]));
 });
 
 // ---------- goodness of fit, Fisher, McNemar ----------
@@ -70,22 +72,47 @@ function tab2(a, b, la = null, lb = null) {
   const z = fa.levels.map(() => fb.levels.map(() => 0)); for (let i = 0; i < fa.codes.length; i++) { const r = fa.codes[i], c = fb.codes[i]; if (r !== null && c !== null) z[r][c]++; }
   return { z, rows: fa.levels, cols: fb.levels };
 }
-function fisherRxC(z) {
+// build .119: the exact r × c p-value for larger tables by the network algorithm (Mehta & Patel, as R's FEXACT):
+// columns are filled one at a time; a node is the multiset of row totals still to fill. From each node the largest and
+// smallest possible rest of the path are known, so whole groups of tables are counted (or skipped) at once, and paths
+// with the same probability so far are merged. Returns null past the work limit.
+function fisherNetwork(z) {
   const r = z.length, c = z[0].length, rs = z.map(row => sum(row)), cs = z[0].map((_, j) => sum(z.map(row => row[j]))), n = sum(rs);
-  const lf = k => D.lgamma(k + 1), base = sum(rs.map(lf)) + sum(cs.map(lf)) - lf(n);
-  const lp = t => base - sum(t.flat().map(lf)), pObs = lp(z), relErr = 1 + 1e-7;
-  let total = 0, states = 0; const cur = rs.slice(), cells = z.map(row => row.map(() => 0)), limit = 1.5e6;
-  const fill = (j) => {
-    if (j === c - 1) { for (let i = 0; i < r; i++) cells[i][j] = cur[i]; const v = lp(cells); if (v <= pObs + Math.log(relErr)) total += Math.exp(v); return; }
-    const split = (i, left) => {
-      if (++states > limit) throw new RangeError('enumeration limit');
-      if (i === r - 1) { if (left > cur[i]) return; cells[i][j] = left; cur[i] -= left; fill(j + 1); cur[i] += left; return; }
-      const maxRest = sum(cur.slice(i + 1)); for (let v = Math.max(0, left - maxRest); v <= Math.min(cur[i], left); v++) { cells[i][j] = v; cur[i] -= v; split(i + 1, left - v); cur[i] += v; }
-    };
-    split(0, cs[j]);
-  };
-  try { fill(0); } catch (e) { if (e instanceof RangeError) return null; throw e; }
-  return Math.min(1, total);
+  const lf = k => D.lgamma(k + 1), K = sum(rs.map(lf)) - lf(n);   // log P(T) = K + Σ_j [lf(c_j) − Σ_i lf(x_ij)]
+  const colv = (j, x) => lf(cs[j]) - sum(x.map(lf)), pObs = K + sum(cs.map((_, j) => colv(j, z.map(row => row[j])))), thr = pObs + Math.log(1 + 1e-7);
+  let work = 0; const LIMIT = 4e6, key = R => R.join(',');
+  // the ways to split column j's total among rows with room R (each x_i ≤ R_i)
+  const splits = (j, R) => { const out = [], x = new Array(r).fill(0), rest = R.map((_, i) => sum(R.slice(i + 1))); const rec = (i, left) => { if (++work > LIMIT) throw new RangeError('limit'); if (i === r - 1) { if (left <= R[i]) { x[i] = left; out.push(x.slice()); } return; } for (let v = Math.max(0, left - rest[i]); v <= Math.min(R[i], left); v++) { x[i] = v; rec(i + 1, left - v); } }; rec(0, cs[j]); return out; };
+  const child = (R, x) => R.map((v, i) => v - x[i]).sort((a, b) => b - a);
+  // total of exp(rest of path) over every completion from a node: N'! / Π R_i!  (log)
+  const totalLog = R => lf(sum(R)) - sum(R.map(lf));
+  // bounds on the rest of the path: each remaining column on its own (row room as caps, the row totals' coupling
+  // relaxed), so the largest is at most and the smallest at least the true ones — a safe test, only less sharp
+  const colMax = (j, R) => { const x = new Array(r).fill(0), idx = R.map((_, i) => i).sort((a, b) => R[a] - R[b]); let left = cs[j]; idx.forEach((i, q) => { const share = Math.min(R[i], Math.floor(left / (r - q))); x[i] = share; left -= share; }); for (let q = r - 1; q >= 0 && left > 0; q--) { const i = idx[q], add = Math.min(R[i] - x[i], left); x[i] += add; left -= add; } return colv(j, x); };
+  const colMin = (j, R) => { const x = new Array(r).fill(0), idx = R.map((_, i) => i).sort((a, b) => R[b] - R[a]); let left = cs[j]; for (const i of idx) { const t = Math.min(R[i], left); x[i] = t; left -= t; } return colv(j, x); };
+  const bounds = new Map();
+  const bound = (j, R) => { const k = j + ':' + key(R); if (bounds.has(k)) return bounds.get(k); let mx = 0, mn = 0; for (let q = j; q < c; q++) { mx += colMax(q, R); mn += colMin(q, R); } const res = [mx + 1e-9, mn - 1e-9]; bounds.set(k, res); return res; };
+  try {
+    let level = new Map([[key(rs.slice().sort((a, b) => b - a)), new Map([[0, 1]])]]), total = 0;
+    for (let j = 0; j < c; j++) {
+      const next = new Map();
+      for (const [nk, pasts] of level) {
+        const R = nk.split(',').map(Number), [mx, mn] = bound(j, R), tl = totalLog(R); let kids = null;
+        for (const [past, wgt] of pasts) {
+          if (K + past + mx <= thr) { total += wgt * Math.exp(K + past + tl); continue; }   // every completion counts
+          if (K + past + mn > thr) continue;                                                // none does
+          if (!kids) { const g = new Map(); for (const x of splits(j, R)) { const ck = key(child(R, x)), v = colv(j, x); const e = g.get(ck); if (e) e.set(v, (e.get(v) || 0) + 1); else g.set(ck, new Map([[v, 1]])); } kids = [...g]; }
+          for (const [ck, vs] of kids) {
+            let m = next.get(ck); if (!m) { m = new Map(); next.set(ck, m); }
+            for (const [v, mult] of vs) { const pr = Math.round((past + v) * 1e9) / 1e9; m.set(pr, (m.get(pr) || 0) + wgt * mult); }
+          }
+        }
+      }
+      level = next;
+    }
+    for (const pasts of level.values()) for (const [past, wgt] of pasts) if (K + past <= thr) total += wgt * Math.exp(K + past);
+    return Math.min(1, total);
+  } catch (e) { if (e instanceof RangeError) return null; throw e; }
 }
 // R's fisher.test(simulate.p.value = TRUE): Patefield's AS 159 random tables (rcont2) with R's RNG
 function fisherSim(z, B, rng) {
@@ -159,23 +186,24 @@ register(['gof', 'fisher', 'mcnemar', 'mcnemar_exact'], ctx => {
   if (id === 'gof') {
     let p = opt('expected', ''); p = String(p).length ? ctx.numbers(p) : z.map(() => 1 / z.length);
     need(z.every(v => v >= 0 && v === Math.floor(v)) && sum(z) > 0, 'Observed counts must be nonnegative integers with a positive total.');
+    need(z.length >= 2, 'The goodness-of-fit test needs at least two categories.');
     need(p.length === z.length && p.every(v => v > 0) && Math.abs(sum(p) - 1) < 1e-7, 'Expected probabilities must match categories and sum to one.');
     const n = sum(z), E = p.map(v => n * v), stat = sum(z.map((o, i) => (o - E[i]) ** 2 / E[i]));
     if (E.some(v => v < 5)) ctx.warn('Chi-squared approximation may be incorrect');
     h = { statistic: stat, statName: 'X-squared', parameter: [z.length - 1], p: D.pchisq(stat, z.length - 1, false), method: 'Chi-squared test for given probabilities', alternative: null };
-    ctx.table('Counts', ['Observed', 'Expected'], z.map((o, i) => [o, E[i]]));
+    ctx.table('Counts', ['Category', 'Observed', 'Expected'], z.map((o, i) => [rows ? rows[i] : String(i + 1), o, E[i]]));
   } else if (id === 'fisher') {
     need(z.length >= 2 && z[0].length >= 2, "'x' must have at least 2 rows and columns");
     if (z.length === 2 && z[0].length === 2) h = fisher2x2(z, ctx.level);
     else {
-      let p = fisherRxC(z), method = "Fisher's Exact Test for Count Data";
-      if (p === null) { const B = 1e5; p = fisherSim(z, B, ctx.rng); method += ' with simulated p-value\n\t (based on 1e+05 replicates)'; ctx.note('This table is too large to enumerate every possible table (R stops with an FEXACT workspace error), so the exact p-value is estimated from 100,000 random tables with the same margins, as fisher.test(simulate.p.value = TRUE, B = 1e5) does in R.'); }
+      let p = fisherNetwork(z), method = "Fisher's Exact Test for Count Data";
+      if (p === null) { const B = 1e5; p = fisherSim(z, B, ctx.rng); method += ' with simulated p-value\n\t (based on 1e+05 replicates)'; ctx.note('This table is too large for the exact computation in the browser, so the p-value is estimated from 100,000 random tables with the same margins, as fisher.test(simulate.p.value = TRUE, B = 1e5) does in R. R\'s exact fisher.test may give a slightly different value.'); }
       h = { statistic: null, parameter: null, p, method, alternative: 'two.sided' };
     }
   } else {
     need(z.length === 2 && z[0].length === 2, 'A 2×2 paired count table is required.'); need(z[0][1] + z[1][0] > 0, 'There are no discordant pairs.');
     if (id === 'mcnemar_exact') h = binomTest(z[0][1], z[0][1] + z[1][0], 0.5, ctx.level);
-    else { const b = z[0][1], c = z[1][0], stat = (Math.abs(b - c) - 1) ** 2 / (b + c); h = { statistic: stat, statName: "McNemar's chi-squared", parameter: [1], p: D.pchisq(stat, 1, false), method: "McNemar's Chi-squared test with continuity correction", alternative: null }; }
+    else { const b = z[0][1], c = z[1][0], cc = b !== c, stat = (Math.abs(b - c) - (cc ? 1 : 0)) ** 2 / (b + c); h = { statistic: stat, statName: "McNemar's chi-squared", parameter: [1], p: D.pchisq(stat, 1, false), method: "McNemar's Chi-squared test" + (cc ? ' with continuity correction' : ''), alternative: null }; }   // build .119: as mcnemar.test, no correction when b = c
   }
   if (id === 'mcnemar_exact') {
     // Discordant pairs, both directions and the exact p; the share and the conditional odds ratio with exact intervals.
@@ -210,9 +238,14 @@ function wilcoxSigned(x0, level) {
   const mumin = Math.min(...x), mumax = Math.max(...x); let correct = true;
   const wdiff = (d, zq) => { const xd = x.map(v => v - d).filter(v => v !== 0), nn = xd.length, dr = rank(xd.map(Math.abs)), zd = sum(dr.filter((_, i) => xd[i] > 0)) - nn * (nn + 1) / 4, s = sigOf(nn, dr); if (s === 0) throw new Error('cannot compute confidence interval when all observations are zero or tied'); const cc = correct ? Math.sign(zd) * 0.5 : 0; return (zd - cc) / s - zq; };
   const root = zq => { const fl = wdiff(mumin, zq), fu = wdiff(mumax, zq); if (fl <= 0) return mumin; if (fu >= 0) return mumax; return D.uniroot(d => wdiff(d, zq), mumin, mumax, { tol: 1e-4 }).root; };
-  const a = 1 - level, cint = [root(D.qnorm(a / 2, 0, 1, false)), root(D.qnorm(a / 2))];
+  // build .119: as wilcox.test, when the requested level cannot be reached with so few pairs, alpha doubles until it can;
+  // the interval then carries the level reached, with R's warning
+  let a = 1 - level, lvl = level, warnLevel = false;
+  for (;;) { const mind = wdiff(mumin, D.qnorm(a / 2, 0, 1, false)), maxd = wdiff(mumax, D.qnorm(a / 2)); if ((mind < 0 || maxd > 0) && a < 1) a *= 2; else break; }
+  if (a >= 1 || 1 - level < a * 0.75) { lvl = 1 - Math.min(1, a); warnLevel = true; }
+  const cint = a < 1 ? [root(D.qnorm(a / 2, 0, 1, false)), root(D.qnorm(a / 2))] : [quantile7(x, 0.5)[0], quantile7(x, 0.5)[0]];
   correct = false; const est = D.uniroot(d => wdiff(d, 0), mumin, mumax, { tol: 1e-4 }).root;
-  return { statistic: V, statName: 'V', parameter: null, p, method: 'Wilcoxon signed rank test with continuity correction', estimate: [['(pseudo)median', est]], conf: cint, level, alternative: 'two.sided', altText: 'location shift' };
+  return { warnLevel, statistic: V, statName: 'V', parameter: null, p, method: 'Wilcoxon signed rank test with continuity correction', estimate: [['(pseudo)median', est]], conf: cint, level: lvl, alternative: 'two.sided', altText: 'location shift' };
 }
 register(['mannwhitney', 'signedrank', 'kruskal', 'friedman'], ctx => {
   const { id } = ctx; ctx.clean(); const yy = ctx.value('y'); need(!isFactor(yy), 'Choose a numeric outcome.');
@@ -221,19 +254,26 @@ register(['mannwhitney', 'signedrank', 'kruskal', 'friedman'], ctx => {
     test(ctx, h); const tb = gg.counts(); ctx.table('Effect size', ['Rank.biserial'], [[2 * h.statistic / (tb[0] * tb[1]) - 1]]);
     ctx.note('Rank-sum inference concerns distribution/location. A median interpretation requires additional shape assumptions.');
   } else if (id === 'signedrank') {
-    const y2 = ctx.value('y2'); need(yy.some((v, i) => v !== y2[i]), 'All paired differences are zero.'); test(ctx, wilcoxSigned(yy.map((v, i) => v - y2[i]), ctx.level));
+    const y2 = ctx.value('y2'); need(yy.some((v, i) => v !== y2[i]), 'All paired differences are zero.'); const h = wilcoxSigned(yy.map((v, i) => v - y2[i]), ctx.level); if (h.warnLevel) ctx.warn('requested conf.level not achievable'); test(ctx, h);
   } else if (id === 'kruskal') {
+    need(yy.some(v => v !== yy[0]), 'Every value of the outcome is the same, so the groups cannot be compared by ranks.');
     const gg = ctx.group(ctx.value('group')), n = yy.length, r = rank(yy), k = gg.nlevels, sums = new Array(k).fill(0), cnt = gg.counts(); r.forEach((v, i) => { sums[gg.codes[i]] += v; });
     const ties = tieCounts(r), stat = ((12 * sum(sums.map((s, j) => s * s / cnt[j])) / (n * (n + 1)) - 3 * (n + 1)) / (1 - sum(ties.map(t => t ** 3 - t)) / (n ** 3 - n)));
     const h = { statistic: stat, statName: 'Kruskal-Wallis chi-squared', parameter: [k - 1], p: D.pchisq(stat, k - 1, false), method: 'Kruskal-Wallis rank sum test', alternative: null, data: ctx.y[0] + ' by ' + ctx.g[0] }; test(ctx, h); ctx.diag(htestPrint(h));
     ctx.table('Group summaries', ['Group', 'N', 'Median', 'Mean.rank', 'Rank.sum'], gg.levels.map((l, j) => { const ys = yy.filter((_, i) => gg.codes[i] === j); return [l, cnt[j], quantile7(ys, 0.5)[0], sums[j] / cnt[j], sums[j]]; }));
   } else {
-    const gg = ctx.group(ctx.value('group')), sv = ctx.value('subject'), ss = isFactor(sv) ? sv : new Factor(sv), k = gg.nlevels, nb = ss.nlevels;
-    const cell = Array.from({ length: nb }, () => new Array(k).fill(0)), Y = Array.from({ length: nb }, () => new Array(k).fill(NaN));
-    for (let i = 0; i < yy.length; i++) { const b = ss.codes[i], g = gg.codes[i]; cell[b][g]++; Y[b][g] = yy[i]; }
-    need(cell.every(r => r.every(v => v === 1)), 'Exactly one complete observation per subject × condition is required.');
+    const gg = ctx.group(ctx.value('group')), sv = ctx.value('subject'), ss0 = (isFactor(sv) ? sv : new Factor(sv)).droplevels(), k = gg.nlevels;
+    const cell0 = Array.from({ length: ss0.nlevels }, () => new Array(k).fill(0)); for (let i = 0; i < yy.length; i++) cell0[ss0.codes[i]][gg.codes[i]]++;
+    need(cell0.every(r => r.every(v => v <= 1)), 'Exactly one observation per subject × condition is required; some subjects have two or more in the same condition.');
+    // build .119: subjects without a value in every condition are left out with a note (friedman.test needs complete blocks)
+    const full = cell0.map(r => r.every(v => v === 1)), drop = full.filter(x => !x).length, keep = []; for (let i = 0; i < yy.length; i++) if (full[ss0.codes[i]]) keep.push(i);
+    need(keep.length >= 2 * k, 'The Friedman test needs at least two subjects with a value in every condition.');
+    if (drop) ctx.note(drop + (drop === 1 ? ' subject was' : ' subjects were') + ' left out for not having a value in every condition.');
+    const ss = ss0.subset(keep).droplevels(), nb = ss.nlevels, Y = Array.from({ length: nb }, () => new Array(k).fill(NaN));
+    keep.forEach((i, q) => { Y[ss.codes[q]][gg.codes[i]] = yy[i]; });
     const R = Y.map(rank), cs = new Array(k).fill(0); R.forEach(r => r.forEach((v, j) => { cs[j] += v; }));
     const tiesSum = sum(R.map(r => sum(tieCounts(r).map(t => t ** 3 - t)))), stat = (12 * sum(cs.map(c => (c - nb * (k + 1) / 2) ** 2))) / (nb * k * (k + 1) - tiesSum / (k - 1));
+    need(Number.isFinite(stat), 'Every subject has the same value in every condition, so the conditions cannot be compared by ranks.');
     const h = { statistic: stat, statName: 'Friedman chi-squared', parameter: [k - 1], p: D.pchisq(stat, k - 1, false), method: 'Friedman rank sum test', alternative: null, data: ctx.y[0] + ', ' + ctx.g[0] + ' and ' + ctx.subject[0] }; test(ctx, h); ctx.diag(htestPrint(h));
   }
 });
@@ -269,7 +309,7 @@ register(['power_t', 'power_prop', 'power_corr', 'power_anova'], ctx => {
   }
   ctx.diag(['', '     ' + method, '', ...res.map(([k, v]) => k.padStart(14) + ' = ' + fmtR(Number(v.toPrecision(7)))), ...(id === 'power_anova' ? [] : ['   alternative = two.sided']), ...(note ? ['', 'NOTE: ' + note] : []), '']);
   ctx.table('Power and sample size', ['Quantity', 'Value'], res);
-  ctx.note('For two-sample and balanced ANOVA designs, n denotes observations per group. Round planned sample sizes upward.'); ctx.used = 0;
+  ctx.note((id === 'power_anova' || (['power_t', 'power_prop'].includes(id) && design === 'two.sample') ? 'n is the number of observations in each group. ' : id === 'power_t' && design === 'paired' ? 'n is the number of pairs. ' : '') + 'Round planned sample sizes upward.'); ctx.used = 0;   // build .119: only the note that fits the design
 });
 register('precision', ctx => {
   const { num, opt, alpha } = ctx, z = D.qnorm(1 - alpha / 2), e = num('margin', 0.05, { min: 1e-10 });

@@ -55,7 +55,7 @@
     const S = this.state, vars = this.corVarsNow(); if (vars.length < 2 || S.screen !== 'work') return null;
     const M = this.corCompute(vars), sp = M.method === 'spearman', wv = S.weightVar, vl = vars.join(' '), rv = 'df[, c(' + vars.map(v => '"' + v + '"').join(', ') + ')]';
     let stata = sp ? 'spearman ' + vl + '@IF@, stats(rho p obs)' + (M.listwise ? '' : ' pw') : M.listwise ? 'correlate ' + vl + '@IF@' + (wv && M.w ? ' [aw=' + wv + ']' : '') : 'pwcorr ' + vl + '@IF@' + (wv && M.w ? ' [aw=' + wv + ']' : '') + ', sig obs';
-    let r = sp ? 'psych::corr.test(' + rv + ', method = "spearman", use = "' + (M.listwise ? 'complete' : 'pairwise') + '", adjust = "none")' : M.listwise ? 'cor(' + rv + ', use = "complete.obs")' : 'psych::corr.test(' + rv + ', use = "pairwise", adjust = "none")';
+    let r = sp ? 'psych::corr.test(' + (M.listwise ? 'na.omit(' + rv + ')' : rv) + ', method = "spearman", adjust = "none")' : M.listwise ? 'cor(' + rv + ', use = "complete.obs")' : 'psych::corr.test(' + rv + ', use = "pairwise", adjust = "none")';   // build .119: complete rows are na.omit() (corr.test's use = "complete" still counts n pairwise)
     if (wv && M.w) {
       // Weighted: R's cor() and psych ignore weights, and Stata's spearman takes none, so the commands compute what the
       // page does — the weighted (analytic-weight) correlation, of the values (Pearson) or of their ranks (Spearman),

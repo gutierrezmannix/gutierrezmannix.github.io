@@ -15,7 +15,7 @@ const meta={majority:'numeric',party:'text',cabinet_type:'text'};c.effMeta=n=>({
 const data={v1:{name:'months',type:'numeric'},v2:{name:'ended',type:'numeric'},v3:{name:'majority',type:'categorical'},v4:{name:'ideol_range',type:'numeric'},v6:{name:'cabinet_type',type:'categorical'}};
 const cox=c.asCommands({id:'cox',title:'Cox'},{id:'cox',alpha:.05,fields:{time:['v1'],event:['v2'],predictors:['v3','v4','v6']},options:{},data});
 assert.equal(cox.stata,'encode cabinet_type, generate(cabinet_type_c)\nstset months, failure(ended)\nstcox i.majority ideol_range i.cabinet_type_c, efron');
-assert.equal(cox.r,'survival::coxph(survival::Surv(months, ended) ~ factor(majority) + ideol_range + cabinet_type, data = df)');
+assert.equal(cox.r,'summary(survival::coxph(survival::Surv(months, ended) ~ factor(majority) + ideol_range + cabinet_type, data = df))');
 const las=c.asCommands({id:'lasso',title:'Lasso'},{id:'lasso',alpha:.05,fields:{y:['v1'],predictors:['v4','v6']},options:{family:'binomial',folds:10,trainFraction:.7,seed:42},data});
 assert.match(las.stata,/lasso logit months ideol_range i\.cabinet_type_c if gm_split == 1, selection\(cv, folds\(10\) serule\) rseed\(42\)/);assert.match(las.stata,/split\(0\.7 0\.3\)/);
 assert.match(las.r,/set\.seed\(42\); tr <- sort\(sample\.int\(nrow\(d\), floor\(nrow\(d\) \* 0\.7\)\)\)/);assert.match(las.r,/family = "binomial", alpha = 1, nfolds = 10/);
@@ -35,7 +35,7 @@ assert.equal(c.fltText({v:'a',op:'==',val:'1',more:[{v:'b',op:'!=',val:'0'}]}),'
 const dp=c.asCommands({id:'panel_dynamic',title:'Dynamic'},{id:'panel_dynamic',alpha:.05,fields:{y:['v1'],predictors:['v4','v3'],subject:['v6'],time:['v2']},options:{lags:3},data:{v1:{name:'democracy'},v2:{name:'year'},v3:{name:'majority',type:'categorical'},v4:{name:'ideol_range'},v6:{name:'cabinet_type',type:'categorical'}}});
 assert.match(dp.stata,/xtabond2 democracy L\.democracy ideol_range i\.majority, gmm\(L\.democracy, laglimits\(1 2\) collapse\) iv\(ideol_range i\.majority\) noleveleq twostep robust/);assert.match(dp.stata,/encode cabinet_type, generate\(cabinet_type_c\)\nxtset cabinet_type_c year/);assert.match(dp.r,/lag\(democracy, 2:3\)/);
 const hu=c.asCommands({id:'hurdle',title:'Hurdle'},{id:'hurdle',alpha:.05,fields:{y:['v1'],predictors:['v3','v4'],offset:['v2']},options:{},data:{v1:{name:'protests'},v2:{name:'population_m'},v3:{name:'majority',type:'categorical'},v4:{name:'ideol_range'}}});
-assert.equal(hu.r,'pscl::hurdle(protests ~ factor(majority) + ideol_range + offset(log(population_m)), data = df, dist = "negbin")');
+assert.equal(hu.r,'summary(pscl::hurdle(protests ~ factor(majority) + ideol_range + offset(log(population_m)), data = df, dist = "negbin"))');
 // Paired chart: lines coloured by direction, a bold line through the means, and the summary of change.
 {const ps=E.csScene('paired',E.csPrepare('paired',{x:[1,2,3,4],y:[2,2,1,6]}),{x:'a',y:'b'});assert.match(ps.note,/Mean 2\.5 → 2\.75 \(mean change \+0\.25\)\. 2 of 4 pairs increased \(blue lines\), 1 decreased \(rust\), 1 unchanged/);assert.ok(ps.markup.includes('stroke-width="4"'));}
 // Conjoint plots: cregg-style output with reference levels (estimate 0, blank bounds) plots, grouped by attribute.

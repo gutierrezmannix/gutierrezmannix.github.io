@@ -50,13 +50,13 @@
       "columns": ["Group", "Successes", "Trials", "Proportion"],
       "rows": [
         [
-          1,
+          "control",
           25,
           38,
           0.657894736842105
         ],
         [
-          2,
+          "treated",
           23,
           42,
           0.547619047619048

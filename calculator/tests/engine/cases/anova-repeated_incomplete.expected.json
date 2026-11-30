@@ -1,14 +1,46 @@
 {
   "id": "repeated",
-  "error": "Repeated ANOVA requires a complete unique subject × condition design.",
+  "error": null,
   "inputN": 23,
-  "analysisN": 23,
+  "analysisN": 7,
   "excludedN": 0,
-  "tables": [],
+  "tables": [
+    {
+      "title": "Repeated-measures ANOVA",
+      "columns": ["Term", "Sum Sq", "num Df", "Error SS", "den Df", "F value", "Pr(>F)", "GG eps", "Pr(>F[GG])", "HF eps", "Pr(>F[HF])"],
+      "rows": [
+        [
+          "condition",
+          2.70880952380955,
+          2,
+          19.9375904761905,
+          12,
+          0.815186627605102,
+          0.46563003231846,
+          0.948033481194736,
+          0.460785161501825,
+          1.37337386275795,
+          0.46563003231846
+        ]
+      ],
+      "totalRows": 1
+    },
+    {
+      "title": "Design",
+      "columns": ["Subjects", "Conditions"],
+      "rows": [
+        [
+          7,
+          3
+        ]
+      ],
+      "totalRows": 1
+    }
+  ],
   "plots": [],
-  "diagnostics": [],
-  "notes": [],
-  "warnings": [],
+  "diagnostics": ["", "Univariate Type III Repeated-Measures ANOVA Assuming Sphericity", "", "            Sum Sq num Df Error SS den Df  F value    Pr(>F)    ", "(Intercept) 8099.5      1   84.947      6 572.0901 3.508e-07 ***", "condition      2.7      2   19.938     12   0.8152    0.4656    ", "---", "Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1", "", "", "Mauchly Tests for Sphericity", "", "          Test statistic p-value", "condition        0.94518 0.86854", "", "", "Greenhouse-Geisser and Huynh-Feldt Corrections", " for Departure from Sphericity", "", "           GG eps Pr(>F[GG])", "condition 0.94803     0.4608", "", "            HF eps Pr(>F[HF])", "condition 1.373374    0.46563"],
+  "notes": ["1 subject was left out for not having a value in every condition (2 rows).", "Diagnostics include sphericity and Greenhouse–Geisser/Huynh–Feldt corrections."],
+  "warnings": "HF eps > 1 treated as 1",
   "labels": {
     "v1": "rt",
     "v2": "id",

@@ -19,8 +19,13 @@ export function regDesign(ctx, terms = null) {
   return design(ctx.d, ctx.y[0], terms || ctx.rhs().map(v => ({ vars: [v] })), { offset });
 }
 register('probit', ctx => {
-  ctx.clean(); const des = regDesign(ctx);
-  const yv = des.y; need(yv.every(v => v >= 0 && v <= 1), 'y values must be 0 <= y <= 1');
+  ctx.clean();
+  // build .119: a two-category outcome is read as R's glm reads a factor (first level 0, second 1); other outcomes get a
+  // plain message instead of R's "y values must be 0 <= y <= 1"
+  const yc = ctx.d.get(ctx.y[0]);
+  if (isFactor(yc)) { need(yc.nlevels === 2, 'Probit needs an outcome with two categories; ' + ctx.y[0] + ' has ' + yc.nlevels + '.'); ctx.d.set(ctx.y[0], yc.codes.map(c => c === null ? NaN : c)); ctx.note('Probit models the chance of ' + yc.levels[1] + ' (coded 1); ' + yc.levels[0] + ' is 0.'); }
+  const des = regDesign(ctx);
+  const yv = des.y; need(yv.every(v => v >= 0 && v <= 1), 'Probit needs an outcome coded 0/1 (1 = the outcome of interest). Recode ' + ctx.y[0] + ' to 0/1 first (Edit data → Recode).');
   const m = glm(des, families.binomial('probit')); m.warnings.forEach(w => ctx.warn(w));
   m.predictions = () => ({ columns: ['Prediction'], rows: m.mu.map(v => [v]) });
   fitout(ctx, m);

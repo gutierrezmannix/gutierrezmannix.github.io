@@ -57,9 +57,12 @@ export function kmCurve(time, status) {
 }
 function logCI(p, se, level) { const z = D.qnorm(1 - (1 - level) / 2); if (p === 0) return [NaN, NaN]; return [Math.exp(Math.log(p) - z * se), Math.min(Math.exp(Math.log(p) + z * se), 1)]; }
 function kmMedian(c, level) {
-  const first = arr => { for (let i = 0; i < arr.length; i++) if (arr[i] <= 0.5 + 1e-12) { if (Math.abs(arr[i] - 0.5) < 1e-12 && i + 1 < arr.length) return (c.time[i] + c.time[i + 1]) / 2; return c.time[i]; } return NaN; };
+  // build .119: as quantile.survfit — times where the curve does not change are dropped first, so a curve sitting at
+  // exactly 0.5 averages with the next time it drops (not a censoring time); the lower limit comes from the lower curve
+  const tol = Math.sqrt(2.220446049250313e-16);
+  const first = arr => { const t = [], v = []; arr.forEach((x, i) => { if (!v.length || x !== v[v.length - 1]) { t.push(c.time[i]); v.push(x); } }); for (let i = 0; i < v.length; i++) if (v[i] <= 0.5 + tol) { if (Math.abs(v[i] - 0.5) < tol && i + 1 < v.length) return (t[i] + t[i + 1]) / 2; return t[i]; } return NaN; };
   const ci = c.surv.map((s, i) => logCI(s, c.se[i], level)), lo = ci.map(r => Number.isNaN(r[0]) ? 0 : r[0]), up = ci.map(r => Number.isNaN(r[1]) ? 0 : r[1]);
-  return [first(c.surv), first(up), first(lo)];
+  return [first(c.surv), first(lo), first(up)];
 }
 // ---------- log-rank (survdiff2, rho = 0) ----------
 export function survdiff(time, status, grp, k) {
@@ -293,6 +296,9 @@ register('survreg', ctx => {
       fixed ? 'Scale fixed at ' + rnum(fixed) + ' ' : 'Scale= ' + fmtSig(scale, 3) + ' ', '', (pname || base.name) + ' distribution', 'Loglik(model)= ' + fmtSig(ll, 4) + '   Loglik(intercept only)= ' + fmtSig(ll0, 4),
       '\tChisq= ' + fmtSig(chi, 3) + ' on ' + (p - 1) + ' degrees of freedom, p= ' + fmtSig(D.pchisq(chi, p - 1, false), 2) + ' ', 'Number of Newton-Raphson Iterations: ' + fit.iter + ' ', 'n= ' + n + ' ', ''],
   });
+  // build .119: the coefficient table on the Results tab (summary(survreg)$table with Wald intervals)
+  { const zq = D.qnorm(1 - ctx.alpha / 2), rr = names.map((t, i) => [t, fit.par[i], se[i], fit.par[i] / se[i], 2 * D.pnorm(-Math.abs(fit.par[i] / se[i])), fit.par[i] - zq * se[i], fit.par[i] + zq * se[i]]);
+    ctx.table('Coefficients', ['Term', 'Value', 'Std. Error', 'z', 'p', 'Lower', 'Upper'], [...rr.filter(r => r[0] !== '(Intercept)'), ...rr.filter(r => r[0] === '(Intercept)')]); }
   const qs = [0.25, 0.5, 0.75].map(base.q), rows = X.map(r => { const lp = r.reduce((s, v, j) => s + v * fit.par[j], 0); return qs.map(q => trans ? Math.exp(lp + q * scale) : lp + q * scale); });
   ctx.table('Predicted survival-time quantiles', ['V1', 'V2', 'V3'], rows.slice(0, 200), Math.min(200, rows.length));
   ctx.note('Accelerated-failure-time coefficients, not Cox log-hazard ratios.');

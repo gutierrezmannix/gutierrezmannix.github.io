@@ -31,7 +31,7 @@
   ],
   "plots": [],
   "diagnostics": ["", "     One-sample t test power calculation ", "", "              n = 118.6865", "              d = 0.3", "      sig.level = 0.05", "          power = 0.9", "    alternative = two.sided", ""],
-  "notes": "For two-sample and balanced ANOVA designs, n denotes observations per group. Round planned sample sizes upward.",
+  "notes": "Round planned sample sizes upward.",
   "warnings": [],
   "labels": [],
   "outputData": null

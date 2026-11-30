@@ -7,21 +7,25 @@
   "tables": [
     {
       "title": "Counts",
-      "columns": ["Observed", "Expected"],
+      "columns": ["Category", "Observed", "Expected"],
       "rows": [
         [
+          "1",
           18,
           20
         ],
         [
+          "2",
           25,
           20
         ],
         [
+          "3",
           31,
           24
         ],
         [
+          "4",
           6,
           16
         ]

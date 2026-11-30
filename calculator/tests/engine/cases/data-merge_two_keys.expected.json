@@ -47,6 +47,18 @@
         ]
       ],
       "totalRows": 1
+    },
+    {
+      "title": "Merge result",
+      "columns": ["Matched.rows", "Master.only", "Using.only"],
+      "rows": [
+        [
+          2,
+          1,
+          1
+        ]
+      ],
+      "totalRows": 1
     }
   ],
   "plots": [],

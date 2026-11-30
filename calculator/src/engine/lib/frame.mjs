@@ -46,7 +46,10 @@ export function decode(cols) {
   const out = {}; let n = 0;
   for (const [k, c] of Object.entries(cols)) {
     const vals = (c.values || []).map(v => isNA(v) ? null : v); n = vals.length;
-    out[k] = c.type === 'numeric' ? vals.map(v => v === null ? NaN : Number(v)) : c.type === 'categorical' ? new Factor(vals) : vals.map(v => v === null ? null : String(v));
+    // build .119: the page sends a category's levels in code order (2, 3, 10; a labelled code by its code), as R's
+    // factor() on the codes and Stata's i. give; without them text sorts in C order
+    const lv = c.type === 'categorical' && Array.isArray(c.levels) && c.levels.length ? c.levels.map(String) : null;
+    out[k] = c.type === 'numeric' ? vals.map(v => v === null ? NaN : Number(v)) : c.type === 'categorical' ? new Factor(lv ? vals.map(v => v === null ? null : String(v)) : vals, lv) : vals.map(v => v === null ? null : String(v));
   }
   return new Frame(out, n);
 }

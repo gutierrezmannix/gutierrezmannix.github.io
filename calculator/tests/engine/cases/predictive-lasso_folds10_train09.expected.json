@@ -32,7 +32,7 @@
     },
     {
       "title": "Holdout predictions",
-      "columns": ["Source.row", "Observed", "Prediction"],
+      "columns": ["Analysis.row", "Observed", "Prediction"],
       "rows": [
         [
           23,

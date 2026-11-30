@@ -131,7 +131,7 @@ export function glmerSetup(S, fam) {
 }
 export function glmerStage2(S, fam, lp0) {
   const nt = S.ntheta, off = new Array(S.n);
-  const evalAt = par => { const beta = par.slice(nt); for (let i = 0; i < S.n; i++) off[i] = L.dot(S.X[i], beta); return pirls(S, fam, par.slice(0, nt), off.slice(), lp0, true); };
+  const evalAt = par => { const beta = par.slice(nt); for (let i = 0; i < S.n; i++) off[i] = L.dot(S.X[i], beta); return pirls(S, fam, par.slice(0, nt), off.slice(), lp0, true, { tol: 1e-13, maxit: 400 }); };   // build .119: tight, as lme4 2.x
   return { f: par => evalAt(par).dev, evalAt };
 }
 // RX-based unscaled covariance at the mode (fallback when the Hessian is unusable)

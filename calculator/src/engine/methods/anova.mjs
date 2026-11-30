@@ -75,10 +75,19 @@ register(['factorial', 'ancova'], ctx => {
 // ---------- repeated-measures ANOVA ----------
 const trace = A => { let s = 0; for (let i = 0; i < A.length; i++) s += A[i][i]; return s; };
 register('repeated', ctx => {
-  ctx.clean(); const yy = ctx.value('y'), gg = group(ctx.value('group')), sv = ctx.value('subject'), ss = (isFactor(sv) ? sv : new Factor(sv)).droplevels();
-  const n = ss.nlevels, k = gg.nlevels, cnt = Array.from({ length: n }, () => new Array(k).fill(0)), mat = Array.from({ length: n }, () => new Array(k).fill(NaN));
-  for (let i = 0; i < yy.length; i++) { cnt[ss.codes[i]][gg.codes[i]]++; mat[ss.codes[i]][gg.codes[i]] = yy[i]; }
-  need(cnt.every(r => r.every(c => c === 1)), 'Repeated ANOVA requires a complete unique subject × condition design.');
+  ctx.clean(); const yy = ctx.value('y'), gg = group(ctx.value('group')), sv = ctx.value('subject'), ss0 = (isFactor(sv) ? sv : new Factor(sv)).droplevels();
+  const k = gg.nlevels, cnt0 = Array.from({ length: ss0.nlevels }, () => new Array(k).fill(0));
+  for (let i = 0; i < yy.length; i++) cnt0[ss0.codes[i]][gg.codes[i]]++;
+  need(cnt0.every(r => r.every(c => c <= 1)), 'Repeated ANOVA needs one value per subject and condition; some subjects have two or more values in the same condition.');
+  // build .119: a subject without a value in every condition is left out (as aov with Error() and car::Anova on the
+  // complete subjects), with a note, rather than stopping the whole analysis
+  const full = cnt0.map(r => r.every(c => c === 1)), dropped = full.filter(x => !x).length;
+  need(full.filter(Boolean).length >= 2, 'Repeated ANOVA needs at least two subjects with a value in every condition.');
+  const keepRows = []; for (let i = 0; i < yy.length; i++) if (full[ss0.codes[i]]) keepRows.push(i);
+  const ss = ss0.subset(keepRows).droplevels(), gk = gg.subset(keepRows), yk = keepRows.map(i => yy[i]);
+  if (dropped) ctx.note(dropped + (dropped === 1 ? ' subject was' : ' subjects were') + ' left out for not having a value in every condition (' + (yy.length - keepRows.length) + ' rows).');
+  const n = ss.nlevels, mat = Array.from({ length: n }, () => new Array(k).fill(NaN));
+  for (let i = 0; i < yk.length; i++) mat[ss.codes[i]][gk.codes[i]] = yk[i];
   // lm(mat ~ 1); car::Anova(type = 'III', idata = condition factor, idesign = ~condition) → summary(multivariate = FALSE)
   const cm = mat[0].map((_, j) => mean(mat.map(r => r[j]))), E = L.zeros(k, k);
   for (const r of mat) for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) E[a][b] += (r[a] - cm[a]) * (r[b] - cm[b]);
@@ -103,6 +112,9 @@ register('repeated', ctx => {
   if (sph.length) out.push('', 'Mauchly Tests for Sphericity', '', ...printCoefmat(sph.map(r => r[0]), ['Test statistic', 'p-value'], sph.map(r => r.slice(1))), '', '',
     'Greenhouse-Geisser and Huynh-Feldt Corrections', ' for Departure from Sphericity', '', ...printCoefmat(adj.map(r => r[0]), ['GG eps', 'Pr(>F[GG])'], adj.map(r => r.slice(1, 3))), '', ...printCoefmat(adj.map(r => r[0]), ['HF eps', 'Pr(>F[HF])'], adj.map(r => r.slice(3))), '');
   ctx.diag(out);
+  // build .119: the test of the conditions on the Results tab, with the sphericity corrections beside it
+  const uc = uni.find(r => r[0] === 'condition'), ac = adj.find(r => r[0] === 'condition');
+  if (uc) ctx.table('Repeated-measures ANOVA', ['Term', 'Sum Sq', 'num Df', 'Error SS', 'den Df', 'F value', 'Pr(>F)', 'GG eps', 'Pr(>F[GG])', 'HF eps', 'Pr(>F[HF])'], [['condition', ...uc.slice(1), ...(ac ? ac.slice(1) : [null, null, null, null])]]);
   ctx.table('Design', ['Subjects', 'Conditions'], [[n, k]]);
   ctx.note('Diagnostics include sphericity and Greenhouse–Geisser/Huynh–Feldt corrections.');
   ctx.used = n;

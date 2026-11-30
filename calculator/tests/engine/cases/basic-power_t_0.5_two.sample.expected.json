@@ -31,7 +31,7 @@
   ],
   "plots": [],
   "diagnostics": ["", "     Two-sample t test power calculation ", "", "              n = 63.76561", "              d = 0.5", "      sig.level = 0.05", "          power = 0.8", "    alternative = two.sided", "", "NOTE: n is number in *each* group", ""],
-  "notes": "For two-sample and balanced ANOVA designs, n denotes observations per group. Round planned sample sizes upward.",
+  "notes": "n is the number of observations in each group. Round planned sample sizes upward.",
   "warnings": [],
   "labels": [],
   "outputData": null
