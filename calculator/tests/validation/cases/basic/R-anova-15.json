@@ -1,0 +1,15 @@
+{
+  "id": "R-anova-15", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 15 (repeated-measures ANOVA)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/t43.dta",
+  "commands": ["anova score person drug, repeated(drug)"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "20", "R-squared": "0.9244", "Root MSE": "3.06594", "Adj R-squared": "0.8803", "Huynh-Feldt epsilon": "1.0789", "Greenhouse-Geisser epsilon": "0.6049", "Box's conservative epsilon": "0.3333" },
+    "rows": { "Model": ["1379", "7", "197", "20.96", "0.0000"],
+              "person": ["680.8", "4", "170.2", "18.11", "0.0001"],
+              "drug": ["698.2", "3", "232.73333", "24.76", "0.0000"],
+              "Residual": ["112.8", "12", "9.4"],
+              "Total": ["1491.8", "19", "78.515789"] } }],
+  "status": "gap",
+  "note": "Console gap: the repeated() option is refused (\"option repeated not allowed with anova here\"), so the epsilon corrections and the adjusted p-values (Regular 0.0000, H-F 0.0000, G-G 0.0006, Box 0.0076) are not available. The later margins drug is not included."
+}

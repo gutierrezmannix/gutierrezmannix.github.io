@@ -1,0 +1,22 @@
+{
+  "id": "R-correlate-4b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] correlate", "where": "Remarks and examples, example 4 (pwcorr with print(.05) star(.01), and print(.05) bonferroni)", "url": "https://www.stata.com/manuals/rcorrelate.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto1.dta",
+  "commands": ["pwcorr mpg price headroom rear_seat trunk rep78 foreign, print(.05) star(.01)", "pwcorr mpg price headroom rear_seat trunk rep78 foreign, print(.05) bon"],
+  "expect": [{ "after": 0,
+    "rows": { "price": ["-0.4594", "1.0000"],
+              "headroom": ["-0.4220", "1.0000"],
+              "rear_seat": ["-0.5213", "0.4194", "0.5238", "1.0000"],
+              "trunk": ["-0.5703", "0.3143", "0.6620", "0.6480", "1.0000"],
+              "rep78": ["0.3739", "1.0000"],
+              "foreign": ["0.3613", "-0.2939", "-0.2409", "-0.3594", "0.5922", "1.0000"] } },
+   { "after": 1,
+    "rows": { "price": ["-0.4594", "1.0000"],
+              "headroom": ["-0.4220", "1.0000"],
+              "rear_seat": ["-0.5213", "0.4194", "0.5238", "1.0000"],
+              "trunk": ["-0.5703", "0.6620", "0.6480", "1.0000"],
+              "rep78": ["0.3739", "1.0000"],
+              "foreign": ["0.3613", "-0.3594", "0.5922", "1.0000"] } }],
+  "status": "ok",
+  "note": "Fails: print(.05) is ignored (coefficients with p > .05, e.g. price-headroom 0.1145, rep78-price 0.0066, are printed where Stata leaves blanks) and bonferroni is ignored (with Bonferroni-adjusted p, Stata also blanks trunk-price 0.3143 and foreign-headroom/rear_seat). star(.01) works (the calculator's stars match Stata's), but the runner does not read the *. Not checked: the first variable's row (mpg 1.0000), because the runner matches the table's header line (whose first column is blank) before the row itself; see report."
+}

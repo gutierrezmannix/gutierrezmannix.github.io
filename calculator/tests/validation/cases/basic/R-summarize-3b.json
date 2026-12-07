@@ -1,0 +1,14 @@
+{
+  "id": "R-summarize-3b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] summarize", "where": "Remarks and examples, example 3, technical note (format option)", "url": "https://www.stata.com/manuals/rsummarize.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto2.dta",
+  "commands": ["summarize price weight", "format price weight %9.2fc", "summarize price weight, format"],
+  "expect": [{ "after": 0,
+    "rows": { "price": ["74", "6165.257", "2949.496", "3291", "15906"],
+              "weight": ["74", "3019.459", "777.1936", "1760", "4840"] } },
+   { "after": 2,
+    "rows": { "price": ["74", "6165.26", "2949.50", "3291.00", "15906.00"],
+              "weight": ["74", "3019.46", "777.19", "1760.00", "4840.00"] } }],
+  "status": "ok",
+  "note": "Passes on the numbers only: format is accepted with a note (\"display formats are not stored\") and the format option is ignored, so the second table repeats the default format (6165.257 ...) instead of 6,165.26 ... The expected values are written without Stata's thousands separators because the runner splits numbers at commas."
+}

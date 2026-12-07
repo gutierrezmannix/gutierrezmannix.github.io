@@ -87,8 +87,9 @@ where the fit is exact, F is correctly infinite.
      Regression page. The Tests ▾ engine's `lm` gets them to 14.7–15 digits.
   2. **Filip** (degree-10 polynomial, condition number about 10¹⁵): the calculator, like R, declares x¹⁰ collinear
      and drops it. Solving it needs a more careful method (orthogonal polynomials or extended precision).
-  3. **SD on NumAcc3–4:** 9.5 and 8.3 digits, the same as R. A compensated (two-pass with correction) variance
-     would add digits.
+  3. ~~SD on NumAcc3–4~~ (build .122: not a weakness): 9.5 and 8.3 digits, the same as R, are the ceiling. The SD
+     computed in exact arithmetic from the values as a computer stores them (10000000.2 cannot be stored exactly) scores
+     9.46 and 8.25 digits. No method that reads the data as ordinary numbers can do better.
 - Not covered: NIST's nonlinear regression datasets. The calculator has no general nonlinear least-squares page.
 
 ## Running it

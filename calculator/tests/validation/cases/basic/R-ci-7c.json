@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-7c", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 7, technical note (non-binary variables are skipped)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["ci proportions mpg foreign"],
+  "expect": [{ "after": 0,
+    "rows": { "foreign": ["74", ".2972973", ".0531331", ".196584", ".4148353"] } }],
+  "status": "gap",
+  "note": "Console gap: ci proportions stops with an error on the first non-0/1 variable (\"mpg is not a 0/1 variable\") instead of skipping it with Stata's note (\"The results are produced only for binary (0/1) variables\"). ci proportions foreign alone matches."
+}

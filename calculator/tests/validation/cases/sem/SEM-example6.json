@@ -1,0 +1,13 @@
+{
+  "id": "SEM-example6",
+  "area": "sem",
+  "source": {
+    "title": "Stata 19 Structural Equation Modeling Reference Manual, [SEM] Example 6 — Linear regression",
+    "where": "sem (mpg <- weight weight2 foreign)",
+    "url": "https://www.stata.com/manuals/semexample6.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["generate weight2 = weight^2", "sem (mpg <- weight weight2 foreign)"],
+  "status": "gap",
+  "note": "Paths between observed variables are not supported: the console answers \"In (mpg <- weight weight2 foreign) both names are variables — latent factors must be names that are not in the dataset\". The same blocks [SEM] Example 7 (nonrecursive model), 8 (equality constraints), 12 (seemingly unrelated regression), 16 (correlation: sem ( <- mrgrate dvcrate medage)), the observed-variable part of Example 10 (MIMIC) and every NIST StRD regression fitted as a path model. The SEM engine (semFit) only has factors with reflective items, paths between factors and factor covariances."
+}

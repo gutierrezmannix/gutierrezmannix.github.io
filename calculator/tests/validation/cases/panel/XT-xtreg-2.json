@@ -1,0 +1,8 @@
+{
+  "id": "XT-xtreg-2", "area": "panel",
+  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 2: fixed-effects (within) model", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": ["xtset idcode year", "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, fe"],
+  "status": "gap",
+  "note": "nlswork.dta is stored xtset idcode year; the xtset line is added because the calculator does not read the stored setting. The command cannot run as typed: the abbreviation ln_w for ln_wage is refused ('variable ln_w not found'; Stata accepts unique abbreviations, the calculator's console does not, also in regress), and factor-variable interactions (c.age#c.age) and the single-level indicator 2.race are refused ('interactions (#) are not available with xtreg here'). Also missing: conventional (non-robust) standard errors — xtreg here always clusters by the panel id (with a note); _cons, sigma_u, sigma_e, rho, the three R-squareds, F(8, 23386) = 610.12, corr(u_i, Xb) and the F test that all u_i = 0 are not printed, and the omitted time-invariant regressors (grade, 2.race) are dropped silently instead of being listed as (omitted). The coefficients themselves are right: see XT-xtreg-2b. Stata conventional SEs: age .0033864, c.age#c.age .0000533, ttl_exp .0029653, c.ttl_exp#c.ttl_exp .0001277, tenure .0018487, c.tenure#c.tenure .000125, not_smsa .0095316, south .0109319, _cons 1.03732 (.0485546); sigma_u .35562203, sigma_e .29068923, rho .59946283."
+}

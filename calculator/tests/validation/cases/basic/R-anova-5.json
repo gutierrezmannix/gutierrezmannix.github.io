@@ -1,0 +1,16 @@
+{
+  "id": "R-anova-5", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 5 (ANOVA with missing cells)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/systolic.dta",
+  "commands": ["anova systolic drug##disease if !(drug==1 & disease==1)"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "52", "R-squared": "0.4545", "Root MSE": "10.1615", "Adj R-squared": "0.3215" },
+    "rows": { "Model": ["3527.959", "10", "352.7959", "3.42", "0.0025"],
+              "drug": ["2686.5783", "3", "895.52611", "8.67", "0.0001"],
+              "disease": ["327.7926", "2", "163.8963", "1.59", "0.2168"],
+              "drug#disease": ["703.0076", "5", "140.60152", "1.36", "0.2586"],
+              "Residual": ["4233.4833", "41", "103.25569"],
+              "Total": ["7761.4423", "51", "152.18514"] } }],
+  "status": "gap",
+  "note": "Console gap: a negated parenthesized condition is refused (\"Could not read the condition !(drug==1 & disease==1)\"). Note for when it runs: Stata's partial SS with a missing cell (drug 2686.5783 on 3 df) follow Stata's own estimable-function construction; R car::Anova type 3 on the aliased model gives drug 2127.06 on 2 df, so a plain type III computation will not reproduce Stata here."
+}

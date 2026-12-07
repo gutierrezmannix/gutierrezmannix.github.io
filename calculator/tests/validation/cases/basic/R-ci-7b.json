@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-7b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 7, technical note (no successes: one-sided interval)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/promonone.dta",
+  "commands": ["ci proportions promoted"],
+  "expect": [{ "after": 0,
+    "rows": { "promoted": ["20", "0", "0", "0", ".1684335"] } }],
+  "status": "ok",
+  "note": "The runner ignores the * that marks the one-sided bound; the calculator prints it (.1684335*). Not checked: the footnote (*) one-sided, 97.5% confidence interval."
+}

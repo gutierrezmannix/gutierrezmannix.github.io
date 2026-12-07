@@ -1,0 +1,16 @@
+{
+ "id": "ME-mixed-10",
+ "area": "multilevel",
+ "source": {
+  "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed",
+  "where": "Remarks and examples, residual covariance structures for repeated measures (exercise): unstructured and exponential residuals",
+  "url": "https://www.stata.com/manuals/memixed.pdf"
+ },
+ "data": "https://www.stata-press.com/data/r19/exercise.dta",
+ "commands": [
+  "keep if inlist(day, 0, 4, 6, 8, 12)",
+  "mixed strength i.program##i.day || id:, noconstant residuals(unstructured, t(day)) nolog"
+ ],
+ "status": "gap",
+ "note": "Console gap: noconstant is refused ('option noconstant not allowed with mixed here'); residuals(unstructured, t(day)) / residuals(exponential, t(day)) are not available, and the i.program##i.day factorial interaction is refused by mixed. The keep if inlist(day, 0, 4, 6, 8, 12) step works (Stata: 74 observations deleted)."
+}

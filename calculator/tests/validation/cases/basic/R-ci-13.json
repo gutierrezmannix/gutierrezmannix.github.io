@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-13", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 13 (cii proportions, level(99))", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "csv": "z\n1\n",
+  "commands": ["cii proportions 10 1, level(99)"],
+  "expect": [{ "after": 0,
+    "rows": { "10": [".1", ".0948683", ".0005011", ".5442871"] } }],
+  "status": "ok",
+  "note": "The row has no variable name, so the case uses the Obs number as the row label. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+}

@@ -78,7 +78,9 @@ export function survdiff(time, status, grp, k) {
 }
 
 // ---------- Cox model (coxfit6 port; Efron, no strata, unit weights) ----------
-function coxIter(T, S, Z, beta, nvar) {
+// build .122: ties = 'breslow' (Stata's default for stcox: every tied death shares the full risk set's denominator) or
+// 'efron' (R's default, coxfit6)
+function coxIter(T, S, Z, beta, nvar, ties = 'efron') {
   const n = T.length, u = new Array(nvar).fill(0), imat = zeros(nvar, nvar), a = new Array(nvar).fill(0), a2 = new Array(nvar).fill(0), cmat = zeros(nvar, nvar), cmat2 = zeros(nvar, nvar);
   let loglik = 0, denom = 0;
   for (let person = n - 1; person >= 0;) {
@@ -90,7 +92,7 @@ function coxIter(T, S, Z, beta, nvar) {
       person--;
     }
     if (ndead > 0) {
-      if (ndead === 1) { denom += denom2; loglik -= Math.log(denom); for (let i = 0; i < nvar; i++) { a[i] += a2[i]; const t2 = a[i] / denom; u[i] -= t2; for (let j = 0; j <= i; j++) { cmat[i][j] += cmat2[i][j]; imat[j][i] += (cmat[i][j] - t2 * a[j]) / denom; } } }
+      if (ndead === 1 || ties === 'breslow') { const d = ndead; denom += denom2; loglik -= d * Math.log(denom); for (let i = 0; i < nvar; i++) { a[i] += a2[i]; const t2 = a[i] / denom; u[i] -= d * t2; for (let j = 0; j <= i; j++) { cmat[i][j] += cmat2[i][j]; imat[j][i] += d * (cmat[i][j] - t2 * a[j]) / denom; } } }
       else for (let k = 0; k < ndead; k++) { denom += denom2 / ndead; loglik -= Math.log(denom); for (let i = 0; i < nvar; i++) { a[i] += a2[i] / ndead; const t2 = a[i] / denom; u[i] -= t2; for (let j = 0; j <= i; j++) { cmat[i][j] += cmat2[i][j] / ndead; imat[j][i] += (cmat[i][j] - t2 * a[j]) / denom; } } }
       for (let i = 0; i < nvar; i++) { a2[i] = 0; for (let j = 0; j < nvar; j++) cmat2[i][j] = 0; }
     }
@@ -98,21 +100,21 @@ function coxIter(T, S, Z, beta, nvar) {
   for (let i = 0; i < nvar; i++) for (let j = 0; j < i; j++) imat[i][j] = imat[j][i];
   return { loglik, u, imat };
 }
-export function coxph(time, status, X, { eps = 1e-9, toler = Math.pow(EPS, 0.75), maxiter = 20, tolerInf = Math.sqrt(1e-9) } = {}) {
+export function coxph(time, status, X, { eps = 1e-9, toler = Math.pow(EPS, 0.75), maxiter = 20, tolerInf = Math.sqrt(1e-9), ties = 'efron' } = {}) {
   const n = time.length, nvar = X[0].length, o = ord(time), T = o.map(i => time[i]), S = o.map(i => status[i]), warnings = [], means = [], scale = [];
   for (let j = 0; j < nvar; j++) { let m = 0; for (let i = 0; i < n; i++) m += X[i][j]; m /= n; let s = 0; for (let i = 0; i < n; i++) s += Math.abs(X[i][j] - m); means.push(m); scale.push(s > 0 ? n / s : 1); }
   const Z = o.map(i => X[i].map((v, j) => (v - means[j]) * scale[j]));
-  let beta = new Array(nvar).fill(0), it = coxIter(T, S, Z, beta, nvar); const ll0 = it.loglik; let ll1 = ll0;
+  let beta = new Array(nvar).fill(0), it = coxIter(T, S, Z, beta, nvar, ties); const ll0 = it.loglik; let ll1 = ll0;
   let C = chol2(it.imat, toler), flag = C.flag, step = chsolve(C, it.u); const sctest = step.reduce((s, v, i) => s + v * it.u[i], 0);
   let newbeta = beta.map((b, i) => b + step[i]), halving = 0, iter, conv = false, V, u;
   for (iter = 1; iter <= maxiter; iter++) {
-    it = coxIter(T, S, Z, newbeta, nvar); C = chol2(it.imat, toler); flag = C.flag;
+    it = coxIter(T, S, Z, newbeta, nvar, ties); C = chol2(it.imat, toler); flag = C.flag;
     const notfinite = !it.u.every(Number.isFinite) || !it.imat.flat().every(Number.isFinite) || !Number.isFinite(it.loglik);
     if (!notfinite && Math.abs(1 - ll1 / it.loglik) <= eps) { ll1 = it.loglik; V = chinv(C); beta = newbeta; u = it.u; conv = true; break; }
     if (notfinite || it.loglik < ll1) { halving++; newbeta = newbeta.map((b, i) => (b + halving * beta[i]) / (halving + 1)); }
     else { halving = 0; ll1 = it.loglik; step = chsolve(C, it.u); beta = newbeta; newbeta = newbeta.map((b, i) => b + step[i]); }
   }
-  if (!conv) { it = coxIter(T, S, Z, beta, nvar); ll1 = it.loglik; C = chol2(it.imat, toler); V = chinv(C); u = it.u; flag = 1000; iter = maxiter; }
+  if (!conv) { it = coxIter(T, S, Z, beta, nvar, ties); ll1 = it.loglik; C = chol2(it.imat, toler); V = chinv(C); u = it.u; flag = 1000; iter = maxiter; }
   const coef = beta.map((b, i) => b * scale[i]), vr = V.map((r, i) => r.map((v, j) => v * scale[i] * scale[j])), uu = u.map((v, i) => v / scale[i]);
   const sing = flag < nvar ? vr.map((r, i) => r[i] === 0) : coef.map(() => false);
   const infs = vr.map((_, j) => Math.abs(uu.reduce((s, v, i) => s + v * vr[i][j], 0)));
@@ -256,7 +258,8 @@ register('cox', ctx => {
   need(nev > 0, 'At least one observed event is required.');
   const terms = ctx.rhs(ctx.x).map(v => ({ vars: [v] })), mm = modelMatrix(ctx.d, terms, { intercept: true });
   const X = mm.X.map(r => r.slice(1)), names = mm.names.slice(1), assign = mm.assign.slice(1), n = X.length;
-  const fit = coxph(time, event, X); fit.warnings.forEach(w => ctx.warn(w));
+  // build .122: options.ties 'breslow' — Stata's stcox default (the console asks for it); the Tests page keeps R's Efron
+  const ties = ctx.opt('ties', 'efron') === 'breslow' ? 'breslow' : 'efron', fit = coxph(time, event, X, ties === 'breslow' ? { ties, eps: 1e-12, maxiter: 50 } : {}); fit.warnings.forEach(w => ctx.warn(w));
   const se = fit.coef.map((b, i) => Number.isFinite(b) ? Math.sqrt(fit.var[i][i]) : NaN), z = fit.coef.map((b, i) => b / se[i]), pv = z.map(v => 2 * D.pnorm(-Math.abs(v)));
   const k = fit.coef.filter(Number.isFinite).length, ll = fit.loglik[1], lrt = 2 * (fit.loglik[1] - fit.loglik[0]), ki = fit.coef.map((v, i) => Number.isFinite(v) ? i : -1).filter(i => i >= 0);
   let wald = NaN; try { const bs = ki.map(i => fit.coef[i]); wald = solveLin(ki.map(a => ki.map(b => fit.var[a][b])), bs).reduce((s, v, i) => s + v * bs[i], 0); } catch (e) { wald = NaN; }

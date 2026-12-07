@@ -1,0 +1,13 @@
+{
+  "id": "R-tabulatetwoway-5b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] tabulate twoway", "where": "Remarks and examples, example 5, technical note (tabi, replace; then tabulate with fweight and exact)", "url": "https://www.stata.com/manuals/rtabulatetwoway.pdf"},
+  "csv": "z\n1\n",
+  "commands": ["tabi 30 18 \\ 38 14, replace", "tabulate row col [fweight=pop], exact"],
+  "expect": [{ "after": 1,
+    "values": { "Fisher's exact": "0.289", "1-sided Fisher's exact": "0.179" },
+    "rows": { "1": ["30", "18", "48"],
+              "2": ["38", "14", "52"],
+              "Total": ["68", "32", "100"] } }],
+  "status": "gap",
+  "note": "Console gap: tabi (and its replace option) is not available, and tabulate refuses a frequency weight together with exact (\"tabulate runs unweighted here — drop [fw=pop]\"). Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+}

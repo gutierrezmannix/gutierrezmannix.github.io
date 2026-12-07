@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-7", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, growth-curve example: random age slope with a quadratic fixed effect (childweight)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/childweight.dta",
+  "commands": ["mixed weight age c.age#c.age || id: age, nolog"],
+  "status": "gap",
+  "note": "Console gap: factor-variable interactions are refused ('interactions (#) are not available with mixed here'), so c.age#c.age cannot be entered; the random slope would also be fitted as covariance(unstructured) instead of Stata's default Independent (see ME-mixed-2). Stata: Number of obs 198, groups 68, Wald chi2(2) = 1863.46, Log likelihood = -258.51915; age 7.693701 (.2381076), c.age#c.age -1.654542 (.0874987), _cons 3.497628 (.1416914); var(age) .2987207, var(_cons) .5023857, var(Residual) .3092897. The two follow-up models (ibn.girl i.girl#c.age c.age#c.age, noconstant; and random ibn.girl i.girl#c.age) need noconstant and interactions as well."
+}

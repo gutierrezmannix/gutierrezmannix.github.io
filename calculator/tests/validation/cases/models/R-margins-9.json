@@ -1,0 +1,69 @@
+{
+  "id": "R-margins-9",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins",
+    "where": "Remarks and examples, example 9: Decomposing margins, margins if sex==0 / if sex==1, at(sex=(0 1))",
+    "url": "https://www.stata.com/manuals/rmargins.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": [
+    "logistic outcome i.sex i.group sex#group age",
+    "margins if sex==0, at(sex=(0 1))",
+    "margins if sex==1, at(sex=(0 1))"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "1._at: sex": "0",
+        "2._at: sex": "1"
+      },
+      "rows": {
+        "1": [
+          ".0794393",
+          ".0062147",
+          "12.78",
+          "0.000",
+          ".0672586",
+          ".0916199"
+        ],
+        "2": [
+          ".1335584",
+          ".0127351",
+          "10.49",
+          "0.000",
+          ".1085981",
+          ".1585187"
+        ]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "1._at: sex": "0",
+        "2._at: sex": "1"
+      },
+      "rows": {
+        "1": [
+          ".2404749",
+          ".0199709",
+          "12.04",
+          "0.000",
+          ".2013326",
+          ".2796171"
+        ],
+        "2": [
+          ".2596538",
+          ".0104756",
+          "24.79",
+          "0.000",
+          ".2391219",
+          ".2801857"
+        ]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "margins, at() with values is refused from build .122 (it used to be ignored and print a grid). Not yet available. Before build .122: The if qualifier on margins is silently ignored and at(sex=(0 1)) is read as margins sex: both commands print the margins of sex over all 3,000 observations (Male .1600644, Female .1966902, Number of obs = 3,000) instead of over the 1,498 males / 1,502 females. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
+}

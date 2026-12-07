@@ -1,0 +1,17 @@
+{
+ "id": "SVY-svyest-4",
+ "area": "survey",
+ "source": {
+  "title": "Stata 19 Survey Data Reference Manual, [SVY] svy estimation",
+  "where": "Remarks and examples, example 3: Cox proportional-hazards model with survey data, svy: stcox (nhefs)",
+  "url": "https://www.stata.com/manuals/svysvyestimation.pdf"
+ },
+ "data": "https://www.stata-press.com/data/r19/nhefs.dta",
+ "commands": [
+  "svyset psu2 [pw=swgt2], strata(strata2)",
+  "stset age_lung_cancer [pw=swgt2], fail(lung_cancer)",
+  "svy: stcox former_smoker smoker male urban1 rural"
+ ],
+ "status": "gap",
+ "note": "Console gap: svy: stcox is not available ('\"stcox\" is not a Stata command this calculator runs' under svy:), stset takes no weights ([pw=swgt2]) and refuses the missing-event warning case, and svy: works only with mean, total, proportion, tabulate, regress, logit/logistic, ologit and poisson. The stset line is the manual's own. Stata: 35 strata, 105 PSUs, 9,149 obs; HR former_smoker 2.788113 (.6205102), smoker 7.849483 (2.593249)."
+}

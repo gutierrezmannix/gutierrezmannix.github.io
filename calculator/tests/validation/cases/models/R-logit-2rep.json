@@ -1,0 +1,37 @@
+{
+  "id": "R-logit-2rep",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logit",
+    "where": "Model identification, example 2: logit foreign b3.repair (1.repair predicts failure perfectly)",
+    "url": "https://www.stata.com/manuals/rlogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/repair.dta",
+  "commands": ["tabulate foreign repair", "logit foreign b3.repair"],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "Domestic": ["10", "27", "9", "46"],
+        "Foreign": ["0", "3", "9", "12"],
+        "Total": ["10", "30", "18", "58"]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "48",
+        "LR chi2(1)": "9.53",
+        "Prob > chi2": "0.0020",
+        "Log likelihood": "-22.229138",
+        "Pseudo R2": "0.1765"
+      },
+      "rows": {
+        "2": ["-2.197225", ".7698003", "-2.85", "0.004", "-3.706005", "-.6884436"],
+        "_cons": [null, ".4714045", "-0.00", "1.000", "-.9239359", ".9239359"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "The b#. base-level prefix is not supported (b3.repair and ib3.repair are refused as \"not a variable\"). _cons is numerically 0 (Stata prints -1.85e-17), so its estimate is not checked. The example also needs Stata's handling of perfect prediction (drop 1.repair and its 10 observations, report it as (empty)). The repair=1 row is not checked (label \"1\")."
+}

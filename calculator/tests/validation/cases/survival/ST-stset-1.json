@@ -1,0 +1,9 @@
+{
+  "id": "ST-stset-1", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stset", "where": "Remarks and examples, example 1: single-record data, all failed (kva)", "url": "https://www.stata.com/manuals/ststset.pdf" },
+  "data": "https://www.stata-press.com/data/r19/kva.dta",
+  "commands": ["stset failtime"],
+  "expect": [{ "after": 0, "values": { "At risk from t": "0", "Earliest observed entry t": "0", "Last observed exit t": "140" } }],
+  "status": "gap",
+  "note": "Console gap: stset without failure() (every record fails at timevar) is refused ('add the event:  stset failtime, failure(event)'). Stata prints 12 total observations, 0 exclusions, 12 failures, 896 total analysis time at risk, last observed exit t = 140. The same refusal blocks the kva examples of [ST] stcox (example 1) and [ST] streg (example 1)."
+}

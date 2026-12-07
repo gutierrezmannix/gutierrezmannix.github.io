@@ -1,0 +1,14 @@
+{
+  "id": "R-kwallis-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] kwallis", "where": "Remarks and examples, example 1", "url": "https://www.stata.com/manuals/rkwallis.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census.dta",
+  "commands": ["kwallis medage, by(region)"],
+  "expect": [{ "after": 0,
+    "values": { "chi2(3)": "17.041", "Prob": "0.0007", "chi2(3) with ties": "17.062" },
+    "rows": { "NE": ["9", "376.50"],
+              "N Cntrl": ["12", "294.00"],
+              "South": ["16", "398.00"],
+              "West": ["13", "206.50"] } }],
+  "status": "ok",
+  "note": "Both Prob lines are 0.0007; the runner reads the first. Output fidelity: the rank-sum table is drawn as a boxed table (+---+), not Stata's open layout."
+}

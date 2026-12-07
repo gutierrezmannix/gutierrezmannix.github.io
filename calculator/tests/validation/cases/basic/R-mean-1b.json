@@ -1,0 +1,13 @@
+{
+  "id": "R-mean-1b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] mean", "where": "Remarks and examples, example 1 (test after mean) and example 2 (e(V))", "url": "https://www.stata.com/manuals/rmean.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel.dta",
+  "commands": ["mean mpg1 mpg2", "test mpg1 = mpg2", "matrix list e(V)"],
+  "expect": [{ "after": 1,
+    "values": { "Prob > F": "0.0463" } },
+   { "after": 2,
+    "rows": { "mpg1": [".62121212"],
+              "mpg2": [".4469697", ".88068182"] } }],
+  "status": "gap",
+  "note": "Console gap: test after mean (\"test is not a Stata command this calculator runs\"; it exists only after regress) and matrix list e(V) are not available. Not checkable by the runner even when available: F(   1,    11) =       5.04 (the label holds spaces Stata pads); R: the paired t test of R-ttest-4 gives t^2 = 2.2444^2 = 5.04, p = 0.0463."
+}

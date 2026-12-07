@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-9", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, heteroskedastic and correlated residual errors: AR(2) residuals (ovary)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/ovary.dta",
+  "commands": ["mixed follicles sin1 cos1 || mare:, residuals(ar 2, t(time)) reml nolog"],
+  "status": "gap",
+  "note": "Console gap: residuals() (error covariance structures: ar, ma, exchangeable, unstructured, exponential, banded, toeplitz, independent by()) is not available ('option residuals not allowed with mixed here')."
+}

@@ -1,0 +1,53 @@
+{
+  "id": "R-regress-5",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 5: Heteroskedasticity and robust standard errors",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["generate gpmw = ((1/mpg)/weight)*100*1000", "summarize gpmw", "regress gpmw foreign", "regress gpmw foreign, vce(robust)"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "gpmw": ["74", "1.682184", ".2426311", "1.09553", "2.30521"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "74",
+        "F(1, 72)": "20.07",
+        "Prob > F": "0.0000",
+        "R-squared": "0.2180",
+        "Adj R-squared": "0.2071",
+        "Root MSE": ".21605"
+      },
+      "rows": {
+        "Model": [".936705572", "1", ".936705572"],
+        "Residual": ["3.36079459", "72", ".046677703"],
+        "Total": ["4.29750017", "73", ".058869865"],
+        "foreign": [".2461526", ".0549487", "4.48", "0.000", ".1366143", ".3556909"],
+        "_cons": ["1.609004", ".0299608", "53.70", "0.000", "1.549278", "1.66873"]
+      }
+    },
+    {
+      "after": 3,
+      "values": {
+        "Number of obs": "74",
+        "F(1, 72)": "13.13",
+        "Prob > F": "0.0005",
+        "R-squared": "0.2180",
+        "Root MSE": ".21605"
+      },
+      "rows": {
+        "foreign": [".2461526", ".0679238", "3.62", "0.001", ".1107489", ".3815563"],
+        "_cons": ["1.609004", ".0234535", "68.60", "0.000", "1.56225", "1.655758"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The tabulate foreign, summarize(gpmw) step of this example is case R-regress-5b. Model and Total sums of squares differ in the 8th digit because Stata stores the generated gpmw as float (R on float-rounded gpmw: Model .936705572, Total 4.297500166 = Stata; on doubles .9367056137, 4.297500197 = calculator 0.93670561, 4.29750020). Everything else agrees."
+}

@@ -1,0 +1,58 @@
+{
+  "id": "R-logit-tn2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logit",
+    "where": "Model identification, technical note on \"completely determined\" outcomes (logitxmpl: covariate pattern and collinearity)",
+    "url": "https://www.stata.com/manuals/rlogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/logitxmpl.dta",
+  "commands": ["logit y x1 x2", "egen pattern = group(x1 x2)", "logit y x1 x2 if pattern != 1, nolog", "logit y x1, nolog", "logit y x1 if pattern != 1, nolog"],
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "4",
+        "LR chi2(1)": "0.00",
+        "Prob > chi2": "1.0000",
+        "Log likelihood": "-2.7725887",
+        "Pseudo R2": "0.0000"
+      },
+      "rows": {
+        "x1": ["0", "2", "0.00", "1.000", "-3.919928", "3.919928"],
+        "x2": ["0"],
+        "_cons": ["0", "1.414214", "0.00", "1.000", "-2.771808", "2.771808"]
+      }
+    },
+    {
+      "after": 3,
+      "values": {
+        "Number of obs": "6",
+        "LR chi2(1)": "0.37",
+        "Prob > chi2": "0.5447",
+        "Log likelihood": "-3.6356349",
+        "Pseudo R2": "0.0480"
+      },
+      "rows": {
+        "x1": ["1.098612", "1.825742", "0.60", "0.547", "-2.479776", "4.677001"],
+        "_cons": ["-1.098612", "1.154701", "-0.95", "0.341", "-3.361784", "1.164559"]
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "Number of obs": "4",
+        "LR chi2(1)": "0.00",
+        "Prob > chi2": "1.0000",
+        "Log likelihood": "-2.7725887",
+        "Pseudo R2": "0.0000"
+      },
+      "rows": {
+        "x1": ["0", "2", "0.00", "1.000", "-3.919928", "3.919928"],
+        "_cons": ["0", "1.414214", "0.00", "1.000", "-2.771808", "2.771808"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The first logit y x1 x2 does not converge in Stata (r(430)); its numbers are not checked. quietly logit …, iterate(100), predict p, summarize p and tabulate pattern if p < 1e-7 are left out (they describe that non-converged fit; predict is not a console command). Calculator: the first logit prints nothing at all in the console, not even an error (the Regression page has \"did not converge\"); logit y x1 x2 if pattern != 1 also prints nothing (the page has \"not enough complete rows (4) for 3 parameters\") where Stata omits the collinear x2 and fits with N = 4."
+}

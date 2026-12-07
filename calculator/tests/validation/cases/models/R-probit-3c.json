@@ -1,0 +1,31 @@
+{
+  "id": "R-probit-3c",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] probit",
+    "where": "Robust standard errors, example 3: xtprobit …, pa (comparison model)",
+    "url": "https://www.stata.com/manuals/rprobit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtprobit union age grade not_smsa south##c.year, pa"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Wald chi2(6)": "242.57",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "1": [".0086294", ".00258", "3.34", "0.001", ".0035727", ".013686"],
+        "age": [".0089699", ".0053208", "1.69", "0.092", "-.0014586", ".0193985"],
+        "grade": [".0333174", ".0062352", "5.34", "0.000", ".0210966", ".0455382"],
+        "not_smsa": ["-.0715717", ".027543", "-2.60", "0.009", "-.1255551", "-.0175884"],
+        "1.south": ["-1.017368", ".207931", "-4.89", "0.000", "-1.424905", "-.6098308"],
+        "year": ["-.0062708", ".0055314", "-1.13", "0.257", "-.0171122", ".0045706"],
+        "_cons": ["-.8670997", ".294771", "-2.94", "0.003", "-1.44484", "-.2893592"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "xtprobit (GEE population-averaged) is not a console command."
+}

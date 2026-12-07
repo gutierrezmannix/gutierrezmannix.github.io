@@ -1,0 +1,8 @@
+{
+  "id": "ST-streg-8", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, frailty models: Weibull with gamma and inverse-Gaussian frailty (bc)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/bc.dta",
+  "commands": ["stset t, fail(dead)", "streg age smoking, distribution(weibull) frailty(gamma)", "streg age smoking, distribution(weibull) frailty(invgauss) nolog"],
+  "status": "gap",
+  "note": "Console gap: frailty() is refused by streg; PH metric not available."
+}

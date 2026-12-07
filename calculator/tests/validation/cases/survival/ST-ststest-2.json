@@ -1,0 +1,8 @@
+{
+  "id": "ST-ststest-2", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts test", "where": "Remarks and examples, test for trend: sts test group, trend and sts test dose, trend (marubini)", "url": "https://www.stata.com/manuals/stststest.pdf" },
+  "data": "https://www.stata-press.com/data/r19/marubini.dta",
+  "commands": ["stset time, fail(event)", "sts test group, trend", "sts test dose, trend"],
+  "status": "gap",
+  "note": "noshow dropped from stset (display only). Console gap: the trend option is refused ('option trend not allowed with sts here'). Stata: chi2(2) = 8.05, Pr>chi2 = 0.0179 and test for trend chi2(1) = 5.87, Pr>chi2 = 0.0154 for group; the dose trend test differs because the spacing of the values matters."
+}

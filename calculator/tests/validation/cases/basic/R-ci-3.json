@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-3", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 3 (controlling the format)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["format mpg %9.2f", "ci means mpg"],
+  "expect": [{ "after": 1,
+    "rows": { "mpg": ["74", "21.30", "0.67", "19.96", "22.64"] } }],
+  "status": "ok",
+  "note": "Passes on the numbers only: format is accepted with a note (\"display formats are not stored\") and ci prints Stata's default format (21.2973, .6725511, 19.9569, 22.63769), which agrees with the %9.2f values within their precision. Output fidelity: the display format is not applied."
+}

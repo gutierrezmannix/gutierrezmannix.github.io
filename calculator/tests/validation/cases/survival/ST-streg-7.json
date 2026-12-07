@@ -1,0 +1,8 @@
+{
+  "id": "ST-streg-7", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, stratified models: streg age, distribution(weibull) strata(drug) and ancillary(i.drug) (cancer)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/cancer.dta",
+  "commands": ["stset studytime, failure(died)", "streg age, distribution(weibull) strata(drug) nolog", "streg age, distribution(weibull) ancillary(i.drug) nolog"],
+  "status": "gap",
+  "note": "Console gaps: strata() and ancillary() are refused by streg ('option strata not allowed with streg here'); PH metric not available."
+}

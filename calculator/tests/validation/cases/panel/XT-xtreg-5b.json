@@ -1,0 +1,13 @@
+{
+  "id": "XT-xtreg-5b", "area": "panel",
+  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 5: random-effects GLS model — same model with the squares and the 2.race indicator generated first", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": ["xtset idcode year", "generate age2 = age^2", "generate ttl_exp2 = ttl_exp^2", "generate tenure2 = tenure^2", "generate black = race == 2 if !missing(race)", "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, re"],
+  "expect": [{ "after": 5,
+    "rows": { "Number of observations": ["28091"],
+              "(Intercept)": [".2387207"], "grade": [".0646499"], "age": [".0368059"], "age2": ["-.0007133"],
+              "ttl_exp": [".0290208"], "ttl_exp2": [".0003049"], "tenure": [".0392519"], "tenure2": ["-.0020035"],
+              "black1": ["-.053053"], "not_smsa1": ["-.1308252"], "south1": ["-.0868922"] } }],
+  "status": "ok",
+  "note": "Variant of XT-xtreg-5 (which the console cannot run as typed; theta dropped, it only adds a display of theta): squares and the 2.race indicator generated, ln_wage spelled out; same model and sample. Only coefficients are checked (the calculator's SEs are always clustered by idcode; Stata's example prints conventional GLS SEs). Numeric finding: the calculator's random-effects coefficients differ from Stata's in the 3rd-4th significant digit (grade 0.0645746 vs .0646499, age 0.036894 vs .0368059, _cons 0.239375 vs .2387207). They equal R plm(model = 'random', random.method = 'swar') (grade .06457465). Stata's xtreg, re (Swamy-Arora) estimates sigma_u^2 = SSR_between/(n-K) - sigma_e^2/T-bar with T-bar the harmonic mean of the panel sizes; computing that in R gives sigma_e .2906892, sigma_u .2579053 and GLS coefficients grade .06464989, age .03680592, _cons .23872067 — exactly Stata's. On this unbalanced panel (1 to 15 obs per woman) plm's swar uses a different sigma_u estimator, so the calculator does not reproduce Stata's xtreg, re."
+}

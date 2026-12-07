@@ -1,0 +1,31 @@
+{
+  "id": "R-nbreg-1a",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] nbreg",
+    "where": "Remarks and examples (nbreg): poisson deaths i.cohort, offset(logexp)",
+    "url": "https://www.stata.com/manuals/rnbreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/rod93.dta",
+  "commands": ["generate logexp = ln(exposure)", "poisson deaths i.cohort, offset(logexp)"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "21",
+        "LR chi2(2)": "49.16",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-2159.5159",
+        "Pseudo R2": "0.0113"
+      },
+      "rows": {
+        "1960–1967": ["-.3020405", ".0573319", "-5.27", "0.000", "-.4144089", "-.1896721"],
+        "1968–1976": [".0742143", ".0589726", "1.26", "0.208", "-.0413698", ".1897983"],
+        "_cons": ["-3.899488", ".0411345", "-94.80", "0.000", "-3.98011", "-3.818866"],
+        "logexp": ["1"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "offset() is silently ignored: the console fits deaths on i.cohort without the offset (log likelihood -325.7993, LR chi2(2) = 3.79), with no warning. Level labels use the en dash stored in the value label (PDF text: \"1960--1967\")."
+}

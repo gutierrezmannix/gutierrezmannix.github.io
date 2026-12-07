@@ -1,0 +1,8 @@
+{
+  "id": "ME-melogit-4", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] melogit", "where": "Remarks and examples, example 5: crossed random effects for primary and secondary schools (fifeschool)", "url": "https://www.stata.com/manuals/memelogit.pdf" },
+  "data": "https://www.stata-press.com/data/r19/fifeschool.dta",
+  "commands": ["generate byte attain_gt_6 = attain > 6", "melogit attain_gt_6 sex || _all:R.sid || pid:, or"],
+  "status": "gap",
+  "note": "Console gap: crossed random effects (_all:R.sid) and the or option are not available."
+}

@@ -1,0 +1,8 @@
+{
+  "id": "XT-xtreg-1", "area": "panel",
+  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 1: between-effects model", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": ["xtset idcode year", "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, be"],
+  "status": "gap",
+  "note": "nlswork.dta is stored xtset idcode year; the xtset line is added because the calculator does not read the stored setting. The command cannot run as typed: the abbreviation ln_w for ln_wage is refused ('variable ln_w not found'; Stata accepts unique abbreviations, the calculator's console does not, also in regress), and factor-variable interactions (c.age#c.age) and the single-level indicator 2.race are refused ('interactions (#) are not available with xtreg here'). Also missing: the between estimator (xtreg, be) — the option is refused. Stata: Number of obs 28,091, groups 4,697, R2 within .1591 between .4900 overall .3695, F(10,4686) = 450.23, sd(u_i + avg(e_i.)) = .3036114; grade .0607602 (.0020006), age .0323158 (.0087251), c.age#c.age -.0005997 (.0001429), ttl_exp .0138853 (.0056749), c.ttl_exp#c.ttl_exp .0007342 (.0003267), tenure .0698419 (.0060729), c.tenure#c.tenure -.0028756 (.0004098), 2.race -.0564167 (.0105131), not_smsa -.1860406 (.0112495), south -.0993378 (.010136), _cons .3339113 (.1210434)."
+}

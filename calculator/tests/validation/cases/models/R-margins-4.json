@@ -1,0 +1,25 @@
+{
+  "id": "R-margins-4",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins",
+    "where": "Remarks and examples, example 4: Multiple margins from one command (margins sex group)",
+    "url": "https://www.stata.com/manuals/rmargins.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": ["logistic outcome i.sex i.group", "margins sex group"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "1": [".2826207", ".0146234", "19.33", "0.000", ".2539593", ".311282"],
+        "2": [".1074814", ".0094901", "11.33", "0.000", ".0888812", ".1260817"],
+        "3": [".0291065", ".0073417", "3.96", "0.000", ".0147169", ".043496"],
+        "Male": [".1286796", ".0111424", "11.55", "0.000", ".106841", ".1505182"],
+        "Female": [".1905087", ".0089719", "21.23", "0.000", ".1729241", ".2080933"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "margins with two separate terms is refused (\"margins needs a predictor:  margins x   or  margins x#z\"). Typed one at a time (margins sex, then margins group) the calculator gives the manual's numbers."
+}

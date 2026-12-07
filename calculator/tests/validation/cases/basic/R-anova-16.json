@@ -1,0 +1,17 @@
+{
+  "id": "R-anova-16", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 16 (repeated-measures ANOVA with nesting)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/t77.dta",
+  "commands": ["anova score calib / subject|calib shape calib#shape, repeated(shape)"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "24", "R-squared": "0.8925", "Root MSE": "1.11181", "Adj R-squared": "0.7939" },
+    "rows": { "Model": ["123.125", "11", "11.193182", "9.06", "0.0003"],
+              "calib": ["51.041667", "1", "51.041667", "11.89", "0.0261"],
+              "subject|calib": ["17.166667", "4", "4.2916667"],
+              "shape": ["47.458333", "3", "15.819444", "12.80", "0.0005"],
+              "calib#shape": ["7.4583333", "3", "2.4861111", "2.01", "0.1662"],
+              "Residual": ["14.833333", "12", "1.2361111"],
+              "Total": ["137.95833", "23", "5.9981884"] } }],
+  "status": "gap",
+  "note": "Console gap: nested error terms and repeated() are not available. Only the main ANOVA table is held here; the repeated-measures epsilon table and the margins, within() commands are not included."
+}

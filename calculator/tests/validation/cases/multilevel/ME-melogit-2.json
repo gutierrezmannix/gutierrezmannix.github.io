@@ -1,0 +1,17 @@
+{
+  "id": "ME-melogit-2", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] melogit", "where": "Remarks and examples, example 2: random slope on 1.urban with covariance(unstructured) (Bangladesh contraception)", "url": "https://www.stata.com/manuals/memelogit.pdf" },
+  "data": "https://www.stata-press.com/data/r19/bangladesh.dta",
+  "commands": ["melogit c_use i.urban age i.children || district: i.urban, covariance(unstructured)"],
+  "expect": [{ "after": 0,
+    "rows": { "Number of observations": ["1934"],
+              "Log likelihood": ["-1199.315"],
+              "urbanUrban": [".8157875", ".1715519", "4.76", "0.000", ".4795519", "1.152023"],
+              "age": ["-.026415", ".008023", "-3.29", "0.001", "-.0421398", "-.0106902"],
+              "children1 child": ["1.13252", ".1603285", "7.06", "0.000", ".818282", "1.446758"],
+              "children2 children": ["1.357739", ".1770522", "7.67", "0.000", "1.010723", "1.704755"],
+              "children3 or more children": ["1.353827", ".1828801", "7.40", "0.000", ".9953882", "1.712265"],
+              "(Intercept)": ["-1.71165", ".1605618", "-10.66", "0.000", "-2.026345", "-1.396954"] } }],
+  "status": "gap",
+  "note": "nofvlabel (display only) dropped. Console gap: a factor-variable random slope is refused ('variable i.urban not found' — the random part takes only a plain variable name); and, as in ME-melogit-1, the fit would be Laplace, not Stata's default 7-point adaptive quadrature (lme4 Laplace gives logLik -1199.64466, var(1.urban) .6432265, var(_cons) .3815999, cov -.3956041 against Stata's -1199.315, .6663237, .3897448, -.4058861). Stata also prints var(1.urban) .6663237 (.3224689), var(_cons) .3897448 (.1292463), cov(1.urban,_cons) -.4058861 (.1755414), Wald chi2(5) = 97.50, LR chi2(3) = 58.42. The ibn.urban/noconstant reparameterization (example 3) and the example 1 random slope with the default independent covariance are likewise unavailable (noconstant, independent covariance)."
+}

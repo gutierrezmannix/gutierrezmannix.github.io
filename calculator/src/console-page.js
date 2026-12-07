@@ -207,24 +207,27 @@
   }
   // Stata conditions for console commands: x == 3, x != ., missing(x), !missing(x), inlist(x, 1, 2), inrange(x, a, b),
   // joined with & (parentheses are respected when splitting)
+  // build .122: a typed condition follows Stata. Parts that the page's own filter reads the same way (==, <, <=, inrange(),
+  // inlist() without ., missing()) stay as they are, so the Subgroup bar shows them as before; anything else — | ( ) !,
+  // arithmetic, or > >= != (true for a missing number in Stata, never true on the page) — is kept as a Stata expression
+  // and evaluated with Stata's rules (stataCond).
   cpConds(ifs) {
-    const raw = this._raw, E = this._E, out = [];
-    if (/\|/.test(ifs)) return { err: 'Join conditions with & — | (or) is not supported here.' };
+    const raw = this._raw, out = [], whole = String(ifs).trim();
+    const ev = this.stataCond(whole); if (ev.error) return { err: ev.error };
+    const expr = x => ({ v: '_expr', t: 'expr', expr: x, keep: true });
+    if (/\|/.test(whole)) return { conds: [expr(whole)] };
     const find = n => raw.names.find(x => x.toLowerCase() === String(n).toLowerCase()), unq = x => String(x).trim().replace(/^"(.*)"$/, '$1');
-    const notVar = n => ({ err: '"' + n + '" is not a variable in this dataset' });
-    const parts = []; let dep = 0, cur = '';
-    for (const ch of String(ifs)) { if (ch === '(') dep++; if (ch === ')') dep--; if (ch === '&' && dep === 0) { parts.push(cur); cur = ''; } else cur += ch; }
+    const parts = []; let dep = 0, cur = '', q = false;
+    for (const ch of whole) { if (ch === '"') q = !q; if (!q && ch === '(') dep++; if (!q && ch === ')') dep--; if (!q && ch === '&' && dep === 0) { parts.push(cur); cur = ''; } else cur += ch; }
     parts.push(cur);
     for (const p0 of parts.map(p => p.trim()).filter(Boolean)) {
-      let m;
-      if ((m = p0.match(/^(!|~)?\s*missing\(\s*([A-Za-z_]\w*)\s*\)$/i))) { const v = find(m[2]); if (!v) return notVar(m[2]); const mt = this.effMeta(v); out.push({ v, t: 'op', op: m[1] ? '!=' : '==', val: '.', cat: !mt || mt.treatAs !== 'numeric' }); continue; }
-      if ((m = p0.match(/^inlist\(\s*([A-Za-z_]\w*)\s*,(.+)\)$/i))) { const v = find(m[1]); if (!v) return notVar(m[1]); const mt = this.effMeta(v), isNum = !!mt && mt.treatAs === 'numeric'; out.push({ v, t: 'in', vals: m[2].split(',').map(unq).map(x => /^-?\d+(\.\d+)?$/.test(x) ? (isNum ? E.numLab(parseFloat(x)) : String(this.vlabel(v, parseFloat(x)))) : x) }); continue; }
-      if ((m = p0.match(/^inrange\(\s*([A-Za-z_]\w*)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)$/i))) { const v = find(m[1]); if (!v) return notVar(m[1]); out.push({ v, t: 'rng', lo: m[2], hi: m[3] }); continue; }
-      const c = p0.match(/^([A-Za-z_]\w*)\s*(==|!=|~=|>=|<=|>|<|=)\s*(.+)$/);
-      if (!c) return { err: 'Could not read the condition "' + p0 + '" — write it like  ent == 7,  year >= 2015,  !missing(x)  or  inlist(ent, 1, 7, 9)' };
-      const v = find(c[1]); if (!v) return notVar(c[1]);
-      const mt = this.effMeta(v), val = unq(c[3]);
-      out.push({ v, t: 'op', op: c[2] === '=' ? '==' : c[2] === '~=' ? '!=' : c[2], val, cat: !mt || mt.treatAs !== 'numeric' });
+      let m, v, mt;
+      if ((m = p0.match(/^(!|~)?\s*missing\(\s*([A-Za-z_]\w*)\s*\)$/i)) && (v = find(m[2]))) { mt = this.effMeta(v); out.push({ v, t: 'op', op: m[1] ? '!=' : '==', val: '.', cat: !mt || mt.treatAs !== 'numeric' }); continue; }
+      if ((m = p0.match(/^inlist\(\s*([A-Za-z_]\w*)\s*,(.+)\)$/i)) && (v = find(m[1])) && !/(^|,)\s*\.\s*(,|$)/.test(m[2]) && !/""/.test(m[2])) { mt = this.effMeta(v); const isNum = !!mt && mt.treatAs === 'numeric'; out.push({ v, t: 'in', vals: m[2].split(',').map(unq).map(x => /^-?\d+(\.\d+)?$/.test(x) && !isNum ? String(this.vlabel(v, parseFloat(x))) : x) }); continue; }
+      if ((m = p0.match(/^inrange\(\s*([A-Za-z_]\w*)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)$/i)) && (v = find(m[1]))) { out.push({ v, t: 'rng', lo: m[2], hi: m[3] }); continue; }
+      const c = p0.match(/^([A-Za-z_]\w*)\s*(==|<=|<|=)\s*("[^"]*"|-?\d+(?:\.\d+)?|\.)$/);
+      if (c && (v = find(c[1]))) { mt = this.effMeta(v); out.push({ v, t: 'op', op: c[2] === '=' ? '==' : c[2], val: unq(c[3]), cat: !mt || mt.treatAs !== 'numeric' }); continue; }
+      out.push(expr(p0));
     }
     return { conds: out };
   }
@@ -339,7 +342,7 @@
     let all = [...((S.subg && S.subg.all) || [])];
     for (const c of r.conds) {
       const isNum = !c.cat, val = c.val, numV = /^-?\d+(\.\d+)?$/.test(String(val).trim());
-      all.push(c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? { v: c.v, t: 'in', vals: [numV ? (isNum ? E.numLab(parseFloat(val)) : String(this.vlabel(c.v, parseFloat(val)))) : val] } : { v: c.v, t: 'op', op: c.op, val, cat: c.cat });
+      all.push(c.t === 'expr' || c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? { v: c.v, t: 'in', vals: [numV ? (isNum ? E.numLab(parseFloat(val)) : String(this.vlabel(c.v, parseFloat(val)))) : val] } : { v: c.v, t: 'op', op: c.op, val, cat: c.cat });
     }
     this._cxIf = { prev: S.subg, sig: JSON.stringify(all) };
     return { subg: Object.assign({}, S.subg, { all }) };
@@ -411,6 +414,7 @@
         const cnt = (n, p, k) => { if (O.count || v0 === 'bitesti') { if (!Number.isInteger(p) || p < 0 || p > n) throw new Error('the count ' + p + ' must be a whole number from 0 to ' + n); return p; } const c = Math.round(p * n); if (!(p >= 0 && p <= 1)) throw new Error('the proportion ' + p + ' must be between 0 and 1 (or add , count)'); if (Math.abs(p * n - c) > 0.01) throw new Error('#obs × p' + k + ' = ' + +(p * n).toFixed(3) + ' is not a whole number of successes — type the counts and add , count'); return c; };
         const N = (n, k) => { if (!(Number.isInteger(n) && n >= 1)) throw new Error('#obs' + k + ' must be a whole number of 1 or more'); return n; };
         if (v0 === 'bitesti') { if (x.length !== 3) return fail('bitesti: use  bitesti #N #successes #p'); const n = N(x[0], ''); if (!(x[2] > 0 && x[2] < 1)) return fail('#p must be between 0 and 1'); return this.cpEngRun('binomial', {}, { trials: n, successes: cnt(n, x[1], ''), null: x[2] }, Object.assign(ctx, { mode: 'summary' })); }
+        if (this.cqPrtestI && (x.length === 3 || x.length === 4)) { const bad = Object.keys(O).find(k => !['count', 'level'].includes(k)); if (bad) return fail('option ' + bad + ' is not available with prtesti here'); return this.cqPrtestI(body, x, O, fail); }   // build .122: Stata's z test
         if (x.length === 3) { const n = N(x[0], ''); if (!(x[2] > 0 && x[2] < 1)) return fail('the hypothesized proportion must be between 0 and 1'); return this.cpEngRun('prop1', {}, { trials: n, successes: cnt(n, x[1], ''), null: x[2] }, Object.assign(ctx, { mode: 'summary' })); }
         if (x.length === 4) { const n1 = N(x[0], '1'), n2 = N(x[2], '2'); return this.cpEngRun('prop2', {}, { trials1: n1, successes1: cnt(n1, x[1], '1'), trials2: n2, successes2: cnt(n2, x[3], '2') }, Object.assign(ctx, { mode: 'summary' })); }
         return fail('prtesti: use  prtesti #obs #p #p0   (one sample)   or   prtesti #obs1 #p1 #obs2 #p2   (two samples); add , count for counts');
@@ -439,6 +443,8 @@
         if (T.length < 2) return fail(v0 + ' needs an outcome and at least one predictor');
         const y = V(T[0]), X = terms(T.slice(1)), opts = {};
         if (v0 === 'qreg') { const q = O.quantile !== undefined ? numArg(O.quantile, 'quantile()') : 0.5, tau = q >= 1 ? q / 100 : q; if (!(tau > 0 && tau < 1)) return fail('quantile() takes a number between 0 and 1 (or 1 and 99)'); opts.tau = tau; }
+        // build .122: Stata's conventions — probit's observed-information SEs, mlogit fitted to full convergence
+        if (v0 === 'probit') opts.information = 'observed'; if (v0 === 'mlogit') opts.tight = true; if (v0 === 'probit' || v0 === 'mlogit') opts.stataHead = true;
         return this.cpEngRun({ mlogit: 'multinomial', probit: 'probit', nbreg: 'negbin', qreg: 'quantile' }[v0], { y: [y], predictors: X.vars.filter(v => v !== y) }, opts, Object.assign(ctx, { treat: X.treat }));
       }
       case 'mixed': case 'xtmixed': case 'melogit': case 'mepoisson': case 'menbreg': {
@@ -474,7 +480,8 @@
         }
         if (!T.length) return fail(v0 + ' needs at least one predictor');
         const X = terms(T);
-        if (v0 === 'stcox') { only('efron', 'breslow', 'nohr'); if (O.breslow) return fail('stcox here handles ties by the Efron method (R\'s default) — use  , efron'); const note = O.efron ? '' : 'note: ties handled by the Efron method, as  stcox …, efron'; return this.cpEngRun('cox', Object.assign(base, { predictors: X.vars }), {}, Object.assign(ctx, { treat: X.treat, note })); }
+        // build .122: ties by Breslow's method, Stata's default (efron on request); it used Efron only, R's default
+        if (v0 === 'stcox') { only('efron', 'breslow', 'nohr'); return this.cpEngRun('cox', Object.assign(base, { predictors: X.vars }), { ties: O.efron ? 'efron' : 'breslow' }, Object.assign(ctx, { treat: X.treat, note: O.efron ? 'note: ties handled by the Efron method' : '' })); }
         only('distribution', 'time', 'nohr');
         const dm = String(O.distribution || 'exponential').toLowerCase(), dist = /^e/.test(dm) ? 'exponential' : /^w/.test(dm) ? 'weibull' : /^(logn|ln)/.test(dm) ? 'lognormal' : /^(logl|ll)/.test(dm) ? 'loglogistic' : '';
         if (!dist) return fail('distribution() takes exponential, weibull, lognormal or loglogistic here');

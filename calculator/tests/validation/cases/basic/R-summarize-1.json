@@ -1,0 +1,22 @@
+{
+  "id": "R-summarize-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] summarize", "where": "Remarks and examples, example 1 (summarize; all variables with separator(4))", "url": "https://www.stata.com/manuals/rsummarize.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto2.dta",
+  "commands": ["summarize mpg", "summarize, separator(4)"],
+  "expect": [{ "after": 0,
+    "rows": { "mpg": ["74", "21.2973", "5.785503", "12", "41"] } },
+   { "after": 1,
+    "rows": { "price": ["74", "6165.257", "2949.496", "3291", "15906"],
+              "mpg": ["74", "21.2973", "5.785503", "12", "41"],
+              "rep78": ["69", "3.405797", ".9899323", "1", "5"],
+              "headroom": ["74", "2.993243", ".8459948", "1.5", "5"],
+              "trunk": ["74", "13.75676", "4.277404", "5", "23"],
+              "weight": ["74", "3019.459", "777.1936", "1760", "4840"],
+              "length": ["74", "187.9324", "22.26634", "142", "233"],
+              "turn": ["74", "39.64865", "4.399354", "31", "51"],
+              "displacement": ["74", "197.2973", "91.83722", "79", "425"],
+              "gear_ratio": ["74", "3.014865", ".4562871", "2.19", "3.89"],
+              "foreign": ["74", ".2972973", ".4601885", "0", "1"] } }],
+  "status": "ok",
+  "note": "Output fidelity: summarize with no varlist leaves out the string variable make, which Stata lists with Obs 0 (not checked here); the separator lines fall after trunk and gear_ratio (every 4 variables counting the hidden make) instead of after rep78 and length."
+}

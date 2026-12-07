@@ -1,0 +1,17 @@
+{
+  "id": "R-anova-13", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 13 (split-plot ANOVA)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/reading.dta",
+  "commands": ["anova score prog / class|prog skill prog#skill / class#skill|prog / group|class#skill|prog /, dropemptycells"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "300", "R-squared": "0.3738", "Root MSE": "14.6268", "Adj R-squared": "0.2199" },
+    "rows": { "Model": ["30656.517", "59", "519.60198", "2.43", "0.0000"],
+              "program": ["4493.07", "1", "4493.07", "8.73", "0.0183"],
+              "class|program": ["4116.6133", "8", "514.57667"],
+              "skill": ["1122.6467", "2", "561.32333", "1.54", "0.2450"],
+              "program#skill": ["5694.62", "2", "2847.31", "7.80", "0.0043"],
+              "Residual": ["51346.4", "240", "213.94333"],
+              "Total": ["82002.917", "299", "274.25725"] } }],
+  "status": "gap",
+  "note": "Console gap: nested/split-plot error terms (/ and |) and dropemptycells are not available. The manual's continuation line (> group|class#skill|prog /, dropemptycells) is joined; the later margins, within() and marginsplot commands are not included."
+}

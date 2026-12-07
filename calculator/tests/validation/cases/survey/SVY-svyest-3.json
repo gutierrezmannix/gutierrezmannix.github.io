@@ -1,0 +1,8 @@
+{
+  "id": "SVY-svyest-3", "area": "survey",
+  "source": { "title": "Stata 19 Survey Data Reference Manual, [SVY] svy estimation", "where": "Remarks and examples, example 2 continued: svy, subpop(female): logistic (nhanes2d)", "url": "https://www.stata.com/manuals/svysvyestimation.pdf" },
+  "data": "https://www.stata-press.com/data/r19/nhanes2d.dta",
+  "commands": ["svyset psu [pweight=finalwgt], strata(strata)", "svy, subpop(female): logistic highbp height weight age"],
+  "status": "gap",
+  "note": "Console gap: the svy prefix with options ('svy, subpop(female):') is refused ('\"svy\" is not a Stata command this calculator runs'); the subpopulation is available only through the IF bar / subgroup on the Tests pages. Stata: Subpop. no. obs 5,436, F(3, 29) = 227.53; OR height .9630557 (.0074892), weight 1.053197 (.003579), age 1.066112 (.0034457), _cons .3372393 (.4045108)."
+}

@@ -1,0 +1,18 @@
+{
+  "id": "R-correlate-1b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] correlate", "where": "Remarks and examples, example 1 (correlate with no varlist: all variables)", "url": "https://www.stata.com/manuals/rcorrelate.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census13.dta",
+  "commands": ["correlate"],
+  "expect": [{ "after": 0,
+    "values": { "obs": "50" },
+    "rows": { "brate": ["0.0208", "1.0000"],
+              "pop": ["-0.0540", "-0.2830", "1.0000"],
+              "medage": ["-0.0624", "-0.8800", "0.3294", "1.0000"],
+              "division": ["-0.1345", "0.6356", "-0.1081", "-0.5207", "1.0000"],
+              "region": ["-0.1339", "0.6086", "-0.1515", "-0.5292", "0.9688", "1.0000"],
+              "mrgrate": ["0.0509", "0.0677", "-0.1502", "-0.0177", "0.2280", "0.2490", "1.0000"],
+              "dvcrate": ["-0.0655", "0.3508", "-0.2064", "-0.2229", "0.5522", "0.5682", "0.7700"],
+              "medagesq": ["-0.0621", "-0.8609", "0.3324", "0.9984", "-0.5162", "-0.5239", "-0.0202"] } }],
+  "status": "gap",
+  "note": "Console gap: correlate without a varlist is refused (\"correlate needs at least two variables\"); Stata uses all variables. The second block of the wrapped table (dvcrate 1.0000; medagesq -0.2192 1.0000) repeats row labels and is not addressable by the runner. Not checked: the first variable's row (state 1.0000), because the runner matches the table's header line (whose first column is blank) before the row itself; see report."
+}

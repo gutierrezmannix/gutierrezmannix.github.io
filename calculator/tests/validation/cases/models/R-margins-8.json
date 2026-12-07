@@ -1,0 +1,26 @@
+{
+  "id": "R-margins-8",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins",
+    "where": "Remarks and examples, example 8: Margins of interactions (margins sex#group)",
+    "url": "https://www.stata.com/manuals/rmargins.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": ["logistic outcome i.sex i.group sex#group age", "margins sex#group"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "Male#1": [".2379605", ".0237178", "10.03", "0.000", ".1914745", ".2844465"],
+        "Male#2": [".0658294", ".0105278", "6.25", "0.000", ".0451953", ".0864636"],
+        "Male#3": [".0538001", ".0136561", "3.94", "0.000", ".0270347", ".0805656"],
+        "Female#1": [".2158632", ".0112968", "19.11", "0.000", ".1937218", ".2380045"],
+        "Female#2": [".2054406", ".0183486", "11.20", "0.000", ".1694781", ".2414032"],
+        "Female#3": [".085448", ".0533914", "1.60", "0.110", "-.0191973", ".1900932"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The calculator lists the cells as Male#1, Female#1, Male#2 … (group varying slowest) where Stata lists Male#1, Male#2, Male#3, Female#1 …; same numbers. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
+}

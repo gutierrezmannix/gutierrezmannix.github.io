@@ -1,0 +1,15 @@
+{
+  "id": "SVY-svyest-2", "area": "survey",
+  "source": { "title": "Stata 19 Survey Data Reference Manual, [SVY] svy estimation", "where": "Remarks and examples, example 2: svy: logistic for high blood pressure (nhanes2d)", "url": "https://www.stata.com/manuals/svysvyestimation.pdf" },
+  "data": "https://www.stata-press.com/data/r19/nhanes2d.dta",
+  "commands": ["svyset psu [pweight=finalwgt], strata(strata)", "svy: logistic highbp height weight age female"],
+  "expect": [{ "after": 1,
+    "values": { "F(4, 28)": "368.33" },
+    "rows": { "height": [".9657022", ".0051511", "-6.54", "0.000", ".9552534", ".9762654"],
+              "weight": ["1.053023", ".0026902", "20.22", "0.000", "1.047551", "1.058524"],
+              "age": ["1.050059", ".0019761", "25.96", "0.000", "1.046037", "1.054097"],
+              "female": [".6272129", ".0368195", "-7.95", "0.000", ".5564402", ".706987"],
+              "_cons": [".716868", ".6106878", "-0.39", "0.699", ".1261491", "4.073749"] } }],
+  "status": "ok",
+  "note": "nhanes2d is stored svyset psu [pweight=finalwgt], strata(strata) (the manual replays it with svyset); spelled out because the calculator does not read the stored design (a bare 'svyset' reports 'PSU each row · strata none'). Fails on output: logistic (with or without svy:, and also with , or) prints logit coefficients, not odds ratios — height -0.035, weight 0.052, age 0.049, female -0.466, _cons -0.333 — to 3 decimals. The t statistics (-6.54, 20.22, 25.96, -7.95, -0.39) and p-value .699 agree with Stata, and exp() of the printed coefficients/CI agree with Stata's odds ratios to the printed precision, so the fit is right. Other fidelity issues: the header prints 'Log likelihood = -63774461.998' and 'Pseudo R2 = 0.1729' (meaningless under pweights; Stata prints neither) instead of F(4, 28) = 368.33 / Prob > F and the design header; the columns are labelled z / P>|z| although the statistics use the t(31) design df; p-values print as '<.001'."
+}

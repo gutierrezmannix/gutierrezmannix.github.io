@@ -1,0 +1,9 @@
+{
+  "id": "R-tabulatetwoway-3b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] tabulate twoway", "where": "Remarks and examples, N-way tables (table with two row dimensions)", "url": "https://www.stata.com/manuals/rtabulatetwoway.pdf"},
+  "data": "https://www.stata-press.com/data/r19/birthcat.dta",
+  "commands": ["table (agecat birthcat) (region), nototals"],
+  "expect": [],
+  "status": "gap",
+  "note": "Console gap: Stata 17's table syntax with parenthesized dimensions is not recognized; the console treats it as an R call and answers \"Could not read that R command\". (table a b works.) The manual's 35 cell counts are the same as those of R-tabulatetwoway-3c."
+}

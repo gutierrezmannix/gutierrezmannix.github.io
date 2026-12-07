@@ -1,0 +1,86 @@
+{
+  "id": "R-ttest-5b",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ttest",
+    "where": "Remarks and examples, example 5: oneway and ttest restricted to regions 1 and 4",
+    "url": "https://www.stata.com/manuals/rttest.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/census.dta",
+  "commands": [
+    "oneway medage region if region==1 | region==4",
+    "ttest medage if region==1 | region==4, by(region)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "chi2(1)": "2.4679",
+        "Prob>chi2": "0.116"
+      },
+      "rows": {
+        "Between groups": [
+          "46.241247",
+          "1",
+          "46.241247",
+          "20.02",
+          "0.0002"
+        ],
+        "Within groups": [
+          "46.1969169",
+          "20",
+          "2.30984584"
+        ],
+        "Total": [
+          "92.4381638",
+          "21",
+          "4.40181733"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "t": "4.4743",
+        "Degrees of freedom": "20",
+        "Pr(T < t)": "0.9999",
+        "Pr(|T| > |t|)": "0.0002",
+        "Pr(T > t)": "0.0001"
+      },
+      "rows": {
+        "NE": [
+          "9",
+          "31.23333",
+          ".3411581",
+          "1.023474",
+          "30.44662",
+          "32.02005"
+        ],
+        "West": [
+          "13",
+          "28.28462",
+          ".4923577",
+          "1.775221",
+          "27.21186",
+          "29.35737"
+        ],
+        "Combined": [
+          "22",
+          "29.49091",
+          ".4473059",
+          "2.098051",
+          "28.56069",
+          "30.42113"
+        ],
+        "diff": [
+          "2.948718",
+          ".6590372",
+          "1.57399",
+          "4.323445"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (oneway prints the ANOVA table for two groups, as Stata). Before: Console gap: `if region==1 | region==4` is refused on oneway and ttest (\"Join conditions with & — | (or) is not supported here\"; `keep if` accepts |). inlist(region, 1, 4) is no workaround: oneway refuses it (\"Could not read the condition inlist(region\") and ttest splits the options at its comma (\"option 1 not allowed\"). With the equivalent `if region!=2 & region!=3`, ttest matches all 20 numbers above, and the full-data oneway matches all of its numbers; but oneway on two groups prints a Satterthwaite unequal-variance t test (t = 4.9227, df 19.53455) instead of Stata's ANOVA table (F = 20.02, Bartlett chi2(1) = 2.4679), so the second command would fail even with | supported."
+}

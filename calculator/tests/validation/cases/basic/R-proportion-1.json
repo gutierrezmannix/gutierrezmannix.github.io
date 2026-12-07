@@ -1,0 +1,15 @@
+{
+  "id": "R-proportion-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] proportion", "where": "Remarks and examples, example 1", "url": "https://www.stata.com/manuals/rproportion.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto2.dta",
+  "commands": ["proportion rep78"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "69" },
+    "rows": { "Poor": [".0289855", ".0201966", ".0070794", ".1110924"],
+              "Fair": [".115942", ".0385422", ".058317", ".2173648"],
+              "Average": [".4347826", ".0596787", ".3214848", ".5553295"],
+              "Good": [".2608696", ".0528625", ".1695907", ".3788629"],
+              "Excellent": [".1594203", ".0440694", ".0895793", ".267702"] } }],
+  "status": "ok",
+  "note": "Fails (numeric): the proportions match, but the calculator's standard errors use p(1-p)/(n-1) (Poor .0203446, CI .0070061-.1121326) where Stata 19 uses p(1-p)/n as its Methods and formulas state (s = sqrt(p(1-p)/n)): Poor .0201966, CI .0070794-.1110924. R with s = sqrt(p(1-p)/69) and the logit interval with t(68) reproduces Stata's five rows exactly; with 68 it reproduces the calculator's. Every SE is off by the factor sqrt(69/68) = 1.0073, and the CIs move with it. The marginsplot step is not included."
+}

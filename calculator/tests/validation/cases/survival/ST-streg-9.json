@@ -1,0 +1,8 @@
+{
+  "id": "ST-streg-9", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, shared frailty: streg age female, distribution(weibull) frailty(invgauss) shared(patient) (catheter)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/catheter.dta",
+  "commands": ["stset time, fail(infect)", "streg age female, distribution(weibull) frailty(invgauss) shared(patient) nolog", "streg age female, distribution(lnormal) frailty(invgauss) shared(patient) nolog"],
+  "status": "gap",
+  "note": "Console gap: frailty()/shared() are refused by streg."
+}

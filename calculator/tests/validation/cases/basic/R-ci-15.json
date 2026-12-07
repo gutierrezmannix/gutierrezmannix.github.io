@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-15", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 15 (cii variances, sd)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "csv": "z\n1\n",
+  "commands": ["cii variances 10 0.56, sd"],
+  "expect": [{ "after": 0,
+    "rows": { "10": [".56", ".3851877", "1.022342"] } }],
+  "status": "gap",
+  "note": "Console gap: cii variances is refused. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+}

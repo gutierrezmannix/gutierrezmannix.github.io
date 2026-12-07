@@ -1,0 +1,54 @@
+{
+  "id": "SEM-example26-ml",
+  "area": "sem",
+  "source": {
+    "title": "Stata 19 [SEM] Example 26 — Fitting a model with data missing at random",
+    "where": "Fitting the model with method(ml): sem (test1 test2 test3 test4 <- X), nolog",
+    "url": "https://www.stata.com/manuals/semexample26.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/cfa_missing.dta",
+  "commands": ["sem (test1 test2 test3 test4 <- X), nolog", "sem (X -> test2 test1@1 test3 test4), nolog", "sem (X -> test3 test1@1 test2 test4), nolog", "sem (X -> test4 test1@1 test2 test3), nolog"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "230",
+        "Log likelihood": "-3464.3099",
+        "chi2(2)": "0.39",
+        "Prob > chi2": "0.8212"
+      },
+      "rows": {
+        "X": ["1"],
+        "_cons": ["96.76907", ".8134878", "118.96", "0.000", "95.17467", "98.36348"],
+        "var(e.test1)": ["55.86083", "10.85681", "38.16563", "81.76028"],
+        "var(e.test2)": ["61.88092", "11.50377", "42.985", "89.08338"],
+        "var(e.test3)": ["89.07839", "8.962574", "73.13566", "108.4965"],
+        "var(e.test4)": ["93.26508", "9.504276", "76.37945", "113.8837"],
+        "var(X)": ["96.34453", "16.28034", "69.18161", "134.1725"]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "X": ["1.021885", ".1183745", "8.63", "0.000", ".789875", "1.253895"],
+        "_cons": ["92.41248", ".8405189", "109.95", "0.000", "90.7651", "94.05987"]
+      }
+    },
+    {
+      "after": 2,
+      "rows": {
+        "X": [".5084673", ".0814191", "6.25", "0.000", ".3488889", ".6680457"],
+        "_cons": ["94.12958", ".7039862", "133.71", "0.000", "92.7498", "95.50937"]
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "X": [".5585651", ".0857772", "6.51", "0.000", ".3904449", ".7266853"],
+        "_cons": ["92.2556", ".7322511", "125.99", "0.000", "90.82042", "93.69079"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Listwise ML on 230 complete rows. Stata agrees with the fully converged solution to 0.7 unit. Calculator: var(X) 96.34470 vs 96.34453 (1.8e-6 relative), SEs up to 6.6e-6 relative off. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
+}

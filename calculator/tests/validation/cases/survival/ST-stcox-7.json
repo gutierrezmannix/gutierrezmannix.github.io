@@ -1,0 +1,8 @@
+{
+  "id": "ST-stcox-7", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox", "where": "Remarks and examples, robust estimate of variance: stcox age posttran surg year, vce(robust) (stan3)", "url": "https://www.stata.com/manuals/ststcox.pdf" },
+  "data": "https://www.stata-press.com/data/r19/stan3.dta",
+  "commands": ["stset t1, failure(died) id(id)", "stcox age posttran surg year, vce(robust)"],
+  "status": "gap",
+  "note": "Console gap: stset id() is refused; vce(robust) is refused by stcox ('option vce not allowed with stcox here'); Breslow ties not available."
+}

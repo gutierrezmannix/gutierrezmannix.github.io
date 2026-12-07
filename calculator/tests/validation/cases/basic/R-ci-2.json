@@ -1,0 +1,29 @@
+{
+  "id": "R-ci-2",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ci",
+    "where": "Remarks and examples, example 2 (the by prefix, total)",
+    "url": "https://www.stata.com/manuals/rci.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": [
+    "by foreign: ci means mpg, total"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "mpg": [
+          "52",
+          "19.82692",
+          ".657777",
+          "18.50638",
+          "21.14747"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (by: prefix, [w=] weights, abbreviations and partial-SS anova from build .122). Before: Runner gap plus console gap: the runner bypasses the console page's cpRun, where the by prefix is handled, so the command is refused here (\"by is not a Stata command\"). Typed through cpRun (scratch check) the two by-groups print and match (Domestic 52, 19.82692, .657777, 18.50638, 21.14747; Foreign 22, 24.77273, 1.40951, 21.84149, 27.70396), but the total option is ignored: the -> Total block (74, 21.2973, .6725511, 19.9569, 22.63769) is missing, and the -> foreign = ... headers are not in the log text. The runner can only read the first mpg row."
+}

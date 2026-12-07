@@ -1,0 +1,33 @@
+{
+  "id": "R-probit-3a",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] probit",
+    "where": "Robust standard errors, example 3: probit union … south##c.year",
+    "url": "https://www.stata.com/manuals/rprobit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["probit union age grade not_smsa south##c.year"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "LR chi2(6)": "639.69",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-13544.385",
+        "Pseudo R2": "0.0231"
+      },
+      "rows": {
+        "1": [".0057369", ".0030917", "1.86", "0.064", "-.0003226", ".0117965"],
+        "age": [".0118481", ".0029072", "4.08", "0.000", ".0061502", ".017546"],
+        "grade": [".0267365", ".0036689", "7.29", "0.000", ".0195457", ".0339273"],
+        "not_smsa": ["-.1293525", ".0202595", "-6.38", "0.000", "-.1690604", "-.0896445"],
+        "1.south": ["-.8281077", ".2472219", "-3.35", "0.001", "-1.312654", "-.3435618"],
+        "year": ["-.0080931", ".0033469", "-2.42", "0.016", "-.0146529", "-.0015333"],
+        "_cons": ["-.6542487", ".2007777", "-3.26", "0.001", "-1.047766", "-.2607316"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "Interactions are refused with probit (\"interactions (#) are not available with probit here\"). Number of obs = 26,200 not checked (thousands separator). Row \"1\" is the south#c.year interaction as Stata labels it; the label will need checking once interactions run."
+}

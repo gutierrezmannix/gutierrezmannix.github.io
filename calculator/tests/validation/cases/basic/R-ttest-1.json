@@ -1,0 +1,10 @@
+{
+  "id": "R-ttest-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ttest", "where": "Remarks and examples, example 1 (one-sample t test)", "url": "https://www.stata.com/manuals/rttest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["ttest mpg==20"],
+  "expect": [{ "after": 0,
+    "values": { "t": "1.9289", "Degrees of freedom": "73", "Pr(T < t)": "0.9712", "Pr(|T| > |t|)": "0.0576", "Pr(T > t)": "0.0288" },
+    "rows": { "mpg": ["74", "21.2973", ".6725511", "5.785503", "19.9569", "22.63769"] } }],
+  "status": "ok"
+}

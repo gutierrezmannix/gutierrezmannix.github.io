@@ -1,0 +1,219 @@
+{
+ "id": "ST-sts-1",
+ "area": "survival",
+ "source": {
+  "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts",
+  "where": "Remarks and examples, Counting the number lost to censoring: sts list (drug2, Kaplan-Meier survivor function)",
+  "url": "https://www.stata.com/manuals/ststs.pdf"
+ },
+ "data": "https://www.stata-press.com/data/r19/drug2.dta",
+ "commands": [
+  "stset studytime, failure(died)",
+  "sts list"
+ ],
+ "expect": [
+  {
+   "after": 1,
+   "rows": {
+    "1": [
+     "48",
+     "2",
+     "0.9583",
+     "0.8435",
+     "0.9894"
+    ],
+    "2": [
+     "46",
+     "1",
+     "0.9375",
+     "0.8186",
+     "0.9794"
+    ],
+    "3": [
+     "45",
+     "1",
+     "0.9167",
+     "0.7930",
+     "0.9679"
+    ],
+    "4": [
+     "44",
+     "2",
+     "0.8750",
+     "0.7427",
+     "0.9418"
+    ],
+    "5": [
+     "42",
+     "2",
+     "0.8333",
+     "0.6943",
+     "0.9129"
+    ],
+    "6": [
+     "40",
+     "2",
+     "0.7917",
+     "0.6474",
+     "0.8820"
+    ],
+    "7": [
+     "37",
+     "1",
+     "0.7703",
+     "0.6236",
+     "0.8656"
+    ],
+    "8": [
+     "36",
+     "3",
+     "0.7061",
+     "0.5546",
+     "0.8143"
+    ],
+    "9": [
+     "32",
+     "0",
+     "0.7061",
+     "0.5546",
+     "0.8143"
+    ],
+    "10": [
+     "31",
+     "1",
+     "0.6833",
+     "0.5302",
+     "0.7957"
+    ],
+    "11": [
+     "29",
+     "2",
+     "0.6362",
+     "0.4807",
+     "0.7564"
+    ],
+    "12": [
+     "26",
+     "2",
+     "0.5872",
+     "0.4304",
+     "0.7145"
+    ],
+    "13": [
+     "24",
+     "1",
+     "0.5628",
+     "0.4060",
+     "0.6931"
+    ],
+    "15": [
+     "23",
+     "1",
+     "0.5383",
+     "0.3821",
+     "0.6712"
+    ],
+    "16": [
+     "21",
+     "1",
+     "0.5127",
+     "0.3570",
+     "0.6483"
+    ],
+    "17": [
+     "20",
+     "1",
+     "0.4870",
+     "0.3326",
+     "0.6249"
+    ],
+    "19": [
+     "18",
+     "0",
+     "0.4870",
+     "0.3326",
+     "0.6249"
+    ],
+    "20": [
+     "16",
+     "0",
+     "0.4870",
+     "0.3326",
+     "0.6249"
+    ],
+    "22": [
+     "15",
+     "2",
+     "0.4221",
+     "0.2680",
+     "0.5684"
+    ],
+    "23": [
+     "13",
+     "2",
+     "0.3572",
+     "0.2087",
+     "0.5083"
+    ],
+    "24": [
+     "11",
+     "1",
+     "0.3247",
+     "0.1809",
+     "0.4771"
+    ],
+    "25": [
+     "10",
+     "1",
+     "0.2922",
+     "0.1543",
+     "0.4449"
+    ],
+    "28": [
+     "8",
+     "1",
+     "0.2557",
+     "0.1247",
+     "0.4093"
+    ],
+    "32": [
+     "6",
+     "0",
+     "0.2557",
+     "0.1247",
+     "0.4093"
+    ],
+    "33": [
+     "4",
+     "1",
+     "0.1918",
+     "0.0676",
+     "0.3634"
+    ],
+    "34": [
+     "3",
+     "0",
+     "0.1918",
+     "0.0676",
+     "0.3634"
+    ],
+    "35": [
+     "2",
+     "0",
+     "0.1918",
+     "0.0676",
+     "0.3634"
+    ],
+    "39": [
+     "1",
+     "0",
+     "0.1918",
+     "0.0676",
+     "0.3634"
+    ]
+   }
+  }
+ ],
+ "status": "ok",
+ "note": "drug2.dta is stored stset studytime, failure(died) (the manual shows it with st); the stset line is added because the calculator does not read the stored setting. Rows are keyed by time and checked in the calculator's column order: at risk, fail, survivor function, lower, upper (the calculator prints no Lost and no Std. error columns). Findings: (1) numeric \u2014 the 95% CIs are not Stata's: Stata (and R survfit(conf.type = 'log-log')) use the log(-log) transform, e.g. t = 1: .8435-.9894 (R .843505-.989413); the calculator prints R's default log-transform interval 0.903438-1 (capped at 1). The survivor function and numbers at risk/failing agree. (2) output-fidelity \u2014 the calculator lists only failure times (21 rows); Stata also lists the 7 censoring-only times (9, 19, 20, 32, 34, 35, 39), which are 'not found' here; the Std. error (Greenwood) column and the Lost column are not printed; the header reads 'Survival table' with R names (At.risk, Events)."
+}

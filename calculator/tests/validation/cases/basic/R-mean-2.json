@@ -1,0 +1,14 @@
+{
+  "id": "R-mean-2", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] mean", "where": "Remarks and examples, example 2 (stacked data, mean over(), test)", "url": "https://www.stata.com/manuals/rmean.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel.dta",
+  "commands": ["stack mpg1 mpg2, into(mpg) clear", "rename _stack trt", "label define trt_lab 1 \"without\" 2 \"with\"", "label values trt trt_lab", "label var trt \"Fuel treatment\"", "mean mpg, over(trt)", "test mpg@1.trt = mpg@2.trt"],
+  "expect": [{ "after": 5,
+    "values": { "Number of obs": "24" },
+    "rows": { "without": ["21", ".7881701", "19.36955", "22.63045"],
+              "with": ["22.75", ".9384465", "20.80868", "24.69132"] } },
+   { "after": 6,
+    "values": { "Prob > F": "0.1667" } }],
+  "status": "gap",
+  "note": "Console gap: stack is not available (\"stack is not a Stata command\"), and mean ignores over() (see R-mean-4); test after mean is not available. The manual's typographic quotes in label define/label var are typed as plain quotes. The matrix list e(V) step is not included."
+}

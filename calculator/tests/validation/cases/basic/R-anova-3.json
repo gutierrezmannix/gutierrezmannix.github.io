@@ -1,0 +1,14 @@
+{
+  "id": "R-anova-3", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 3 (ANOVA replay)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/apple.dta",
+  "commands": ["anova weight treatment", "anova"],
+  "expect": [{ "after": 1,
+    "values": { "Number of obs": "10", "R-squared": "0.9147", "Root MSE": "9.07002", "Adj R-squared": "0.8721" },
+    "rows": { "Model": ["5295.5443", "3", "1765.1814", "21.46", "0.0013"],
+              "treatment": ["5295.5443", "3", "1765.1814", "21.46", "0.0013"],
+              "Residual": ["493.59167", "6", "82.265278"],
+              "Total": ["5789.136", "9", "643.23733"] } }],
+  "status": "gap",
+  "note": "Console gap: anova without arguments (replay) is refused (\"anova: use anova y a b or anova y a##b or anova y a c.x\"); the table layout gap of R-anova-1 applies as well."
+}

@@ -27,7 +27,13 @@ function lgammacor(x) {
   void c; return s;
 }
 export function gammafn(x) { if (Number.isInteger(x) && x > 0 && x < 171) { let r = 1; for (let i = 2; i < x; i++) r *= i; return r; } const s = x < 0 && Math.floor(-x) % 2 === 0 ? -1 : 1; return s * Math.exp(lgamma(x)); }
-export function lbeta(a, b) { return lgamma(a) + lgamma(b) - lgamma(a + b); }
+// build .122: R's lbeta, without the cancellation of large log-gammas (at df = 10^5 the plain difference kept 9 digits)
+export function lbeta(a, b) {
+  const p = Math.min(a, b), q = Math.max(a, b);
+  if (p >= 10) { const corr = lgammacor(p) + lgammacor(q) - lgammacor(p + q); return -0.5 * Math.log(q) + M_LN_SQRT_2PI + corr + (p - 0.5) * Math.log(p / (p + q)) + q * Math.log1p(-p / (p + q)); }
+  if (q >= 10) { const corr = lgammacor(q) - lgammacor(p + q); return lgamma(p) + corr + p - p * Math.log(p + q) + (q - 0.5) * Math.log1p(-p / (p + q)); }
+  return lgamma(p) + lgamma(q) - lgamma(p + q);
+}
 export function lchoose(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }
 export function choose(n, k) { if (k < 0 || k > n) return 0; if (k === 0 || k === n) return 1; if (n < 50) { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); } return Math.round(Math.exp(lchoose(n, k))); }
 export function digamma(x) { let r = 0; while (x < 12) { r -= 1 / x; x += 1; } const f = 1 / (x * x); return r + Math.log(x) - 0.5 / x - f * (1 / 12 - f * (1 / 120 - f * (1 / 252 - f * (1 / 240 - f / 132)))); }
@@ -84,7 +90,9 @@ export function qnorm(p, mu = 0, sd = 1, lower = true) {
 export function pgammaRaw(x, a) {
   if (Number.isNaN(x) || Number.isNaN(a)) return [NaN, NaN];   // build .119: a NaN statistic gives NaN, not p = 0
   if (x <= 0) return [0, 1]; if (!Number.isFinite(x)) return [1, 0];
-  const lfac = a * Math.log(x) - x - lgamma(a);
+  // build .122: log(x^a e^-x / Gamma(a)) without the cancellation of large terms when a (df / 2) is large
+  // (the log1p form near x = a, where a log x and x cancel; the ratio form elsewhere)
+  const lfac = a < 10 ? a * Math.log(x) - x - lgamma(a) : (d => (Math.abs(d) < 0.5 ? a * (Math.log1p(d) - d) : a * Math.log(x / a) + a - x) + 0.5 * Math.log(a) - M_LN_SQRT_2PI - lgammacor(a))((x - a) / a);
   if (x < a + 1) {
     let sum = 1 / a, del = sum, ap = a;
     for (let n = 0; n < 100000; n++) { ap += 1; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-17) break; }
@@ -130,11 +138,14 @@ function betacf(a, b, x) {
   return h;
 }
 // returns [I_x(a,b), 1 − I_x(a,b)] computed without cancellation
-export function pbetaRaw(x, a, b) {
-  if (x <= 0) return [0, 1]; if (x >= 1) return [1, 0];
-  const lbt = a * Math.log(x) + b * Math.log1p(-x) - lbeta(a, b);
+// y = 1 - x, passed exactly when x is close to 1 (1 - x would lose digits) — build .122
+export function pbetaRaw(x, a, b, y) {
+  if (y == null) y = 1 - x;
+  if (x <= 0) return [0, 1]; if (y <= 0) return [1, 0];
+  const lx = x > 0.5 ? Math.log1p(-y) : Math.log(x), ly = y > 0.5 ? Math.log1p(-x) : Math.log(y);
+  const lbt = a * lx + b * ly - lbeta(a, b);
   if (x < (a + 1) / (a + b + 2)) { const v = Math.exp(lbt) * betacf(a, b, x) / a; return [v, 1 - v]; }
-  const v = Math.exp(lbt) * betacf(b, a, 1 - x) / b; return [1 - v, v];
+  const v = Math.exp(lbt) * betacf(b, a, y) / b; return [1 - v, v];
 }
 export function pbeta(x, a, b, lower = true) { const [P, Q] = pbetaRaw(x, a, b); return lower ? P : Q; }
 export function dbeta(x, a, b, log = false) { if (x < 0 || x > 1) return log ? -Infinity : 0; const l = (a - 1) * Math.log(x) + (b - 1) * Math.log1p(-x) - lbeta(a, b); return log ? l : Math.exp(l); }
@@ -155,10 +166,11 @@ export function qbeta(p, a, b, lower = true) {
 
 // ---------- t, F ----------
 export function pt(t, df, lower = true) {
-  if (Number.isNaN(t)) return NaN; if (!Number.isFinite(df) || df > 4e5) { const v = 1 / (4 * df); const z = Number.isFinite(df) ? t * (1 - v) / Math.sqrt(1 + t * t * 2 * v) : t; return pnorm(z, 0, 1, lower); }
+  // build .122: exact for every df, as R 4.x (the normal approximation above 4e5 df kept 6 digits on small p-values)
+  if (Number.isNaN(t)) return NaN; if (!Number.isFinite(df)) return pnorm(t, 0, 1, lower);
   if (!Number.isFinite(t)) return (t > 0) === lower ? 1 : 0;
-  const x = df / (df + t * t); let tail;
-  if (x < 0.5) tail = 0.5 * pbeta(x, df / 2, 0.5, true); else tail = 0.5 * pbeta(t * t / (df + t * t), 0.5, df / 2, false);
+  const t2 = t * t, x = df / (df + t2), y = t2 / (df + t2); let tail;
+  if (x < 0.5) tail = 0.5 * pbetaRaw(x, df / 2, 0.5, y)[0]; else tail = 0.5 * pbetaRaw(y, 0.5, df / 2, x)[1];
   return (t > 0) === lower ? 1 - tail : tail;
 }
 export function dt(t, df, log = false) { const l = lgamma((df + 1) / 2) - lgamma(df / 2) - 0.5 * Math.log(df * Math.PI) - (df + 1) / 2 * Math.log1p(t * t / df); return log ? l : Math.exp(l); }
@@ -175,8 +187,9 @@ export function qt(p, df, lower = true) {
 export function pf(f, df1, df2, lower = true) {
   if (f <= 0) return lower ? 0 : 1; if (!Number.isFinite(f)) return lower ? 1 : 0;
   if (!Number.isFinite(df2)) return pchisq(f * df1, df1, lower);
-  const x = df1 * f / (df1 * f + df2);
-  return x > 0.5 ? pbeta(df2 / (df2 + df1 * f), df2 / 2, df1 / 2, !lower) : pbeta(x, df1 / 2, df2 / 2, lower);
+  const u = df1 * f, x = u / (u + df2), y = df2 / (u + df2);   // build .122: both, exactly
+  if (x > 0.5) { const [P, Q] = pbetaRaw(y, df2 / 2, df1 / 2, x); return lower ? Q : P; }
+  const [P, Q] = pbetaRaw(x, df1 / 2, df2 / 2, y); return lower ? P : Q;
 }
 export function qf(p, df1, df2, lower = true) { if (!Number.isFinite(df2)) return qchisq(p, df1, lower) / df1; const x = qbeta(p, df2 / 2, df1 / 2, !lower); return (1 / x - 1) * (df2 / df1); }
 

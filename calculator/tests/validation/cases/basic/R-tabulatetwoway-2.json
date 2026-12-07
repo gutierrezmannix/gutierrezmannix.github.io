@@ -1,0 +1,21 @@
+{
+  "id": "R-tabulatetwoway-2", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] tabulate twoway", "where": "Remarks and examples, example 2 (Pearson chi2; row nofreq chi2)", "url": "https://www.stata.com/manuals/rtabulatetwoway.pdf"},
+  "data": "https://www.stata-press.com/data/r19/citytemp2.dta",
+  "commands": ["tabulate region agecat, chi2", "tabulate region agecat, row nofreq chi2"],
+  "expect": [{ "after": 0,
+    "values": { "Pearson chi2(6)": "61.2877", "Pr": "0.000" },
+    "rows": { "NE": ["46", "83", "37", "166"],
+              "N Cntrl": ["162", "92", "30", "284"],
+              "South": ["139", "68", "43", "250"],
+              "West": ["160", "73", "23", "256"],
+              "Total": ["507", "316", "133", "956"] } },
+   { "after": 1,
+    "values": { "Pearson chi2(6)": "61.2877", "Pr": "0.000" },
+    "rows": { "NE": ["27.71", "50.00", "22.29", "100.00"],
+              "N Cntrl": ["57.04", "32.39", "10.56", "100.00"],
+              "South": ["55.60", "27.20", "17.20", "100.00"],
+              "West": ["62.50", "28.52", "8.98", "100.00"],
+              "Total": ["53.03", "33.05", "13.91", "100.00"] } }],
+  "status": "ok"
+}

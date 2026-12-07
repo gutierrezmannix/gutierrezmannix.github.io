@@ -1,0 +1,36 @@
+{
+  "id": "R-logistic-5",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logistic",
+    "where": "Robust estimate of variance: vce(cluster hospid), hospid2 data",
+    "url": "https://www.stata.com/manuals/rlogistic.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/hospid2.dta",
+  "commands": ["logistic low age lwt i.race smoke ptl ht ui, vce(cluster hospid)"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "189",
+        "Wald chi2(8)": "7.19",
+        "Prob > chi2": "0.5167",
+        "Log pseudolikelihood": "-100.724",
+        "Pseudo R2": "0.1416"
+      },
+      "rows": {
+        "age": [".9732636", ".0293064", "-0.90", "0.368", ".9174862", "1.032432"],
+        "lwt": [".9849634", ".0106123", "-1.41", "0.160", ".9643817", "1.005984"],
+        "Black": ["3.534767", "3.120338", "1.43", "0.153", ".6265521", "19.9418"],
+        "Other": ["2.368079", "1.297738", "1.57", "0.116", ".8089594", "6.932114"],
+        "smoke": ["2.517698", "1.570287", "1.48", "0.139", ".7414969", "8.548655"],
+        "ptl": ["1.719161", ".6799153", "1.37", "0.171", ".7919045", "3.732161"],
+        "ht": ["6.249602", "7.165454", "1.60", "0.110", ".660558", "59.12808"],
+        "ui": ["2.1351", "1.411977", "1.15", "0.251", ".5841231", "7.804266"],
+        "_cons": ["1.586014", "1.946253", "0.38", "0.707", ".1431423", "17.573"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "As R-logistic-4."
+}

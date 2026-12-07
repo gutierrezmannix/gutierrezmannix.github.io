@@ -1,0 +1,11 @@
+{
+  "id": "R-prtest-3", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] prtest", "where": "Remarks and examples, example 3 (one-sample test of proportion, adjusting for clusters)", "url": "https://www.stata.com/manuals/rprtest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/infection.dta",
+  "commands": ["prtest infect == 0.6, cluster(subject) rho(0.2)"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "142", "Number of clusters": "29", "Avg. cluster size": "4.90", "CV cluster size": "0.2419", "Intraclass corr.": "0.2000", "z": "1.1123", "Pr(Z < z)": "0.8670", "Pr(|Z| > |z|)": "0.2660", "Pr(Z > z)": "0.1330" },
+    "rows": { "infection": [".6619718", ".0537974", ".5565308", ".7674129"] } }],
+  "status": "ok",
+  "note": "Fails twice over. (1) Stata's variable-name abbreviation: `infect` (for infection) is refused, \"variable infect not found\". (2) With the full name, cluster(subject) rho(0.2) are accepted but silently ignored: the calculator prints the unadjusted test (Std. err. .0396965, CI .5841682-.7397755, z = 1.5074, p = 0.1317) with no cluster header and no note. Stata's adjusted values (SE .0537974, z = 1.1123, p = 0.2660, CV 0.2419, design effect 1.83662 = 1 + ((CV^2+1)*mbar - 1)*rho with the population SD of the cluster sizes) are reproduced exactly in R. Kept as a failing case because the console returns wrong numbers without warning."
+}

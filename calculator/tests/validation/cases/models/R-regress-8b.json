@@ -1,0 +1,25 @@
+{
+  "id": "R-regress-8b",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 8: testparm i.region",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/census9.dta",
+  "commands": [
+    "regress drate medage i.region [aweight=pop]",
+    "testparm i.region"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "F(   3,    45)": "9.84",
+        "Prob > F": "0.0000"
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "testparm is not a command of the console (\"\"testparm\" is not a Stata command this calculator runs\")."
+}

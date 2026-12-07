@@ -1,0 +1,23 @@
+{
+  "id": "R-nbreg-1b",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] nbreg",
+    "where": "Remarks and examples (nbreg): estat gof after the Poisson model",
+    "url": "https://www.stata.com/manuals/rnbreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/rod93.dta",
+  "commands": ["generate logexp = ln(exposure)", "poisson deaths i.cohort, offset(logexp)", "estat gof"],
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "Deviance goodness-of-fit": "4190.689",
+        "Prob > chi2(18)": "0.0000",
+        "Pearson goodness-of-fit": "15387.67"
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "estat gof is not available (\"\"estat\" is not a Stata command this calculator runs\"; only estat vif is); offset() is also ignored (R-nbreg-1a)."
+}

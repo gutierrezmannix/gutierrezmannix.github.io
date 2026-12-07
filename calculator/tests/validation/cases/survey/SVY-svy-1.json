@@ -1,0 +1,11 @@
+{
+  "id": "SVY-svy-1", "area": "survey",
+  "source": { "title": "Stata 19 Survey Data Reference Manual, [SVY] svy", "where": "Remarks and examples, example 1: design-based mean of zinc vs. the unweighted mean (nhanes2f)", "url": "https://www.stata.com/manuals/svysvy.pdf" },
+  "data": "https://www.stata-press.com/data/r19/nhanes2f.dta",
+  "commands": ["svyset psuid [pweight=finalwgt], strata(stratid)", "svy: mean zinc", "mean zinc"],
+  "expect": [
+    { "after": 1, "rows": { "zinc": ["87.18207", ".4944827", "86.17356", "88.19057"] } },
+    { "after": 2, "rows": { "zinc": ["86.51518", ".1510744", "86.21904", "86.81132"] } }],
+  "status": "ok",
+  "note": "Output-fidelity: svy: mean prints a 'Design-based estimates' table (Term, Estimate, SE, Lower, Upper) to 6 significant digits and a 'Survey design' table (Observations, Design.DF) in column-headed form the runner cannot read; Number of strata, Number of PSUs and Population size are not printed, and the header is not Stata's 'Survey: Mean estimation'. The svyset echo is one line ('PSU psuid · strata stratid · weight finalwgt'), not Stata's settings list. Number of obs is not checked: Stata prints 9,189 and the runner's number pattern stops at the thousands comma (runner limitation). Design df (31) is printed and right but unreadable. Plain mean after svyset correctly runs unweighted, in Stata's layout."
+}

@@ -1,0 +1,30 @@
+{
+  "id": "R-logit-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logit",
+    "where": "Remarks and examples, example 1",
+    "url": "https://www.stata.com/manuals/rlogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["keep make mpg weight foreign", "logit foreign weight mpg"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "74",
+        "LR chi2(2)": "35.72",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-27.175156",
+        "Pseudo R2": "0.3966"
+      },
+      "rows": {
+        "weight": ["-.0039067", ".0010116", "-3.86", "0.000", "-.0058894", "-.001924"],
+        "mpg": ["-.1685869", ".0919175", "-1.83", "0.067", "-.3487418", ".011568"],
+        "_cons": ["13.70837", "4.518709", "3.03", "0.002", "4.851859", "22.56487"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "describe and inspect foreign (display only) are left out."
+}

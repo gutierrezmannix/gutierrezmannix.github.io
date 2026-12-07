@@ -1,0 +1,13 @@
+{
+  "id": "SEM-example18",
+  "area": "sem",
+  "source": {
+    "title": "Stata 19 Structural Equation Modeling Reference Manual, [SEM] Example 18 — Latent growth model",
+    "where": "sem (lncrime0 <- Intercept@1 Slope@0 _cons@0) ... , means(Intercept Slope) noconstant",
+    "url": "https://www.stata.com/manuals/semexample18.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/sem_lcm.dta",
+  "commands": ["sem (lncrime0 <- Intercept@1 Slope@0 _cons@0) (lncrime1 <- Intercept@1 Slope@1 _cons@0) (lncrime2 <- Intercept@1 Slope@2 _cons@0) (lncrime3 <- Intercept@1 Slope@3 _cons@0), latent(Intercept Slope) means(Intercept Slope)"],
+  "status": "gap",
+  "note": "Fixed loadings other than one anchor (@0, @2, @3), fixed intercepts (_cons@0), latent means and equality constraints (@b1, [SEM] Example 8) are not supported; @1 is read as \"this item is the anchor\", so (X -> x1@1 x2@1 x3 x4) keeps only the last @1 (anchor x2, chi2(2)) where Stata constrains both loadings (chi2(3)). reliability() ([SEM] Example 24) is silently ignored."
+}

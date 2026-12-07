@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-14", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, crossed effects as a two-level model with R.state and covariance(exchangeable) (productivity)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/productivity.dta",
+  "commands": ["mixed gsp private emp hwy water other unemp || region: R.state, cov(exchangeable)"],
+  "status": "gap",
+  "note": "Console gap: factor-variable random effects (R.state) and covariance(exchangeable) are not available."
+}

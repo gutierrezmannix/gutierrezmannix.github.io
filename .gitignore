@@ -24,3 +24,6 @@ Thumbs.db
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Stata example datasets downloaded by the validation tests (not ours to republish)
+calculator/tests/validation/.cache/

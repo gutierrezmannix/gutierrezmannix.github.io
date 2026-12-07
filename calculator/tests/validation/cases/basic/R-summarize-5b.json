@@ -1,0 +1,10 @@
+{
+  "id": "R-summarize-5b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] summarize", "where": "Remarks and examples, example 5 (summarize with weights)", "url": "https://www.stata.com/manuals/rsummarize.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census.dta",
+  "commands": ["summarize medage [w=pop]"],
+  "expect": [{ "after": 0,
+    "rows": { "medage": ["50", "225907472", "30.11047", "1.66933", "24.2", "34.7"] } }],
+  "status": "gap",
+  "note": "Console gap: Stata's generic weight [w=pop] (analytic weights assumed) is refused (\"Not a variable: [w=pop]\"). With [aw=pop] the mean 30.11047 and Std. dev. 1.66933 match, but the Weight column shows 50 (the weights rescaled to N) instead of Stata's sum of the weighting variable, 225907472."
+}

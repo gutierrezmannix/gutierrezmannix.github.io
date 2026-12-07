@@ -1,0 +1,103 @@
+{
+  "id": "R-logistic-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logistic",
+    "where": "Remarks and examples, example 2: logistic, level(90) (replay with 90% intervals)",
+    "url": "https://www.stata.com/manuals/rlogistic.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw.dta",
+  "commands": [
+    "generate age4 = age/4",
+    "logistic low age4 lwt i.race smoke ptl ht ui",
+    "logistic, level(90)"
+  ],
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "189",
+        "LR chi2(8)": "33.22",
+        "Prob > chi2": "0.0001",
+        "Log likelihood": "-100.724",
+        "Pseudo R2": "0.1416"
+      },
+      "rows": {
+        "age4": [
+          ".8972675",
+          ".1308231",
+          "-0.74",
+          "0.457",
+          ".7059409",
+          "1.140448"
+        ],
+        "lwt": [
+          ".9849634",
+          ".0068217",
+          "-2.19",
+          "0.029",
+          ".9738063",
+          ".9962483"
+        ],
+        "Black": [
+          "3.534767",
+          "1.860737",
+          "2.40",
+          "0.016",
+          "1.487028",
+          "8.402379"
+        ],
+        "Other": [
+          "2.368079",
+          "1.039949",
+          "1.96",
+          "0.050",
+          "1.149971",
+          "4.876471"
+        ],
+        "smoke": [
+          "2.517698",
+          "1.00916",
+          "2.30",
+          "0.021",
+          "1.302185",
+          "4.867819"
+        ],
+        "ptl": [
+          "1.719161",
+          ".5952579",
+          "1.56",
+          "0.118",
+          ".9726876",
+          "3.038505"
+        ],
+        "ht": [
+          "6.249602",
+          "4.322408",
+          "2.65",
+          "0.008",
+          "2.003487",
+          "19.49478"
+        ],
+        "ui": [
+          "2.1351",
+          ".9808153",
+          "1.65",
+          "0.099",
+          "1.00291",
+          "4.545424"
+        ],
+        "_cons": [
+          "1.586014",
+          "1.910496",
+          "0.38",
+          "0.702",
+          ".2186791",
+          "11.50288"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (model replay with display options; odds ratios). Before: Replay with options (`logistic, level(90)`) is refused (\"logit needs an outcome and at least one predictor\"). Odds ratios are not available either (R-logistic-1)."
+}

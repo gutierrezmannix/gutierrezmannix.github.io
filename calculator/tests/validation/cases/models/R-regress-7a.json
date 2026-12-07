@@ -1,0 +1,49 @@
+{
+  "id": "R-regress-7a",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 7: Standard errors for clustered data (regress and vce(cluster id))",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/regsmpl.dta",
+  "commands": ["regress ln_wage age c.age#c.age tenure", "regress ln_wage age c.age#c.age tenure, vce(cluster id)"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "F(3, 28097)": "1842.45",
+        "Prob > F": "0.0000",
+        "R-squared": "0.1644",
+        "Adj R-squared": "0.1643",
+        "Root MSE": ".43679"
+      },
+      "rows": {
+        "Model": ["1054.52501", "3", "351.508335"],
+        "Residual": ["5360.43962", "28097", ".190783344"],
+        "Total": ["6414.96462", "28100", ".228290556"],
+        "age": [".0752172", ".0034736", "21.65", "0.000", ".0684088", ".0820257"],
+        "c.age#c.age": ["-.0010851", ".0000575", "-18.86", "0.000", "-.0011979", "-.0009724"],
+        "tenure": [".0390877", ".0007743", "50.48", "0.000", ".0375699", ".0406054"],
+        "_cons": [".3339821", ".0504413", "6.62", "0.000", ".2351148", ".4328495"]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "F(3, 4698)": "748.82",
+        "Prob > F": "0.0000",
+        "R-squared": "0.1644",
+        "Root MSE": ".43679"
+      },
+      "rows": {
+        "age": [".0752172", ".0045711", "16.45", "0.000", ".0662557", ".0841788"],
+        "c.age#c.age": ["-.0010851", ".0000778", "-13.94", "0.000", "-.0012377", "-.0009325"],
+        "tenure": [".0390877", ".0014425", "27.10", "0.000", ".0362596", ".0419157"],
+        "_cons": [".3339821", ".0641918", "5.20", "0.000", ".208136", ".4598282"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Number of obs = 28,101 is not checked (the runner reads \"28,101\" as 28); df with thousands separators (28,097 / 28,100) are written without the comma. Three problems: (1) c.age#c.age is silently dropped, so the console fits ln_wage on age and tenure only (F(2, 28098) = 2553.52); (2) Stata's unambiguous abbreviation `id` for idcode is refused (\"\"id\" is not a variable\"); (3) with the squared term made by hand (generate agesq = age*age) the clustered SEs equal Stata's, but the header is F(3, 4696) = 748.50 instead of F(3, 4698) = 748.82 (it applies the survey-style (G-k)/(G-1) adjustment and df G-k; R: W/3 = 748.819 with G-1 = 4698), and it says \"4711 clusters\" (all women in the file) instead of 4,699 (clusters in the estimation sample)."
+}

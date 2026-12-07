@@ -1,0 +1,11 @@
+{
+  "id": "R-prtest-5", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] prtest", "where": "Remarks and examples, example 5 (immediate form, one sample)", "url": "https://www.stata.com/manuals/rprtest.pdf"},
+  "csv": "z\n1\n",
+  "commands": ["prtesti 50 0.52 0.70"],
+  "expect": [{ "after": 0,
+    "values": { "x: Number of obs": "50", "z": "-2.7775", "Pr(Z < z)": "0.0027", "Pr(|Z| > |z|)": "0.0055", "Pr(Z > z)": "0.9973" },
+    "rows": { "x": [".52", ".0706541", ".3815205", ".6584795"] } }],
+  "status": "ok",
+  "note": "Output fidelity: one-sample prtesti prints R's prop.test layout (\"Test / Statistic DF P / 1-sample proportions test without continuity correction\") instead of Stata's table. It shows chi2 = 7.71429 (= z^2; Stata z = -2.7775) and two-sided p = 0.00547855 (Stata 0.0055, same), but no z, no Std. err. (.0706541), no one-sided p-values, and the Wilson score interval .385117-.652029 instead of Stata's Wald interval .3815205-.6584795. The two-sample prtesti with whole counts (e.g. prtesti 30 0.4 45 0.6) prints the same R layout. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+}

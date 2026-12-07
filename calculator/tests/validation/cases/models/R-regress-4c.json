@@ -1,0 +1,33 @@
+{
+  "id": "R-regress-4c",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 4, technical note: regress weight length, hascons (option hascons false)",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["regress weight length, hascons"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "74",
+        "F(1, 72)": "613.27",
+        "Prob > F": "0.0000",
+        "R-squared": "0.8949",
+        "Adj R-squared": "0.8935",
+        "Root MSE": "253.66"
+      },
+      "rows": {
+        "Model": ["39461306.8", "1", "39461306.8"],
+        "Residual": ["4632871.55", "72", "64345.4382"],
+        "Total": ["44094178.4", "73", "604029.841"],
+        "length": ["33.01988", "1.333364", "24.76", "0.000", "30.36187", "35.67789"],
+        "_cons": ["-3186.047", "252.3113", "-12.63", "0.000", "-3689.02", "-2683.073"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Passes only because hascons is silently ignored and, here, Stata also adds the constant (hascons false). The calculator does not print Stata's \"note: option hascons false.\""
+}

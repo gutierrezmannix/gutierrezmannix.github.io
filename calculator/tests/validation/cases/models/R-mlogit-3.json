@@ -1,0 +1,29 @@
+{
+  "id": "R-mlogit-3",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] mlogit",
+    "where": "Remarks and examples, example 3: Displaying relative-risk ratios (mlogit, rrr)",
+    "url": "https://www.stata.com/manuals/rmlogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/sysdsn1.dta",
+  "commands": ["mlogit insure nonwhite, base(2)", "mlogit, rrr"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "LR chi2(2)": "9.62",
+        "Prob > chi2": "0.0081",
+        "Pseudo R2": "0.0086"
+      },
+      "rows": {
+        "Indemnity     nonwhite1": [".516427", ".1114099", "-3.06", "0.002", ".3383588", ".7882073"],
+        "Indemnity   (Intercept)": ["1.206731", ".1131483", "2.00", "0.045", "1.004149", "1.450183"],
+        "Uninsure      nonwhite1": [".7536233", ".2997387", "-0.71", "0.477", ".3456255", "1.643247"],
+        "Uninsure    (Intercept)": [".1730769", ".0312429", "-9.72", "0.000", ".1215024", ".2465434"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "Replay (`mlogit, rrr`) and the rrr option are not available (base() refused too)."
+}

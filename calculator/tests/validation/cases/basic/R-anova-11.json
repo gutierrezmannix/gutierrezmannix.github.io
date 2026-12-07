@@ -1,0 +1,15 @@
+{
+  "id": "R-anova-11", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 11 (simple nested ANOVA)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/machine.dta",
+  "commands": ["anova output machine / operator|machine /"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "57", "R-squared": "0.8661", "Root MSE": "1.47089", "Adj R-squared": "0.8077" },
+    "rows": { "Model": ["545.82229", "17", "32.107193", "14.84", "0.0000"],
+              "machine": ["430.98079", "4", "107.7452", "13.82", "0.0001"],
+              "operator|machine": ["101.3538", "13", "7.7964465"],
+              "Residual": ["84.376658", "39", "2.1635041"],
+              "Total": ["630.19895", "56", "11.253553"] } }],
+  "status": "gap",
+  "note": "Console gap: nested terms and error terms (/ and |) are not understood (\"variable / not found\"). The second operator|machine line (F 3.60, p 0.0009) repeats the label and is not addressable by the runner. The example's earlier table machine operator, statistic(mean output) statistic(freq) is not included (table with statistic() is a gap, see R-anova-4b)."
+}

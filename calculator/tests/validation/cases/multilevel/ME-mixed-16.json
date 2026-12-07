@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-16", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, small-sample inference for fixed effects: REML with dfmethod(repeated) (t43)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/t43.dta",
+  "commands": ["mixed score i.drug || person:, reml dfmethod(repeated)"],
+  "status": "gap",
+  "note": "Console gap: dfmethod() (residual, repeated, anova, satterthwaite, kroger) and the t/F-based tests it gives are not available ('option dfmethod not allowed with mixed here')."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "R-anova-1",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] anova",
+    "where": "Remarks and examples, example 1 (one-way ANOVA)",
+    "url": "https://www.stata.com/manuals/ranova.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/apple.dta",
+  "commands": [
+    "anova weight treatment"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "10",
+        "R-squared": "0.9147",
+        "Root MSE": "9.07002",
+        "Adj R-squared": "0.8721"
+      },
+      "rows": {
+        "Model": [
+          "5295.5443",
+          "3",
+          "1765.1814",
+          "21.46",
+          "0.0013"
+        ],
+        "treatment": [
+          "5295.5443",
+          "3",
+          "1765.1814",
+          "21.46",
+          "0.0013"
+        ],
+        "Residual": [
+          "493.59167",
+          "6",
+          "82.265278"
+        ],
+        "Total": [
+          "5789.136",
+          "9",
+          "643.23733"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (by: prefix, [w=] weights, abbreviations and partial-SS anova from build .122). Before: Console gap (statistics not printed). Output fidelity: anova prints R-style blocks (Model summary with log likelihood/AIC/BIC; \"Analysis of variance\" = R's sequential anova() table with columns Df, Sum Sq, Mean Sq, F, p; \"Joint effect tests\" = type III table; sum-to-zero coefficients) instead of Stata's table. Not printed at all: Number of obs as a header, R-squared, Adj R-squared, Root MSE, the Model row (SS, df, MS, F, p) and the Total row. The numbers it does print match Stata: treatment SS 5295.54, df 3, MS 1765.18, F 21.4572, p 0.00131173; residual 493.592, 6, 82.2653 (6 significant digits)."
+}

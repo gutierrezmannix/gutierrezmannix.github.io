@@ -1,0 +1,13 @@
+{
+  "id": "R-ranksum-1c", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ranksum", "where": "Remarks and examples, example 1 (median test)", "url": "https://www.stata.com/manuals/rranksum.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel2.dta",
+  "commands": ["median mpg, by(treat) exact"],
+  "expect": [{ "after": 0,
+    "values": { "Pearson chi2(1)": "0.6667", "Pr": "0.414", "Fisher's exact": "0.684", "1-sided Fisher's exact": "0.342" },
+    "rows": { "no": ["7", "5", "12"],
+              "yes": ["5", "7", "12"],
+              "Total": ["12", "12", "24"] } }],
+  "status": "gap",
+  "note": "Console gap: median is not a command here (\"median is not a Stata command this calculator runs\"). Not checked by the runner: the continuity-corrected Pearson chi2(1) = 0.1667, Pr = 0.683 (same label as the uncorrected line)."
+}

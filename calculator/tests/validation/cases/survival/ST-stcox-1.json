@@ -1,0 +1,8 @@
+{
+  "id": "ST-stcox-1", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox", "where": "Remarks and examples, example 1: Cox regression with uncensored data (kva)", "url": "https://www.stata.com/manuals/ststcox.pdf" },
+  "data": "https://www.stata-press.com/data/r19/kva.dta",
+  "commands": ["stset failtime", "stcox load bearings", "stcox, nohr"],
+  "status": "gap",
+  "note": "Console gaps: stset without failure() is refused (see ST-stset-1); the default Breslow ties method is not available (see ST-stcox-2; the data have one tied failure time, 100); stcox without variables (replay) is not available. Stata: log likelihood -8.577853, LR chi2(2) = 23.39; HR load 1.52647 (.2188172), bearings .0636433 (.0746609); coefficients .4229578 (.1433485), -2.754461 (1.173115). R coxph(ties = 'breslow') gives -8.577853, .42295779, -2.75446070."
+}

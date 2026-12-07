@@ -1,0 +1,20 @@
+{
+  "id": "R-tabulatetwoway-4", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] tabulate twoway", "where": "Remarks and examples, example 4 (frequency weights; nofreq row)", "url": "https://www.stata.com/manuals/rtabulatetwoway.pdf"},
+  "data": "https://www.stata-press.com/data/r19/birthcat.dta",
+  "commands": ["tabulate region agecat [fweight=pop]", "tabulate region agecat [fweight=pop], nofreq row"],
+  "expect": [{ "after": 0,
+    "rows": { "NE": ["4721387", "10421387", "5323610", "20466384"],
+              "N Cntrl": ["16901550", "8964756", "4015593", "29881899"],
+              "South": ["13894254", "7686531", "4141863", "25722648"],
+              "West": ["16698276", "7755255", "2375118", "26828649"],
+              "Total": ["52215467", "34827929", "15856184", "102899580"] } },
+   { "after": 1,
+    "rows": { "NE": ["23.07", "50.92", "26.01", "100.00"],
+              "N Cntrl": ["56.56", "30.00", "13.44", "100.00"],
+              "South": ["54.02", "29.88", "16.10", "100.00"],
+              "West": ["62.24", "28.91", "8.85", "100.00"],
+              "Total": ["50.74", "33.85", "15.41", "100.00"] } }],
+  "status": "ok",
+  "note": "The manual says \"continuing with our dataset of 956 cities\" after use birthcat (citytemp2 has no pop variable), so the data are birthcat.dta. Numeric failure: [fweight=pop] is treated as an analytic weight, rescaled to the 955 observations with pop > 0, so the frequencies print as 43.81869 ... total 955 instead of Stata's population counts (4721387 ... 102899580). R (xtabs(pop ~ region + agecat)) gives exactly Stata's counts. The row percentages (second command) match, as rescaling does not change them."
+}

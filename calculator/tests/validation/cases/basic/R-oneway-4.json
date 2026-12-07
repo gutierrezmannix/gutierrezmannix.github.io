@@ -1,0 +1,12 @@
+{
+  "id": "R-oneway-4", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] oneway", "where": "Remarks and examples, example 4 (Scheffé multiple-comparison test, noanova)", "url": "https://www.stata.com/manuals/roneway.pdf"},
+  "data": "https://www.stata-press.com/data/r19/apple.dta",
+  "commands": ["oneway weight treatment, noanova scheffe"],
+  "expect": [{ "after": 0,
+    "rows": { "2": ["-59.1667"],
+              "3": ["-33.25", "25.9167"],
+              "4": ["-34.4", "24.7667", "-1.15"] } }],
+  "status": "gap",
+  "note": "Console gap: scheffe and noanova are accepted but ignored; the ANOVA table is printed and the Scheffé comparison matrix is missing (p 0.001; 0.039, 0.101; 0.034, 0.118, 0.999 under the differences; p-value lines not readable by the runner)."
+}

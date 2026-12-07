@@ -1,0 +1,53 @@
+{
+  "id": "R-prtest-6",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] prtest",
+    "where": "Remarks and examples, example 6 (immediate form, two samples)",
+    "url": "https://www.stata.com/manuals/rprtest.pdf"
+  },
+  "csv": "z\n1\n",
+  "commands": [
+    "prtesti 30 0.4 45 0.67"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "x: Number of obs": "30",
+        "y: Number of obs": "45",
+        "z": "-2.3088",
+        "Pr(Z < z)": "0.0105",
+        "Pr(|Z| > |z|)": "0.0210",
+        "Pr(Z > z)": "0.9895"
+      },
+      "rows": {
+        "x": [
+          ".4",
+          ".0894427",
+          ".2246955",
+          ".5753045"
+        ],
+        "y": [
+          ".67",
+          ".0700952",
+          ".532616",
+          ".807384"
+        ],
+        "diff": [
+          "-.27",
+          ".1136368",
+          "-.4927241",
+          "-.0472759"
+        ],
+        "under H0:": [
+          ".1169416",
+          "-2.31",
+          "0.021"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (by: prefix, [w=] weights, abbreviations and partial-SS anova from build .122). Before: Console gap: prtesti refuses proportions whose implied count is not whole (\"#obs × p2 = 30.15 is not a whole number of successes — type the counts and add , count\"); Stata takes the proportions as given (45 × 0.67 = 30.15). Even with whole counts, two-sample prtesti prints R's prop.test layout (chi2 statistic, Wald CI for the difference, no SEs or z), not Stata's table (see R-prtest-5). Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+}

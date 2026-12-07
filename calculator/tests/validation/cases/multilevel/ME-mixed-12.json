@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-12", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, spatial residual structure (zinc): residual(spexponential, coordinates(x y))", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/zinc.dta",
+  "commands": ["mixed log_zinc dist om || soil:, residual(spexponential, coordinates(x y)) nolog"],
+  "status": "gap",
+  "note": "Console gap: spatial residual structures and noconstant in the random part are not available."
+}

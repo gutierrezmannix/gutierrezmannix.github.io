@@ -1,0 +1,17 @@
+{
+  "id": "R-anova-2", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 2 (regression table from a one-way ANOVA)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/apple.dta",
+  "commands": ["anova weight treatment", "regress, baselevels"],
+  "expect": [{ "after": 1,
+    "values": { "Number of obs": "10", "F(3, 6)": "21.46", "Prob > F": "0.0013", "R-squared": "0.9147", "Adj R-squared": "0.8721", "Root MSE": "9.07" },
+    "rows": { "Model": ["5295.54433", "3", "1765.18144"],
+              "Residual": ["493.591667", "6", "82.2652778"],
+              "Total": ["5789.136", "9", "643.237333"],
+              "2": ["-59.16667", "7.405641", "-7.99", "0.000", "-77.28762", "-41.04572"],
+              "3": ["-33.25", "8.279758", "-4.02", "0.007", "-53.50984", "-12.99016"],
+              "4": ["-34.4", "8.279758", "-4.15", "0.006", "-54.65984", "-14.14016"],
+              "_cons": ["111.9", "5.236579", "21.37", "0.000", "99.08655", "124.7134"] } }],
+  "status": "gap",
+  "note": "Console gap: regress without a varlist (replay of the last anova as a regression) is refused (\"regress needs an outcome and at least one predictor\"); baselevels is not available. (anova itself prints its coefficients with sum-to-zero contrasts, not Stata's base-level coding.)"
+}

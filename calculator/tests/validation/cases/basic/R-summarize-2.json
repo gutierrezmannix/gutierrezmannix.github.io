@@ -1,0 +1,19 @@
+{
+  "id": "R-summarize-2", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] summarize", "where": "Remarks and examples, example 2 (detail)", "url": "https://www.stata.com/manuals/rsummarize.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto2.dta",
+  "commands": ["summarize mpg, detail"],
+  "expect": [{ "after": 0,
+    "rows": { "1%": ["12", "12"],
+              "5%": ["14", "12"],
+              "10%": ["14", "14", "74"],
+              "25%": ["18", "14", "74"],
+              "50%": ["20", "21.2973"],
+              "Largest": ["5.785503"],
+              "75%": ["25", "34"],
+              "90%": ["29", "35", "33.47205"],
+              "95%": ["34", "35", ".9487176"],
+              "99%": ["41", "41", "3.975005"] } }],
+  "status": "ok",
+  "note": "Rows are the percentile lines read across: percentile, smallest/largest value, then the statistic printed on the same line (Obs, Sum of wgt., Mean, Std. dev., Variance, Skewness, Kurtosis)."
+}

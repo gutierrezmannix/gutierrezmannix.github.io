@@ -1,0 +1,43 @@
+{
+  "id": "R-regress-6",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 6: Alternative robust standard errors (vce(hc2), vce(hc3))",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["generate gpmw = ((1/mpg)/weight)*100*1000", "regress gpmw foreign, vce(hc2)", "regress gpmw foreign, vce(hc3)"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "74",
+        "F(1, 72)": "12.93",
+        "Prob > F": "0.0006",
+        "R-squared": "0.2180",
+        "Root MSE": ".21605"
+      },
+      "rows": {
+        "foreign": [".2461526", ".0684669", "3.60", "0.001", ".1096662", ".3826389"],
+        "_cons": ["1.609004", ".0233601", "68.88", "0.000", "1.562437", "1.655571"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "74",
+        "F(1, 72)": "12.38",
+        "Prob > F": "0.0008",
+        "R-squared": "0.2180",
+        "Root MSE": ".21605"
+      },
+      "rows": {
+        "foreign": [".2461526", ".069969", "3.52", "0.001", ".1066719", ".3856332"],
+        "_cons": ["1.609004", ".023588", "68.21", "0.000", "1.561982", "1.656026"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "vce(hc2) and vce(hc3) are silently ignored: the console prints the classical fit (ANOVA table, foreign SE .0549487, F(1, 72) = 20.07) with no warning. Only vce(robust) (HC1) and vce(cluster) are implemented."
+}

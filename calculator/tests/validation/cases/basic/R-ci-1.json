@@ -1,0 +1,13 @@
+{
+  "id": "R-ci-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 1 (normal-based confidence intervals; level(99))", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["ci means mpg price", "ci means mpg price, level(99)"],
+  "expect": [{ "after": 0,
+    "rows": { "mpg": ["74", "21.2973", ".6725511", "19.9569", "22.63769"],
+              "price": ["74", "6165.257", "342.8719", "5481.914", "6848.6"] } },
+   { "after": 1,
+    "rows": { "mpg": ["74", "21.2973", ".6725511", "19.51849", "23.07611"],
+              "price": ["74", "6165.257", "342.8719", "5258.405", "7072.108"] } }],
+  "status": "ok"
+}

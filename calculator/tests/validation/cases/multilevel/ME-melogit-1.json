@@ -1,0 +1,18 @@
+{
+  "id": "ME-melogit-1", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] melogit", "where": "Remarks and examples, example 1: two-level random-intercept model (Bangladesh contraception)", "url": "https://www.stata.com/manuals/memelogit.pdf" },
+  "data": "https://www.stata-press.com/data/r19/bangladesh.dta",
+  "commands": ["melogit c_use i.urban age i.children || district:"],
+  "expect": [{ "after": 0,
+    "rows": { "Number of observations": ["1934"],
+              "Log likelihood": ["-1206.8322"],
+              "urbanUrban": [".7322765", ".1194857", "6.13", "0.000", ".4980888", ".9664641"],
+              "age": ["-.0264981", ".0078916", "-3.36", "0.001", "-.0419654", "-.0110309"],
+              "children1 child": ["1.116001", ".1580921", "7.06", "0.000", ".8061465", "1.425856"],
+              "children2 children": ["1.365895", ".1746691", "7.82", "0.000", "1.02355", "1.70824"],
+              "children3 or more children": ["1.344031", ".1796549", "7.48", "0.000", ".9919139", "1.696148"],
+              "(Intercept)": ["-1.68929", ".1477591", "-11.43", "0.000", "-1.978892", "-1.399687"],
+              "district  (Intercept)": [".215618"] } }],
+  "status": "gap",
+  "note": "nofvlabel (display only) dropped: the calculator refuses it ('option nofvlabel not allowed with melogit here'). Console gap: Stata's default integration is mean-variance adaptive Gauss-Hermite quadrature with 7 points (intmethod(mvaghermite), intpoints(7)); the calculator fits only the Laplace approximation (it says so in a note). It prints Log likelihood -1206.97, var(_cons) 0.212507, children3 1.34365 (SE 0.179631), _cons -1.68884, which are exactly lme4::glmer(nAGQ = 1): -1206.96594, 0.2125083, 1.3436602 (0.1796285), -1.6888435. glmer(nAGQ = 7) reproduces Stata: -1206.832178, var .2156187, children3 1.3440222 (.1796567), _cons -1.6892835. Typing intmethod(mvaghermite) is accepted but silently ignored (same Laplace numbers, and the Laplace note disappears) — a bug. Rows are in the calculator's layout (factor terms labelled R-style with value labels: urbanUrban, 'children1 child'; _cons = (Intercept)); its p-values print in R format (8.447e-10), compare as 0.000. Not printed: Number of groups, Wald chi2(5) = 109.60, SE and CI of var(_cons) (.0733222; .1107208-.4198954), LR test chibar2(01) = 43.39."
+}

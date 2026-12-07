@@ -1,0 +1,8 @@
+{
+  "id": "ST-sts-2", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts", "where": "Remarks and examples: sts list, by(posttran) [enter|compare], cumhaz and sts test posttran on the Stanford heart transplant data (stan3)", "url": "https://www.stata.com/manuals/ststs.pdf" },
+  "data": "https://www.stata-press.com/data/r19/stan3.dta",
+  "commands": ["stset t1, failure(died) id(id)", "sts list, by(posttran) enter", "sts list, by(posttran) compare", "sts list, cumhaz by(posttran) compare", "sts test posttran", "sts test posttran, wilcoxon"],
+  "status": "gap",
+  "note": "stan3 is stored as multiple-record data (stset t1, failure(died) id(id)); spelled out (the manual types stset, noshow). Console gaps: stset id() is refused; sts list has no enter, cumhaz (Nelson-Aalen) or working compare output; sts test has no wilcoxon."
+}

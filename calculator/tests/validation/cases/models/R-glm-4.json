@@ -1,0 +1,52 @@
+{
+  "id": "R-glm-4",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] glm",
+    "where": "Variance estimators, example 4: Newey-West HAC with vfactor(), gamma family with Gallant HAC",
+    "url": "https://www.stata.com/manuals/rglm.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/idle2.dta",
+  "commands": ["tsset time", "glm usr idle, vce(hac nwest 3) vfactor(1.0714286)", "glm usr idle, fam(gamma) link(log) vce(hac gallant 3)"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "30",
+        "Residual df": "28",
+        "Scale parameter": "7.493297",
+        "Deviance": "209.8123165",
+        "(1/df) Deviance": "7.493297",
+        "Pearson": "209.8123165",
+        "AIC": "4.916226",
+        "Log likelihood": "-71.74339627",
+        "BIC": "114.5788"
+      },
+      "rows": {
+        "idle": ["-.2281501", ".0690928", "-3.30", "0.001", "-.3635694", "-.0927307"],
+        "_cons": ["23.13483", "6.327033", "3.66", "0.000", "10.73407", "35.53558"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "30",
+        "Residual df": "28",
+        "Scale parameter": ".431296",
+        "Deviance": "9.908506707",
+        "(1/df) Deviance": ".3538752",
+        "Pearson": "12.07628677",
+        "(1/df) Pearson": ".431296",
+        "AIC": "4.196731",
+        "Log likelihood": "-60.95096484",
+        "BIC": "-85.32502"
+      },
+      "rows": {
+        "idle": ["-.0796609", ".0184647", "-4.31", "0.000", "-.115851", "-.0434708"],
+        "_cons": ["7.771011", "1.510198", "5.15", "0.000", "4.811078", "10.73094"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "glm is not a console command (\"\"glm\" is not a Stata command this calculator runs\"). The bootstrap part of the example (set seed 1; vce(bootstrap, reps(100))) is left out: its SEs depend on Stata's random-number stream. `display 30/28` is left out (no model)."
+}

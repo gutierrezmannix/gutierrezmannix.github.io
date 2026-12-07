@@ -1,0 +1,17 @@
+{
+  "id": "R-proportion-3", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] proportion", "where": "Remarks and examples, example 3 (proportions of an interaction, percent)", "url": "https://www.stata.com/manuals/rproportion.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto2.dta",
+  "commands": ["proportion rep78#foreign, percent"],
+  "expect": [{ "after": 0,
+    "rows": { "Poor#Domestic": ["2.90", "2.02", "0.71", "11.11"],
+              "Fair#Domestic": ["11.59", "3.85", "5.83", "21.74"],
+              "Average#Domestic": ["39.13", "5.88", "28.21", "51.26"],
+              "Average#Foreign": ["4.35", "2.46", "1.38", "12.86"],
+              "Good#Domestic": ["13.04", "4.05", "6.85", "23.44"],
+              "Good#Foreign": ["13.04", "4.05", "6.85", "23.44"],
+              "Excellent#Domestic": ["2.90", "2.02", "0.71", "11.11"],
+              "Excellent#Foreign": ["13.04", "4.05", "6.85", "23.44"] } }],
+  "status": "gap",
+  "note": "Console gap: factor interactions in proportion's varlist are not understood (\"variable rep78#foreign not found\"), and percent is not available."
+}

@@ -1,0 +1,14 @@
+{
+  "id": "R-ttest-7", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ttest", "where": "Remarks and examples, example 7 (immediate form, two samples)", "url": "https://www.stata.com/manuals/rttest.pdf"},
+  "csv": "z\n1\n",
+  "commands": ["ttesti 20 20 5       32 15 4"],
+  "expect": [{ "after": 0,
+    "values": { "t": "3.9805", "Degrees of freedom": "50", "Pr(T < t)": "0.9999", "Pr(|T| > |t|)": "0.0002", "Pr(T > t)": "0.0001" },
+    "rows": { "x": ["20", "20", "1.118034", "5", "17.65993", "22.34007"],
+              "y": ["32", "15", ".7071068", "4", "13.55785", "16.44215"],
+              "Combined": ["52", "16.92308", ".6943785", "5.007235", "15.52905", "18.3171"],
+              "diff": ["5", "1.256135", "2.476979", "7.523021"] } }],
+  "status": "ok",
+  "note": "Immediate command: the one-row inline dataset (variable z, so it cannot be confused with the x/y rows) is only there because the runner needs a dataset."
+}

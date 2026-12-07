@@ -1,0 +1,16 @@
+{
+  "id": "R-ranksum-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ranksum", "where": "Remarks and examples, example 1 (Wilcoxon rank-sum test)", "url": "https://www.stata.com/manuals/rranksum.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel2.dta",
+  "commands": ["ranksum mpg, by(treat)"],
+  "expect": [{ "after": 0,
+    "values": { "z": "-1.279", "Prob > |z|": "0.2010" },
+    "rows": { "Untreated": ["12", "128", "150"],
+              "Treated": ["12", "172", "150"],
+              "Combined": ["24", "300", "300"],
+              "Unadjusted variance": ["300.00"],
+              "Adjustment for ties": ["-4.04"],
+              "Adjusted variance": ["295.96"] } }],
+  "status": "ok",
+  "note": "The exact p-value Stata prints by default for n <= 200 (Exact prob = 0.2117) is not printed by the calculator: see R-ranksum-1b. Output fidelity: the H0 line reads mpg(treat==0) = mpg(treat==1) where Stata uses the value labels (treat==Untreated)."
+}

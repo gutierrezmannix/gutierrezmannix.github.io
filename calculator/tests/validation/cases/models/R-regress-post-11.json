@@ -1,0 +1,158 @@
+{
+  "id": "R-regress-post-11",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress postestimation",
+    "where": "Remarks and examples, example 11: estat vif",
+    "url": "https://www.stata.com/manuals/rregresspostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": [
+    "regress price mpg rep78 trunk headroom length turn displ gear_ratio",
+    "estat vif"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "69",
+        "F(8, 60)": "6.33",
+        "Prob > F": "0.0000",
+        "R-squared": "0.4579",
+        "Adj R-squared": "0.3856",
+        "Root MSE": "2282.9"
+      },
+      "rows": {
+        "Model": [
+          "264102049",
+          "8",
+          "33012756.2"
+        ],
+        "Residual": [
+          "312694909",
+          "60",
+          "5211581.82"
+        ],
+        "Total": [
+          "576796959",
+          "68",
+          "8482308.22"
+        ],
+        "mpg": [
+          "-144.84",
+          "82.12751",
+          "-1.76",
+          "0.083",
+          "-309.1195",
+          "19.43948"
+        ],
+        "rep78": [
+          "727.5783",
+          "337.6107",
+          "2.16",
+          "0.035",
+          "52.25638",
+          "1402.9"
+        ],
+        "trunk": [
+          "44.02061",
+          "108.141",
+          "0.41",
+          "0.685",
+          "-172.2935",
+          "260.3347"
+        ],
+        "headroom": [
+          "-807.0996",
+          "435.5802",
+          "-1.85",
+          "0.069",
+          "-1678.39",
+          "64.19062"
+        ],
+        "length": [
+          "-8.688914",
+          "34.89848",
+          "-0.25",
+          "0.804",
+          "-78.49626",
+          "61.11843"
+        ],
+        "turn": [
+          "-177.9064",
+          "137.3455",
+          "-1.30",
+          "0.200",
+          "-452.6383",
+          "96.82551"
+        ],
+        "displacement": [
+          "30.73146",
+          "7.576952",
+          "4.06",
+          "0.000",
+          "15.5753",
+          "45.88762"
+        ],
+        "gear_ratio": [
+          "1500.119",
+          "1110.959",
+          "1.35",
+          "0.182",
+          "-722.1303",
+          "3722.368"
+        ],
+        "_cons": [
+          "6691.976",
+          "7457.906",
+          "0.90",
+          "0.373",
+          "-8226.058",
+          "21610.01"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "length": [
+          "8.22",
+          "0.121614"
+        ],
+        "displacement": [
+          "6.50",
+          "0.153860"
+        ],
+        "turn": [
+          "4.85",
+          "0.205997"
+        ],
+        "gear_ratio": [
+          "3.45",
+          "0.290068"
+        ],
+        "mpg": [
+          "3.03",
+          "0.330171"
+        ],
+        "trunk": [
+          "2.88",
+          "0.347444"
+        ],
+        "headroom": [
+          "1.80",
+          "0.554917"
+        ],
+        "rep78": [
+          "1.46",
+          "0.686147"
+        ],
+        "Mean VIF": [
+          "4.02"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (variable-name abbreviations). Before: Stata variable-name abbreviations are not supported: `displ` (for displacement) is refused (\"\"displ\" is not a variable in this dataset\"). With displacement typed in full, all 86 numbers of the regression and the estat vif table match the manual (checked)."
+}

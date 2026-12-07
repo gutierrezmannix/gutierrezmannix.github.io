@@ -1,0 +1,33 @@
+{
+  "id": "R-nbreg-1c",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] nbreg",
+    "where": "Remarks and examples (nbreg): nbreg deaths i.cohort, offset(logexp)",
+    "url": "https://www.stata.com/manuals/rnbreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/rod93.dta",
+  "commands": ["generate logexp = ln(exposure)", "nbreg deaths i.cohort, offset(logexp) nolog"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "21",
+        "LR chi2(2)": "0.40",
+        "Prob > chi2": "0.8171",
+        "Log likelihood": "-131.3799",
+        "Pseudo R2": "0.0015",
+        "chibar2(01)": "4056.27"
+      },
+      "rows": {
+        "1960–1967": ["-.2676187", ".7237203", "-0.37", "0.712", "-1.686084", "1.150847"],
+        "1968–1976": ["-.4573957", ".7236651", "-0.63", "0.527", "-1.875753", ".9609618"],
+        "_cons": ["-2.086731", ".511856", "-4.08", "0.000", "-3.08995", "-1.083511"],
+        "/lnalpha": [".5939963", ".2583615", ".0876171", "1.100376"],
+        "alpha": ["1.811212", ".4679475", "1.09157", "3.005295"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "nbreg refuses offset() (\"option offset not allowed with nbreg here\"). Without the offset nbreg runs, but prints an R-style table without lnalpha/alpha or the LR test of alpha = 0, so even then the labels would need adapting. Also, the nbreg engine reports SEs conditional on alpha from the IRLS weights (as R MASS::glm.nb), not Stata's observed-information SEs from the joint (beta, lnalpha) Hessian: e.g. nbreg deaths age_mos gives age_mos SE .00338709 (= glm.nb .003387089) where the OIM value (Stata's method, checked in R) is .003512581. With the offset, R's OIM fit reproduces every number above (.511856, .7237203, .7236652, lnalpha .5939965 (.2583615))."
+}

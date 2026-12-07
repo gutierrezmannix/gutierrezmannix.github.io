@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-8", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, heteroskedastic random effects / dental veneer: random slope at patient, random intercept at tooth, REML", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/veneer.dta",
+  "commands": ["mixed gcf followup base_gcf cda age || patient: followup, cov(un) || tooth:, reml nolog"],
+  "status": "gap",
+  "note": "Console gap: two random-effects levels (|| patient: followup, cov(un) || tooth:) are not available; the command is refused with the misleading message 'option tooth not allowed with mixed here' (the second level is parsed as an option). The later variants with residuals(independent, by(followup)) and dfmethod(kroger) / dfmethod(satterthwaite) need residual structures and small-sample df methods, also unavailable."
+}

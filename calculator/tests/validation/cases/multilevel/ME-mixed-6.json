@@ -1,0 +1,16 @@
+{
+ "id": "ME-mixed-6",
+ "area": "multilevel",
+ "source": {
+  "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed",
+  "where": "Remarks and examples, example 5 (three-level, random slopes on hwy and unemp at region) and the block-diagonal variant",
+  "url": "https://www.stata.com/manuals/memixed.pdf"
+ },
+ "data": "https://www.stata-press.com/data/r19/productivity.dta",
+ "commands": [
+  "mixed gsp private emp hwy water other unemp || region: hwy unemp || state:, nolog nogroup nofetable",
+  "mixed gsp private emp hwy water other unemp || region: hwy unemp, cov(identity) || region: || state:, nolog nogroup nofetable"
+ ],
+ "status": "gap",
+ "note": "Console gap: more than one random-effects level, more than one random slope, repeated levels and covariance(identity) are not available; the display-only options nogroup/nofetable are refused too ('option nogroup not allowed with mixed here'), and the repeated '|| region:' is parsed as an option ('option region not allowed'). Stata: Wald chi2(6) = 17137.94, Log likelihood = 1447.6787 (first command); Wald chi2(6) = 17136.65 (second)."
+}

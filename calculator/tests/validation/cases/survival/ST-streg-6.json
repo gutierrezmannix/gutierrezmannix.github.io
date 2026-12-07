@@ -1,0 +1,8 @@
+{
+  "id": "ST-streg-6", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, ancillary parameters: streg protect age, distribution(weibull) ancillary(male) (hip3)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/hip3.dta",
+  "commands": ["stset time1, id(id) failure(fracture) time0(time0)", "streg protect age, distribution(weibull) ancillary(male) nolog"],
+  "status": "gap",
+  "note": "hip3 is stored as multiple-record st data (ID variable id, _t = time1); the stored stset is spelled out as the manual's other hip examples do. Console gaps: stset id()/time0() refused; ancillary() refused; PH metric not available. Stata: log likelihood -69.323532; protect -2.130058 (.3567005), age .0939131 (.0341107), _cons -10.17575; ln_p: male -.4887189, _cons .4540139."
+}

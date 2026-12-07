@@ -1,0 +1,12 @@
+{
+  "id": "R-ci-8", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 8 (normal-based intervals for a variance and a standard deviation)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/peas_normdist.dta",
+  "commands": ["ci variances weight", "ci variances weight, sd"],
+  "expect": [{ "after": 0,
+    "rows": { "weight": ["8", ".3888409", ".1699823", "1.610708"] } },
+   { "after": 1,
+    "rows": { "weight": ["8", ".6235711", ".4122891", "1.269137"] } }],
+  "status": "gap",
+  "note": "Console gap: ci variances is refused (\"ci variances is not available here\"); likewise cii variances. R (chi-square interval) reproduces the manual: .3888409 [.1699823, 1.6107082]; sd .6235711 [.4122891, 1.2691368]."
+}

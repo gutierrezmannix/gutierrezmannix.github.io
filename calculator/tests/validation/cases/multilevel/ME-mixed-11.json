@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-11", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, spatial residual structures (wheatyield): spspherical with nugget, spspherical, spgaussian", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/wheatyield.dta",
+  "commands": ["mixed yield nitrogen_c rainfall_c || farmid:, residuals(spspherical, coordinates(x y) nugget) nolog reml"],
+  "status": "gap",
+  "note": "Console gap: spatial residual structures residuals(spspherical|spgaussian, coordinates(x y) [nugget]) are not available."
+}

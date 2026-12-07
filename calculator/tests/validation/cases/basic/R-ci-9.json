@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-9", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 9 (Bonett interval, normal data)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/peas_normdist.dta",
+  "commands": ["ci variances weight, sd bonett"],
+  "expect": [{ "after": 0,
+    "rows": { "weight": ["8", ".6235711", ".3997041", "1.288498"] } }],
+  "status": "gap",
+  "note": "Console gap: ci variances (and the bonett option) is not available."
+}

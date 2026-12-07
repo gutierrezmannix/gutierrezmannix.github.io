@@ -1,0 +1,35 @@
+{
+  "id": "R-regress-post-14a",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress postestimation",
+    "where": "Remarks and examples, example 14: regress bwt smoke i.race",
+    "url": "https://www.stata.com/manuals/rregresspostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw.dta",
+  "commands": ["regress bwt smoke i.race"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "189",
+        "F(3, 185)": "8.69",
+        "Prob > F": "0.0000",
+        "R-squared": "0.1236",
+        "Adj R-squared": "0.1094",
+        "Root MSE": "688"
+      },
+      "rows": {
+        "Model": ["12346897.6", "3", "4115632.54"],
+        "Residual": ["87568400.9", "185", "473342.708"],
+        "Total": ["99915298.6", "188", "531464.354"],
+        "smoke": ["-428.0254", "109.0033", "-3.93", "0.000", "-643.0746", "-212.9761"],
+        "Black": ["-450.54", "153.066", "-2.94", "0.004", "-752.5194", "-148.5607"],
+        "Other": ["-454.1813", "116.436", "-3.90", "0.000", "-683.8944", "-224.4683"],
+        "_cons": ["3334.858", "91.74301", "36.35", "0.000", "3153.86", "3515.855"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "estat esize (same example) is case R-regress-post-14b."
+}

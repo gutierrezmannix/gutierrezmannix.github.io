@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-14", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 14 (cii variances)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "csv": "z\n1\n",
+  "commands": ["cii variances 15 0.5"],
+  "expect": [{ "after": 0,
+    "rows": { "15": [".5", ".2680047", "1.243621"] } }],
+  "status": "gap",
+  "note": "Console gap: cii variances is refused (\"cii: use cii means ... or cii proportions ...\"). Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+}

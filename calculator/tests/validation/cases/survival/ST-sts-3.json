@@ -1,0 +1,8 @@
+{
+  "id": "ST-sts-3", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts", "where": "Remarks and examples, adjusted survivor functions: sts list, by(drug) adjustfor(age, at(age=50)) compare (drug2)", "url": "https://www.stata.com/manuals/ststs.pdf" },
+  "data": "https://www.stata-press.com/data/r19/drug2.dta",
+  "commands": ["stset studytime, failure(died)", "sts list, by(drug) adjustfor(age, at(age=50)) compare", "sts list, by(drug) adjustfor(age) compare", "sts list, strata(drug) adjustfor(age, at(age=50)) compare"],
+  "status": "gap",
+  "note": "drug2 is stored stset studytime, failure(died); spelled out. Console gap: adjustfor() (Cox-adjusted survivor functions) and strata() are refused by sts list."
+}

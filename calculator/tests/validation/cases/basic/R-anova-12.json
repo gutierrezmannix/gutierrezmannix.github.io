@@ -1,0 +1,15 @@
+{
+  "id": "R-anova-12", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 12 (ANOVA with multiple levels of nesting)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/sewage.dta",
+  "commands": ["anova particulate s / m|s / f|m|s / w|f|m|s /, dropemptycells"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "64", "R-squared": "0.6338", "Root MSE": "12.7445", "Adj R-squared": "0.5194" },
+    "rows": { "Model": ["13493.609", "15", "899.57396", "5.54", "0.0000"],
+              "solution": ["7203.7656", "1", "7203.7656", "17.19", "0.0536"],
+              "manager|solution": ["838.28125", "2", "419.14063"],
+              "Residual": ["7796.25", "48", "162.42188"],
+              "Total": ["21289.859", "63", "337.93428"] } }],
+  "status": "gap",
+  "note": "Console gap: nested terms, error terms and dropemptycells are not available (anova refuses the / and | syntax); the variable abbreviations s, m, f, w would also need Stata's abbreviation rules."
+}

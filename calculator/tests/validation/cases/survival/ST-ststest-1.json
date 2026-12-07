@@ -1,0 +1,13 @@
+{
+  "id": "ST-ststest-1", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts test", "where": "Remarks and examples, test for trend example: log-rank test by group and by dose (marubini)", "url": "https://www.stata.com/manuals/stststest.pdf" },
+  "data": "https://www.stata-press.com/data/r19/marubini.dta",
+  "commands": ["stset time, fail(event)", "sts test group", "sts test dose"],
+  "expect": [
+    { "after": 1, "values": { "chi2(2)": "8.05", "Pr>chi2": "0.0179" },
+      "rows": { "1": ["4", "6.41"], "2": ["6", "6.80"], "3": ["5", "1.79"], "Total": ["15", "15.00"] } },
+    { "after": 2, "values": { "chi2(2)": "8.05", "Pr>chi2": "0.0179" },
+      "rows": { "0": ["4", "6.41"], "1.5": ["6", "6.80"], "2": ["5", "1.79"], "Total": ["15", "15.00"] } }],
+  "status": "ok",
+  "note": "noshow (display only) dropped from the stset line: the calculator's stset accepts only failure(). The calculator's log-rank statistic is right but unreadable by the runner (output-fidelity): it prints a 'Log-rank comparison' table whose header line is 'Chi.square  DF  P' and value line '8.04994  2  0.017864' (Stata: chi2(2) = 8.05, Pr>chi2 = 0.0179; R survdiff gives 8.05, observed 4/6/5, expected 6.41/6.80/1.79). Not printed (gap): the table of observed and expected events by group and the total; instead the calculator prints a Kaplan-Meier survival table per group, which sts test does not show. stset's summary matches Stata (29 obs, 15 failures, 2,564 time at risk, last exit 246)."
+}

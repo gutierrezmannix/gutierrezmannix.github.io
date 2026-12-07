@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-5b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 5, technical note (Poisson interval with zero count)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/petrinone.dta",
+  "commands": ["ci means count, poisson"],
+  "expect": [{ "after": 0,
+    "rows": { "count": ["36", "0", "0", "0", ".1024689"] } }],
+  "status": "ok",
+  "note": "Wrong result that the runner does not catch: poisson is ignored and the calculator prints 36 0 0 0 0 (a zero-width t interval) instead of Stata's one-sided 97.5% upper bound .1024689* (R: qgamma(.975, 1)/36 = .1024689). The case passes only because the runner allows half a unit of the calculator's own last digit, and an integer 0 therefore gets a tolerance of ±0.5 (see report: runner tolerance)."
+}

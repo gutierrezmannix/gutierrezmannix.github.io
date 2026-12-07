@@ -1,0 +1,9 @@
+{
+  "id": "R-ci-6", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 6 (exact binomial Clopper-Pearson interval)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/promo.dta",
+  "commands": ["ci proportions promoted"],
+  "expect": [{ "after": 0,
+    "rows": { "promoted": ["20", ".1", ".067082", ".0123485", ".3169827"] } }],
+  "status": "ok"
+}

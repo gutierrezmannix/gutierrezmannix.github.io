@@ -1,0 +1,52 @@
+{
+  "id": "R-regress-3",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 3: Obtaining beta coefficients (replay with regress, beta)",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": [
+    "generate gp100m = 100/mpg",
+    "regress gp100m weight foreign",
+    "regress, beta"
+  ],
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "74",
+        "F(2, 71)": "113.97",
+        "Prob > F": "0.0000",
+        "R-squared": "0.7625",
+        "Adj R-squared": "0.7558",
+        "Root MSE": ".63246"
+      },
+      "rows": {
+        "weight": [
+          ".0016254",
+          ".0001183",
+          "13.74",
+          "0.000",
+          ".9870255"
+        ],
+        "foreign": [
+          ".6220535",
+          ".1997381",
+          "3.11",
+          "0.003",
+          ".2236673"
+        ],
+        "_cons": [
+          "-.0734839",
+          ".4019932",
+          "-0.18",
+          "0.855"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (regress, beta and replay). Before: Replaying an estimation command is not supported: `regress, beta` answers \"regress needs an outcome and at least one predictor\". The beta option is also silently ignored when typed on the full command (`regress gp100m weight foreign, beta` prints the confidence-interval table, with no Beta column)."
+}

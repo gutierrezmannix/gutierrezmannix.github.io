@@ -1,0 +1,98 @@
+{
+  "id": "R-regress-post-12a",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress postestimation",
+    "where": "Remarks and examples, example 12: estat vif, with strong evidence of multicollinearity (first model)",
+    "url": "https://www.stata.com/manuals/rregresspostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/bodyfat.dta",
+  "commands": [
+    "regress bodyfat tricep thigh midarm",
+    "estat vif"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "20",
+        "F(3, 16)": "21.52",
+        "Prob > F": "0.0000",
+        "R-squared": "0.8014",
+        "Adj R-squared": "0.7641",
+        "Root MSE": "2.48"
+      },
+      "rows": {
+        "Model": [
+          "396.984607",
+          "3",
+          "132.328202"
+        ],
+        "Residual": [
+          "98.4049068",
+          "16",
+          "6.15030667"
+        ],
+        "Total": [
+          "495.389513",
+          "19",
+          "26.0731323"
+        ],
+        "triceps": [
+          "4.334085",
+          "3.015511",
+          "1.44",
+          "0.170",
+          "-2.058512",
+          "10.72668"
+        ],
+        "thigh": [
+          "-2.856842",
+          "2.582015",
+          "-1.11",
+          "0.285",
+          "-8.330468",
+          "2.616785"
+        ],
+        "midarm": [
+          "-2.186056",
+          "1.595499",
+          "-1.37",
+          "0.190",
+          "-5.568362",
+          "1.19625"
+        ],
+        "_cons": [
+          "117.0844",
+          "99.78238",
+          "1.17",
+          "0.258",
+          "-94.44474",
+          "328.6136"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "triceps": [
+          "708.84",
+          "0.001411"
+        ],
+        "thigh": [
+          "564.34",
+          "0.001772"
+        ],
+        "midarm": [
+          "104.61",
+          "0.009560"
+        ],
+        "Mean VIF": [
+          "459.26"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (variable-name abbreviations). Before: Variable-name abbreviation `tricep` (for triceps) is refused. With triceps typed in full all 46 numbers match (checked). The rest of the example is R-regress-post-12b."
+}

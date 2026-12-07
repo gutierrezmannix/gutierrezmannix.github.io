@@ -1,0 +1,15 @@
+{
+  "id": "R-logit-2", "area": "binary",
+  "source": { "title": "Stata 19 Base Reference Manual, [R] logit", "where": "Remarks and examples: the model with gear_ratio that perfectly predicts 4 failures", "url": "https://www.stata.com/manuals/rlogit.pdf" },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["drop if foreign==0 & gear_ratio > 3.1", "logit foreign mpg weight gear_ratio, nolog"],
+  "expect": [{ "after": 1,
+    "values": { "Number of obs": "68", "LR chi2(3)": "72.64", "Log likelihood": "-6.4874814", "Pseudo R2": "0.8484" },
+    "rows": { "mpg": ["-.4944907", ".2655508", "-1.86", "0.063", "-1.014961", ".0259792"],
+              "weight": ["-.0060919", ".003101", "-1.96", "0.049", "-.0121698", "-.000014"],
+              "gear_ratio": ["15.70509", "8.166234", "1.92", "0.054", "-.300436", "31.71061"],
+              "_cons": ["-21.39527", "25.41486", "-0.84", "0.400", "-71.20747", "28.41694"] },
+    "converged": { "rows": { "gear_ratio": [null, "8.1662315", null, null, "-.3004288", null] } } }],
+  "status": "ok",
+  "note": "Near-separated data (pseudo R2 0.85): Stata stops iterating at its default tolerance, so its printed SE of gear_ratio (8.166234) and lower bound (-.300436) differ in the 7th digit from the fully converged fit. R's glm with epsilon = 1e-14 gives 8.166231516 and -0.3004288, as the calculator does."
+}

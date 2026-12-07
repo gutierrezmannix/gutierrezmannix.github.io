@@ -1,0 +1,12 @@
+{
+  "id": "R-ci-11", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 11 (cii means)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "csv": "z\n1\n",
+  "commands": ["cii means 166 19509 4379", "cii means 256 22557 5003"],
+  "expect": [{ "after": 0,
+    "rows": { "166": ["19509", "339.8763", "18837.93", "20180.07"] } },
+   { "after": 1,
+    "rows": { "256": ["22557", "312.6875", "21941.22", "23172.78"] } }],
+  "status": "ok",
+  "note": "The rows have no variable name, so the case uses the Obs number as the row label. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+}

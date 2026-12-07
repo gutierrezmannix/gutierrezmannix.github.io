@@ -106,7 +106,7 @@ test('keep if / drop if write their own line and do not re-log the analysis on s
   c.runCmdLine('keep if g == "A"'); await wait();
   assert.deepEqual(cmds().slice(n0), ['keep if g == "A"']);
   c.runCmdLine('drop if x > 9'); await wait();
-  assert.equal(cmds().length, n0 + 2); assert.match(cmds().at(-1), /^keep if x <= 9/);
+  assert.equal(cmds().length, n0 + 2); assert.equal(cmds().at(-1), 'drop if x > 9');   // build .122: typed as Stata, with Stata's rules
   c.clearFilter(); await wait();
   assert.equal(cmds().length, n0 + 3, 'clearing the filter adds only its own line');
   c.clearMemo(); c.setState({ subg: { all: [{ v: 'g', t: 'in', vals: ['B'] }] } });
@@ -171,8 +171,10 @@ test('build .105: typed Stata commands fill and run their Tests page', async () 
   assert.equal(await go('qreg y x, quantile(25)'), ''); assert.equal(last().page.options.tau, 0.25);
   assert.equal(await go('mixed y x || g:'), ''); assert.equal(last().id, 'mixed'); assert.deepEqual(last().page.fields.subject, ['g']); assert.equal(last().page.options.reml, false);
   assert.equal(await go('tab g hi, exact'), ''); assert.equal(last().id, 'fisher');
-  assert.equal(await go('prtesti 100 0.4 0.5'), ''); assert.equal(last().id, 'prop1'); assert.equal(last().page.inputMode, 'summary'); assert.deepEqual(last().page.options, { trials: 100, successes: 40, null: 0.5 });
-  assert.equal(await go('mlogit g x if x > 3'), ''); assert.equal(last().subg.all.at(-1).v, 'x');
+  // build .122: prtesti prints Stata's z test in the console (it opened the Tests page's prop.test, with Wilson's interval)
+  assert.equal(await go('prtesti 100 0.4 0.5'), ''); { const tb = c.state.conLog.at(-1).tbl; assert.match(tb, /One-sample test of proportion/); assert.match(tb, /z = +-2\.0000/); assert.match(tb, /\.3039818 +\.4960182/); }
+  // build .122: x > 3 is true for a missing x in Stata, so it is kept as a Stata expression (the page's own x > 3 is not)
+  assert.equal(await go('mlogit g x if x > 3'), ''); assert.equal(last().subg.all.at(-1).t, 'expr'); assert.equal(last().subg.all.at(-1).expr, 'x > 3');
   assert.match(await go('xtreg y x'), /xtset/); assert.match(await go('stcox x'), /stset/);
   assert.match(await go('stset y, failure(z)'), /coded 0\/1/); assert.match(await go('kwallis y [aw=x], by(g)'), /unweighted/);
   assert.match(await go('rotate, varimax'), /factor first/);

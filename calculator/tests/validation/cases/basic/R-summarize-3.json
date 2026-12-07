@@ -1,0 +1,71 @@
+{
+  "id": "R-summarize-3",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] summarize",
+    "where": "Remarks and examples, example 3 (the by prefix, with and without detail)",
+    "url": "https://www.stata.com/manuals/rsummarize.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto2.dta",
+  "commands": [
+    "by foreign: summarize mpg weight",
+    "by foreign: summarize mpg, detail"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "mpg": [
+          "52",
+          "19.82692",
+          "4.743297",
+          "12",
+          "34"
+        ],
+        "weight": [
+          "52",
+          "3317.115",
+          "695.3637",
+          "1800",
+          "4840"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "10%": [
+          "14",
+          "14",
+          "52"
+        ],
+        "25%": [
+          "16.5",
+          "14",
+          "52"
+        ],
+        "50%": [
+          "19",
+          "19.82692"
+        ],
+        "90%": [
+          "26",
+          "29",
+          "22.49887"
+        ],
+        "95%": [
+          "29",
+          "30",
+          ".7712432"
+        ],
+        "99%": [
+          "34",
+          "34",
+          "3.441459"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (by: prefix, [w=] weights, abbreviations and partial-SS anova from build .122). Before: Runner gap, not a calculator gap: the by prefix is handled in the console page's cpRun, which the runner bypasses, so here the commands are refused. Typed through cpRun (scratch check) both commands print both groups and every number matches the manual (Foreign: mpg 22 24.77273 6.611187 14 41, weight 22 2315.909 433.0035 1760 3420; detail Variance 43.70779, Skewness .657329, Kurtosis 3.10734 ...). The -> foreign = ... headers are not in the log text, and the runner could only read the first group's rows."
+}

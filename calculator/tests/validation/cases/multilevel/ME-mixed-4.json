@@ -1,0 +1,16 @@
+{
+  "id": "ME-mixed-4", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, Likelihood versus restricted likelihood: example 2 refitted by REML (pig weights)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/pig.dta",
+  "commands": ["mixed weight week || id: week, reml"],
+  "expect": [{ "after": 0,
+    "rows": { "Number of observations": ["432"],
+              "Log likelihood": ["-870.51473"],
+              "week": ["6.209896", ".0916387", "67.77", "6.030287", "6.389504"],
+              "(Intercept)": ["19.35561", ".4021144", "48.13", "18.56748", "20.14374"],
+              "id               week": [".3764405"],
+              "id        (Intercept)": ["6.917604"],
+              "Residual": ["1.598784"] } }],
+  "status": "gap",
+  "note": "Console gap: as in ME-mixed-2, the default Independent covariance of the random intercept and slope is not available; the calculator fits covariance(unstructured) by REML instead (log restricted-likelihood -870.436, week SE 0.0920382, var(_cons) 6.98646, var(week) 0.379996, cov -0.103363) and prints it under 'Log likelihood' rather than Stata's 'Log restricted-likelihood'. R nlme::lme(pdDiag, REML) reproduces Stata: logLik -870.5147348, var(_cons) 6.9176, var(week) .37644, residual 1.598784197. Expected rows in the calculator's layout (see ME-mixed-1)."
+}

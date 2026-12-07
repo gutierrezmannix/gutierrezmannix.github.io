@@ -1,0 +1,22 @@
+{
+  "id": "R-margins-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins",
+    "where": "Remarks and examples, example 2: A simple case after logistic",
+    "url": "https://www.stata.com/manuals/rmargins.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": ["logistic outcome i.sex i.group", "margins sex"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "Male": [".1286796", ".0111424", "11.55", "0.000", ".106841", ".1505182"],
+        "Female": [".1905087", ".0089719", "21.23", "0.000", ".1729241", ".2080933"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Number of obs = 3,000 not checked (thousands separator). The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
+}

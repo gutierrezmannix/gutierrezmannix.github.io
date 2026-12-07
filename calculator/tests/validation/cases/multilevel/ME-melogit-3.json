@@ -1,0 +1,8 @@
+{
+  "id": "ME-melogit-3", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] melogit", "where": "Remarks and examples, example 4: three-level random-intercept model with odds ratios (Tower of London)", "url": "https://www.stata.com/manuals/memelogit.pdf" },
+  "data": "https://www.stata-press.com/data/r19/towerlondon.dta",
+  "commands": ["melogit dtlm difficulty i.group || family: || subject: , or"],
+  "status": "gap",
+  "note": "Console gap: two random-effects levels (|| family: || subject:) and the or option (odds ratios) are not available; the command is refused with 'option or not allowed with melogit here'. Stata: Number of obs 677, Wald chi2(3) = 74.90, Log likelihood = -305.12041; odds ratios difficulty .1923372 (.037161), 2.group .7798263 (.2763763), 3.group .3491318 (.13965), _cons .226307 (.0644625); family var(_cons) .5692105, family>subject var(_cons) 1.137917."
+}

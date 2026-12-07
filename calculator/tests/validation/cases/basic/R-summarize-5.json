@@ -1,0 +1,10 @@
+{
+  "id": "R-summarize-5", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] summarize", "where": "Remarks and examples, example 5 (unweighted summary)", "url": "https://www.stata.com/manuals/rsummarize.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census.dta",
+  "commands": ["summarize medage"],
+  "expect": [{ "after": 0,
+    "rows": { "medage": ["50", "29.54", "1.693445", "24.2", "34.7"] } }],
+  "status": "ok",
+  "note": "The weighted command of the same example is R-summarize-5b."
+}

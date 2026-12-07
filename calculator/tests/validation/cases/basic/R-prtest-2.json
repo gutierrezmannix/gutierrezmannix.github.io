@@ -1,0 +1,14 @@
+{
+  "id": "R-prtest-2", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] prtest", "where": "Remarks and examples, example 2 (two-sample test of proportions, two variables)", "url": "https://www.stata.com/manuals/rprtest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/cure.dta",
+  "commands": ["prtest cure1 == cure2"],
+  "expect": [{ "after": 0,
+    "values": { "cure1: Number of obs": "50", "cure2: Number of obs": "59", "z": "-2.0605", "Pr(Z < z)": "0.0197", "Pr(|Z| > |z|)": "0.0394", "Pr(Z > z)": "0.9803" },
+    "rows": { "cure1": [".52", ".0706541", ".3815205", ".6584795"],
+              "cure2": [".7118644", ".0589618", ".5963013", ".8274275"],
+              "diff": ["-.1918644", ".0920245", "-.372229", "-.0114998"],
+              "under H0:": [".0931155", "-2.06", "0.039"] } }],
+  "status": "gap",
+  "note": "Console gap: the two-variable form `prtest var1 == var2` is refused (\"prtest: use prtest y == 0.5 or prtest y, by(group)\")."
+}

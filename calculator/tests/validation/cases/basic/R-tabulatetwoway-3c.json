@@ -1,0 +1,50 @@
+{
+  "id": "R-tabulatetwoway-3c",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] tabulate twoway",
+    "where": "Remarks and examples, N-way tables, technical note (by agecat, sort: tabulate)",
+    "url": "https://www.stata.com/manuals/rtabulatetwoway.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/birthcat.dta",
+  "commands": [
+    "by agecat, sort: tabulate birthcat region"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "29–136": [
+          "11",
+          "23",
+          "11",
+          "11",
+          "56"
+        ],
+        "137–195": [
+          "31",
+          "97",
+          "65",
+          "46",
+          "239"
+        ],
+        "196–529": [
+          "4",
+          "38",
+          "59",
+          "91",
+          "192"
+        ],
+        "Total": [
+          "46",
+          "158",
+          "135",
+          "148",
+          "487"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (by: prefix, [w=] weights, abbreviations and partial-SS anova from build .122). Before: Runner gap, not a calculator gap: the runner types commands through runCmdLine, but the by / bysort prefix (like quietly, capture, loops and macros) is handled one level up, in the console page's cpRun, so here the command is refused (\"by is not a Stata command this calculator runs\"). Typed through cpRun (scratch check), all three tables are printed and all 60 counts match the manual. The runner also reads only the first row with a given label, so only the agecat = 19–29 table would be checked. Value labels are stored with an en dash (19–29), which the PDF shows as --."
+}

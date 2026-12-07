@@ -1,0 +1,19 @@
+{
+  "id": "R-ttest-2", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ttest", "where": "Remarks and examples, example 2 (two-sample t test using groups; equal variances, then welch)", "url": "https://www.stata.com/manuals/rttest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel3.dta",
+  "commands": ["ttest mpg, by(treated)", "ttest mpg, by(treated) welch"],
+  "expect": [{ "after": 0,
+    "values": { "t": "-1.4280", "Degrees of freedom": "22", "Pr(T < t)": "0.0837", "Pr(|T| > |t|)": "0.1673", "Pr(T > t)": "0.9163" },
+    "rows": { "0": ["12", "21", ".7881701", "2.730301", "19.26525", "22.73475"],
+              "1": ["12", "22.75", ".9384465", "3.250874", "20.68449", "24.81551"],
+              "Combined": ["24", "21.875", ".6264476", "3.068954", "20.57909", "23.17091"],
+              "diff": ["-1.75", "1.225518", "-4.291568", ".7915684"] } },
+   { "after": 1,
+    "values": { "t": "-1.4280", "Welch's degrees of freedom": "23.2465", "Pr(T < t)": "0.0833", "Pr(|T| > |t|)": "0.1666", "Pr(T > t)": "0.9167" },
+    "rows": { "0": ["12", "21", ".7881701", "2.730301", "19.26525", "22.73475"],
+              "1": ["12", "22.75", ".9384465", "3.250874", "20.68449", "24.81551"],
+              "Combined": ["24", "21.875", ".6264476", "3.068954", "20.57909", "23.17091"],
+              "diff": ["-1.75", "1.225518", "-4.28369", ".7836902"] } }],
+  "status": "ok"
+}

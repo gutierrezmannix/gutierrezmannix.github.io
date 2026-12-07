@@ -1,0 +1,19 @@
+{
+  "id": "R-anova-8", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 8 (frequency-weighted tables and summary of grouped data)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/byssin.dta",
+  "commands": ["tabulate smokes race [fw=pop]", "tabulate workplace [fw=pop]", "summarize prob [fw=pop]"],
+  "expect": [{ "after": 0,
+    "rows": { "No": ["799", "1431", "2230"],
+              "Yes": ["1104", "2085", "3189"],
+              "Total": ["1903", "3516", "5419"] } },
+   { "after": 1,
+    "rows": { "Least": ["3450", "63.66", "63.66"],
+              "Less": ["1300", "23.99", "87.65"],
+              "Most": ["669", "12.35", "100.00"],
+              "Total": ["5419", "100.00"] } },
+   { "after": 2,
+    "rows": { "prob": ["5419", ".0304484", ".0567373", "0", ".287037"] } }],
+  "status": "ok",
+  "note": "Fails: frequency weights are treated as analytic weights (rescaled to the 65 observations). tabulate prints fractional counts (No/Other 9.583872 ... total 65 instead of 799 ... 5419; percentages are right), and summarize prints Obs 65 and Std. dev. .0571736 instead of 5419 and .0567373 (the mean .0304484 is right). R: sum(pop) = 5419 and sqrt(sum(pop*(prob-m)^2)/(sum(pop)-1)) = .0567373 (fweight), while the aweight formula gives .0571736. Stata prints 1,431 etc. with thousands separators; the case holds the same numbers without them because the runner splits on commas."
+}

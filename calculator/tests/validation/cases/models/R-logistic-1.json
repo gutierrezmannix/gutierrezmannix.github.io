@@ -1,0 +1,36 @@
+{
+  "id": "R-logistic-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logistic",
+    "where": "Remarks and examples, example 1 (odds ratios)",
+    "url": "https://www.stata.com/manuals/rlogistic.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw.dta",
+  "commands": ["logistic low age lwt i.race smoke ptl ht ui"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "189",
+        "LR chi2(8)": "33.22",
+        "Prob > chi2": "0.0001",
+        "Log likelihood": "-100.724",
+        "Pseudo R2": "0.1416"
+      },
+      "rows": {
+        "age": [".9732636", ".0354759", "-0.74", "0.457", ".9061578", "1.045339"],
+        "lwt": [".9849634", ".0068217", "-2.19", "0.029", ".9716834", ".9984249"],
+        "Black": ["3.534767", "1.860737", "2.40", "0.016", "1.259736", "9.918406"],
+        "Other": ["2.368079", "1.039949", "1.96", "0.050", "1.001356", "5.600207"],
+        "smoke": ["2.517698", "1.00916", "2.30", "0.021", "1.147676", "5.523162"],
+        "ptl": ["1.719161", ".5952579", "1.56", "0.118", ".8721455", "3.388787"],
+        "ht": ["6.249602", "4.322408", "2.65", "0.008", "1.611152", "24.24199"],
+        "ui": ["2.1351", ".9808153", "1.65", "0.099", ".8677528", "5.2534"],
+        "_cons": ["1.586014", "1.910496", "0.38", "0.702", ".1496092", "16.8134"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "`logistic` is run as `logit`: the console prints coefficients (age -.0271003 …) instead of odds ratios, with the column still headed \"Coefficient\". The header (N, LR chi2, log likelihood, pseudo R2) and the z and p columns match; exp() of the printed coefficients and CI bounds gives Stata's odds ratios. The odds-ratio standard errors (OR × SE) are not printed. \"Note: _cons estimates baseline odds.\" is missing."
+}

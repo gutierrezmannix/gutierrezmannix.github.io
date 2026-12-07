@@ -1,0 +1,14 @@
+{
+  "id": "R-tabulatetwoway-3", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] tabulate twoway", "where": "Remarks and examples, example 3 (all association measures and Fisher's exact test)", "url": "https://www.stata.com/manuals/rtabulatetwoway.pdf"},
+  "data": "https://www.stata-press.com/data/r19/dose.dta",
+  "commands": ["tabulate dose function, all exact"],
+  "expect": [{ "after": 0,
+    "values": { "Pearson chi2(4)": "6.7780", "Likelihood-ratio chi2(4)": "6.9844", "Cramér's V": "0.1879", "gamma": "0.3689", "Kendall's tau-b": "0.2378", "Fisher's exact": "0.145" },
+    "rows": { "1/day": ["20", "10", "2", "32"],
+              "2/day": ["16", "12", "4", "32"],
+              "3/day": ["10", "16", "6", "32"],
+              "Total": ["46", "38", "12", "96"] } }],
+  "status": "gap",
+  "note": "Console gap: with exact, tabulate prints only R's fisher.test layout (\"Fisher's Exact Test for Count Data\", P 0.144931 = Stata's 0.145, and an R count table without totals); the Stata table and every other statistic disappear. The all option is ignored: `tabulate dose function, all` prints the table alone, and `tabulate dose function, chi2 lrchi2 V gamma taub` prints Pearson chi2(4) = 6.7780 (Pr 0.148) and Cramér's V = 0.1879 (both match) but not Likelihood-ratio chi2(4) = 6.9844, gamma = 0.3689 (ASE 0.129) or Kendall's tau-b = 0.2378 (ASE 0.086). Also: the column header shows \"l>\" instead of the variable label Function."
+}

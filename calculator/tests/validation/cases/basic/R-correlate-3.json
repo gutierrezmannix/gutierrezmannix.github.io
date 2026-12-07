@@ -1,0 +1,12 @@
+{
+  "id": "R-correlate-3", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] correlate", "where": "Remarks and examples, example 3 (covariance matrix)", "url": "https://www.stata.com/manuals/rcorrelate.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census13.dta",
+  "commands": ["correlate mrgrate dvcrate medage, covariance"],
+  "expect": [{ "after": 0,
+    "values": { "obs": "50" },
+    "rows": { "dvcrate": [".000063", "1.0e-05"],
+              "medage": ["-.000769", "-.001191", "2.86775"] } }],
+  "status": "ok",
+  "note": "Fails: the covariance option is silently ignored; the calculator prints the correlation matrix (1.0000; 0.7700 1.0000; -0.0177 -0.2229 1.0000) under the same command, with no note. R (cov) gives Stata's matrix: var(mrgrate) .000662, cov(dvcrate, mrgrate) .000063, var(dvcrate) 1.0e-05, cov(medage, .) -.000769 -.001191, var(medage) 2.86775. Not checked: the first variable's row (mrgrate .000662), because the runner matches the table's header line (whose first column is blank) before the row itself; see report."
+}

@@ -1,0 +1,12 @@
+{
+  "id": "R-mean-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] mean", "where": "Remarks and examples, example 1 (means of two variables)", "url": "https://www.stata.com/manuals/rmean.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel.dta",
+  "commands": ["mean mpg1 mpg2"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "12" },
+    "rows": { "mpg1": ["21", ".7881701", "19.26525", "22.73475"],
+              "mpg2": ["22.75", ".9384465", "20.68449", "24.81551"] } }],
+  "status": "ok",
+  "note": "The example's test mpg1 = mpg2 is R-mean-1b."
+}

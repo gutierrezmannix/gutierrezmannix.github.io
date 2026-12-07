@@ -1,0 +1,30 @@
+{
+  "id": "R-poisson-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] poisson",
+    "where": "Remarks and examples, example 1: poisson injuries XYZowned, exposure(n) irr",
+    "url": "https://www.stata.com/manuals/rpoisson.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/airline.dta",
+  "commands": ["poisson injuries XYZowned, exposure(n) irr"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "9",
+        "LR chi2(1)": "1.77",
+        "Prob > chi2": "0.1836",
+        "Log likelihood": "-23.027177",
+        "Pseudo R2": "0.0370"
+      },
+      "rows": {
+        "XYZowned": ["1.463467", ".406872", "1.37", "0.171", ".8486578", "2.523675"],
+        "_cons": ["58.04416", "8.558145", "27.54", "0.000", "43.47662", "77.49281"],
+        "ln(n)": ["1"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "exposure() and irr are both silently ignored: the console fits injuries on XYZowned with no exposure and prints coefficients (XYZowned -.2451225, LR chi2(1) = 0.80, log likelihood -31.507676), a different model, with no warning."
+}

@@ -1,0 +1,127 @@
+{
+  "id": "R-proportion-2",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] proportion",
+    "where": "Remarks and examples, example 2 (over groups; percent)",
+    "url": "https://www.stata.com/manuals/rproportion.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto2.dta",
+  "commands": [
+    "proportion rep78, over(foreign)",
+    "proportion rep78, over(foreign) percent"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "Poor Domestic": [
+          ".0416667",
+          ".0288424",
+          ".0101825",
+          ".1552326"
+        ],
+        "Poor Foreign": [
+          "0"
+        ],
+        "Fair Domestic": [
+          ".1666667",
+          ".0537914",
+          ".084534",
+          ".3022522"
+        ],
+        "Average Domestic": [
+          ".5625",
+          ".0716027",
+          ".4184154",
+          ".6967587"
+        ],
+        "Average Foreign": [
+          ".1428571",
+          ".0763604",
+          ".0458191",
+          ".3664757"
+        ],
+        "Good Domestic": [
+          ".1875",
+          ".0563367",
+          ".0993684",
+          ".3255432"
+        ],
+        "Good Foreign": [
+          ".4285714",
+          ".1079898",
+          ".2372889",
+          ".6438783"
+        ],
+        "Excellent Domestic": [
+          ".0416667",
+          ".0288424",
+          ".0101825",
+          ".1552326"
+        ],
+        "Excellent Foreign": [
+          ".4285714",
+          ".1079898",
+          ".2372889",
+          ".6438783"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "Poor Domestic": [
+          "4.17",
+          "2.88",
+          "1.02",
+          "15.52"
+        ],
+        "Fair Domestic": [
+          "16.67",
+          "5.38",
+          "8.45",
+          "30.23"
+        ],
+        "Average Domestic": [
+          "56.25",
+          "7.16",
+          "41.84",
+          "69.68"
+        ],
+        "Average Foreign": [
+          "14.29",
+          "7.64",
+          "4.58",
+          "36.65"
+        ],
+        "Good Domestic": [
+          "18.75",
+          "5.63",
+          "9.94",
+          "32.55"
+        ],
+        "Good Foreign": [
+          "42.86",
+          "10.80",
+          "23.73",
+          "64.39"
+        ],
+        "Excellent Domestic": [
+          "4.17",
+          "2.88",
+          "1.02",
+          "15.52"
+        ],
+        "Excellent Foreign": [
+          "42.86",
+          "10.80",
+          "23.73",
+          "64.39"
+        ]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "proportion, over() is refused from build .122 (it used to be ignored and print the overall table). Not yet available. Before build .122: Fails: over() and percent are silently ignored; both commands print the overall table of R-proportion-1 (with its n-1 standard errors), with no note. The marginsplot step is not included."
+}

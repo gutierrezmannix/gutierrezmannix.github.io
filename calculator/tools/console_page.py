@@ -82,7 +82,7 @@ def integrate_component(c):
              "const hint = toks.length === 1 && V(toks[0]) ? this.cxTextNumberHint(V(toks[0])) : ''; if (hint) return fail(hint); return this.cxRun(v0 === 'mean' ? 'mean' : v0 === 'tabstat' ? 'tabstat' : 'summarize', s, { done, fail }); }",
              'summarize in the console')
     c = _one(c, "      else if (vb === 'tab') { if (!toks.length) return fail('tabulate needs a variable');",
-             "      else if (vb === 'tab') { if (toks.length === 1 && !opts.svy) return this.cxRun('tab1', s, { done, fail }); if (!toks.length) return fail('tabulate needs a variable');", 'tabulate in the console')
+             "      else if (vb === 'tab') { if (toks.length === 1 && !opts.svy) return this.cxRun('tab1', s, { done, fail }); if (toks.length === 2 && opts.wt === 'fw' && !opts.svy) return this.cxRun('tab2', s, { done, fail }); if (!toks.length) return fail('tabulate needs a variable');", 'tabulate in the console')   # build .122: [fw=] two-way tables count with the raw weights
     c = _one(c, "if (toks.length > 1) return this.cxRun('tab1', s, { done, fail }); verb = 'tabulate'; vars = [toks[0]]; }",
              "return this.cxRun('tab1', s, { done, fail }); }", 'tab1 in the console')
     c = _one(c, "      else if (vb === 'describe') verb = 'describe';",
@@ -96,7 +96,7 @@ def integrate_component(c):
     c = _one(c, "    if (opts.w) { patch.weightVar = opts.w; patch.weightAuto = false; }",
              "    if (opts.w) { if (opts.w !== S.weightVar) this._cxW = { prev: S.weightVar, prevAuto: S.weightAuto, val: opts.w }; patch.weightVar = opts.w; patch.weightAuto = false; }", 'weight per command')
     c = _one(c, "  stataConds(ifs) {\n    const raw = this._raw, out = [];", "  stataConds(ifs) {\n    if (this.cpConds) return this.cpConds(ifs);\n    const raw = this._raw, out = [];", 'conditions')
-    c = _one(c, "        const cond = c.op === '==' ? {", "        const cond = c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? {", 'conditions to the subgroup')
+    c = _one(c, "        const cond = c.op === '==' ? {", "        const cond = c.t === 'expr' || c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? {", 'conditions to the subgroup')   # build .122: expression conditions pass whole
     c = _one(c, "    if ((m = s.match(/^(destring|tostring)\\s+(.+?)(?:\\s*,.*)?$/i))) {",
              "    if (/^tostring\\s.*\\bgen(?:erate)?\\s*\\(/i.test(s)) return this.cpTostringGen(s, varlist, fail, ok);\n    if ((m = s.match(/^(destring|tostring)\\s+(.+?)(?:\\s*,.*)?$/i))) {", 'tostring gen()')
     c = _one(c, GEN_OLD, GEN_INS + GEN_OLD, 'generate if missing()')

@@ -1,0 +1,11 @@
+{
+  "id": "SVY-svyset-1", "area": "survey",
+  "source": { "title": "Stata 19 Survey Data Reference Manual, [SVY] svyset", "where": "Remarks and examples, example 5: finite population correction, then the same mean without fpc (fpc)", "url": "https://www.stata.com/manuals/svysvyset.pdf" },
+  "data": "https://www.stata-press.com/data/r19/fpc.dta",
+  "commands": ["svyset psuid [pweight=weight], strata(stratid) fpc(Nh)", "svy: mean x", "svyset psuid [pweight=weight], strata(stratid)", "svy: mean x"],
+  "expect": [
+    { "after": 1, "rows": { "x": ["5.448148", ".6160407", "3.940751", "6.955545"] } },
+    { "after": 3, "rows": { "x": ["5.448148", ".7412683", "3.63433", "7.261966"] } }],
+  "status": "ok",
+  "note": "Two bugs. (1) svy: mean x fails on these data with the engine error 'Survey weights must be positive.' although weight is 3 or 4 for every row: the weight has only two distinct integer values, is auto-classified as categorical, and the engine then rejects it (generate w = weight + 0.001*_n makes the error go away; a constant or few-valued design weight is common). In the runner nothing is printed at all (the engine error reaches only the browser console page's note, not mfCmdErr). (2) fpc() is accepted by svyset without error or note and silently ignored (svyset echoes 'PSU psuid · strata stratid · weight weight'); Stata's fpc SE is .6160407 vs .7412683 without. Stata: 2 strata, 8 PSUs, population size 27, design df 6."
+}

@@ -1,0 +1,37 @@
+{
+  "id": "R-nbreg-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] nbreg",
+    "where": "Remarks and examples (gnbreg): gnbreg deaths age_mos, lnalpha(i.cohort) offset(logexp); test 2.cohort 3.cohort",
+    "url": "https://www.stata.com/manuals/rnbreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/rod93.dta",
+  "commands": ["generate logexp = ln(exposure)", "gnbreg deaths age_mos, lnalpha(i.cohort) offset(logexp)", "test 2.cohort 3.cohort"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "21",
+        "LR chi2(1)": "28.04",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-117.56164",
+        "Pseudo R2": "0.1065"
+      },
+      "rows": {
+        "age_mos": ["-.0516657", ".0051747", "-9.98", "0.000", "-.061808", "-.0415233"],
+        "1960–1967": [".0939546", ".7187747", "0.13", "0.896", "-1.314818", "1.502727"],
+        "1968–1976": [".0815279", ".7365476", "0.11", "0.912", "-1.362079", "1.525135"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "chi2( 2)": "0.02",
+        "Prob > chi2": "0.9904"
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "gnbreg and test are not console commands. The two _cons rows (deaths equation -1.867225 .2227944 -8.38 0.000 -2.303894 -1.430556; lnalpha equation -.4759581 .5156502 -0.92 0.356 -1.486614 .5346978) are not listed because the runner addresses rows by label only."
+}

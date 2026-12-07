@@ -1,0 +1,36 @@
+{
+  "id": "R-logistic-3",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logistic",
+    "where": "Robust estimate of variance: logistic …, vce(robust)",
+    "url": "https://www.stata.com/manuals/rlogistic.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw.dta",
+  "commands": ["logistic low age lwt i.race smoke ptl ht ui, vce(robust)"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "189",
+        "Wald chi2(8)": "29.02",
+        "Prob > chi2": "0.0003",
+        "Log pseudolikelihood": "-100.724",
+        "Pseudo R2": "0.1416"
+      },
+      "rows": {
+        "age": [".9732636", ".0329376", "-0.80", "0.423", ".9108015", "1.040009"],
+        "lwt": [".9849634", ".0070209", "-2.13", "0.034", ".9712984", ".9988206"],
+        "Black": ["3.534767", "1.793616", "2.49", "0.013", "1.307504", "9.556051"],
+        "Other": ["2.368079", "1.026563", "1.99", "0.047", "1.012512", "5.538501"],
+        "smoke": ["2.517698", ".9736417", "2.39", "0.017", "1.179852", "5.372537"],
+        "ptl": ["1.719161", ".7072902", "1.32", "0.188", ".7675715", "3.850476"],
+        "ht": ["6.249602", "4.102026", "2.79", "0.005", "1.726445", "22.6231"],
+        "ui": ["2.1351", "1.042775", "1.55", "0.120", ".8197749", "5.560858"],
+        "_cons": ["1.586014", "1.939482", "0.38", "0.706", ".144345", "17.42658"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Prints coefficients instead of odds ratios (as R-logistic-1); the robust coefficient SEs are right (OR × SE = Stata's SE, e.g. lwt .9849634 × .0071281 = .0070209) and z, p match. The header has no Wald chi2(8) = 29.02 / Prob > chi2 line (only N, log pseudolikelihood and pseudo R2 are printed)."
+}

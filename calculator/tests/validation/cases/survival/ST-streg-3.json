@@ -1,0 +1,8 @@
+{
+  "id": "ST-streg-3", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, example 3: Weibull model in the AFT metric (kva)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/kva.dta",
+  "commands": ["stset failtime", "streg load bearings, distribution(weibull) time nolog"],
+  "status": "gap",
+  "note": "Console gap: only stset without failure() blocks it (ST-stset-1). The same declaration written with an explicit all-ones failure variable runs: see ST-streg-3b."
+}

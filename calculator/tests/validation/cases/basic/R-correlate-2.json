@@ -1,0 +1,34 @@
+{
+  "id": "R-correlate-2",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] correlate",
+    "where": "Remarks and examples, example 2 (population-weighted correlations)",
+    "url": "https://www.stata.com/manuals/rcorrelate.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/census13.dta",
+  "commands": [
+    "correlate mrgrate dvcrate medage [w=pop]"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "obs": "50"
+      },
+      "rows": {
+        "dvcrate": [
+          "0.5854",
+          "1.0000"
+        ],
+        "medage": [
+          "-0.1316",
+          "-0.2833",
+          "1.0000"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (by: prefix, [w=] weights, abbreviations and partial-SS anova from build .122). Before: Console gap: Stata's generic weight [w=pop] (analytic weights assumed) is refused (\"Not a variable: [w=pop]\"). With [aw=pop] the calculator prints exactly these correlations (0.5854, -0.1316, -0.2833), but not the notes (analytic weights assumed) and (sum of wgt is 225,907,472). Not checked: the first variable's row (mrgrate 1.0000), because the runner matches the table's header line (whose first column is blank) before the row itself; see report."
+}

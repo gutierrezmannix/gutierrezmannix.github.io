@@ -1,0 +1,38 @@
+{
+  "id": "R-regress-8",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 8: Using means as regression variables (aweight, i.region)",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/census9.dta",
+  "commands": [
+    "regress drate medage i.region [aweight=pop]"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "50",
+        "F(4, 45)": "37.21",
+        "Prob > F": "0.0000",
+        "R-squared": "0.7679",
+        "Adj R-squared": "0.7472",
+        "Root MSE": "5.246"
+      },
+      "rows": {
+        "Model": ["4096.6093", "4", "1024.15232"],
+        "Residual": ["1238.40987", "45", "27.5202192"],
+        "Total": ["5335.01916", "49", "108.877942"],
+        "medage": ["4.283183", ".5393329", "7.94", "0.000", "3.196911", "5.369455"],
+        "N Cntrl": [".3138738", "2.456431", "0.13", "0.899", "-4.633632", "5.26138"],
+        "South": ["-1.438452", "2.320244", "-0.62", "0.538", "-6.111663", "3.234758"],
+        "West": ["-10.90629", "2.681349", "-4.07", "0.000", "-16.30681", "-5.505777"],
+        "_cons": ["-39.14727", "17.23613", "-2.27", "0.028", "-73.86262", "-4.431915"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "testparm i.region (same example) is case R-regress-8b. Stata's line \"(sum of wgt is 225,907,472)\" is not printed by the calculator."
+}

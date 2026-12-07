@@ -1,0 +1,31 @@
+{
+  "id": "R-regress-post-14b",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress postestimation",
+    "where": "Remarks and examples, example 14: estat esize and estat esize, omega",
+    "url": "https://www.stata.com/manuals/rregresspostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw.dta",
+  "commands": ["regress bwt smoke i.race", "estat esize", "estat esize, omega"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "Model": [".1235736", "3", ".0399862", ".2041365"],
+        "smoke": [".0769345", "1", ".0193577", ".1579213"],
+        "race": [".0908394", "2", ".0233037", ".1700334"]
+      }
+    },
+    {
+      "after": 2,
+      "rows": {
+        "Model": [".1088457", "3"],
+        "smoke": [".0715877", "1"],
+        "race": [".0806144", "2"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "estat esize is not available: only estat vif is (typed `estat esize` answers \"\"estat\" is not a Stata command this calculator runs\")."
+}

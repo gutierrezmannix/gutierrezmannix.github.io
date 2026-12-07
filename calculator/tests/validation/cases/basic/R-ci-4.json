@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-4", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 4 (Poisson confidence intervals)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/petri.dta",
+  "commands": ["ci means count, poisson"],
+  "expect": [{ "after": 0,
+    "rows": { "count": ["36", "2.333333", ".2545875", "1.861158", "2.888825"] } }],
+  "status": "ok",
+  "note": "Fails: the poisson option is silently ignored. The calculator prints the normal/t interval: Std. err. .2612546 (sample SD/sqrt(n)), CI 1.802958-2.863708, with no \"Poisson exact\" header. Stata's exact Poisson values (SE sqrt(84)/36 = .2545875; CI qgamma(.025, 84)/36 = 1.861158, qgamma(.975, 85)/36 = 2.888825) are reproduced exactly in R. The column is headed Obs where Stata says Exposure."
+}

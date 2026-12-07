@@ -1,0 +1,19 @@
+{
+  "id": "R-anova-7", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 7 (three-way factorial ANOVA)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/manuf.dta",
+  "commands": ["anova yield temp chem temp#chem meth temp#meth chem#meth temp#chem#meth", "anova yield temp##chem##meth"],
+  "expect": [{ "after": 1,
+    "values": { "Number of obs": "36", "R-squared": "0.5474", "Root MSE": "2.62996", "Adj R-squared": "0.3399" },
+    "rows": { "Model": ["200.75", "11", "18.25", "2.64", "0.0227"],
+              "temperature": ["30.5", "2", "15.25", "2.20", "0.1321"],
+              "chemical": ["12.25", "1", "12.25", "1.77", "0.1958"],
+              "temperature#chemical": ["24.5", "2", "12.25", "1.77", "0.1917"],
+              "method": ["42.25", "1", "42.25", "6.11", "0.0209"],
+              "temperature#method": ["87.5", "2", "43.75", "6.33", "0.0062"],
+              "chemical#method": [".25", "1", ".25", "0.04", "0.8508"],
+              "Residual": ["166", "24", "6.9166667"],
+              "Total": ["366.75", "35", "10.478571"] } }],
+  "status": "gap",
+  "note": "Console gap: Stata's variable-name abbreviations (temp, chem, meth for temperature, chemical, method) are refused (\"variable temp not found\"). With the full names, the type III block (\"Joint effect tests\") matches every partial SS, df, F and p (30.5/2/2.20482/0.132113 ... 3.5/2/0.253012/0.778504; balanced data, so the sequential block agrees too); the R-squared, Root MSE, Model and Total gaps of R-anova-1 remain."
+}

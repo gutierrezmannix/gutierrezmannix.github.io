@@ -1,0 +1,16 @@
+{
+  "id": "R-anova-14", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 14 (Latin-square ANOVA)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/latinsq.dta",
+  "commands": ["pkshape row row c1-c5, order(beacd daebc ebcda acdeb cdbae)", "anova outcome sequence period treat"],
+  "expect": [{ "after": 1,
+    "values": { "Number of obs": "25", "R-squared": "0.6536", "Root MSE": "32.4901", "Adj R-squared": "0.3073" },
+    "rows": { "Model": ["23904.08", "12", "1992.0067", "1.89", "0.1426"],
+              "sequence": ["13601.36", "4", "3400.34", "3.22", "0.0516"],
+              "period": ["6146.16", "4", "1536.54", "1.46", "0.2758"],
+              "treat": ["4156.56", "4", "1039.14", "0.98", "0.4523"],
+              "Residual": ["12667.28", "12", "1055.6067"],
+              "Total": ["36571.36", "24", "1523.8067"] } }],
+  "status": "gap",
+  "note": "Console gap: pkshape (reshaping the Latin square into sequence/period/treat) is not available, so the anova has no variables to use. Once reshaped, this is a plain three-factor main-effects ANOVA (balanced), which the console can fit."
+}

@@ -1,0 +1,13 @@
+{
+  "id": "R-ci-7", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 7 (Wilson, Agresti-Coull, Jeffreys intervals)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/promo.dta",
+  "commands": ["ci proportions promoted, wilson", "ci proportions promoted, agresti", "ci proportions promoted, jeffreys"],
+  "expect": [{ "after": 0,
+    "rows": { "promoted": ["20", ".1", ".067082", ".0278665", ".3010336"] } },
+   { "after": 1,
+    "rows": { "promoted": ["20", ".1", ".067082", ".0156562", ".3132439"] } },
+   { "after": 2,
+    "rows": { "promoted": ["20", ".1", ".067082", ".0213725", ".2838533"] } }],
+  "status": "ok"
+}

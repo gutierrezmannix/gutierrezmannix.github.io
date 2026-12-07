@@ -1,0 +1,14 @@
+{
+  "id": "R-prtest-4", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] prtest", "where": "Remarks and examples, example 4 (two-sample test of proportions using groups, adjusting for clusters)", "url": "https://www.stata.com/manuals/rprtest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/pneumoniacrt.dta",
+  "commands": ["prtest pneumonia, by(vaccine) cluster(cluster) rho(0.02)"],
+  "expect": [{ "after": 0,
+    "values": { "z": "1.2691", "Pr(Z < z)": "0.8978", "Pr(|Z| > |z|)": "0.2044", "Pr(Z > z)": "0.1022" },
+    "rows": { "MnCC": [".2226891", ".0329017", ".1582029", ".2871753"],
+              "PnCRM7": [".1658768", ".0299027", ".1072686", ".224485"],
+              "diff": [".0568123", ".04446", "-.0303278", ".1439524"],
+              "under H0:": [".0447641", "1.27", "0.204"] } }],
+  "status": "ok",
+  "note": "cluster(cluster) rho(0.02) are accepted but silently ignored: the calculator prints the unadjusted two-sample test (SEs .0269686/.0256075, diff SE .0371894, SE under H0 .0375355, z = 1.5136, p = 0.1301) with no cluster header and no note. Stata's adjusted values (design effects 1.48840 and 1.36360, CV .9605/.7976 with the population SD of cluster sizes) are reproduced exactly in R (SE .0329017/.0299027, diff SE .0444600, under H0 .0447641, z = 1.2691, p = 0.2044)."
+}

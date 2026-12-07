@@ -1,0 +1,21 @@
+{
+  "id": "R-anova-17", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 17 (repeated-measures ANOVA with two repeated variables)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/t713.dta",
+  "commands": ["anova score noise / subject|noise period noise#period / period#subject|noise dial noise#dial / dial#subject|noise period#dial noise#period#dial, repeated(period dial)"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "54", "R-squared": "0.9872", "Root MSE": "2.81859", "Adj R-squared": "0.9576" },
+    "rows": { "Model": ["9797.7222", "37", "264.8033", "33.33", "0.0000"],
+              "noise": ["468.16667", "1", "468.16667", "0.75", "0.4348"],
+              "subject|noise": ["2491.1111", "4", "622.77778"],
+              "period": ["3722.3333", "2", "1861.1667", "63.39", "0.0000"],
+              "noise#period": ["333", "2", "166.5", "5.67", "0.0293"],
+              "dial": ["2370.3333", "2", "1185.1667", "89.82", "0.0000"],
+              "noise#dial": ["50.333333", "2", "25.166667", "1.91", "0.2102"],
+              "period#dial": ["10.666667", "4", "2.6666667", "0.34", "0.8499"],
+              "noise#period#dial": ["11.333333", "4", "2.8333333", "0.36", "0.8357"],
+              "Residual": ["127.11111", "16", "7.9444444"],
+              "Total": ["9924.8333", "53", "187.26101"] } }],
+  "status": "gap",
+  "note": "Console gap: nested error terms and repeated() are not available. The manual's two continuation lines are joined; only the main ANOVA table is held here."
+}

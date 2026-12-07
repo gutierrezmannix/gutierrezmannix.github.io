@@ -1,0 +1,17 @@
+{
+  "id": "R-oneway-2", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] oneway", "where": "Remarks and examples, example 2 (tabulate option: observed means)", "url": "https://www.stata.com/manuals/roneway.pdf"},
+  "data": "https://www.stata-press.com/data/r19/apple.dta",
+  "commands": ["oneway weight treatment, tabulate"],
+  "expect": [{ "after": 0,
+    "values": { "chi2(3)": "1.3900", "Prob>chi2": "0.708" },
+    "rows": { "1": ["111.9", "6.7535176", "3"],
+              "2": ["52.733333", "5.3928966", "3"],
+              "3": ["78.65", "11.667262", "2"],
+              "4": ["77.5", "14.424978", "2"],
+              "Total": ["80.62", "25.362124", "10"],
+              "Between groups": ["5295.54433", "3", "1765.18144", "21.46", "0.0013"],
+              "Within groups": ["493.591667", "6", "82.2652778"] } }],
+  "status": "gap",
+  "note": "Console gap: the tabulate option is accepted but ignored; only the ANOVA table is printed (it matches, as in R-oneway-1). The summary table (means, SDs, frequencies by group) is missing."
+}

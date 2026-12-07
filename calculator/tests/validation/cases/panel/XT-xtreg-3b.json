@@ -1,0 +1,18 @@
+{
+  "id": "XT-xtreg-3b", "area": "panel",
+  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 3: fixed-effects model with vce(robust) — same model with the squares and the 2.race indicator generated first", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": ["xtset idcode year", "generate age2 = age^2", "generate ttl_exp2 = ttl_exp^2", "generate tenure2 = tenure^2", "generate black = race == 2 if !missing(race)", "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, fe vce(robust)"],
+  "expect": [{ "after": 5,
+    "rows": { "Number of observations": ["28091"],
+              "age": [".0359987", ".0052407", "6.87", "0.000", ".0257243", ".046273"],
+              "age2": ["-.000723", ".0000845", "-8.56", "0.000", "-.0008887", "-.0005573"],
+              "ttl_exp": [".0334668", ".004069", "8.22", "0.000", ".0254896", ".0414439"],
+              "ttl_exp2": [".0002163", ".0001763", "1.23", "0.220", "-.0001294", ".0005619"],
+              "tenure": [".0357539", ".0024683", "14.49", "0.000", ".0309148", ".040593"],
+              "tenure2": ["-.0019701", ".0001696", "-11.62", "0.000", "-.0023026", "-.0016376"],
+              "not_smsa1": ["-.0890108", ".0137629", "-6.47", "0.000", "-.1159926", "-.062029"],
+              "south1": ["-.0606309", ".0163366", "-3.71", "0.000", "-.0926583", "-.0286035"] } }],
+  "status": "ok",
+  "note": "Variant of XT-xtreg-3 (which the console cannot run as typed): squares and the 2.race indicator generated, ln_wage spelled out; same model and sample. Numeric finding: the cluster-robust SEs are about 1e-4 (relative) smaller than Stata's. Stata's xtreg, fe vce(robust) scales the sandwich by G/(G-1)*(N-1)/(N-K) with K = 9 (8 regressors + constant): R gives se(age) = .005240742, Stata .0052407. The calculator prints 0.00524018, which is plm's vcovHC(type = 'HC1', cluster = 'group') = .005240184 (a different small-sample factor). Output-fidelity: as in XT-xtreg-2b (no _cons .0739644 robust SE, no sigma_u/sigma_e/rho, R-style labels)."
+}

@@ -1,0 +1,34 @@
+{
+  "id": "R-regress-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 2: Transforming the dependent variable",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["generate gp100m = 100/mpg", "regress gp100m weight foreign"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "74",
+        "F(2, 71)": "113.97",
+        "Prob > F": "0.0000",
+        "R-squared": "0.7625",
+        "Adj R-squared": "0.7558",
+        "Root MSE": ".63246"
+      },
+      "rows": {
+        "Model": ["91.1761694", "2", "45.5880847"],
+        "Residual": ["28.4000913", "71", ".400001287"],
+        "Total": ["119.576261", "73", "1.63803097"],
+        "weight": [".0016254", ".0001183", "13.74", "0.000", ".0013896", ".0018612"],
+        "foreign": [".6220535", ".1997381", "3.11", "0.003", ".2237871", "1.02032"],
+        "_cons": ["-.0734839", ".4019932", "-0.18", "0.855", "-.8750354", ".7280677"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Fails in the ANOVA table only, in the 8th significant digit: Stata's generate stores gp100m as float (its default type), and Stata's sums of squares are those of the float-rounded variable. R on the float-rounded gp100m: Model 91.17616942, Residual 28.40009135, Total 119.5762608, MS .4000012866 (= Stata); on the double values: 91.17617437, 28.40009362, 119.576268 (= calculator: 91.1761744, 28.4000936, 119.576268). The coefficient table agrees to the printed digits either way."
+}

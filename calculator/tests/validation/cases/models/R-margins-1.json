@@ -1,0 +1,22 @@
+{
+  "id": "R-margins-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins",
+    "where": "Remarks and examples, example 1: A simple case after regress",
+    "url": "https://www.stata.com/manuals/rmargins.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": ["regress y i.sex i.group", "margins sex"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "Male": ["60.56034", ".5781782", "104.74", "0.000", "59.42668", "61.69401"],
+        "Female": ["78.88236", ".5772578", "136.65", "0.000", "77.7505", "80.01422"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Number of obs = 3,000 not checked (thousands separator). The confidence limits differ in the 5th-6th digit: the calculator uses the normal critical value 1.959964 (59.42713, 61.69355; 77.75096, 80.01377) while its column is headed t and P>|t|; Stata (and REGRESSION.md's own description) use t with the residual df, t(.975, 2996) = 1.960755: 60.56034 ± 1.960755 × .5781782 = 59.42668, 61.69401. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
+}

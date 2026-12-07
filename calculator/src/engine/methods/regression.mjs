@@ -26,10 +26,38 @@ register('probit', ctx => {
   if (isFactor(yc)) { need(yc.nlevels === 2, 'Probit needs an outcome with two categories; ' + ctx.y[0] + ' has ' + yc.nlevels + '.'); ctx.d.set(ctx.y[0], yc.codes.map(c => c === null ? NaN : c)); ctx.note('Probit models the chance of ' + yc.levels[1] + ' (coded 1); ' + yc.levels[0] + ' is 0.'); }
   const des = regDesign(ctx);
   const yv = des.y; need(yv.every(v => v >= 0 && v <= 1), 'Probit needs an outcome coded 0/1 (1 = the outcome of interest). Recode ' + ctx.y[0] + ' to 0/1 first (Edit data → Recode).');
-  const m = glm(des, families.binomial('probit')); m.warnings.forEach(w => ctx.warn(w));
+  const oim = ctx.opt('information', 'expected') === 'observed';   // Stata's conventions (the console): OIM, full convergence
+  const m = glm(des, families.binomial('probit'), oim ? { epsilon: 1e-14, maxit: 100 } : {}); m.warnings.forEach(w => ctx.warn(w));
+  // build .122: Stata's probit reports the observed information (OIM); R's glm the expected one, which differs for a
+  // non-canonical link. The console asks for Stata's (options.information = 'observed'); the Tests page keeps R's.
+  if (oim) probitOIM(m, des);
   m.predictions = () => ({ columns: ['Prediction'], rows: m.mu.map(v => [v]) });
   fitout(ctx, m);
+  if (ctx.opt('stataHead', false)) stataHead(ctx, m.logLik, m.logLik - (m.nullDeviance - m.deviance) / 2, m.rank - 1);
 });
+
+// build .122: the header Stata prints above a maximum-likelihood fit (the console asks for it: options.stataHead)
+function stataHead(ctx, ll, ll0, k) {
+  const lr = 2 * (ll - ll0);
+  ctx.table('Stata header', ['Statistic', 'Value'], [['Log likelihood', ll], ['LR chi2', lr], ['df', k], ['Prob > chi2', D.pchisq(lr, k, false)], ['Pseudo R2', ll0 < 0 ? 1 - ll / ll0 : NaN]]);
+}
+// the observed-information covariance of a probit fit: minus the inverse Hessian of the log likelihood at the estimate
+function probitOIM(m, des) {
+  const keep = m.coef.map(v => Number.isFinite(v)), J = keep.map((k, j) => k ? j : -1).filter(j => j >= 0), q = J.length, X = des.X, y = des.y, off = des.offset, wt = des.weights;
+  const H = L.zeros(q, q);
+  for (let i = 0; i < X.length; i++) {
+    let eta = off ? off[i] : 0; for (const j of J) eta += X[i][j] * m.coef[j];
+    const phi = D.dnorm(eta), w = wt ? wt[i] : 1;
+    // second derivative of the log likelihood in eta (y = 1: log Phi(eta); y = 0: log Phi(-eta)), with Mills ratios
+    const r1 = phi / D.pnorm(eta), r0 = phi / D.pnorm(-eta), d2 = y[i] >= 0.5 ? -r1 * (eta + r1) : -r0 * (r0 - eta);
+    for (let a = 0; a < q; a++) { const xa = X[i][J[a]] * w * -d2; if (!xa) continue; for (let b = 0; b < q; b++) H[a][b] += xa * X[i][J[b]]; }
+  }
+  let V; try { V = L.cholInv(H); } catch (e) { return; }
+  const se = m.coef.map(() => NaN); J.forEach((j, a) => { se[j] = Math.sqrt(V[a][a]); });
+  m.se = se; m.V = m.coef.map((_, r) => m.coef.map((_, c) => { const a = J.indexOf(r), b = J.indexOf(c); return a >= 0 && b >= 0 ? V[a][b] : NaN; }));
+  const ct = m.coefTable; ct.rows = ct.rows.map((row, k) => { const j = m.names.indexOf(ct.rownames[k]), z = m.coef[j] / se[j]; return [m.coef[j], se[j], z, 2 * D.pnorm(-Math.abs(z)), ...row.slice(4)]; });
+  m.vcetype = 'OIM';
+}
 
 // common start of the R block: clean(), formula() (+ exposure offset) and, for counts, the outcome check
 function start(ctx, count = false) {
@@ -51,16 +79,26 @@ register('multinomial', ctx => {
   const gr = w => { const g = new Array(nw).fill(0); for (let i = 0; i < n; i++) { probs(w, i, P); const xi = X[i]; for (let k = 0; k < K; k++) { const e = P[k] - (cls[i] === k ? 1 : 0); g[k * np1] += e; for (let j = 0; j < p; j++) g[k * np1 + 1 + j] += e * xi[j]; } } return g; };
   const fit = vmmin(new Array(nw).fill(0), fn, gr, { maxit: 1000, abstol: 1e-4, reltol: 1e-8, mask });
   need(fit.fail === 0, 'Multinomial regression did not converge.');
-  const w = fit.par, Pm = Array.from({ length: n }, (_, i) => Array.from(probs(w, i, new Float64Array(K))));
+  const w = fit.par.slice(), q = (K - 1) * p;
   // multinomHess: information for classes 2..K (terms varying fastest); vcov = ginv(Hessian)
-  const q = (K - 1) * p, H = L.zeros(q, q);
-  for (let i = 0; i < n; i++) { const xi = X[i], pi = Pm[i]; for (let a = 1; a < K; a++) for (let b = 1; b < K; b++) { const c = (a === b ? pi[a] : 0) - pi[a] * pi[b]; if (c === 0) continue; for (let r = 0; r < p; r++) { const v = c * xi[r]; for (let s = 0; s < p; s++) H[(a - 1) * p + r][(b - 1) * p + s] += v * xi[s]; } } }
+  const hessAt = ww => { const H = L.zeros(q, q); for (let i = 0; i < n; i++) { const xi = X[i], pi = Array.from(probs(ww, i, new Float64Array(K))); for (let a = 1; a < K; a++) for (let b = 1; b < K; b++) { const c = (a === b ? pi[a] : 0) - pi[a] * pi[b]; if (c === 0) continue; for (let r = 0; r < p; r++) { const v = c * xi[r]; for (let s = 0; s < p; s++) H[(a - 1) * p + r][(b - 1) * p + s] += v * xi[s]; } } } return H; };
+  // build .122: Stata's mlogit runs to full convergence; nnet stops at reltol 1e-8 (5th digit). The console asks for
+  // Newton steps from nnet's answer until they are below 1e-13 (options.tight); the Tests page keeps nnet's.
+  if (ctx.opt('tight', false)) for (let it = 0; it < 50; it++) {
+    const g = gr(w), gq = []; for (let a = 1; a < K; a++) for (let j = 0; j < p; j++) gq.push(g[a * np1 + 1 + j]);
+    let st; try { st = L.solve(hessAt(w), gq); } catch (e) { break; }
+    let big = 0; for (let a = 1; a < K; a++) for (let j = 0; j < p; j++) { const d = st[(a - 1) * p + j]; w[a * np1 + 1 + j] -= d; big = Math.max(big, Math.abs(d) / (1 + Math.abs(w[a * np1 + 1 + j]))); }
+    if (big < 1e-13) break;
+  }
+  if (ctx.opt('tight', false)) fit.value = fn(w);
+  const H = hessAt(w);
   const V = ginv(H), coef = [], se = [];
   for (let a = 1; a < K; a++) { coef.push(Array.from({ length: p }, (_, j) => w[a * np1 + 1 + j])); se.push(Array.from({ length: p }, (_, j) => Math.sqrt(V[(a - 1) * p + j][(a - 1) * p + j]))); }
   need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Multinomial coefficients or standard errors are not estimable.');
   const zc = D.qnorm(1 - ctx.alpha / 2), rows = [];
   for (let a = 0; a < K - 1; a++) for (let j = 0; j < p; j++) { const b = coef[a][j], s = se[a][j], z = b / s; rows.push([lev[a + 1], des.names[j], b, s, z, 2 * D.pnorm(-Math.abs(z)), b - zc * s, b + zc * s]); }
   ctx.table('Multinomial coefficients', ['Outcome', 'Term', 'Estimate', 'SE', 'Z', 'P', 'Lower', 'Upper'], rows);
+  if (ctx.opt('stataHead', false)) { const nk = new Array(K).fill(0); cls.forEach(c => { if (c != null) nk[c]++; }); const ll0 = nk.reduce((t, c) => t + (c ? c * Math.log(c / n) : 0), 0); stataHead(ctx, -fit.value, ll0, (K - 1) * (p - 1)); }
   ctx.note('Reference outcome: ' + lev[0]);
   const edf = (K - 1) * L.qrR(X).rank, dev = 2 * fit.value, hdr = ''.padEnd(8) + des.names.map(s => s.padStart(12)).join('');
   const mat = m => m.map((r, a) => lev[a + 1].padEnd(8) + r.map(v => fmtSig(v, 6).padStart(12)).join(''));

@@ -1,0 +1,10 @@
+{
+  "id": "R-ci-5", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 5 (option exposure())", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/petri.dta",
+  "commands": ["ci means count, exposure(area)"],
+  "expect": [{ "after": 0,
+    "rows": { "count": ["3", "28", "3.055051", "22.3339", "34.66591"] } }],
+  "status": "ok",
+  "note": "Fails: exposure(area) is silently ignored (the calculator prints the unweighted mean 2.333333, SE .2612546, CI 1.802958-2.863708 over 36 observations). R reproduces Stata: total exposure 3, rate 84/3 = 28, SE 3.0550505, exact CI 22.3338969-34.6659058."
+}

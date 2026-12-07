@@ -1,0 +1,53 @@
+{
+  "id": "R-regress-post-10",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress postestimation",
+    "where": "Remarks and examples, example 10: estat ovtest, estat hettest, estat szroeter and estat imtest",
+    "url": "https://www.stata.com/manuals/rregresspostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["regress price weight foreign##c.mpg", "estat ovtest", "estat hettest", "estat hettest, rhs mtest(bonf)", "estat szroeter, rhs mtest(holm)", "estat imtest"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "F(3, 66)": "7.77",
+        "Prob > F": "0.0002"
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "chi2(1)": "6.50",
+        "Prob > chi2": "0.0108"
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "weight": ["15.24", "1", "0.0004"],
+        "mpg": ["9.04", "1", "0.0106"],
+        "Simultaneous": ["15.60", "4", "0.0036"]
+      }
+    },
+    {
+      "after": 4,
+      "rows": {
+        "weight": ["17.07", "1", "0.0001"],
+        "mpg": ["11.45", "1", "0.0021"]
+      }
+    },
+    {
+      "after": 5,
+      "rows": {
+        "Heteroskedasticity": ["18.86", "10", "0.0420"],
+        "Skewness": ["11.69", "4", "0.0198"],
+        "Kurtosis": ["2.33", "1", "0.1273"],
+        "Total": ["32.87", "15", "0.0049"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "Only estat vif is available; estat ovtest, hettest, szroeter and imtest are refused (\"\"estat\" is not a Stata command this calculator runs\"). The two foreign#c.mpg rows of the mtest tables (6.15 / 6.02 and 6.15 / 6.17) are not listed because their label repeats \"Foreign\"."
+}

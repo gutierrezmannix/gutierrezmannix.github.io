@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-13", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, crossed-effects models: weight on week with crossed random effects for week and pig (pig)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/pig.dta",
+  "commands": ["mixed weight week || _all: R.week || _all: R.id"],
+  "status": "gap",
+  "note": "Console gap: crossed random effects with _all: R.var are not available; the command is refused with 'variable _all names several variables; give one'."
+}

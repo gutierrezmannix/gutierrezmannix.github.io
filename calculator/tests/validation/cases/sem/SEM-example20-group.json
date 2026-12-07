@@ -1,0 +1,12 @@
+{
+  "id": "SEM-example20-group",
+  "area": "sem",
+  "source": {
+    "title": "Stata 19 Structural Equation Modeling Reference Manual, [SEM] Example 20 — Two-factor measurement model by group",
+    "where": "sem (Peer -> peerrel1-4) (Par -> parrel1-4), group(grade)",
+    "url": "https://www.stata.com/manuals/semexample20.pdf"
+  },
+  "commands": ["sem (Peer -> peerrel1 peerrel2 peerrel3 peerrel4) (Par -> parrel1 parrel2 parrel3 parrel4), group(grade)"],
+  "status": "gap",
+  "note": "Multiple-group models are not supported and group() is silently ignored (the pooled model is fitted; [SEM] Examples 20–23). The pooled model of Example 20 is in SEM-example20.json."
+}

@@ -1,0 +1,33 @@
+{
+  "id": "R-regress-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 1: Basic linear regression",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["regress mpg weight foreign"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "74",
+        "F(2, 71)": "69.75",
+        "Prob > F": "0.0000",
+        "R-squared": "0.6627",
+        "Adj R-squared": "0.6532",
+        "Root MSE": "3.4071"
+      },
+      "rows": {
+        "Model": ["1619.2877", "2", "809.643849"],
+        "Residual": ["824.171761", "71", "11.608053"],
+        "Total": ["2443.45946", "73", "33.4720474"],
+        "weight": ["-.0065879", ".0006371", "-10.34", "0.000", "-.0078583", "-.0053175"],
+        "foreign": ["-1.650029", "1.075994", "-1.53", "0.130", "-3.7955", ".4954422"],
+        "_cons": ["41.6797", "2.165547", "19.25", "0.000", "37.36172", "45.99768"]
+      }
+    }
+  ],
+  "status": "ok"
+}

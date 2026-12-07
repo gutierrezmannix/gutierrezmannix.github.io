@@ -1,0 +1,8 @@
+{
+  "id": "ST-stcox-5", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox", "where": "Remarks and examples, example 3: Cox regression with time-varying covariates in multiple-record data (stan3)", "url": "https://www.stata.com/manuals/ststcox.pdf" },
+  "data": "https://www.stata-press.com/data/r19/stan3.dta",
+  "commands": ["stset t1, failure(died) id(id)", "stcox age posttran surg year"],
+  "status": "gap",
+  "note": "Console gap: stset id() (multiple-record data) is refused; Breslow ties not available. Stata: 103 subjects, 172 obs, 75 failures, log likelihood -289.53378, LR chi2(4) = 17.56."
+}

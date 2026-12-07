@@ -1,0 +1,22 @@
+{
+  "id": "R-tabstat-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] tabstat", "where": "Remarks and examples, example 1 (tables by foreign: default; stat() nototal; long format; col(stat) long)", "url": "https://www.stata.com/manuals/rtabstat.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["tabstat price weight mpg rep78, by(foreign)", "tabstat price weight mpg rep78, by(foreign) stat(mean sd min max) nototal", "tabstat price weight mpg rep78, by(foreign) stat(mean sd min max) long format", "tabstat price weight mpg rep78, by(foreign) stat(min mean max) col(stat) long"],
+  "expect": [{ "after": 0,
+    "rows": { "Domestic": ["6072.423", "3317.115", "19.82692", "3.020833"],
+              "Foreign": ["6384.682", "2315.909", "24.77273", "4.285714"],
+              "Total": ["6165.257", "3019.459", "21.2973", "3.405797"] } },
+   { "after": 1,
+    "rows": { "Domestic": ["6072.423", "3317.115", "19.82692", "3.020833"],
+              "Foreign": ["6384.682", "2315.909", "24.77273", "4.285714"] } },
+   { "after": 3,
+    "rows": { "Domestic": ["3291", "6072.423", "15906"],
+              "weight": ["1800", "3317.115", "4840"],
+              "mpg": ["12", "19.82692", "34"],
+              "rep78": ["1", "3.020833", "5"],
+              "Foreign": ["3748", "6384.682", "12990"],
+              "Total": ["3291", "6165.257", "15906"] } }],
+  "status": "gap",
+  "note": "Console gap: tabstat with by() is refused (\"tabstat …, by() is under Univariate → Break down by groups\"). The runner reads only the first line of each group (the SD/Min/Max lines under Domestic and Foreign are not addressable), and the long format table is not checked because its numbers carry thousands separators (6,072.4), which the runner splits."
+}

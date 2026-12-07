@@ -1,0 +1,62 @@
+{
+  "id": "R-oneway-6",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] oneway",
+    "where": "Remarks and examples, example 6 (weighted data, tabulate)",
+    "url": "https://www.stata.com/manuals/roneway.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/census8.dta",
+  "commands": [
+    "oneway drate region [w=pop], tabulate"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "chi2(3)": "5.4971",
+        "Prob>chi2": "0.139"
+      },
+      "rows": {
+        "NE": [
+          "97.15",
+          "5.82",
+          "49135283",
+          "9"
+        ],
+        "N Cntrl": [
+          "88.10",
+          "5.58",
+          "58865670",
+          "12"
+        ],
+        "South": [
+          "87.05",
+          "10.40",
+          "74734029",
+          "16"
+        ],
+        "West": [
+          "75.65",
+          "8.23",
+          "43172490",
+          "13"
+        ],
+        "Between groups": [
+          "2360.92281",
+          "3",
+          "786.974272",
+          "12.17",
+          "0.0000"
+        ],
+        "Within groups": [
+          "2974.09635",
+          "46",
+          "64.6542685"
+        ]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "oneway, tabulate (and bonferroni / scheffe / sidak) is refused from build .122 (it used to be ignored); the weighted ANOVA itself runs with [w=] / [aw=]. Before build .122: Fails: Stata's generic weight [w=pop] (analytic weights assumed for oneway) is silently ignored by oneway, which prints the unweighted ANOVA (Between 4401.61592, F = 16.99; Bartlett chi2(3) = 9.1056, p = 0.028) with no note; summarize refuses it (\"Not a variable: [w=pop]\"). With [aw=pop] the ANOVA table matches Stata exactly (2360.92281 / 2974.09635 / 5335.01916, F = 12.17) but Bartlett's test is not printed. The tabulate option is ignored (no summary table), as in R-oneway-2."
+}

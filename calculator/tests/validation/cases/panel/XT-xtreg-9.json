@@ -1,0 +1,18 @@
+{
+ "id": "XT-xtreg-9",
+ "area": "panel",
+ "source": {
+  "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg",
+  "where": "Remarks and examples, example 9: fixed effects absorbing a high-dimensional categorical variable",
+  "url": "https://www.stata.com/manuals/xtxtreg.pdf"
+ },
+ "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+ "commands": [
+  "xtset idcode year",
+  "set seed 12345",
+  "generate county = runiformint(1,3200)",
+  "xtreg ln_w age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure not_smsa south, fe absorb(county)"
+ ],
+ "status": "gap",
+ "note": "Not reproducible in principle: the example builds county with runiformint(), and the calculator's random-number generator differs from Stata's. Also 'set seed 12345' is refused here ('Only  set level 90 | 95 | 99  is supported.') although CONSOLE.md (build .112) says set seed makes the random functions repeatable. Console gaps as in XT-xtreg-2 (abbreviation ln_w, interactions) plus absorb() is not available ('option absorb not allowed with xtreg here')."
+}

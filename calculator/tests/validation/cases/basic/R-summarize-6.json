@@ -1,0 +1,19 @@
+{
+  "id": "R-summarize-6", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] summarize", "where": "Remarks and examples, example 6 (weights and detail)", "url": "https://www.stata.com/manuals/rsummarize.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census.dta",
+  "commands": ["summarize medage [w=pop], detail"],
+  "expect": [{ "after": 0,
+    "rows": { "1%": ["27.1", "24.2"],
+              "5%": ["27.7", "26.1"],
+              "10%": ["28.2", "27.1", "50"],
+              "25%": ["29.2", "27.4", "225907472"],
+              "50%": ["29.9", "30.11047"],
+              "Largest": ["1.66933"],
+              "75%": ["30.9", "32"],
+              "90%": ["32.1", "32.1", "2.786661"],
+              "95%": ["32.2", "32.2", ".5281972"],
+              "99%": ["34.7", "34.7", "4.494223"] } }],
+  "status": "gap",
+  "note": "Console gap: [w=pop] is refused (see R-summarize-5b). With [aw=pop], detail matches every weighted percentile and moment, but Sum of wgt. prints 50 instead of 225907472 and the title (variable label Median age) prints as \"e\"."
+}

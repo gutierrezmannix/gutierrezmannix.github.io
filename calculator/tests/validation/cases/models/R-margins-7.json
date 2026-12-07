@@ -1,0 +1,34 @@
+{
+  "id": "R-margins-7",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins",
+    "where": "Remarks and examples, example 7: Margins of continuous variables, margins, at(age=40)",
+    "url": "https://www.stata.com/manuals/rmargins.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": [
+    "logistic outcome i.sex i.group sex#group age",
+    "margins, at(age=40)"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "At: age": "40"
+      },
+      "rows": {
+        "_cons": [
+          ".1133603",
+          ".0070731",
+          "16.03",
+          "0.000",
+          ".0994972",
+          ".1272234"
+        ]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "margins, at() with values is refused from build .122 (it used to be ignored and print a grid). Not yet available. Before build .122: The values in at() are ignored: the console prints margins at a default grid of ten ages (1._at: age = 20, 2._at: age = 24.44444 … 10._at: age = 60), for at(age=40) and for at(age=(30 35 40 45 50)) alike. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
+}

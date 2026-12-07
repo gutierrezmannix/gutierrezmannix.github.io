@@ -1,0 +1,8 @@
+{
+  "id": "ST-ststest-3", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts test", "where": "Remarks and examples: log-rank, stratified, Wilcoxon, Tarone-Ware, Peto-Peto, Fleming-Harrington and Cox tests of posttran (stan3, Stanford heart transplant)", "url": "https://www.stata.com/manuals/stststest.pdf" },
+  "data": "https://www.stata-press.com/data/r19/stan3.dta",
+  "commands": ["stset t1, failure(died) id(id)", "sts test posttran", "generate group = 1 if year <= 69", "replace group=2 if year>=70 & year<=72", "replace group=3 if year>=73", "sts test posttran, strata(group)", "sts test posttran, wilcoxon", "sts test posttran, tware", "sts test posttran, peto", "sts test posttran, fh(0 3)", "sts test posttran, cox"],
+  "status": "gap",
+  "note": "stan3.dta is multiple-record data stored as stset t1, failure(died) id(id) (the manual uses stset, noshow); the stored setting is spelled out. Console gaps: stset accepts only failure() — id() (multiple records per subject, entry at the previous record's end, time-varying posttran) is refused ('option id not allowed with stset here'); sts test accepts only logrank, so strata(), wilcoxon, tware, peto, fh(), cox and detail are refused."
+}

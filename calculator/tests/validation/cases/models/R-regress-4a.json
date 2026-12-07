@@ -1,0 +1,32 @@
+{
+  "id": "R-regress-4a",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 4: Suppressing the constant term (noconstant)",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["regress weight length, noconstant"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "74",
+        "F(1, 73)": "3450.13",
+        "Prob > F": "0.0000",
+        "R-squared": "0.9793",
+        "Adj R-squared": "0.9790",
+        "Root MSE": "451.68"
+      },
+      "rows": {
+        "Model": ["703869302", "1", "703869302"],
+        "Residual": ["14892897.8", "73", "204012.299"],
+        "Total": ["718762200", "74", "9713002.7"],
+        "length": ["16.29829", ".2774752", "58.74", "0.000", "15.74528", "16.8513"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The noconstant option is silently ignored: the console prints the model with a constant (F(1, 72) = 613.27, R-squared 0.8949, length 33.01988, _cons -3186.047) without any warning."
+}

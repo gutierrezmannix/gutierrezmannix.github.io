@@ -1,0 +1,11 @@
+{
+  "id": "R-bitest-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] bitest", "where": "Remarks and examples, example 1 (bitest)", "url": "https://www.stata.com/manuals/rbitest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/quick.dta",
+  "commands": ["bitest quick == 0.3"],
+  "expect": [{ "after": 0,
+    "values": { "Pr(k >= 7)": "0.131143", "Pr(k <= 7)": "0.949987", "Pr(k <= 1 or k >= 7)": "0.166410" },
+    "rows": { "quick": ["15", "7", "4.5", "0.30000", "0.46667"] } }],
+  "status": "ok",
+  "note": "The same example's second command (, detail) is R-bitest-1b."
+}

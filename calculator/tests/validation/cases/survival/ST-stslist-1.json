@@ -1,0 +1,8 @@
+{
+  "id": "ST-stslist-1", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts list", "where": "Remarks and examples: sts list, by(posttran) and risktable(10 40 to 170) (stan3)", "url": "https://www.stata.com/manuals/ststslist.pdf" },
+  "data": "https://www.stata-press.com/data/r19/stan3.dta",
+  "commands": ["stset t1, failure(died) id(id)", "sts list, by(posttran)", "sts list, risktable(10 40 to 170) by(posttran)"],
+  "status": "gap",
+  "note": "stan3 is stored as multiple-record data; spelled out. Console gaps: stset id() is refused; sts list has no risktable() or tmax()."
+}

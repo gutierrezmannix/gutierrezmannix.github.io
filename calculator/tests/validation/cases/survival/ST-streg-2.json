@@ -1,0 +1,8 @@
+{
+  "id": "ST-streg-2", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, example 2: the same fit redisplayed with nohr (kva)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/kva.dta",
+  "commands": ["stset failtime", "streg load bearings, distribution(weibull) nohr"],
+  "status": "gap",
+  "note": "Console gaps: as ST-streg-1 (the manual replays with 'streg, nohr'; replay without variables is not available either). Stata PH coefficients: load .4695753 (.1177884), bearings -1.667069 (.6949745), _cons -45.13191 (10.60663). The calculator would print the AFT coefficients instead (load -0.060357)."
+}

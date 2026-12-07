@@ -1,0 +1,52 @@
+{
+  "id": "R-regress-post-12b",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress postestimation",
+    "where": "Remarks and examples, example 12: correlate, then the model without triceps and its estat vif",
+    "url": "https://www.stata.com/manuals/rregresspostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/bodyfat.dta",
+  "commands": ["correlate triceps thigh midarm", "regress bodyfat thigh midarm", "estat vif"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "obs": "20"
+      },
+      "rows": {
+        "thigh": ["0.9238", "1.0000"],
+        "midarm": ["0.4578", "0.0847", "1.0000"]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "20",
+        "F(2, 17)": "29.40",
+        "Prob > F": "0.0000",
+        "R-squared": "0.7757",
+        "Adj R-squared": "0.7493",
+        "Root MSE": "2.5565"
+      },
+      "rows": {
+        "Model": ["384.279748", "2", "192.139874"],
+        "Residual": ["111.109765", "17", "6.53586854"],
+        "Total": ["495.389513", "19", "26.0731323"],
+        "thigh": [".8508818", ".1124482", "7.57", "0.000", ".6136367", "1.088127"],
+        "midarm": [".0960295", ".1613927", "0.60", "0.560", "-.2444792", ".4365383"],
+        "_cons": ["-25.99696", "6.99732", "-3.72", "0.002", "-40.76001", "-11.2339"]
+      }
+    },
+    {
+      "after": 2,
+      "rows": {
+        "midarm": ["1.01", "0.992831"],
+        "thigh": ["1.01", "0.992831"],
+        "Mean VIF": ["1.01"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The triceps row of the correlation matrix (1.0000) is not checked: the header line of the matrix also starts with \"triceps\", so the runner would read the header."
+}

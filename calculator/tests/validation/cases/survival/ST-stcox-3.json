@@ -1,0 +1,12 @@
+{
+  "id": "ST-stcox-3", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox", "where": "Remarks and examples, example 2 continued: hazard ratio for 5-year age changes after replace age = age/5 (drugtr)", "url": "https://www.stata.com/manuals/ststcox.pdf" },
+  "data": "https://www.stata-press.com/data/r19/drugtr.dta",
+  "commands": ["stset studytime, failure(died)", "replace age = age/5", "stcox drug age, nolog"],
+  "expect": [{ "after": 2,
+    "rows": { "Number of observations": ["48"], "Log likelihood": ["-83.323544"],
+              "drug1": [".1048772", null, ".0430057", ".2557622"],
+              "age": ["1.764898", null, "1.224715", "2.543338"] } }],
+  "status": "gap",
+  "note": "Same gap as ST-stcox-2 (Breslow ties not available; the calculator fits Efron). Stata: HR age 1.764898 (SE .3290196). Rows in the calculator's layout (output-fidelity): stcox prints R/coxph tables — a 'Hazard ratios' table (exp(coef), exp(-coef), lower .95, upper .95) and a 'Coefficients' table (coef, se(coef), z, Pr(>|z|), CI) whose rows carry the same labels, so only the first (hazard-ratio) row of each term is reachable: checked as HR, CI lower, CI upper (null = exp(-coef)). 0/1 regressors are entered as i.var and labelled var1. Not printed: the SE of the hazard ratio, No. of subjects / failures / time at risk, LR chi2 and Prob > chi2."
+}

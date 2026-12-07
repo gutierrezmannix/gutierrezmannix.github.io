@@ -1,0 +1,30 @@
+{
+  "id": "SEM-example1-sbentler",
+  "area": "sem",
+  "source": {
+    "title": "Stata 19 Structural Equation Modeling Reference Manual, [SEM] Example 1 — Single-factor measurement model",
+    "where": "Satorra–Bentler scaled chi2 test: sem (x1 x2 x3 x4 <- X), vce(sbentler)",
+    "url": "https://www.stata.com/manuals/semexample1.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/sem_1fmm.dta",
+  "commands": ["sem (x1 x2 x3 x4 <- X), vce(sbentler)"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "500",
+        "Satorra--Bentler scaled test: chi2(2)": "1.59"
+      },
+      "rows": {
+        "_cons": ["99.518", ".6419311", "155.03", "0.000", "98.25984", "100.7762"],
+        "var(e.x1)": ["115.6865", "7.744173", "101.4617", "131.9055"],
+        "var(e.x2)": ["105.0445", "6.499187", "93.04833", "118.5872"],
+        "var(e.x3)": ["101.2572", "7.00047", "88.42551", "115.9509"],
+        "var(e.x4)": ["144.0406", "145.6607", "19.84766", "1045.347"],
+        "var(X)": ["89.93921", "11.2763", "70.34416", "114.9927"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Fails on purpose (build .122): the console accepts vce(sbentler) but ignores it and prints the OIM standard errors under an \"OIM\" header (e.g. SE of x1 _cons .6412888 instead of Satorra–Bentler .6419311) and no scaled test. The same silent ignoring applies to every sem option except method() and standardized: nm1, group(), cov(), covstr(), reliability(), vce(). The console should reject what it cannot fit. Needs the runner to wait for the SEM fit (run() must also wait while c._cpWaitUntil > Date.now()); a first sem on a fresh page is usually captured without it."
+}

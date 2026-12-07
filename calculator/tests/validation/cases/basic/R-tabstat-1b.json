@@ -1,0 +1,13 @@
+{
+  "id": "R-tabstat-1b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] tabstat", "where": "Remarks and examples, example 1 (stat(n mean cv q) col(stat) without by())", "url": "https://www.stata.com/manuals/rtabstat.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["tabstat price weight mpg rep78, stat(n mean cv q) col(stat)"],
+  "expect": [{ "after": 0,
+    "rows": { "price": ["74", "6165.257", ".478406", "4195", "5006.5", "6342"],
+              "weight": ["74", "3019.459", ".2573949", "2240", "3190", "3600"],
+              "mpg": ["74", "21.2973", ".2716543", "18", "20", "25"],
+              "rep78": ["69", "3.405797", ".290661", "3", "3", "4"] } }],
+  "status": "ok",
+  "note": "Fails: the abbreviation stat() of statistics() is silently ignored (only the Mean row is printed), and col(stat) is ignored too. Typed as statistics(n mean cv q) or s(...), the calculator prints all 24 numbers correctly (N 74 74 74 69; CV .478406 .2573949 .2716543 .290661; p25/p50/p75 as in the manual) but with statistics in rows and variables in columns, i.e. columns(statistics) is not honored."
+}

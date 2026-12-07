@@ -1,0 +1,14 @@
+{
+  "id": "R-summarize-4", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] summarize", "where": "Remarks and examples, example 4 (factor variables)", "url": "https://www.stata.com/manuals/rsummarize.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto2.dta",
+  "commands": ["summarize i.rep78"],
+  "expect": [{ "after": 0,
+    "rows": { "Poor": ["69", ".0289855", ".1689948", "0", "1"],
+              "Fair": ["69", ".115942", ".3225009", "0", "1"],
+              "Average": ["69", ".4347826", ".4993602", "0", "1"],
+              "Good": ["69", ".2608696", ".4423259", "0", "1"],
+              "Excellent": ["69", ".1594203", ".3687494", "0", "1"] } }],
+  "status": "gap",
+  "note": "Console gap: factor-variable notation in summarize is refused (\"Not a variable: i.rep78\")."
+}

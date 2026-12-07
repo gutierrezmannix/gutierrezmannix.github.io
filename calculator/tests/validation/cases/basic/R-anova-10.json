@@ -1,0 +1,20 @@
+{
+  "id": "R-anova-10", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 10 (interaction of continuous and categorical variables)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census2.dta",
+  "commands": ["anova drate region c.age region#c.age", "quietly summarize age", "generate mage = age - r(mean)", "anova drate region c.mage region#c.mage"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "50", "R-squared": "0.7365", "Root MSE": "7.24852", "Adj R-squared": "0.6926" },
+    "rows": { "Model": ["6167.7737", "7", "881.11053", "16.77", "0.0000"],
+              "region": ["188.7136", "3", "62.904534", "1.20", "0.3225"],
+              "age": ["873.4256", "1", "873.4256", "16.62", "0.0002"],
+              "region#age": ["135.69116", "3", "45.230387", "0.86", "0.4689"],
+              "Residual": ["2206.7263", "42", "52.541102"],
+              "Total": ["8374.5", "49", "170.90816"] } },
+   { "after": 3,
+    "rows": { "region": ["1166.1473", "3", "388.71578", "7.40", "0.0004"],
+              "mage": ["873.4256", "1", "873.4256", "16.62", "0.0002"],
+              "region#mage": ["135.69116", "3", "45.230387", "0.86", "0.4689"] } }],
+  "status": "gap",
+  "note": "Console gap: anova with a factor-by-continuous interaction (region#c.age) is refused (\"analysis of covariance here takes one factor and continuous covariates\"). The runner also cannot run quietly (handled in the console page's cpRun, which the runner bypasses; see report)."
+}

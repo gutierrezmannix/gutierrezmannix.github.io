@@ -1,0 +1,13 @@
+{
+  "id": "ST-stcox-4", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox", "where": "Remarks and examples, Cox regression with continuous time-varying covariates: stcox age drug1 drug2 (drugtr2)", "url": "https://www.stata.com/manuals/ststcox.pdf" },
+  "data": "https://www.stata-press.com/data/r19/drugtr2.dta",
+  "commands": ["stset time, failure(cured)", "stcox age drug1 drug2"],
+  "expect": [{ "after": 1,
+    "rows": { "Number of observations": ["45"], "Log likelihood": ["-101.92504"],
+              "age": [".8759449", null, ".8276873", ".9270162"],
+              "drug1": ["1.008482", null, "1.000041", "1.016994"],
+              "drug2": ["1.00189", null, ".9925323", "1.011337"] } }],
+  "status": "gap",
+  "note": "Console gap: Breslow ties (Stata's default) not available — the calculator fits Efron: log likelihood -101.334 (R efron -101.334198), HR age 0.873604 (R .87360394), drug1 1.00841, drug2 1.00158; Stata (Breslow) -101.92504, .8759449, 1.008482, 1.00189. drug1/drug2 are doses (not 0/1), so they keep their names. The stset summary matches Stata (45 obs, 36 failures, 677.9 at risk, last exit 30). The follow-up models with tvc()/texp() and with generated drug1emt/drug2emt need _t, which the console does not create. Rows in the calculator's layout (output-fidelity): stcox prints R/coxph tables — a 'Hazard ratios' table (exp(coef), exp(-coef), lower .95, upper .95) and a 'Coefficients' table (coef, se(coef), z, Pr(>|z|), CI) whose rows carry the same labels, so only the first (hazard-ratio) row of each term is reachable: checked as HR, CI lower, CI upper (null = exp(-coef)). 0/1 regressors are entered as i.var and labelled var1. Not printed: the SE of the hazard ratio, No. of subjects / failures / time at risk, LR chi2 and Prob > chi2."
+}

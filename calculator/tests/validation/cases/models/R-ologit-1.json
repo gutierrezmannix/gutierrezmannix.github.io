@@ -1,0 +1,47 @@
+{
+  "id": "R-ologit-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ologit",
+    "where": "Remarks and examples, example 1",
+    "url": "https://www.stata.com/manuals/rologit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/fullauto.dta",
+  "commands": ["tabulate rep77 foreign, chi2", "ologit rep77 foreign"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Pearson chi2(4)": "13.8619",
+        "Pr": "0.008"
+      },
+      "rows": {
+        "Poor": ["2", "1", "3"],
+        "Fair": ["10", "1", "11"],
+        "Average": ["20", "7", "27"],
+        "Good": ["13", "7", "20"],
+        "Excellent": ["0", "5", "5"],
+        "Total": ["45", "21", "66"]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "66",
+        "LR chi2(1)": "7.97",
+        "Prob > chi2": "0.0047",
+        "Log likelihood": "-85.908161",
+        "Pseudo R2": "0.0444"
+      },
+      "rows": {
+        "foreign": ["1.455878", ".5308951", "2.74", "0.006", ".4153425", "2.496413"],
+        "/cut1": ["-2.765562", ".5988208", "-3.939229", "-1.591895"],
+        "/cut2": ["-.9963603", ".3217706", "-1.627019", "-.3657016"],
+        "/cut3": [".9426153", ".3136398", ".3278925", "1.557338"],
+        "/cut4": ["3.123351", ".5423257", "2.060412", "4.18629"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The tabulate heading uses the variable name (rep77, Foreign) where Stata uses the variable label (Repair record 1977, Foreign)."
+}

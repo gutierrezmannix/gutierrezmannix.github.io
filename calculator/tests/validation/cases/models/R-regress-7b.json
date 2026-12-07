@@ -1,0 +1,58 @@
+{
+  "id": "R-regress-7b",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 7: xtreg, re / xtreg, fe and hausman",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/regsmpl.dta",
+  "commands": ["xtreg ln_wage age c.age#c.age tenure, re", "estimates store random", "xtreg ln_wage age c.age#c.age tenure, fe", "hausman . random"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Wald chi2(3)": "4717.05",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "age": [".0568296", ".0026958", "21.08", "0.000", ".0515459", ".0621132"],
+        "c.age#c.age": ["-.0007566", ".0000447", "-16.93", "0.000", "-.0008441", "-.000669"],
+        "tenure": [".0260135", ".0007477", "34.79", "0.000", ".0245481", ".0274789"],
+        "_cons": [".6136792", ".0394611", "15.55", "0.000", ".5363368", ".6910216"],
+        "sigma_u": [".33542449"],
+        "sigma_e": [".29674679"],
+        "rho": [".56095413"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "F(3, 23399)": "1243.00",
+        "Prob > F": "0.0000"
+      },
+      "rows": {
+        "age": [".0522751", ".002783", "18.78", "0.000", ".0468202", ".05773"],
+        "c.age#c.age": ["-.0006717", ".0000461", "-14.56", "0.000", "-.0007621", "-.0005813"],
+        "tenure": [".021738", ".000799", "27.21", "0.000", ".020172", ".023304"],
+        "_cons": [".687178", ".0405944", "16.93", "0.000", ".6076103", ".7667456"],
+        "sigma_u": [".38743138"],
+        "sigma_e": [".29674679"],
+        "rho": [".6302569"]
+      }
+    },
+    {
+      "after": 3,
+      "values": {
+        "chi2(3)": "336.62"
+      },
+      "rows": {
+        "age": [".0522751", ".0568296", "-.0045545", ".0006913"],
+        "c.age#c.age": ["-.0006717", "-.0007566", ".0000849", ".0000115"],
+        "tenure": [".021738", ".0260135", "-.0042756", ".0002816"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "Panel models are outside this regression area but complete the example. xtreg is refused (\"declare the panel first: xtset id year\") although regsmpl.dta carries its xtset settings (Stata reads them from the file); the console's xtreg also clusters SEs by the panel id by default, unlike Stata's default. estimates store and hausman are not commands of the console. Also c.age#c.age (see R-regress-7a)."
+}

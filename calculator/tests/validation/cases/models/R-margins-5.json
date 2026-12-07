@@ -1,0 +1,25 @@
+{
+  "id": "R-margins-5",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins",
+    "where": "Remarks and examples, example 5: Margins with interaction terms",
+    "url": "https://www.stata.com/manuals/rmargins.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": ["logistic outcome i.sex i.group sex#group", "margins sex group"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "1": [".3211001", ".0176403", "18.20", "0.000", ".2865257", ".3556744"],
+        "2": [".1152127", ".0099854", "11.54", "0.000", ".0956417", ".1347838"],
+        "3": [".0265018", ".0109802", "2.41", "0.016", ".0049811", ".0480226"],
+        "Male": [".1561738", ".0132774", "11.76", "0.000", ".1301506", ".182197"],
+        "Female": [".1983749", ".0101546", "19.54", "0.000", ".1784723", ".2182776"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "margins with two terms is refused (see R-margins-4); margins sex and margins group typed separately match all 20 numbers (checked with a runner that waits for the margins poll). The logistic table prints the sex#group rows as \"Female × g\" (truncated, twice) instead of Stata's sex#group block with Female#2 / Female#3."
+}

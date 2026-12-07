@@ -1,0 +1,9 @@
+{
+  "id": "ST-stset-2", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stset", "where": "Remarks and examples, example 2: single-record data with censoring (kva2)", "url": "https://www.stata.com/manuals/ststset.pdf" },
+  "data": "https://www.stata-press.com/data/r19/kva2.dta",
+  "commands": ["stset failtime, failure(failed)"],
+  "expect": [{ "after": 0, "values": { "At risk from t": "0", "Earliest observed entry t": "0", "Last observed exit t": "140" } }],
+  "status": "ok",
+  "note": "The calculator prints Stata's stset summary (Failure event: failed!=0 & failed<.; 12 total observations, 0 exclusions, 12 remaining, 11 failures, 896 total analysis time) and these match the manual, but the runner can check only the 'label = number' lines: the counts are printed number-first ('12  total observations'), which neither valueOf nor rowNumbers reads (runner limitation, see report)."
+}

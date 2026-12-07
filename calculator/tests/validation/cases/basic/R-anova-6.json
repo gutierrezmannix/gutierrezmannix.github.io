@@ -1,0 +1,16 @@
+{
+  "id": "R-anova-6", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 6 (sequential sums of squares)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "data": "https://www.stata-press.com/data/r19/systolic.dta",
+  "commands": ["anova systolic disease drug disease#drug, sequential"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "58", "R-squared": "0.4560", "Root MSE": "10.5096", "Adj R-squared": "0.3259" },
+    "rows": { "Model": ["4259.3385", "11", "387.21259", "3.51", "0.0013"],
+              "disease": ["488.63938", "2", "244.31969", "2.21", "0.1210"],
+              "drug": ["3063.4329", "3", "1021.1443", "9.25", "0.0001"],
+              "disease#drug": ["707.26626", "6", "117.87771", "1.07", "0.3958"],
+              "Residual": ["5080.8167", "46", "110.45254"],
+              "Total": ["9340.1552", "57", "163.86237"] } }],
+  "status": "gap",
+  "note": "Console gap: the sequential option is refused (\"sequential sums of squares are not available here\"), although the calculator's own \"Analysis of variance\" block already is R's sequential table in typed order (see R-anova-4). R anova(lm(systolic ~ disease*drug)) gives Stata's values: 488.64, 3063.43, 707.27."
+}

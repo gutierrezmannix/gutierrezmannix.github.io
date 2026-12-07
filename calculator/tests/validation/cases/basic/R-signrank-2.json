@@ -1,0 +1,14 @@
+{
+  "id": "R-signrank-2", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] signrank", "where": "Remarks and examples, example 2 (signtest)", "url": "https://www.stata.com/manuals/rsignrank.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel.dta",
+  "commands": ["signtest mpg1 = mpg2"],
+  "expect": [{ "after": 0,
+    "values": { "Binomial(n = 11, x >= 3, p = 0.5)": "0.9673", "Binomial(n = 11, x >= 8, p = 0.5)": "0.1133", "min(1, 2*Binomial(n = 11, x >= 8, p = 0.5))": "0.2266" },
+    "rows": { "Positive": ["3", "5.5"],
+              "Negative": ["8", "5.5"],
+              "Zero": ["1", "1"],
+              "All": ["12", "12"] } }],
+  "status": "gap",
+  "note": "Console gap: signtest is not a command here (\"signtest is not a Stata command this calculator runs\")."
+}

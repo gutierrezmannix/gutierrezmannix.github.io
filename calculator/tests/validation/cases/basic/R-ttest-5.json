@@ -1,0 +1,13 @@
+{
+  "id": "R-ttest-5", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ttest", "where": "Remarks and examples, example 5 (two-sample t test compared with one-way ANOVA): oneway on all four regions", "url": "https://www.stata.com/manuals/rttest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census.dta",
+  "commands": ["oneway medage region"],
+  "expect": [{ "after": 0,
+    "values": { "chi2(3)": "10.5757", "Prob>chi2": "0.014" },
+    "rows": { "Between groups": ["46.3961903", "3", "15.4653968", "7.56", "0.0003"],
+              "Within groups": ["94.1237947", "46", "2.04616945"],
+              "Total": ["140.519985", "49", "2.8677548"] } }],
+  "status": "ok",
+  "note": "The example's two commands restricted with `if region==1 | region==4` are R-ttest-5b."
+}

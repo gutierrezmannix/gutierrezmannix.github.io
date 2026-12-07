@@ -1,0 +1,11 @@
+{
+  "id": "R-ttest-6", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ttest", "where": "Remarks and examples, example 6 (immediate form, one sample)", "url": "https://www.stata.com/manuals/rttest.pdf"},
+  "csv": "x\n1\n",
+  "commands": ["ttesti 24 62.6 15.8 75"],
+  "expect": [{ "after": 0,
+    "values": { "t": "-3.8448", "Degrees of freedom": "23", "Pr(T < t)": "0.0004", "Pr(|T| > |t|)": "0.0008", "Pr(T > t)": "0.9996" },
+    "rows": { "x": ["24", "62.6", "3.225161", "15.8", "55.92825", "69.27175"] } }],
+  "status": "ok",
+  "note": "Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+}

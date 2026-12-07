@@ -1,0 +1,103 @@
+{
+  "id": "R-logistic-1b",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logistic",
+    "where": "Remarks and examples, example 1: age4 model, then logit to replay it as coefficients",
+    "url": "https://www.stata.com/manuals/rlogistic.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw.dta",
+  "commands": [
+    "generate age4 = age/4",
+    "logistic low age4 lwt i.race smoke ptl ht ui",
+    "logit"
+  ],
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "189",
+        "LR chi2(8)": "33.22",
+        "Prob > chi2": "0.0001",
+        "Log likelihood": "-100.724",
+        "Pseudo R2": "0.1416"
+      },
+      "rows": {
+        "age4": [
+          "-.1084012",
+          ".1458017",
+          "-0.74",
+          "0.457",
+          "-.3941673",
+          ".1773649"
+        ],
+        "lwt": [
+          "-.0151508",
+          ".0069259",
+          "-2.19",
+          "0.029",
+          "-.0287253",
+          "-.0015763"
+        ],
+        "Black": [
+          "1.262647",
+          ".5264101",
+          "2.40",
+          "0.016",
+          ".2309024",
+          "2.294392"
+        ],
+        "Other": [
+          ".8620792",
+          ".4391532",
+          "1.96",
+          "0.050",
+          ".0013548",
+          "1.722804"
+        ],
+        "smoke": [
+          ".9233448",
+          ".4008266",
+          "2.30",
+          "0.021",
+          ".137739",
+          "1.708951"
+        ],
+        "ptl": [
+          ".5418366",
+          ".346249",
+          "1.56",
+          "0.118",
+          "-.136799",
+          "1.220472"
+        ],
+        "ht": [
+          "1.832518",
+          ".6916292",
+          "2.65",
+          "0.008",
+          ".4769494",
+          "3.188086"
+        ],
+        "ui": [
+          ".7585135",
+          ".4593768",
+          "1.65",
+          "0.099",
+          "-.1418484",
+          "1.658875"
+        ],
+        "_cons": [
+          ".4612239",
+          "1.20459",
+          "0.38",
+          "0.702",
+          "-1.899729",
+          "2.822176"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (model replay with display options; odds ratios). Before: Replay (`logit` with no variables) is refused (\"logit needs an outcome and at least one predictor\"). The preceding `logistic low age4 …` prints exactly this coefficient table (all 45 numbers match), because the console's logistic shows coefficients (see R-logistic-1)."
+}

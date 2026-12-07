@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-5", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, example 4: three-level model, random intercepts for region and state (productivity)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/productivity.dta",
+  "commands": ["mixed gsp private emp hwy water other unemp || region: || state:"],
+  "status": "gap",
+  "note": "Console gap: only one random-effects level is accepted (one '|| group:' equation). The command is refused with the misleading message 'one random slope at most here:  || id: x' (the second '|| state:' is read as slopes). Stata: Number of obs 816; Wald chi2(6) = 18829.06; Log likelihood = 1430.5017; private .2671484 (.0212591), emp .754072 (.0261868), hwy .0709767 (.023041), water .0761187 (.0139248), other -.0999955 (.0169366), unemp -.0058983 (.0009031), _cons 2.128823 (.1543854); region var(_cons) .0014506, state var(_cons) .0062757, var(Residual) .0013461."
+}

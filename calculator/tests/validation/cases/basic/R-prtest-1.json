@@ -1,0 +1,10 @@
+{
+  "id": "R-prtest-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] prtest", "where": "Remarks and examples, example 1 (one-sample test of proportion)", "url": "https://www.stata.com/manuals/rprtest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["prtest foreign == 0.4"],
+  "expect": [{ "after": 0,
+    "values": { "Number of obs": "74", "z": "-1.8034", "Pr(Z < z)": "0.0357", "Pr(|Z| > |z|)": "0.0713", "Pr(Z > z)": "0.9643" },
+    "rows": { "foreign": [".2972973", ".0531331", ".1931583", ".4014363"] } }],
+  "status": "ok"
+}

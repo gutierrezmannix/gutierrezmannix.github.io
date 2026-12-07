@@ -1,0 +1,12 @@
+{
+  "id": "R-correlate-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] correlate", "where": "Remarks and examples, example 1 (correlate with a varlist)", "url": "https://www.stata.com/manuals/rcorrelate.pdf"},
+  "data": "https://www.stata-press.com/data/r19/census13.dta",
+  "commands": ["correlate mrgrate dvcrate medage"],
+  "expect": [{ "after": 0,
+    "values": { "obs": "50" },
+    "rows": { "dvcrate": ["0.7700", "1.0000"],
+              "medage": ["-0.0177", "-0.2229", "1.0000"] } }],
+  "status": "ok",
+  "note": "The example's first command (correlate with no varlist) is R-correlate-1b. Not checked: the first variable's row (mrgrate 1.0000), because the runner matches the table's header line (whose first column is blank) before the row itself; see report."
+}

@@ -1,0 +1,23 @@
+{
+ "id": "ST-stcox-8",
+ "area": "survival",
+ "source": {
+  "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox",
+  "where": "Remarks and examples, multiple-failure data: stcox x1 x2, vce(robust) and vce(cluster id) (mfail)",
+  "url": "https://www.stata.com/manuals/ststcox.pdf"
+ },
+ "data": "https://www.stata-press.com/data/r19/mfail.dta",
+ "commands": [
+  "stcox x1 x2, vce(robust)",
+  "stgen nf = nfailures()",
+  "egen newid = group(id nf)",
+  "sort newid t",
+  "by newid: replace t = t - t0[1]",
+  "by newid: gen newt0 = t0 - t0[1]",
+  "stset t, id(newid) failure(d) time0(newt0) noshow",
+  "stcox x1 x2, vce(robust) nolog",
+  "stcox x1 x2, vce(cluster id) nolog"
+ ],
+ "status": "gap",
+ "note": "mfail is stored as multiple-failure st data (id, t0, t). Console gaps: the stored st settings are not read and stset id()/time0() is refused; stgen is not available; vce(robust)/vce(cluster) are refused by stcox; Breslow ties not available. Stata (first model): 926 subjects, 1,734 obs, 808 failures, log pseudolikelihood -4978.1914, Wald chi2(2) = 152.13; HR x1 2.273456 (.1868211), x2 .329011 (.0523425)."
+}

@@ -1,0 +1,18 @@
+{
+  "id": "R-signrank-1", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] signrank", "where": "Remarks and examples, example 1 (signrank)", "url": "https://www.stata.com/manuals/rsignrank.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel.dta",
+  "commands": ["signrank mpg1 = mpg2"],
+  "expect": [{ "after": 0,
+    "values": { "z": "-1.973", "Prob > |z|": "0.0485" },
+    "rows": { "Positive": ["3", "13.5", "38.5"],
+              "Negative": ["8", "63.5", "38.5"],
+              "Zero": ["1", "1", "1"],
+              "All": ["12", "78", "78"],
+              "Unadjusted variance": ["162.50"],
+              "Adjustment for ties": ["-1.62"],
+              "Adjustment for zeros": ["-0.25"],
+              "Adjusted variance": ["160.62"] } }],
+  "status": "ok",
+  "note": "The exact p-value (Exact prob = 0.0479) is not printed by the calculator: see R-signrank-1b. Output fidelity: the exact values -1.625 and 160.625 print as -1.63 and 160.63 (rounding half up); Stata prints -1.62 and 160.62 (C printf, round half to even on the exact binary value). Within the one-unit tolerance."
+}

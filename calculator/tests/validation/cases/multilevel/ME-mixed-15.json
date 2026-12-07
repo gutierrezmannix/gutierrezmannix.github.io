@@ -1,0 +1,8 @@
+{
+  "id": "ME-mixed-15", "area": "multilevel",
+  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, survey data: two-level model with sampling weights at both levels (pisa2000)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "data": "https://www.stata-press.com/data/r19/pisa2000.dta",
+  "commands": ["mixed isei female high_school college one_for both_for test_lang [pw=w_fstuwt] || id_school:, pweight(wnrschbw) pwscale(size)"],
+  "status": "gap",
+  "note": "Console gap: weights are refused ('mixed runs unweighted here — drop [pw=w_fstuwt]'); level weights pweight() and pwscale() are not available."
+}

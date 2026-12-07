@@ -1,0 +1,12 @@
+{
+  "id": "R-ttest-4", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ttest", "where": "Remarks and examples, example 4 (paired t test)", "url": "https://www.stata.com/manuals/rttest.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel.dta",
+  "commands": ["ttest mpg1==mpg2"],
+  "expect": [{ "after": 0,
+    "values": { "t": "-2.2444", "Degrees of freedom": "11", "Pr(T < t)": "0.0232", "Pr(|T| > |t|)": "0.0463", "Pr(T > t)": "0.9768" },
+    "rows": { "mpg1": ["12", "21", ".7881701", "2.730301", "19.26525", "22.73475"],
+              "mpg2": ["12", "22.75", ".9384465", "3.250874", "20.68449", "24.81551"],
+              "diff": ["12", "-1.75", ".7797144", "2.70101", "-3.46614", "-.0338602"] } }],
+  "status": "ok"
+}

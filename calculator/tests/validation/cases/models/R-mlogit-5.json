@@ -1,0 +1,53 @@
+{
+  "id": "R-mlogit-5",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] mlogit",
+    "where": "Fitting constrained models, example 5: test [Uninsure], constraint, mlogit …, constraints(1), lrtest",
+    "url": "https://www.stata.com/manuals/rmlogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/sysdsn1.dta",
+  "commands": [
+    "mlogit insure age male nonwhite i.site",
+    "test [Uninsure]",
+    "estimates store unconstrained",
+    "constraint 1 [Uninsure]",
+    "mlogit insure age male nonwhite i.site, constraints(1)",
+    "lrtest unconstrained ."
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "chi2( 5)": "9.31",
+        "Prob > chi2": "0.0973"
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "Wald chi2(5)": "29.70",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-539.75643"
+      },
+      "rows": {
+        "Prepaid           age": ["-.0107025", ".0060039", "-1.78", "0.075", "-.0224699", ".0010649"],
+        "Prepaid         male1": [".4963616", ".1939683", "2.56", "0.010", ".1161907", ".8765324"],
+        "Prepaid     nonwhite1": [".9421369", ".2252094", "4.18", "0.000", ".5007346", "1.383539"],
+        "Prepaid         site2": [".2530912", ".2029465", "1.25", "0.212", "-.1446767", ".6508591"],
+        "Prepaid         site3": ["-.5521773", ".2187237", "-2.52", "0.012", "-.9808678", "-.1234869"],
+        "Prepaid   (Intercept)": [".1792752", ".3171372", "0.57", "0.572", "-.4423023", ".8008527"],
+        "Uninsure  (Intercept)": ["-1.87351", ".1601099", "-11.70", "0.000", "-2.18732", "-1.5597"]
+      }
+    },
+    {
+      "after": 5,
+      "values": {
+        "LR chi2(5)": "10.79",
+        "Prob > chi2": "0.0557"
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "test, estimates store, constraint, the constraints() option and lrtest are not available in the console."
+}

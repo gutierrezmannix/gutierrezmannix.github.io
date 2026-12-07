@@ -1,0 +1,14 @@
+{
+  "id": "ST-streg-3b", "area": "survival",
+  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, example 3: Weibull model in the AFT metric (kva) — stset with an explicit all-ones failure variable", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/kva.dta",
+  "commands": ["generate fail = 1", "stset failtime, failure(fail)", "streg load bearings, distribution(weibull) time nolog"],
+  "expect": [{ "after": 2,
+    "rows": { "Number of observations": ["12"], "Log likelihood": ["5.6934189"],
+              "load": ["-.060357", ".0062214", "-9.70", "0.000", "-.0725507", "-.0481632"],
+              "bearings1": [".2142771", ".0746451", "2.87", "0.004", ".0679753", ".3605789"],
+              "(Intercept)": ["5.80104", ".1752301", "33.11", "0.000", "5.457595", "6.144485"],
+              "Log(scale)": [null, ".2317074"] } }],
+  "status": "ok",
+  "note": "Variant of ST-streg-3: 'stset failtime' (all records fail) is written as generate fail = 1 / stset failtime, failure(fail), which declares the same data (12 failures, 896 at risk). All coefficients, SEs, z, p and CIs agree with Stata. Two findings: (1) log likelihood convention — the calculator prints R survreg's -44.3968 (density of t); Stata prints 5.6934189, which is the same fit on the log-time scale: Stata = R + sum of ln(t_i) over failures (50.09022), as R confirms (survreg loglik -44.39683). A student comparing with Stata sees a different log likelihood (and AIC/BIC). (2) layout — Stata's ancillary /ln_p = 2.051552 (.2317074; 1.597414-2.505691) is printed by the calculator as Log(scale) = -ln_p = -2.05155 with the CI negated, and p = 7.779969, 1/p = .1285352 are not printed; only the SE of that row is checked. _cons is '(Intercept)' and is listed after the ancillary row; 0/1 bearings is labelled bearings1."
+}

@@ -1,0 +1,34 @@
+{
+  "id": "R-margins-3",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins",
+    "where": "Remarks and examples, example 3: Average response versus response at average (atmeans)",
+    "url": "https://www.stata.com/manuals/rmargins.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": ["logistic outcome i.sex i.group", "margins sex", "margins sex, atmeans"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "Male": [".1286796", ".0111424", "11.55", "0.000", ".106841", ".1505182"],
+        "Female": [".1905087", ".0089719", "21.23", "0.000", ".1729241", ".2080933"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "1.group": ".3996667",
+        "2.group": ".3726667",
+        "3.group": ".2276667"
+      },
+      "rows": {
+        "Male": [".0966105", ".0089561", "10.79", "0.000", ".0790569", ".1141641"],
+        "Female": [".1508362", ".0118064", "12.78", "0.000", ".127696", ".1739764"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The atmeans option of the typed margins command is silently ignored: the console prints the predictive margins again (Male .1286796, Female .1905087) under \"Predictive margins\", with no At: legend, instead of Stata's \"Adjusted predictions\" at the means. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
+}

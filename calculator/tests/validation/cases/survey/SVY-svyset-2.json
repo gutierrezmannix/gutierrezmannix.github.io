@@ -1,0 +1,8 @@
+{
+  "id": "SVY-svyset-2", "area": "survey",
+  "source": { "title": "Stata 19 Survey Data Reference Manual, [SVY] svyset", "where": "Remarks and examples, multistage designs and replication weights: svyset su1 … || su2 …, and jackknife replicate weights (stage5a, stage5a_jkw)", "url": "https://www.stata.com/manuals/svysvyset.pdf" },
+  "data": "https://www.stata-press.com/data/r19/stage5a.dta",
+  "commands": ["svyset su1 [pweight=pw], fpc(fpc1) || su2, fpc(fpc2) strata(strata)"],
+  "status": "gap",
+  "note": "Console gap: multistage designs (|| su2, …), fpc(), vce(jackknife/brr/bootstrap/sdr) and replicate weights (jkrweight(), stage5a_jkw.dta) are not available. svyset accepts the multistage line without error and keeps only the first stage (echo: 'PSU su1 · strata none · weight pw' — the second-stage strata(strata) is not even picked up as first-stage strata) — a silent misreading rather than a refusal. These svyset examples print only the design settings, no estimates."
+}

@@ -1,0 +1,12 @@
+{
+  "id": "XT-xtreg-2b", "area": "panel",
+  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 2: fixed-effects (within) model — same model with the squares and the 2.race indicator generated first", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": ["xtset idcode year", "generate age2 = age^2", "generate ttl_exp2 = ttl_exp^2", "generate tenure2 = tenure^2", "generate black = race == 2 if !missing(race)", "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, fe"],
+  "expect": [{ "after": 5,
+    "rows": { "Number of observations": ["28091"],
+              "age": [".0359987"], "age2": ["-.000723"], "ttl_exp": [".0334668"], "ttl_exp2": [".0002163"],
+              "tenure": [".0357539"], "tenure2": ["-.0019701"], "not_smsa1": ["-.0890108"], "south1": ["-.0606309"] } }],
+  "status": "ok",
+  "note": "Variant of XT-xtreg-2 (which the console cannot run as typed): age^2, ttl_exp^2, tenure^2 and the 2.race indicator are generated, and ln_wage is spelled out; the model and sample are the same (28,091 obs). Only the coefficients are checked: the calculator's xtreg always reports standard errors clustered by idcode (Stata's example prints conventional SEs; the clustered ones are checked in XT-xtreg-3b). Output-fidelity: R-style 'Model summary' table, 0/1 regressors labelled not_smsa1 / south1, no _cons (Stata 1.03732), no sigma_u/sigma_e/rho/R-squared/F, and the time-invariant grade and black are dropped without the '(omitted)' rows Stata prints; the summary shows 'Log likelihood .', 'AIC .', 'BIC .'."
+}

@@ -1,0 +1,18 @@
+{
+  "id": "R-mean-3", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] mean", "where": "Remarks and examples, example 3 (standardized means)", "url": "https://www.stata.com/manuals/rmean.pdf"},
+  "data": "https://www.stata-press.com/data/r19/hbp.dta",
+  "commands": ["egen strata = group(age race sex) if inlist(year, 1990, 1992)", "by strata, sort: gen stdw = _N", "mean hbp, over(city year) stdize(strata) stdweight(stdw)", "mean hbp, over(city year) stdize(strata) stdweight(stdw) nostdrescale"],
+  "expect": [{ "after": 2,
+    "values": { "N. of std strata": "24", "Number of obs": "455" },
+    "rows": { "1 1990": [".058642", ".0296273", ".0004182", ".1168657"],
+              "1 1992": [".0117647", ".0113187", "-.0104789", ".0340083"],
+              "3 1990": [".1011211", ".0268566", ".0483425", ".1538998"],
+              "5 1990": [".0277778", ".0155121", "-.0027066", ".0582622"] } },
+   { "after": 3,
+    "rows": { "1 1990": [".0073302", ".0037034", ".0000523", ".0146082"],
+              "3 1990": [".0155271", ".0041238", ".007423", ".0236312"],
+              "5 1992": [".0088735", "0"] } }],
+  "status": "gap",
+  "note": "Console gaps: egen ... if inlist(year, 1990, 1992) fails (\"Could not read the condition inlist(year\": the comma inside inlist() is taken as the start of the options, although CONSOLE.md lists inlist() among supported conditions); by ...: gen with _N is refused by design; mean ignores over(), stdize() and stdweight() (it prints the overall mean .0486726 of 1,130 observations)."
+}

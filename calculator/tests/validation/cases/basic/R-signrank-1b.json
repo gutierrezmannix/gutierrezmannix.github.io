@@ -1,0 +1,10 @@
+{
+  "id": "R-signrank-1b", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] signrank", "where": "Remarks and examples, example 1 (exact p-value, printed by default for n <= 200)", "url": "https://www.stata.com/manuals/rsignrank.pdf"},
+  "data": "https://www.stata-press.com/data/r19/fuel.dta",
+  "commands": ["signrank mpg1 = mpg2"],
+  "expect": [{ "after": 0,
+    "values": { "Exact prob": "0.0479" } }],
+  "status": "gap",
+  "note": "Console gap: signrank does not print the exact p-value (Stata prints Exact prob by default for n <= 200; here 0.0479). Everything else in the output is checked in R-signrank-1. R (coin::wilcoxsign_test, distribution = \"exact\", zero.method = \"Pratt\", which keeps the zero difference in the ranking as Stata does) gives 0.04785156, = Stata's 0.0479; with zero.method = \"Wilcoxon\" (zero dropped) it would be 0.046875."
+}

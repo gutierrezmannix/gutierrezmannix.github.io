@@ -1,0 +1,23 @@
+{
+  "id": "R-regress-5b",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] regress",
+    "where": "Remarks and examples, example 5: tabulate foreign, summarize(gpmw)",
+    "url": "https://www.stata.com/manuals/rregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": ["generate gpmw = ((1/mpg)/weight)*100*1000", "tabulate foreign, summarize(gpmw)"],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "Domestic": ["1.6090039", ".16845182", "52"],
+        "Foreign": ["1.8551565", ".30186861", "22"],
+        "Total": ["1.6821844", ".24263113", "74"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The summarize() option of tabulate is silently ignored: the console prints the one-way frequency table (Freq., Percent, Cum.) instead of the means and standard deviations of gpmw by foreign."
+}

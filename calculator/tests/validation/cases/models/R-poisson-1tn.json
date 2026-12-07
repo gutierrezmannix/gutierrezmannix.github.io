@@ -1,0 +1,29 @@
+{
+  "id": "R-poisson-1tn",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] poisson",
+    "where": "Remarks and examples, technical note after example 1: ln(n) as a covariate",
+    "url": "https://www.stata.com/manuals/rpoisson.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/airline.dta",
+  "commands": ["generate lnN=ln(n)", "poisson injuries XYZowned lnN"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "9",
+        "LR chi2(2)": "19.15",
+        "Prob > chi2": "0.0001",
+        "Log likelihood": "-22.332276",
+        "Pseudo R2": "0.3001"
+      },
+      "rows": {
+        "XYZowned": [".6840667", ".3895877", "1.76", "0.079", "-.0795111", "1.447645"],
+        "lnN": ["1.424169", ".3725155", "3.82", "0.000", ".6940517", "2.154285"],
+        "_cons": ["4.863891", ".7090501", "6.86", "0.000", "3.474178", "6.253603"]
+      }
+    }
+  ],
+  "status": "ok"
+}

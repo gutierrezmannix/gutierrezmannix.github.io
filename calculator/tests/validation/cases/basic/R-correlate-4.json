@@ -1,0 +1,12 @@
+{
+  "id": "R-correlate-4", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] correlate", "where": "Remarks and examples, example 4 (pwcorr with obs and sig)", "url": "https://www.stata.com/manuals/rcorrelate.pdf"},
+  "data": "https://www.stata-press.com/data/r19/auto1.dta",
+  "commands": ["pwcorr mpg price rep78 foreign, obs sig"],
+  "expect": [{ "after": 0,
+    "rows": { "price": ["-0.4594", "1.0000"],
+              "rep78": ["0.3739", "0.0066", "1.0000"],
+              "foreign": ["0.3613", "0.0487", "0.5922", "1.0000"] } }],
+  "status": "ok",
+  "note": "Only the first line of each row (the correlations) is readable by the runner; the significance and obs lines under them match the manual on screen (0.0000; 0.0016 0.9574; 0.0016 0.6802 0.0000; obs 74/74 69 69 69/74 74 69 74). The example's other two commands are R-correlate-4b. Not checked: the first variable's row (mpg 1.0000), because the runner matches the table's header line (whose first column is blank) before the row itself; see report."
+}

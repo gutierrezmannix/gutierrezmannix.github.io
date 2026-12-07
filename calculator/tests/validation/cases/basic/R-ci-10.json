@@ -1,0 +1,12 @@
+{
+  "id": "R-ci-10", "area": "basic",
+  "source": {"title": "Stata 19 Base Reference Manual, [R] ci", "where": "Remarks and examples, example 10 (Bonett interval, nonnormal data)", "url": "https://www.stata.com/manuals/rci.pdf"},
+  "data": "https://www.stata-press.com/data/r19/peas_tdist.dta",
+  "commands": ["ci variances weight, sd", "ci variances weight, sd bonett"],
+  "expect": [{ "after": 0,
+    "rows": { "weight": ["8", "2.226558", "1.472143", "4.531652"] } },
+   { "after": 1,
+    "rows": { "weight": ["8", "2.226558", "1.137505", "5.772519"] } }],
+  "status": "gap",
+  "note": "Console gap: ci variances is not available. R reproduces the normal-based interval: sd 2.2265584 [1.4721429, 4.5316523]."
+}
