@@ -1,3 +1,79 @@
+# Timelines over dates — build 2026-12-07.125
+
+Charts → Timelines used to run only over a number variable (a year, a wave number). A survey fielded every day keeps
+its date as text, so the Timeline could not use it. The Nationscape file (Democracy Fund + UCLA, 2019–2021) is an
+example: `start_date` holds "2020-11-13 07:34:27" and `ns_source_wave` holds "ns20200402" or "ns20200402_parallel".
+
+## What changed
+
+- **Over (time) lists date variables.** These are text that reads as dates (2019-07-18, 7/18/2019, Jul 18 2019,
+  18 jul 2019, 2019m7, 2019q3, ns20190718, ns20200402_parallel, ns20190718.dta …), numbers written yyyymmdd
+  (20190718), and Stata dates kept as numbers (`%tq`, `%tw`, `%ty`; `%td`, `%tc` and `%tm` are already turned into
+  text dates by the reader). Text dates are marked "(dates)" in the list. A variable counts as dates when at least 95%
+  of its non-blank values read as dates. Values that do not read are left out, and the note says how many there are,
+  with an example.
+- **Time step: Day · Week · Month · Quarter · Year.** A week runs Monday to Sunday and is labelled by its Monday.
+  The automatic step is the finest one with at most 120 points and, on average, 100 or more people a point. A % from
+  100 people moves about ±10 points by chance. Nationscape (7,418 rows over 19 months) starts by month. The
+  smoothing labels follow the step: "3-week average", "5-month average".
+- **A calendar axis.** Ticks fall on calendar boundaries (days, Mondays, months, quarters, years), the finest that fit
+  the width: "Jul 2019 · Oct 2019 · Jan 2020", "2020 Q1", "13 Nov 2020". Tooltips name the point ("week of 13 Jul
+  2020"). The data table writes 2020-07-13 (a day, or a week by its Monday), 2020-07 or 2020q3. Its column says
+  what was counted ("Week of (start_date)"). The titles end ", by week".
+- **From / To take dates:** 2020-03-01, 3/1/2020, 2020-03, 2020q1 or 2020. From starts at the step that holds that
+  day. To runs to the end of the month, quarter or year it names. A value that is not a date says how to write one.
+  For date axes, Customize hides X minimum, maximum and interval.
+- **"Not asked" is not an answer.** Nationscape codes a question that a wave did not ask as 888 = "Not Asked", in 175
+  variables. Before, it was a line in "% giving each answer" and part of the 100%. Answers labelled Not asked,
+  skipped, legitimate skip, not shown or "no se le preguntó" are now grey and left out by default. **Leave out →
+  nothing** puts them back. Don't know / Not sure (999) is still counted by default, as No sabe has been since build
+  .95: it is an answer, shown in grey, and Leave out removes it in one click.
+- **Two new notes.** (1) When the outcome covers only part of the dates: "trump_biden has values only from Jul 2019 to
+  Sep 2020, while start_date runs from Jul 2019 to Feb 2021: the rows outside have no answer and are left out".
+  (2) When points rest on fewer than 30 people: "The point for Feb 2021 (n = 25) rests on fewer than 30 people: read
+  it with care, or choose a longer Time step".
+- **Long titles wrap** onto a second line instead of running off the chart. Survey question labels are often long.
+- **Print in console** reads the date first, then counts it by the same step, in Stata (`date(substr(start_date, 1,
+  10), "YMD")`, `date(ustrregexs(0), "YMD") if ustrregexm(wave, "[0-9]{8}")`, `_day - mod(dow(_day) + 6, 7)` for the
+  Monday, `mofd()`, `qofd()`, `year()`, `keep if` for From / To) and in R (`as.Date`, `format(day, "%u")` …). It now
+  also leaves out what the page leaves out (`tabulate y if !inlist(y, 888), generate(_a)`). Before, it put the text
+  variable straight into `collapse … by(start_date)` and `twoway line`.
+
+## What the Nationscape file showed
+
+These were found on the Nationscape file (7,418 rows × 739 variables). The raw file is not in the repository.
+
+| Issue | Before | Now |
+| --- | --- | --- |
+| `start_date` and `ns_source_wave` are text | not offered under Over (time) | listed as dates |
+| one point per day, about 13 people a day | — | counted by week, month … (month chosen automatically) |
+| axis and tooltips | numbers | calendar labels |
+| 6% of waves end in `_parallel` | — | read as that wave's date (parallel samples join their week) |
+| 888 = Not Asked in 175 variables | counted as an answer | left out by default |
+| `trump_biden` asked only until the 10 Sep 2020 wave | 1,585 rows "left out" with no reason given | a note gives the dates |
+| first and last months are thin (Jul 2019: 210 rows, Feb 2021: 25) | no warning | a note names them |
+| question labels cut at 80 characters by Stata ("…in the 202...") | title ran off the chart | wraps; edit it in Customize |
+| printed Stata code | `by(start_date)` on text | reads the date first |
+
+Still to keep in mind:
+
+- `start_date` is in UTC. An interview at 9 pm in California is dated the next day. This matters by day, not by week
+  or month. Use `ns_source_wave` to work by the survey's own weekly waves (Time step → Day gives one point per wave).
+- The R code from Print in console takes an unweighted `aggregate()`. The page and the Stata code use the weight.
+
+## Tests
+
+`tests/timeline-dates.test.mjs` (10 tests). It uses a synthetic survey: 1,200 respondents over the first half of
+2020, with dates as text, as wave folders and as yyyymmdd numbers. It also reads `tests/data/timeline-dates.dta`,
+written by `tests/timeline-dates-reference.R` with haven, which holds `%td`, `%tc`, `%tm` and `%tq` dates. It checks:
+
+- weighted and unweighted means and % by day, week, month and quarter against a plain calendar calculation
+  (JavaScript `Date`, independent of the calculator's day codes);
+- the automatic step, calendar ticks, tooltips and table dates;
+- From / To and the error for a value that is not a date;
+- Not Asked left out by default, the notes, and every Stata date format giving the same table as the text date;
+- the Stata and R code. The R code is run with Rscript when it is installed, and matches the page.
+
 # Year axes and the X interval — build 2026-11-02.72
 
 - **Timelines (and any chart over years)** label the x axis at evenly spaced years, including years with no data.

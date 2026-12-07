@@ -34,6 +34,9 @@ function readOne(raw) {
   if (!s) return null;
   let m;
   if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/))) return ['daily', dayCode(+m[1], +m[2], +m[3])];
+  // build .125: yyyymmdd written together (20190718), alone or between a short prefix and suffix of letters, with a file
+  // extension or not — survey wave folders such as ns20190718, ns20200402_parallel or ns20190718.dta
+  if ((m = s.match(/^(?:[A-Za-z_]{1,16}[-_]?)?(\d{4})(\d{2})(\d{2})(?:[-_][A-Za-z]{1,16})?(?:\.[A-Za-z0-9]{1,5})?$/))) return ['daily', dayCode(+m[1], +m[2], +m[3])];
   if ((m = s.match(/^(\d{4})[-/.](\d{1,2})$/))) return ['monthly', monthCode(+m[1], +m[2])];
   if ((m = s.match(/^(\d{4}) ?[mM](\d{1,2})$/))) return ['monthly', monthCode(+m[1], +m[2])];
   if ((m = s.match(/^(\d{4}) ?[-/ ]? ?[qQ]([1-4])$/))) return ['quarterly', quarterCode(+m[1], +m[2])];
@@ -47,6 +50,8 @@ function readOne(raw) {
   return ['bad', NaN];
 }
 
+// build .125: the day number (days since 1 Jan 1960, Stata's %td) of a calendar date, NaN if there is no such day
+export function tsdDayCode(y, m, d) { return dayCode(y, m, d); }
 // Reads a text column. order: 'auto' | 'mdy' | 'dmy' (only used for 11/01/2011-style dates).
 export function tsdReadText(values, order = 'auto') {
   const kinds = new Map(), parsed = new Array(values.length);

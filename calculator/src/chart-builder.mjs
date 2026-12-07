@@ -82,7 +82,9 @@ function cbCtx(model, o) {
 function cbHead(C, model, W, legendKeys) {
   const o = C.o, out = [], title = o.title != null ? o.title : model.title || '', sub = o.subtitle != null ? o.subtitle : model.subtitle || '';
   let y = 14;
-  if (title) { y += C.F.title; out.push(C.T(24, y, title, `fill="${CBC.ink}"`, C.F.title, false, 800)); y += 6; }
+  // build .125: a long title (a survey question's label) wraps onto a second line instead of running off the chart; bold
+  // letters are measured about 8% wider
+  if (title) { cbWrap(title, W - 48, C.F.title * 1.08, 2).forEach((l, i) => { y += C.F.title + (i ? 4 : 0); out.push(C.T(24, y, l, `fill="${CBC.ink}"`, C.F.title, false, 800)); }); y += 6; }
   if (sub) { // GM26 .95: a long subtitle wraps (at most 3 lines) instead of running off the chart
     const words = String(sub).split(' '), lines = []; let cur = '';
     for (const wd of words) { const t = cur ? cur + ' ' + wd : wd; if (cur && cbTextW(t, C.F.sub) > W - 48) { lines.push(cur); cur = wd; } else cur = t; }
@@ -121,6 +123,45 @@ function cbSpread(items, gap, lo, hi) {
 }
 
 // ---- the dispatcher
+// build .125: calendar dates on a time axis. M.xDate = { kind: 'day' | 'month' | 'quarter', step: 'day' | 'week' | 'month' |
+// 'quarter' }: the codes are Stata's (days since 1 Jan 1960, months since Jan 1960, quarters since 1960q1)
+const CB_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], CB_DAY0 = Date.UTC(1960, 0, 1);
+function cbYmd(code, kind) { if (kind === 'month') return [1960 + Math.floor(code / 12), ((code % 12) + 12) % 12, 1]; if (kind === 'quarter') return [1960 + Math.floor(code / 4), (((code % 4) + 4) % 4) * 3, 1]; const d = new Date(CB_DAY0 + Math.round(code) * 86400000); return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()]; }
+export function cbDateLab(code, xd, fmt) {
+  if (!cbNum(code)) return '';
+  const [y, m, d] = cbYmd(code, xd.kind), q = Math.floor(m / 3) + 1;
+  if (fmt === 'year') return String(y);
+  if (fmt === 'month' || (!fmt && xd.kind === 'month')) return CB_MON[m] + ' ' + y;
+  if (fmt === 'quarter' || (!fmt && xd.kind === 'quarter')) return y + ' Q' + q;
+  if (fmt === 'long') return xd.kind === 'month' ? CB_MON[m] + ' ' + y : xd.kind === 'quarter' ? y + ' Q' + q : (xd.step === 'week' ? 'week of ' : '') + d + ' ' + CB_MON[m] + ' ' + y;
+  return d + ' ' + CB_MON[m] + ' ' + y;
+}
+// the date as written in a data table: 2020-07-13 (days and weeks, a week by its Monday), 2020-07, 2020q3
+export function cbDateIso(code, xd) {
+  if (!cbNum(code)) return '';
+  const [y, m, d] = cbYmd(code, xd.kind), p2 = k => String(k).padStart(2, '0');
+  return xd.kind === 'month' ? y + '-' + p2(m + 1) : xd.kind === 'quarter' ? y + 'q' + (Math.floor(m / 3) + 1) : y + '-' + p2(m + 1) + '-' + p2(d);
+}
+// ticks on calendar boundaries: the finest of days, weeks, months, quarters or years whose labels fit
+export function cbDateTicks(lo, hi, xd, PW, width) {
+  const cands = xd.kind === 'day' ? [['day', 1], ['day', 2], ['day', 7], ['day', 14], ['month', 1], ['month', 2], ['month', 3], ['month', 6], ['year', 1], ['year', 2], ['year', 5], ['year', 10], ['year', 20], ['year', 50]]
+    : xd.kind === 'month' ? [['month', 1], ['month', 2], ['month', 3], ['month', 6], ['year', 1], ['year', 2], ['year', 5], ['year', 10], ['year', 20], ['year', 50]]
+      : [['quarter', 1], ['quarter', 2], ['year', 1], ['year', 2], ['year', 5], ['year', 10], ['year', 20], ['year', 50]];
+  const dayOf = (y, m) => Math.round((Date.UTC(y, m, 1) - CB_DAY0) / 86400000);
+  const codeOf = (y, m) => xd.kind === 'day' ? dayOf(y, m) : xd.kind === 'month' ? (y - 1960) * 12 + m : (y - 1960) * 4 + Math.floor(m / 3);
+  const make = ([u, n]) => {
+    const out = [];
+    if (u === 'day') { const s0 = n === 7 || n === 14 ? Math.ceil(lo) + (((7 - ((Math.ceil(lo) + 4) % 7)) % 7)) : Math.ceil(lo); for (let t = s0; t <= hi && out.length < 400; t += n) out.push(t); return out; }
+    const [y0] = cbYmd(Math.floor(lo), xd.kind), [y1] = cbYmd(Math.ceil(hi), xd.kind);
+    for (let y = y0; y <= y1 && out.length < 400; y++) for (let m = 0; m < 12; m++) {
+      if (u === 'year' && (m || y % n)) continue; if (u === 'quarter' && (m % 3 || (Math.floor(m / 3) + (y - 1960) * 4) % n)) continue; if (u === 'month' && (y * 12 + m) % n) continue;
+      const t = codeOf(y, m); if (t >= lo && t <= hi) out.push(t); }
+    return out;
+  };
+  let best = null;
+  for (const cd of cands) { const ticks = make(cd), fmt = cd[0] === 'day' ? 'day' : cd[0]; if (ticks.length < 2 && best) continue; const wMax = Math.max(20, ...ticks.slice(0, 40).map(t => width(cbDateLab(t, xd, fmt)))); best = { ticks, fmt }; if (ticks.length * wMax * 1.3 <= PW) break; }
+  return best || { ticks: [], fmt: null };
+}
 export function cbScene(model, o = {}) {
   if (!model) throw Error('Nothing to draw.');
   const C = cbCtx(model, o);
@@ -286,10 +327,12 @@ function cbDrawXY(C, M) {
   // x ticks. GM26 .72: a time axis in whole years is evenly spaced, years without data included (2016, 2017, 2018, 2019 …);
   // o.xStep sets the interval (1 = every year, 2 = every two years …); "Every year with data" keeps the old labels
   let xt; const obsX = [...new Set(series.flatMap(s => s.pts.map(p => p.x)))].filter(cbNum).sort((a, b) => a - b);
-  const xLab = t => M.xLabels && M.xLabels[t] != null ? String(M.xLabels[t]) : String(t);
+  let dateFmt = null; const xLab = t => M.xDate ? cbDateLab(t, M.xDate, dateFmt) : M.xLabels && M.xLabels[t] != null ? String(M.xLabels[t]) : String(t);
   const xStep = Number(o.xStep) > 0 ? Number(o.xStep) : 0, labW = Math.max(...(obsX.length ? obsX : [2000]).map(t => cbTextW(xLab(t), C.F.tick, true)), cbTextW('2000', C.F.tick, true));
   const years = M.xTime && !M.xLabels && obsX.length > 0 && obsX.every(Number.isInteger);
-  if (M.xTime && (o.everyX || (!years && o.everyX == null && (obsX.length <= 16 || M.xLabels))) && obsX.length <= 60) {
+  // build .125: a calendar axis (days, weeks, months, quarters): ticks on calendar boundaries that fit the width
+  if (M.xDate) { const D = cbDateTicks(xr[0], xr[1], M.xDate, PW, txt => cbTextW(txt, C.F.tick, true)); xt = D.ticks; dateFmt = D.fmt; }
+  else if (M.xTime && (o.everyX || (!years && o.everyX == null && (obsX.length <= 16 || M.xLabels))) && obsX.length <= 60) {
     const fit = xStep ? Math.max(1, Math.round(xStep)) : Math.max(1, Math.ceil(obsX.length * labW * 1.4 / PW)); xt = obsX.filter((_, i) => i % fit === 0);
   } else if (years) {
     const lo = Math.max(Math.ceil(xr[0] - 1e-9), o.xmin !== '' && o.xmin != null && cbNum(Number(o.xmin)) ? Math.ceil(Number(o.xmin)) : obsX[0]), hi = Math.floor(xr[1] + 1e-9);
@@ -330,7 +373,7 @@ function cbDrawXY(C, M) {
     if (s.style === 'fit') plot.push(`<line x1="${X(s.pts[0].x).toFixed(1)}" y1="${Y(s.pts[0].y).toFixed(1)}" x2="${X(s.pts[s.pts.length - 1].x).toFixed(1)}" y2="${Y(s.pts[s.pts.length - 1].y).toFixed(1)}" stroke="${C.col(s.key, si) === CBC.dim ? CBC.dim : s.color || CBC.ink}" stroke-width="2.4"/>`);
     if (s.ciBars) s.pts.forEach(p => { if (cbNum(p.lo) && cbNum(p.hi)) plot.push(`<line x1="${X(p.x).toFixed(1)}" x2="${X(p.x).toFixed(1)}" y1="${Y(p.lo).toFixed(1)}" y2="${Y(p.hi).toFixed(1)}" stroke="${c}" stroke-width="2"/>`); });
     const markers = s.markers != null ? s.markers : (o.markers !== false && (s.style === 'line' || s.style === 'area') && s.pts.length <= 60);
-    if (markers || s.ciBars) s.pts.forEach(p => plot.push(`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${s.pts.length > 30 ? 3 : 4.2}" fill="${p.part ? '#FFFFFF' : c}" stroke="${p.part ? c : '#FFFFFF'}" stroke-width="${p.part ? 2 : 1.4}"><title>${cbEsc((multi ? C.nm(s.key) + ' · ' : '') + (M.xTime ? p.x : cbFmt(p.x)) + ': ' + C.vfmt(p.y, pct) + (cbNum(p.lo) ? ' [' + C.vfmt(p.lo, pct) + ', ' + C.vfmt(p.hi, pct) + ']' : '') + (p.n != null ? ' (n = ' + p.n.toLocaleString('en-US') + ')' : '') + (p.win ? ' · ' + p.win + (p.part ? ' times pooled (window cut at the edge)' : ' times pooled') : ''))}</title></circle>`));
+    if (markers || s.ciBars) s.pts.forEach(p => plot.push(`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${s.pts.length > 30 ? 3 : 4.2}" fill="${p.part ? '#FFFFFF' : c}" stroke="${p.part ? c : '#FFFFFF'}" stroke-width="${p.part ? 2 : 1.4}"><title>${cbEsc((multi ? C.nm(s.key) + ' · ' : '') + (M.xTime ? (M.xDate ? cbDateLab(p.x, M.xDate, 'long') : p.x) : cbFmt(p.x)) + ': ' + C.vfmt(p.y, pct) + (cbNum(p.lo) ? ' [' + C.vfmt(p.lo, pct) + ', ' + C.vfmt(p.hi, pct) + ']' : '') + (p.n != null ? ' (n = ' + p.n.toLocaleString('en-US') + ')' : '') + (p.win ? ' · ' + p.win + (p.part ? ' times pooled (window cut at the edge)' : ' times pooled') : ''))}</title></circle>`));
   });
   // values on the chart
   const vk = o.valueKeys && o.valueKeys.length ? new Set(o.valueKeys.map(String)) : null;

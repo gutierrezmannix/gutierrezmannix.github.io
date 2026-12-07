@@ -4,13 +4,13 @@
   cbSet(p) { this.csSet(typeof p === 'function' ? p(this.cbC()) : p); }
   cbSwitch(k) {
     const S = this.state, cur = this.cbC(), next = (S.csPages || {})[k] || {}, keep = {};
-    ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'title', 'subtitle', 'source', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'ci'].forEach(f => { if (cur[f] != null && next[f] == null) keep[f] = cur[f]; });
+    ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'title', 'subtitle', 'source', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'ci', 'tstep'].forEach(f => { if (cur[f] != null && next[f] == null) keep[f] = cur[f]; });
     this.setState(s => ({ csPages: Object.assign({}, s.csPages, { [k]: Object.assign({}, keep, next) }) }), () => this.csOpen(k));
   }
   cbNumeric() { return (this.state.cols || []).filter(v => { const m = this.effMeta(v.name); return m && (m.type === 'numeric' || m.treatAs === 'numeric'); }); }
   cbVarSel(key, label, type, optional, extra) {
-    const h = React.createElement, c = this.cbC(), list = type === 'num' ? this.cbNumeric() : (this.state.cols || []);
-    const opts = [['', optional ? 'None' : 'Pick a variable…']].concat(list.map(v => [v.name, v.name + (v.label ? ' — ' + String(v.label).slice(0, 40) : '')]));
+    const h = React.createElement, c = this.cbC(), list = type === 'num' ? this.cbNumeric() : type === 'time' ? this.cbTimeVars() : (this.state.cols || []);
+    const opts = [['', optional ? 'None' : 'Pick a variable…']].concat(list.map(v => [v.name, v.name + (type === 'time' && this.cbIsDate(v.name) ? ' (dates)' : '') + (v.label ? ' — ' + String(v.label).slice(0, 40) : '')]));
     return this.tlField(label, this.tlSelect(c[key] || '', opts, val => this.cbSet(Object.assign({ [key]: val }, extra || {})), label, { className: 'tl-select cb-vsel' }));
   }
   cbChoice(key, label, options, def) { const c = this.cbC(); return this.tlField(label, this.tlSelect(c[key] != null ? c[key] : def, options, val => this.cbSet({ [key]: val }), label)); }
@@ -113,8 +113,11 @@
         if (cnt.size > (labelled ? 60 : 30)) return null;
       }
       if (!cnt.size) return null;
-      const MISS = /no aplica|no sabe|no respond|ns\s*\/\s*nr|no contest|no recuerda|no especificad|sin respuesta|not applicable|n\/a\b|don.?t know|dk\b|refus|no answer|missing|prefer not/i;
-      const codes = [...cnt.keys()].map(k => { const xm = xk.get(k), code = numeric && !xm ? codeOf.get(k) : null, l = xm ? labOf(this._E.dtaXCode(xm)) : numeric ? labOf(code) : null, label = l != null && String(l).trim() !== '' ? String(l) : k; return { key: k, code, label, n: cnt.get(k), miss: !!xm || umk.has(k) || MISS.test(label), ext: xm || 0 }; });
+      const MISS = /no aplica|no sabe|no respond|ns\s*\/\s*nr|no contest|no recuerda|no especificad|sin respuesta|not applicable|n\/a\b|don.?t know|dk\b|refus|no answer|missing|prefer not|not asked|no se (le )?pregunt|skipped|legitimate skip|not shown/i;
+      // build .125: “Not asked” (Nationscape's 888, a question not put to that respondent or wave) is not an answer at all:
+      // left out of the % by default, put back with Leave out → nothing
+      const SKIP = /not asked|no se (le )?pregunt|skipped|legitimate skip|not shown/i;
+      const codes = [...cnt.keys()].map(k => { const xm = xk.get(k), code = numeric && !xm ? codeOf.get(k) : null, l = xm ? labOf(this._E.dtaXCode(xm)) : numeric ? labOf(code) : null, label = l != null && String(l).trim() !== '' ? String(l) : k; return { key: k, code, label, n: cnt.get(k), miss: !!xm || umk.has(k) || MISS.test(label), skip: SKIP.test(label), ext: xm || 0 }; });
       codes.sort((p, q) => (p.ext - q.ext) || (numeric ? p.code - q.code : this._E.cbNatural(p.key, q.key)));
       const subst = codes.filter(k => !k.miss);
       return { numeric, labelled, prefer: labelled || !numeric, ordered: numeric && subst.length >= 3, codes, keyArr: key };
@@ -124,11 +127,91 @@
   cbRawWeight() { const wv = this.state.weightVar, raw = this._raw, i = raw && wv ? raw.names.indexOf(wv) : -1; if (i < 0) return null; const col = raw.cols[i], mk = this.mask(), a = new Float64Array(raw.n); for (let r = 0; r < raw.n; r++) { const v = col.k === 'n' ? col.a[r] : Number(col.a[r]); a[r] = (mk && !mk[r]) || !(isFinite(v) && v > 0) ? NaN : v; } return a; }
   cbTlStat(c, cd) { return c.stat || (cd && cd.prefer ? 'each' : 'mean'); }
   cbTlCoded(st) { return st === 'each' || st === 'one' || st === 'eachn' || st === 'score'; }
-  cbDropSet(cd, c, st) { const keys = new Set(cd.codes.map(k => k.key)), d = new Set((c.drop || []).map(String).filter(k => keys.has(k))); if (st === 'score') cd.codes.forEach(k => { if (k.miss) d.add(k.key); }); return d; }
+  cbDropDefault(cd) { return cd.codes.filter(k => k.skip).map(k => k.key); }
+  cbDropSet(cd, c, st) { const keys = new Set(cd.codes.map(k => k.key)), d = new Set((c.drop == null ? this.cbDropDefault(cd) : c.drop).map(String).filter(k => keys.has(k))); if (st === 'score') cd.codes.forEach(k => { if (k.miss) d.add(k.key); }); return d; }
   cbAns(cd, c, kept) { const ks = new Set(kept.map(k => k.key)), a = (c.ans || []).map(String).filter(k => ks.has(k)); if (a.length) return kept.filter(k => a.includes(k.key)); if ((c.ans || []).length) return []; const first = kept.find(k => !k.miss) || kept[0]; return first ? [first] : []; }
   cbScore(cd, c, kept) { const sub = kept.filter(k => k.code != null), lo = Math.min(...sub.map(k => k.code)), hi = Math.max(...sub.map(k => k.code)), m = new Map(); sub.forEach(k => m.set(k.key, c.rev ? lo + hi - k.code : k.code)); return { map: m, lo, hi, sub }; }
   cbTimeUnit(v) {
     return this.memo('cbtu|' + v + '|' + (this.state.dver || 0), () => { const a = v ? this.nvA(v) : null; if (!a) return 'time'; const ts = new Set(); for (const x of a) if (isFinite(x)) { ts.add(x); if (ts.size > 400) break; } const s = [...ts].sort((p, q) => p - q); return s.length && s.every(x => Number.isInteger(x) && x >= 1000 && x <= 3000) ? 'year' : 'time'; });
+  }
+  // build .125: dates on the time axis. A text variable whose values read as dates (2019-07-18, 7/18/2019, Jul 18 2019,
+  // 2019m7, 2019q3, 2019, ns20190718 …) or a number variable written yyyymmdd (20190718) gives Stata's date codes:
+  // { kind: 'day' | 'month' | 'quarter' | 'year', codes, n, invalid, bad, from }; null when the variable does not hold dates.
+  // At most 5% of the values that are not blank may fail to read (they are left out and said in the note).
+  cbDateOf(v) {
+    if (!v) return null;
+    return this.memo('cbdate|' + v + '|' + (this.state.dver || 0), () => {
+      const E = this._E, m = this.effMeta(v), raw = this._raw, at = raw && raw.names ? raw.names.indexOf(v) : -1, col = at >= 0 ? raw.cols[at] : null;
+      if (!m || !col || !E.tsdReadText) return null;
+      const KIND = { daily: 'day', monthly: 'month', quarterly: 'quarter', yearly: 'year' };
+      if (m.type !== 'numeric' && m.treatAs !== 'numeric') {
+        const a = col.a, probe = []; for (let i = 0; i < a.length && probe.length < 300; i++) if (a[i] != null && String(a[i]).trim() !== '') probe.push(a[i]);
+        if (!probe.length) return null; const p = E.tsdReadText(probe); if (!KIND[p.freq] || p.invalid > probe.length * 0.05) return null;
+        const r = E.tsdReadText(a), n = a.length - r.blank; if (!KIND[r.freq] || !n || r.invalid > n * 0.05) return null;
+        return { kind: KIND[r.freq], codes: r.codes, n: n - r.invalid, invalid: r.invalid, bad: r.bad, from: 'text', ambiguous: !!r.ambiguous, order: r.order };
+      }
+      const core = this.numCore ? this.numCore(v) : this.numVals(v); if (!core || !E.tsdDayCode) return null;
+      // Stata dates kept as numbers, told by the display format the file gives them (%td, %tc, %tw, %tm, %tq, %ty)
+      const fk = this.cbDateFmt(v);
+      if (fk) { const a = core.a, codes = new Float64Array(a.length).fill(NaN); let n = 0;
+        const dayOfWeek = w => E.tsdDayCode(1960 + Math.floor(w / 52), 1, 1) + 7 * (((w % 52) + 52) % 52);
+        for (let i = 0; i < a.length; i++) { const x = a[i]; if (!isFinite(x)) continue; codes[i] = fk === 'c' ? Math.floor(x / 86400000) : fk === 'w' ? dayOfWeek(Math.round(x)) : Math.round(x); n++; }
+        return n ? { kind: { d: 'day', c: 'day', w: 'day', m: 'month', q: 'quarter', y: 'year' }[fk], codes, n, invalid: 0, bad: [], from: 'format', fmt: String(raw.fmts[v]).trim(), fk } : null; }
+      // numbers written yyyymmdd: every value a calendar day from 1800 to 2200, and more than one day
+      const a = core.a, codes = new Float64Array(a.length).fill(NaN), seen = new Map(); let n = 0;
+      for (let i = 0; i < a.length; i++) { const x = a[i]; if (!isFinite(x)) continue; if (!Number.isInteger(x) || x < 18000101 || x > 22001231) return null;
+        let c = seen.get(x); if (c === undefined) { c = E.tsdDayCode(Math.floor(x / 10000), Math.floor(x / 100) % 100, x % 100); if (!isFinite(c)) return null; seen.set(x, c); } codes[i] = c; n++; }
+      return n && seen.size > 1 ? { kind: 'day', codes, n, invalid: 0, bad: [], from: 'yyyymmdd' } : null;
+    });
+  }
+  // the kind of Stata date a number variable's display format names: d (%td, %d), c (%tc), w (%tw), m, q, y; '' for none
+  cbDateFmt(v) { const f = String(((this._raw || {}).fmts || {})[v] || '').trim().replace(/^%-?/, '%'); return /^%t[cC]/.test(f) ? 'c' : /^%t[wmqy]/.test(f) ? f[2] : /^%t?d/.test(f) ? 'd' : ''; }
+  // a quick “is it dates” for the picker: text that reads as dates, or a number with a Stata date format (no data read)
+  cbIsDate(v) { const m = this.effMeta(v); return !!m && (m.type === 'numeric' || m.treatAs === 'numeric' ? !!this.cbDateFmt(v) : !!this.cbDateOf(v)); }
+  // the variables a timeline can run over: numbers, and text that holds dates
+  cbTimeVars() { return (this.state.cols || []).filter(v => { const m = this.effMeta(v.name); return m && (m.type === 'numeric' || m.treatAs === 'numeric' || !!this.cbDateOf(v.name)); }); }
+  // the steps a date can be counted in, and the one chosen when none is: the finest step with at most 120 points
+  // and 100 or more rows a point on average (a % from 100 people moves about ±10 points by chance), so a survey
+  // fielded every day is not drawn as daily noise
+  cbDateSteps(d) { return { day: ['day', 'week', 'month', 'quarter', 'year'], month: ['month', 'quarter', 'year'], quarter: ['quarter', 'year'], year: ['year'] }[d.kind]; }
+  cbBucketFn(d, step) {
+    const E = this._E, ymd = d.kind === 'day' ? (c => { const x = new Date(Date.UTC(1960, 0, 1) + c * 86400000); return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()]; })
+      : d.kind === 'month' ? (c => [1960 + Math.floor(c / 12), ((c % 12) + 12) % 12 + 1, 1]) : d.kind === 'quarter' ? (c => [1960 + Math.floor(c / 4), (((c % 4) + 4) % 4) * 3 + 1, 1]) : (c => [c, 1, 1]);
+    const of = (y, m, dd) => step === 'year' ? y : step === 'quarter' ? (y - 1960) * 4 + Math.floor((m - 1) / 3) : step === 'month' ? (y - 1960) * 12 + m - 1 : (() => { const c = E.tsdDayCode(y, m, dd); return step === 'week' ? c - ((((c + 4) % 7) + 7) % 7) : c; })();
+    const cache = new Map();
+    return { of, ymd, at: c => { if (!isFinite(c)) return NaN; let b = cache.get(c); if (b === undefined) { const [y, m, dd] = ymd(c); b = of(y, m, dd); cache.set(c, b); } return b; } };
+  }
+  cbAutoStep(v, d) {
+    return this.memo('cbstep|' + v + '|' + (this.state.dver || 0), () => {
+      const steps = this.cbDateSteps(d);
+      for (const st of steps) { const B = this.cbBucketFn(d, st), seen = new Set(); for (let i = 0; i < d.codes.length; i++) { const c = d.codes[i]; if (isFinite(c)) seen.add(B.at(c)); }
+        if (seen.size <= 120 && d.n / Math.max(1, seen.size) >= 100) return st; if (seen.size < 4) return st; }
+      return steps[steps.length - 1];
+    });
+  }
+  // the time variable as the numbers on the axis: { t, unit, xd (the calendar axis, null for years and plain numbers), d, step, steps }
+  cbTimeOf(v, c) {
+    const d = this.cbDateOf(v);
+    if (!d) return { t: null, unit: this.cbTimeUnit(v), xd: null, d: null };
+    const steps = this.cbDateSteps(d), step = steps.includes(c.tstep) ? c.tstep : this.cbAutoStep(v, d);
+    const t = this.memo('cbtime|' + v + '|' + step + '|' + (this.state.dver || 0), () => { const B = this.cbBucketFn(d, step); return Float64Array.from(d.codes, x => B.at(x)); });
+    const xd = step === 'year' ? null : { kind: step === 'day' || step === 'week' ? 'day' : step, step };
+    return { t, unit: step, xd, d, step, steps, auto: step !== c.tstep };
+  }
+  // From / To typed as dates (2020-03-01, 3/1/2020, 2020-03, 2020q1, 2020): the step that holds that day; To counts the
+  // whole month, quarter or year it names
+  cbTimeBound(str, tm, end, label) {
+    if (str == null || String(str).trim() === '') return '';
+    if (!tm.d) return str;
+    const E = this._E, s = String(str).trim(), B = this.cbBucketFn(tm.d, tm.step), r = E.tsdReadText([s], 'mdy'), c = r.codes[0];
+    if (!isFinite(c)) throw Error(label + ': “' + s + '” is not a date. Write it as 2020-03-01, 2020-03, 2020q1 or 2020.');
+    const last = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+    let y, m, dd;
+    if (r.freq === 'daily') { const x = new Date(Date.UTC(1960, 0, 1) + c * 86400000); y = x.getUTCFullYear(); m = x.getUTCMonth() + 1; dd = x.getUTCDate(); }
+    else if (r.freq === 'monthly') { y = 1960 + Math.floor(c / 12); m = ((c % 12) + 12) % 12 + 1; dd = end ? last(y, m) : 1; }
+    else if (r.freq === 'quarterly') { y = 1960 + Math.floor(c / 4); m = (((c % 4) + 4) % 4) * 3 + (end ? 3 : 1); dd = end ? last(y, m) : 1; }
+    else { y = c; m = end ? 12 : 1; dd = end ? 31 : 1; }
+    return B.of(y, m, dd);
   }
   cbTlFields(id, c) {
     const h = React.createElement, f = [], cd = c.y ? this.cbCoded(c.y) : null, st = this.cbTlStat(c, cd), coded = this.cbTlCoded(st);
@@ -139,8 +222,8 @@
     opts.push(['mean', yLab ? 'the mean of the codes' : 'the mean of'], ['sum', yLab ? 'the sum of the codes' : 'the sum of'], ['pct', 'the % equal to 1 of'], ['count', 'the number of rows']);
     if (!opts.some(o => o[0] === st)) opts.unshift([st, st]);
     f.push(this.tlField('Show', this.tlSelect(st, opts, val => this.cbSet({ stat: val }), 'Show')));
-    if (st !== 'count') f.push(this.cbVarSel('y', 'Variable', 'any', false, { ans: [], drop: [] }));
-    f.push(this.cbVarSel('x', 'Over (time)', 'num'), this.cbVarSel('group', id === 'panel' ? 'One panel per' : 'Compare groups', 'any', id !== 'panel', { sel: [] }));
+    if (st !== 'count') f.push(this.cbVarSel('y', 'Variable', 'any', false, { ans: [], drop: null }));
+    f.push(this.cbVarSel('x', 'Over (time)', 'time', false, { tstep: null, t0: '', t1: '' }), this.cbVarSel('group', id === 'panel' ? 'One panel per' : 'Compare groups', 'any', id !== 'panel', { sel: [] }));
     if (c.group) { const lv = this.cbLevels(c.group, 60), auto = lv.slice(0, id === 'panel' ? 24 : 10), sel0 = (c.sel || []).filter(k => lv.includes(k)), sel = sel0.length ? sel0 : auto, max = id === 'panel' ? 24 : 12;
       f.push(this.tlField('Which ' + c.group + ' (' + sel.length + ' of ' + lv.length + ')', h('div', { className: 'tl-row cb-sel' }, lv.map(k => this.tlChip(this.cbDisplay(this.cbKeySetsLite(c.group), 'series', k), sel.includes(k), () => { const cur = sel; this.cbSet({ sel: cur.includes(k) ? cur.filter(x => x !== k) : cur.length >= max ? cur : [...cur, k] }); }, { key: k }))))); }
     if (coded && cd) {
@@ -154,10 +237,12 @@
       f.push(this.cbDropCtl(cd, c, st, drop, kept));
       if (st === 'each' && (id === 'line' || id === 'area')) f.push(this.tlField('Style', this.tlSeg([['line', 'Lines'], ['area', 'Stacked 100%']], id, k => { if (k !== id) this.cbSwitch(k); }, { 'aria-label': 'Style' })));
     }
-    const unit = this.cbTimeUnit(c.x);
-    f.push(this.tlField('Smooth', this.cbSeg('smooth', [['', 'Each ' + unit], ['3', unit === 'year' ? '3-year average' : '3 times pooled'], ['5', unit === 'year' ? '5-year average' : '5 times pooled']], '', 'Smooth')));
+    const tm = this.cbTimeOf(c.x, c), unit = tm.unit;
+    // build .125: dates are counted by day, week, month, quarter or year
+    if (tm.d && tm.steps.length > 1) f.push(this.tlField('Time step', this.cbSeg('tstep', tm.steps.map(k => [k, k[0].toUpperCase() + k.slice(1) + (k === tm.step && tm.auto ? ' (auto)' : '')]), tm.step, 'Time step')));
+    f.push(this.tlField('Smooth', this.cbSeg('smooth', [['', 'Each ' + unit], ['3', unit === 'time' ? '3 times pooled' : '3-' + unit + ' average'], ['5', unit === 'time' ? '5 times pooled' : '5-' + unit + ' average']], '', 'Smooth')));
     if (+c.smooth > 1) f.push(this.tlField('Single ' + unit + 's', this.cbSeg('raw', [['', 'faint dots'], ['hide', 'hide']], '', 'Single ' + unit + 's')));
-    f.push(this.cbText('t0', 'From', 'first', 80), this.cbText('t1', 'To', 'last', 80));
+    f.push(this.cbText('t0', 'From', tm.d ? 'e.g. 2020-01-01' : 'first', tm.d ? 120 : 80), this.cbText('t1', 'To', tm.d ? 'e.g. 2020-12-31' : 'last', tm.d ? 120 : 80));
     if (['mean', 'pct', 'each', 'one', 'score'].includes(st)) f.push(this.cbCheck('ci', 'Shade the ' + Math.round(100 * (1 - this.alpha())) + '% interval'));
     if (['mean', 'sum', 'pct'].includes(st)) { const ys = c.ys || []; f.push(this.tlField('More outcomes (optional)', this.tlSelect('', [['', '+ add an outcome']].concat(this.cbNumeric().filter(v => v.name !== c.y && !ys.includes(v.name)).map(v => [v.name, v.name])), val => { if (val) this.cbSet({ ys: [...ys, val] }); }, 'Add an outcome'), ys.length ? h('div', { className: 'tl-row' }, ys.map(v => this.tlChip(v + ' ×', true, () => this.cbSet({ ys: ys.filter(x => x !== v) }), { key: v }))) : null)); }
     return f;
@@ -165,7 +250,7 @@
   cbDropCtl(cd, c, st, drop, kept) {
     const h = React.createElement, forced = st === 'score' ? new Set(cd.codes.filter(k => k.miss).map(k => k.key)) : new Set();
     const names = cd.codes.filter(k => drop.has(k.key)).map(k => k.label), txt = names.length ? names.join(', ') : 'nothing';
-    const toggle = k => { if (forced.has(k)) return; const cur = new Set((c.drop || []).map(String)); if (cur.has(k)) cur.delete(k); else cur.add(k); this.cbSet({ drop: [...cur] }); };
+    const toggle = k => { if (forced.has(k)) return; const cur = new Set((c.drop == null ? this.cbDropDefault(cd) : c.drop).map(String)); if (cur.has(k)) cur.delete(k); else cur.add(k); this.cbSet({ drop: [...cur] }); };
     const miss = cd.codes.filter(k => k.miss), quick = [];
     if (miss.length && st !== 'score') quick.push([miss.map(k => k.label.replace(/\s*\/.*$/, '')).join(' + '), miss.map(k => k.key)]);
     if (miss.length > 1 && st !== 'score') miss.forEach(k => quick.push(['only ' + k.label.replace(/\s*\/.*$/, ''), [k.key]]));
@@ -215,10 +300,10 @@
   }
 
   cbTlCompute(id, c, w, mask, need, num, lab, roles) {
-    const E = this._E, cd = c.y ? this.cbCoded(c.y) : null, st = this.cbTlStat(c, cd), coded = this.cbTlCoded(st), unit = this.cbTimeUnit(c.x);
-    need('x'); if (st !== 'count') need('y');
+    const E = this._E, cd = c.y ? this.cbCoded(c.y) : null, st = this.cbTlStat(c, cd), coded = this.cbTlCoded(st);
+    need('x'); const tm = this.cbTimeOf(c.x, c), unit = tm.unit, xd = tm.xd, tLab = x => xd ? E.cbDateLab(x, xd) : x, t0 = this.cbTimeBound(c.t0, tm, false, 'From'), t1 = this.cbTimeBound(c.t1, tm, true, 'To'); if (st !== 'count') need('y');
     if (coded && !cd) throw Error('“' + c.y + '” has too many different values to count its answers. Pick a question with a few answers (or value labels), or show the mean of it.');
-    const t = num(c.x), g = c.group ? lab(c.group) : null, lvAll = c.group ? this.cbLevels(c.group, 400) : [];
+    const t = tm.t || num(c.x), g = c.group ? lab(c.group) : null, lvAll = c.group ? this.cbLevels(c.group, 400) : [];
     const sel0 = c.group ? (c.sel || []).filter(v => lvAll.includes(v)) : [], sel = c.group ? (sel0.length ? sel0 : lvAll.slice(0, id === 'panel' ? 24 : 10)) : null;
     let outs, drop = null, kept = null, sc = null;
     if (coded) {
@@ -232,7 +317,7 @@
     } else outs = (st === 'count' ? [null] : [c.y, ...(c.ys || [])].filter(Boolean)).map(yv => ({ name: yv, a: yv ? num(yv) : new Float64Array(t.length), st }));
     const series = []; let n = 0, excl = 0, k = 1;
     // GM26 .70: when no time has both the outcome and the split, say which times each one has (merged surveys)
-    const why = () => { const cov = (get, isLab) => { const ys = new Set(); for (let i = 0; i < t.length; i++) { if (mask && !mask[i]) continue; const tv = t[i]; if (!isFinite(tv)) continue; const v = get(i); if (isLab ? (v != null && v !== '') : isFinite(v)) ys.add(tv); } return [...ys].sort((a2, b2) => a2 - b2); }, list = a2 => a2.length ? a2.join(', ') : 'none';
+    const why = () => { const cov = (get, isLab) => { const ys = new Set(); for (let i = 0; i < t.length; i++) { if (mask && !mask[i]) continue; const tv = t[i]; if (!isFinite(tv)) continue; const v = get(i); if (isLab ? (v != null && v !== '') : isFinite(v)) ys.add(tv); } return [...ys].sort((a2, b2) => a2 - b2); }, list = a2 => a2.length ? (a2.length > 12 ? a2.slice(0, 5).map(tLab).join(', ') + ' … ' + a2.slice(-3).map(tLab).join(', ') + ' (' + a2.length + ' ' + unit + 's)' : a2.map(tLab).join(', ')) : 'none';
       const yA = outs[0] && outs[0].name && st !== 'count' ? outs[0].a : null, yc = yA ? cov(i => yA[i], false) : null, gc = g ? cov(i => g[i], true) : null, yv0 = c.y;
       if (yc && gc) { const both = yc.filter(x => gc.includes(x)); if (!both.length) return 'No ' + c.x + ' has both ' + yv0 + ' and ' + c.group + ': ' + yv0 + ' has data in ' + list(yc) + '; ' + c.group + ' in ' + list(gc) + '. Compare by another variable, or by none.'; }
       if (yc && !yc.length) return yv0 + ' has no values with a ' + c.x + ' here.';
@@ -240,7 +325,7 @@
     try {
       // the number giving each answer counts the people represented: the weight as stored, not rescaled to a mean of 1
       const wN = st === 'eachn' && w ? this.cbRawWeight() || w : w;
-      outs.forEach(O => { const r = E.cbTimeAgg(t, O.a, g, O.st === 'sum' && coded ? wN : w, mask, { stat: O.st, sel, t0: c.t0, t1: c.t1, ci: !!c.ci, alpha: this.alpha(), smooth: c.smooth }); k = r.smooth || 1;
+      outs.forEach(O => { const r = E.cbTimeAgg(t, O.a, g, O.st === 'sum' && coded ? wN : w, mask, { stat: O.st, sel, t0, t1, ci: !!c.ci, alpha: this.alpha(), smooth: c.smooth }); k = r.smooth || 1;
         if (coded) { n = Math.max(n, r.n); excl = Math.max(excl, r.excluded); } else { n += r.n; excl += r.excluded; }
         r.series.forEach(s => series.push(Object.assign({}, s, { key: st === 'each' || st === 'eachn' ? (g ? s.key + ' · ' + O.name : O.name) : outs.length > 1 ? (O.name + (g ? ' · ' + s.key : '')) : s.key, group: s.key, outcome: O.name }))); });
     } catch (e0) { if (/No rows with both a time/.test(e0.message)) throw Error(why()); throw e0; }
@@ -252,7 +337,7 @@
     const sub = [], lev = Math.round(100 * (1 - this.alpha()));
     if (coded && st !== 'score') sub.push(drop.size ? 'left out: ' + cd.codes.filter(q => drop.has(q.key)).map(q => q.label).join(', ') : 'all answers, nothing left out');
     if (st === 'score') { const byV = sc.sub.slice().sort((p, q) => sc.map.get(p.key) - sc.map.get(q.key)), a0 = byV[0], a1 = byV[byV.length - 1]; sub.push('mean score, ' + E.numLab(sc.map.get(a0.key)) + ' = ' + a0.label + ' … ' + E.numLab(sc.map.get(a1.key)) + ' = ' + a1.label); if (drop.size) sub.push('left out of the score: ' + cd.codes.filter(q => drop.has(q.key)).map(q => q.label).join(', ')); }
-    if (k > 1) sub.push('line: ' + (unit === 'year' ? k + '-year moving average' : 'moving average of ' + k + ' times') + (c.raw === 'hide' ? '' : ' · dots: single ' + unit + 's'));
+    if (k > 1) sub.push('line: ' + (unit !== 'time' ? k + '-' + unit + ' moving average' : 'moving average of ' + k + ' times') + (c.raw === 'hide' ? '' : ' · dots: single ' + unit + 's'));
     if (ciOn) sub.push('shaded: ' + lev + '% interval');
     if (st === 'score' && c.axis !== 'full') sub.push('axis zoomed (scale runs ' + E.numLab(sc.lo) + '–' + E.numLab(sc.hi) + ')');
     const notes = [];
@@ -262,20 +347,32 @@
     if (st === 'score') notes.push('The score is the answer’s code' + (c.rev ? ', reversed so that ' + sc.sub[0].label + ' is highest' : '') + '; answers that are left out are not scored.');
     if (st === 'mean') notes.push('Each point is the ' + (w ? 'weighted ' : '') + 'mean at that ' + unit + '.');
     if (st === 'sum') notes.push('Each point is the ' + (w ? 'weighted ' : '') + 'sum at that ' + unit + '.');
-    if (k > 1) notes.push('Smoothed: each point pools the people of that ' + unit + ' with the ' + (k - 1) / 2 + ' before and after (a pooled ' + (['sum', 'count', 'eachn'].includes(st) ? 'total divided by the number of ' + unit + 's' : 'estimate, not an average of the ' + unit + 'ly values') + '); hollow points pool fewer ' + unit + 's because the window reaches the first or last one.');
+    if (k > 1) notes.push('Smoothed: each point pools the people of that ' + unit + ' with the ' + (k - 1) / 2 + ' before and after (a pooled ' + (['sum', 'count', 'eachn'].includes(st) ? 'total divided by the number of ' + unit + 's' : 'estimate, not an average of the ' + ({ day: 'daily', week: 'weekly', month: 'monthly', quarter: 'quarterly', year: 'yearly' }[unit] || 'single-time') + ' values') + '); hollow points pool fewer ' + unit + 's because the window reaches the first or last one.');
     if (ciOn && w) notes.push('Intervals use the weight as a sampling weight, as Stata’s mean [pw=] and R’s survey::svymean.');
+    if (tm.d) { const d = tm.d, how = { day: 'day', week: 'week (Monday to Sunday, labelled by its Monday)', month: 'calendar month', quarter: 'calendar quarter', year: 'calendar year' }[tm.step];
+      notes.push(c.x + ' is read as ' + (d.from === 'yyyymmdd' ? 'dates written yyyymmdd' : d.from === 'format' ? 'Stata dates (' + d.fmt + ')' : 'text dates') + ' and counted by ' + how + '.' + (d.invalid ? ' ' + d.invalid.toLocaleString('en-US') + ' value' + (d.invalid === 1 ? '' : 's') + ' could not be read as a date and ' + (d.invalid === 1 ? 'is' : 'are') + ' left out (for example “' + d.bad[0] + '”).' : '') + (d.ambiguous ? ' Dates like 01/02/2020 are read month first.' : '')); }
     notes.push('Lines break where a series has no observation.');
+    // build .125: say when the outcome covers only part of the time variable (a question dropped or added between waves),
+    // and when points rest on few people
+    { const lL = x => xd ? E.cbDateLab(x, xd, 'long') : String(x), xs = series.flatMap(s => s.pts.map(p => p.x)).filter(isFinite);
+      let tLo = Infinity, tHi = -Infinity; for (let i = 0; i < t.length; i++) { if (mask && !mask[i]) continue; const v = t[i]; if (isFinite(v)) { if (v < tLo) tLo = v; if (v > tHi) tHi = v; } }
+      if (t0 !== '' && isFinite(+t0)) tLo = Math.max(tLo, +t0); if (t1 !== '' && isFinite(+t1)) tHi = Math.min(tHi, +t1);
+      if (st !== 'count' && xs.length && isFinite(tLo) && (Math.min(...xs) > tLo || Math.max(...xs) < tHi)) notes.push((c.y || 'The outcome') + ' has values only from ' + lL(Math.min(...xs)) + ' to ' + lL(Math.max(...xs)) + ', while ' + c.x + ' runs from ' + lL(tLo) + ' to ' + lL(tHi) + ': the rows outside have no answer and are left out.');
+      if (['mean', 'pct', 'each', 'one', 'score'].includes(st)) { const few = new Map(); series.forEach(s => s.pts.forEach(p => { if (p.n < 30 && (!few.has(p.x) || p.n < few.get(p.x))) few.set(p.x, p.n); }));
+        if (few.size) { const ks = [...few.keys()].sort((a2, b2) => a2 - b2), ex = ks.slice(0, 3).map(x => lL(x) + ' (n = ' + few.get(x) + ')').join(', ');
+          notes.push((ks.length === 1 ? 'The point for ' + ex + ' rests' : ks.length + ' points rest') + ' on fewer than 30 people' + (ks.length > 1 ? ', for example ' + ex : '') + ': read ' + (ks.length === 1 ? 'it' : 'them') + ' with care' + (tm.d && tm.step !== tm.steps[tm.steps.length - 1] ? ', or choose a longer Time step, which pools more people in each point' : +c.smooth > 1 ? '' : ', or smooth the line') + '.'); } } }
     if (c.group && !(c.sel && c.sel.length) && lvAll.length > sel.length) notes.push('Showing the ' + sel.length + ' most frequent of ' + lvAll.length + ' groups — pick others above.');
-    const smoothCols = k > 1, M0 = { type: 'xy', xTime: true, pct, zero: !(st === 'mean' || st === 'score'), yTitle: statT, xTitle: c.x, n, excluded: excl, weighted: !!w, rawDots: k > 1 && c.raw !== 'hide', subtitle: sub.join(' · '),
-      headers: ['Series', c.x, statT, 'n'].concat(ciOn ? ['Lower', 'Upper'] : []).concat(smoothCols ? ['Single ' + unit, unit === 'year' ? 'Years pooled' : 'Times pooled'] : []), note: notes.join(' ') };
+    const smoothCols = k > 1, xHead = xd ? ({ day: 'Day', week: 'Week of', month: 'Month', quarter: 'Quarter' }[tm.step] + ' (' + c.x + ')') : c.x, xCell = x => xd ? E.cbDateIso(x, xd) : x;
+    const M0 = { type: 'xy', xTime: true, xDate: xd, pct, zero: !(st === 'mean' || st === 'score'), yTitle: statT, xTitle: xd ? c.x + ({ day: ', by day', week: ', by week', month: ', by month', quarter: ', by quarter' }[tm.step]) : tm.d ? c.x + ', by year' : c.x, n, excluded: excl, weighted: !!w, rawDots: k > 1 && c.raw !== 'hide', subtitle: sub.join(' · '),
+      headers: ['Series', xHead, statT, 'n'].concat(ciOn ? ['Lower', 'Upper'] : []).concat(smoothCols ? ['Single ' + unit, unit === 'time' ? 'Times pooled' : unit[0].toUpperCase() + unit.slice(1) + 's pooled'] : []), note: notes.join(' ') };
     if (st === 'score' && c.axis === 'full') M0.yr = [sc.lo, sc.hi];
-    const mk = ss => Object.assign({}, M0, { series: ss.map(s => Object.assign({}, s, { style: id === 'area' ? 'area' : 'line', band: ciOn && id !== 'area' })), seriesKeys: ss.map(s => s.key), table: ss.flatMap(s => s.pts.map(p => [s.key, p.x, p.y, p.n].concat(ciOn ? [p.lo, p.hi] : []).concat(smoothCols ? [p.single, p.win] : []))) });
+    const mk = ss => Object.assign({}, M0, { series: ss.map(s => Object.assign({}, s, { style: id === 'area' ? 'area' : 'line', band: ciOn && id !== 'area' })), seriesKeys: ss.map(s => s.key), table: ss.flatMap(s => s.pts.map(p => [s.key, xCell(p.x), p.y, p.n].concat(ciOn ? [p.lo, p.hi] : []).concat(smoothCols ? [p.single, p.win] : []))) });
     const autoColors = {}; if (coded) { const greys = ['#A79E8C', '#5D5648', '#C9C0AE', '#8C8372']; cd.codes.filter(q => q.miss).forEach((q, i) => { autoColors[q.label] = greys[i % greys.length]; }); }
     let strip = null;
     if (st === 'score' && drop.size) { // the answers left out of the score, as a % of everyone who answered, each time
       const K = cd.keyArr, outD = cd.codes.filter(q => drop.has(q.key)), ss = [];
-      outD.forEach(q => { const a = Float64Array.from(K, x => x == null ? NaN : x === q.key ? 100 : 0); const r = E.cbTimeAgg(t, a, null, w, mask, { stat: 'mean', t0: c.t0, t1: c.t1 }); r.series.forEach(s => ss.push(Object.assign({}, s, { key: q.label, style: 'line' }))); });
-      if (ss.length) strip = { type: 'xy', xTime: true, pct: true, zero: true, series: ss, seriesKeys: ss.map(s => s.key), yTitle: '% left out', xTitle: '', n, excluded: 0, weighted: !!w, table: ss.flatMap(s => s.pts.map(p => [s.key, p.x, p.y, p.n])), headers: ['Left out', c.x, '% of those who answered', 'n'] };
+      outD.forEach(q => { const a = Float64Array.from(K, x => x == null ? NaN : x === q.key ? 100 : 0); const r = E.cbTimeAgg(t, a, null, w, mask, { stat: 'mean', t0, t1 }); r.series.forEach(s => ss.push(Object.assign({}, s, { key: q.label, style: 'line' }))); });
+      if (ss.length) strip = { type: 'xy', xTime: true, xDate: xd, pct: true, zero: true, series: ss, seriesKeys: ss.map(s => s.key), yTitle: '% left out', xTitle: '', n, excluded: 0, weighted: !!w, table: ss.flatMap(s => s.pts.map(p => [s.key, xCell(p.x), p.y, p.n])), headers: ['Left out', xHead, '% of those who answered', 'n'] };
     }
     if (id === 'panel') { if (!c.group) throw Error('Choose the variable that makes one panel per category.'); const groupsP = [...new Set(series.map(s => s.group))]; roles.panels = c.group; roles.series = null; return { models: groupsP.map(gk => Object.assign(mk(series.filter(s => s.group === gk).map(s => Object.assign({}, s, { key: s.outcome || 'All' }))), { panel: gk })), data: null, roles, sel, levels: lvAll, strip, autoColors }; }
     let ss = series; if (id === 'area' && (st === 'sum' || st === 'count' || st === 'each' || st === 'eachn')) ss = E.cbStackSeries(series);
@@ -284,7 +381,7 @@
   // compute the chart model(s) — memoized on everything that changes the numbers, so restyling is instant
   cbBuild(id) {
     const S = this.state, E = this._E, c = this.cbC(), w = this.wRawArr(), mask = this.mask();   // build .117: weighted counts and sums in the weights' units
-    const dataKey = JSON.stringify([id, ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'ci', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'order', 'neutral', 'sort', 'other', 'missing', 'bins', 'points', 'source', 'attr', 'refLine', 'labVar', 'labels', 'grp'].map(k => c[k]), S.weightVar, this.filterSig(), S.dver || 0, this.alpha()]);
+    const dataKey = JSON.stringify([id, ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'tstep', 'ci', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'order', 'neutral', 'sort', 'other', 'missing', 'bins', 'points', 'source', 'attr', 'refLine', 'labVar', 'labels', 'grp'].map(k => c[k]), S.weightVar, this.filterSig(), S.dver || 0, this.alpha()]);
     return this.memo('cb|' + dataKey, () => {
       // build .117: labelled codes keep their code order in bars, stacks and Likert charts
       const vl = this._raw.vlabs || {}, rank = new Map(); ['x', 'group', 'y', 'facet'].forEach(k => { const v = c[k], L = v && vl[v]; if (L) for (const [code, lab] of (L instanceof Map ? L.entries() : L)) { const n = Number(code); if (isFinite(n) && !rank.has(String(lab))) rank.set(String(lab), n); } });
@@ -431,9 +528,9 @@
     if (id === 'pie' || id === 'donut') return 'Share of ' + (c.x || '…') + (c.facet ? ' by ' + c.facet : '');
     if (id === 'bar' || id === 'dot') return ({ count: 'Number of rows', percent: '% of rows', mean: 'Mean of ' + (c.y || '…'), sum: 'Sum of ' + (c.y || '…') }[st]) + ' by ' + (c.x || '…');
     if (['groupbar', 'stackcount', 'stack', 'likert'].includes(id)) return (c.y || '…') + ' by ' + (c.x || '…');
-    if (['line', 'area', 'panel', 'multiline'].includes(id)) { const cd = c.y && !c.stat ? this.cbCoded(c.y) : null, s2 = this.cbTlStat(c, cd), lb = c.y ? (this.effMeta(c.y) || {}).label : '', q = lb ? String(lb) : (y || '…');
-      if (this.cbTlCoded(s2)) return (s2 === 'score' ? 'Mean score: ' : s2 === 'eachn' ? 'Number giving each answer: ' : s2 === 'one' ? '% answering ' + this.cbOneName(c) + ': ' : '') + q + ', by ' + (c.x || '…') + (c.group ? ' and ' + c.group : '');
-      return ({ mean: 'Mean of ', sum: 'Sum of ', pct: '% equal to 1 of ', count: 'Number of rows' }[s2]) + (s2 === 'count' ? '' : y || '…') + ' by ' + (c.x || '…') + (c.group ? ' and ' + c.group : ''); }
+    if (['line', 'area', 'panel', 'multiline'].includes(id)) { const cd = c.y && !c.stat ? this.cbCoded(c.y) : null, s2 = this.cbTlStat(c, cd), lb = c.y ? (this.effMeta(c.y) || {}).label : '', q = lb ? String(lb) : (y || '…'), xw = c.x ? (this.cbDateOf(c.x) ? this.cbTimeOf(c.x, c).unit : c.x) : '…';   // build .125: dates by their step (“, by week”)
+      if (this.cbTlCoded(s2)) return (s2 === 'score' ? 'Mean score: ' : s2 === 'eachn' ? 'Number giving each answer: ' : s2 === 'one' ? '% answering ' + this.cbOneName(c) + ': ' : '') + q + ', by ' + xw + (c.group ? ' and ' + c.group : '');
+      return ({ mean: 'Mean of ', sum: 'Sum of ', pct: '% equal to 1 of ', count: 'Number of rows' }[s2]) + (s2 === 'count' ? '' : y || '…') + ' by ' + xw + (c.group ? ' and ' + c.group : ''); }
     if (id === 'hist' || id === 'box') return 'Distribution of ' + (c.x || '…');
     if (['gbox', 'violin', 'mean', 'proportion'].includes(id)) return (id === 'proportion' ? '% equal to 1 of ' : id === 'mean' ? 'Mean of ' : '') + (c.y || '…') + ' by ' + (c.x || '…');
     if (['scatter', 'scatterplain', 'smooth', 'hexbin'].includes(id)) return (c.y || '…') + ' and ' + (c.x || '…');
@@ -539,8 +636,8 @@
           this.cbCheck('grid', 'Light grid lines', true),
           cat && m0.mode !== 'diverge' ? this.tlField('Bars', this.cbSeg('horizontal', [['auto', 'Automatic'], ['no', 'Vertical'], ['yes', 'Horizontal']], 'auto', 'Bars')) : null,
           models.length > 1 ? this.tlField('Panels', this.cbSeg('scales', [['shared', 'Same scale'], ['independent', 'Own scale each']], 'shared', 'Panel scales')) : null,
-          h('div', { className: 'tl-row' }, this.cbText('ymin', 'Y minimum', 'auto', 90), this.cbText('ymax', 'Y maximum', 'auto', 90), xy ? this.cbText('xmin', 'X minimum', 'auto', 90) : null, xy ? this.cbText('xmax', 'X maximum', 'auto', 90) : null, xy ? this.cbText('xstep', 'X interval', 'auto', 90) : null),
-          xy ? h('span', { className: 'tl-hint' }, m0.xTime ? 'X interval: the years between labels — 1 = every year, 2 = every two years. Years without data are shown too.' : 'X interval: the distance between labels on the X axis, e.g. 5 or 10.') : null),
+          h('div', { className: 'tl-row' }, this.cbText('ymin', 'Y minimum', 'auto', 90), this.cbText('ymax', 'Y maximum', 'auto', 90), xy && !m0.xDate ? this.cbText('xmin', 'X minimum', 'auto', 90) : null, xy && !m0.xDate ? this.cbText('xmax', 'X maximum', 'auto', 90) : null, xy && !m0.xDate ? this.cbText('xstep', 'X interval', 'auto', 90) : null),
+          xy ? h('span', { className: 'tl-hint' }, m0.xDate ? 'The date axis labels days, weeks, months or years to fit the width. To show fewer dates, set From and To above.' : m0.xTime ? 'X interval: the years between labels — 1 = every year, 2 = every two years. Years without data are shown too.' : 'X interval: the distance between labels on the X axis, e.g. 5 or 10.') : null),
         h('div', { className: 'tl-col' },
           this.tlField('Size', this.cbSeg('size', [['auto', 'Automatic'], ['report', 'Report (3:2)'], ['slide', 'Slide (16:9)'], ['square', 'Square']], 'auto', 'Size')),
           this.tlField('Text', this.cbSeg('text', [['s', 'Small'], ['m', 'Normal'], ['l', 'Large']], 'm', 'Text size'))));

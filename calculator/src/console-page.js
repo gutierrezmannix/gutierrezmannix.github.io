@@ -274,6 +274,43 @@
   // the command for a chart under its download buttons (tlExportRow): chart-builder charts by their key
   cpCmdFor(key) { if (!/^cb-/.test(String(key))) return null; try { return this.cpChartCmd(this.state.plotKind, this.cbC ? this.cbC() : {}); } catch (e) { return null; } }
   cpPrintFor(key) { const c = this.cpCmdFor(key); if (c) this.cpPrint(c); }
+  // build .125: Stata and R lines that read a date variable (text, a wave folder such as ns20200402_parallel, or a number
+  // written yyyymmdd) and count it by the timeline's step: _day / day is the date, _time / time the day, Monday of the
+  // week, month, quarter or year it falls in — the same codes as the page (Stata's %td, %tm, %tq)
+  cpDateLines(v, c) {
+    const E = this._E, d = this.cbDateOf(v), tm = this.cbTimeOf(v, c), raw = this._raw, col = raw.cols[raw.names.indexOf(v)], ST = [], R = [];
+    let s0 = ''; if (d.from === 'text') for (const a of col.a) if (a != null && String(a).trim() !== '') { s0 = String(a).trim(); break; }
+    const dv = 'df$' + v;
+    if (d.from === 'yyyymmdd') { ST.push('generate double _day = date(string(' + v + ', "%8.0f"), "YMD")'); R.push('day <- as.Date(as.character(' + dv + '), "%Y%m%d")'); }
+    else if (d.from === 'format') { const fk = d.fk;   // Stata dates kept as numbers; haven reads %td and %tc as R dates, the others as numbers
+      ST.push('generate double _day = ' + ({ d: v, c: 'dofc(' + v + ')', w: 'dofw(' + v + ')', m: 'dofm(' + v + ')', q: 'dofq(' + v + ')', y: 'mdy(1, 1, ' + v + ')' }[fk]));
+      R.push({ d: 'day <- as.Date(' + dv + ')', c: 'day <- as.Date(' + dv + ')', w: 'day <- as.Date(paste0(1960 + ' + dv + ' %/% 52, "-01-01")) + 7 * (' + dv + ' %% 52)', m: 'day <- as.Date(sprintf("%d-%02d-01", 1960 + ' + dv + ' %/% 12, ' + dv + ' %% 12 + 1))', q: 'day <- as.Date(sprintf("%d-%02d-01", 1960 + ' + dv + ' %/% 4, (' + dv + ' %% 4) * 3 + 1))', y: 'day <- as.Date(paste0(' + dv + ', "-01-01"))' }[fk]); }
+    else if (d.kind === 'day') {
+      if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(s0)) { ST.push('generate double _day = date(substr(' + v + ', 1, 10), "YMD")'); R.push('day <- as.Date(substr(' + dv + ', 1, 10))'); }
+      else if (/\d{8}/.test(s0)) { ST.push('generate double _day = date(ustrregexs(0), "YMD") if ustrregexm(' + v + ', "[0-9]{8}")'); R.push('day <- as.Date(sub("^[^0-9]*([0-9]{8}).*$", "\\\\1", ' + dv + '), "%Y%m%d")'); }
+      else if (/^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(s0)) { const dmy = d.order === 'dmy'; ST.push('generate double _day = date(' + v + ', "' + (dmy ? 'DMY' : 'MDY') + '")'); R.push('day <- as.Date(' + dv + ', "' + (dmy ? '%d/%m/%Y' : '%m/%d/%Y') + '")'); }
+      else { const dFirst = /^\d/.test(s0); ST.push('generate double _day = date(' + v + ', "' + (dFirst ? 'DMY' : 'MDY') + '")   // check the mask against how ' + v + ' is written (e.g. ' + s0 + ')'); R.push('day <- as.Date(' + dv + ', "' + (dFirst ? '%d %b %Y' : '%b %d, %Y') + '")   # check the format against how ' + v + ' is written (e.g. ' + s0 + ')'); }
+    }
+    else if (d.kind === 'month') { const ym = /^\d{4}/.test(s0); ST.push('generate double _day = dofm(monthly(' + v + ', "' + (ym ? 'YM' : 'MY') + '"))'); R.push(ym ? 'day <- as.Date(paste0(sub("m", "-", ' + dv + '), "-01"))' : 'day <- as.Date(paste("1", ' + dv + '), "%d %b %Y")'); }
+    else if (d.kind === 'quarter') { ST.push('generate double _day = dofq(quarterly(' + v + ', "' + (/^\d{4}/.test(s0) ? 'YQ' : 'QY') + '"))'); R.push('day <- as.Date(zoo::as.yearqtr(' + dv + ', format = "' + (/^\d{4}/.test(s0) ? '%Yq%q' : 'Q%q %Y') + '"))'); }
+    else { ST.push('generate double _day = mdy(1, 1, real(' + v + '))'); R.push('day <- as.Date(paste0(' + dv + ', "-01-01"))'); }
+    ST.push('format _day %td');
+    const step = tm.step;
+    if (step === 'day') { ST.push('generate double _time = _day', 'format _time %td'); R.push('df$time <- day'); }
+    else if (step === 'week') { ST.push('generate double _time = _day - mod(dow(_day) + 6, 7)   // the Monday of the week', 'format _time %td'); R.push('df$time <- day - (as.integer(format(day, "%u")) - 1)   # the Monday of the week'); }
+    else if (step === 'month') { ST.push('generate _time = mofd(_day)', 'format _time %tm'); R.push('df$time <- as.Date(format(day, "%Y-%m-01"))'); }
+    else if (step === 'quarter') { ST.push('generate _time = qofd(_day)', 'format _time %tq'); R.push('df$time <- as.Date(paste0(format(day, "%Y-"), sprintf("%02d", (as.integer(format(day, "%m")) - 1) %/% 3 * 3 + 1), "-01"))'); }
+    else { ST.push('generate _time = year(_day)'); R.push('df$time <- as.integer(format(day, "%Y"))'); }
+    // From / To, as the page reads them
+    const t0 = this.cbTimeBound(c.t0, tm, false, 'From'), t1 = this.cbTimeBound(c.t1, tm, true, 'To');
+    if (t0 !== '' || t1 !== '') {
+      const xd = tm.xd, lab = k => xd ? E.cbDateLab(k, xd, 'long') : String(k);
+      const rDay = k => !xd ? String(k) : 'as.Date("' + (xd.kind === 'day' ? E.cbDateIso(k, xd) : xd.kind === 'month' ? E.cbDateIso(k, xd) + '-01' : (() => { const y = 1960 + Math.floor(k / 4), q = ((k % 4) + 4) % 4; return y + '-' + String(q * 3 + 1).padStart(2, '0') + '-01'; })()) + '")';
+      ST.push('keep if ' + [t0 !== '' ? '_time >= ' + t0 : '', t1 !== '' ? '_time <= ' + t1 : ''].filter(Boolean).join(' & ') + '   // ' + (t0 !== '' ? 'from ' + lab(t0) : '') + (t0 !== '' && t1 !== '' ? ' ' : '') + (t1 !== '' ? 'to ' + lab(t1) : ''));
+      R.push('df <- subset(df, ' + [t0 !== '' ? 'time >= ' + rDay(t0) : '', t1 !== '' ? 'time <= ' + rDay(t1) : ''].filter(Boolean).join(' & ') + ')');
+    }
+    return { stata: ST, r: R };
+  }
   // Stata (and R) commands that draw what each chart-builder chart draws; charts with no official Stata command name
   // the user-written one (ssc install …)
   cpChartCmd(id, c) {
@@ -309,14 +346,18 @@
       R.push('# see Regression → the R code of the model'); }
     else if (id === 'map') { ST.push('* map: ssc install spmap (shapefile converted with spshape2dta)', 'spmap ' + (y || 'value') + ' using coords.dta, id(_ID) fcolor(Blues) clmethod(quantile)'); R.push('library(sf); library(ggplot2)', 'ggplot(shapes) + geom_sf(aes(fill = ' + (y || 'value') + '))'); }
     else if (['line', 'area', 'panel', 'multiline'].includes(id)) { need(x, y);
-      const cd = this.cbCoded ? this.cbCoded(y) : null, st = this.cbTlStat ? this.cbTlStat(c, cd) : 'mean', gby = g ? ' ' + g : '', how = g ? (id === 'panel' ? 'twoway line ~ ' + x + ', by(' + g + ')' : 'xtset ' + g + ' ' + x + '\nxtline ~, overlay') : 'twoway ' + (id === 'area' ? 'area' : 'line') + ' ~ ' + x;
+      // build .125: a date variable is read and counted by the page's time step first (_time in Stata, time in R)
+      const dt = this.cbDateOf && this.cbDateOf(x) ? this.cpDateLines(x, c) : null, X = dt ? '_time' : x, XR = dt ? 'time' : x;
+      const cd = this.cbCoded ? this.cbCoded(y) : null, st = this.cbTlStat ? this.cbTlStat(c, cd) : 'mean', gby = g ? ' ' + g : '', how = g ? (id === 'panel' ? 'twoway line ~ ' + X + ', by(' + g + ')' : 'xtset ' + g + ' ' + X + '\nxtline ~, overlay') : 'twoway ' + (id === 'area' ? 'area' : 'line') + ' ~ ' + X;
       const enc = g && !(this.effMeta(g) && this.effMeta(g).type === 'numeric') ? 'encode ' + g + ', generate(' + g + '_c)\n' : '', gg = enc ? g + '_c' : g, how2 = enc ? how.replace(new RegExp('\\b' + g + '\\b', 'g'), gg) : how;
-      ST.push('preserve');
-      if (st === 'each' || st === 'eachn') { ST.push('tabulate ' + y + ', generate(_a)', 'collapse (' + (st === 'eachn' ? 'sum' : 'mean') + ') _a*' + (st === 'eachn' ? '' : pw) + ifs + ', by(' + x + gby + ')'); if (st === 'each') ST.push('foreach v of varlist _a* {', '    replace `v\' = 100 * `v\'', '}'); ST.push(enc + how2.replace('~', '_a*')); }
-      else if (st === 'one' && cd) { const k = (c.ans != null ? c.ans : (cd.codes[0] || {}).key); ST.push('generate byte _ans = (' + y + ' == ' + k + ') if !missing(' + y + ')', 'collapse (mean) _ans' + pw + ifs + ', by(' + x + gby + ')', 'replace _ans = 100 * _ans', enc + how2.replace('~', '_ans')); }
-      else ST.push('collapse (mean) ' + y + pw + ifs + ', by(' + x + gby + ')', enc + how2.replace('~', y));
+      // build .125: the answers left out (Leave out, “Not asked” by default) stay out of the 100%, as on the page
+      const dropK = cd && this.cbDropSet ? [...this.cbDropSet(cd, c, st)] : [], numY = this.effMeta(y) && this.effMeta(y).type === 'numeric', notIn = dropK.length ? '!inlist(' + y + ', ' + dropK.map(k => numY ? k : q(k)).join(', ') + ')' : '';
+      ST.push('preserve'); if (dt) ST.push(...dt.stata);
+      if (st === 'each' || st === 'eachn') { ST.push('tabulate ' + y + (notIn ? ' if ' + notIn : '') + ', generate(_a)' + (notIn ? '   // left out: ' + dropK.join(', ') : ''), 'collapse (' + (st === 'eachn' ? 'sum' : 'mean') + ') _a*' + (st === 'eachn' ? '' : pw) + ifs + ', by(' + X + gby + ')'); if (st === 'each') ST.push('foreach v of varlist _a* {', '    replace `v\' = 100 * `v\'', '}'); ST.push(enc + how2.replace('~', '_a*')); }
+      else if (st === 'one' && cd) { const k = (c.ans != null ? c.ans : (cd.codes[0] || {}).key); ST.push('generate byte _ans = (' + y + ' == ' + k + ') if !missing(' + y + ')' + (notIn ? ' & ' + notIn : ''), 'collapse (mean) _ans' + pw + ifs + ', by(' + X + gby + ')', 'replace _ans = 100 * _ans', enc + how2.replace('~', '_ans')); }
+      else ST.push('collapse (mean) ' + y + pw + ifs + ', by(' + X + gby + ')', enc + how2.replace('~', y));
       ST.push('restore'); if (c.smooth) ST.splice(ST.length - 1, 0, '* the page also smooths the line (moving average); see tssmooth ma');
-      R.push('library(ggplot2)', 'a <- aggregate(' + y + ' ~ ' + x + (g ? ' + ' + g : '') + ', df, mean)', 'ggplot(a, aes(' + x + ', ' + y + (g ? ', colour = ' + g : '') + ')) + geom_line()'); }
+      R.push(...(dt ? dt.r : []), 'library(ggplot2)', 'a <- aggregate(' + y + ' ~ ' + XR + (g ? ' + ' + g : '') + ', df, mean)', 'ggplot(a, aes(' + XR + ', ' + y + (g ? ', colour = ' + g : '') + ')) + geom_line()'); }
     else return null;
     return { stata: ST.join('\n'), r: R.join('\n') };
   }
