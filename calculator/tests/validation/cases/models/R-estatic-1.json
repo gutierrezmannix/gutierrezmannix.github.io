@@ -1,0 +1,46 @@
+{
+  "id": "R-estatic-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] estat ic",
+    "where": "Remarks and examples, example 1 (mlogit with and without i.site)",
+    "url": "https://www.stata.com/manuals/restatic.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/sysdsn1.dta",
+  "commands": [
+    "mlogit insure age male nonwhite",
+    "estat ic",
+    "mlogit insure age male nonwhite i.site",
+    "estat ic"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        ".": [
+          "615",
+          "-555.8545",
+          "-545.5833",
+          "8",
+          "1107.167",
+          "1142.54"
+        ]
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        ".": [
+          "615",
+          "-555.8545",
+          "-534.3616",
+          "12",
+          "1092.723",
+          "1145.783"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Build .124: estat ic after mlogit (a Tests-engine model: its log likelihood, the constant-only log likelihood from the LR test, and the parameter count). The estat ic, all part of the example (AICc, CAIC) is not available."
+}

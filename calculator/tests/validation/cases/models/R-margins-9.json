@@ -64,6 +64,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "margins, at() with values is refused from build .122 (it used to be ignored and print a grid). Not yet available. Before build .122: The if qualifier on margins is silently ignored and at(sex=(0 1)) is read as margins sex: both commands print the margins of sex over all 3,000 observations (Male .1600644, Female .1966902, Number of obs = 3,000) instead of over the 1,498 males / 1,502 females. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
+  "status": "ok",
+  "note": "From build .124: margins if sex==0 / if sex==1 with at(sex=(0 1)): averaged over the rows of the estimation sample that meet the condition, with the 1._at / 2._at legend. Earlier note: margins, at() with values is refused from build .122 (it used to be ignored and print a grid). Not yet available. Before build .122: The if qualifier on margins is silently ignored and at(sex=(0 1)) is read as margins sex: both commands print the margins of sex over all 3,000 observations (Male .1600644, Female .1966902, Number of obs = 3,000) instead of over the 1,498 males / 1,502 females. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
 }

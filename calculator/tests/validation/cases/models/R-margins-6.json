@@ -7,19 +7,57 @@
     "url": "https://www.stata.com/manuals/rmargins.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/margex.dta",
-  "commands": ["logistic outcome i.sex i.group sex#group age", "margins sex group"],
+  "commands": [
+    "logistic outcome i.sex i.group sex#group age",
+    "margins sex group"
+  ],
   "expect": [
     {
       "after": 1,
       "rows": {
-        "1": [".2251302", ".0123233", "18.27", "0.000", ".200977", ".2492834"],
-        "2": [".150603", ".0116505", "12.93", "0.000", ".1277685", ".1734376"],
-        "3": [".0736157", ".0337256", "2.18", "0.029", ".0075147", ".1397167"],
-        "Male": [".1600644", ".0125653", "12.74", "0.000", ".1354368", ".184692"],
-        "Female": [".1966902", ".0100043", "19.66", "0.000", ".1770821", ".2162983"]
+        "1": [
+          ".2251302",
+          ".0123233",
+          "18.27",
+          "0.000",
+          ".200977",
+          ".2492834"
+        ],
+        "2": [
+          ".150603",
+          ".0116505",
+          "12.93",
+          "0.000",
+          ".1277685",
+          ".1734376"
+        ],
+        "3": [
+          ".0736157",
+          ".0337256",
+          "2.18",
+          "0.029",
+          ".0075147",
+          ".1397167"
+        ],
+        "Male": [
+          ".1600644",
+          ".0125653",
+          "12.74",
+          "0.000",
+          ".1354368",
+          ".184692"
+        ],
+        "Female": [
+          ".1966902",
+          ".0100043",
+          "19.66",
+          "0.000",
+          ".1770821",
+          ".2162983"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "margins with two terms is refused; margins sex and margins group typed separately match all ten numbers of each (checked with a runner that waits for the margins poll)."
+  "status": "ok",
+  "note": "From build .124: margins with two terms after a model with sex#group and age. Earlier note: margins with two terms is refused; margins sex and margins group typed separately match all ten numbers of each (checked with a runner that waits for the margins poll)."
 }

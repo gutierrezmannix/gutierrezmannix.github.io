@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/rregress.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/auto.dta",
-  "commands": ["regress weight length bn.foreign"],
+  "commands": [
+    "regress weight length bn.foreign"
+  ],
   "expect": [
     {
       "after": 0,
@@ -20,16 +22,51 @@
         "Root MSE": "250.25"
       },
       "rows": {
-        "Model": ["39647744.7", "2", "19823872.3"],
-        "Residual": ["4446433.7", "71", "62625.8268"],
-        "Total": ["44094178.4", "73", "604029.841"],
-        "length": ["31.44455", "1.601234", "19.64", "0.000", "28.25178", "34.63732"],
-        "Domestic": ["133.6775", "77.47615", "1.73", "0.089", "-20.80555", "288.1605"],
-        "Foreign": ["0"],
-        "_cons": ["-2983.927", "275.1041", "-10.85", "0.000", "-3532.469", "-2435.385"]
+        "Model": [
+          "39647744.7",
+          "2",
+          "19823872.3"
+        ],
+        "Residual": [
+          "4446433.7",
+          "71",
+          "62625.8268"
+        ],
+        "Total": [
+          "44094178.4",
+          "73",
+          "604029.841"
+        ],
+        "length": [
+          "31.44455",
+          "1.601234",
+          "19.64",
+          "0.000",
+          "28.25178",
+          "34.63732"
+        ],
+        "Domestic": [
+          "133.6775",
+          "77.47615",
+          "1.73",
+          "0.089",
+          "-20.80555",
+          "288.1605"
+        ],
+        "Foreign": [
+          "0"
+        ],
+        "_cons": [
+          "-2983.927",
+          "275.1041",
+          "-10.85",
+          "0.000",
+          "-3532.469",
+          "-2435.385"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "The bn. factor-variable prefix is not supported (\"\"bn.foreign\" is not a variable in this dataset\")."
+  "status": "ok",
+  "note": "From build .124: regress with bn.foreign and a constant: 1.foreign is omitted (collinear with the constant), as Stata does. Earlier note: The bn. factor-variable prefix is not supported (\"\"bn.foreign\" is not a variable in this dataset\")."
 }

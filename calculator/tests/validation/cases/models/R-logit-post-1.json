@@ -1,0 +1,74 @@
+{
+  "id": "R-logit-post-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] logit postestimation",
+    "where": "Remarks and examples, example 1 (predict after perfect prediction: default, rules, asif)",
+    "url": "https://www.stata.com/manuals/rlogitpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/repair.dta",
+  "commands": [
+    "logit foreign b3.repair",
+    "predict p",
+    "summarize foreign p",
+    "predict p2, rules",
+    "predict p3, asif",
+    "summarize foreign p p2 p3"
+  ],
+  "expect": [
+    {
+      "after": 2,
+      "rows": {
+        "foreign": [
+          "58",
+          ".2068966",
+          ".4086186",
+          "0",
+          "1"
+        ],
+        "p": [
+          "48",
+          ".25",
+          ".1956984",
+          ".1",
+          ".5"
+        ]
+      }
+    },
+    {
+      "after": 5,
+      "rows": {
+        "foreign": [
+          "58",
+          ".2068966",
+          ".4086186",
+          "0",
+          "1"
+        ],
+        "p": [
+          "48",
+          ".25",
+          ".1956984",
+          ".1",
+          ".5"
+        ],
+        "p2": [
+          "58",
+          ".2068966",
+          ".2016268",
+          "0",
+          ".5"
+        ],
+        "p3": [
+          "58",
+          ".2931035",
+          ".2016268",
+          ".1",
+          ".5"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Build .124: logit with b3. (the base level chosen) and Stata's perfect-prediction rule (1.repair predicts failure perfectly: 1.repair omitted, 10 obs not used); predict follows the rule — missing for those rows by default, their 0 with rules, the model's prediction with asif."
+}

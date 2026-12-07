@@ -20,6 +20,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "testparm is not a command of the console (\"\"testparm\" is not a Stata command this calculator runs\")."
+  "status": "ok",
+  "note": "From build .124: testparm i.region after regress with aweights. Earlier note: testparm is not a command of the console (\"\"testparm\" is not a Stata command this calculator runs\")."
 }

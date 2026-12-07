@@ -7,7 +7,10 @@
     "url": "https://www.stata.com/manuals/rglm.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/beetle.dta",
-  "commands": ["glm r i.beetle ldose, family(bin n) link(cloglog)", "glm r beetle##c.ldose, family(bin n) link(cloglog)"],
+  "commands": [
+    "glm r i.beetle ldose, family(bin n) link(cloglog)",
+    "glm r beetle##c.ldose, family(bin n) link(cloglog)"
+  ],
   "expect": [
     {
       "after": 0,
@@ -24,10 +27,38 @@
         "BIC": "10.20398"
       },
       "rows": {
-        "Red flour": ["-.0910396", ".1076132", "-0.85", "0.398", "-.3019576", ".1198783"],
-        "Mealworm": ["-1.836058", ".1307125", "-14.05", "0.000", "-2.09225", "-1.579867"],
-        "ldose": ["19.41558", ".9954265", "19.50", "0.000", "17.46458", "21.36658"],
-        "_cons": ["-34.84602", "1.79333", "-19.43", "0.000", "-38.36089", "-31.33116"]
+        "Red flour": [
+          "-.0910396",
+          ".1076132",
+          "-0.85",
+          "0.398",
+          "-.3019576",
+          ".1198783"
+        ],
+        "Mealworm": [
+          "-1.836058",
+          ".1307125",
+          "-14.05",
+          "0.000",
+          "-2.09225",
+          "-1.579867"
+        ],
+        "ldose": [
+          "19.41558",
+          ".9954265",
+          "19.50",
+          "0.000",
+          "17.46458",
+          "21.36658"
+        ],
+        "_cons": [
+          "-34.84602",
+          "1.79333",
+          "-19.43",
+          "0.000",
+          "-38.36089",
+          "-31.33116"
+        ]
       }
     },
     {
@@ -45,13 +76,41 @@
         "BIC": "-7.035248"
       },
       "rows": {
-        "Red flour": ["-.79933", "4.470882", "-0.18", "0.858", "-9.562098", "7.963438"],
-        "Mealworm": ["17.78741", "4.586429", "3.88", "0.000", "8.798172", "26.77664"],
-        "ldose": ["22.04118", "1.793089", "12.29", "0.000", "18.52679", "25.55557"],
-        "_cons": ["-39.57232", "3.229047", "-12.26", "0.000", "-45.90114", "-33.24351"]
+        "Red flour": [
+          "-.79933",
+          "4.470882",
+          "-0.18",
+          "0.858",
+          "-9.562098",
+          "7.963438"
+        ],
+        "Mealworm": [
+          "17.78741",
+          "4.586429",
+          "3.88",
+          "0.000",
+          "8.798172",
+          "26.77664"
+        ],
+        "ldose": [
+          "22.04118",
+          "1.793089",
+          "12.29",
+          "0.000",
+          "18.52679",
+          "25.55557"
+        ],
+        "_cons": [
+          "-39.57232",
+          "3.229047",
+          "-12.26",
+          "0.000",
+          "-45.90114",
+          "-33.24351"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "glm is not a console command (\"\"glm\" is not a Stata command this calculator runs\"). The beetle#c.ldose rows of the second model (Red flour .3838708 2.478477 0.15 0.877 -4.473855 5.241596; Mealworm -10.726 2.526412 -4.25 0.000 -15.67768 -5.774321) are not listed because their labels repeat the beetle rows (the runner reads the first match)."
+  "status": "ok",
+  "note": "From build .124: glm with a factor and an interaction (beetle##c.ldose), family(bin n) link(cloglog). Earlier note: glm is not a console command (\"\"glm\" is not a Stata command this calculator runs\"). The beetle#c.ldose rows of the second model (Red flour .3838708 2.478477 0.15 0.877 -4.473855 5.241596; Mealworm -10.726 2.526412 -4.25 0.000 -15.67768 -5.774321) are not listed because their labels repeat the beetle rows (the runner reads the first match)."
 }

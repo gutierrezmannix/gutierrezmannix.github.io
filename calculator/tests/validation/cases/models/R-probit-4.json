@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/rprobit.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/repair.dta",
-  "commands": ["probit foreign b3.repair"],
+  "commands": [
+    "probit foreign b3.repair"
+  ],
   "expect": [
     {
       "after": 0,
@@ -19,11 +21,25 @@
         "Pseudo R2": "0.1765"
       },
       "rows": {
-        "2": ["-1.281552", ".4297326", "-2.98", "0.003", "-2.123812", "-.4392911"],
-        "_cons": [null, ".295409", "0.00", "1.000", "-.578991", ".578991"]
+        "2": [
+          "-1.281552",
+          ".4297326",
+          "-2.98",
+          "0.003",
+          "-2.123812",
+          "-.4392911"
+        ],
+        "_cons": [
+          null,
+          ".295409",
+          "0.00",
+          "1.000",
+          "-.578991",
+          ".578991"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "b3. prefix refused (\"variable b3.repair not found\"); perfect-prediction handling (1.repair omitted, 10 obs not used) also needed. _cons (1.16e-16) not checked."
+  "status": "ok",
+  "note": "From build .124: probit with b3.repair and Stata's perfect-prediction rule (1.repair omitted, 10 obs not used; shown as (empty)). Earlier note: b3. prefix refused (\"variable b3.repair not found\"); perfect-prediction handling (1.repair omitted, 10 obs not used) also needed. _cons (1.16e-16) not checked."
 }

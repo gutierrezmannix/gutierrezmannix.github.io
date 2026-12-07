@@ -7,7 +7,12 @@
     "url": "https://www.stata.com/manuals/rglm.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/ldose.dta",
-  "commands": ["glm r ldose, family(binomial n) link(logit)", "glm r ldose, family(binomial n) link(cloglog)", "glm r ldose, f(b n) l(l)", "glm r ldose, f(b n) l(cl)"],
+  "commands": [
+    "glm r ldose, family(binomial n) link(logit)",
+    "glm r ldose, family(binomial n) link(cloglog)",
+    "glm r ldose, f(b n) l(l)",
+    "glm r ldose, f(b n) l(cl)"
+  ],
   "expect": [
     {
       "after": 0,
@@ -24,8 +29,22 @@
         "BIC": "-1.244442"
       },
       "rows": {
-        "ldose": ["34.27034", "2.912141", "11.77", "0.000", "28.56265", "39.97803"],
-        "_cons": ["-60.71747", "5.180713", "-11.72", "0.000", "-70.87149", "-50.56346"]
+        "ldose": [
+          "34.27034",
+          "2.912141",
+          "11.77",
+          "0.000",
+          "28.56265",
+          "39.97803"
+        ],
+        "_cons": [
+          "-60.71747",
+          "5.180713",
+          "-11.72",
+          "0.000",
+          "-70.87149",
+          "-50.56346"
+        ]
       }
     },
     {
@@ -43,25 +62,67 @@
         "BIC": "-9.030231"
       },
       "rows": {
-        "ldose": ["22.04118", "1.793089", "12.29", "0.000", "18.52679", "25.55557"],
-        "_cons": ["-39.57232", "3.229047", "-12.26", "0.000", "-45.90114", "-33.24351"]
+        "ldose": [
+          "22.04118",
+          "1.793089",
+          "12.29",
+          "0.000",
+          "18.52679",
+          "25.55557"
+        ],
+        "_cons": [
+          "-39.57232",
+          "3.229047",
+          "-12.26",
+          "0.000",
+          "-45.90114",
+          "-33.24351"
+        ]
       }
     },
     {
       "after": 2,
       "rows": {
-        "ldose": ["34.27034", "2.912141", "11.77", "0.000", "28.56265", "39.97803"],
-        "_cons": ["-60.71747", "5.180713", "-11.72", "0.000", "-70.87149", "-50.56346"]
+        "ldose": [
+          "34.27034",
+          "2.912141",
+          "11.77",
+          "0.000",
+          "28.56265",
+          "39.97803"
+        ],
+        "_cons": [
+          "-60.71747",
+          "5.180713",
+          "-11.72",
+          "0.000",
+          "-70.87149",
+          "-50.56346"
+        ]
       }
     },
     {
       "after": 3,
       "rows": {
-        "ldose": ["22.04118", "1.793089", "12.29", "0.000", "18.52679", "25.55557"],
-        "_cons": ["-39.57232", "3.229047", "-12.26", "0.000", "-45.90114", "-33.24351"]
+        "ldose": [
+          "22.04118",
+          "1.793089",
+          "12.29",
+          "0.000",
+          "18.52679",
+          "25.55557"
+        ],
+        "_cons": [
+          "-39.57232",
+          "3.229047",
+          "-12.26",
+          "0.000",
+          "-45.90114",
+          "-33.24351"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "glm is not a console command (\"\"glm\" is not a Stata command this calculator runs\"). Grouped (events/trials) binomial outcomes and the cloglog link are not available in logit either. The abbreviated commands are only said by the manual to be equivalent; their numbers are the two fits above."
+  "status": "ok",
+  "note": "From build .124: glm with family(binomial n) and the logit and cloglog links, including Stata's abbreviations f(b n) l(l) and l(cl). Earlier note: glm is not a console command (\"\"glm\" is not a Stata command this calculator runs\"). Grouped (events/trials) binomial outcomes and the cloglog link are not available in logit either. The abbreviated commands are only said by the manual to be equivalent; their numbers are the two fits above."
 }

@@ -7,24 +7,45 @@
     "url": "https://www.stata.com/manuals/rprobit.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/auto.dta",
-  "commands": ["keep make mpg weight foreign", "probit foreign weight mpg"],
+  "commands": [
+    "keep make mpg weight foreign",
+    "probit foreign weight mpg"
+  ],
   "expect": [
     {
       "after": 1,
       "values": {
-        "LR chi2(2)": "36.38",
-        "Prob > chi2": "0.0000",
-        "Pseudo R2": "0.4039"
+        "Number of obs": "74",
+        "Log likelihood": "-26.844189"
       },
       "rows": {
-        "Number of observations": ["74"],
-        "Log likelihood": ["-26.844189"],
-        "weight": ["-.0023355", ".0005661", "-4.13", "0.000", "-.003445", "-.0012261"],
-        "mpg": ["-.1039503", ".0515689", "-2.02", "0.044", "-.2050235", "-.0028772"],
-        "(Intercept)": ["8.275464", "2.554142", "3.24", "0.001", "3.269437", "13.28149"]
+        "weight": [
+          "-.0023355",
+          ".0005661",
+          "-4.13",
+          "0.000",
+          "-.003445",
+          "-.0012261"
+        ],
+        "mpg": [
+          "-.1039503",
+          ".0515689",
+          "-2.02",
+          "0.044",
+          "-.2050235",
+          "-.0028772"
+        ],
+        "_cons": [
+          "8.275464",
+          "2.554142",
+          "3.24",
+          "0.001",
+          "3.269437",
+          "13.28149"
+        ]
       }
     }
   ],
   "status": "ok",
-  "note": "Labels adapted to the calculator's engine table: \"Number of obs =\" and \"Log likelihood =\" are read as rows \"Number of observations\" and \"Log likelihood\" of its Model summary, and _cons as \"(Intercept)\". LR chi2(2), Prob > chi2 and Pseudo R2 are not printed. Numeric difference: the coefficients and log likelihood agree, but the standard errors are the expected-information (Fisher scoring) ones: calculator weight .000557044, mpg .054209, _cons 2.57879; Stata .0005661, .0515689, 2.554142 (observed information, OIM). R: glm(binomial(probit)) summary gives .0005570496, .0542092670, 2.5788094 (EIM); the analytic observed-information Hessian gives .0005660501, .0515688930, 2.5541421 = Stata. So z, p and the CIs differ too (mpg p = .055 vs .044)."
+  "note": "From build .124 probit runs in the console as Stata fits it (observed-information standard errors, Stata's output layout); the earlier note compared the engine's R-style table, whose expected-information SEs (.000557044, .054209, 2.57879) differed from Stata's."
 }

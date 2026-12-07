@@ -60,6 +60,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "Refused with a message (build .122): two-way clustering vce(cluster a b) and clustertable — not available (one-way clustering is). Stata's numbers stay in the case. Earlier note: Number of obs = 28,099 and the idcode cluster counts (4,697) are not checked (thousands separators). Multiway clustering is not implemented and is silently replaced by one-way clustering on idcode (grade and clustertable are dropped without a warning); c.age#c.age is silently dropped as in R-regress-7a."
+  "status": "ok",
+  "note": "From build .124: multiway clustering vce(cluster idcode grade) (Cameron–Gelbach–Miller; each component with its own G/(G − 1)·(N − 1)/(N − k) factor; t and F on min(G) − 1 df) and clustertable. Earlier note: Refused with a message (build .122): two-way clustering vce(cluster a b) and clustertable — not available (one-way clustering is). Stata's numbers stay in the case. Earlier note: Number of obs = 28,099 and the idcode cluster counts (4,697) are not checked (thousands separators). Multiway clustering is not implemented and is silently replaced by one-way clustering on idcode (grade and clustertable are dropped without a warning); c.age#c.age is silently dropped as in R-regress-7a."
 }

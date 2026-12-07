@@ -110,7 +110,7 @@
     return items;
   }
   // command words for completion at the start of the line
-  cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'margins', 'marginsplot', 'estat vif', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help']; }
+  cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'probit', 'oprobit', 'nbreg', 'glm', 'margins', 'marginsplot', 'predict', 'test', 'testparm', 'estat ic', 'estat gof', 'estat vif', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help']; }
   cpCompletions(v, pos) {
     const before = v.slice(0, pos), m = before.match(/([A-Za-z_][\w]*)$/); if (!m) return { tok: '', list: [] };
     const tok = m[1], first = !/\S\s/.test(before.replace(/^\s*[.]\s*/, '')), low = tok.toLowerCase();
@@ -389,7 +389,21 @@
     // factor-variable terms: i.x categorical, c.x continuous; interactions only where the method fits them
     // build .122: as in Stata, a bare variable stored as numbers is continuous (a labelled 0/1 entered as a factor); a base
     // level other than the first (ib3., b3., bn.) is refused (it was ignored, changing the reference category silently)
-    const terms = toks => { const vars = [], treat = {}; for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
+    // build .124: factor-variable terms — an interaction (a#b, a##b, c.age#c.age) or a single level (2.race) becomes a
+    // derived column named as Stata names it (1.south#c.year, 2.race), computed from its parts when the model runs
+    const fvTerms = (toks, vars, treat) => {
+      const all = this.ceParseTerms(toks.map(t => /#|^\d+\.|^[ic]\./i.test(t) ? t : (this._raw.cols[this._raw.names.indexOf(this.cxVarFind(t) || t)] || {}).k === 'n' ? t : 'i.' + t));
+      const mk = this.mask(), N0 = this._raw.n, smp = new Uint8Array(N0);
+      for (let i = 0; i < N0; i++) { if (mk && !mk[i]) continue; let ok = true; for (const t of all) for (const p of t.parts) { const x = p.f ? this.ceFac(p.v).a[i] : this.ceNumA(p.v)[i]; if (!this.ceOk(x) || (typeof x === 'number' && !Number.isFinite(x))) ok = false; } if (ok) smp[i] = 1; }
+      const { cols } = this.ceColumns(all, smp); this._asDerived = this._asDerived || {};
+      // in the order typed: a main effect stays a variable (i.x a factor), any other term its derived columns
+      for (const t of all) {
+        if (t.parts.length === 1 && !t.parts[0].only) { const p = t.parts[0]; if (!vars.includes(p.v)) vars.push(p.v); treat[p.v] = p.f ? 'categorical' : 'numeric'; continue; }
+        for (const c of cols) { if (c.term !== t || c.omit) continue;
+          const r = 'I(' + c.parts.map(p => p.f ? '(' + p.v + ' == ' + (typeof p.code === 'number' ? p.code : JSON.stringify(p.code)) + ')' : p.v).join(' * ') + ')';
+          this._asDerived[c.name] = { col: c, r }; if (!vars.includes(c.name)) vars.push(c.name); } }
+    };
+    const terms = toks => { const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t)) && /^(mixed|xtmixed|xtreg|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
     const numArg = (x, what) => { const n = Number(x); if (!Number.isFinite(n)) throw new Error(what + ' must be a number'); return n; };
     if (svy) {
       if (!S.weightVar) return fail('Declare the survey design first:  svyset psu [pweight = w], strata(s)');
@@ -568,6 +582,8 @@
   cpVar(t) { const L = this.cxVarlist(String(t || '')); if (L.bad.length || L.vars.length !== 1) throw new Error(L.vars.length > 1 ? t + ' names several variables; give one' : 'variable ' + (L.bad[0] || t) + ' not found'); return L.vars[0]; }
   // fill the method's Tests page and run it; the result is logged by asLog (once), the note after it
   cpEngRun(id, fields, options, x) {
+    // build .124: an estimation command replaces the last estimates (e()); tests and descriptives leave them, as in Stata
+    if (/^(multinomial|negbin|quantile|mixed|glmm|panel_fe|panel_re|cox|survreg|ancova|factorial)$/.test(id)) this._ceLast = { kind: 'eng', cmd: { multinomial: 'mlogit', negbin: 'nbreg', quantile: 'qreg', mixed: 'mixed', glmm: 'melogit', panel_fe: 'xtreg', panel_re: 'xtreg', cox: 'stcox', survreg: 'streg', ancova: 'anova', factorial: 'anova' }[id] || id, ic: /^(multinomial|mixed|glmm)$/.test(id) };
     const S = this.state, info = this.asCatalog().find(q => q.id === id); if (!info) { this.setState({ mfCmdErr: 'This method is not available in this build' }); return true; }
     x = x || {}; const O = x.O || {}, patch = {};
     if (x.ifs) { const r = this.cpIfPatch(x.ifs); if (r.err) { this.setState({ mfCmdErr: r.err }); return true; } patch.subg = r.subg; }

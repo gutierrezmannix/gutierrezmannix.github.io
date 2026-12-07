@@ -1,8 +1,49 @@
 {
-  "id": "ME-mixed-7", "area": "multilevel",
-  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, growth-curve example: random age slope with a quadratic fixed effect (childweight)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "id": "ME-mixed-7",
+  "area": "multilevel",
+  "source": {
+    "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed",
+    "where": "Remarks and examples, growth-curve example: random age slope with a quadratic fixed effect (childweight)",
+    "url": "https://www.stata.com/manuals/memixed.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/childweight.dta",
-  "commands": ["mixed weight age c.age#c.age || id: age, nolog"],
-  "status": "gap",
-  "note": "Console gap: factor-variable interactions are refused ('interactions (#) are not available with mixed here'), so c.age#c.age cannot be entered; the random slope would also be fitted as covariance(unstructured) instead of Stata's default Independent (see ME-mixed-2). Stata: Number of obs 198, groups 68, Wald chi2(2) = 1863.46, Log likelihood = -258.51915; age 7.693701 (.2381076), c.age#c.age -1.654542 (.0874987), _cons 3.497628 (.1416914); var(age) .2987207, var(_cons) .5023857, var(Residual) .3092897. The two follow-up models (ibn.girl i.girl#c.age c.age#c.age, noconstant; and random ibn.girl i.girl#c.age) need noconstant and interactions as well."
+  "commands": [
+    "mixed weight age c.age#c.age || id: age, nolog"
+  ],
+  "status": "ok",
+  "note": "From build .124 c.age#c.age runs in mixed (a derived column named as Stata names it), with Stata's default covariance(independent) for the random slope (from build .122). Labels as in ME-mixed-1 (the console prints mixed as its model summary): the variance components are read from the \"Random-effect variances\" rows. Not checked: Wald chi2(2) = 1863.46 (not printed). The two follow-up models (ibn.girl i.girl#c.age, noconstant) need noconstant in mixed, which is not available yet. Earlier note: Console gap: factor-variable interactions are refused ('interactions (#) are not available with mixed here'), so c.age#c.age cannot be entered; the random slope would also be fitted as covariance(unstructured) instead of Stata's default Independent (see ME-mixed-2). Stata: Number of obs 198, groups 68, Wald chi2(2) = 1863.46, Log likelihood = -258.51915; age 7.693701 (.2381076), c.age#c.age -1.654542 (.0874987), _cons 3.497628 (.1416914); var(age) .2987207, var(_cons) .5023857, var(Residual) .3092897. The two follow-up models (ibn.girl i.girl#c.age c.age#c.age, noconstant; and random ibn.girl i.girl#c.age) need noconstant and interactions as well.",
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "Number of observations": [
+          "198"
+        ],
+        "Log likelihood": [
+          "-258.51915"
+        ],
+        "age": [
+          "7.693701",
+          ".2381076"
+        ],
+        "c.age#c.age": [
+          "-1.654542",
+          ".0874987"
+        ],
+        "(Intercept)": [
+          "3.497628",
+          ".1416914"
+        ],
+        "id        (Intercept)": [
+          ".5023857"
+        ],
+        "id                age": [
+          ".2987207"
+        ],
+        "Residual": [
+          ".3092897"
+        ]
+      }
+    }
+  ]
 }

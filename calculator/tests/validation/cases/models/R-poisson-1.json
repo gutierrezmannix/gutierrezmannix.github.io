@@ -43,6 +43,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "Refused with a message (build .122): poisson …, exposure() — not available yet (it was silently ignored before .122). Stata's numbers stay in the case. Earlier note: exposure() and irr are both silently ignored: the console fits injuries on XYZowned with no exposure and prints coefficients (XYZowned -.2451225, LR chi2(1) = 0.80, log likelihood -31.507676), a different model, with no warning."
+  "status": "ok",
+  "note": "From build .124: poisson with exposure() and irr: the ln(n) row is printed as (exposure). Earlier note: Refused with a message (build .122): poisson …, exposure() — not available yet (it was silently ignored before .122). Stata's numbers stay in the case. Earlier note: exposure() and irr are both silently ignored: the console fits injuries on XYZowned with no exposure and prints coefficients (XYZowned -.2451225, LR chi2(1) = 0.80, log likelihood -31.507676), a different model, with no warning."
 }

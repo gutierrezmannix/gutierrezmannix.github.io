@@ -7,7 +7,10 @@
     "url": "https://www.stata.com/manuals/rprobit.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/auto.dta",
-  "commands": ["keep make mpg weight foreign", "probit foreign weight mpg, vce(robust) nolog"],
+  "commands": [
+    "keep make mpg weight foreign",
+    "probit foreign weight mpg, vce(robust) nolog"
+  ],
   "expect": [
     {
       "after": 1,
@@ -19,12 +22,33 @@
         "Pseudo R2": "0.4039"
       },
       "rows": {
-        "weight": ["-.0023355", ".0004934", "-4.73", "0.000", "-.0033025", "-.0013686"],
-        "mpg": ["-.1039503", ".0593548", "-1.75", "0.080", "-.2202836", ".0123829"],
-        "_cons": ["8.275464", "2.539177", "3.26", "0.001", "3.298769", "13.25216"]
+        "weight": [
+          "-.0023355",
+          ".0004934",
+          "-4.73",
+          "0.000",
+          "-.0033025",
+          "-.0013686"
+        ],
+        "mpg": [
+          "-.1039503",
+          ".0593548",
+          "-1.75",
+          "0.080",
+          "-.2202836",
+          ".0123829"
+        ],
+        "_cons": [
+          "8.275464",
+          "2.539177",
+          "3.26",
+          "0.001",
+          "3.298769",
+          "13.25216"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "vce() is refused with probit (\"option vce not allowed with probit here\"). R check of the expected values (sandwich with the OIM bread, n/(n-1)): .0004933608, .0593547820, 2.5391765."
+  "status": "ok",
+  "note": "From build .124: probit with vce(robust) (Wald chi2, Log pseudolikelihood). Earlier note: vce() is refused with probit (\"option vce not allowed with probit here\"). R check of the expected values (sandwich with the OIM bread, n/(n-1)): .0004933608, .0593547820, 2.5391765."
 }

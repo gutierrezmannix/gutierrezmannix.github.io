@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/roprobit.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/fullauto.dta",
-  "commands": ["oprobit rep77 foreign length mpg"],
+  "commands": [
+    "oprobit rep77 foreign length mpg"
+  ],
   "expect": [
     {
       "after": 0,
@@ -19,16 +21,57 @@
         "Pseudo R2": "0.1321"
       },
       "rows": {
-        "foreign": ["1.704861", ".4246796", "4.01", "0.000", ".8725037", "2.537217"],
-        "length": [".0468675", ".012648", "3.71", "0.000", ".022078", ".0716571"],
-        "mpg": [".1304559", ".0378628", "3.45", "0.001", ".0562463", ".2046656"],
-        "/cut1": ["10.1589", "3.076754", "4.128577", "16.18923"],
-        "/cut2": ["11.21003", "3.107527", "5.119389", "17.30067"],
-        "/cut3": ["12.54561", "3.155233", "6.361467", "18.72975"],
-        "/cut4": ["13.98059", "3.218793", "7.671874", "20.28931"]
+        "foreign": [
+          "1.704861",
+          ".4246796",
+          "4.01",
+          "0.000",
+          ".8725037",
+          "2.537217"
+        ],
+        "length": [
+          ".0468675",
+          ".012648",
+          "3.71",
+          "0.000",
+          ".022078",
+          ".0716571"
+        ],
+        "mpg": [
+          ".1304559",
+          ".0378628",
+          "3.45",
+          "0.001",
+          ".0562463",
+          ".2046656"
+        ],
+        "/cut1": [
+          "10.1589",
+          "3.076754",
+          "4.128577",
+          "16.18923"
+        ],
+        "/cut2": [
+          "11.21003",
+          "3.107527",
+          "5.119389",
+          "17.30067"
+        ],
+        "/cut3": [
+          "12.54561",
+          "3.155233",
+          "6.361467",
+          "18.72975"
+        ],
+        "/cut4": [
+          "13.98059",
+          "3.218793",
+          "7.671874",
+          "20.28931"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "oprobit is not a console command (\"\"oprobit\" is not a Stata command this calculator runs\")."
+  "status": "ok",
+  "note": "From build .124: oprobit runs in the console as Stata fits it (Newton with the exact observed information; /cut rows). Earlier note: oprobit is not a console command (\"\"oprobit\" is not a Stata command this calculator runs\")."
 }

@@ -1,0 +1,207 @@
+{
+  "id": "R-test-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] test",
+    "where": "Remarks and examples, examples 1–7 (census3: regress brate medage c.medage#c.medage i.region)",
+    "url": "https://www.stata.com/manuals/rtest.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/census3.dta",
+  "commands": [
+    "regress brate medage c.medage#c.medage i.region",
+    "test 3.region=0",
+    "test 2.region=21",
+    "test 2.region=4.region",
+    "test 2*(2.region-3*(3.region-4.region))=3.region+2.region+6*(4.region-3.region)",
+    "test (2.region=0) (3.region=0) (4.region=0)",
+    "test 2.region=3.region=4.region=0",
+    "test 2.region=0",
+    "test 3.region=0, accumulate",
+    "test 4.region=0, accumulate",
+    "test 2.region=0, notest",
+    "test 3.region=0, accumulate notest",
+    "test 4.region=0, accumulate",
+    "test 2.region 3.region 4.region",
+    "testparm i(2/4).region",
+    "testparm i.region",
+    "test"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "50",
+        "F(5, 44)": "100.63",
+        "Prob > F": "0.0000",
+        "R-squared": "0.9196",
+        "Adj R-squared": "0.9104",
+        "Root MSE": "8.782"
+      },
+      "rows": {
+        "Model": [
+          "38803.4208",
+          "5",
+          "7760.68416"
+        ],
+        "Residual": [
+          "3393.39921",
+          "44",
+          "77.1227094"
+        ],
+        "Total": [
+          "42196.82",
+          "49",
+          "861.159592"
+        ],
+        "medage": [
+          "-109.0958",
+          "13.52452",
+          "-8.07",
+          "0.000",
+          "-136.3527",
+          "-81.83892"
+        ],
+        "c.medage": [
+          "1.635209",
+          ".2290536",
+          "7.14",
+          "0.000",
+          "1.173582",
+          "2.096836"
+        ],
+        "NCentral": [
+          "15.00283",
+          "4.252067",
+          "3.53",
+          "0.001",
+          "6.433353",
+          "23.57231"
+        ],
+        "South": [
+          "7.366445",
+          "3.953335",
+          "1.86",
+          "0.069",
+          "-.6009775",
+          "15.33387"
+        ],
+        "West": [
+          "21.39679",
+          "4.650601",
+          "4.60",
+          "0.000",
+          "12.02412",
+          "30.76946"
+        ],
+        "_cons": [
+          "1947.611",
+          "199.8405",
+          "9.75",
+          "0.000",
+          "1544.859",
+          "2350.363"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "F(   1,    44)": "3.47",
+        "Prob > F": "0.0691"
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "F(   1,    44)": "1.99",
+        "Prob > F": "0.1654"
+      }
+    },
+    {
+      "after": 3,
+      "values": {
+        "F(   1,    44)": "2.84",
+        "Prob > F": "0.0989"
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "F(   1,    44)": "5.06",
+        "Prob > F": "0.0295"
+      }
+    },
+    {
+      "after": 5,
+      "values": {
+        "F(   3,    44)": "8.85",
+        "Prob > F": "0.0001"
+      }
+    },
+    {
+      "after": 6,
+      "values": {
+        "F(   3,    44)": "8.85",
+        "Prob > F": "0.0001"
+      }
+    },
+    {
+      "after": 7,
+      "values": {
+        "F(   1,    44)": "12.45",
+        "Prob > F": "0.0010"
+      }
+    },
+    {
+      "after": 8,
+      "values": {
+        "F(   2,    44)": "6.42",
+        "Prob > F": "0.0036"
+      }
+    },
+    {
+      "after": 9,
+      "values": {
+        "F(   3,    44)": "8.85",
+        "Prob > F": "0.0001"
+      }
+    },
+    {
+      "after": 12,
+      "values": {
+        "F(   3,    44)": "8.85",
+        "Prob > F": "0.0001"
+      }
+    },
+    {
+      "after": 13,
+      "values": {
+        "F(   3,    44)": "8.85",
+        "Prob > F": "0.0001"
+      }
+    },
+    {
+      "after": 14,
+      "values": {
+        "F(   3,    44)": "8.85",
+        "Prob > F": "0.0001"
+      }
+    },
+    {
+      "after": 15,
+      "values": {
+        "F(   3,    44)": "8.85",
+        "Prob > F": "0.0001"
+      }
+    },
+    {
+      "after": 16,
+      "values": {
+        "F(   3,    44)": "8.85",
+        "Prob > F": "0.0001"
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Build .124: test and testparm after regress — single and joint hypotheses, chained equalities (2.region=3.region=4.region=0 is 2.region − 3.region = 0, 2.region − 4.region = 0, 2.region = 0), linear algebra that Stata simplifies (example 4 reduces to 2.region − 3.region = 0), accumulate and notest, i(2/4).region in testparm, and test with no arguments (replay). c.medage#c.medage prints over two lines as in Stata; its row is read by its second line (c.medage). The census4 part of example 7 (reg2-reg4) and the not-possible / not-found errors are not checked."
+}

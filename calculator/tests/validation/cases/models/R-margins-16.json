@@ -64,6 +64,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "margins, dydx() is not available yet (refused with a message). The model line itself is fitted as Stata fits it from build .122 (treatment##group as factors, c.age#c.age kept; 9 terms, LR chi2(8) = 633.04, log likelihood -1049.5509). Its standard errors agree with a fully converged R fit with the exact information matrix (e.g. 1.treatment#2.group .2864464, treatment#c.age .0150940); R's glm with its default tolerance stops earlier and prints .2864413 and .0150926."
+  "status": "ok",
+  "note": "From build .124: margins, dydx(treatment) and dydx(*): average marginal effects with delta-method standard errors (the discrete change for factor levels, the derivative for age with its square and interaction). Earlier note: margins, dydx() is not available yet (refused with a message). The model line itself is fitted as Stata fits it from build .122 (treatment##group as factors, c.age#c.age kept; 9 terms, LR chi2(8) = 633.04, log likelihood -1049.5509). Its standard errors agree with a fully converged R fit with the exact information matrix (e.g. 1.treatment#2.group .2864464, treatment#c.age .0150940); R's glm with its default tolerance stops earlier and prints .2864413 and .0150926."
 }

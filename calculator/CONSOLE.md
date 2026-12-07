@@ -208,3 +208,43 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
   - `inrange(x, a, b)` → `(x >= a & x <= b)`.
 
   This covers `count if …` and the IF bar's missing-value conditions.
+
+## Build .124 — post-estimation, and the models Stata fits that the Regression page does not
+
+Source: `src/console-post.js` (its block in `src/app/component.js` is refreshed by `tools/console_page.py`). Every
+model the console fits leaves Stata's `e()` behind: the coefficient names (`weight`, `2.region`, `1.foreign#c.mpg`,
+`c.age#c.age`, `_cons`), `e(b)`, `e(V)`, the estimation sample and the design. The commands below work on it, as in
+Stata, after `regress`, `logit`, `logistic`, `probit`, `ologit`, `oprobit`, `poisson`, `nbreg` and `glm`.
+
+| Command | What it does |
+|---|---|
+| `test weight foreign` · `test mpg = 2*weight` · `test (2.region=0) (3.region=0)` · `test 2.region=3.region=4.region=0` | Wald tests of linear hypotheses: F on the model's residual df after `regress` (the adjusted F after `svy:`), chi2 otherwise. Stata's algebra (parentheses, `_b[x]`, `[eq]x`), constraints that are combinations of others dropped, `accumulate`, `notest`, `test` alone to replay. |
+| `testparm i.region` · `testparm i(2/4).region` · `testparm reg*` · `…, equal` | every coefficient of the terms named; names not in the model are skipped |
+| `predict yhat` · `predict p, pr` · `…, xb stdp stdf residuals n ir mu` · `predict p1 p2 p3 p4` (or `predict p*`) after `ologit` / `oprobit` · `…, outcome(#)` | a new variable for every row with the predictors (or `if e(sample)`), labelled as Stata labels it; offsets included (`nooffset`); after perfect prediction, `rules` and `asif` |
+| `estat ic` | N, ll(null), ll(model), df, AIC, BIC (also after `mlogit`, `mixed`) |
+| `estat gof` | deviance and Pearson goodness of fit after `poisson` and `glm` |
+| `margins, dydx(*)` · `dydx(x1 i.g)` | average marginal effects: the derivative for a continuous variable (its squares and interactions included), the change from the base level for a factor |
+| `margins, at(age=(20(10)60))` · `at(sex=(0 1) age=40)` · `at((mean) _all)` · several `at()` | predictions with variables set, numlists, statistics; Stata's `At:` / `1._at:` legend |
+| `margins sex group` · `margins sex#group` · `margins if sex==0, …` · `over()` · `predict(xb)` · `predict(outcome(3))` | several terms at once, the cells of an interaction, subgroups of the estimation sample |
+
+All standard errors are the delta method's on the model's own `e(V)`; t on the residual df after `regress`, z otherwise.
+`margins x`, `margins x, over(z)` and `margins x, atmeans` after a Regression-page model still print the page's own
+margins (and draw its plot).
+
+Models fitted in the console, each with Stata's output layout:
+- `probit` (any factor-variable terms, observed-information SEs, Stata's perfect-prediction rule); `oprobit`.
+- `glm` — families gaussian, binomial (`binomial n` with a variable or a number), poisson, nbinomial k, gamma,
+  igaussian; links identity, log, logit, probit, cloglog, loglog, power #, reciprocal; ML (Newton, OIM) or `irls`
+  (EIM); `vce(oim | robust | cluster | opg)`, `scale()`, `eform` (also on replay: `glm, eform`).
+- `poisson` and `nbreg` with `exposure()` or `offset()`; `nbreg` (mean dispersion) with /lnalpha, alpha and the LR test
+  of alpha = 0.
+- `regress` with `noconstant`, `hascons` (Stata's "hascons false" when the regressors do not span a constant), `bn.`
+  factors, and multiway clustering `vce(cluster a b …)` (Cameron–Gelbach–Miller, each component with its own
+  G/(G − 1)·(N − 1)/(N − k), t and F on min(G) − 1 df) with `clustertable`.
+- `logit` / `logistic` / `poisson` / `regress` with base levels other than the lowest (`ib2.`, `ib(last).`, `ibn.`),
+  single levels (`2.race`), `noconstant`, offsets or multiway clustering (the rest stay on the Regression page).
+
+Interactions in Tests-engine models: `xtreg`, `mixed`, `melogit`, `qreg`, `mlogit`, `stcox`, `streg` take `a#b`,
+`a##b`, `c.age#c.age` and `2.race`; each such term is a derived column named as Stata names it (and an `I(…)` term in
+the R code). Checked against the Stata manuals and against R (`tests/post-estimation.test.mjs`,
+`tests/r/post-estimation-reference.R`); see VALIDATION.md.

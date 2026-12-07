@@ -48,6 +48,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "Refused with a message (build .122): regress …, noconstant — a model without a constant is not available yet (it was silently ignored before .122). Stata's numbers stay in the case. Earlier note: The noconstant option is silently ignored: the console prints the model with a constant (F(1, 72) = 613.27, R-squared 0.8949, length 33.01988, _cons -3186.047) without any warning."
+  "status": "ok",
+  "note": "From build .124: regress, noconstant (uncentered total sum of squares, Model df = k). Earlier note: Refused with a message (build .122): regress …, noconstant — a model without a constant is not available yet (it was silently ignored before .122). Stata's numbers stay in the case. Earlier note: The noconstant option is silently ignored: the console prints the model with a constant (F(1, 72) = 613.27, R-squared 0.8949, length 33.01988, _cons -3186.047) without any warning."
 }

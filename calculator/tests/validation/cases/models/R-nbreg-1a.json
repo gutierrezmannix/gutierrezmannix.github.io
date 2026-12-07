@@ -49,9 +49,29 @@
         "logexp": [
           "1"
         ]
+      },
+      "converged": {
+        "rows": {
+          "1960–1967": [
+            "-.3020409",
+            null,
+            null,
+            null,
+            "-.4144093",
+            "-.1896725"
+          ],
+          "1968–1976": [
+            ".074214",
+            null,
+            null,
+            null,
+            "-.0413701",
+            ".1897981"
+          ]
+        }
       }
     }
   ],
-  "status": "gap",
-  "note": "Refused with a message (build .122): poisson …, offset() — offsets are not available yet on the Regression page (it was silently ignored before .122). Stata's numbers stay in the case for when it is added. Earlier note: offset() is silently ignored: the console fits deaths on i.cohort without the offset (log likelihood -325.7993, LR chi2(2) = 3.79), with no warning. Level labels use the en dash stored in the value label (PDF text: \"1960--1967\")."
+  "status": "ok",
+  "note": "From build .124: poisson with offset(): the offset enters with its coefficient fixed at 1 (row \"logexp | 1 (offset)\"). Under \"converged\": Stata stops iterating early; R (glm, epsilon 1e-15) gives −.3020409 and .074214, the calculator's values. Earlier note: Refused with a message (build .122): poisson …, offset() — offsets are not available yet on the Regression page (it was silently ignored before .122). Stata's numbers stay in the case for when it is added. Earlier note: offset() is silently ignored: the console fits deaths on i.cohort without the offset (log likelihood -325.7993, LR chi2(2) = 3.79), with no warning. Level labels use the en dash stored in the value label (PDF text: \"1960--1967\")."
 }

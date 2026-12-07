@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .123
+# How the calculator's numbers are checked — build .124
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against four kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -8,11 +8,13 @@ breaks a result is caught before it is published.
 |---|---|---|---|
 | 1. Distributions | 1,227 values computed to 40+ digits (mpmath) | every p-value, critical value and confidence interval | 10.5–15 correct digits |
 | 2. NIST StRD | values certified to 15 digits by the U.S. National Institute of Standards and Technology | descriptives, ANOVA, linear regression | at the level of R, ahead on several datasets |
-| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models, mixed, panel, survival, survey | 112 of 114 runnable examples match every printed number (3,473 numbers); 2 differ by design; 130 need commands not available yet |
+| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 147 of 149 runnable examples match every printed number (4,890 numbers); 2 differ by design; 99 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 
 Beyond these, every analysis is compared with R as it is built (tests/engine, tests/r): 510 engine cases are rerun
-against R's own output.
+against R's own output, and the post-estimation commands and the models the console fits itself are checked on a
+synthetic dataset against R computed independently (tests/post-estimation.test.mjs: sandwich for multiway clustering,
+numDeriv for the observed information and the delta method).
 
 ## 1. Distributions: p-values and critical values
 
@@ -82,15 +84,42 @@ in the calculator's console, as a student would, and compares every number print
 | Area | Manual | Cases | Match every number | Known difference | Not available yet | Numbers checked |
 |---|---|---|---|---|---|---|
 | Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion | 101 | 53 | – | 48 | 1,073 |
-| Regression models | [R] regress and postestimation, logistic, logit, probit, mlogit, poisson, nbreg, glm, margins | 69 | 32 | 2 | 35 | 1,360 |
-| Mixed models | [ME] mixed, melogit | 20 | 4 | – | 16 | 60 |
-| Panel data | [XT] xtreg | 12 | 3 | – | 9 | 212 |
+| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, glm, margins, test, estat ic | 73 | 64 | 2 | 7 | 2,630 |
+| Mixed models | [ME] mixed, melogit | 20 | 5 | – | 15 | 71 |
+| Panel data | [XT] xtreg | 12 | 5 | – | 7 | 348 |
 | Survival | [ST] stset, sts, stcox, streg | 31 | 13 | – | 18 | 491 |
 | Survey | [SVY] svyset, svy estimation | 11 | 7 | – | 4 | 277 |
-| **Total** | | **244** | **112** | **2** | **130** | **3,473** |
+| **Total** | | **248** | **147** | **2** | **99** | **4,890** |
 
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
+
+### Build .124: post-estimation and the models Stata fits that the Regression page does not
+
+Added (each checked against the manual's examples: 31 examples that were refused now run and match every number, and 4
+new ones were added from [R] test, [R] estat ic, [R] margins and [R] logit postestimation):
+- **Post-estimation** on every model's e(b) and e(V): `test` (single and joint hypotheses, chained equalities,
+  Stata's algebra, `accumulate`, `notest`, replay — all 15 tests of [R] test example 1–8 match), `testparm`, `predict`
+  (fitted values, probabilities, counts, standard errors, residuals, with Stata's perfect-prediction rules), `estat ic`
+  (also after mlogit) and `estat gof`.
+- **margins**: `dydx()` (average marginal effects, factor levels as discrete changes), `at()` with values, numlists
+  and statistics, several terms at once, `if`, `over()`, `predict()` — the delta-method standard errors match the
+  manual to the last digit, including the 15 marginal effects of [R] margins example 18.
+- **Models**: `probit` with factor-variable terms (observed information, as Stata — the engine's R-style probit used the
+  expected information), `oprobit`, `glm` (families, links, ML or IRLS, OIM / EIM / robust / OPG), `poisson` and `nbreg`
+  with `exposure()` / `offset()`, `regress` with `noconstant`, `hascons`, `bn.` and multiway clustering (Stata 19's
+  `vce(cluster idcode grade)` matches to every digit), base levels `ib#.` and single levels `2.race` everywhere, Stata's
+  perfect-prediction rule for binary models.
+- **Interactions in xtreg and mixed** (`c.age#c.age`, `2.race`): [XT] xtreg examples 2 and 3 and [ME] mixed's growth
+  curve now run as typed.
+
+**Wrong numbers found on the way, now fixed:** `mlogit` printed standard errors of about 10⁻¹³ when a predictor was
+large (a square of weight, in the millions): the generalized inverse dropped directions of the information matrix. It
+is now taken on the information scaled to a unit diagonal; the standard errors match R (nnet, rescaled data).
+
+**Where Stata stopped iterating early:** in R-nbreg-1a/1c (poisson and nbreg with an offset), R-glm-3 (IRLS) and
+R-margins-17 (logistic), Stata's printed values differ from the exact maximum by 1–3 in the 7th digit. The case files
+keep both; Newton steps in R to a gradient of 10⁻¹⁶ give the calculator's values.
 
 ### What the check found, and what was fixed (builds .122 and .123)
 
@@ -149,13 +178,13 @@ collinear in the estimation sample is left out, as Stata does.
 These commands are refused with a message; the cases keep Stata's numbers for when they are added.
 - Tests: exact p-values of `ranksum` and `signrank`; `ci variances`; `oneway` comparison tables; `median`,
   `signtest`, `tabi`, `table` with `statistic()`; nested and repeated-measures `anova`.
-- Models: `noconstant`, `hascons`, `bn.`/`b3.` prefixes, two-way clustering, `poisson`/`nbreg` with `exposure()` or
-  `offset()`, `glm`, `oprobit`, `gnbreg`; `margins` with `dydx()`, `at()` values or two terms; `predict`, `test`,
-  `testparm`, `lrtest` and `estat` other than `vif`.
+- Models: `gnbreg`, `xtprobit`; `glm` with HAC standard errors; `estimates store`, `lrtest`, `constraint`; `test` after
+  `mlogit`; `estat ovtest`, `hettest`, `szroeter`, `imtest`, `esize`; margins' `vce(unconditional)`, `contrast` and
+  `expression()`.
 - Mixed models: more than one random-effects level, crossed effects, residual covariance structures, weights,
-  `dfmethod()`; `melogit` uses the Laplace approximation (Stata's default is 7-point adaptive quadrature; the console
-  says so in a note).
-- Panel: `xtreg` with interactions, `be`, `mle`, `pa` and Driscoll–Kraay standard errors.
+  `dfmethod()`, `noconstant`; `melogit` uses the Laplace approximation (Stata's default is 7-point adaptive quadrature;
+  the console says so in a note).
+- Panel: `xtreg` with `be`, `mle`, `pa`, `cre`, `absorb()` and Driscoll–Kraay standard errors.
 - Survival: multiple records per subject (`stset …, id()`), `strata()`, frailty, `tvc()`, `vce(robust)` in `stcox`,
   generalized gamma and Gompertz `streg`, `sts list, adjustfor()`.
 - Survey: `fpc()`, multistage designs, replicate weights, `subpop()`, `svy: stcox`.
@@ -200,7 +229,9 @@ means, formative (MIMIC) paths, second-order factors, and summary-statistics (SS
 ## Running the checks
 
 - `node --test calculator/tests/distributions.test.mjs calculator/tests/nist.test.mjs`: offline, a few seconds.
-- `node --test calculator/tests/validation/`: the Stata and SEM cases (about 15 minutes).
+- `node --test calculator/tests/post-estimation.test.mjs`: offline; the post-estimation commands and the console's
+  own models against R (`Rscript calculator/tests/r/post-estimation-reference.R` regenerates the data and the references).
+- `node --test calculator/tests/validation/cases.test.mjs`: the Stata and SEM cases (about 15 minutes).
   - The example datasets belong to StataCorp and are not in this repository. They are downloaded once from
     www.stata-press.com into `tests/validation/.cache/`.
   - Offline, those cases are skipped.

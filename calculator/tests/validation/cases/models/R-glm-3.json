@@ -7,7 +7,13 @@
     "url": "https://www.stata.com/manuals/rglm.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/beetle.dta",
-  "commands": ["glm r beetle##c.ldose, f(bin n) l(cloglog) ltol(1e-13) irls", "glm r beetle##c.ldose, f(b n) l(cl) ltol(1e-15) irls vce(oim) noheader nolog", "glm r beetle##c.ldose, f(b n) l(cl) vce(robust) noheader nolog", "glm r beetle##c.ldose, f(b n) l(cl) irls ltol(1e-15) vce(robust) noheader nolog", "glm r beetle##c.ldose, f(b n) l(cl) vce(opg) noheader nolog"],
+  "commands": [
+    "glm r beetle##c.ldose, f(bin n) l(cloglog) ltol(1e-13) irls",
+    "glm r beetle##c.ldose, f(b n) l(cl) ltol(1e-15) irls vce(oim) noheader nolog",
+    "glm r beetle##c.ldose, f(b n) l(cl) vce(robust) noheader nolog",
+    "glm r beetle##c.ldose, f(b n) l(cl) irls ltol(1e-15) vce(robust) noheader nolog",
+    "glm r beetle##c.ldose, f(b n) l(cl) vce(opg) noheader nolog"
+  ],
   "expect": [
     {
       "after": 0,
@@ -22,49 +28,194 @@
         "BIC": "-7.035248"
       },
       "rows": {
-        "Red flour": ["-.79933", "4.586649", "-0.17", "0.862", "-9.788997", "8.190337"],
-        "Mealworm": ["17.78741", "4.624834", "3.85", "0.000", "8.7229", "26.85192"],
-        "ldose": ["22.04118", "1.799356", "12.25", "0.000", "18.5145", "25.56785"],
-        "_cons": ["-39.57232", "3.240274", "-12.21", "0.000", "-45.92314", "-33.2215"]
+        "Red flour": [
+          "-.79933",
+          "4.586649",
+          "-0.17",
+          "0.862",
+          "-9.788997",
+          "8.190337"
+        ],
+        "Mealworm": [
+          "17.78741",
+          "4.624834",
+          "3.85",
+          "0.000",
+          "8.7229",
+          "26.85192"
+        ],
+        "ldose": [
+          "22.04118",
+          "1.799356",
+          "12.25",
+          "0.000",
+          "18.5145",
+          "25.56785"
+        ],
+        "_cons": [
+          "-39.57232",
+          "3.240274",
+          "-12.21",
+          "0.000",
+          "-45.92314",
+          "-33.2215"
+        ]
+      },
+      "converged": {
+        "values": {
+          "Pearson": "49.28422567"
+        }
       }
     },
     {
       "after": 1,
       "rows": {
-        "Red flour": ["-.79933", "4.470882", "-0.18", "0.858", "-9.562098", "7.963438"],
-        "Mealworm": ["17.78741", "4.586429", "3.88", "0.000", "8.798172", "26.77664"],
-        "ldose": ["22.04118", "1.793089", "12.29", "0.000", "18.52679", "25.55557"],
-        "_cons": ["-39.57232", "3.229047", "-12.26", "0.000", "-45.90114", "-33.24351"]
+        "Red flour": [
+          "-.79933",
+          "4.470882",
+          "-0.18",
+          "0.858",
+          "-9.562098",
+          "7.963438"
+        ],
+        "Mealworm": [
+          "17.78741",
+          "4.586429",
+          "3.88",
+          "0.000",
+          "8.798172",
+          "26.77664"
+        ],
+        "ldose": [
+          "22.04118",
+          "1.793089",
+          "12.29",
+          "0.000",
+          "18.52679",
+          "25.55557"
+        ],
+        "_cons": [
+          "-39.57232",
+          "3.229047",
+          "-12.26",
+          "0.000",
+          "-45.90114",
+          "-33.24351"
+        ]
       }
     },
     {
       "after": 2,
       "rows": {
-        "Red flour": ["-.79933", "5.733049", "-0.14", "0.889", "-12.0359", "10.43724"],
-        "Mealworm": ["17.78741", "5.158477", "3.45", "0.001", "7.676977", "27.89784"],
-        "ldose": ["22.04118", ".8998551", "24.49", "0.000", "20.27749", "23.80486"],
-        "_cons": ["-39.57232", "1.621306", "-24.41", "0.000", "-42.75003", "-36.39462"]
+        "Red flour": [
+          "-.79933",
+          "5.733049",
+          "-0.14",
+          "0.889",
+          "-12.0359",
+          "10.43724"
+        ],
+        "Mealworm": [
+          "17.78741",
+          "5.158477",
+          "3.45",
+          "0.001",
+          "7.676977",
+          "27.89784"
+        ],
+        "ldose": [
+          "22.04118",
+          ".8998551",
+          "24.49",
+          "0.000",
+          "20.27749",
+          "23.80486"
+        ],
+        "_cons": [
+          "-39.57232",
+          "1.621306",
+          "-24.41",
+          "0.000",
+          "-42.75003",
+          "-36.39462"
+        ]
       }
     },
     {
       "after": 3,
       "rows": {
-        "Red flour": ["-.79933", "6.288963", "-0.13", "0.899", "-13.12547", "11.52681"],
-        "Mealworm": ["17.78741", "5.255307", "3.38", "0.001", "7.487194", "28.08762"],
-        "ldose": ["22.04118", ".9061566", "24.32", "0.000", "20.26514", "23.81721"],
-        "_cons": ["-39.57232", "1.632544", "-24.24", "0.000", "-42.77205", "-36.3726"]
+        "Red flour": [
+          "-.79933",
+          "6.288963",
+          "-0.13",
+          "0.899",
+          "-13.12547",
+          "11.52681"
+        ],
+        "Mealworm": [
+          "17.78741",
+          "5.255307",
+          "3.38",
+          "0.001",
+          "7.487194",
+          "28.08762"
+        ],
+        "ldose": [
+          "22.04118",
+          ".9061566",
+          "24.32",
+          "0.000",
+          "20.26514",
+          "23.81721"
+        ],
+        "_cons": [
+          "-39.57232",
+          "1.632544",
+          "-24.24",
+          "0.000",
+          "-42.77205",
+          "-36.3726"
+        ]
       }
     },
     {
       "after": 4,
       "rows": {
-        "Red flour": ["-.79933", "6.664045", "-0.12", "0.905", "-13.86062", "12.26196"],
-        "Mealworm": ["17.78741", "6.838505", "2.60", "0.009", "4.384183", "31.19063"],
-        "ldose": ["22.04118", "3.572983", "6.17", "0.000", "15.03826", "29.0441"],
-        "_cons": ["-39.57232", "6.433101", "-6.15", "0.000", "-52.18097", "-26.96368"]
+        "Red flour": [
+          "-.79933",
+          "6.664045",
+          "-0.12",
+          "0.905",
+          "-13.86062",
+          "12.26196"
+        ],
+        "Mealworm": [
+          "17.78741",
+          "6.838505",
+          "2.60",
+          "0.009",
+          "4.384183",
+          "31.19063"
+        ],
+        "ldose": [
+          "22.04118",
+          "3.572983",
+          "6.17",
+          "0.000",
+          "15.03826",
+          "29.0441"
+        ],
+        "_cons": [
+          "-39.57232",
+          "6.433101",
+          "-6.15",
+          "0.000",
+          "-52.18097",
+          "-26.96368"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "glm is not a console command (\"\"glm\" is not a Stata command this calculator runs\"). Interaction rows (beetle#c.ldose) omitted for the reason given in R-glm-2tn; the manual prints the first command with \"use … beetle\" before it."
+  "status": "ok",
+  "note": "From build .124: glm with irls (EIM standard errors), irls vce(oim), vce(robust) after ML and after IRLS (different breads, as in Stata), and vce(opg) with Stata's (N − 1)/N factor. Pearson under \"converged\": Stata's IRLS stops at ltol(1e-13); R (epsilon 1e-16) gives 49.28422567, the calculator's value. Earlier note: glm is not a console command (\"\"glm\" is not a Stata command this calculator runs\"). Interaction rows (beetle#c.ldose) omitted for the reason given in R-glm-2tn; the manual prints the first command with \"use … beetle\" before it."
 }

@@ -56,6 +56,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "Refused with a message (build .122): regress …, hascons — not available. Stata's numbers stay in the case. Earlier note: Passes only because hascons is silently ignored and, here, Stata also adds the constant (hascons false). The calculator does not print Stata's \"note: option hascons false.\""
+  "status": "ok",
+  "note": "From build .124: regress, hascons when the regressors do not span a constant: Stata adds one (\"note: hascons false\"). Earlier note: Refused with a message (build .122): regress …, hascons — not available. Stata's numbers stay in the case. Earlier note: Passes only because hascons is silently ignored and, here, Stata also adds the constant (hascons false). The calculator does not print Stata's \"note: option hascons false.\""
 }

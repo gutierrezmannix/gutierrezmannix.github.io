@@ -29,6 +29,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "margins, at() with values is refused from build .122 (it used to be ignored and print a grid). Not yet available. Before build .122: The values in at() are ignored: the console prints margins at a default grid of ten ages (1._at: age = 20, 2._at: age = 24.44444 … 10._at: age = 60), for at(age=40) and for at(age=(30 35 40 45 50)) alike. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
+  "status": "ok",
+  "note": "From build .124: margins, at(age=40) — the margin with age set to 40 for everyone, with Stata's At: legend. Earlier note: margins, at() with values is refused from build .122 (it used to be ignored and print a grid). Not yet available. Before build .122: The values in at() are ignored: the console prints margins at a default grid of ten ages (1._at: age = 20, 2._at: age = 24.44444 … 10._at: age = 60), for at(age=40) and for at(age=(30 35 40 45 50)) alike. The runner does not wait for the console's margins poll (the table is logged by a 200 ms poll after the Regression page computes it, while c._cpWaitUntil is set), so in the runner a margins table can arrive under the next command or never; see the report for the one-line runner change."
 }

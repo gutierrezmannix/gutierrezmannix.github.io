@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/rprobit.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/union.dta",
-  "commands": ["probit union age grade not_smsa south##c.year, vce(cluster id)"],
+  "commands": [
+    "probit union age grade not_smsa south##c.year, vce(cluster id)"
+  ],
   "expect": [
     {
       "after": 0,
@@ -18,16 +20,65 @@
         "Pseudo R2": "0.0231"
       },
       "rows": {
-        "1": [".0057369", ".0040133", "1.43", "0.153", "-.002129", ".0136029"],
-        "age": [".0118481", ".0056625", "2.09", "0.036", ".0007499", ".0229463"],
-        "grade": [".0267365", ".0078124", "3.42", "0.001", ".0114244", ".0420486"],
-        "not_smsa": ["-.1293525", ".0403885", "-3.20", "0.001", "-.2085125", "-.0501925"],
-        "1.south": ["-.8281077", ".3201584", "-2.59", "0.010", "-1.455607", "-.2006089"],
-        "year": ["-.0080931", ".0060829", "-1.33", "0.183", "-.0200153", ".0038292"],
-        "_cons": ["-.6542487", ".3485976", "-1.88", "0.061", "-1.337487", ".02899"]
+        "1": [
+          ".0057369",
+          ".0040133",
+          "1.43",
+          "0.153",
+          "-.002129",
+          ".0136029"
+        ],
+        "age": [
+          ".0118481",
+          ".0056625",
+          "2.09",
+          "0.036",
+          ".0007499",
+          ".0229463"
+        ],
+        "grade": [
+          ".0267365",
+          ".0078124",
+          "3.42",
+          "0.001",
+          ".0114244",
+          ".0420486"
+        ],
+        "not_smsa": [
+          "-.1293525",
+          ".0403885",
+          "-3.20",
+          "0.001",
+          "-.2085125",
+          "-.0501925"
+        ],
+        "1.south": [
+          "-.8281077",
+          ".3201584",
+          "-2.59",
+          "0.010",
+          "-1.455607",
+          "-.2006089"
+        ],
+        "year": [
+          "-.0080931",
+          ".0060829",
+          "-1.33",
+          "0.183",
+          "-.0200153",
+          ".0038292"
+        ],
+        "_cons": [
+          "-.6542487",
+          ".3485976",
+          "-1.88",
+          "0.061",
+          "-1.337487",
+          ".02899"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "Refused (interactions and vce() with probit; also the abbreviation id for idcode). \"(Std. err. adjusted for 4,434 clusters in idcode)\" not checked."
+  "status": "ok",
+  "note": "From build .124: probit with an interaction and vce(cluster id). Earlier note: Refused (interactions and vce() with probit; also the abbreviation id for idcode). \"(Std. err. adjusted for 4,434 clusters in idcode)\" not checked."
 }

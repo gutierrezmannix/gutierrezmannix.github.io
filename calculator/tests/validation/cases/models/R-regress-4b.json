@@ -7,7 +7,10 @@
     "url": "https://www.stata.com/manuals/rregress.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/auto.dta",
-  "commands": ["regress weight length bn.foreign, hascons", "regress weight length bn.foreign, noconstant"],
+  "commands": [
+    "regress weight length bn.foreign, hascons",
+    "regress weight length bn.foreign, noconstant"
+  ],
   "expect": [
     {
       "after": 0,
@@ -20,12 +23,45 @@
         "Root MSE": "250.25"
       },
       "rows": {
-        "Model": ["39647744.7", "2", "19823872.3"],
-        "Residual": ["4446433.7", "71", "62625.8268"],
-        "Total": ["44094178.4", "73", "604029.841"],
-        "length": ["31.44455", "1.601234", "19.64", "0.000", "28.25178", "34.63732"],
-        "Domestic": ["-2850.25", "315.9691", "-9.02", "0.000", "-3480.274", "-2220.225"],
-        "Foreign": ["-2983.927", "275.1041", "-10.85", "0.000", "-3532.469", "-2435.385"]
+        "Model": [
+          "39647744.7",
+          "2",
+          "19823872.3"
+        ],
+        "Residual": [
+          "4446433.7",
+          "71",
+          "62625.8268"
+        ],
+        "Total": [
+          "44094178.4",
+          "73",
+          "604029.841"
+        ],
+        "length": [
+          "31.44455",
+          "1.601234",
+          "19.64",
+          "0.000",
+          "28.25178",
+          "34.63732"
+        ],
+        "Domestic": [
+          "-2850.25",
+          "315.9691",
+          "-9.02",
+          "0.000",
+          "-3480.274",
+          "-2220.225"
+        ],
+        "Foreign": [
+          "-2983.927",
+          "275.1041",
+          "-10.85",
+          "0.000",
+          "-3532.469",
+          "-2435.385"
+        ]
       }
     },
     {
@@ -39,15 +75,48 @@
         "Root MSE": "250.25"
       },
       "rows": {
-        "Model": ["714315766", "3", "238105255"],
-        "Residual": ["4446433.7", "71", "62625.8268"],
-        "Total": ["718762200", "74", "9713002.7"],
-        "length": ["31.44455", "1.601234", "19.64", "0.000", "28.25178", "34.63732"],
-        "Domestic": ["-2850.25", "315.9691", "-9.02", "0.000", "-3480.274", "-2220.225"],
-        "Foreign": ["-2983.927", "275.1041", "-10.85", "0.000", "-3532.469", "-2435.385"]
+        "Model": [
+          "714315766",
+          "3",
+          "238105255"
+        ],
+        "Residual": [
+          "4446433.7",
+          "71",
+          "62625.8268"
+        ],
+        "Total": [
+          "718762200",
+          "74",
+          "9713002.7"
+        ],
+        "length": [
+          "31.44455",
+          "1.601234",
+          "19.64",
+          "0.000",
+          "28.25178",
+          "34.63732"
+        ],
+        "Domestic": [
+          "-2850.25",
+          "315.9691",
+          "-9.02",
+          "0.000",
+          "-3480.274",
+          "-2220.225"
+        ],
+        "Foreign": [
+          "-2983.927",
+          "275.1041",
+          "-10.85",
+          "0.000",
+          "-3532.469",
+          "-2435.385"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "The bn. (no base level) factor-variable prefix is not supported: \"\"bn.foreign\" is not a variable in this dataset\". The hascons and noconstant options are not implemented either (silently ignored; see R-regress-4a)."
+  "status": "ok",
+  "note": "From build .124: regress with bn.foreign and hascons, then noconstant. Earlier note: The bn. (no base level) factor-variable prefix is not supported: \"\"bn.foreign\" is not a variable in this dataset\". The hascons and noconstant options are not implemented either (silently ignored; see R-regress-4a)."
 }

@@ -75,6 +75,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "Refused with a message (build .122): poisson …, exposure() — not available yet. Stata's numbers stay in the case. Earlier note: Level labels are written with the en dash stored in the dataset's value label (\"45–54\"); the PDF text shows \"45--54\". exposure() and irr are silently ignored (log likelihood -33.98742, LR chi2(5) = 631.36, coefficients instead of IRRs), so every number differs."
+  "status": "ok",
+  "note": "From build .124: poisson with exposure() and a factor (i.agecat), irr. Earlier note: Refused with a message (build .122): poisson …, exposure() — not available yet. Stata's numbers stay in the case. Earlier note: Level labels are written with the en dash stored in the dataset's value label (\"45–54\"); the PDF text shows \"45--54\". exposure() and irr are silently ignored (log likelihood -33.98742, LR chi2(5) = 631.36, coefficients instead of IRRs), so every number differs."
 }

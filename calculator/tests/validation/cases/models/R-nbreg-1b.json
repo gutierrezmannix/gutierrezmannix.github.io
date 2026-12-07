@@ -7,7 +7,11 @@
     "url": "https://www.stata.com/manuals/rnbreg.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/rod93.dta",
-  "commands": ["generate logexp = ln(exposure)", "poisson deaths i.cohort, offset(logexp)", "estat gof"],
+  "commands": [
+    "generate logexp = ln(exposure)",
+    "poisson deaths i.cohort, offset(logexp)",
+    "estat gof"
+  ],
   "expect": [
     {
       "after": 2,
@@ -18,6 +22,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "estat gof is not available (\"\"estat\" is not a Stata command this calculator runs\"; only estat vif is); offset() is also ignored (R-nbreg-1a)."
+  "status": "ok",
+  "note": "From build .124: estat gof after poisson with an offset (deviance and Pearson goodness of fit). Earlier note: estat gof is not available (\"\"estat\" is not a Stata command this calculator runs\"; only estat vif is); offset() is also ignored (R-nbreg-1a)."
 }

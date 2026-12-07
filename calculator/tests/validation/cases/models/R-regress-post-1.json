@@ -7,16 +7,32 @@
     "url": "https://www.stata.com/manuals/rregresspostestimation.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/auto.dta",
-  "commands": ["regress mpg weight foreign", "predict pmpg", "summarize pmpg mpg"],
+  "commands": [
+    "regress mpg weight foreign",
+    "predict pmpg",
+    "summarize pmpg mpg"
+  ],
   "expect": [
     {
       "after": 2,
       "rows": {
-        "pmpg": ["74", "21.2973", "4.709779", "9.794333", "29.82151"],
-        "mpg": ["74", "21.2973", "5.785503", "12", "41"]
+        "pmpg": [
+          "74",
+          "21.2973",
+          "4.709779",
+          "9.794333",
+          "29.82151"
+        ],
+        "mpg": [
+          "74",
+          "21.2973",
+          "5.785503",
+          "12",
+          "41"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "predict is not a command of the console (\"\"predict\" is not a Stata command this calculator runs\"); the regress output itself is R-regress-1."
+  "status": "ok",
+  "note": "From build .124: predict after regress (xb, fitted values) and summarize of the new variable. Earlier note: predict is not a command of the console (\"\"predict\" is not a Stata command this calculator runs\"); the regress output itself is R-regress-1."
 }
