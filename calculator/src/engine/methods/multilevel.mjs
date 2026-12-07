@@ -8,7 +8,7 @@ import { need, isFactor, modelMatrix } from '../lib/frame.mjs';
 import { design, fitout } from '../lib/models.mjs';
 import { printCoefmat, fmtSig } from '../lib/print.mjs';
 import { mixedSetup, lmmFit, lmmDeviance, glmmFamily, pirls, glmerSetup, glmerStage2, glmmUnsc, nelderMead, deriv12, checkConv, minimize, brentFmin, thetaML, thetaLower, thetaStart, thetaT } from '../lib/multilevel-mixed.mjs';
-import { panelFit, pgmmFit, uniqueCheck } from '../lib/multilevel-panel.mjs';
+import { panelFit, pgmmFit, xtregStata, uniqueCheck } from '../lib/multilevel-panel.mjs';
 
 // the shared prelude of the R regression block: clean(); ff <- formula(); exposure check
 function prelude(ctx) {
@@ -66,13 +66,21 @@ register(['mixed', 'glmm'], ctx => {
   const formula = yname + ' ~ ' + ctx.x.join(' + ') + ' + (' + term + ')';
   let m;
   if (ctx.id === 'mixed') {
-    const reml = ctx.opt('reml', true) === true, f = lmmDeviance(S, reml);
-    const opt = minimize(f, thetaStart(q), lower), th = opt.par, fit = lmmFit(S, th, reml);
+    const reml = ctx.opt('reml', true) === true, f0 = lmmDeviance(S, reml);
+    // build .122: covariance 'independent' (Stata's default for a random slope; R's (1 | g) + (0 + x | g)): the
+    // intercept–slope covariance is held at 0, i.e. theta = [a, 0, b]; 'unstructured' (lme4's default) frees it
+    const indep = !!slope && ctx.opt('covariance', 'unstructured') === 'independent', ex = z => indep ? [z[0], 0, z[1]] : z, f = z => f0(ex(z));
+    const lowZ = indep ? [0, 0] : lower, opt = minimize(f, indep ? [1, 1] : thetaStart(q), lowZ);
+    // Stata's mixed iterates to full convergence; the console asks for Newton steps from the optimizer's answer (tight)
+    if (ctx.opt('tight', false)) { let z = opt.par.slice(), fz = opt.value;
+      for (let it = 0; it < 30; it++) { const dd = deriv12(f, z, fz, 1e-5); let st; try { st = L.solve(dd.Hessian, dd.gradient); } catch (e) { break; } const zn = z.map((v, i) => Math.max(lowZ[i], v - st[i])), fn = f(zn); if (!(fn <= fz + 1e-9 * Math.abs(fz))) break;   /* the deviance is flat to rounding there: a Newton step that keeps it is taken */ const small = st.every((v, i) => Math.abs(v) < 1e-11 * (1 + Math.abs(z[i]))); z = zn; fz = fn; if (small) break; }
+      opt.par = z; opt.value = fz; }
+    const th = ex(opt.par), fit = lmmFit(S, th, reml);
     need(!!fit, 'Downdated VtV is not positive definite');
-    const msgs = checkConv(deriv12(f, th, opt.value), th, lower, ntheta);
+    const msgs = checkConv(deriv12(f, opt.par, opt.value), opt.par, lowZ, indep ? 2 : ntheta);
     const s2 = fit.sigma2, V = L.scale(L.cholInv(L.mul(fit.RX, L.t(fit.RX))), s2), T = thetaT(th, q);
     const vc = varCorrRows(sub, znames, L.scale(L.mul(T, L.t(T)), s2), s2);
-    m = mixedModel({ n, des, beta: fit.beta, se: V.map((r, i) => Math.sqrt(r[i])), lmm: true, msgs, th, lower, vc, logLik: -opt.value / 2, dfLL: p + ntheta + 1, pred: fit.fitted, sub, G,
+    m = mixedModel({ n, des, beta: fit.beta, se: V.map((r, i) => Math.sqrt(r[i])), lmm: true, msgs, th, lower, vc, logLik: -opt.value / 2, dfLL: p + ntheta - (indep ? 1 : 0) + 1, pred: fit.fitted, sub, G,
       header: [reml ? "Linear mixed model fit by REML ['lmerMod']" : "Linear mixed model fit by maximum likelihood  ['lmerMod']", 'Formula: ' + formula, (reml ? 'REML criterion at convergence: ' : 'Deviance: ') + fmtSig(opt.value, 6)] });
     ctx.note(NOTE_MIXED);
     if (!slope) ctx.table('Intraclass correlation', ['ICC'], [[vc[0][3] / (vc[0][3] + vc[1][3])]]);
@@ -151,5 +159,5 @@ function mixedModel(o) {
 // ---------- panels ----------
 register(['panel_fe', 'panel_re', 'panel_dynamic'], ctx => {
   prelude(ctx); uniqueCheck(ctx);
-  if (ctx.id === 'panel_dynamic') pgmmFit(ctx); else panelFit(ctx);
+  if (ctx.id === 'panel_dynamic') pgmmFit(ctx); else if (ctx.opt('stata', false)) xtregStata(ctx); else panelFit(ctx);   // build .122: Stata's xtreg (console)
 });

@@ -106,6 +106,76 @@ export function panelFit(ctx) {
   fitout(ctx, m);
 }
 
+// ---------- build .122: Stata's xtreg (fe; re by Swamy–Arora, Stata's sa), for the console (options.stata) ----------
+// fe: the within regression with the grand means added back (Stata's _cons), conventional V = s²(X'X)⁻¹ on N − n − K df,
+// or clustered by panel with G/(G − 1)·(N − 1)/(N − K − 1) on G − 1 df; time-invariant terms are omitted. re: sigma_e²
+// from the within fit; sigma_u² = SSR_between/(n − K_b) − sigma_e²/T̄ (T̄ the harmonic mean of the panel sizes);
+// GLS on the quasi-demeaned data, V = s²(X*'X*)⁻¹ with s² = SSR*/(N − k) of that regression, z tests. R² within / between / overall as Stata defines them.
+export function xtregStata(ctx) {
+  const { id, order } = panelIndex(ctx), d = ctx.d.rows(order), n = d.n, G = id.nlevels, gi = order.map(i => id.codes[i]);
+  const fe = ctx.id === 'panel_fe', mm = modelMatrix(d, ctx.x.map(v => ({ vars: [v] })), { intercept: true }), names = mm.names, y = Array.from(d.get(ctx.y[0]));
+  const Tn = new Array(G).fill(0); gi.forEach(g => Tn[g]++);
+  const cols = colsOf(mm.X), slopesAll = names.map((_, j) => j).filter(j => names[j] !== '(Intercept)');
+  const gm = col => { const s = new Array(G).fill(0); col.forEach((v, i) => { s[gi[i]] += v; }); return s.map((v, g) => v / Tn[g]); }, mean = a => a.reduce((t, v) => t + v, 0) / a.length;
+  const corr2 = (a, b) => { const ma = mean(a), mb = mean(b); let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; } return sab * sab / (saa * sbb); };
+  // time-invariant columns cannot be estimated with panel effects (fe); they are omitted, as Stata notes
+  const varies = j => { const lo = new Array(G).fill(Infinity), hi = new Array(G).fill(-Infinity); cols[j].forEach((v, i) => { const g = gi[i]; if (v < lo[g]) lo[g] = v; if (v > hi[g]) hi[g] = v; }); return lo.some((v, g) => hi[g] - v > 1e-12 * Math.max(1, Math.abs(v))); };
+  const ybar = gm(y), yall = mean(y), xbars = cols.map(gm), xall = cols.map(mean);
+  const within = (col, gb, all) => col.map((v, i) => v - gb[gi[i]] + all);
+  const tvar = slopesAll.filter(varies), K = tvar.length;
+  const Xw = rowsOf([y.map(() => 1), ...tvar.map(j => within(cols[j], xbars[j], xall[j]))]), yw = within(y, ybar, yall), fw = L.lsfit(Xw, yw);
+  const ssrW = fw.resid.reduce((t, v) => t + v * v, 0), dfr = n - G - K, s2e = ssrW / dfr;
+  const bW = fw.coef; need(bW.every(Number.isFinite), 'Coefficient estimates are not identified (collinear predictors).');
+  const lvl = ctx.level, out = { kind: fe ? 'fe' : 're', N: n, G, Tmin: Math.min(...Tn), Tavg: n / G, Tmax: Math.max(...Tn), sigma_e: Math.sqrt(s2e) };
+  let b, V, used, df, statT, Xuse;
+  if (fe) {
+    used = [0, ...tvar]; b = bW; Xuse = Xw; const XtXi = L.inv(L.crossprod(Xw));
+    const robust = !!ctx.opt('robust', false);
+    if (robust) {
+      const k = used.length, meat = L.zeros(k, k), sg = Array.from({ length: G }, () => new Array(k).fill(0));
+      Xw.forEach((r, i) => { for (let a = 0; a < k; a++) sg[gi[i]][a] += r[a] * fw.resid[i]; });
+      for (const sv of sg) for (let a = 0; a < k; a++) for (let c = 0; c < k; c++) meat[a][c] += sv[a] * sv[c];
+      V = L.scale(L.mul(L.mul(XtXi, meat), XtXi), (G / (G - 1)) * ((n - 1) / (n - k))); df = G - 1; out.clusters = G;
+    } else { V = L.scale(XtXi, s2e); df = dfr; }
+    statT = true;
+    // u_i = ȳ_i − x̄_i b − _cons; sigma_u its standard deviation over the panels (Stata), corr(u_i, Xb) over observations
+    const xb = d.n ? Array.from({ length: n }, (_, i) => tvar.reduce((t, j, a) => t + cols[j][i] * b[a + 1], 0)) : [];
+    const ui = Array.from({ length: G }, (_, g) => ybar[g] - tvar.reduce((t, j, a) => t + xbars[j][g] * b[a + 1], 0) - b[0]);
+    const uo = gi.map(g => ui[g]), mg = mean(ui); out.sigma_u = Math.sqrt(ui.reduce((t, v) => t + (v - mg) ** 2, 0) / (G - 1));   // over panels, as Stata
+    out.corr = (() => { const r2 = corr2(uo, xb), ma = mean(uo), mb = mean(xb); let sab = 0; for (let i = 0; i < n; i++) sab += (uo[i] - ma) * (xb[i] - mb); return Math.sign(sab) * Math.sqrt(r2); })();
+    out.r2w = corr2(within(y, ybar, 0), within(xb, gm(xb), 0)); out.r2b = corr2(ybar, gm(xb)); out.r2o = corr2(y, xb);
+    const Xp = rowsOf([y.map(() => 1), ...tvar.map(j => cols[j])]), ssrP = L.lsfit(Xp, y).resid.reduce((t, v) => t + v * v, 0);
+    out.Fu = ((ssrP - ssrW) / (G - 1)) / (ssrW / dfr); out.FuDf1 = G - 1; out.FuDf2 = dfr; out.FuP = D.pf(out.Fu, G - 1, dfr, false);
+  } else {
+    // between regression on the panel means (one row per panel), every term
+    const Xb = rowsOf([new Array(G).fill(1), ...slopesAll.map(j => xbars[j])]), fb = L.lsfit(Xb, ybar), ssrB = fb.resid.reduce((t, v) => t + v * v, 0), Kb = slopesAll.length + 1;
+    const Tbar = G / Tn.reduce((t, v) => t + 1 / v, 0), s2u = Math.max(0, ssrB / (G - Kb) - s2e / Tbar);
+    const th = Tn.map(T => 1 - Math.sqrt(s2e / (T * s2u + s2e)));
+    used = [0, ...slopesAll]; Xuse = rowsOf(used.map(j => cols[j].map((v, i) => v - th[gi[i]] * xbars[j][gi[i]])));
+    const ys = y.map((v, i) => v - th[gi[i]] * ybar[gi[i]]), f = L.lsfit(Xuse, ys); b = f.coef; need(b.every(Number.isFinite), 'Coefficient estimates are not identified (collinear predictors).');
+    const ssrG = f.resid.reduce((t, v) => t + v * v, 0);   // Stata scales by the GLS residuals' variance, SSR*/(N − k)
+    V = L.scale(L.inv(L.crossprod(Xuse)), ssrG / (n - used.length)); df = Infinity; statT = false;
+    out.sigma_u = Math.sqrt(s2u); out.thetaMin = Math.min(...th); out.thetaMax = Math.max(...th);
+    const xb = Array.from({ length: n }, (_, i) => slopesAll.reduce((t, j, a) => t + cols[j][i] * b[a + 1], 0));
+    out.r2w = corr2(within(y, ybar, 0), within(xb, gm(xb), 0)); out.r2b = corr2(ybar, gm(xb)); out.r2o = corr2(y, xb);
+  }
+  out.rho = out.sigma_u ** 2 / (out.sigma_u ** 2 + out.sigma_e ** 2);
+  const k = used.length, idx = Array.from({ length: k - 1 }, (_, a) => a + 1), Vs = idx.map(r => idx.map(c => V[r][c])), bs = idx.map(r => b[r]);
+  const W = (() => { const z = L.solve(Vs, bs); return z.reduce((t, v, a) => t + v * bs[a], 0); })();
+  if (statT) { out.F = W / (k - 1); out.Fdf1 = k - 1; out.Fdf2 = df; out.Fp = D.pf(out.F, k - 1, df, false); } else { out.wald = W; out.waldDf = k - 1; out.waldP = D.pchisq(W, k - 1, false); }
+  const crit = statT ? D.qt(1 - (1 - lvl) / 2, df) : D.qnorm(1 - (1 - lvl) / 2);
+  const vOf = j => mm.assign && mm.assign[j] > 0 ? ctx.x[mm.assign[j] - 1] : '', lvOf = j => { const v = vOf(j); return v && names[j] !== v && names[j].startsWith(v) ? names[j].slice(v.length) : ''; };
+  const rows = names.map((nm, j) => {
+    const a = used.indexOf(j); if (a < 0) return [nm, NaN, NaN, NaN, NaN, NaN, NaN, 1, vOf(j), lvOf(j)];
+    const se = Math.sqrt(V[a][a]), st = b[a] / se, p = statT ? 2 * D.pt(-Math.abs(st), df) : 2 * D.pnorm(-Math.abs(st));
+    return [nm, b[a], se, st, p, b[a] - crit * se, b[a] + crit * se, 0, vOf(j), lvOf(j)];
+  });
+  ctx.table('Stata xtreg', ['Term', 'b', 'se', 'stat', 'p', 'lo', 'hi', 'omitted', 'var', 'level'], rows);
+  out.depvar = ctx.y[0]; out.groupvar = ctx.subject[0];
+  ctx.table('Stata xtreg header', ['Statistic', 'Value'], Object.entries(out).map(([kk, v]) => [kk, typeof v === 'number' ? v : String(v)]));
+  ctx.used = n;
+}
+
 // ---------- pgmm: two-step difference GMM, collapse = TRUE, y ~ lag(y, 1) + x | lag(y, 2:L) ----------
 export function pgmmFit(ctx) {
   const Lg = ctx.num('lags', 2, { min: 2, max: 10, integer: true });

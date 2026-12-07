@@ -1,16 +1,68 @@
 {
-  "id": "ME-mixed-2", "area": "multilevel",
-  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, example 2: two-level random-slope model, default Independent covariance (pig weights)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "id": "ME-mixed-2",
+  "area": "multilevel",
+  "source": {
+    "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed",
+    "where": "Remarks and examples, example 2: two-level random-slope model, default Independent covariance (pig weights)",
+    "url": "https://www.stata.com/manuals/memixed.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/pig.dta",
-  "commands": ["mixed weight week || id: week"],
-  "expect": [{ "after": 0,
-    "rows": { "Number of observations": ["432"],
-              "Log likelihood": ["-869.03825"],
-              "week": ["6.209896", ".0906819", "68.48", "6.032163", "6.387629"],
-              "(Intercept)": ["19.35561", ".3979159", "48.64", "18.57571", "20.13551"],
-              "id               week": [".3680668"],
-              "id        (Intercept)": ["6.756364"],
-              "Residual": ["1.598811"] } }],
-  "status": "gap",
-  "note": "Console gap: Stata's default covariance for a random slope is covariance(independent) (Independent: var(week), var(_cons), no covariance). The calculator fits only the unstructured (correlated) slope and intercept: it runs this command as covariance(unstructured) (with a note) and prints the estimates of example 3 (log likelihood -868.962 instead of -869.03825; week SE 0.0910744 instead of .0906819), and refuses covariance(independent)/covariance(identity)/covariance(exchangeable). R (nlme::lme with pdDiag, method ML) reproduces Stata: logLik -869.0382505, var(_cons) 6.7564, var(week) .36807, residual 1.598811556, SEs .3988401/.0908925 (z-based SEs slightly differ from nlme's t). Expected rows are in the calculator's layout (see ME-mixed-1)."
+  "commands": [
+    "mixed weight week || id: week"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "Number of observations": [
+          "432"
+        ],
+        "Log likelihood": [
+          "-869.03825"
+        ],
+        "week": [
+          "6.209896",
+          ".0906819",
+          "68.48",
+          "6.032163",
+          "6.387629"
+        ],
+        "(Intercept)": [
+          "19.35561",
+          ".3979159",
+          "48.64",
+          "18.57571",
+          "20.13551"
+        ],
+        "id               week": [
+          ".3680668"
+        ],
+        "id        (Intercept)": [
+          "6.756364"
+        ],
+        "Residual": [
+          "1.598811"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "(Intercept)": [
+            null,
+            ".3979157",
+            null,
+            null,
+            null
+          ],
+          "id               week": [
+            ".3680664"
+          ],
+          "id        (Intercept)": [
+            "6.756356"
+          ]
+        }
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .122 (random slope with Stata's default covariance(independent)). Before: Console gap: Stata's default covariance for a random slope is covariance(independent) (Independent: var(week), var(_cons), no covariance). The calculator fits only the unstructured (correlated) slope and intercept: it runs this command as covariance(unstructured) (with a note) and prints the estimates of example 3 (log likelihood -868.962 instead of -869.03825; week SE 0.0910744 instead of .0906819), and refuses covariance(independent)/covariance(identity)/covariance(exchangeable). R (nlme::lme with pdDiag, method ML) reproduces Stata: logLik -869.0382505, var(_cons) 6.7564, var(week) .36807, residual 1.598811556, SEs .3988401/.0908925 (z-based SEs slightly differ from nlme's t). Expected rows are in the calculator's layout (see ME-mixed-1). lme4 with (1 | id) + (0 + week | id) at rhoend = 1e-14 (ML): var(_cons) 6.75635556, var(week) .36806636, SE(_cons) .39791574, as the calculator; Stata's printed values come from an earlier stop."
 }

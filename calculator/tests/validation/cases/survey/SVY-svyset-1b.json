@@ -1,0 +1,29 @@
+{
+  "id": "SVY-svyset-1b",
+  "area": "survey",
+  "source": {
+    "title": "Stata 19 Survey Data Reference Manual, [SVY] svyset",
+    "where": "Remarks and examples, example 5: finite population correction, then the same mean without fpc (fpc)",
+    "url": "https://www.stata.com/manuals/svysvyset.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/fpc.dta",
+  "commands": [
+    "svyset psuid [pweight=weight], strata(stratid)",
+    "svy: mean x"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "x": [
+          "5.448148",
+          ".7412683",
+          "3.63433",
+          "7.261966"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "[SVY] svyset example 5, the design without fpc(). Build .122: the weight (3 or 4) is read as a number, not as a category (\"Survey weights must be positive\" before)."
+}

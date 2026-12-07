@@ -225,6 +225,15 @@ function survData(ctx) {
 }
 const lvlLabel = l => rnum(Math.round(l * 100 * 100) / 100);
 
+// build .123: Stata's st header (subjects, failures, time at risk, LR chi2, log likelihood) and its estimation table, read
+// by the console's stcox / streg; rows are [term, b, se, z, p, lo, hi, kind] with kind x (covariates), anc (/ln_p and
+// the like, with a test) or aux (p, 1/p, sigma: no test)
+function stataSt(ctx, [title, bcol, note], time, event, ll, ll0, k, rows) {
+  const risk = time.reduce((s, t) => s + t, 0), nf = event.reduce((s, v) => s + v, 0), chi = 2 * (ll - ll0);
+  ctx.table('Stata st header', ['Key', 'Value'], [['title', title], ['bcol', bcol], ['note', note], ['level', ctx.level], ['subjects', time.length], ['failures', nf], ['risk', risk], ['k', k], ['chi2', chi], ['p', pchisqU(chi, k)], ['ll', ll]]);
+  ctx.table('Stata st', ['Term', 'b', 'se', 'z', 'p', 'lo', 'hi', 'kind'], rows);
+}
+
 register('km', ctx => {
   const { time, event } = survData(ctx), level = ctx.level, gname = ctx.g[0];
   let groups;
@@ -233,11 +242,21 @@ register('km', ctx => {
   const curves = groups.map(g => ({ ...g, c: kmCurve(g.idx.map(i => time[i]), g.idx.map(i => event[i])) })), rows = [];
   for (const g of curves) g.c.time.forEach((t, i) => { if (g.c.nevent[i] > 0) { const [lo, up] = logCI(g.c.surv[i], g.c.se[i], level); rows.push([t, g.c.nrisk[i], g.c.nevent[i], g.c.surv[i], lo, up, g.label]); } });
   ctx.table('Survival table', ['Time', 'At.risk', 'Events', 'Survival', 'Lower', 'Upper', 'Group'], rows);
+  // build .123: options.stata (the console's sts list / sts test) — every time with a failure or a censoring, the number
+  // lost, Greenwood's standard error of S and the interval on log(-log S), as Stata's sts list prints them
+  if (ctx.opt('stata', '') === 'list') {
+    const z = D.qnorm(1 - (1 - level) / 2), st = [];
+    for (const g of curves) { let v = 0, ls = 0; g.c.time.forEach((t, i) => { const n = g.c.nrisk[i], d = g.c.nevent[i], S = g.c.surv[i]; if (d > 0) { v += n > d ? d / (n * (n - d)) : NaN; ls += Math.log((n - d) / n); }
+      const se = S > 0 && S < 1 ? S * Math.sqrt(v) : NaN, sg = S > 0 && S < 1 ? Math.sqrt(v) / Math.abs(ls) : NaN;
+      st.push([gname ? g.label.slice(gname.length + 1) : '', t, n, d, g.c.ncensor[i], S, se, Number.isFinite(sg) ? S ** Math.exp(z * sg) : NaN, Number.isFinite(sg) ? S ** Math.exp(-z * sg) : NaN]); }); }
+    ctx.table('Stata sts list', [gname || '', 'Time', 'At.risk', 'Fail', 'Lost', 'Survivor', 'Std.err', 'Lower', 'Upper'], st);
+  }
   if (gname) {
     need(curves.length >= 2, 'There is only 1 group');
     const grp = new Array(time.length); curves.forEach((g, k) => g.idx.forEach(i => { grp[i] = k; }));
     const lr = survdiff(time, event, grp, curves.length), df = curves.length - 1;
     ctx.table('Log-rank comparison', ['Chi.square', 'DF', 'P'], [[lr.chi, df, pchisqU(lr.chi, df)]]);
+    if (ctx.opt('stata', '') === 'test') ctx.table('Stata sts test', [gname, 'Observed', 'Expected', 'Chi2', 'DF', 'P'], curves.map((g, k) => [g.label.slice(gname.length + 1), lr.obs[k], lr.exp[k], lr.chi, df, pchisqU(lr.chi, df)]));
     ctx.diag(['Call:', 'survival::survdiff(formula = ff, data = d)', '', ...printTable(['N', 'Observed', 'Expected', '(O-E)^2/E', '(O-E)^2/V'], curves.map((g, k) => [g.idx.length, lr.obs[k], lr.exp[k], (lr.obs[k] - lr.exp[k]) ** 2 / lr.exp[k], (lr.obs[k] - lr.exp[k]) ** 2 / lr.V[k][k]]), curves.map(g => g.label)), '', ' Chisq= ' + fmtSig(lr.chi, 2) + '  on ' + df + ' degrees of freedom, p= ' + fmtP(pchisqU(lr.chi, df), 1), '']);
   }
   const cols = [ctx.accent, '#357F93', '#B0572F'], layers = [];
@@ -264,6 +283,11 @@ register('cox', ctx => {
   const k = fit.coef.filter(Number.isFinite).length, ll = fit.loglik[1], lrt = 2 * (fit.loglik[1] - fit.loglik[0]), ki = fit.coef.map((v, i) => Number.isFinite(v) ? i : -1).filter(i => i >= 0);
   let wald = NaN; try { const bs = ki.map(i => fit.coef[i]); wald = solveLin(ki.map(a => ki.map(b => fit.var[a][b])), bs).reduce((s, v, i) => s + v * bs[i], 0); } catch (e) { wald = NaN; }
   const zq = D.qnorm(1 - (1 - ctx.level) / 2), lab = lvlLabel(ctx.level);
+  // build .123: options.stata (the console's stcox) — Stata's header and hazard-ratio table (coefficients with nohr)
+  if (ctx.opt('stata', false)) {
+    const hrm = ctx.opt('hr', true) !== false, r = names.map((nm, i) => { const b = fit.coef[i], s = se[i], lo = b - zq * s, hi = b + zq * s; return hrm ? [nm, Math.exp(b), Math.exp(b) * s, b / s, pv[i], Math.exp(lo), Math.exp(hi), 'x'] : [nm, b, s, b / s, pv[i], lo, hi, 'x']; });
+    stataSt(ctx, ['Cox regression with ' + (ties === 'breslow' ? 'Breslow' : 'Efron') + ' method for ties', hrm ? 'Haz. ratio' : 'Coefficient', ''], time, event, ll, fit.loglik[0], k, r);
+  }
   const hr = names.map((nm, i) => [nm, Math.exp(fit.coef[i]), Math.exp(-fit.coef[i]), Math.exp(fit.coef[i] - zq * se[i]), Math.exp(fit.coef[i] + zq * se[i])]);
   fitout(ctx, {
     kind: 'coxph', n, crit: 'z', logLik: ll, AIC: -2 * ll + 2 * k, BIC: -2 * ll + Math.log(nev) * k,
@@ -302,6 +326,21 @@ register('survreg', ctx => {
   // build .119: the coefficient table on the Results tab (summary(survreg)$table with Wald intervals)
   { const zq = D.qnorm(1 - ctx.alpha / 2), rr = names.map((t, i) => [t, fit.par[i], se[i], fit.par[i] / se[i], 2 * D.pnorm(-Math.abs(fit.par[i] / se[i])), fit.par[i] - zq * se[i], fit.par[i] + zq * se[i]]);
     ctx.table('Coefficients', ['Term', 'Value', 'Std. Error', 'z', 'p', 'Lower', 'Upper'], [...rr.filter(r => r[0] !== '(Intercept)'), ...rr.filter(r => r[0] === '(Intercept)')]); }
+  // build .123: options.stata (the console's streg) — Stata reports log L + sum of ln t over failures (fit.ll here, the
+  // log-time likelihood), the hazard metric for weibull / exponential unless metric 'aft' (coefficients -b/sigma, delta-
+  // method SEs from the AFT covariance), exponentiated when hr, and the ancillary parameter as Stata parameterizes it
+  if (ctx.opt('stata', false) && V) {
+    const zq = D.qnorm(1 - ctx.alpha / 2), ph = ctx.opt('metric', 'aft') === 'ph' && (dist === 'weibull' || dist === 'exponential'), hrm = ph && ctx.opt('hr', true) !== false;
+    const ls = fixed ? null : fit.par[p], sg = fixed ? 1 : Math.exp(ls), ord = [...mm.names.map((nm, i) => [nm, i]).filter(r => r[0] !== '(Intercept)'), ...mm.names.map((nm, i) => [nm, i]).filter(r => r[0] === '(Intercept)')];
+    const row = (nm, b, s, kind, ex) => { const lo = b - zq * s, hi = b + zq * s, pz = 2 * D.pnorm(-Math.abs(b / s)); return ex ? [nm, Math.exp(b), Math.exp(b) * s, b / s, pz, Math.exp(lo), Math.exp(hi), kind] : [nm, b, s, b / s, pz, lo, hi, kind]; };
+    const rows = ord.map(([nm, i]) => { const lab = nm === '(Intercept)' ? '_cons' : nm; if (!ph) return row(lab, fit.par[i], se[i], 'x', false);
+      const b = -fit.par[i] / sg, g = fixed ? [-1 / sg] : [-1 / sg, fit.par[i] / sg], ix = fixed ? [i] : [i, p], vv = ix.reduce((t, a, u) => t + ix.reduce((w, c, q) => w + g[u] * V[a][c] * g[q], 0), 0); return row(lab, b, Math.sqrt(vv), 'x', hrm); });
+    if (!fixed) { const sl = se[p], wb = dist === 'weibull', nm = wb ? ['/ln_p', 'p', '1/p'] : dist === 'lognormal' ? ['/lnsigma', 'sigma'] : ['/lngamma', 'gamma'], a = wb ? -ls : ls;
+      rows.push(row(nm[0], a, sl, 'anc', false)); const ex = v => [Math.exp(v), Math.exp(v) * sl, NaN, NaN, Math.exp(v - zq * sl), Math.exp(v + zq * sl)];
+      rows.push([nm[1], ...ex(a), 'aux']); if (wb) rows.push([nm[2], ...ex(-a), 'aux']); }
+    const dn = { weibull: 'Weibull', exponential: 'Exponential', lognormal: 'Lognormal', loglogistic: 'Loglogistic' }[dist] || dist;
+    stataSt(ctx, [dn + (ph ? ' PH' : ' AFT') + ' regression', hrm ? 'Haz. ratio' : 'Coefficient', hrm ? 'Note: _cons estimates baseline hazard.' : ''], raw, event, fit.ll, fit0.ll, p - 1, rows);
+  }
   const qs = [0.25, 0.5, 0.75].map(base.q), rows = X.map(r => { const lp = r.reduce((s, v, j) => s + v * fit.par[j], 0); return qs.map(q => trans ? Math.exp(lp + q * scale) : lp + q * scale); });
   ctx.table('Predicted survival-time quantiles', ['V1', 'V2', 'V3'], rows.slice(0, 200), Math.min(200, rows.length));
   ctx.note('Accelerated-failure-time coefficients, not Cox log-hazard ratios.');

@@ -1,18 +1,74 @@
 {
-  "id": "ME-mixed-3", "area": "multilevel",
-  "source": { "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed", "where": "Remarks and examples, example 3: two-level model with correlated random effects, covariance(unstructured) (pig weights)", "url": "https://www.stata.com/manuals/memixed.pdf" },
+  "id": "ME-mixed-3",
+  "area": "multilevel",
+  "source": {
+    "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed",
+    "where": "Remarks and examples, example 3: two-level model with correlated random effects, covariance(unstructured) (pig weights)",
+    "url": "https://www.stata.com/manuals/memixed.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/pig.dta",
-  "commands": ["mixed weight week || id: week, covariance(unstructured)"],
-  "expect": [{ "after": 0,
-    "rows": { "Number of observations": ["432"],
-              "Log likelihood": ["-868.96185"],
-              "week": ["6.209896", ".0910745", "68.18", "6.031393", "6.388399"],
-              "(Intercept)": ["19.35561", ".3996387", "48.43", "18.57234", "20.13889"],
-              "id               week": [".3715251"],
-              "id        (Intercept)": ["6.823363"],
-              "id        (Intercept)  week": ["-.0984378"],
-              "Residual": ["1.596829"] },
-    "converged": { "rows": { "id        (Intercept)": ["6.8233536"], "id        (Intercept)  week": ["-.0984376"] } } }],
+  "commands": [
+    "mixed weight week || id: week, covariance(unstructured)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "Number of observations": [
+          "432"
+        ],
+        "Log likelihood": [
+          "-868.96185"
+        ],
+        "week": [
+          "6.209896",
+          ".0910745",
+          "68.18",
+          "6.031393",
+          "6.388399"
+        ],
+        "(Intercept)": [
+          "19.35561",
+          ".3996387",
+          "48.43",
+          "18.57234",
+          "20.13889"
+        ],
+        "id               week": [
+          ".3715251"
+        ],
+        "id        (Intercept)": [
+          "6.823363"
+        ],
+        "id        (Intercept)  week": [
+          "-.0984378"
+        ],
+        "Residual": [
+          "1.596829"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "id        (Intercept)": [
+            "6.823355"
+          ],
+          "id        (Intercept)  week": [
+            "-.0984376"
+          ],
+          "(Intercept)": [
+            null,
+            ".3996385",
+            null,
+            null,
+            null
+          ],
+          "id               week": [
+            ".3715247"
+          ]
+        }
+      }
+    }
+  ],
   "status": "ok",
-  "note": "Adapted to the calculator's layout (see ME-mixed-1): coefficient rows are coef, se, z ('t value'), lower, upper; random-effects rows give var(week), var(_cons), cov(week,_cons) and var(Residual) (rows 'id week', 'id (Intercept)', 'id (Intercept) week', 'Residual'). Stata's ML fit stopped slightly early: it printed var(_cons) = 6.823363 and cov(week,_cons) = -.0984378, while lme4 2.1 (REML = FALSE, bobyqa rhoend 1e-14) gives 6.82335360 and -.09843760 (log likelihood -868.9618532, same as Stata's to the printed digits); the calculator prints 6.82335 and -0.0984375, the converged values. Not printed (gap): Number of groups, Wald chi2(1) = 4649.17, the SEs and CIs of the variance components, LR test chi2(3) = 764.58."
+  "note": "Adapted to the calculator's layout (see ME-mixed-1): coefficient rows are coef, se, z ('t value'), lower, upper; random-effects rows give var(week), var(_cons), cov(week,_cons) and var(Residual) (rows 'id week', 'id (Intercept)', 'id (Intercept) week', 'Residual'). Stata's ML fit stopped slightly early: it printed var(_cons) = 6.823363 and cov(week,_cons) = -.0984378, while lme4 2.1 (REML = FALSE, bobyqa rhoend 1e-14) gives 6.82335360 and -.09843760 (log likelihood -868.9618532, same as Stata's to the printed digits); the calculator prints 6.82335 and -0.0984375, the converged values. Not printed (gap): Number of groups, Wald chi2(1) = 4649.17, the SEs and CIs of the variance components, LR test chi2(3) = 764.58. lme4 at rhoend = 1e-14 (ML, unstructured): var(_cons) 6.82335458, var(week) .37152466, SE(_cons) .39963853, as the calculator."
 }

@@ -1,12 +1,128 @@
 {
-  "id": "XT-xtreg-2b", "area": "panel",
-  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 2: fixed-effects (within) model — same model with the squares and the 2.race indicator generated first", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "id": "XT-xtreg-2b",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg",
+    "where": "Remarks and examples, example 2: fixed-effects (within) model — same model with the squares and the 2.race indicator generated first",
+    "url": "https://www.stata.com/manuals/xtxtreg.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/nlswork.dta",
-  "commands": ["xtset idcode year", "generate age2 = age^2", "generate ttl_exp2 = ttl_exp^2", "generate tenure2 = tenure^2", "generate black = race == 2 if !missing(race)", "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, fe"],
-  "expect": [{ "after": 5,
-    "rows": { "Number of observations": ["28091"],
-              "age": [".0359987"], "age2": ["-.000723"], "ttl_exp": [".0334668"], "ttl_exp2": [".0002163"],
-              "tenure": [".0357539"], "tenure2": ["-.0019701"], "not_smsa1": ["-.0890108"], "south1": ["-.0606309"] } }],
+  "commands": [
+    "xtset idcode year",
+    "generate age2 = age^2",
+    "generate ttl_exp2 = ttl_exp^2",
+    "generate tenure2 = tenure^2",
+    "generate black = race == 2 if !missing(race)",
+    "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, fe"
+  ],
+  "expect": [
+    {
+      "after": 5,
+      "values": {
+        "Number of obs": "28,091",
+        "Number of groups": "4,697",
+        "Within": "0.1727",
+        "Between": "0.3505",
+        "Overall": "0.2625",
+        "min": "1",
+        "avg": "6.0",
+        "max": "15",
+        "F(8, 23386)": "610.12",
+        "Prob > F": "0.0000",
+        "corr(u_i, Xb)": "0.1936",
+        "F(4696, 23386)": "6.65"
+      },
+      "rows": {
+        "grade": [
+          "0"
+        ],
+        "age": [
+          ".0359987",
+          ".0033864",
+          "10.63",
+          "0.000",
+          ".0293611",
+          ".0426362"
+        ],
+        "age2": [
+          "-.000723",
+          ".0000533",
+          "-13.58",
+          "0.000",
+          "-.0008274",
+          "-.0006186"
+        ],
+        "ttl_exp": [
+          ".0334668",
+          ".0029653",
+          "11.29",
+          "0.000",
+          ".0276545",
+          ".039279"
+        ],
+        "ttl_exp2": [
+          ".0002163",
+          ".0001277",
+          "1.69",
+          "0.090",
+          "-.0000341",
+          ".0004666"
+        ],
+        "tenure": [
+          ".0357539",
+          ".0018487",
+          "19.34",
+          "0.000",
+          ".0321303",
+          ".0393775"
+        ],
+        "tenure2": [
+          "-.0019701",
+          ".000125",
+          "-15.76",
+          "0.000",
+          "-.0022151",
+          "-.0017251"
+        ],
+        "black": [
+          "0"
+        ],
+        "not_smsa": [
+          "-.0890108",
+          ".0095316",
+          "-9.34",
+          "0.000",
+          "-.1076933",
+          "-.0703282"
+        ],
+        "south": [
+          "-.0606309",
+          ".0109319",
+          "-5.55",
+          "0.000",
+          "-.0820582",
+          "-.0392036"
+        ],
+        "_cons": [
+          "1.03732",
+          ".0485546",
+          "21.36",
+          "0.000",
+          ".9421496",
+          "1.13249"
+        ],
+        "sigma_u": [
+          ".35562203"
+        ],
+        "sigma_e": [
+          ".29068923"
+        ],
+        "rho": [
+          ".59946283"
+        ]
+      }
+    }
+  ],
   "status": "ok",
-  "note": "Variant of XT-xtreg-2 (which the console cannot run as typed): age^2, ttl_exp^2, tenure^2 and the 2.race indicator are generated, and ln_wage is spelled out; the model and sample are the same (28,091 obs). Only the coefficients are checked: the calculator's xtreg always reports standard errors clustered by idcode (Stata's example prints conventional SEs; the clustered ones are checked in XT-xtreg-3b). Output-fidelity: R-style 'Model summary' table, 0/1 regressors labelled not_smsa1 / south1, no _cons (Stata 1.03732), no sigma_u/sigma_e/rho/R-squared/F, and the time-invariant grade and black are dropped without the '(omitted)' rows Stata prints; the summary shows 'Log likelihood .', 'AIC .', 'BIC .'."
+  "note": "[XT] xtreg example 2 with the squares generated (age2 = age^2 …) and black = race == 2, since the console has no c.x#c.x or 2.race in xtreg yet; the numbers are the manual's (the c.age#c.age row is age2's). Build .122: Stata's xtreg — conventional SEs, the average intercept, omitted time-invariant terms, R² within/between/overall, sigma_u/e, rho and the F test that all u_i = 0."
 }

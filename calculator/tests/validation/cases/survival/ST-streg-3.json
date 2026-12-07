@@ -1,8 +1,76 @@
 {
-  "id": "ST-streg-3", "area": "survival",
-  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, example 3: Weibull model in the AFT metric (kva)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "id": "ST-streg-3",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg",
+    "where": "Remarks and examples, example 3: Weibull model in the AFT metric (kva)",
+    "url": "https://www.stata.com/manuals/ststreg.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/kva.dta",
-  "commands": ["stset failtime", "streg load bearings, distribution(weibull) time nolog"],
-  "status": "gap",
-  "note": "Console gap: only stset without failure() blocks it (ST-stset-1). The same declaration written with an explicit all-ones failure variable runs: see ST-streg-3b."
+  "commands": [
+    "stset failtime",
+    "streg load bearings, distribution(weibull) time nolog"
+  ],
+  "status": "ok",
+  "note": "Supported from build .123 (stset without failure(), Stata's stcox/streg layout, the hazard metric with /ln_p, p and 1/p, log likelihood on Stata's scale, replay with nohr). Before: Console gap: only stset without failure() blocks it (ST-stset-1). The same declaration written with an explicit all-ones failure variable runs: see ST-streg-3b.",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "No. of subjects": "12",
+        "Number of obs": "12",
+        "No. of failures": "12",
+        "Time at risk": "896",
+        "LR chi2(2)": "30.27",
+        "Log likelihood": "5.6934189",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "load": [
+          "-.060357",
+          ".0062214",
+          "-9.70",
+          "0.000",
+          "-.0725507",
+          "-.0481632"
+        ],
+        "bearings": [
+          ".2142771",
+          ".0746451",
+          "2.87",
+          "0.004",
+          ".0679753",
+          ".3605789"
+        ],
+        "_cons": [
+          "5.80104",
+          ".1752301",
+          "33.11",
+          "0.000",
+          "5.457595",
+          "6.144485"
+        ],
+        "/ln_p": [
+          "2.051552",
+          ".2317074",
+          "8.85",
+          "0.000",
+          "1.597414",
+          "2.505691"
+        ],
+        "p": [
+          "7.779969",
+          "1.802677",
+          "4.940241",
+          "12.25202"
+        ],
+        "1/p": [
+          ".1285352",
+          ".0297826",
+          ".0816192",
+          ".2024193"
+        ]
+      }
+    }
+  ]
 }

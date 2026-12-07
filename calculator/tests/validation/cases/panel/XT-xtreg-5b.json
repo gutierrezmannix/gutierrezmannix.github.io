@@ -1,13 +1,133 @@
 {
-  "id": "XT-xtreg-5b", "area": "panel",
-  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 5: random-effects GLS model — same model with the squares and the 2.race indicator generated first", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "id": "XT-xtreg-5b",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg",
+    "where": "Remarks and examples, example 5: random-effects GLS model — same model with the squares and the 2.race indicator generated first",
+    "url": "https://www.stata.com/manuals/xtxtreg.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/nlswork.dta",
-  "commands": ["xtset idcode year", "generate age2 = age^2", "generate ttl_exp2 = ttl_exp^2", "generate tenure2 = tenure^2", "generate black = race == 2 if !missing(race)", "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, re"],
-  "expect": [{ "after": 5,
-    "rows": { "Number of observations": ["28091"],
-              "(Intercept)": [".2387207"], "grade": [".0646499"], "age": [".0368059"], "age2": ["-.0007133"],
-              "ttl_exp": [".0290208"], "ttl_exp2": [".0003049"], "tenure": [".0392519"], "tenure2": ["-.0020035"],
-              "black1": ["-.053053"], "not_smsa1": ["-.1308252"], "south1": ["-.0868922"] } }],
+  "commands": [
+    "xtset idcode year",
+    "generate age2 = age^2",
+    "generate ttl_exp2 = ttl_exp^2",
+    "generate tenure2 = tenure^2",
+    "generate black = race == 2 if !missing(race)",
+    "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, re"
+  ],
+  "expect": [
+    {
+      "after": 5,
+      "values": {
+        "Number of obs": "28,091",
+        "Number of groups": "4,697",
+        "Within": "0.1715",
+        "Between": "0.4784",
+        "Overall": "0.3708",
+        "Wald chi2(10)": "9244.74",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "grade": [
+          ".0646499",
+          ".0017812",
+          "36.30",
+          "0.000",
+          ".0611589",
+          ".0681409"
+        ],
+        "age": [
+          ".0368059",
+          ".0031195",
+          "11.80",
+          "0.000",
+          ".0306918",
+          ".0429201"
+        ],
+        "age2": [
+          "-.0007133",
+          ".00005",
+          "-14.27",
+          "0.000",
+          "-.0008113",
+          "-.0006153"
+        ],
+        "ttl_exp": [
+          ".0290208",
+          ".002422",
+          "11.98",
+          "0.000",
+          ".0242739",
+          ".0337678"
+        ],
+        "ttl_exp2": [
+          ".0003049",
+          ".0001162",
+          "2.62",
+          "0.009",
+          ".000077",
+          ".0005327"
+        ],
+        "tenure": [
+          ".0392519",
+          ".0017554",
+          "22.36",
+          "0.000",
+          ".0358113",
+          ".0426925"
+        ],
+        "tenure2": [
+          "-.0020035",
+          ".0001193",
+          "-16.80",
+          "0.000",
+          "-.0022373",
+          "-.0017697"
+        ],
+        "black": [
+          "-.053053",
+          ".0099926",
+          "-5.31",
+          "0.000",
+          "-.0726381",
+          "-.0334679"
+        ],
+        "not_smsa": [
+          "-.1308252",
+          ".0071751",
+          "-18.23",
+          "0.000",
+          "-.1448881",
+          "-.1167622"
+        ],
+        "south": [
+          "-.0868922",
+          ".0073032",
+          "-11.90",
+          "0.000",
+          "-.1012062",
+          "-.0725781"
+        ],
+        "_cons": [
+          ".2387207",
+          ".049469",
+          "4.83",
+          "0.000",
+          ".1417633",
+          ".3356781"
+        ],
+        "sigma_u": [
+          ".25790526"
+        ],
+        "sigma_e": [
+          ".29068923"
+        ],
+        "rho": [
+          ".44045273"
+        ]
+      }
+    }
+  ],
   "status": "ok",
-  "note": "Variant of XT-xtreg-5 (which the console cannot run as typed; theta dropped, it only adds a display of theta): squares and the 2.race indicator generated, ln_wage spelled out; same model and sample. Only coefficients are checked (the calculator's SEs are always clustered by idcode; Stata's example prints conventional GLS SEs). Numeric finding: the calculator's random-effects coefficients differ from Stata's in the 3rd-4th significant digit (grade 0.0645746 vs .0646499, age 0.036894 vs .0368059, _cons 0.239375 vs .2387207). They equal R plm(model = 'random', random.method = 'swar') (grade .06457465). Stata's xtreg, re (Swamy-Arora) estimates sigma_u^2 = SSR_between/(n-K) - sigma_e^2/T-bar with T-bar the harmonic mean of the panel sizes; computing that in R gives sigma_e .2906892, sigma_u .2579053 and GLS coefficients grade .06464989, age .03680592, _cons .23872067 — exactly Stata's. On this unbalanced panel (1 to 15 obs per woman) plm's swar uses a different sigma_u estimator, so the calculator does not reproduce Stata's xtreg, re."
+  "note": "[XT] xtreg example 5 (without the theta table) with the squares generated and black = race == 2 (see XT-xtreg-2b). Build .122: Stata's Swamy–Arora random effects (sigma_u² = SSR_between/(n − K) − sigma_e²/T̄, T̄ the harmonic mean), V = s²(X*'X*)⁻¹ with s² from the GLS residuals."
 }

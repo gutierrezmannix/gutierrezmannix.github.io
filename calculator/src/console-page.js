@@ -387,7 +387,9 @@
     const only = (...allowed) => { const k = Object.keys(O).find(k => !['level', 'nolog', 'noheader', 'nohead', ...allowed].some(a => a === k || (k.length >= 3 && a.startsWith(k)))); if (k) throw new Error('option ' + k + ' not allowed with ' + v0 + ' here'); };
     const list = toks => { const L = this.cxVarlist(toks.join(' ')); if (L.bad.length) throw new Error('variable ' + L.bad[0] + ' not found'); return L.vars; };
     // factor-variable terms: i.x categorical, c.x continuous; interactions only where the method fits them
-    const terms = toks => { const vars = [], treat = {}; for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); const mm = t.match(/^(?:(i|ib\w*|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); if (pre) treat[v] = pre === 'c' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
+    // build .122: as in Stata, a bare variable stored as numbers is continuous (a labelled 0/1 entered as a factor); a base
+    // level other than the first (ib3., b3., bn.) is refused (it was ignored, changing the reference category silently)
+    const terms = toks => { const vars = [], treat = {}; for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
     const numArg = (x, what) => { const n = Number(x); if (!Number.isFinite(n)) throw new Error(what + ' must be a number'); return n; };
     if (svy) {
       if (!S.weightVar) return fail('Declare the survey design first:  svyset psu [pweight = w], strata(s)');
@@ -395,13 +397,15 @@
       only('over');
       if (/^ta/.test(v0) && P.toks.length !== 2) return false;
       if (/^ta/.test(v0)) {
-        if (T.length === 2) return this.cpEngRun('survey_test', Object.assign({ y: [V(T[0])], group: [V(T[1])] }, design), { surveyTest: 'categorical' }, ctx);
+        if (T.length === 2) return this.cpEngRun('survey_test', Object.assign({ y: [V(T[0])], group: [V(T[1])] }, design), { surveyTest: 'categorical', estsample: true }, Object.assign(ctx, { treat: { [S.weightVar]: 'numeric' } }));
         return false; // one variable: the weighted table (as before)
       }
       if (O.over) return fail('svy: ' + v0 + ', over() is not available here — for two groups use  svy: mean y  if group == …  one group at a time, or Tests ▾ → Survey inference');
       const vars = list(T); if (!vars.length) return fail('svy: ' + v0 + ' needs a variable');
-      const treat = /^prop/.test(v0) ? Object.fromEntries(vars.map(v => [v, 'categorical'])) : {};
-      return this.cpEngRun('survey_desc', Object.assign({ variables: vars }, design), { surveyStat: v0 === 'total' ? 'total' : 'mean' }, Object.assign(ctx, { treat }));
+      // build .122: the weight is a number (a weight with few distinct values was read as a category: "weights must be
+      // positive"); the design is Stata's estimation sample (estsample)
+      const treat = Object.assign(/^prop/.test(v0) ? Object.fromEntries(vars.map(v => [v, 'categorical'])) : {}, { [S.weightVar]: 'numeric' });
+      return this.cpEngRun('survey_desc', Object.assign({ variables: vars }, design), { surveyStat: v0 === 'total' ? 'total' : 'mean', estsample: true }, Object.assign(ctx, { treat }));
     }
     if (/^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab2)$/.test(v0)) { if (T.length !== 2) return fail('tabulate …, exact takes two variables'); return this.cpEngRun('fisher', { group: [V(T[0])], group2: [V(T[1])] }, {}, ctx); }
     switch (v0) {
@@ -454,10 +458,14 @@
         if (T.length < 2) return fail(v0 + ' needs an outcome and at least one predictor');
         const y = V(T[0]), X = terms(T.slice(1)), slope = sl.length ? V(sl[0]) : '';
         if (slope && !X.vars.includes(slope)) return fail('put ' + slope + ' in the fixed part too:  ' + v0 + ' ' + T.join(' ') + ' ' + slope + ' || ' + id + ': ' + slope);
-        if (slope && O.covariance && !/^un/i.test(O.covariance)) return fail('the random intercept and slope are fitted with covariance(unstructured) here (as R\'s lme4 does)');
-        const opts = { randomSlope: slope }; let note = '';
-        if (/mixed$/.test(v0)) { opts.reml = !!O.reml; } else { opts.family = { melogit: 'binomial', mepoisson: 'poisson', menbreg: 'negbin' }[v0]; if (!O.intmethod) note = 'note: fitted by the Laplace approximation, as Stata does with  , intmethod(laplace)'; }
-        if (slope && !O.covariance) note = (note ? note + '\n' : '') + 'note: the random intercept and slope are correlated, as Stata\'s  covariance(unstructured)';
+        // build .122: Stata's default covariance for a random slope is independent (it was always fitted unstructured);
+        // mixed fits either; the GLMMs fit unstructured only, so they need it typed. intmethod: Laplace only (others refused)
+        const cov = !slope ? '' : !O.covariance || /^ind/i.test(O.covariance) ? 'independent' : /^un/i.test(O.covariance) ? 'unstructured' : '';
+        if (slope && !cov) return fail('covariance(' + O.covariance + ') is not available here — use covariance(independent) (Stata\'s default) or covariance(unstructured). Nothing was run.');
+        if (slope && cov === 'independent' && !/mixed$/.test(v0)) return fail(v0 + ' with a random slope fits covariance(unstructured) only here; Stata\'s default is independent. Add  , covariance(unstructured)  to run it. Nothing was run.');
+        if (O.intmethod && !/^(lap|laplace)/i.test(String(O.intmethod))) return fail('intmethod(' + O.intmethod + ') is not available here — the model is fitted by the Laplace approximation; type  , intmethod(laplace). Nothing was run.');
+        const opts = { randomSlope: slope, covariance: cov || 'unstructured' }; let note = '';
+        if (/mixed$/.test(v0)) { opts.reml = !!O.reml; opts.tight = true; } else { opts.family = { melogit: 'binomial', mepoisson: 'poisson', menbreg: 'negbin' }[v0]; if (!O.intmethod) note = 'note: fitted by the Laplace approximation, as  , intmethod(laplace); Stata\'s default (mvaghermite, 7 points) differs slightly'; }
         return this.cpEngRun(/mixed$/.test(v0) ? 'mixed' : 'glmm', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [id] }, opts, Object.assign(ctx, { treat: X.treat, note }));
       }
       case 'xtreg': {
@@ -465,8 +473,13 @@
         const xt = this._cpXt || (S.tsU && S.tsT ? { id: S.tsU, t: S.tsT } : null); if (!xt) return fail('declare the panel first:  xtset id year');
         if (T.length < 2) return fail('xtreg needs an outcome and at least one predictor');
         const y = V(T[0]), X = terms(T.slice(1)), fe = !!O.fe;
-        const note = O.vce || O.robust || O.cluster ? '' : 'note: standard errors are clustered by ' + xt.id + ', as  vce(cluster ' + xt.id + ')';
-        return this.cpEngRun(fe ? 'panel_fe' : 'panel_re', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [xt.id], time: [xt.t] }, {}, Object.assign(ctx, { treat: X.treat, note }));
+        // build .122: Stata's xtreg — conventional standard errors unless vce(robust) / vce(cluster panelvar) (they were always
+        // clustered); re by Stata's Swamy–Arora; fe with Stata's average intercept and small-sample factor
+        const vc = String(O.vce || '').trim(), clv = O.cluster || (/^cl\w*\s+(\S+)/i.exec(vc) || [])[1], robust = !!(O.robust || /^r(o(b(u(st?)?)?)?)?$/i.test(vc) || clv);
+        if (vc && !robust && !/^(conventional|oim|ols)$/i.test(vc)) return fail('vce(' + vc + ') is not available with xtreg here — use vce(robust) or vce(cluster ' + xt.id + '). Nothing was run.');
+        if (clv && V(clv) !== xt.id) return fail('xtreg clusters by the panel variable here: vce(cluster ' + xt.id + '). Nothing was run.');
+        if (robust && !fe) return fail('xtreg, re with vce(robust) is not available here yet (xtreg, fe vce(robust) is). Nothing was run.');
+        return this.cpEngRun(fe ? 'panel_fe' : 'panel_re', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [xt.id], time: [xt.t] }, { stata: true, robust }, Object.assign(ctx, { treat: X.treat, note: '' }));
       }
       case 'stset': return this.cpStset(body, P, O, fail);
       case 'sts': case 'stcox': case 'streg': {
@@ -474,19 +487,25 @@
         const base = { time: [st.t], event: [st.d] };
         if (v0 === 'sts') {
           const sub = (T[0] || '').toLowerCase();
-          if (/^(l|li|lis|list|g|gr|gra|grap|graph)$/.test(sub)) { only('by', 'at', 'compare'); if (T.length > 1) return fail('sts ' + sub + ' takes no variables; groups go in by()'); const g = one(O.by); return this.cpEngRun('km', g ? Object.assign(base, { group: [g] }) : base, {}, ctx); }
-          if (/^(t|te|tes|test)$/.test(sub)) { only('logrank'); if (T.length !== 2) return fail('sts test: use  sts test group'); return this.cpEngRun('km', Object.assign(base, { group: [V(T[1])] }), {}, ctx); }
+          if (/^(l|li|lis|list|g|gr|gra|grap|graph)$/.test(sub)) { only('by', 'at', 'compare'); if (T.length > 1) return fail('sts ' + sub + ' takes no variables; groups go in by()'); const g = one(O.by); return this.cpEngRun('km', g ? Object.assign(base, { group: [g] }) : base, /^l/.test(sub) ? { stata: 'list' } : {}, ctx); }
+          if (/^(t|te|tes|test)$/.test(sub)) { only('logrank'); if (T.length !== 2) return fail('sts test: use  sts test group'); return this.cpEngRun('km', Object.assign(base, { group: [V(T[1])] }), { stata: 'test' }, ctx); }
           return fail('sts: use  sts list, sts graph, by(group)  or  sts test group');
         }
-        if (!T.length) return fail(v0 + ' needs at least one predictor');
+        // build .123: replay — stcox, nohr / streg, nohr show the last fit again in the other metric (refitted, same model)
+        if (!T.length) { const L = this._cpStLast; if (!L || L.v0 !== v0 || L.st !== st) return fail(v0 + ' needs at least one predictor');
+          const bad = Object.keys(O).find(k => !/^(nohr|level|nolog)$/.test(k)); if (bad) return fail('replaying ' + v0 + ' takes only display options (nohr, level()); option ' + bad + ' needs the variables again');
+          const disp = { nohr: O.nohr, level: O.level }; T.push(...L.T); Object.assign(O, L.O); delete O.nohr; delete O.level; if (disp.nohr) O.nohr = disp.nohr; if (disp.level !== undefined) O.level = disp.level; }
+        this._cpStLast = { v0, st, T: T.slice(), O: Object.assign({}, O) };
         const X = terms(T);
         // build .122: ties by Breslow's method, Stata's default (efron on request); it used Efron only, R's default
-        if (v0 === 'stcox') { only('efron', 'breslow', 'nohr'); return this.cpEngRun('cox', Object.assign(base, { predictors: X.vars }), { ties: O.efron ? 'efron' : 'breslow' }, Object.assign(ctx, { treat: X.treat, note: O.efron ? 'note: ties handled by the Efron method' : '' })); }
+        if (v0 === 'stcox') { only('efron', 'breslow', 'nohr'); return this.cpEngRun('cox', Object.assign(base, { predictors: X.vars }), { ties: O.efron ? 'efron' : 'breslow', stata: true, hr: !O.nohr }, Object.assign(ctx, { treat: X.treat, note: '' })); }
         only('distribution', 'time', 'nohr');
         const dm = String(O.distribution || 'exponential').toLowerCase(), dist = /^e/.test(dm) ? 'exponential' : /^w/.test(dm) ? 'weibull' : /^(logn|ln)/.test(dm) ? 'lognormal' : /^(logl|ll)/.test(dm) ? 'loglogistic' : '';
         if (!dist) return fail('distribution() takes exponential, weibull, lognormal or loglogistic here');
-        const note = O.time || /^log/.test(dist) ? '' : 'note: coefficients in the accelerated failure-time metric, as  streg …, time';
-        return this.cpEngRun('survreg', Object.assign(base, { predictors: X.vars }), { distribution: dist }, Object.assign(ctx, { treat: X.treat, note }));
+        // build .123: the hazard metric for weibull and exponential (Stata's default; hazard ratios, or coefficients with
+        // nohr), the AFT metric with time and for lognormal / loglogistic; it printed AFT coefficients with a note
+        if (O.nohr && (O.time || /^log/.test(dist))) return fail('nohr goes with the hazard metric (weibull or exponential without time)');
+        return this.cpEngRun('survreg', Object.assign(base, { predictors: X.vars }), { distribution: dist, stata: true, metric: O.time || /^log/.test(dist) ? 'aft' : 'ph', hr: !O.nohr }, Object.assign(ctx, { treat: X.treat, note: '' }));
       }
       case 'pca': { only('covariance', 'components', 'mineigen'); const vars = list(T); if (vars.length < 2) return fail('pca needs two or more variables'); return this.cpEngRun('pca', { variables: vars }, { standardize: !O.covariance }, ctx); }
       case 'factor': {
@@ -559,8 +578,16 @@
   cpStset(body, P, O, fail) {
     const raw = this._raw, T = P.toks; if (T.length !== 1) return fail('stset: use  stset time, failure(event)');
     const k = Object.keys(O).find(k => !/^(f|fa|fai|fail|failu|failur|failure)$/.test(k)); if (k) return fail('option ' + k + ' not allowed with stset here');
-    const fo = O.failure || O.fail || O.f || ''; if (!fo || fo === true) return fail('add the event:  stset ' + T[0] + ', failure(event)   (the event variable is 1 for a failure, 0 for censored)');
-    const t = this.cpVar(T[0]), fm = String(fo).match(/^\s*(\w+)\s*(?:==\s*(-?[\d.]+))?\s*$/); if (!fm) return fail('failure() takes  failure(event)  or  failure(event == 1)');
+    const fo = O.failure || O.fail || O.f || ''; if (fo === true) return fail('add the event:  stset ' + T[0] + ', failure(event)   (the event variable is 1 for a failure, 0 for censored)');
+    // build .123: stset time without failure() — every record fails at its time, as in Stata; the event is kept in _d
+    // (1 when the time is set, missing otherwise), the variable Stata itself makes
+    if (!fo) { const t0 = this.cpVar(T[0]), tcol = raw.cols[raw.names.indexOf(t0)]; if (tcol.k !== 'n') return fail('stset needs a numeric time variable');
+      const a = Array.from(tcol.a, x => x != null && Number.isFinite(x) ? 1 : null), j = raw.names.indexOf('_d');
+      if (j >= 0) { if (raw.cols[j].k !== 'n') return fail('_d already exists and is not numeric; rename it first'); raw.cols[j] = { k: 'n', a }; this.setState(st => ({ cols: st.cols.map((c, i) => i === j ? this._E.profileCol(raw, j, st.autoScreen) : c) })); }
+      else this.addDerivedCol('_d', { k: 'n', a }, '1 if failure; set by stset', 'gen');
+      O = Object.assign({}, O, { failure: '_d' }); this._cpStAll = true; }
+    else this._cpStAll = false;
+    const t = this.cpVar(T[0]), fm = String(O.failure || O.fail || O.f).match(/^\s*(\w+)\s*(?:==\s*(-?[\d.]+))?\s*$/); if (!fm) return fail('failure() takes  failure(event)  or  failure(event == 1)');
     const d = this.cpVar(fm[1]), cond = fm[2] !== undefined ? Number(fm[2]) : null;
     const tc = raw.cols[raw.names.indexOf(t)], dc = raw.cols[raw.names.indexOf(d)]; if (tc.k !== 'n' || dc.k !== 'n') return fail('stset needs numeric time and event variables');
     const vals = new Set(); for (const v of dc.a) if (v != null && Number.isFinite(v)) vals.add(v);
@@ -570,11 +597,11 @@
     const n = raw.n, A = tc.a, B = dc.a; let excl = 0, nf = 0, risk = 0, last = 0;
     for (let i = 0; i < n; i++) { const x = A[i]; if (x == null || !Number.isFinite(x) || x <= 0) { excl++; continue; } risk += x; if (x > last) last = x; const e = B[i]; if (e != null && Number.isFinite(e) && e !== 0) nf++; }
     const f = v => this.fmtN(v).padStart(11), num = v => String(Number.isInteger(v) ? v : +v.toPrecision(7)).padStart(10), rule = '-'.repeat(74);
-    const tbl = ['Survival-time data settings', '', '         Failure event: ' + (cond !== null ? d + '==' + cond : d + '!=0 & ' + d + '<.'), 'Observed time interval: (0, ' + t + ']', '     Exit on or before: failure', '', rule,
+    const tbl = ['Survival-time data settings', '', '         Failure event: ' + (this._cpStAll ? '(assumed to fail at time=' + t + ')' : cond !== null ? d + '==' + cond : d + '!=0 & ' + d + '<.'), 'Observed time interval: (0, ' + t + ']', '     Exit on or before: failure', '', rule,
       f(n) + '  total observations', f(excl) + '  ' + (excl ? 'observations end on or before enter() or have missing ' + t : 'exclusions'), rule,
       f(n - excl) + '  observations remaining, representing', f(nf) + '  failures in single-record/single-failure data', (Number.isInteger(+risk.toPrecision(10)) ? this.fmtN(+risk.toPrecision(10)) : (+risk.toPrecision(10)).toLocaleString('en-US', { maximumFractionDigits: 2 })).padStart(11) + '  total analysis time at risk and under observation',
       '                                                At risk from t = ' + num(0), '                                     Earliest observed entry t = ' + num(0), '                                          Last observed exit t = ' + num(last)].join('\n');
-    this.pushLog({ t: 'stata', stata: 'stset ' + t + ', failure(' + d + (cond !== null ? '==' + cond : '') + ')', r: 'library(survival)\nS <- Surv(df$' + t + ', df$' + d + (cond !== null ? ' == ' + cond : '') + ')', tbl, res: '' });
+    this.pushLog({ t: 'stata', stata: this._cpStAll ? 'stset ' + t : 'stset ' + t + ', failure(' + d + (cond !== null ? '==' + cond : '') + ')', r: 'library(survival)\n' + (this._cpStAll ? 'S <- Surv(df$' + t + ')   # every record fails' : 'S <- Surv(df$' + t + ', df$' + d + (cond !== null ? ' == ' + cond : '') + ')'), tbl, res: '' });
     this.setState({ mfCmdOk: '✓ stset' });
     return true;
   }

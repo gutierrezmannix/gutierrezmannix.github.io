@@ -1246,8 +1246,11 @@ function glmCore(ya, preds, w, family, vce) {
 
 // ---------- formula parser (generate) ----------
 // functions allowed in formulas (Stata names; round() rounds halves away from zero as Stata does)
-const FORMULA_FN = { ln: Math.log, log: Math.log, log10: Math.log10, sqrt: Math.sqrt, exp: Math.exp, abs: Math.abs, round: x => Math.sign(x) * Math.round(Math.abs(x)), floor: Math.floor, ceil: Math.ceil, int: Math.trunc };
-export function parseFormula(expr, names) {
+const FORMULA_FN = { ln: Math.log, log: Math.log, log10: Math.log10, sqrt: Math.sqrt, exp: Math.exp, abs: Math.abs, round: x => Math.sign(x) * Math.round(Math.abs(x)), floor: Math.floor, ceil: Math.ceil, int: Math.trunc, missing: x => (Number.isNaN(x) ? 1 : 0) };
+// build .123: logical operators & | ! (~), ~= and the missing literals . .a-.z, with Stata's order of evaluation (! first,
+// then ^, negation, * /, + -, comparisons, &, |). opt.r = R's rules (NA propagates, as the R code shown); otherwise Stata's:
+// a missing value is larger than any number in a comparison (x > 50 is 1 when x is missing) and counts as true in & | !
+export function parseFormula(expr, names, opt) {
   const nameSet = new Set(names);
   const toks = []; let i = 0;
   while (i < expr.length) {
@@ -1255,15 +1258,17 @@ export function parseFormula(expr, names) {
     if (ch === ' ' || ch === '\t') { i++; continue; }
     let m;
     const two = expr.slice(i, i + 2);
-    if (two === '<=' || two === '>=' || two === '==' || two === '!=') { toks.push({ t: 'op', v: two }); i += 2; continue; }
+    if (two === '<=' || two === '>=' || two === '==' || two === '!=' || two === '~=') { toks.push({ t: 'op', v: two === '~=' ? '!=' : two }); i += 2; continue; }
     if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(expr.slice(i)))) { toks.push({ t: 'id', v: m[0] }); i += m[0].length; }
-    else if ((m = /^(\d+\.?\d*|\.\d+)/.exec(expr.slice(i)))) { toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; }
-    else if ('+-*/()<>^'.includes(ch)) { toks.push({ t: 'op', v: ch }); i++; }
+    else if ((m = /^(\d+\.?\d*(?:e[-+]?\d+)?|\.\d+(?:e[-+]?\d+)?)/i.exec(expr.slice(i)))) { toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; }
+    else if ((m = /^\.[a-z]?(?![A-Za-z0-9_])/.exec(expr.slice(i)))) { toks.push({ t: 'num', v: NaN }); i += m[0].length; }
+    else if ('+-*/()<>^&|'.includes(ch)) { toks.push({ t: 'op', v: ch }); i++; }
+    else if (ch === '!' || ch === '~') { toks.push({ t: 'op', v: '!' }); i++; }
     else return { error: 'unexpected character "' + ch + '"' };
   }
   if (!toks.length) return { error: 'empty formula' };
   const out = [], ops = [], vars = new Set();
-  const prec = { '<': 0.5, '>': 0.5, '<=': 0.5, '>=': 0.5, '==': 0.5, '!=': 0.5, '+': 1, '-': 1, '*': 2, '/': 2, 'u-': 3, '^': 4 };
+  const prec = { '|': 0.1, '&': 0.2, '<': 0.5, '>': 0.5, '<=': 0.5, '>=': 0.5, '==': 0.5, '!=': 0.5, '+': 1, '-': 1, '*': 2, '/': 2, 'u-': 3, '^': 4, '!': 4.5 };
   const pr = o => typeof o === 'object' ? 5 : prec[o];
   const pop = () => { const o = ops.pop(); out.push(typeof o === 'object' ? o : { t: 'op', v: o }); };
   let prev = null;
@@ -1282,7 +1287,7 @@ export function parseFormula(expr, names) {
     else {
       let op = tk.v;
       if (op === '-' && (prev === null || (prev.t === 'op' && prev.v !== ')'))) op = 'u-';
-      if (op !== 'u-') while (ops.length && ops[ops.length - 1] !== '(' && (op === '^' ? pr(ops[ops.length - 1]) > prec[op] : pr(ops[ops.length - 1]) >= prec[op])) pop();
+      if (op !== 'u-' && op !== '!') while (ops.length && ops[ops.length - 1] !== '(' && (op === '^' ? pr(ops[ops.length - 1]) > prec[op] : pr(ops[ops.length - 1]) >= prec[op])) pop();
       ops.push(op);
     }
     prev = tk;
@@ -1290,18 +1295,28 @@ export function parseFormula(expr, names) {
   while (ops.length) { if (ops[ops.length - 1] === '(') return { error: 'unbalanced parentheses' }; pop(); }
   // arity check (functions and unary minus consume and produce one value)
   let depth = 0;
-  for (const tk of out) { const un = tk.t === 'fn' || (tk.t === 'op' && tk.v === 'u-'); depth += un ? 0 : (tk.t === 'op' ? -1 : 1); if (depth < 1 && (un || tk.t === 'op')) return { error: 'malformed expression' }; }
+  for (const tk of out) { const un = tk.t === 'fn' || (tk.t === 'op' && (tk.v === 'u-' || tk.v === '!')); depth += un ? 0 : (tk.t === 'op' ? -1 : 1); if (depth < 1 && (un || tk.t === 'op')) return { error: 'malformed expression' }; }
   if (depth !== 1) return { error: 'malformed expression' };
+  out.r = !!(opt && opt.r);
   return { rpn: out, vars: [...vars] };
 }
+const cmpOp = (o, a, b) => o === '<' ? a < b : o === '>' ? a > b : o === '<=' ? a <= b : o === '>=' ? a >= b : o === '==' ? a === b : a !== b;
 export function evalRPN(rpn, get) {
-  const st = [];
+  const st = [], R = rpn.r, mk = x => (Number.isNaN(x) || x == null ? Infinity : x);
   for (const tk of rpn) {
     if (tk.t === 'num') st.push(tk.v);
-    else if (tk.t === 'id') st.push(get(tk.v));
+    else if (tk.t === 'id') { const v = get(tk.v); st.push(v == null ? NaN : v); }
     else if (tk.t === 'fn') st.push(FORMULA_FN[tk.v](st.pop()));
     else if (tk.v === 'u-') st.push(-st.pop());
-    else { const b = st.pop(), a = st.pop(); st.push(tk.v === '+' ? a + b : tk.v === '-' ? a - b : tk.v === '*' ? a * b : tk.v === '/' ? a / b : tk.v === '^' ? Math.pow(a, b) : (isFinite(a) && isFinite(b)) ? (tk.v === '<' ? (a < b ? 1 : 0) : tk.v === '>' ? (a > b ? 1 : 0) : tk.v === '<=' ? (a <= b ? 1 : 0) : tk.v === '>=' ? (a >= b ? 1 : 0) : tk.v === '==' ? (a === b ? 1 : 0) : (a !== b ? 1 : 0)) : NaN); }
+    else if (tk.v === '!') { const a = st.pop(); st.push(R && Number.isNaN(a) ? NaN : a === 0 ? 1 : 0); }
+    else { const b = st.pop(), a = st.pop(), o = tk.v;
+      if (o === '&' || o === '|') { const na = Number.isNaN(a), nb = Number.isNaN(b);
+        if (!R) st.push(o === '&' ? (a !== 0 && b !== 0 ? 1 : 0) : (a !== 0 || b !== 0 ? 1 : 0));
+        else if (o === '&') st.push((!na && a === 0) || (!nb && b === 0) ? 0 : na || nb ? NaN : 1);
+        else st.push((!na && a !== 0) || (!nb && b !== 0) ? 1 : na || nb ? NaN : 0); }
+      else if (o === '+' || o === '-' || o === '*' || o === '/' || o === '^') st.push(o === '+' ? a + b : o === '-' ? a - b : o === '*' ? a * b : o === '/' ? a / b : Math.pow(a, b));
+      else if (R) st.push(isFinite(a) && isFinite(b) ? (cmpOp(o, a, b) ? 1 : 0) : NaN);
+      else st.push(cmpOp(o, mk(a), mk(b)) ? 1 : 0); }
   }
   const r = st[0];
   return isFinite(r) ? r : NaN;
@@ -5415,7 +5430,7 @@ export function tsdFromDays(codes, to) {
 // GM26 time-series dates end
 
 // GM26 analysis engine begin
-// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 8285afa100c045e2) — do not edit.
+// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 410881396b02a78d) — do not edit.
 const GMEngineFactory = function () {
 "use strict";
 const __m = {};
@@ -8634,6 +8649,76 @@ function panelFit(ctx) {
   fitout(ctx, m);
 }
 
+// ---------- build .122: Stata's xtreg (fe; re by Swamy–Arora, Stata's sa), for the console (options.stata) ----------
+// fe: the within regression with the grand means added back (Stata's _cons), conventional V = s²(X'X)⁻¹ on N − n − K df,
+// or clustered by panel with G/(G − 1)·(N − 1)/(N − K − 1) on G − 1 df; time-invariant terms are omitted. re: sigma_e²
+// from the within fit; sigma_u² = SSR_between/(n − K_b) − sigma_e²/T̄ (T̄ the harmonic mean of the panel sizes);
+// GLS on the quasi-demeaned data, V = s²(X*'X*)⁻¹ with s² = SSR*/(N − k) of that regression, z tests. R² within / between / overall as Stata defines them.
+function xtregStata(ctx) {
+  const { id, order } = panelIndex(ctx), d = ctx.d.rows(order), n = d.n, G = id.nlevels, gi = order.map(i => id.codes[i]);
+  const fe = ctx.id === 'panel_fe', mm = modelMatrix(d, ctx.x.map(v => ({ vars: [v] })), { intercept: true }), names = mm.names, y = Array.from(d.get(ctx.y[0]));
+  const Tn = new Array(G).fill(0); gi.forEach(g => Tn[g]++);
+  const cols = colsOf(mm.X), slopesAll = names.map((_, j) => j).filter(j => names[j] !== '(Intercept)');
+  const gm = col => { const s = new Array(G).fill(0); col.forEach((v, i) => { s[gi[i]] += v; }); return s.map((v, g) => v / Tn[g]); }, mean = a => a.reduce((t, v) => t + v, 0) / a.length;
+  const corr2 = (a, b) => { const ma = mean(a), mb = mean(b); let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; } return sab * sab / (saa * sbb); };
+  // time-invariant columns cannot be estimated with panel effects (fe); they are omitted, as Stata notes
+  const varies = j => { const lo = new Array(G).fill(Infinity), hi = new Array(G).fill(-Infinity); cols[j].forEach((v, i) => { const g = gi[i]; if (v < lo[g]) lo[g] = v; if (v > hi[g]) hi[g] = v; }); return lo.some((v, g) => hi[g] - v > 1e-12 * Math.max(1, Math.abs(v))); };
+  const ybar = gm(y), yall = mean(y), xbars = cols.map(gm), xall = cols.map(mean);
+  const within = (col, gb, all) => col.map((v, i) => v - gb[gi[i]] + all);
+  const tvar = slopesAll.filter(varies), K = tvar.length;
+  const Xw = rowsOf([y.map(() => 1), ...tvar.map(j => within(cols[j], xbars[j], xall[j]))]), yw = within(y, ybar, yall), fw = L.lsfit(Xw, yw);
+  const ssrW = fw.resid.reduce((t, v) => t + v * v, 0), dfr = n - G - K, s2e = ssrW / dfr;
+  const bW = fw.coef; need(bW.every(Number.isFinite), 'Coefficient estimates are not identified (collinear predictors).');
+  const lvl = ctx.level, out = { kind: fe ? 'fe' : 're', N: n, G, Tmin: Math.min(...Tn), Tavg: n / G, Tmax: Math.max(...Tn), sigma_e: Math.sqrt(s2e) };
+  let b, V, used, df, statT, Xuse;
+  if (fe) {
+    used = [0, ...tvar]; b = bW; Xuse = Xw; const XtXi = L.inv(L.crossprod(Xw));
+    const robust = !!ctx.opt('robust', false);
+    if (robust) {
+      const k = used.length, meat = L.zeros(k, k), sg = Array.from({ length: G }, () => new Array(k).fill(0));
+      Xw.forEach((r, i) => { for (let a = 0; a < k; a++) sg[gi[i]][a] += r[a] * fw.resid[i]; });
+      for (const sv of sg) for (let a = 0; a < k; a++) for (let c = 0; c < k; c++) meat[a][c] += sv[a] * sv[c];
+      V = L.scale(L.mul(L.mul(XtXi, meat), XtXi), (G / (G - 1)) * ((n - 1) / (n - k))); df = G - 1; out.clusters = G;
+    } else { V = L.scale(XtXi, s2e); df = dfr; }
+    statT = true;
+    // u_i = ȳ_i − x̄_i b − _cons; sigma_u its standard deviation over the panels (Stata), corr(u_i, Xb) over observations
+    const xb = d.n ? Array.from({ length: n }, (_, i) => tvar.reduce((t, j, a) => t + cols[j][i] * b[a + 1], 0)) : [];
+    const ui = Array.from({ length: G }, (_, g) => ybar[g] - tvar.reduce((t, j, a) => t + xbars[j][g] * b[a + 1], 0) - b[0]);
+    const uo = gi.map(g => ui[g]), mg = mean(ui); out.sigma_u = Math.sqrt(ui.reduce((t, v) => t + (v - mg) ** 2, 0) / (G - 1));   // over panels, as Stata
+    out.corr = (() => { const r2 = corr2(uo, xb), ma = mean(uo), mb = mean(xb); let sab = 0; for (let i = 0; i < n; i++) sab += (uo[i] - ma) * (xb[i] - mb); return Math.sign(sab) * Math.sqrt(r2); })();
+    out.r2w = corr2(within(y, ybar, 0), within(xb, gm(xb), 0)); out.r2b = corr2(ybar, gm(xb)); out.r2o = corr2(y, xb);
+    const Xp = rowsOf([y.map(() => 1), ...tvar.map(j => cols[j])]), ssrP = L.lsfit(Xp, y).resid.reduce((t, v) => t + v * v, 0);
+    out.Fu = ((ssrP - ssrW) / (G - 1)) / (ssrW / dfr); out.FuDf1 = G - 1; out.FuDf2 = dfr; out.FuP = D.pf(out.Fu, G - 1, dfr, false);
+  } else {
+    // between regression on the panel means (one row per panel), every term
+    const Xb = rowsOf([new Array(G).fill(1), ...slopesAll.map(j => xbars[j])]), fb = L.lsfit(Xb, ybar), ssrB = fb.resid.reduce((t, v) => t + v * v, 0), Kb = slopesAll.length + 1;
+    const Tbar = G / Tn.reduce((t, v) => t + 1 / v, 0), s2u = Math.max(0, ssrB / (G - Kb) - s2e / Tbar);
+    const th = Tn.map(T => 1 - Math.sqrt(s2e / (T * s2u + s2e)));
+    used = [0, ...slopesAll]; Xuse = rowsOf(used.map(j => cols[j].map((v, i) => v - th[gi[i]] * xbars[j][gi[i]])));
+    const ys = y.map((v, i) => v - th[gi[i]] * ybar[gi[i]]), f = L.lsfit(Xuse, ys); b = f.coef; need(b.every(Number.isFinite), 'Coefficient estimates are not identified (collinear predictors).');
+    const ssrG = f.resid.reduce((t, v) => t + v * v, 0);   // Stata scales by the GLS residuals' variance, SSR*/(N − k)
+    V = L.scale(L.inv(L.crossprod(Xuse)), ssrG / (n - used.length)); df = Infinity; statT = false;
+    out.sigma_u = Math.sqrt(s2u); out.thetaMin = Math.min(...th); out.thetaMax = Math.max(...th);
+    const xb = Array.from({ length: n }, (_, i) => slopesAll.reduce((t, j, a) => t + cols[j][i] * b[a + 1], 0));
+    out.r2w = corr2(within(y, ybar, 0), within(xb, gm(xb), 0)); out.r2b = corr2(ybar, gm(xb)); out.r2o = corr2(y, xb);
+  }
+  out.rho = out.sigma_u ** 2 / (out.sigma_u ** 2 + out.sigma_e ** 2);
+  const k = used.length, idx = Array.from({ length: k - 1 }, (_, a) => a + 1), Vs = idx.map(r => idx.map(c => V[r][c])), bs = idx.map(r => b[r]);
+  const W = (() => { const z = L.solve(Vs, bs); return z.reduce((t, v, a) => t + v * bs[a], 0); })();
+  if (statT) { out.F = W / (k - 1); out.Fdf1 = k - 1; out.Fdf2 = df; out.Fp = D.pf(out.F, k - 1, df, false); } else { out.wald = W; out.waldDf = k - 1; out.waldP = D.pchisq(W, k - 1, false); }
+  const crit = statT ? D.qt(1 - (1 - lvl) / 2, df) : D.qnorm(1 - (1 - lvl) / 2);
+  const vOf = j => mm.assign && mm.assign[j] > 0 ? ctx.x[mm.assign[j] - 1] : '', lvOf = j => { const v = vOf(j); return v && names[j] !== v && names[j].startsWith(v) ? names[j].slice(v.length) : ''; };
+  const rows = names.map((nm, j) => {
+    const a = used.indexOf(j); if (a < 0) return [nm, NaN, NaN, NaN, NaN, NaN, NaN, 1, vOf(j), lvOf(j)];
+    const se = Math.sqrt(V[a][a]), st = b[a] / se, p = statT ? 2 * D.pt(-Math.abs(st), df) : 2 * D.pnorm(-Math.abs(st));
+    return [nm, b[a], se, st, p, b[a] - crit * se, b[a] + crit * se, 0, vOf(j), lvOf(j)];
+  });
+  ctx.table('Stata xtreg', ['Term', 'b', 'se', 'stat', 'p', 'lo', 'hi', 'omitted', 'var', 'level'], rows);
+  out.depvar = ctx.y[0]; out.groupvar = ctx.subject[0];
+  ctx.table('Stata xtreg header', ['Statistic', 'Value'], Object.entries(out).map(([kk, v]) => [kk, typeof v === 'number' ? v : String(v)]));
+  ctx.used = n;
+}
+
 // ---------- pgmm: two-step difference GMM, collapse = TRUE, y ~ lag(y, 1) + x | lag(y, 2:L) ----------
 function pgmmFit(ctx) {
   const Lg = ctx.num('lags', 2, { min: 2, max: 10, integer: true });
@@ -8702,7 +8787,7 @@ function pgmmFit(ctx) {
   fitout(ctx, { kind: 'pgmm', n: nobs, nobs, coefTable: null, logLik: NaN, AIC: NaN, BIC: NaN, summaryText: () => text });
 }
 
-return { panelFit, pgmmFit, uniqueCheck };
+return { panelFit, pgmmFit, uniqueCheck, xtregStata };
 })();
 __m["methods/multilevel.mjs"] = (function () {
 // Multilevel and panel models: lme4::lmer (mixed), lme4::glmer / glmer.nb (glmm), plm within / random with
@@ -8715,7 +8800,7 @@ const { need, isFactor, modelMatrix } = __m["lib/frame.mjs"];
 const { design, fitout } = __m["lib/models.mjs"];
 const { printCoefmat, fmtSig } = __m["lib/print.mjs"];
 const { mixedSetup, lmmFit, lmmDeviance, glmmFamily, pirls, glmerSetup, glmerStage2, glmmUnsc, nelderMead, deriv12, checkConv, minimize, brentFmin, thetaML, thetaLower, thetaStart, thetaT } = __m["lib/multilevel-mixed.mjs"];
-const { panelFit, pgmmFit, uniqueCheck } = __m["lib/multilevel-panel.mjs"];
+const { panelFit, pgmmFit, xtregStata, uniqueCheck } = __m["lib/multilevel-panel.mjs"];
 
 // the shared prelude of the R regression block: clean(); ff <- formula(); exposure check
 function prelude(ctx) {
@@ -8773,13 +8858,21 @@ register(['mixed', 'glmm'], ctx => {
   const formula = yname + ' ~ ' + ctx.x.join(' + ') + ' + (' + term + ')';
   let m;
   if (ctx.id === 'mixed') {
-    const reml = ctx.opt('reml', true) === true, f = lmmDeviance(S, reml);
-    const opt = minimize(f, thetaStart(q), lower), th = opt.par, fit = lmmFit(S, th, reml);
+    const reml = ctx.opt('reml', true) === true, f0 = lmmDeviance(S, reml);
+    // build .122: covariance 'independent' (Stata's default for a random slope; R's (1 | g) + (0 + x | g)): the
+    // intercept–slope covariance is held at 0, i.e. theta = [a, 0, b]; 'unstructured' (lme4's default) frees it
+    const indep = !!slope && ctx.opt('covariance', 'unstructured') === 'independent', ex = z => indep ? [z[0], 0, z[1]] : z, f = z => f0(ex(z));
+    const lowZ = indep ? [0, 0] : lower, opt = minimize(f, indep ? [1, 1] : thetaStart(q), lowZ);
+    // Stata's mixed iterates to full convergence; the console asks for Newton steps from the optimizer's answer (tight)
+    if (ctx.opt('tight', false)) { let z = opt.par.slice(), fz = opt.value;
+      for (let it = 0; it < 30; it++) { const dd = deriv12(f, z, fz, 1e-5); let st; try { st = L.solve(dd.Hessian, dd.gradient); } catch (e) { break; } const zn = z.map((v, i) => Math.max(lowZ[i], v - st[i])), fn = f(zn); if (!(fn <= fz + 1e-9 * Math.abs(fz))) break;   /* the deviance is flat to rounding there: a Newton step that keeps it is taken */ const small = st.every((v, i) => Math.abs(v) < 1e-11 * (1 + Math.abs(z[i]))); z = zn; fz = fn; if (small) break; }
+      opt.par = z; opt.value = fz; }
+    const th = ex(opt.par), fit = lmmFit(S, th, reml);
     need(!!fit, 'Downdated VtV is not positive definite');
-    const msgs = checkConv(deriv12(f, th, opt.value), th, lower, ntheta);
+    const msgs = checkConv(deriv12(f, opt.par, opt.value), opt.par, lowZ, indep ? 2 : ntheta);
     const s2 = fit.sigma2, V = L.scale(L.cholInv(L.mul(fit.RX, L.t(fit.RX))), s2), T = thetaT(th, q);
     const vc = varCorrRows(sub, znames, L.scale(L.mul(T, L.t(T)), s2), s2);
-    m = mixedModel({ n, des, beta: fit.beta, se: V.map((r, i) => Math.sqrt(r[i])), lmm: true, msgs, th, lower, vc, logLik: -opt.value / 2, dfLL: p + ntheta + 1, pred: fit.fitted, sub, G,
+    m = mixedModel({ n, des, beta: fit.beta, se: V.map((r, i) => Math.sqrt(r[i])), lmm: true, msgs, th, lower, vc, logLik: -opt.value / 2, dfLL: p + ntheta - (indep ? 1 : 0) + 1, pred: fit.fitted, sub, G,
       header: [reml ? "Linear mixed model fit by REML ['lmerMod']" : "Linear mixed model fit by maximum likelihood  ['lmerMod']", 'Formula: ' + formula, (reml ? 'REML criterion at convergence: ' : 'Deviance: ') + fmtSig(opt.value, 6)] });
     ctx.note(NOTE_MIXED);
     if (!slope) ctx.table('Intraclass correlation', ['ICC'], [[vc[0][3] / (vc[0][3] + vc[1][3])]]);
@@ -8858,7 +8951,7 @@ function mixedModel(o) {
 // ---------- panels ----------
 register(['panel_fe', 'panel_re', 'panel_dynamic'], ctx => {
   prelude(ctx); uniqueCheck(ctx);
-  if (ctx.id === 'panel_dynamic') pgmmFit(ctx); else panelFit(ctx);
+  if (ctx.id === 'panel_dynamic') pgmmFit(ctx); else if (ctx.opt('stata', false)) xtregStata(ctx); else panelFit(ctx);   // build .122: Stata's xtreg (console)
 });
 
 return {  };
@@ -9091,6 +9184,15 @@ function survData(ctx) {
 }
 const lvlLabel = l => rnum(Math.round(l * 100 * 100) / 100);
 
+// build .123: Stata's st header (subjects, failures, time at risk, LR chi2, log likelihood) and its estimation table, read
+// by the console's stcox / streg; rows are [term, b, se, z, p, lo, hi, kind] with kind x (covariates), anc (/ln_p and
+// the like, with a test) or aux (p, 1/p, sigma: no test)
+function stataSt(ctx, [title, bcol, note], time, event, ll, ll0, k, rows) {
+  const risk = time.reduce((s, t) => s + t, 0), nf = event.reduce((s, v) => s + v, 0), chi = 2 * (ll - ll0);
+  ctx.table('Stata st header', ['Key', 'Value'], [['title', title], ['bcol', bcol], ['note', note], ['level', ctx.level], ['subjects', time.length], ['failures', nf], ['risk', risk], ['k', k], ['chi2', chi], ['p', pchisqU(chi, k)], ['ll', ll]]);
+  ctx.table('Stata st', ['Term', 'b', 'se', 'z', 'p', 'lo', 'hi', 'kind'], rows);
+}
+
 register('km', ctx => {
   const { time, event } = survData(ctx), level = ctx.level, gname = ctx.g[0];
   let groups;
@@ -9099,11 +9201,21 @@ register('km', ctx => {
   const curves = groups.map(g => ({ ...g, c: kmCurve(g.idx.map(i => time[i]), g.idx.map(i => event[i])) })), rows = [];
   for (const g of curves) g.c.time.forEach((t, i) => { if (g.c.nevent[i] > 0) { const [lo, up] = logCI(g.c.surv[i], g.c.se[i], level); rows.push([t, g.c.nrisk[i], g.c.nevent[i], g.c.surv[i], lo, up, g.label]); } });
   ctx.table('Survival table', ['Time', 'At.risk', 'Events', 'Survival', 'Lower', 'Upper', 'Group'], rows);
+  // build .123: options.stata (the console's sts list / sts test) — every time with a failure or a censoring, the number
+  // lost, Greenwood's standard error of S and the interval on log(-log S), as Stata's sts list prints them
+  if (ctx.opt('stata', '') === 'list') {
+    const z = D.qnorm(1 - (1 - level) / 2), st = [];
+    for (const g of curves) { let v = 0, ls = 0; g.c.time.forEach((t, i) => { const n = g.c.nrisk[i], d = g.c.nevent[i], S = g.c.surv[i]; if (d > 0) { v += n > d ? d / (n * (n - d)) : NaN; ls += Math.log((n - d) / n); }
+      const se = S > 0 && S < 1 ? S * Math.sqrt(v) : NaN, sg = S > 0 && S < 1 ? Math.sqrt(v) / Math.abs(ls) : NaN;
+      st.push([gname ? g.label.slice(gname.length + 1) : '', t, n, d, g.c.ncensor[i], S, se, Number.isFinite(sg) ? S ** Math.exp(z * sg) : NaN, Number.isFinite(sg) ? S ** Math.exp(-z * sg) : NaN]); }); }
+    ctx.table('Stata sts list', [gname || '', 'Time', 'At.risk', 'Fail', 'Lost', 'Survivor', 'Std.err', 'Lower', 'Upper'], st);
+  }
   if (gname) {
     need(curves.length >= 2, 'There is only 1 group');
     const grp = new Array(time.length); curves.forEach((g, k) => g.idx.forEach(i => { grp[i] = k; }));
     const lr = survdiff(time, event, grp, curves.length), df = curves.length - 1;
     ctx.table('Log-rank comparison', ['Chi.square', 'DF', 'P'], [[lr.chi, df, pchisqU(lr.chi, df)]]);
+    if (ctx.opt('stata', '') === 'test') ctx.table('Stata sts test', [gname, 'Observed', 'Expected', 'Chi2', 'DF', 'P'], curves.map((g, k) => [g.label.slice(gname.length + 1), lr.obs[k], lr.exp[k], lr.chi, df, pchisqU(lr.chi, df)]));
     ctx.diag(['Call:', 'survival::survdiff(formula = ff, data = d)', '', ...printTable(['N', 'Observed', 'Expected', '(O-E)^2/E', '(O-E)^2/V'], curves.map((g, k) => [g.idx.length, lr.obs[k], lr.exp[k], (lr.obs[k] - lr.exp[k]) ** 2 / lr.exp[k], (lr.obs[k] - lr.exp[k]) ** 2 / lr.V[k][k]]), curves.map(g => g.label)), '', ' Chisq= ' + fmtSig(lr.chi, 2) + '  on ' + df + ' degrees of freedom, p= ' + fmtP(pchisqU(lr.chi, df), 1), '']);
   }
   const cols = [ctx.accent, '#357F93', '#B0572F'], layers = [];
@@ -9130,6 +9242,11 @@ register('cox', ctx => {
   const k = fit.coef.filter(Number.isFinite).length, ll = fit.loglik[1], lrt = 2 * (fit.loglik[1] - fit.loglik[0]), ki = fit.coef.map((v, i) => Number.isFinite(v) ? i : -1).filter(i => i >= 0);
   let wald = NaN; try { const bs = ki.map(i => fit.coef[i]); wald = solveLin(ki.map(a => ki.map(b => fit.var[a][b])), bs).reduce((s, v, i) => s + v * bs[i], 0); } catch (e) { wald = NaN; }
   const zq = D.qnorm(1 - (1 - ctx.level) / 2), lab = lvlLabel(ctx.level);
+  // build .123: options.stata (the console's stcox) — Stata's header and hazard-ratio table (coefficients with nohr)
+  if (ctx.opt('stata', false)) {
+    const hrm = ctx.opt('hr', true) !== false, r = names.map((nm, i) => { const b = fit.coef[i], s = se[i], lo = b - zq * s, hi = b + zq * s; return hrm ? [nm, Math.exp(b), Math.exp(b) * s, b / s, pv[i], Math.exp(lo), Math.exp(hi), 'x'] : [nm, b, s, b / s, pv[i], lo, hi, 'x']; });
+    stataSt(ctx, ['Cox regression with ' + (ties === 'breslow' ? 'Breslow' : 'Efron') + ' method for ties', hrm ? 'Haz. ratio' : 'Coefficient', ''], time, event, ll, fit.loglik[0], k, r);
+  }
   const hr = names.map((nm, i) => [nm, Math.exp(fit.coef[i]), Math.exp(-fit.coef[i]), Math.exp(fit.coef[i] - zq * se[i]), Math.exp(fit.coef[i] + zq * se[i])]);
   fitout(ctx, {
     kind: 'coxph', n, crit: 'z', logLik: ll, AIC: -2 * ll + 2 * k, BIC: -2 * ll + Math.log(nev) * k,
@@ -9168,6 +9285,21 @@ register('survreg', ctx => {
   // build .119: the coefficient table on the Results tab (summary(survreg)$table with Wald intervals)
   { const zq = D.qnorm(1 - ctx.alpha / 2), rr = names.map((t, i) => [t, fit.par[i], se[i], fit.par[i] / se[i], 2 * D.pnorm(-Math.abs(fit.par[i] / se[i])), fit.par[i] - zq * se[i], fit.par[i] + zq * se[i]]);
     ctx.table('Coefficients', ['Term', 'Value', 'Std. Error', 'z', 'p', 'Lower', 'Upper'], [...rr.filter(r => r[0] !== '(Intercept)'), ...rr.filter(r => r[0] === '(Intercept)')]); }
+  // build .123: options.stata (the console's streg) — Stata reports log L + sum of ln t over failures (fit.ll here, the
+  // log-time likelihood), the hazard metric for weibull / exponential unless metric 'aft' (coefficients -b/sigma, delta-
+  // method SEs from the AFT covariance), exponentiated when hr, and the ancillary parameter as Stata parameterizes it
+  if (ctx.opt('stata', false) && V) {
+    const zq = D.qnorm(1 - ctx.alpha / 2), ph = ctx.opt('metric', 'aft') === 'ph' && (dist === 'weibull' || dist === 'exponential'), hrm = ph && ctx.opt('hr', true) !== false;
+    const ls = fixed ? null : fit.par[p], sg = fixed ? 1 : Math.exp(ls), ord = [...mm.names.map((nm, i) => [nm, i]).filter(r => r[0] !== '(Intercept)'), ...mm.names.map((nm, i) => [nm, i]).filter(r => r[0] === '(Intercept)')];
+    const row = (nm, b, s, kind, ex) => { const lo = b - zq * s, hi = b + zq * s, pz = 2 * D.pnorm(-Math.abs(b / s)); return ex ? [nm, Math.exp(b), Math.exp(b) * s, b / s, pz, Math.exp(lo), Math.exp(hi), kind] : [nm, b, s, b / s, pz, lo, hi, kind]; };
+    const rows = ord.map(([nm, i]) => { const lab = nm === '(Intercept)' ? '_cons' : nm; if (!ph) return row(lab, fit.par[i], se[i], 'x', false);
+      const b = -fit.par[i] / sg, g = fixed ? [-1 / sg] : [-1 / sg, fit.par[i] / sg], ix = fixed ? [i] : [i, p], vv = ix.reduce((t, a, u) => t + ix.reduce((w, c, q) => w + g[u] * V[a][c] * g[q], 0), 0); return row(lab, b, Math.sqrt(vv), 'x', hrm); });
+    if (!fixed) { const sl = se[p], wb = dist === 'weibull', nm = wb ? ['/ln_p', 'p', '1/p'] : dist === 'lognormal' ? ['/lnsigma', 'sigma'] : ['/lngamma', 'gamma'], a = wb ? -ls : ls;
+      rows.push(row(nm[0], a, sl, 'anc', false)); const ex = v => [Math.exp(v), Math.exp(v) * sl, NaN, NaN, Math.exp(v - zq * sl), Math.exp(v + zq * sl)];
+      rows.push([nm[1], ...ex(a), 'aux']); if (wb) rows.push([nm[2], ...ex(-a), 'aux']); }
+    const dn = { weibull: 'Weibull', exponential: 'Exponential', lognormal: 'Lognormal', loglogistic: 'Loglogistic' }[dist] || dist;
+    stataSt(ctx, [dn + (ph ? ' PH' : ' AFT') + ' regression', hrm ? 'Haz. ratio' : 'Coefficient', hrm ? 'Note: _cons estimates baseline hazard.' : ''], raw, event, fit.ll, fit0.ll, p - 1, rows);
+  }
   const qs = [0.25, 0.5, 0.75].map(base.q), rows = X.map(r => { const lp = r.reduce((s, v, j) => s + v * fit.par[j], 0); return qs.map(q => trans ? Math.exp(lp + q * scale) : lp + q * scale); });
   ctx.table('Predicted survival-time quantiles', ['V1', 'V2', 'V3'], rows.slice(0, 200), Math.min(200, rows.length));
   ctx.note('Accelerated-failure-time coefficients, not Cox log-hazard ratios.');
@@ -11229,9 +11361,12 @@ function makeDesign(ctx) {
   const sc = sf ? sf.codes : new Array(n).fill(0), slab = sf ? sf.levels : ['1'];
   const pv = psu.length ? d.get(psu[0]) : null, pkey = i => pv ? (isFactor(pv) ? pv.codes[i] : pv[i]) : i;
   const cmap = new Map(), cl = new Array(n); for (let i = 0; i < n; i++) { const k = sc[i] + '\u0001' + pkey(i); if (!cmap.has(k)) cmap.set(k, cmap.size); cl[i] = cmap.get(k); }
-  const nPSU = new Array(slab.length).fill(0), seen = new Set(); for (let i = 0; i < n; i++) if (!seen.has(cl[i])) { seen.add(cl[i]); nPSU[sc[i]]++; }
+  // build .122: options.estsample (the console's svy:) — Stata's estimation sample: rows with a missing outcome or predictor
+  // leave the design (PSU counts, strata) instead of staying in it as an empty domain, as R's svymean(na.rm = TRUE) keeps them
+  const est = ctx.opt('estsample', false), dRows = est ? S : Array.from({ length: n }, (_, i) => i);
+  const nPSU = new Array(slab.length).fill(0), seen = new Set(); for (const i of dRows) if (!seen.has(cl[i])) { seen.add(cl[i]); nPSU[sc[i]]++; }
   const degf = new Set(S.map(i => cl[i])).size - new Set(S.map(i => sc[i])).size;
-  ctx.note('Domain estimation retains the full sampled design before subsetting the analytic domain.');
+  if (!est) ctx.note('Domain estimation retains the full sampled design before subsetting the analytic domain.');
   return { S, w: S.map(i => wt[i]), cl: S.map(i => cl[i]), sc: S.map(i => sc[i]), slab, nPSU, degf };
 }
 // svyrecvar(x) for the domain rows: x is an array of rows (one per domain row) with p columns

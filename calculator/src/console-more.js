@@ -223,7 +223,7 @@
   // ---- commands read by the parser (console page and the command bar)
   cqRun(s) {
     const w0 = ((s.match(/^[a-z_]\w*/i) || [''])[0]).toLowerCase(), raw = this._raw;
-    const known = /^(lookfor|lookf|ds|levelsof|levelso|levels|isid|label|lab|labe|table|proportion|proportio|proporti|proport|propor|propo|prop|ci|cii|spearman|spearma|spearm|spear|sdtest|swilk|egen|encode|decode|xtile|return|ereturn|preserve|restore|kdensity|kdens|graph|gr|order|sort|gsort|format|compress|notes|collapse|reshape|merge|append|qnorm|pnorm|set)$/;
+    const known = /^(recode|recod|reco|rec|lookfor|lookf|ds|levelsof|levelso|levels|isid|label|lab|labe|table|proportion|proportio|proporti|proport|propor|propo|prop|ci|cii|spearman|spearma|spearm|spear|sdtest|swilk|egen|encode|decode|xtile|return|ereturn|preserve|restore|kdensity|kdens|graph|gr|order|sort|gsort|format|compress|notes|collapse|reshape|merge|append|qnorm|pnorm|set)$/;
     if (!known.test(w0) || /^[A-Za-z_][\w.]*\(/.test(s)) return false; // R calls (table(df$x)) are not Stata
     if (/^(label|lab|labe)$/.test(w0) && !/^\w+\s+(list|li|lis|dir)\b/i.test(s)) return false;
     if (/^(graph|gr)$/.test(w0) && !/^\w+\s+pie\b/i.test(s)) return false;
@@ -303,6 +303,7 @@
         this.cqPrint(s, tbl, vars.map(v => 'shapiro.test(' + rcode(v) + ')').join('\n')); return ok();
       }
       case 'egen': return this.cqEgen(s, fail, ok);
+      case 'recode': case 'recod': case 'reco': case 'rec': return this.cqRecode(s, fail, ok);
       case 'encode': case 'decode': {
         if (T.length !== 1) return fail(w0 + ' takes one variable'); const v = list(T)[0], gen = String(O.generate || O.gen || O.g || '').trim(); if (!gen) return fail('option generate() required');
         if (!/^[A-Za-z_]\w{0,31}$/.test(gen)) return fail(gen + ' invalid name'); if (raw.names.includes(gen)) return fail('variable ' + gen + ' already defined');
@@ -535,6 +536,66 @@
     return { n, w, v: Math.exp(y - mu), z, p };
   }
   // egen newvar = fcn(arguments) [if] [, by(varlist)]
+  // build .123: recode as Stata runs it — rules in parentheses or written out (min/69=1 70/72=2 73/max=3), numbers, ranges
+  // a/b with min and max, missing, nonmissing, else (*), the missing literals, labels in quotes; the first rule a value
+  // fits decides; values no rule covers stay as they are; generate() / prefix() make new variables (out-of-sample rows
+  // missing unless copyrest), label() names the value label; if restricts the rows changed
+  cqRecode(s, fail, ok) {
+    const raw = this._raw, rcode = v => 'df$' + (/^[A-Za-z.][\w.]*$/.test(v) ? v : '`' + v + '`');
+    let body = s.replace(/^\s*rec\w*\s+/i, ''), opt = '';
+    const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
+    const O = this.cxOpts(opt.replace(/"[^"]*"/g, m => m.replace(/[()]/g, ' ')));
+    const bad = Object.keys(O).find(k => !/^(g|ge|gen|gene|gener|genera|generat|generate|pre|pref|prefi|prefix|l|la|lab|labe|label|copy|copyr|copyre|copyres|copyrest|t|te|tes|test)$/.test(k)); if (bad) return fail('option ' + bad + ' not allowed with recode');
+    let ifs = ''; { let dep = 0, q = false; for (let i = 0; i < body.length; i++) { const ch = body[i]; if (ch === '"') q = !q; else if (q) continue; else if (ch === '(') dep++; else if (ch === ')') dep--; else if (!dep && /\sif\s/.test(body.slice(i - 1, i + 3)) && body.slice(i, i + 2) === 'if') { ifs = body.slice(i + 2).trim(); body = body.slice(0, i); break; } } }
+    if (/\sin\s+-?\d/.test(' ' + body)) return fail('in ranges are not available with recode here — use if');
+    // the variables, then the rules
+    let vtxt = '', rules = [];
+    const lex = t => { const out = []; String(t).replace(/"([^"]*)"|=|[^\s="]+/g, (m, qs) => { out.push(qs !== undefined ? { q: qs } : m); return ''; }); return out; };
+    const ruleOf = toks => { const k = toks.indexOf('='); if (k < 1) return null; const lhs = toks.slice(0, k), rhs = toks.slice(k + 1); if (!rhs.length || typeof rhs[0] !== 'string') return null; const tv = rhs[0], lab = rhs[1] && rhs[1].q !== undefined ? rhs[1].q : null; if (rhs.length > (lab !== null ? 2 : 1)) return null;
+      const to = /^\.[a-z]?$/.test(tv) ? NaN : Number(tv); if (!/^\.[a-z]?$/.test(tv) && !Number.isFinite(to)) return null;
+      const items = []; for (const it of lhs) { if (typeof it !== 'string') return null; const w = it.toLowerCase();
+        if (/^(else|\*)$/.test(w)) items.push({ k: 'else' }); else if (/^miss(i|in|ing)?$|^missing$/.test(w)) items.push({ k: 'miss' }); else if (/^nonmiss(i|in|ing)?$|^nonmissing$/.test(w)) items.push({ k: 'nonmiss' });
+        else if (/^\.[a-z]?$/.test(w)) items.push({ k: 'miss' });
+        else if (w.includes('/')) { const [a, b] = w.split('/'); const lo = a === 'min' ? -Infinity : Number(a), hi = b === 'max' ? Infinity : Number(b); if (Number.isNaN(lo) || Number.isNaN(hi) || a === '' || b === '') return null; items.push({ k: 'rng', lo, hi, a, b }); }
+        else { const n = Number(w); if (!Number.isFinite(n) || w === '') return null; items.push({ k: 'num', v: n }); } }
+      return { items, to, tv, lab }; };
+    if (/\(/.test(body)) { const at = body.indexOf('('); vtxt = body.slice(0, at); const rest = body.slice(at); let m; const re = /\(([^()]*)\)/g, seen = [];
+      while ((m = re.exec(rest))) { seen.push(m.index, m.index + m[0].length); const r = ruleOf(lex(m[1])); if (!r) return fail('recode: rule (' + m[1].trim() + ') is not understood — e.g. (1 2 = 1 "low") (3/max = 2)'); rules.push(r); }
+      if (rest.replace(/\(([^()]*)\)/g, '').trim()) return fail('recode: put each rule in parentheses, e.g.  recode x (1/3 = 1) (4/5 = 2)'); }
+    else { const tk = lex(body); let i = 0; const isRuleTok = t => typeof t !== 'string' || t === '=' || /^[\d.\-*\/]/.test(t) || /\//.test(t) || /^(min|max|else|miss(ing)?|nonmiss(ing)?)$/i.test(t) || (tk[tk.indexOf(t) + 1] === '=');
+      while (i < tk.length && !isRuleTok(tk[i])) i++; vtxt = tk.slice(0, i).join(' ');
+      let cur = []; for (let j = i; j < tk.length; j++) { cur.push(tk[j]); const k = cur.indexOf('='); if (k >= 0 && cur.length > k + 1) { const nx = tk[j + 1]; if (nx && typeof nx !== 'string' && cur.length === k + 2) continue; const r = ruleOf(cur); if (!r) return fail('recode: rule ' + cur.map(t => typeof t === 'string' ? t : '"' + t.q + '"').join(' ') + ' is not understood'); rules.push(r); cur = []; } }
+      if (cur.length) return fail('recode: rule ' + cur.map(t => typeof t === 'string' ? t : '"' + t.q + '"').join(' ') + ' has no = new value'); }
+    if (!rules.length) return fail('recode needs rules, e.g.  recode x (1/3 = 1) (4/5 = 2), generate(x3)');
+    if (rules.some((r, k) => r.items.some(it => it.k === 'else') && (k !== rules.length - 1 || r.items.length > 1))) return fail('recode: else (or *) must be the last rule, alone on its side of =');
+    const L = this.cxVarlist(vtxt.trim()); if (!vtxt.trim()) return fail('recode needs a variable'); if (L.bad.length) return fail('variable ' + L.bad[0] + ' not found'); const vars = L.vars;
+    for (const v of vars) if (raw.cols[raw.names.indexOf(v)].k !== 'n') return fail(v + ' is text — recode works on numeric variables (use replace … if … for text)');
+    const gen = O.generate || O.gen || O.g || O.gener || O.genera || O.generat || O.ge || O.gene || null, pre = O.prefix || O.pre || O.pref || O.prefi || null;
+    if (gen === true || pre === true) return fail('generate() and prefix() need names');
+    if (gen && pre) return fail('generate() and prefix() cannot be combined');
+    const outs = gen ? String(gen).trim().split(/\s+/) : pre ? vars.map(v => pre + v) : vars.slice();
+    if (outs.length !== vars.length) return fail('generate() needs one new name for each variable (' + vars.length + ')');
+    if (gen || pre) for (const o of outs) { if (!/^[A-Za-z_]\w{0,31}$/.test(o)) return fail(o + ' invalid name'); if (raw.names.includes(o)) return fail('variable ' + o + ' already defined'); }
+    if (rules.some(r => r.lab !== null) && !gen && !pre && vars.length > 1 && !O.label) return fail('labels in the rules need generate() or label() with several variables');
+    let mk = null; if (ifs) { const r = this.stataCond(ifs); if (r.error) return fail('recode if: ' + r.error); mk = r.mask || null; if (!mk && this.cxMaskFor) { const c = this.stataConds(ifs); if (c.err) return fail(c.err); mk = this.cxMaskFor(c.conds); } }
+    const fits = (it, x) => it.k === 'else' ? true : it.k === 'miss' ? Number.isNaN(x) : it.k === 'nonmiss' ? !Number.isNaN(x) : Number.isNaN(x) ? false : it.k === 'num' ? x === it.v : x >= it.lo && x <= it.hi;
+    const copy = !!(O.copyrest || O.copy || O.copyr || O.copyre || O.copyres), msgs = [], rl = [];
+    this.snap('recode ' + vars.join(' ')); this.clearMemo();
+    vars.forEach((v, j) => { const i0 = raw.names.indexOf(v), src = Float64Array.from(raw.cols[i0].a, x => x == null ? NaN : x), out = new Float64Array(src.length); let ch = 0;
+      for (let i = 0; i < src.length; i++) { const x = src[i]; if (mk && !mk[i]) { out[i] = gen || pre ? (copy ? x : NaN) : x; continue; } let y = x; for (const r of rules) if (r.items.some(it => fits(it, x))) { y = r.to; break; } out[i] = y; if (!(y === x || (Number.isNaN(y) && Number.isNaN(x)))) ch++; }
+      const tgt = outs[j];
+      if (gen || pre) this.addDerivedCol(tgt, { k: 'n', a: out }, 'RECODE of ' + v + (raw.labels[i0] ? ' (' + raw.labels[i0] + ')' : ''), 'gen');
+      else { raw.cols[i0] = { k: 'n', a: out }; this.setState(st => ({ cols: st.cols.map((c, k) => k === i0 ? this._E.profileCol(raw, i0, st.autoScreen) : c) })); }
+      const labs = rules.filter(r => r.lab !== null && Number.isFinite(r.to)); if (labs.length) { raw.vlabs = raw.vlabs || {}; const prev = !(gen || pre) && raw.vlabs[tgt] ? new Map(raw.vlabs[tgt]) : new Map(); labs.forEach(r => prev.set(r.to, r.lab)); raw.vlabs[tgt] = prev; }
+      msgs.push(gen || pre ? '(' + this.fmtN(ch) + ' difference' + (ch === 1 ? '' : 's') + ' between ' + v + ' and ' + tgt + ')' : '(' + v + ': ' + this.fmtN(ch) + ' change' + (ch === 1 ? '' : 's') + ' made)');
+      // R: the same rules, first fit wins, values no rule covers left as they are
+      const xv = rcode(v), cond = it => it.k === 'else' ? 'TRUE' : it.k === 'miss' ? 'is.na(x)' : it.k === 'nonmiss' ? '!is.na(x)' : it.k === 'num' ? 'x %in% ' + it.v : it.lo === -Infinity && it.hi === Infinity ? '!is.na(x)' : it.lo === -Infinity ? 'x <= ' + it.hi : it.hi === Infinity ? 'x >= ' + it.lo : '(x >= ' + it.lo + ' & x <= ' + it.hi + ')';
+      rl.push('x <- ' + xv + '; y <- ' + (gen || pre ? (mk ? (copy ? 'x' : 'ifelse(keep, x, NA)') : 'x') : 'x') + '; todo <- ' + (mk ? 'keep' : 'rep(TRUE, length(x))'), ...rules.map(r => 'i <- todo & (' + r.items.map(cond).join(' | ') + ') %in% TRUE; y[i] <- ' + (Number.isNaN(r.to) ? 'NA' : r.to) + '; todo <- todo & !i'), rcode(tgt) + ' <- y');
+      if (labs.length) rl.push('# value labels: ' + labs.map(r => r.to + ' = "' + r.lab + '"').join(', ')); });
+    if (mk) rl.unshift('keep <- with(df, ' + (this.rIf ? this.rIf(ifs) : ifs) + ') %in% TRUE');
+    this.pushLog({ t: 'stata', stata: s, r: rl.join('\n'), tbl: msgs.join('\n'), res: '' });
+    return ok(msgs.join(' '));
+  }
   cqEgen(s, fail, ok) {
     const raw = this._raw, E = this._E;
     const m = s.match(/^egen\s+(?:(byte|int|long|float|double|str\d*)\s+)?([A-Za-z_]\w*)\s*=\s*([A-Za-z]\w*)\(([^)]*)\)\s*(?:if\s+([^,]+?))?\s*(?:,\s*(.*))?$/i);

@@ -31,9 +31,12 @@ function makeDesign(ctx) {
   const sc = sf ? sf.codes : new Array(n).fill(0), slab = sf ? sf.levels : ['1'];
   const pv = psu.length ? d.get(psu[0]) : null, pkey = i => pv ? (isFactor(pv) ? pv.codes[i] : pv[i]) : i;
   const cmap = new Map(), cl = new Array(n); for (let i = 0; i < n; i++) { const k = sc[i] + '\u0001' + pkey(i); if (!cmap.has(k)) cmap.set(k, cmap.size); cl[i] = cmap.get(k); }
-  const nPSU = new Array(slab.length).fill(0), seen = new Set(); for (let i = 0; i < n; i++) if (!seen.has(cl[i])) { seen.add(cl[i]); nPSU[sc[i]]++; }
+  // build .122: options.estsample (the console's svy:) — Stata's estimation sample: rows with a missing outcome or predictor
+  // leave the design (PSU counts, strata) instead of staying in it as an empty domain, as R's svymean(na.rm = TRUE) keeps them
+  const est = ctx.opt('estsample', false), dRows = est ? S : Array.from({ length: n }, (_, i) => i);
+  const nPSU = new Array(slab.length).fill(0), seen = new Set(); for (const i of dRows) if (!seen.has(cl[i])) { seen.add(cl[i]); nPSU[sc[i]]++; }
   const degf = new Set(S.map(i => cl[i])).size - new Set(S.map(i => sc[i])).size;
-  ctx.note('Domain estimation retains the full sampled design before subsetting the analytic domain.');
+  if (!est) ctx.note('Domain estimation retains the full sampled design before subsetting the analytic domain.');
   return { S, w: S.map(i => wt[i]), cl: S.map(i => cl[i]), sc: S.map(i => sc[i]), slab, nPSU, degf };
 }
 // svyrecvar(x) for the domain rows: x is an array of rows (one per domain row) with p columns

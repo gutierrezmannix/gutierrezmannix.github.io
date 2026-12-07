@@ -1,18 +1,118 @@
 {
-  "id": "XT-xtreg-3b", "area": "panel",
-  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 3: fixed-effects model with vce(robust) — same model with the squares and the 2.race indicator generated first", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "id": "XT-xtreg-3b",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg",
+    "where": "Remarks and examples, example 3: fixed-effects model with vce(robust) — same model with the squares and the 2.race indicator generated first",
+    "url": "https://www.stata.com/manuals/xtxtreg.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/nlswork.dta",
-  "commands": ["xtset idcode year", "generate age2 = age^2", "generate ttl_exp2 = ttl_exp^2", "generate tenure2 = tenure^2", "generate black = race == 2 if !missing(race)", "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, fe vce(robust)"],
-  "expect": [{ "after": 5,
-    "rows": { "Number of observations": ["28091"],
-              "age": [".0359987", ".0052407", "6.87", "0.000", ".0257243", ".046273"],
-              "age2": ["-.000723", ".0000845", "-8.56", "0.000", "-.0008887", "-.0005573"],
-              "ttl_exp": [".0334668", ".004069", "8.22", "0.000", ".0254896", ".0414439"],
-              "ttl_exp2": [".0002163", ".0001763", "1.23", "0.220", "-.0001294", ".0005619"],
-              "tenure": [".0357539", ".0024683", "14.49", "0.000", ".0309148", ".040593"],
-              "tenure2": ["-.0019701", ".0001696", "-11.62", "0.000", "-.0023026", "-.0016376"],
-              "not_smsa1": ["-.0890108", ".0137629", "-6.47", "0.000", "-.1159926", "-.062029"],
-              "south1": ["-.0606309", ".0163366", "-3.71", "0.000", "-.0926583", "-.0286035"] } }],
+  "commands": [
+    "xtset idcode year",
+    "generate age2 = age^2",
+    "generate ttl_exp2 = ttl_exp^2",
+    "generate tenure2 = tenure^2",
+    "generate black = race == 2 if !missing(race)",
+    "xtreg ln_wage grade age age2 ttl_exp ttl_exp2 tenure tenure2 black not_smsa south, fe vce(robust)"
+  ],
+  "expect": [
+    {
+      "after": 5,
+      "values": {
+        "Number of obs": "28,091",
+        "Number of groups": "4,697",
+        "F(8, 4696)": "273.86",
+        "Prob > F": "0.0000",
+        "corr(u_i, Xb)": "0.1936",
+        "Within": "0.1727",
+        "Between": "0.3505",
+        "Overall": "0.2625"
+      },
+      "rows": {
+        "age": [
+          ".0359987",
+          ".0052407",
+          "6.87",
+          "0.000",
+          ".0257243",
+          ".046273"
+        ],
+        "age2": [
+          "-.000723",
+          ".0000845",
+          "-8.56",
+          "0.000",
+          "-.0008887",
+          "-.0005573"
+        ],
+        "ttl_exp": [
+          ".0334668",
+          ".004069",
+          "8.22",
+          "0.000",
+          ".0254896",
+          ".0414439"
+        ],
+        "ttl_exp2": [
+          ".0002163",
+          ".0001763",
+          "1.23",
+          "0.220",
+          "-.0001294",
+          ".0005619"
+        ],
+        "tenure": [
+          ".0357539",
+          ".0024683",
+          "14.49",
+          "0.000",
+          ".0309148",
+          ".040593"
+        ],
+        "tenure2": [
+          "-.0019701",
+          ".0001696",
+          "-11.62",
+          "0.000",
+          "-.0023026",
+          "-.0016376"
+        ],
+        "not_smsa": [
+          "-.0890108",
+          ".0137629",
+          "-6.47",
+          "0.000",
+          "-.1159926",
+          "-.062029"
+        ],
+        "south": [
+          "-.0606309",
+          ".0163366",
+          "-3.71",
+          "0.000",
+          "-.0926583",
+          "-.0286035"
+        ],
+        "_cons": [
+          "1.03732",
+          ".0739644",
+          "14.02",
+          "0.000",
+          ".8923149",
+          "1.182325"
+        ],
+        "sigma_u": [
+          ".35562203"
+        ],
+        "sigma_e": [
+          ".29068923"
+        ],
+        "rho": [
+          ".59946283"
+        ]
+      }
+    }
+  ],
   "status": "ok",
-  "note": "Variant of XT-xtreg-3 (which the console cannot run as typed): squares and the 2.race indicator generated, ln_wage spelled out; same model and sample. Numeric finding: the cluster-robust SEs are about 1e-4 (relative) smaller than Stata's. Stata's xtreg, fe vce(robust) scales the sandwich by G/(G-1)*(N-1)/(N-K) with K = 9 (8 regressors + constant): R gives se(age) = .005240742, Stata .0052407. The calculator prints 0.00524018, which is plm's vcovHC(type = 'HC1', cluster = 'group') = .005240184 (a different small-sample factor). Output-fidelity: as in XT-xtreg-2b (no _cons .0739644 robust SE, no sigma_u/sigma_e/rho, R-style labels)."
+  "note": "[XT] xtreg example 3 with the squares generated and black = race == 2 (see XT-xtreg-2b). Build .122: clustered by idcode with Stata's G/(G − 1)·(N − 1)/(N − K) factor, t on G − 1 df."
 }

@@ -1,8 +1,76 @@
 {
-  "id": "ST-streg-1", "area": "survival",
-  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, example 1: Weibull model in the PH metric (kva)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "id": "ST-streg-1",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg",
+    "where": "Remarks and examples, example 1: Weibull model in the PH metric (kva)",
+    "url": "https://www.stata.com/manuals/ststreg.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/kva.dta",
-  "commands": ["stset failtime", "streg load bearings, distribution(weibull)"],
-  "status": "gap",
-  "note": "Console gaps: stset without failure() is refused (ST-stset-1); and the PH (hazard) metric — Stata's default for weibull and exponential — is not available: the calculator fits the AFT (survreg) parameterization and prints AFT coefficients with a note ('coefficients in the accelerated failure-time metric, as streg …, time'), so hazard ratios, /ln_p, p and 1/p are never printed. Stata: Log likelihood = 5.6934189, LR chi2(2) = 30.27; HR load 1.599315 (.1883807), bearings .1887995 (.1312109), _cons 2.51e-20; /ln_p 2.051552 (.2317074); p 7.779969; 1/p .1285352."
+  "commands": [
+    "stset failtime",
+    "streg load bearings, distribution(weibull)"
+  ],
+  "status": "ok",
+  "note": "Supported from build .123 (stset without failure(), Stata's stcox/streg layout, the hazard metric with /ln_p, p and 1/p, log likelihood on Stata's scale, replay with nohr). Before: Console gaps: stset without failure() is refused (ST-stset-1); and the PH (hazard) metric — Stata's default for weibull and exponential — is not available: the calculator fits the AFT (survreg) parameterization and prints AFT coefficients with a note ('coefficients in the accelerated failure-time metric, as streg …, time'), so hazard ratios, /ln_p, p and 1/p are never printed. Stata: Log likelihood = 5.6934189, LR chi2(2) = 30.27; HR load 1.599315 (.1883807), bearings .1887995 (.1312109), _cons 2.51e-20; /ln_p 2.051552 (.2317074); p 7.779969; 1/p .1285352.",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Log likelihood": "5.6934189",
+        "No. of subjects": "12",
+        "Number of obs": "12",
+        "No. of failures": "12",
+        "Time at risk": "896",
+        "LR chi2(2)": "30.27",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "load": [
+          "1.599315",
+          ".1883807",
+          "3.99",
+          "0.000",
+          "1.269616",
+          "2.014631"
+        ],
+        "bearings": [
+          ".1887995",
+          ".1312109",
+          "-2.40",
+          "0.016",
+          ".0483546",
+          ".7371644"
+        ],
+        "_cons": [
+          "2.51e-20",
+          "2.66e-19",
+          "-4.26",
+          "0.000",
+          "2.35e-29",
+          "2.68e-11"
+        ],
+        "/ln_p": [
+          "2.051552",
+          ".2317074",
+          "8.85",
+          "0.000",
+          "1.597414",
+          "2.505691"
+        ],
+        "p": [
+          "7.779969",
+          "1.802677",
+          "4.940241",
+          "12.25202"
+        ],
+        "1/p": [
+          ".1285352",
+          ".0297826",
+          ".0816192",
+          ".2024193"
+        ]
+      }
+    }
+  ]
 }
