@@ -106,6 +106,8 @@
        log(-log) interval; observed and expected events with the log-rank chi2), from the engine's Stata tables */
     const stsSt=this.asStsText?(this.asStsText(result,cmd.stata)||this.asStText(result)):'';
     if(stsSt){this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:stsSt,res:((result.tables||[]).some(t=>t.title==='Stata sts test')?'Log-rank test':(result.tables||[]).some(t=>t.title==='Stata st')?info.title:'Kaplan–Meier survivor function')+' · N = '+(result.analysisN||'')});return;}
+    const mlSt=this.asMlogitText?this.asMlogitText(result):'';
+    if(mlSt){this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:head+mlSt,res:'Multinomial logistic regression · N = '+(result.analysisN||'')});return;}
     const xtSt=this.asXtregText?this.asXtregText(result):'';
     if(xtSt){this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:xtSt,res:(info.id==='panel_fe'?'Fixed-effects (within) regression':'Random-effects GLS regression')+' · N = '+(result.analysisN||'')});return;}
     const tbl=head+anovaSt+(result.tables||[]).filter(t=>t.title!=='Stata header'&&!(anovaSt&&(t.title==='Analysis of variance'||t.title==='Joint effect tests'))&&!/^Predictions|^Holdout predictions|^Predicted survival|^Data preview|^Cluster membership|scores$/i.test(t.title)).map(t=>{const cols=[].concat(t.columns).map(txt),rows=[].concat(t.rows).slice(0,40).map(r=>[].concat(r).map(txt)),w=cols.map((c,j)=>Math.max(c.length,...rows.map(r=>(r[j]||'').length)));return [t.title,cols.map((c,j)=>j?c.padStart(w[j]):c.padEnd(w[j])).join('  '),...rows.map(r=>r.map((c,j)=>j?c.padStart(w[j]):c.padEnd(w[j])).join('  ')),...(t.totalRows>40?['  … '+(t.totalRows-40)+' more rows (see the Tests page)']:[])].join('\n');}).join('\n\n');
@@ -122,6 +124,18 @@
     return out.concat(['-'.repeat(73)]).join('\n')+'\n';}
   // build .123: stcox and streg as Stata prints them (No. of subjects / failures / time at risk, LR chi2, the log
   // likelihood on Stata's scale, hazard ratios or coefficients, the ancillary block /ln_p, p, 1/p), from the engine's tables
+  // build .123: mlogit as Stata prints it — the base outcome, one block per outcome, factor levels under their variable
+  asMlogitText(result){const T=(result.tables||[]).find(t=>t.title==='Stata mlogit'),I=(result.tables||[]).find(t=>t.title==='Stata mlogit info');if(!T||!I)return '';
+    const h={};I.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),nm=v=>this.asRelabel(String(v),result.labels),cut=t=>t.length>12?t.slice(0,10)+'~'+t.slice(-1):t,line='-'.repeat(13)+'+'+'-'.repeat(64),lv=Math.round(h.level*1000)/10;
+    const num=r=>R(G(r[4]),10)+R(G(r[5]),11)+R(Number.isFinite(r[6])?r[6].toFixed(2):'.',9)+R(Number.isFinite(r[7])?r[7].toFixed(3):'.',8)+R(G(r[8]),13)+R(G(r[9]),12);
+    const out=['-'.repeat(78),R(cut(nm(h.depvar)),12)+' | '+(h.rrr?'       RRR':'Coefficient')+'  Std. err.      z    P>|z|     ['+lv+'% conf. interval]'];
+    const order=String(h.order||'').split('\u0001').filter(Boolean),outs=order.length?order:[h.base,...[...new Set(T.rows.map(r=>r[0]))]];
+    for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(String(oc).slice(0,12).padEnd(12)+' |  (base outcome)');continue;}
+      out.push(String(oc).slice(0,12).padEnd(12)+' |');let f0=null;
+      for(const r of T.rows.filter(q=>String(q[0])===String(oc))){
+        if(r[2]){if(r[2]!==f0){f0=r[2];out.push(R('',12)+' |',R(cut(nm(r[2])),12)+' |');}out.push(R(String(r[3]).slice(0,11)+' ',12)+' | '+num(r));}
+        else{if(f0&&r[1]==='_cons')out.push(R('',12)+' |');f0=null;out.push(R(cut(nm(r[1])),12)+' | '+num(r));}}}
+    out.push('-'.repeat(78));if(h.rrr)out.push('Note: _cons estimates baseline relative risk for each outcome.');return out.join('\n')+'\n';}
   asStText(result){const ST=(result.tables||[]).find(t=>t.title==='Stata st'),SH=(result.tables||[]).find(t=>t.title==='Stata st header');if(!ST||!SH)return '';
     const h={};SH.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),N=v=>this.fmtN?this.fmtN(v):String(v),nm=v=>this.asRelabel(String(v),result.labels),st=this._cpSt||{};
     const lv=Math.round(h.level*1000)/10,ll=String(Number(h.ll.toPrecision(8))).replace(/^(-?)0\./,'$1.'),risk=Number.isInteger(+h.risk.toPrecision(10))?N(+h.risk.toPrecision(10)):String(+h.risk.toPrecision(7)),line='-'.repeat(13)+'+'+'-'.repeat(64);
@@ -345,7 +359,9 @@
   // table for classical OLS; "Linear regression" and Robust std. err. for robust or clustered fits), factor
   // variables as blocks with their levels, %9.0g numbers. R: coeftest() tables (printCoefmat rules) and
   // summary(polr) for ordered logit. Numbers are the page's estimates.
-  regModelFor(d){const M=this.memoView(),key=d.m==='ols'?'reg|ols|':d.m==='logistic'?'reg|logit|':d.m==='ologit'?'reg|olog|':'reg|pois|';const Mo=M[key+d.y+'|'+d.xs.map(x=>x.n).join(',')+'|'+(d.ix||[]).map(p=>p.a+'*'+p.b).join(',')+'|'+(d.vce?d.vce.type+':'+(d.vce.type==='cluster'?d.vce.cl:(d.vce.psu||'')+'/'+(d.vce.st||'')):'c')];return Mo&&!Mo.error?Mo:null;}
+  // build .123: why a typed model printed nothing — its error (separation, no variation, too few rows …), for the console
+  regErrFor(d){const M=this.memoView(),key=d.m==='ols'?'reg|ols|':d.m==='logistic'?'reg|logit|':d.m==='ologit'?'reg|olog|':'reg|pois|';const Mo=M[key+d.y+'|'+d.xs.map(x=>x.n).join(',')+'|'+(d.ix||[]).map(p=>p.a+'*'+p.b).join(',')+'|'+(d.vce?d.vce.type+':'+(d.vce.type==='cluster'?d.vce.cl:(d.vce.psu||'')+'/'+(d.vce.st||''))+(d.vce.hc?':'+d.vce.hc:''):'c')];return Mo&&Mo.error&&!Mo.cancelled?String(Mo.error):'';}
+  regModelFor(d){const M=this.memoView(),key=d.m==='ols'?'reg|ols|':d.m==='logistic'?'reg|logit|':d.m==='ologit'?'reg|olog|':'reg|pois|';const Mo=M[key+d.y+'|'+d.xs.map(x=>x.n).join(',')+'|'+(d.ix||[]).map(p=>p.a+'*'+p.b).join(',')+'|'+(d.vce?d.vce.type+':'+(d.vce.type==='cluster'?d.vce.cl:(d.vce.psu||'')+'/'+(d.vce.st||''))+(d.vce.hc?':'+d.vce.hc:''):'c')];return Mo&&!Mo.error?Mo:null;}
   regRows(d,Mo){const lvOrder=(v,nm)=>this.descOrder(nm,v.map(l=>({label:l}))).map(r=>r.label);const out=[],used=new Set(),CO=this.coefsWithOmitted(Mo);// GM26 .76: left-out terms keep their place (0 (omitted))
     for(const x of d.xs){if(!x.c){const c=CO.find(q=>q.term===x.n);if(c){out.push({kind:'x',v:x.n,c});used.add(c);}continue;}
       const pre=x.n+' = ',cs=CO.filter(q=>q.term.startsWith(pre)&&!q.term.includes(' \u00d7 ')),lv=lvOrder(cs.map(q=>q.term.slice(pre.length)),x.n);if(cs.length)out.push({kind:'f',v:x.n,levels:lv.map(l=>({l,c:cs.find(q=>q.term===pre+l)}))});cs.forEach(q=>used.add(q));}
@@ -356,7 +372,7 @@
       if(parts.every(q=>q.l==null)){out.push({kind:'x',v:parts.map(q=>'c.'+q.n).join('#'),c});continue;}
       const head=parts.map(q=>q.l==null?'c.'+q.n:q.n).join('#'),lab=parts.filter(q=>q.l!=null).map(q=>q.l).join('#'),last=out[out.length-1];
       if(last&&last.kind==='f'&&last.v===head)last.levels.push({l:lab,c});else out.push({kind:'f',v:head,levels:[{l:lab,c}]});}const cons=Mo.coefs.find(q=>q.term==='(constant)');return {out,cons};}
-  regStataText(d){const Mo=this.regModelFor(d);if(!Mo)return '';const E=this._E,R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),ols=d.m==='ols',rob=d.vce&&(d.vce.type==='robust'||d.vce.type==='cluster'),cl=d.vce&&d.vce.type==='cluster';
+  regStataText(d){const Mo=this.regModelFor(d);if(!Mo){const er=this.regErrFor?this.regErrFor(d):'';return er?'The model was not fitted: '+er:'';}const E=this._E,R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),ols=d.m==='ols',rob=d.vce&&(d.vce.type==='robust'||d.vce.type==='cluster'),cl=d.vce&&d.vce.type==='cluster';
     const svy=!!(d.vce&&d.vce.type==='svy');if(d.vce&&!rob&&!svy)return '';
     // build .122: level(#), odds ratios / IRR (eform), beta
     const lev=d.level||95,al=1-lev/100,ef=!!d.eform&&!ols,bt=!!d.beta&&ols&&!rob,X=v=>ef?Math.exp(v):v,ciHead=('['+lev+'% conf. interval]').padStart(25);
@@ -377,7 +393,7 @@
     // build .122: the clusters of the estimation sample (rows the model used), as Stata counts them
     if(cl){let nG=Mo.vce&&Mo.vce.G;if(!nG){const G0=this.groupLab(d.vce.cl)||[],mk=this.mask();const set=new Set();G0.forEach((g,i)=>{if(g!=null&&g!==''&&(!mk||mk[i]))set.add(g);});nG=set.size;}L.push(('(Std. err. adjusted for '+this.fmtN(nG)+' clusters in '+d.vce.cl+')').padStart(78));}
     const consC=Mo.coefs.find(q=>q.term==='(constant)'),row=(lab,c)=>c.omitted?lab+' |'+R(ef?'1':'0',11)+'  '+(c.omitted==='empty'?'(empty)':'(omitted)'):lab+' |'+R(G(X(c.b)),11)+R(G(ef?Math.exp(c.b)*c.se:c.se),11)+R(Number.isFinite(c.t)?c.t.toFixed(2):'.',9)+R(Number.isFinite(c.p)?c.p.toFixed(3):'.',8)+(bt?R(c===consC||!Number.isFinite(c.beta)?'':G(c.beta),25):R(G(X(c.b-crit*c.se)),13)+R(G(X(c.b+crit*c.se)),12));
-    L.push('------------------------------------------------------------------------------');if(rob)L.push('             |               Robust');if(svy)L.push('             |             Linearized');L.push(R(this.abbr(d.m==='logistic'&&d.yOne?d.y.slice(0,30)+'_1':d.y,12),12)+' | '+(ef?(d.m==='poisson'?'       IRR ':'Odds ratio '):'Coefficient')+'  '+(rob||svy?'std. err.':'Std. err.')+'      '+(svy?'t':zc)+'    P>|'+(svy?'t':zc)+'|'+(bt?'                     Beta':ciHead),'-------------+----------------------------------------------------------------');
+    L.push('------------------------------------------------------------------------------');if(rob)L.push(d.vce&&d.vce.hc?'             |             Robust '+d.vce.hc.toUpperCase():'             |               Robust');if(svy)L.push('             |             Linearized');L.push(R(this.abbr(d.m==='logistic'&&d.yOne?d.y.slice(0,30)+'_1':d.y,12),12)+' | '+(ef?(d.m==='poisson'?'       IRR ':'Odds ratio '):'Coefficient')+'  '+(rob||svy?'std. err.':'Std. err.')+'      '+(svy?'t':zc)+'    P>|'+(svy?'t':zc)+'|'+(bt?'                     Beta':ciHead),'-------------+----------------------------------------------------------------');
     const {out,cons}=this.regRows(d,Mo);out.forEach(r=>{if(r.kind==='x')L.push(row(R(this.abbr(r.v,12),12),r.c));else{if(L[L.length-1]!=='             |')L.push('             |');if(r.v.length>12&&r.v.includes('#')){const ps=r.v.split('#');ps.forEach((q,i)=>L.push(R(i<ps.length-1?this.abbr(q,11)+'#':this.abbr(q,12),12)+' |'));}else L.push(R(this.abbr(r.v,12),12)+' |');r.levels.forEach(q=>{if(q.c)L.push(row(R(String(q.l).slice(0,10),11)+' ',q.c));});L.push('             |');}});
     if(cons)L.push(row(R('_cons',12),cons));
     if(Mo.cuts&&Mo.cuts.length){L.push('-------------+----------------------------------------------------------------');Mo.cuts.forEach((c,i)=>L.push(R('/cut'+(i+1),12)+' |'+R(G(c.b),11)+R(G(c.se),11)+R('',17)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12)));}

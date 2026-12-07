@@ -6,7 +6,9 @@
     "where": "sem (Peer -> peerrel1-4) (Par -> parrel1-4), group(grade)",
     "url": "https://www.stata.com/manuals/semexample20.pdf"
   },
-  "commands": ["sem (Peer -> peerrel1 peerrel2 peerrel3 peerrel4) (Par -> parrel1 parrel2 parrel3 parrel4), group(grade)"],
+  "commands": [
+    "sem (Peer -> peerrel1 peerrel2 peerrel3 peerrel4) (Par -> parrel1 parrel2 parrel3 parrel4), group(grade)"
+  ],
   "status": "gap",
-  "note": "Multiple-group models are not supported and group() is silently ignored (the pooled model is fitted; [SEM] Examples 20–23). The pooled model of Example 20 is in SEM-example20.json."
+  "note": "From build .123 group() is refused with a message (it was ignored and the pooled model printed); multiple-group models are not available yet. Earlier note: Multiple-group models are not supported and group() is silently ignored (the pooled model is fitted; [SEM] Examples 20–23). The pooled model of Example 20 is in SEM-example20.json."
 }

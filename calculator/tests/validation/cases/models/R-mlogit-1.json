@@ -7,7 +7,10 @@
     "url": "https://www.stata.com/manuals/rmlogit.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/sysdsn1.dta",
-  "commands": ["tabulate insure nonwhite, chi2 col", "mlogit insure nonwhite"],
+  "commands": [
+    "tabulate insure nonwhite, chi2 col",
+    "mlogit insure nonwhite"
+  ],
   "expect": [
     {
       "after": 0,
@@ -16,29 +19,73 @@
         "Pr": "0.008"
       },
       "rows": {
-        "Indemnity": ["251", "43", "294"],
-        "Prepaid": ["208", "69", "277"],
-        "Uninsure": ["36", "9", "45"],
-        "Total": ["495", "121", "616"]
+        "Indemnity": [
+          "251",
+          "43",
+          "294"
+        ],
+        "Prepaid": [
+          "208",
+          "69",
+          "277"
+        ],
+        "Uninsure": [
+          "36",
+          "9",
+          "45"
+        ],
+        "Total": [
+          "495",
+          "121",
+          "616"
+        ]
       }
     },
     {
       "after": 1,
       "values": {
+        "Number of obs": "616",
         "LR chi2(2)": "9.62",
         "Prob > chi2": "0.0081",
-        "Pseudo R2": "0.0086"
+        "Pseudo R2": "0.0086",
+        "Log likelihood": "-551.78348"
       },
       "rows": {
-        "Number of observations": ["616"],
-        "Log likelihood": ["-551.78348"],
-        "Prepaid     nonwhite1": [".6608212", ".2157321", "3.06", "0.002", ".2379942", "1.083648"],
-        "Prepaid   (Intercept)": ["-.1879149", ".0937644", "-2.00", "0.045", "-.3716896", "-.0041401"],
-        "Uninsure    nonwhite1": [".3779586", ".407589", "0.93", "0.354", "-.4209011", "1.176818"],
-        "Uninsure  (Intercept)": ["-1.941934", ".1782185", "-10.90", "0.000", "-2.291236", "-1.592632"]
+        "nonwhite": [
+          ".6608212",
+          ".2157321",
+          "3.06",
+          "0.002",
+          ".2379942",
+          "1.083648"
+        ],
+        "_cons": [
+          "-.1879149",
+          ".0937644",
+          "-2.00",
+          "0.045",
+          "-.3716896",
+          "-.0041401"
+        ],
+        "nonwhite @2": [
+          ".3779586",
+          ".407589",
+          "0.93",
+          "0.354",
+          "-.4209011",
+          "1.176818"
+        ],
+        "_cons @2": [
+          "-1.941934",
+          ".1782185",
+          "-10.90",
+          "0.000",
+          "-2.291236",
+          "-1.592632"
+        ]
       }
     }
   ],
   "status": "ok",
-  "note": "Labels adapted to the calculator's engine table (outcome and term on one line, \"nonwhite1\" for nonwhite, \"(Intercept)\" for _cons; \"Number of obs\" and \"Log likelihood\" read as rows of its Model summary). LR chi2, Prob > chi2 and Pseudo R2 are not printed; the log likelihood prints to 6 significant digits. Numeric difference: the calculator's multinomial fit stops early (it equals R nnet::multinom with its default reltol 1e-8: nonwhite .6608144 / .3780860, _cons -.1879116 / -1.9419427), so coefficients differ from Stata in the 5th significant digit (Uninsure nonwhite .378086 vs .3779586, 3e-4 relative). A Newton-Raphson fit in R to 1e-15 gives .6608213 (.21573206), -.1879149 (.09376437), .3779585 (.40758897), -1.941934 (.17821852), log likelihood -551.7834834, LR chi2 9.6230665 = Stata. The column percentages of the tabulate are not checked (their lines have no label)."
+  "note": "Rows in Stata's layout from build .123 (blocks per outcome; the second outcome's rows are label @2). Labels adapted to the calculator's engine table (outcome and term on one line, \"nonwhite1\" for nonwhite, \"(Intercept)\" for _cons; \"Number of obs\" and \"Log likelihood\" read as rows of its Model summary). LR chi2, Prob > chi2 and Pseudo R2 are not printed; the log likelihood prints to 6 significant digits. Numeric difference: the calculator's multinomial fit stops early (it equals R nnet::multinom with its default reltol 1e-8: nonwhite .6608144 / .3780860, _cons -.1879116 / -1.9419427), so coefficients differ from Stata in the 5th significant digit (Uninsure nonwhite .378086 vs .3779586, 3e-4 relative). A Newton-Raphson fit in R to 1e-15 gives .6608213 (.21573206), -.1879149 (.09376437), .3779585 (.40758897), -1.941934 (.17821852), log likelihood -551.7834834, LR chi2 9.6230665 = Stata. The column percentages of the tabulate are not checked (their lines have no label)."
 }

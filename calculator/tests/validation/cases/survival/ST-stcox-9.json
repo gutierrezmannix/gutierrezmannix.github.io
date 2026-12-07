@@ -1,18 +1,18 @@
 {
- "id": "ST-stcox-9",
- "area": "survival",
- "source": {
-  "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox",
-  "where": "Remarks and examples, stratified estimation: stcox age posttran surg year, strata(pgroup) (stan3)",
-  "url": "https://www.stata.com/manuals/ststcox.pdf"
- },
- "data": "https://www.stata-press.com/data/r19/stan3.dta",
- "commands": [
-  "stset t1, failure(died) id(id)",
-  "generate pgroup = year",
-  "recode pgroup min/69=1 70/72=2 73/max=3",
-  "stcox age posttran surg year, strata(pgroup) nolog"
- ],
- "status": "gap",
- "note": "Console gaps: stset id() is refused; 'recode pgroup min/69=1 70/72=2 73/max=3' is refused ('\"recode\" is not a Stata command this calculator runs' \u2014 the min/max range rules are not understood, although recode is in the console's command list); strata() is refused by stcox; Breslow ties not available."
+  "id": "ST-stcox-9",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox",
+    "where": "Remarks and examples, stratified estimation: stcox age posttran surg year, strata(pgroup) (stan3)",
+    "url": "https://www.stata.com/manuals/ststcox.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/stan3.dta",
+  "commands": [
+    "stset t1, failure(died) id(id)",
+    "generate pgroup = year",
+    "recode pgroup min/69=1 70/72=2 73/max=3",
+    "stcox age posttran surg year, strata(pgroup) nolog"
+  ],
+  "status": "gap",
+  "note": "From build .123 recode with min/max rules runs; stset id() and stcox, strata() are not available yet. Earlier note: Console gaps: stset id() is refused; 'recode pgroup min/69=1 70/72=2 73/max=3' is refused ('\"recode\" is not a Stata command this calculator runs' — the min/max range rules are not understood, although recode is in the console's command list); strata() is refused by stcox; Breslow ties not available."
 }

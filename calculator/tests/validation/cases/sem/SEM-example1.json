@@ -7,7 +7,12 @@
     "url": "https://www.stata.com/manuals/semexample1.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/sem_1fmm.dta",
-  "commands": ["sem (x1 x2 x3 x4 <- X)", "sem (X -> x2 x1@1 x3 x4)", "sem (X -> x3 x1@1 x2 x4)", "sem (X -> x4 x1@1 x2 x3)"],
+  "commands": [
+    "sem (x1 x2 x3 x4 <- X)",
+    "sem (X -> x2 x1@1 x3 x4)",
+    "sem (X -> x3 x1@1 x2 x4)",
+    "sem (X -> x4 x1@1 x2 x3)"
+  ],
   "expect": [
     {
       "after": 0,
@@ -18,37 +23,113 @@
         "Prob > chi2": "0.4827"
       },
       "rows": {
-        "X": ["1"],
-        "_cons": ["99.518", ".6412888", "155.18", "0.000", "98.2611", "100.7749"],
-        "var(e.x1)": ["115.6865", "7.790423", "101.3823", "132.0089"],
-        "var(e.x2)": ["105.0445", "7.38755", "91.51873", "120.5692"],
-        "var(e.x3)": ["101.2572", "7.17635", "88.12499", "116.3463"],
-        "var(e.x4)": ["144.0406", "145.2887", "19.94838", "1040.069"],
-        "var(X)": ["89.93921", "11.07933", "70.64676", "114.5001"]
+        "X": [
+          "1"
+        ],
+        "_cons": [
+          "99.518",
+          ".6412888",
+          "155.18",
+          "0.000",
+          "98.2611",
+          "100.7749"
+        ],
+        "var(e.x1)": [
+          "115.6865",
+          "7.790423",
+          "101.3823",
+          "132.0089"
+        ],
+        "var(e.x2)": [
+          "105.0445",
+          "7.38755",
+          "91.51873",
+          "120.5692"
+        ],
+        "var(e.x3)": [
+          "101.2572",
+          "7.17635",
+          "88.12499",
+          "116.3463"
+        ],
+        "var(e.x4)": [
+          "144.0406",
+          "145.2887",
+          "19.94838",
+          "1040.069"
+        ],
+        "var(X)": [
+          "89.93921",
+          "11.07933",
+          "70.64676",
+          "114.5001"
+        ]
       }
     },
     {
       "after": 1,
       "rows": {
-        "X": ["1.033249", ".0723898", "14.27", "0.000", ".8913676", "1.17513"],
-        "_cons": ["99.954", ".6341354", "157.62", "0.000", "98.71112", "101.1969"]
+        "X": [
+          "1.033249",
+          ".0723898",
+          "14.27",
+          "0.000",
+          ".8913676",
+          "1.17513"
+        ],
+        "_cons": [
+          "99.954",
+          ".6341354",
+          "157.62",
+          "0.000",
+          "98.71112",
+          "101.1969"
+        ]
       }
     },
     {
       "after": 2,
       "rows": {
-        "X": ["1.063876", ".0729725", "14.58", "0.000", ".9208526", "1.2069"],
-        "_cons": ["99.052", ".6372649", "155.43", "0.000", "97.80298", "100.301"]
+        "X": [
+          "1.063876",
+          ".0729725",
+          "14.58",
+          "0.000",
+          ".9208526",
+          "1.2069"
+        ],
+        "_cons": [
+          "99.052",
+          ".6372649",
+          "155.43",
+          "0.000",
+          "97.80298",
+          "100.301"
+        ]
       }
     },
     {
       "after": 3,
       "rows": {
-        "X": ["7.276754", ".4277638", "17.01", "0.000", "6.438353", "8.115156"],
-        "_cons": ["94.474", "3.132547", "30.16", "0.000", "88.33432", "100.6137"]
+        "X": [
+          "7.276754",
+          ".4277638",
+          "17.01",
+          "0.000",
+          "6.438353",
+          "8.115156"
+        ],
+        "_cons": [
+          "94.474",
+          "3.132547",
+          "30.16",
+          "0.000",
+          "88.33432",
+          "100.6137"
+        ]
       }
     }
   ],
   "status": "ok",
-  "note": "Stata and the fully converged ML solution (lavaan 0.7-3, information = \"observed\", Newton-polished to |gradient| 1e-16) agree to 0.5 unit of every printed digit. Known calculator discrepancy (build .122): its standard errors come from a finite-difference Hessian of a finite-difference gradient and are 1e-5 to 2.6e-4 too large or small, e.g. SE of var(e.x4) 145.3264 vs 145.2887, of X->x4 .4277848 vs .4277638, of var(e.x1) 7.790606 vs 7.790423; the log-scale CIs of the variances follow (var(e.x4) lower bound 19.93815 vs 19.94838). Estimates, log likelihood and chi2 match. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
+  "note": "From build .123 the calculator reaches the fully converged ML solution (estimates within ~1e-11 and standard errors within ~1e-9 relative: Fisher scoring on the analytic gradient, then the analytic observed information, Stata's OIM); every printed digit agrees. Earlier notes: Stata and the fully converged ML solution (lavaan 0.7-3, information = \"observed\", Newton-polished to |gradient| 1e-16) agree to 0.5 unit of every printed digit. Known calculator discrepancy (build .122): its standard errors come from a finite-difference Hessian of a finite-difference gradient and are 1e-5 to 2.6e-4 too large or small, e.g. SE of var(e.x4) 145.3264 vs 145.2887, of X->x4 .4277848 vs .4277638, of var(e.x1) 7.790606 vs 7.790423; the log-scale CIs of the variances follow (var(e.x4) lower bound 19.93815 vs 19.94838). Estimates, log likelihood and chi2 match. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
 }

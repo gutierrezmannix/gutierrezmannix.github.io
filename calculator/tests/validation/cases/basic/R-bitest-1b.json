@@ -1,11 +1,37 @@
 {
-  "id": "R-bitest-1b", "area": "basic",
-  "source": {"title": "Stata 19 Base Reference Manual, [R] bitest", "where": "Remarks and examples, example 1, technical note (bitest with detail)", "url": "https://www.stata.com/manuals/rbitest.pdf"},
+  "id": "R-bitest-1b",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] bitest",
+    "where": "Remarks and examples, example 1, technical note (bitest with detail)",
+    "url": "https://www.stata.com/manuals/rbitest.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/quick.dta",
-  "commands": ["bitest quick == 0.3, detail"],
-  "expect": [{ "after": 0,
-    "values": { "Pr(k >= 7)": "0.131143", "Pr(k <= 7)": "0.949987", "Pr(k <= 1 or k >= 7)": "0.166410", "Pr(k == 7)": "0.081130", "Pr(k == 2)": "0.091560", "Pr(k == 1)": "0.030520" },
-    "rows": { "quick": ["15", "7", "4.5", "0.30000", "0.46667"] } }],
-  "status": "gap",
-  "note": "Console gap: the detail option is accepted but its three lines are not printed: Pr(k == 7) = 0.081130 (observed), Pr(k == 2) = 0.091560, Pr(k == 1) = 0.030520 (opposite extreme). The rest of the output matches (all 8 other numbers)."
+  "commands": [
+    "bitest quick == 0.3, detail"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Pr(k >= 7)": "0.131143",
+        "Pr(k <= 7)": "0.949987",
+        "Pr(k <= 1 or k >= 7)": "0.166410",
+        "Pr(k == 7)": "0.081130",
+        "Pr(k == 2)": "0.091560",
+        "Pr(k == 1)": "0.030520"
+      },
+      "rows": {
+        "quick": [
+          "15",
+          "7",
+          "4.5",
+          "0.30000",
+          "0.46667"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Supported from build .123 (bitest, detail prints the observed and opposite-extreme probabilities). Before: Console gap: the detail option is accepted but its three lines are not printed: Pr(k == 7) = 0.081130 (observed), Pr(k == 2) = 0.091560, Pr(k == 1) = 0.030520 (opposite extreme). The rest of the output matches (all 8 other numbers)."
 }

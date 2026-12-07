@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/rregress.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/auto.dta",
-  "commands": ["regress weight length, noconstant"],
+  "commands": [
+    "regress weight length, noconstant"
+  ],
   "expect": [
     {
       "after": 0,
@@ -20,13 +22,32 @@
         "Root MSE": "451.68"
       },
       "rows": {
-        "Model": ["703869302", "1", "703869302"],
-        "Residual": ["14892897.8", "73", "204012.299"],
-        "Total": ["718762200", "74", "9713002.7"],
-        "length": ["16.29829", ".2774752", "58.74", "0.000", "15.74528", "16.8513"]
+        "Model": [
+          "703869302",
+          "1",
+          "703869302"
+        ],
+        "Residual": [
+          "14892897.8",
+          "73",
+          "204012.299"
+        ],
+        "Total": [
+          "718762200",
+          "74",
+          "9713002.7"
+        ],
+        "length": [
+          "16.29829",
+          ".2774752",
+          "58.74",
+          "0.000",
+          "15.74528",
+          "16.8513"
+        ]
       }
     }
   ],
-  "status": "ok",
-  "note": "The noconstant option is silently ignored: the console prints the model with a constant (F(1, 72) = 613.27, R-squared 0.8949, length 33.01988, _cons -3186.047) without any warning."
+  "status": "gap",
+  "note": "Refused with a message (build .122): regress …, noconstant — a model without a constant is not available yet (it was silently ignored before .122). Stata's numbers stay in the case. Earlier note: The noconstant option is silently ignored: the console prints the model with a constant (F(1, 72) = 613.27, R-squared 0.8949, length 33.01988, _cons -3186.047) without any warning."
 }

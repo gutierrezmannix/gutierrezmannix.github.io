@@ -1,8 +1,49 @@
 {
-  "id": "ST-stcox-11", "area": "survival",
-  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox", "where": "Remarks and examples, baseline functions and piecewise-exponential comparison: stcox drug age50; stsplit and streg ibn.interval drug age50, dist(exponential) noconstant (drugtr)", "url": "https://www.stata.com/manuals/ststcox.pdf" },
+  "id": "ST-stcox-11",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox",
+    "where": "Remarks and examples, baseline functions and piecewise-exponential comparison: stcox drug age50; stsplit and streg ibn.interval drug age50, dist(exponential) noconstant (drugtr)",
+    "url": "https://www.stata.com/manuals/ststcox.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/drugtr.dta",
-  "commands": ["stset studytime, failure(died)", "generate age50 = age - 50", "stcox drug age50"],
-  "status": "gap",
-  "note": "Console gap: Breslow ties not available (Efron is fitted, see ST-stcox-2); the follow-up stsplit / streg ibn.interval …, noconstant steps (generate id = _n, time_exposed = _t - _t0) need stsplit, _t/_t0 and noconstant, which are not available."
+  "commands": [
+    "stset studytime, failure(died)",
+    "generate age50 = age - 50",
+    "stcox drug age50"
+  ],
+  "status": "ok",
+  "note": "Supported from build .123 (Breslow ties, Stata's stcox layout): the stcox drug age50 step. Not covered here: the manual's follow-up piecewise-exponential steps (stsplit, _t0, poisson ... exposure() noconstant, streg ibn.interval ... noconstant) — stsplit is not a console command. Before: Console gap: Breslow ties not available (Efron is fitted, see ST-stcox-2); the follow-up stsplit / streg ibn.interval …, noconstant steps (generate id = _n, time_exposed = _t - _t0) need stsplit, _t/_t0 and noconstant, which are not available.",
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "No. of subjects": "48",
+        "Number of obs": "48",
+        "No. of failures": "31",
+        "Time at risk": "744",
+        "LR chi2(2)": "33.18",
+        "Log likelihood": "-83.323546",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "drug": [
+          ".1048772",
+          ".0477017",
+          "-4.96",
+          "0.000",
+          ".0430057",
+          ".2557622"
+        ],
+        "age50": [
+          "1.120325",
+          ".0417711",
+          "3.05",
+          "0.002",
+          "1.041375",
+          "1.20526"
+        ]
+      }
+    }
+  ]
 }

@@ -690,6 +690,8 @@
     const sum = a => a.reduce((s, v) => s + v, 0), pz = z => 2 * (1 - this.cqPhi(Math.abs(z))), p4 = x => x.toFixed(4);
     const lab = (g, x) => typeof x === 'string' ? g + '=="' + x + '"' : g + '==' + this.cqNum(x);
     const print = (tbl, r) => { this.pushLog({ t: 'stata', stata: body, r, tbl, res: '' }); this.setState({ mfCmdOk: '✓ ' + v0 }); return true; };
+    // build .123: options each test carries out; others are refused (they were accepted and ignored, e.g. bitest, detail)
+    { const OKO = { ranksum: ['by'], signrank: [], kwallis: ['by'], bitest: ['detail'] }[v0]; if (OKO) { const bad = Object.keys(O).find(k => !OKO.includes(k)); if (bad) return fail(v0 + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.'); } }
     const varLines = rows => rows.map(([l, v]) => l.padEnd(19) + R(v.toFixed(2), 11));
     const twoGroups = (gv, a) => { const gc = raw.cols[raw.names.indexOf(gv)].a, groups = this.cqGroups([gv], mk).filter(x => x[0] != null && !(typeof x[0] === 'number' && !Number.isFinite(x[0]))), out = [[], []];
       if (groups.length !== 2) throw new Error(groups.length > 2 ? 'more than 2 groups found, only 2 allowed' : 'only one group found');
@@ -783,6 +785,8 @@
       const L = ['', '    Variable |        N   Observed k   Expected k   Assumed p   Observed p', '-------------+------------------------------------------------------------',
         R(this.abbr(y, 12), 12) + ' |' + R(this.fmtN(n), 9) + R(k, 13) + R(this.cqNum(+(n * p0).toFixed(2)), 13) + R(p0.toFixed(5), 12) + R((k / n).toFixed(5), 13), '',
         ('  Pr(k >= ' + k + ')').padEnd(26) + '= ' + r.hi.toFixed(6) + '  (one-sided test)', ('  Pr(k <= ' + k + ')').padEnd(26) + '= ' + r.lo.toFixed(6) + '  (one-sided test)', ('  ' + r.label).padEnd(26) + '= ' + r.two.toFixed(6) + '  (two-sided test)'];
+      // detail: the probability of the observed k, of the value next to the opposite tail and of the opposite extreme
+      if (O.detail) { L.push('', ('  Pr(k == ' + k + ')').padEnd(26) + '= ' + r.pm[k].toFixed(6) + '  (observed)'); if (r.other != null) { const nx = r.up ? r.other + 1 : r.other - 1; if (nx >= 0 && nx <= n && nx !== k) L.push(('  Pr(k == ' + nx + ')').padEnd(26) + '= ' + r.pm[nx].toFixed(6)); L.push(('  Pr(k == ' + r.other + ')').padEnd(26) + '= ' + r.pm[r.other].toFixed(6) + '  (opposite extreme)'); } }
       return print(L.join('\n'), 'binom.test(sum(df$' + y + ', na.rm = TRUE), sum(!is.na(df$' + y + ')), p = ' + p0 + ')');
     }
     return false;
@@ -820,6 +824,15 @@
     const fix = q => { if (!Number.isFinite(dfR) || !(dfR > 0) || !Number.isFinite(q.se)) return q; const t = q.y / q.se; return { ...q, t, p: E.pT(t, dfR), lo: q.y - crit * q.se, hi: q.y + crit * q.se }; };
     const row = (lab, q0) => { const q = fix(q0); return R(this.abbr(String(lab), 12), 12) + ' |' + R(G(q.y), 11) + R(G(q.se), 11) + R(Number.isFinite(q.t) ? q.t.toFixed(2) : '.', 9) + R(Number.isFinite(q.p) ? q.p.toFixed(3) : '.', 8) + R(G(q.lo), 13) + R(G(q.hi), 12); };
     const out = [(want.atmeans ? 'Adjusted predictions' : 'Predictive margins').padEnd(54) + 'Number of obs = ' + R(this.fmtN(mg.n), 8), 'Model VCE: ' + vce, '', 'Expression: ' + expr];
+    // build .123: atmeans — Stata's At: legend, the other covariates at their means in the estimation sample (each level
+    // of a factor as the share of rows in it, named code.variable)
+    if (want.atmeans && this._rgCtx && this._rgCtx.bp && this._rgCtx.yM) { const C = this._rgCtx, raw = this._raw, at = [];
+      const rows = []; for (let i = 0; i < C.yM.length; i++) { if (!Number.isFinite(C.yM[i])) continue; if (C.bp.some(pr => pr.kind === 'num' ? !Number.isFinite(pr.a[i]) : pr.a[i] == null)) continue; rows.push(i); }
+      const code = (v, L) => { const vl = raw.vlabs && raw.vlabs[v]; if (vl) for (const [k, t] of vl) if (String(t) === String(L)) return k; return L; };
+      for (const pr of C.bp) { if (pr.name === want.x || pr.name === want.by) continue;
+        if (pr.kind === 'num') { let t = 0; rows.forEach(i => { t += pr.a[i]; }); at.push([pr.name, t / rows.length]); }
+        else for (const L of pr.levels) { let k = 0; rows.forEach(i => { if (pr.a[i] === L) k++; }); at.push([code(pr.name, L) + '.' + pr.name, k / rows.length]); } }
+      if (at.length && rows.length) { const wN = Math.max(...at.map(a2 => a2[0].length)); at.forEach((a2, k) => out.push((k ? '    ' : 'At: ') + a2[0].padEnd(wN) + ' = ' + G(a2[1]) + ' (mean)')); } }
     const body = [];
     if (mg.xCat) {
       body.push(R(this.abbr(want.by ? want.x + '#' + want.by : want.x, 12), 12) + ' |');
@@ -889,6 +902,6 @@
     for (let i = 0; i <= n; i++) if (pm[i] <= d) two += pm[i];
     if (k >= m) { for (let i = 0; i < m; i++) if (pm[i] <= d) other = i; } else { for (let i = n; i > m; i--) if (pm[i] <= d) other = i; }
     const label = other == null ? (k >= m ? 'Pr(k >= ' + k + ')' : 'Pr(k <= ' + k + ')') : k >= m ? 'Pr(k <= ' + other + ' or k >= ' + k + ')' : 'Pr(k <= ' + k + ' or k >= ' + other + ')';
-    return { lo: Math.min(1, lo), hi: Math.min(1, hi), two: Math.min(1, two), label };
+    return { lo: Math.min(1, lo), hi: Math.min(1, hi), two: Math.min(1, two), label, pm, other, up: k >= m };
   }
   // GM26 console more end

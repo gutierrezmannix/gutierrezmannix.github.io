@@ -7,7 +7,10 @@
     "url": "https://www.stata.com/manuals/rnbreg.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/rod93.dta",
-  "commands": ["generate logexp = ln(exposure)", "poisson deaths i.cohort, offset(logexp)"],
+  "commands": [
+    "generate logexp = ln(exposure)",
+    "poisson deaths i.cohort, offset(logexp)"
+  ],
   "expect": [
     {
       "after": 1,
@@ -19,13 +22,36 @@
         "Pseudo R2": "0.0113"
       },
       "rows": {
-        "1960–1967": ["-.3020405", ".0573319", "-5.27", "0.000", "-.4144089", "-.1896721"],
-        "1968–1976": [".0742143", ".0589726", "1.26", "0.208", "-.0413698", ".1897983"],
-        "_cons": ["-3.899488", ".0411345", "-94.80", "0.000", "-3.98011", "-3.818866"],
-        "logexp": ["1"]
+        "1960–1967": [
+          "-.3020405",
+          ".0573319",
+          "-5.27",
+          "0.000",
+          "-.4144089",
+          "-.1896721"
+        ],
+        "1968–1976": [
+          ".0742143",
+          ".0589726",
+          "1.26",
+          "0.208",
+          "-.0413698",
+          ".1897983"
+        ],
+        "_cons": [
+          "-3.899488",
+          ".0411345",
+          "-94.80",
+          "0.000",
+          "-3.98011",
+          "-3.818866"
+        ],
+        "logexp": [
+          "1"
+        ]
       }
     }
   ],
-  "status": "ok",
-  "note": "offset() is silently ignored: the console fits deaths on i.cohort without the offset (log likelihood -325.7993, LR chi2(2) = 3.79), with no warning. Level labels use the en dash stored in the value label (PDF text: \"1960--1967\")."
+  "status": "gap",
+  "note": "Refused with a message (build .122): poisson …, offset() — offsets are not available yet on the Regression page (it was silently ignored before .122). Stata's numbers stay in the case for when it is added. Earlier note: offset() is silently ignored: the console fits deaths on i.cohort without the offset (log likelihood -325.7993, LR chi2(2) = 3.79), with no warning. Level labels use the en dash stored in the value label (PDF text: \"1960--1967\")."
 }

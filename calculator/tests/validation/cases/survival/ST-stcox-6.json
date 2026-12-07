@@ -1,8 +1,16 @@
 {
-  "id": "ST-stcox-6", "area": "survival",
-  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox", "where": "Remarks and examples: time-varying covariate with tvc(age) (drugtr)", "url": "https://www.stata.com/manuals/ststcox.pdf" },
+  "id": "ST-stcox-6",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox",
+    "where": "Remarks and examples: time-varying covariate with tvc(age) (drugtr)",
+    "url": "https://www.stata.com/manuals/ststcox.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/drugtr.dta",
-  "commands": ["stset studytime, failure(died)", "stcox drug age, tvc(age)"],
+  "commands": [
+    "stset studytime, failure(died)",
+    "stcox drug age, tvc(age)"
+  ],
   "status": "gap",
-  "note": "Console gap: tvc()/texp() (time-varying coefficients) are refused; Breslow ties not available."
+  "note": "From build .123 stcox uses Breslow ties and streg the PH metric by default, as Stata; what remains is below. Console gap: tvc()/texp() (time-varying coefficients) are refused"
 }

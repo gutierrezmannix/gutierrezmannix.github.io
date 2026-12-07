@@ -7,33 +7,119 @@
     "url": "https://www.stata.com/manuals/rmlogit.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/sysdsn1.dta",
-  "commands": ["mlogit insure age male nonwhite i.site"],
+  "commands": [
+    "mlogit insure age male nonwhite i.site"
+  ],
   "expect": [
     {
       "after": 0,
       "values": {
+        "Number of obs": "615",
         "LR chi2(10)": "42.99",
         "Prob > chi2": "0.0000",
-        "Pseudo R2": "0.0387"
+        "Pseudo R2": "0.0387",
+        "Log likelihood": "-534.36165"
       },
       "rows": {
-        "Number of observations": ["615"],
-        "Log likelihood": ["-534.36165"],
-        "Prepaid           age": ["-.011745", ".0061946", "-1.90", "0.058", "-.0238862", ".0003962"],
-        "Prepaid         male1": [".5616934", ".2027465", "2.77", "0.006", ".1643175", ".9590693"],
-        "Prepaid     nonwhite1": [".9747768", ".2363213", "4.12", "0.000", ".5115955", "1.437958"],
-        "Prepaid         site2": [".1130359", ".2101903", "0.54", "0.591", "-.2989296", ".5250013"],
-        "Prepaid         site3": ["-.5879879", ".2279351", "-2.58", "0.010", "-1.034733", "-.1412433"],
-        "Prepaid   (Intercept)": [".2697127", ".3284422", "0.82", "0.412", "-.3740222", ".9134476"],
-        "Uninsure          age": ["-.0077961", ".0114418", "-0.68", "0.496", "-.0302217", ".0146294"],
-        "Uninsure        male1": [".4518496", ".3674867", "1.23", "0.219", "-.268411", "1.17211"],
-        "Uninsure    nonwhite1": [".2170589", ".4256361", "0.51", "0.610", "-.6171725", "1.05129"],
-        "Uninsure        site2": ["-1.211563", ".4705127", "-2.57", "0.010", "-2.133751", "-.2893747"],
-        "Uninsure        site3": ["-.2078123", ".3662926", "-0.57", "0.570", "-.9257327", ".510108"],
-        "Uninsure  (Intercept)": ["-1.286943", ".5923219", "-2.17", "0.030", "-2.447872", "-.1260134"]
+        "age": [
+          "-.011745",
+          ".0061946",
+          "-1.90",
+          "0.058",
+          "-.0238862",
+          ".0003962"
+        ],
+        "male": [
+          ".5616934",
+          ".2027465",
+          "2.77",
+          "0.006",
+          ".1643175",
+          ".9590693"
+        ],
+        "nonwhite": [
+          ".9747768",
+          ".2363213",
+          "4.12",
+          "0.000",
+          ".5115955",
+          "1.437958"
+        ],
+        "2": [
+          ".1130359",
+          ".2101903",
+          "0.54",
+          "0.591",
+          "-.2989296",
+          ".5250013"
+        ],
+        "3": [
+          "-.5879879",
+          ".2279351",
+          "-2.58",
+          "0.010",
+          "-1.034733",
+          "-.1412433"
+        ],
+        "_cons": [
+          ".2697127",
+          ".3284422",
+          "0.82",
+          "0.412",
+          "-.3740222",
+          ".9134476"
+        ],
+        "age @2": [
+          "-.0077961",
+          ".0114418",
+          "-0.68",
+          "0.496",
+          "-.0302217",
+          ".0146294"
+        ],
+        "male @2": [
+          ".4518496",
+          ".3674867",
+          "1.23",
+          "0.219",
+          "-.268411",
+          "1.17211"
+        ],
+        "nonwhite @2": [
+          ".2170589",
+          ".4256361",
+          "0.51",
+          "0.610",
+          "-.6171725",
+          "1.05129"
+        ],
+        "2 @2": [
+          "-1.211563",
+          ".4705127",
+          "-2.57",
+          "0.010",
+          "-2.133751",
+          "-.2893747"
+        ],
+        "3 @2": [
+          "-.2078123",
+          ".3662926",
+          "-0.57",
+          "0.570",
+          "-.9257327",
+          ".510108"
+        ],
+        "_cons @2": [
+          "-1.286943",
+          ".5923219",
+          "-2.17",
+          "0.030",
+          "-2.447872",
+          "-.1260134"
+        ]
       }
     }
   ],
   "status": "ok",
-  "note": "Labels adapted to the calculator's engine table (outcome and term on one line, \"male1\"/\"nonwhite1\" for male/nonwhite, \"site2\"/\"site3\" for the site levels, \"(Intercept)\" for _cons; \"Number of obs\" and \"Log likelihood\" read as rows of its Model summary). LR chi2, Prob > chi2 and Pseudo R2 are not printed; the log likelihood prints to 6 significant digits. Numeric difference as in R-mlogit-1 (early stop): e.g. Prepaid nonwhite .974766 vs .9747768, Uninsure age -.00779688 vs -.0077961, Uninsure site2 -1.21159 vs -1.211563. R Newton-Raphson to 1e-15: .97477679, -.007796137, -1.2115627, log likelihood -534.3616488, LR chi2 42.98562 = Stata."
+  "note": "Rows in Stata's layout from build .123 (blocks per outcome; the second outcome's rows are label @2). Labels adapted to the calculator's engine table (outcome and term on one line, \"male1\"/\"nonwhite1\" for male/nonwhite, \"site2\"/\"site3\" for the site levels, \"(Intercept)\" for _cons; \"Number of obs\" and \"Log likelihood\" read as rows of its Model summary). LR chi2, Prob > chi2 and Pseudo R2 are not printed; the log likelihood prints to 6 significant digits. Numeric difference as in R-mlogit-1 (early stop): e.g. Prepaid nonwhite .974766 vs .9747768, Uninsure age -.00779688 vs -.0077961, Uninsure site2 -1.21159 vs -1.211563. R Newton-Raphson to 1e-15: .97477679, -.007796137, -1.2115627, log likelihood -534.3616488, LR chi2 42.98562 = Stata."
 }

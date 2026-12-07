@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/rpoisson.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/airline.dta",
-  "commands": ["poisson injuries XYZowned, exposure(n) irr"],
+  "commands": [
+    "poisson injuries XYZowned, exposure(n) irr"
+  ],
   "expect": [
     {
       "after": 0,
@@ -19,12 +21,28 @@
         "Pseudo R2": "0.0370"
       },
       "rows": {
-        "XYZowned": ["1.463467", ".406872", "1.37", "0.171", ".8486578", "2.523675"],
-        "_cons": ["58.04416", "8.558145", "27.54", "0.000", "43.47662", "77.49281"],
-        "ln(n)": ["1"]
+        "XYZowned": [
+          "1.463467",
+          ".406872",
+          "1.37",
+          "0.171",
+          ".8486578",
+          "2.523675"
+        ],
+        "_cons": [
+          "58.04416",
+          "8.558145",
+          "27.54",
+          "0.000",
+          "43.47662",
+          "77.49281"
+        ],
+        "ln(n)": [
+          "1"
+        ]
       }
     }
   ],
-  "status": "ok",
-  "note": "exposure() and irr are both silently ignored: the console fits injuries on XYZowned with no exposure and prints coefficients (XYZowned -.2451225, LR chi2(1) = 0.80, log likelihood -31.507676), a different model, with no warning."
+  "status": "gap",
+  "note": "Refused with a message (build .122): poisson …, exposure() — not available yet (it was silently ignored before .122). Stata's numbers stay in the case. Earlier note: exposure() and irr are both silently ignored: the console fits injuries on XYZowned with no exposure and prints coefficients (XYZowned -.2451225, LR chi2(1) = 0.80, log likelihood -31.507676), a different model, with no warning."
 }

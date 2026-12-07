@@ -7,7 +7,12 @@
     "url": "https://www.stata.com/manuals/semexample26.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/cfa_missing.dta",
-  "commands": ["sem (test1 test2 test3 test4 <- X), method(mlmv) nolog", "sem (X -> test2 test1@1 test3 test4), method(mlmv) nolog", "sem (X -> test3 test1@1 test2 test4), method(mlmv) nolog", "sem (X -> test4 test1@1 test2 test3), method(mlmv) nolog"],
+  "commands": [
+    "sem (test1 test2 test3 test4 <- X), method(mlmv) nolog",
+    "sem (X -> test2 test1@1 test3 test4), method(mlmv) nolog",
+    "sem (X -> test3 test1@1 test2 test4), method(mlmv) nolog",
+    "sem (X -> test4 test1@1 test2 test3), method(mlmv) nolog"
+  ],
   "expect": [
     {
       "after": 0,
@@ -18,42 +23,123 @@
         "Prob > chi2": "0.3209"
       },
       "rows": {
-        "X": ["1"],
-        "_cons": ["98.94386", ".6814418", "145.20", "0.000", "97.60826", "100.2795"],
-        "var(e.test1)": ["101.1135", "10.1898", "82.99057", "123.1941"],
-        "var(e.test2)": ["95.45572", "10.79485", "76.47892", "119.1413"],
-        "var(e.test3)": ["95.14847", "9.053014", "78.9611", "114.6543"],
-        "var(e.test4)": ["101.0943", "10.0969", "83.12124", "122.9536"],
-        "var(X)": ["94.04629", "13.96734", "70.29508", "125.8225"]
+        "X": [
+          "1"
+        ],
+        "_cons": [
+          "98.94386",
+          ".6814418",
+          "145.20",
+          "0.000",
+          "97.60826",
+          "100.2795"
+        ],
+        "var(e.test1)": [
+          "101.1135",
+          "10.1898",
+          "82.99057",
+          "123.1941"
+        ],
+        "var(e.test2)": [
+          "95.45572",
+          "10.79485",
+          "76.47892",
+          "119.1413"
+        ],
+        "var(e.test3)": [
+          "95.14847",
+          "9.053014",
+          "78.9611",
+          "114.6543"
+        ],
+        "var(e.test4)": [
+          "101.0943",
+          "10.0969",
+          "83.12124",
+          "122.9536"
+        ],
+        "var(X)": [
+          "94.04629",
+          "13.96734",
+          "70.29508",
+          "125.8225"
+        ]
       },
       "converged": {
         "rows": {
-          "var(e.test1)": [null, null, "82.99058", null]
+          "var(e.test1)": [
+            null,
+            null,
+            "82.99058",
+            null
+          ]
         }
       }
     },
     {
       "after": 1,
       "rows": {
-        "X": ["1.069952", ".1079173", "9.91", "0.000", ".8584378", "1.281466"],
-        "_cons": ["99.84218", ".6911295", "144.46", "0.000", "98.48759", "101.1968"]
+        "X": [
+          "1.069952",
+          ".1079173",
+          "9.91",
+          "0.000",
+          ".8584378",
+          "1.281466"
+        ],
+        "_cons": [
+          "99.84218",
+          ".6911295",
+          "144.46",
+          "0.000",
+          "98.48759",
+          "101.1968"
+        ]
       }
     },
     {
       "after": 2,
       "rows": {
-        "X": [".9489025", ".0896098", "10.59", "0.000", ".7732706", "1.124534"],
-        "_cons": ["101.0655", ".6256275", "161.54", "0.000", "99.83928", "102.2917"]
+        "X": [
+          ".9489025",
+          ".0896098",
+          "10.59",
+          "0.000",
+          ".7732706",
+          "1.124534"
+        ],
+        "_cons": [
+          "101.0655",
+          ".6256275",
+          "161.54",
+          "0.000",
+          "99.83928",
+          "102.2917"
+        ]
       }
     },
     {
       "after": 3,
       "rows": {
-        "X": ["1.021626", ".0958982", "10.65", "0.000", ".8336687", "1.209583"],
-        "_cons": ["99.64509", ".6730054", "148.06", "0.000", "98.32603", "100.9642"]
+        "X": [
+          "1.021626",
+          ".0958982",
+          "10.65",
+          "0.000",
+          ".8336687",
+          "1.209583"
+        ],
+        "_cons": [
+          "99.64509",
+          ".6730054",
+          "148.06",
+          "0.000",
+          "98.32603",
+          "100.9642"
+        ]
       }
     }
   ],
   "status": "ok",
-  "note": "Known calculator discrepancy (build .122): method(mlmv) stops iterating far from the optimum: log likelihood -6592.996056 vs -6592.996053, but estimates off by up to 1.5e-4 relative (var(X) 94.06076 vs 94.04629, var(e.test2) 95.44186 vs 95.45572, X->test3 .9488236 vs .9489025) and SEs by up to 1.8e-4 (SE var(e.test3) 9.052236 vs 9.053014). Stata and lavaan (missing = \"ml\", observed information) agree to 1 unit of every printed digit. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
+  "note": "From build .123 the calculator reaches the fully converged ML solution (estimates within ~1e-11 and standard errors within ~1e-9 relative: Fisher scoring on the analytic gradient, then the analytic observed information, Stata's OIM); every printed digit agrees. Earlier notes: Known calculator discrepancy (build .122): method(mlmv) stops iterating far from the optimum: log likelihood -6592.996056 vs -6592.996053, but estimates off by up to 1.5e-4 relative (var(X) 94.06076 vs 94.04629, var(e.test2) 95.44186 vs 95.45572, X->test3 .9488236 vs .9489025) and SEs by up to 1.8e-4 (SE var(e.test3) 9.052236 vs 9.053014). Stata and lavaan (missing = \"ml\", observed information) agree to 1 unit of every printed digit. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
 }

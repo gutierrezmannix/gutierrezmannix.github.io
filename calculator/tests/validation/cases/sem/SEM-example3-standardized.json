@@ -6,7 +6,10 @@
     "where": "Displaying standardized results: sem, standardized",
     "url": "https://www.stata.com/manuals/semexample3.pdf"
   },
-  "commands": ["sem (Affective -> a1 a2 a3 a4 a5) (Cognitive -> c1 c2 c3 c4 c5)", "sem, standardized"],
+  "commands": [
+    "sem (Affective -> a1 a2 a3 a4 a5) (Cognitive -> c1 c2 c3 c4 c5)",
+    "sem, standardized"
+  ],
   "status": "gap",
-  "note": "The console cannot print Stata's standardized table: sem, standardized (replay) is refused (\"sem needs  sem (Trust -> q1 q2 q3)\"), and sem (...), standardized prints the unstandardized table. The calculator has standardized point estimates (the page's Std column, lavaan std.all; they match lavaan to 2e-6) but no standardized standard errors, z, p or intervals. Stata's printed standardized values come from its not fully converged fit (e.g. standardized var(e.a3) .1184887; lavaan .1184892, the calculator .1184891)."
+  "note": "From build .123 sem …, standardized and sem, standardized (replay) are refused with a message (the first printed the unstandardized table); standardized estimates are on the SEM page. Earlier note: The console cannot print Stata's standardized table: sem, standardized (replay) is refused (\"sem needs  sem (Trust -> q1 q2 q3)\"), and sem (...), standardized prints the unstandardized table. The calculator has standardized point estimates (the page's Std column, lavaan std.all; they match lavaan to 2e-6) but no standardized standard errors, z, p or intervals. Stata's printed standardized values come from its not fully converged fit (e.g. standardized var(e.a3) .1184887; lavaan .1184892, the calculator .1184891)."
 }

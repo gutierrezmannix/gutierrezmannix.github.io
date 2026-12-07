@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/rregress.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/auto.dta",
-  "commands": ["regress weight length, hascons"],
+  "commands": [
+    "regress weight length, hascons"
+  ],
   "expect": [
     {
       "after": 0,
@@ -20,14 +22,40 @@
         "Root MSE": "253.66"
       },
       "rows": {
-        "Model": ["39461306.8", "1", "39461306.8"],
-        "Residual": ["4632871.55", "72", "64345.4382"],
-        "Total": ["44094178.4", "73", "604029.841"],
-        "length": ["33.01988", "1.333364", "24.76", "0.000", "30.36187", "35.67789"],
-        "_cons": ["-3186.047", "252.3113", "-12.63", "0.000", "-3689.02", "-2683.073"]
+        "Model": [
+          "39461306.8",
+          "1",
+          "39461306.8"
+        ],
+        "Residual": [
+          "4632871.55",
+          "72",
+          "64345.4382"
+        ],
+        "Total": [
+          "44094178.4",
+          "73",
+          "604029.841"
+        ],
+        "length": [
+          "33.01988",
+          "1.333364",
+          "24.76",
+          "0.000",
+          "30.36187",
+          "35.67789"
+        ],
+        "_cons": [
+          "-3186.047",
+          "252.3113",
+          "-12.63",
+          "0.000",
+          "-3689.02",
+          "-2683.073"
+        ]
       }
     }
   ],
-  "status": "ok",
-  "note": "Passes only because hascons is silently ignored and, here, Stata also adds the constant (hascons false). The calculator does not print Stata's \"note: option hascons false.\""
+  "status": "gap",
+  "note": "Refused with a message (build .122): regress …, hascons — not available. Stata's numbers stay in the case. Earlier note: Passes only because hascons is silently ignored and, here, Stata also adds the constant (hascons false). The calculator does not print Stata's \"note: option hascons false.\""
 }

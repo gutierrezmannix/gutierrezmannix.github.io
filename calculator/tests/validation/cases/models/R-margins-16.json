@@ -7,24 +7,63 @@
     "url": "https://www.stata.com/manuals/rmargins.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/margex.dta",
-  "commands": ["logistic outcome treatment##group age c.age#c.age treatment#c.age", "margins, dydx(treatment)", "margins, dydx(*)"],
+  "commands": [
+    "logistic outcome treatment##group age c.age#c.age treatment#c.age",
+    "margins, dydx(treatment)",
+    "margins, dydx(*)"
+  ],
   "expect": [
     {
       "after": 1,
       "rows": {
-        "1.treatment": [".0385625", ".0162848", "2.37", "0.018", ".0066449", ".0704801"]
+        "1.treatment": [
+          ".0385625",
+          ".0162848",
+          "2.37",
+          "0.018",
+          ".0066449",
+          ".0704801"
+        ]
       }
     },
     {
       "after": 2,
       "rows": {
-        "2": ["-.0776906", ".0181584", "-4.28", "0.000", "-.1132805", "-.0421007"],
-        "3": ["-.1505652", ".0400882", "-3.76", "0.000", "-.2291366", "-.0719937"],
-        "1.treatment": [".0385625", ".0162848", "2.37", "0.018", ".0066449", ".0704801"],
-        "age": [".0095868", ".0007796", "12.30", "0.000", ".0080589", ".0111148"]
+        "2": [
+          "-.0776906",
+          ".0181584",
+          "-4.28",
+          "0.000",
+          "-.1132805",
+          "-.0421007"
+        ],
+        "3": [
+          "-.1505652",
+          ".0400882",
+          "-3.76",
+          "0.000",
+          "-.2291366",
+          "-.0719937"
+        ],
+        "1.treatment": [
+          ".0385625",
+          ".0162848",
+          "2.37",
+          "0.018",
+          ".0066449",
+          ".0704801"
+        ],
+        "age": [
+          ".0095868",
+          ".0007796",
+          "12.30",
+          "0.000",
+          ".0080589",
+          ".0111148"
+        ]
       }
     }
   ],
   "status": "gap",
-  "note": "margins, dydx() is refused (\"margins needs a predictor\"). The model line is also not fitted as Stata fits it, silently: treatment##group enters treatment and group as numbers (Stata treats # operands as factors unless c.-prefixed), c.age#c.age is dropped, so the console reports LR chi2(5) = 620.18 for a 9-term Stata model."
+  "note": "margins, dydx() is not available yet (refused with a message). The model line itself is fitted as Stata fits it from build .122 (treatment##group as factors, c.age#c.age kept; 9 terms, LR chi2(8) = 633.04, log likelihood -1049.5509). Its standard errors agree with a fully converged R fit with the exact information matrix (e.g. 1.treatment#2.group .2864464, treatment#c.age .0150940); R's glm with its default tolerance stops earlier and prints .2864413 and .0150926."
 }

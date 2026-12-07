@@ -1,8 +1,16 @@
 {
-  "id": "XT-xtreg-5", "area": "panel",
-  "source": { "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg", "where": "Remarks and examples, example 5: random-effects GLS model", "url": "https://www.stata.com/manuals/xtxtreg.pdf" },
+  "id": "XT-xtreg-5",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg",
+    "where": "Remarks and examples, example 5: random-effects GLS model",
+    "url": "https://www.stata.com/manuals/xtxtreg.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/nlswork.dta",
-  "commands": ["xtset idcode year", "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, re theta"],
+  "commands": [
+    "xtset idcode year",
+    "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, re theta"
+  ],
   "status": "gap",
-  "note": "nlswork.dta is stored xtset idcode year; the xtset line is added because the calculator does not read the stored setting. The command cannot run as typed: the abbreviation ln_w for ln_wage is refused ('variable ln_w not found'; Stata accepts unique abbreviations, the calculator's console does not, also in regress), and factor-variable interactions (c.age#c.age) and the single-level indicator 2.race are refused ('interactions (#) are not available with xtreg here'). Also missing: conventional (non-robust) RE standard errors, the theta option (distribution of theta), sigma_u .25790526 / sigma_e .29068923 / rho .44045273, R-squareds and Wald chi2(10) = 9244.74. The same model written with generated squares runs, but its coefficients differ from Stata's: see XT-xtreg-5b."
+  "note": "nlswork.dta is stored xtset idcode year; the xtset line is added because the calculator does not read the stored setting. The command cannot run as typed: (from build .122 abbreviations such as ln_w work) factor-variable interactions (c.age#c.age) and the single-level indicator 2.race are refused ('interactions (#) are not available with xtreg here'). Also missing: conventional (non-robust) RE standard errors, the theta option (distribution of theta), sigma_u .25790526 / sigma_e .29068923 / rho .44045273, R-squareds and Wald chi2(10) = 9244.74. The same model written with generated squares runs, but its coefficients differ from Stata's: see XT-xtreg-5b."
 }

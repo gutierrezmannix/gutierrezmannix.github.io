@@ -21,3 +21,15 @@ for (const v of [13, 14, 15]) test('Stata ' + v + ': long text (strL) is read in
   assert.deepEqual(col('mon'), ['2019-01', '2024-11', '', '1960-01'], '%tm');
   assert.deepEqual(col('id'), [1, 2, 3, 4]);
 });
+
+// build .123: Stata's own release-117 files record 0 as the position of <variable_labels> in the map (all 20 release-117
+// example files from stata-press.com do); the labels were then read from the file header. Each section is now found by
+// its tag when the map entry does not point to it.
+test('Stata 13 (release 117): variable labels are read even when the map gives 0 for <variable_labels>', async () => {
+  const src = fs.readFileSync(new URL('data/stata-strl-v13.dta', import.meta.url)), b = Buffer.from(src);
+  const at = b.indexOf('<variable_labels>') + '<variable_labels>'.length; b.write('Identifier', at, 'latin1');
+  const mp = b.indexOf('<map>') + 5; b.writeBigUInt64LE(0n, mp + 7 * 8);
+  const d = await E.parseDTA(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), () => {});
+  assert.equal(d.labels[0], 'Identifier'); assert.equal(d.labels[1], '');
+  assert.deepEqual(Array.from(d.cols[d.names.indexOf('id')].a), [1, 2, 3, 4], 'the data still read');
+});

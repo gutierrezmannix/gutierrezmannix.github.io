@@ -1,33 +1,179 @@
 {
-  "id": "R-anova-9b", "area": "basic",
-  "source": {"title": "Stata 19 Base Reference Manual, [R] anova", "where": "Remarks and examples, example 9 (tabulate summarize; regress replays; age entered twice)", "url": "https://www.stata.com/manuals/ranova.pdf"},
+  "id": "R-anova-9b",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] anova",
+    "where": "Remarks and examples, example 9 (tabulate summarize; regress replays; age entered twice)",
+    "url": "https://www.stata.com/manuals/ranova.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/census2.dta",
-  "commands": ["tabulate region, summarize(drate)", "anova drate region age", "regress, baselevels", "anova drate region c.age", "regress, baselevels", "anova drate region c.age age"],
-  "expect": [{ "after": 0,
-    "rows": { "NE": ["93.444444", "7.0553368", "9"],
-              "N Cntrl": ["88.916667", "5.5833899", "12"],
-              "South": ["88.3125", "8.5457104", "16"],
-              "West": ["68.769231", "13.342625", "13"],
-              "Total": ["84.3", "13.073185", "50"] } },
-   { "after": 2,
-    "values": { "F(11, 38)": "13.21", "R-squared": "0.7927", "Root MSE": "6.7583" },
-    "rows": { "N Cntrl": [".4428387", "3.983664", "0.11", "0.912", "-7.621668", "8.507345"],
-              "West": ["-13.37147", "4.195344", "-3.19", "0.003", "-21.8645", "-4.878439"],
-              "35": ["38.925", "9.944825", "3.91", "0.000", "18.79275", "59.05724"],
-              "_cons": ["68.37147", "7.95459", "8.60", "0.000", "52.26824", "84.47469"] } },
-   { "after": 4,
-    "values": { "F(4, 45)": "28.97", "R-squared": "0.7203", "Root MSE": "7.2148" },
-    "rows": { "N Cntrl": ["1.792526", "3.375925", "0.53", "0.598", "-5.006935", "8.591988"],
-              "South": [".6979912", "3.18154", "0.22", "0.827", "-5.70996", "7.105942"],
-              "West": ["-13.37578", "3.723447", "-3.59", "0.001", "-20.87519", "-5.876377"],
-              "age": ["3.922947", ".7009425", "5.60", "0.000", "2.511177", "5.334718"],
-              "_cons": ["-28.60281", "21.93931", "-1.30", "0.199", "-72.79085", "15.58524"] } },
-   { "after": 5,
-    "values": { "R-squared": "0.7927", "Root MSE": "6.7583" },
-    "rows": { "Model": ["6638.8653", "11", "603.53321", "13.21", "0.0000"],
-              "region": ["1320.0097", "3", "440.00324", "9.63", "0.0001"],
-              "age": ["699.74137", "1", "699.74137", "15.32", "0.0004"],
-              "Residual": ["1735.6347", "38", "45.674598"] } }],
+  "commands": [
+    "tabulate region, summarize(drate)",
+    "anova drate region age",
+    "regress, baselevels",
+    "anova drate region c.age",
+    "regress, baselevels",
+    "anova drate region c.age age"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "NE": [
+          "93.444444",
+          "7.0553368",
+          "9"
+        ],
+        "N Cntrl": [
+          "88.916667",
+          "5.5833899",
+          "12"
+        ],
+        "South": [
+          "88.3125",
+          "8.5457104",
+          "16"
+        ],
+        "West": [
+          "68.769231",
+          "13.342625",
+          "13"
+        ],
+        "Total": [
+          "84.3",
+          "13.073185",
+          "50"
+        ]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "F(11, 38)": "13.21",
+        "R-squared": "0.7927",
+        "Root MSE": "6.7583"
+      },
+      "rows": {
+        "N Cntrl": [
+          ".4428387",
+          "3.983664",
+          "0.11",
+          "0.912",
+          "-7.621668",
+          "8.507345"
+        ],
+        "West": [
+          "-13.37147",
+          "4.195344",
+          "-3.19",
+          "0.003",
+          "-21.8645",
+          "-4.878439"
+        ],
+        "35": [
+          "38.925",
+          "9.944825",
+          "3.91",
+          "0.000",
+          "18.79275",
+          "59.05724"
+        ],
+        "_cons": [
+          "68.37147",
+          "7.95459",
+          "8.60",
+          "0.000",
+          "52.26824",
+          "84.47469"
+        ]
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "F(4, 45)": "28.97",
+        "R-squared": "0.7203",
+        "Root MSE": "7.2148"
+      },
+      "rows": {
+        "N Cntrl": [
+          "1.792526",
+          "3.375925",
+          "0.53",
+          "0.598",
+          "-5.006935",
+          "8.591988"
+        ],
+        "South": [
+          ".6979912",
+          "3.18154",
+          "0.22",
+          "0.827",
+          "-5.70996",
+          "7.105942"
+        ],
+        "West": [
+          "-13.37578",
+          "3.723447",
+          "-3.59",
+          "0.001",
+          "-20.87519",
+          "-5.876377"
+        ],
+        "age": [
+          "3.922947",
+          ".7009425",
+          "5.60",
+          "0.000",
+          "2.511177",
+          "5.334718"
+        ],
+        "_cons": [
+          "-28.60281",
+          "21.93931",
+          "-1.30",
+          "0.199",
+          "-72.79085",
+          "15.58524"
+        ]
+      }
+    },
+    {
+      "after": 5,
+      "values": {
+        "R-squared": "0.7927",
+        "Root MSE": "6.7583"
+      },
+      "rows": {
+        "Model": [
+          "6638.8653",
+          "11",
+          "603.53321",
+          "13.21",
+          "0.0000"
+        ],
+        "region": [
+          "1320.0097",
+          "3",
+          "440.00324",
+          "9.63",
+          "0.0001"
+        ],
+        "age": [
+          "699.74137",
+          "1",
+          "699.74137",
+          "15.32",
+          "0.0004"
+        ],
+        "Residual": [
+          "1735.6347",
+          "38",
+          "45.674598"
+        ]
+      }
+    }
+  ],
   "status": "gap",
-  "note": "Console gaps: (1) tabulate region, summarize(drate) silently ignores summarize() and prints the one-way frequency table instead of means and SDs; (2) regress without a varlist (replay after anova) is refused; (3) anova with a variable both continuous and categorical (c.age age) is refused (\"analysis of covariance here takes one factor and continuous covariates\"). The runner cannot address the second age row (categorical age: 606.78275, 7, 86.68325, 1.90, 0.0970) because it repeats the label."
+  "note": "From build .123 tabulate region, summarize(drate) prints Stata's table. Still missing: regress without a varlist (replay after anova) and a variable entered both as continuous and as a factor (c.age age). Earlier note: Console gaps: (1) tabulate region, summarize(drate) silently ignores summarize() and prints the one-way frequency table instead of means and SDs; (2) regress without a varlist (replay after anova) is refused; (3) anova with a variable both continuous and categorical (c.age age) is refused (\"analysis of covariance here takes one factor and continuous covariates\"). The runner cannot address the second age row (categorical age: 606.78275, 7, 86.68325, 1.90, 0.0970) because it repeats the label."
 }

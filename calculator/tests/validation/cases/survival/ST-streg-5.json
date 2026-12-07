@@ -1,17 +1,17 @@
 {
- "id": "ST-streg-5",
- "area": "survival",
- "source": {
-  "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg",
-  "where": "Remarks and examples, generalized gamma model (cancer)",
-  "url": "https://www.stata.com/manuals/ststreg.pdf"
- },
- "data": "https://www.stata-press.com/data/r19/cancer.dta",
- "commands": [
-  "stset studytime, failure(died)",
-  "replace drug = drug==2 | drug==3",
-  "streg drug age, distribution(ggamma) nolog"
- ],
- "status": "gap",
- "note": "Console gaps: the data step 'replace drug = drug==2 | drug==3' is refused ('unexpected character \"|\"' \u2014 the logical-or operator is not understood in generate/replace expressions); distribution(ggamma) is refused ('distribution() takes exponential, weibull, lognormal or loglogistic here'); gompertz is also unavailable. Stata: log likelihood -42.452006; drug 1.394658 (.2557198), age -.0780416 (.0227978), _cons 6.456091 (1.238457), /lnsigma -.3793632, /kappa .4669252."
+  "id": "ST-streg-5",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg",
+    "where": "Remarks and examples, generalized gamma model (cancer)",
+    "url": "https://www.stata.com/manuals/ststreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/cancer.dta",
+  "commands": [
+    "stset studytime, failure(died)",
+    "replace drug = drug==2 | drug==3",
+    "streg drug age, distribution(ggamma) nolog"
+  ],
+  "status": "gap",
+  "note": "From build .123 the data step (replace drug = drug==2 | drug==3) runs; distribution(ggamma) and gompertz are not available yet. Earlier note: Console gaps: the data step 'replace drug = drug==2 | drug==3' is refused ('unexpected character \"|\"' — the logical-or operator is not understood in generate/replace expressions); distribution(ggamma) is refused ('distribution() takes exponential, weibull, lognormal or loglogistic here'); gompertz is also unavailable. Stata: log likelihood -42.452006; drug 1.394658 (.2557198), age -.0780416 (.0227978), _cons 6.456091 (1.238457), /lnsigma -.3793632, /kappa .4669252."
 }

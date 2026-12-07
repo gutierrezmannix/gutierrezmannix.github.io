@@ -7,7 +7,11 @@
     "url": "https://www.stata.com/manuals/rregresspostestimation.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/extreme_collin.dta",
-  "commands": ["regress y one x z", "estat vif", "estat vif, uncentered"],
+  "commands": [
+    "regress y one x z",
+    "estat vif",
+    "estat vif, uncentered"
+  ],
   "expect": [
     {
       "after": 0,
@@ -20,35 +24,100 @@
         "Root MSE": "5.2464"
       },
       "rows": {
-        "Model": ["223801.985", "3", "74600.6617"],
-        "Residual": ["2642.42124", "96", "27.5252213"],
-        "Total": ["226444.406", "99", "2287.31723"],
-        "one": ["-3.278582", "10.5621", "-0.31", "0.757", "-24.24419", "17.68702"],
-        "x": ["2.038696", ".0242673", "84.01", "0.000", "1.990526", "2.086866"],
-        "z": ["4.863137", ".2681036", "18.14", "0.000", "4.330956", "5.395319"],
-        "_cons": ["9.760075", "10.50935", "0.93", "0.355", "-11.10082", "30.62097"]
+        "Model": [
+          "223801.985",
+          "3",
+          "74600.6617"
+        ],
+        "Residual": [
+          "2642.42124",
+          "96",
+          "27.5252213"
+        ],
+        "Total": [
+          "226444.406",
+          "99",
+          "2287.31723"
+        ],
+        "one": [
+          "-3.278582",
+          "10.5621",
+          "-0.31",
+          "0.757",
+          "-24.24419",
+          "17.68702"
+        ],
+        "x": [
+          "2.038696",
+          ".0242673",
+          "84.01",
+          "0.000",
+          "1.990526",
+          "2.086866"
+        ],
+        "z": [
+          "4.863137",
+          ".2681036",
+          "18.14",
+          "0.000",
+          "4.330956",
+          "5.395319"
+        ],
+        "_cons": [
+          "9.760075",
+          "10.50935",
+          "0.93",
+          "0.355",
+          "-11.10082",
+          "30.62097"
+        ]
       }
     },
     {
       "after": 1,
       "rows": {
-        "z": ["1.03", "0.968488"],
-        "x": ["1.03", "0.971307"],
-        "one": ["1.00", "0.995425"],
-        "Mean VIF": ["1.02"]
+        "z": [
+          "1.03",
+          "0.968488"
+        ],
+        "x": [
+          "1.03",
+          "0.971307"
+        ],
+        "one": [
+          "1.00",
+          "0.995425"
+        ],
+        "Mean VIF": [
+          "1.02"
+        ]
       }
     },
     {
       "after": 2,
       "rows": {
-        "one": ["402.94", "0.002482"],
-        "_cons": ["401.26", "0.002492"],
-        "z": ["2.93", "0.341609"],
-        "x": ["1.13", "0.888705"],
-        "Mean VIF": ["202.06"]
+        "one": [
+          "402.94",
+          "0.002482"
+        ],
+        "_cons": [
+          "401.26",
+          "0.002492"
+        ],
+        "z": [
+          "2.93",
+          "0.341609"
+        ],
+        "x": [
+          "1.13",
+          "0.888705"
+        ],
+        "Mean VIF": [
+          "202.06"
+        ]
       }
     }
   ],
   "status": "ok",
-  "note": "The uncentered option of estat vif is silently ignored: the console prints the centered VIFs again (one 1.00, no _cons row, mean 1.02)."
+  "note": "Supported from build .123 (estat vif, uncentered: _cons listed, sorted by VIF, mean over all rows). Before: The uncentered option of estat vif is silently ignored: the console prints the centered VIFs again (one 1.00, no _cons row, mean 1.02)."
 }

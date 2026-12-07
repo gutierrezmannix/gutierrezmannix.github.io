@@ -1,8 +1,16 @@
 {
-  "id": "ST-streg-4", "area": "survival",
-  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg", "where": "Remarks and examples, example 4: Weibull and exponential models with vce(robust) on multiple-record, multiple-failure data (mfail3)", "url": "https://www.stata.com/manuals/ststreg.pdf" },
+  "id": "ST-streg-4",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] streg",
+    "where": "Remarks and examples, example 4: Weibull and exponential models with vce(robust) on multiple-record, multiple-failure data (mfail3)",
+    "url": "https://www.stata.com/manuals/ststreg.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/mfail3.dta",
-  "commands": ["streg x1 x2, distribution(weibull) vce(robust)", "streg x1 x2, distribution(exp) vce(robust)"],
+  "commands": [
+    "streg x1 x2, distribution(weibull) vce(robust)",
+    "streg x1 x2, distribution(exp) vce(robust)"
+  ],
   "status": "gap",
-  "note": "mfail3 is stored as multiple-record st data with id(). Console gaps: no stored st settings / stset id(); vce(robust) is refused by streg; PH metric not available. Stata (weibull): log pseudolikelihood -1326.4449."
+  "note": "From build .123 stcox uses Breslow ties and streg the PH metric by default, as Stata; what remains is below. mfail3 is stored as multiple-record st data with id(). Console gaps: no stored st settings / stset id(); vce(robust) is refused by streg;  Stata (weibull): log pseudolikelihood -1326.4449."
 }

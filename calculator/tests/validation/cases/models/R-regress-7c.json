@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/rregress.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/regsmpl.dta",
-  "commands": ["regress ln_wage age c.age#c.age tenure, vce(cluster idcode grade) clustertable"],
+  "commands": [
+    "regress ln_wage age c.age#c.age tenure, vce(cluster idcode grade) clustertable"
+  ],
   "expect": [
     {
       "after": 0,
@@ -20,14 +22,44 @@
         "Root MSE": "0.4368"
       },
       "rows": {
-        "age": [".0751665", ".018361", "4.09", "0.001", ".0365914", ".1137415"],
-        "c.age#c.age": ["-.0010842", ".0002504", "-4.33", "0.000", "-.0016103", "-.0005581"],
-        "tenure": [".0391104", ".0018302", "21.37", "0.000", ".0352653", ".0429554"],
-        "_cons": [".334631", ".2769961", "1.21", "0.243", "-.2473162", ".9165782"],
-        "grade": ["19"]
+        "age": [
+          ".0751665",
+          ".018361",
+          "4.09",
+          "0.001",
+          ".0365914",
+          ".1137415"
+        ],
+        "c.age#c.age": [
+          "-.0010842",
+          ".0002504",
+          "-4.33",
+          "0.000",
+          "-.0016103",
+          "-.0005581"
+        ],
+        "tenure": [
+          ".0391104",
+          ".0018302",
+          "21.37",
+          "0.000",
+          ".0352653",
+          ".0429554"
+        ],
+        "_cons": [
+          ".334631",
+          ".2769961",
+          "1.21",
+          "0.243",
+          "-.2473162",
+          ".9165782"
+        ],
+        "grade": [
+          "19"
+        ]
       }
     }
   ],
-  "status": "ok",
-  "note": "Number of obs = 28,099 and the idcode cluster counts (4,697) are not checked (thousands separators). Multiway clustering is not implemented and is silently replaced by one-way clustering on idcode (grade and clustertable are dropped without a warning); c.age#c.age is silently dropped as in R-regress-7a."
+  "status": "gap",
+  "note": "Refused with a message (build .122): two-way clustering vce(cluster a b) and clustertable — not available (one-way clustering is). Stata's numbers stay in the case. Earlier note: Number of obs = 28,099 and the idcode cluster counts (4,697) are not checked (thousands separators). Multiway clustering is not implemented and is silently replaced by one-way clustering on idcode (grade and clustertable are dropped without a warning); c.age#c.age is silently dropped as in R-regress-7a."
 }

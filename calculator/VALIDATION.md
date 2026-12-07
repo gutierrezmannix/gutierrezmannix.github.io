@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .122
+# How the calculator's numbers are checked — build .123
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against four kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -8,8 +8,8 @@ breaks a result is caught before it is published.
 |---|---|---|---|
 | 1. Distributions | 1,227 values computed to 40+ digits (mpmath) | every p-value, critical value and confidence interval | 10.5–15 correct digits |
 | 2. NIST StRD | values certified to 15 digits by the U.S. National Institute of Standards and Technology | descriptives, ANOVA, linear regression | at the level of R, ahead on several datasets |
-| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models, mixed, panel, survival, survey | STATA_SUMMARY |
-| 4. SEM | Stata's [SEM] examples, lavaan's tutorial models, NIST regressions fitted as path models | the SEM page | SEM_SUMMARY |
+| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models, mixed, panel, survival, survey | 112 of 114 runnable examples match every printed number (3,473 numbers); 2 differ by design; 130 need commands not available yet |
+| 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 
 Beyond these, every analysis is compared with R as it is built (tests/engine, tests/r): 510 engine cases are rerun
 against R's own output.
@@ -67,16 +67,140 @@ ahead of it on AtmWtAg, SmLs08–09 and the Wampler coefficients.
 
 ## 3. Stata manuals
 
-STATA_SECTION
+The worked examples of the Stata 19 manuals are the closest thing to an answer key for a Stata user: the
+commands, the data (from www.stata-press.com) and every number Stata printed. Each case types the manual's commands
+in the calculator's console, as a student would, and compares every number printed.
+
+- A number passes when it is within one unit of the last digit Stata printed (Stata prints about 7 digits).
+- Where Stata stopped iterating before the exact maximum (some mixed and SEM examples), the case also holds the fully
+  converged value, computed in R with tolerances near 10⁻¹⁴, and the calculator has to print that one. The case file
+  shows both.
+- A command the calculator cannot run yet is a **gap**. Since build .122 such a command is refused with a message
+  saying what is missing, never run with the option left out.
+- A **known difference** is a result that differs from Stata's on purpose, with the reason written in the case.
+
+| Area | Manual | Cases | Match every number | Known difference | Not available yet | Numbers checked |
+|---|---|---|---|---|---|---|
+| Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion | 101 | 53 | – | 48 | 1,073 |
+| Regression models | [R] regress and postestimation, logistic, logit, probit, mlogit, poisson, nbreg, glm, margins | 69 | 32 | 2 | 35 | 1,360 |
+| Mixed models | [ME] mixed, melogit | 20 | 4 | – | 16 | 60 |
+| Panel data | [XT] xtreg | 12 | 3 | – | 9 | 212 |
+| Survival | [ST] stset, sts, stcox, streg | 31 | 13 | – | 18 | 491 |
+| Survey | [SVY] svyset, svy estimation | 11 | 7 | – | 4 | 277 |
+| **Total** | | **244** | **112** | **2** | **130** | **3,473** |
+
+"Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
+only the sums of squares differ (from the 8th digit). No case fails without an explanation.
+
+### What the check found, and what was fixed (builds .122 and .123)
+
+**Numbers that were wrong, printed without a warning** — the most important group, all fixed:
+- The t critical value could not go above 300: a 99.9% interval with df = 1 (t = 636.6) came out at less than half
+  its width (section 1).
+- `prtest` ignored `cluster()` and `rho()`; `ci means …, poisson` ignored `exposure()`; frequency weights were
+  treated as analytic weights in `tabulate` and `summarize`.
+- `anova` printed sequential sums of squares (Stata prints partial ones); `proportion` divided by n − 1; `prtesti`
+  printed R's test with Wilson's interval; `oneway` with two groups printed a t test instead of the ANOVA table.
+- `regress` dropped `c.x#c.x` terms without saying so; `estat vif, uncentered` printed the centered VIFs.
+- `summarize` with analytic weights printed the number of rows as the sum of the weights (50 instead of 225,907,472).
+- `probit` used expected-information standard errors (Stata: observed); `mlogit` stopped at the 5th digit.
+- `margins` after `regress` used normal instead of t intervals.
+- `xtreg, re` used another estimator of σ_u (Stata's Swamy–Arora now); `xtreg, fe vce(cluster)` lacked Stata's
+  small-sample factor; `xtreg` always clustered its standard errors (Stata: conventional unless asked).
+- `svy:` kept rows with a missing outcome in the design; `svy: logistic` printed coefficients, not odds ratios.
+- `sts list` computed its intervals on the log scale (Stata: log(−log)); `streg` printed the log likelihood without
+  Stata's adjustment (Stata adds Σ ln t over the failures, [ST] streg Methods and formulas).
+- SEM standard errors were off in the 4th–5th digit in some models, and `method(mlmv)` stopped about 10⁻⁴ from the
+  maximum (section 4).
+- Files in Stata 13 format (release 117) showed garbled variable labels: Stata writes 0 as the position of the
+  labels in the file's map, and the labels were read from the file header. All 20 such example files were affected
+  (the data were read correctly).
+
+**Defaults that differed from Stata's** — now Stata's: ties by Breslow's method in `stcox` (was Efron, R's default);
+the hazard metric for Weibull and exponential `streg`; `covariance(independent)` for random slopes in `mixed`; RMSEA
+with N − 1 in the Stata output (lavaan's N in the R output).
+
+**Options that were accepted and ignored** — each one is now carried out or refused: `correlate, covariance`;
+`pwcorr, print() bonferroni sidak`; `tabstat, columns()`; `mean, over()`; `tabulate, summarize()`; `vce(hc2)` and
+`vce(hc3)`; `bitest, detail`; `oneway, tabulate bonferroni scheffe sidak` (refused); `svyset, fpc()` (refused);
+`sem, vce(sbentler) standardized group() cov() covstr()` (refused); `margins, at()` (refused); any other option of
+`ranksum`, `signrank`, `kwallis` and `bitest` (refused).
+
+**Models that were misread** — now refused with a message: in `sem`, paths from observed variables into a factor
+(read as more indicators), factors measured only by other factors (dropped), fixed loadings other than one `@1`.
+
+**Commands added because the examples need them**: `recode` (with `min/max` ranges and labels), `&`, `|` and `!`
+in `generate` and `replace` (with Stata's rules for missing values), `stset` without `failure()`, `sts test` and
+`sts list` in Stata's layout, `stcox` and `streg` replay with `nohr`, `mlogit` with `base()`, `rrr` and replay,
+`margins, atmeans` with Stata's At: legend, and Stata's output layout for `stcox`, `streg`, `mlogit` and `xtreg`.
+When a model cannot be fitted (for example, perfect prediction in a logit), the console now says why; a predictor
+collinear in the estimation sample is left out, as Stata does.
+
+### Known differences (by design)
+
+- **Float storage** (`R-regress-2`, `R-regress-5`). Stata's `generate` stores a new variable as a float (about 7
+  significant digits) unless one types `generate double`; the calculator keeps full precision. Sums of squares of a
+  generated variable then differ from the 8th significant digit (Model SS 91.1761694 in Stata, 91.1761744 here).
+  Rounding the variable to a 4-byte float in R reproduces Stata's printed values exactly; keeping it double
+  reproduces the calculator's.
+
+### Not available yet
+
+These commands are refused with a message; the cases keep Stata's numbers for when they are added.
+- Tests: exact p-values of `ranksum` and `signrank`; `ci variances`; `oneway` comparison tables; `median`,
+  `signtest`, `tabi`, `table` with `statistic()`; nested and repeated-measures `anova`.
+- Models: `noconstant`, `hascons`, `bn.`/`b3.` prefixes, two-way clustering, `poisson`/`nbreg` with `exposure()` or
+  `offset()`, `glm`, `oprobit`, `gnbreg`; `margins` with `dydx()`, `at()` values or two terms; `predict`, `test`,
+  `testparm`, `lrtest` and `estat` other than `vif`.
+- Mixed models: more than one random-effects level, crossed effects, residual covariance structures, weights,
+  `dfmethod()`; `melogit` uses the Laplace approximation (Stata's default is 7-point adaptive quadrature; the console
+  says so in a note).
+- Panel: `xtreg` with interactions, `be`, `mle`, `pa` and Driscoll–Kraay standard errors.
+- Survival: multiple records per subject (`stset …, id()`), `strata()`, frailty, `tvc()`, `vce(robust)` in `stcox`,
+  generalized gamma and Gompertz `streg`, `sts list, adjustfor()`.
+- Survey: `fpc()`, multistage designs, replicate weights, `subpop()`, `svy: stcox`.
+
+Each case is listed with its reason in its file under `tests/validation/cases/`.
 
 ## 4. Structural equation models
 
-SEM_SECTION
+The SEM page is checked three ways.
+
+**Stata's [SEM] examples.** Examples 1, 3, 9, 20 and 26 (maximum likelihood, and `method(mlmv)` with missing data)
+are typed as in the manual, each also with the other items as the anchor. Every number matches to the last digit
+Stata printed, or, where Stata stopped iterating early (Examples 3, 9, 26), the fully converged value.
+
+**The fully converged solution.** Each model was also fitted by Newton's method on lavaan's analytic gradient to
+|gradient| ≈ 10⁻¹⁵. From build .123 the calculator agrees with it to about 10⁻¹¹ in the estimates and 10⁻⁹ in the
+standard errors (ML and MLMV), against 10⁻⁶ and 10⁻⁴–10⁻⁵ before. It now iterates by Fisher scoring on the analytic
+gradient and computes the standard errors from the analytic observed information (Stata's OIM).
+
+**lavaan.** The models agree with lavaan 0.7-3 (`information = "observed"`) to lavaan's own convergence (about
+10⁻⁶ – 10⁻⁷), including χ², CFI, TLI, SRMR and the log likelihood. RMSEA follows each program: N − 1 in the Stata
+output, N in the lavaan output.
+
+| [SEM] example | Model | Numbers checked |
+|---|---|---|
+| 1 | one factor, four items (and each item as the anchor) | 67 |
+| 3 | two correlated factors, ten items | 114 |
+| 9 | structural model, three factors (anomia and powerlessness over time) | 94 |
+| 20 | two factors (the pooled model of the group example) | 136 |
+| 26 | one factor with missing data: listwise ML | 67 |
+| 26 | the same with `method(mlmv)` (full-information ML) | 67 |
+| **Total** | | **545** |
+
+**NIST regressions fitted as path models** could not be run: a regression written as a path model has paths
+between observed variables, and the SEM page fits factor models and paths between factors only (the command is
+refused with that message). Linear regression itself is checked against NIST in section 2.
+
+Not available yet (refused with a message, cases kept): Satorra–Bentler and robust standard errors, standardized
+output in the console, multiple groups, error covariances, fixed loadings other than one anchor per factor, latent
+means, formative (MIMIC) paths, second-order factors, and summary-statistics (SSD) datasets.
 
 ## Running the checks
 
 - `node --test calculator/tests/distributions.test.mjs calculator/tests/nist.test.mjs`: offline, a few seconds.
-- `node --test calculator/tests/validation.test.mjs`: the Stata and SEM cases.
+- `node --test calculator/tests/validation/`: the Stata and SEM cases (about 15 minutes).
   - The example datasets belong to StataCorp and are not in this repository. They are downloaded once from
     www.stata-press.com into `tests/validation/.cache/`.
   - Offline, those cases are skipped.
@@ -86,4 +210,5 @@ SEM_SECTION
   - the commands, exactly as in the manual;
   - every number the manual printed, kept as printed.
 
-  A number passes when it is within one unit of the last digit printed.
+  A number passes when it is within one unit of the last digit printed (or equals the fully converged value where
+  the case records one). A case marked `known` runs as a to-do: it is reported, not counted as a failure.

@@ -6,7 +6,9 @@
     "where": "sem (Par -> par_i par_c par_o) (Szt -> ...) (Szd -> ...), covstr(e.par_i e.szt_i e.szd_i, unstructured) ... standardized",
     "url": "https://www.stata.com/manuals/semexample17.pdf"
   },
-  "commands": ["sem (Par -> par_i par_c par_o) (Szt -> szt_i szt_c szt_o) (Szd -> szd_i szd_c szd_o), covstr(e.par_i e.szt_i e.szd_i, unstructured) covstr(e.par_c e.szt_c e.szd_c, unstructured) covstr(e.par_o e.szt_o e.szd_o, unstructured) standardized"],
+  "commands": [
+    "sem (Par -> par_i par_c par_o) (Szt -> szt_i szt_c szt_o) (Szd -> szd_i szd_c szd_o), covstr(e.par_i e.szt_i e.szd_i, unstructured) covstr(e.par_c e.szt_c e.szd_c, unstructured) covstr(e.par_o e.szt_o e.szd_o, unstructured) standardized"
+  ],
   "status": "gap",
-  "note": "Error covariances are not supported, and cov(e.x*e.y) and covstr() are silently ignored (the model is fitted without them). The same blocks the refitted model of [SEM] Example 9 (cov(e.anomia67*e.anomia71) cov(e.pwless67*e.pwless71); Stata chi2(4) = 4.78) and the full PoliticalDemocracy model of the lavaan tutorial (y1 ~~ y5, y2 ~~ y4 + y6, ...; lavaan chi2(35) = 38.125). Also, the data are a summary statistics dataset (sem_cu1)."
+  "note": "From build .123 cov() and covstr() are refused with a message (they were ignored); error covariances are not available yet. Earlier note: Error covariances are not supported, and cov(e.x*e.y) and covstr() are silently ignored (the model is fitted without them). The same blocks the refitted model of [SEM] Example 9 (cov(e.anomia67*e.anomia71) cov(e.pwless67*e.pwless71); Stata chi2(4) = 4.78) and the full PoliticalDemocracy model of the lavaan tutorial (y1 ~~ y5, y2 ~~ y4 + y6, ...; lavaan chi2(35) = 38.125). Also, the data are a summary statistics dataset (sem_cu1)."
 }

@@ -119,13 +119,13 @@
     const verb = P.verb.toLowerCase(), q = v => '"' + v + '"', rvec = vs => 'df[, c(' + vs.map(q).join(', ') + ')]';
     let vars = L.vars, out;
     // build .122: options each command carries out; any other is refused (it used to be ignored, printing another table)
-    { const OK = { summarize: ['detail', 'd', 'separator', 'sep', 'format'], mean: ['over', 'level'], tabstat: ['statistics', 'stats', 's', 'stat', 'by', 'format', 'nototal', 'columns', 'col', 'c'], correlate: ['covariance', 'cov'], pwcorr: ['obs', 'sig', 'star', 'print', 'bonferroni', 'bon', 'sidak'], tab1: ['missing', 'm', 'nofreq'], tab2: ['chi2', 'chi', 'row', 'column', 'col', 'cell', 'nofreq', 'v'] }[kind];
+    { const OK = { summarize: ['detail', 'd', 'separator', 'sep', 'format'], mean: ['over', 'level'], tabstat: ['statistics', 'stats', 's', 'stat', 'by', 'format', 'nototal', 'columns', 'col', 'c'], correlate: ['covariance', 'cov'], pwcorr: ['obs', 'sig', 'star', 'print', 'bonferroni', 'bon', 'sidak'], tab1: ['missing', 'm', 'nofreq', 'summarize', 'summ', 'sum', 'su', 'summa', 'summar', 'summari', 'summariz', 'means', 'mean', 'standard', 'freq', 'obs', 'nost', 'nomeans', 'nostandard', 'nofreq'], tab2: ['chi2', 'chi', 'row', 'column', 'col', 'cell', 'nofreq', 'v'] }[kind];
       if (OK) { const bad = Object.keys(O).find(k => !OK.includes(k)); if (bad) return fail(verb + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run (the table without it would differ from Stata\'s).'); } }
     try {
       if (kind === 'summarize' || kind === 'mean' || kind === 'tabstat') {
         if (!vars.length) vars = this._raw.names.filter((n, i) => this._raw.cols[i].k === 'n');
         if (kind === 'summarize' && wt === 'pw') return fail('pweights may not be used with summarize — use  mean ' + vars.join(' ') + ' [pw=' + wv + ']');
-        if (kind === 'summarize') out = O.detail || O.d ? this.cxSumDetail(vars, mk, w, wt) : this.cxSum(vars, mk, w, wt);
+        if (kind === 'summarize') out = O.detail || O.d ? this.cxSumDetail(vars, mk, w, wt, wv) : this.cxSum(vars, mk, w, wt, wv);
         else if (kind === 'mean' && O.over) { if (w) return fail('mean, over() with weights is not available here — run it without weights, or for one group at a time with if. Nothing was run.'); const ov = this.cxVarlist(String(O.over)); if (ov.bad.length || !ov.vars.length || ov.vars.length > 2) return fail('over() takes one or two variables'); out = this.cxMeanOver(vars, ov.vars, mk); }
         else if (kind === 'mean') out = this.cxMean(vars, mk, w, wt);
         else out = this.cxTabstat(vars, mk, w, O);
@@ -139,8 +139,20 @@
         out.expl = kind === 'correlate' ? 'Correlation matrix of ' + vars.join(', ') + ' using only rows complete on every variable' : 'Pairwise correlations of ' + vars.join(', ') + ': each pair uses all rows complete for that pair' + (O.sig ? ', with p-values' : '');
         out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt;
         out.r = kind === 'correlate' ? 'cor(' + rvec(vars) + ', use = "complete.obs")' : (O.sig ? 'psych::corr.test(' + rvec(vars) + ', adjust = "none")' : 'cor(' + rvec(vars) + ', use = "pairwise.complete.obs")');
+      } else if (kind === 'tab1' && Object.keys(O).some(k => /^su/.test(k))) {
+        // build .123: tabulate x, summarize(y) — the mean, standard deviation and frequency of y in each category of x
+        const sk = Object.keys(O).find(k => /^su/.test(k)), yl = this.cxVarlist(String(O[sk] === true ? '' : O[sk]));
+        if (yl.bad.length || yl.vars.length !== 1) return fail('summarize() takes one numeric variable, e.g.  tabulate foreign, summarize(mpg)');
+        if (vars.length !== 1) return fail('tabulate …, summarize() takes one row variable here');
+        if (w) return fail('tabulate …, summarize() with weights is not available here — run it without weights. Nothing was run.');
+        if (O.missing || O.m) return fail('tabulate …, summarize() with missing is not available here. Nothing was run.');
+        const yv = yl.vars[0], ya = this.cxNum(yv, mk); if (!ya) return fail(yv + ' is text — summarize() needs a numeric variable');
+        out = { tbl: this.cxTabSum(vars[0], yv, ya, mk, O), res: 'means of ' + yv + ' by ' + vars[0] };
+        out.expl = 'Mean, standard deviation and count of ' + yv + ' in each category of ' + vars[0]; out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + otxt;
+        out.r = 'aggregate(' + yv + ' ~ ' + vars[0] + ', data = df, FUN = function(v) c(mean = mean(v), sd = sd(v), n = length(v)))\nc(mean = mean(df$' + yv + ', na.rm = TRUE), sd = sd(df$' + yv + ', na.rm = TRUE), n = sum(!is.na(df$' + yv + ')))';
       } else if (kind === 'tab1') {
         if (!vars.length) return fail('tab1 needs a variable');
+        if (Object.keys(O).some(k => /^(means?|standard|freq|obs|nost|nomeans|nostandard)$/.test(k))) return fail('means, standard, freq and obs go with summarize(), e.g.  tabulate foreign, summarize(mpg)');
         out = { tbl: vars.map(v => (vars.length > 1 ? '-> tabulation of ' + v + '\n\n' : '') + this.cxTab1(v, mk, w, O)).join('\n\n'), res: vars.length + ' frequency table' + (vars.length === 1 ? '' : 's') };
         out.expl = 'Frequency table of ' + vars.join(', '); out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = vars.map(v => 'table(df$' + v + ', useNA = "' + (O.missing || O.m ? 'ifany' : 'no') + '")').join('\n');
       } else if (kind === 'tab2') {
@@ -188,7 +200,9 @@
     L.push('-'.repeat(lw + 1) + '+' + '-'.repeat(52));
     return { tbl: L.join('\n'), res: 'means of ' + vars.join(', ') + ' over ' + ov.join(' ') + ' · N = ' + this.fmtN(N) };
   }
-  cxSum(vars, mk, w, wt) {
+  // build .123: the Weight column is the sum of the weights as given (aweights are rescaled to mean 1 inside)
+  cxSumRawW(a, w, wv) { const rc = wv && this._raw.cols[this._raw.names.indexOf(wv)]; if (!rc) return NaN; let t = 0; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && Number.isFinite(w[i])) { const v = rc.k === 'n' ? rc.a[i] : Number(rc.a[i]); if (Number.isFinite(v)) t += v; } return t; }
+  cxSum(vars, mk, w, wt, wv) {
     const R = (v, n) => String(v).padStart(n), G = v => this.stataG(v), E = this._E, fw = wt === 'fw', notes = [];
     const head = w && !fw ? ['    Variable |     Obs      Weight        Mean   Std. dev.       Min        Max', '-------------+-----------------------------------------------------------------'] : ['    Variable |        Obs        Mean    Std. dev.       Min        Max', '-------------+---------------------------------------------------------'];
     let shown = 0;
@@ -197,14 +211,15 @@
       if (!a) { const h = this.cxTextNumberHint(v); if (h) notes.push('note: ' + h); return nm + ' |' + R(0, w && !fw ? 8 : 11); }
       const s = E.descNum(a, w); if (!s.n) return nm + ' |' + R(0, w && !fw ? 8 : 11); shown++; this._cpR = { N: s.n, sum_w: s.sw, mean: s.mean, Var: s.sd * s.sd, sd: s.sd, min: s.mn, max: s.mx, sum: s.mean * s.sw }; // r() for display / return list (build .106)
       if (fw) { const N = s.sw, sd = N > 1 ? Math.sqrt(this.cxSS(s) / (N - 1)) : NaN; return nm + ' |' + R(this.fmtN(N), 11) + R(G(s.mean), 12) + R(G(sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11); }
-      return w ? nm + ' |' + R(this.fmtN(s.n), 8) + R(G(s.sw), 12) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 10) + R(G(s.mx), 11) : nm + ' |' + R(this.fmtN(s.n), 11) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11);
+      const swR = w && wv ? this.cxSumRawW(a, w, wv) : s.sw; if (w && wv) this._cpR.sum_w = swR;
+      return w ? nm + ' |' + R(this.fmtN(s.n), 8) + R(Number.isInteger(swR) && swR < 1e11 ? String(swR) : G(swR), 12) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 10) + R(G(s.mx), 11) : nm + ' |' + R(this.fmtN(s.n), 11) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11);
     });
     const tbl = [...head, ...this.cxRows(rows, 5).map(r => r === null ? head[1] : r), ...notes].join('\n');
     return { tbl, res: shown + ' of ' + vars.length + ' variable' + (vars.length === 1 ? '' : 's') + ' summarized' };
   }
   cxSS(s) { let ss = 0; for (let i = 0; i < s.n; i++) ss += s.ws[i] * (s.xs[i] - s.mean) ** 2; return ss; }
   cxPct(s, p) { const target = p * s.sw; let cum = 0; for (let i = 0; i < s.n; i++) { cum += s.ws[i]; if (cum >= target - 1e-9 * Math.max(1, s.sw)) { if (Math.abs(cum - target) < 1e-9 * Math.max(1, s.sw) && i + 1 < s.n) return (s.xs[i] + s.xs[i + 1]) / 2; return s.xs[i]; } } return s.xs[s.n - 1]; }
-  cxSumDetail(vars, mk, w, wt) {
+  cxSumDetail(vars, mk, w, wt, wv) {
     const R = (v, n) => String(v).padStart(n), G = v => this.stataG(v), E = this._E, blocks = [];
     for (const v of vars) {
       const a = this.cxNum(v, mk), lab = (this.effMeta(v) || {}).label || v;
@@ -215,11 +230,14 @@
       for (let i = 0; i < s.n; i++) { const d = s.xs[i] - m, wi = s.ws[i]; m2 += wi * d * d; m3 += wi * d * d * d; m4 += wi * d * d * d * d; }
       m2 /= sw; m3 /= sw; m4 /= sw;
       const sd = wt === 'fw' ? (sw > 1 ? Math.sqrt(m2 * sw / (sw - 1)) : NaN) : s.sd, obs = wt === 'fw' ? sw : s.n;
+      // build .123: Sum of wgt. is the sum of the weights as given (aweights are rescaled to mean 1 for the computations,
+      // which printed the number of rows: 50 for census [aw=pop], where Stata prints 225,907,472)
+      let swRaw = sw; if (w && wv && wt !== 'fw') { const rc = this._raw.cols[this._raw.names.indexOf(wv)]; if (rc) { swRaw = 0; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && Number.isFinite(w[i])) { const v = rc.k === 'n' ? rc.a[i] : Number(rc.a[i]); if (Number.isFinite(v)) swRaw += v; } } }
       const P = [0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99].map(p => this.cxPct(s, p)), lbl = [' 1%', ' 5%', '10%', '25%', '50%', '75%', '90%', '95%', '99%'];
-      this._cpR = { N: obs, sum_w: sw, mean: m, Var: sd * sd, sd, skewness: m3 / Math.pow(m2, 1.5), kurtosis: m4 / (m2 * m2), sum: m * sw, min: s.xs[0], max: s.xs[s.n - 1], p1: P[0], p5: P[1], p10: P[2], p25: P[3], p50: P[4], p75: P[5], p90: P[6], p95: P[7], p99: P[8] };
+      this._cpR = { N: obs, sum_w: swRaw, mean: m, Var: sd * sd, sd, skewness: m3 / Math.pow(m2, 1.5), kurtosis: m4 / (m2 * m2), sum: m * sw, min: s.xs[0], max: s.xs[s.n - 1], p1: P[0], p5: P[1], p10: P[2], p25: P[3], p50: P[4], p75: P[5], p90: P[6], p95: P[7], p99: P[8] };
       const sm = i => i < s.n ? R(G(s.xs[i]), 15) : R('', 15), lg = i => s.n - 4 + i >= 0 && s.n - 4 + i < s.n ? R(G(s.xs[s.n - 4 + i]), 15) : R('', 15), side = (k, val) => '       ' + k.padEnd(12) + R(val, 11);
       const L = [title, '-'.repeat(61), '      Percentiles      Smallest',
-        lbl[0] + R(G(P[0]), 13) + sm(0), lbl[1] + R(G(P[1]), 13) + sm(1), lbl[2] + R(G(P[2]), 13) + sm(2) + side('Obs', this.fmtN(obs)), lbl[3] + R(G(P[3]), 13) + sm(3) + side('Sum of wgt.', G(sw)), '',
+        lbl[0] + R(G(P[0]), 13) + sm(0), lbl[1] + R(G(P[1]), 13) + sm(1), lbl[2] + R(G(P[2]), 13) + sm(2) + side('Obs', this.fmtN(obs)), lbl[3] + R(G(P[3]), 13) + sm(3) + side('Sum of wgt.', Number.isInteger(swRaw) ? this.fmtN(swRaw) : G(swRaw)), '',
         lbl[4] + R(G(P[4]), 13) + R('', 15) + side('Mean', G(m)), ' '.repeat(24) + 'Largest' + side('Std. dev.', G(sd)),
         lbl[5] + R(G(P[5]), 13) + lg(0), lbl[6] + R(G(P[6]), 13) + lg(1) + side('Variance', G(sd * sd)), lbl[7] + R(G(P[7]), 13) + lg(2) + side('Skewness', G(m3 / Math.pow(m2, 1.5))), lbl[8] + R(G(P[8]), 13) + lg(3) + side('Kurtosis', G(m4 / (m2 * m2)))];
       blocks.push(L.map(x => x.replace(/\s+$/, '')).join('\n'));
@@ -294,6 +312,19 @@
     return { tbl: out.map(x => x.replace(/\s+$/, '')).join('\n'), res: vars.length + ' variables, pairwise' };
   }
   cxOrder(name, labels) { return this.descOrder(name, labels.map(l => ({ label: l }))).map(r => r.label); }
+  cxTabSum(v, yv, ya, mk, O) {
+    const R = (x, n) => String(x).padStart(n), a = this.cxLab(v, mk), E = this._E, g8 = x => { if (!Number.isFinite(x)) return '.'; let t = String(Number(x.toPrecision(8))); if (t.length > 10) t = x.toExponential(3); return t.replace(/^(-?)0\./, '$1.'); };
+    const fr = E.freqOf(a, null), order = this.descOrder(v, fr.rows).map(r => String(r.label)), acc = new Map(order.map(l => [l, []])), all = [];
+    for (let i = 0; i < a.length; i++) { if (mk && !mk[i]) continue; if (a[i] == null || !Number.isFinite(ya[i])) continue; const k = String(a[i]); if (!acc.has(k)) acc.set(k, []); acc.get(k).push(ya[i]); all.push(ya[i]); }
+    const st = x => { const n = x.length, m = n ? x.reduce((s2, u) => s2 + u, 0) / n : NaN, sd = n > 1 ? Math.sqrt(x.reduce((s2, u) => s2 + (u - m) ** 2, 0) / (n - 1)) : NaN; return [m, sd, n]; };
+    const showM = !(O.nomeans), showS = !(O.nostandard || O.nost), showF = !(O.nofreq), lw = Math.min(24, Math.max(11, v.length, ...order.map(l => l.length)));
+    const hdr = [showM ? '        Mean' : '', showS ? '   Std. dev.' : '', showF ? '       Freq.' : ''].join(''), W = hdr.length;
+    const row = (l, x) => { const [m, sd, n] = st(x); return R(String(l).slice(0, lw), lw) + ' |' + (showM ? R(g8(m), 12) : '') + (showS ? R(g8(sd), 12) : '') + (showF ? R(this.fmtN(n), 12) : ''); };
+    const out = [R('', lw) + ' |' + ('  Summary of ' + yv).padEnd(W), R(this.abbr(v, lw), lw) + ' |' + hdr, '-'.repeat(lw + 1) + '+' + '-'.repeat(W)];
+    for (const l of [...acc.keys()]) if (acc.get(l).length) out.push(row(l, acc.get(l)));
+    out.push('-'.repeat(lw + 1) + '+' + '-'.repeat(W), row('Total', all));
+    return out.join('\n');
+  }
   cxTab1(v, mk, w, O) {
     const R = (x, n) => String(x).padStart(n), G = x => this.stataG(x), a = this.cxLab(v, mk), E = this._E;
     const fr = E.freqOf(a, w), rows = this.descOrder(v, fr.rows).slice();

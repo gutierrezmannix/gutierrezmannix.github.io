@@ -7,7 +7,9 @@
     "url": "https://www.stata.com/manuals/rpoisson.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/dollhill3.dta",
-  "commands": ["poisson deaths smokes i.agecat, exposure(pyears) irr"],
+  "commands": [
+    "poisson deaths smokes i.agecat, exposure(pyears) irr"
+  ],
   "expect": [
     {
       "after": 0,
@@ -19,16 +21,60 @@
         "Pseudo R2": "0.9321"
       },
       "rows": {
-        "smokes": ["1.425519", ".1530638", "3.30", "0.001", "1.154984", "1.759421"],
-        "45–54": ["4.410584", ".8605197", "7.61", "0.000", "3.009011", "6.464997"],
-        "55–64": ["13.8392", "2.542638", "14.30", "0.000", "9.654328", "19.83809"],
-        "65–74": ["28.51678", "5.269878", "18.13", "0.000", "19.85177", "40.96395"],
-        "75–84": ["40.45121", "7.775511", "19.25", "0.000", "27.75326", "58.95885"],
-        "_cons": [".0003636", ".0000697", "-41.30", "0.000", ".0002497", ".0005296"],
-        "ln(pyears)": ["1"]
+        "smokes": [
+          "1.425519",
+          ".1530638",
+          "3.30",
+          "0.001",
+          "1.154984",
+          "1.759421"
+        ],
+        "45–54": [
+          "4.410584",
+          ".8605197",
+          "7.61",
+          "0.000",
+          "3.009011",
+          "6.464997"
+        ],
+        "55–64": [
+          "13.8392",
+          "2.542638",
+          "14.30",
+          "0.000",
+          "9.654328",
+          "19.83809"
+        ],
+        "65–74": [
+          "28.51678",
+          "5.269878",
+          "18.13",
+          "0.000",
+          "19.85177",
+          "40.96395"
+        ],
+        "75–84": [
+          "40.45121",
+          "7.775511",
+          "19.25",
+          "0.000",
+          "27.75326",
+          "58.95885"
+        ],
+        "_cons": [
+          ".0003636",
+          ".0000697",
+          "-41.30",
+          "0.000",
+          ".0002497",
+          ".0005296"
+        ],
+        "ln(pyears)": [
+          "1"
+        ]
       }
     }
   ],
-  "status": "ok",
-  "note": "Level labels are written with the en dash stored in the dataset's value label (\"45–54\"); the PDF text shows \"45--54\". exposure() and irr are silently ignored (log likelihood -33.98742, LR chi2(5) = 631.36, coefficients instead of IRRs), so every number differs."
+  "status": "gap",
+  "note": "Refused with a message (build .122): poisson …, exposure() — not available yet. Stata's numbers stay in the case. Earlier note: Level labels are written with the en dash stored in the dataset's value label (\"45–54\"); the PDF text shows \"45--54\". exposure() and irr are silently ignored (log likelihood -33.98742, LR chi2(5) = 631.36, coefficients instead of IRRs), so every number differs."
 }

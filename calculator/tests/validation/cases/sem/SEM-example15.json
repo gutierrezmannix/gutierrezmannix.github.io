@@ -6,7 +6,9 @@
     "where": "sem (Phys -> phyab1-4) (Appear -> appear1-4) (Peer -> peerrel1-4) (Par -> parrel1-4) (Nonacad -> Phys Appear Peer Par)",
     "url": "https://www.stata.com/manuals/semexample15.pdf"
   },
-  "commands": ["sem (Phys -> phyab1 phyab2 phyab3 phyab4) (Appear -> appear1 appear2 appear3 appear4) (Peer -> peerrel1 peerrel2 peerrel3 peerrel4) (Par -> parrel1 parrel2 parrel3 parrel4) (Nonacad -> Phys Appear Peer Par)"],
+  "commands": [
+    "sem (Phys -> phyab1 phyab2 phyab3 phyab4) (Appear -> appear1 appear2 appear3 appear4) (Peer -> peerrel1 peerrel2 peerrel3 peerrel4) (Par -> parrel1 parrel2 parrel3 parrel4) (Nonacad -> Phys Appear Peer Par)"
+  ],
   "status": "gap",
-  "note": "A factor measured only by other factors cannot be fitted: the page drops any factor without observed items, and the paths into or out of it, without a message, so this command silently fits a four-factor CFA with free factor covariances instead of the second-order model (checked on test data: sem (Hi -> Lo) (Lo -> a b c) fits Lo alone). Also, the data are a summary statistics dataset (sem_hcfa1)."
+  "note": "From build .123 a factor measured only by other factors is refused with a message (it was dropped without one). Earlier note: A factor measured only by other factors cannot be fitted: the page drops any factor without observed items, and the paths into or out of it, without a message, so this command silently fits a four-factor CFA with free factor covariances instead of the second-order model (checked on test data: sem (Hi -> Lo) (Lo -> a b c) fits Lo alone). Also, the data are a summary statistics dataset (sem_hcfa1)."
 }

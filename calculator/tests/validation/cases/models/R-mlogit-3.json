@@ -7,23 +7,100 @@
     "url": "https://www.stata.com/manuals/rmlogit.pdf"
   },
   "data": "https://www.stata-press.com/data/r19/sysdsn1.dta",
-  "commands": ["mlogit insure nonwhite, base(2)", "mlogit, rrr"],
+  "commands": [
+    "mlogit insure nonwhite, base(2)",
+    "mlogit, rrr"
+  ],
   "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "616",
+        "LR chi2(2)": "9.62",
+        "Prob > chi2": "0.0081",
+        "Pseudo R2": "0.0086",
+        "Log likelihood": "-551.78348"
+      },
+      "rows": {
+        "nonwhite": [
+          "-.6608212",
+          ".2157321",
+          "-3.06",
+          "0.002",
+          "-1.083648",
+          "-.2379942"
+        ],
+        "_cons": [
+          ".1879149",
+          ".0937644",
+          "2.00",
+          "0.045",
+          ".0041401",
+          ".3716896"
+        ],
+        "nonwhite @2": [
+          "-.2828627",
+          ".3977302",
+          "-0.71",
+          "0.477",
+          "-1.0624",
+          ".4966742"
+        ],
+        "_cons @2": [
+          "-1.754019",
+          ".1805145",
+          "-9.72",
+          "0.000",
+          "-2.107821",
+          "-1.400217"
+        ]
+      }
+    },
     {
       "after": 1,
       "values": {
+        "Number of obs": "616",
         "LR chi2(2)": "9.62",
         "Prob > chi2": "0.0081",
-        "Pseudo R2": "0.0086"
+        "Pseudo R2": "0.0086",
+        "Log likelihood": "-551.78348"
       },
       "rows": {
-        "Indemnity     nonwhite1": [".516427", ".1114099", "-3.06", "0.002", ".3383588", ".7882073"],
-        "Indemnity   (Intercept)": ["1.206731", ".1131483", "2.00", "0.045", "1.004149", "1.450183"],
-        "Uninsure      nonwhite1": [".7536233", ".2997387", "-0.71", "0.477", ".3456255", "1.643247"],
-        "Uninsure    (Intercept)": [".1730769", ".0312429", "-9.72", "0.000", ".1215024", ".2465434"]
+        "nonwhite": [
+          ".516427",
+          ".1114099",
+          "-3.06",
+          "0.002",
+          ".3383588",
+          ".7882073"
+        ],
+        "_cons": [
+          "1.206731",
+          ".1131483",
+          "2.00",
+          "0.045",
+          "1.004149",
+          "1.450183"
+        ],
+        "nonwhite @2": [
+          ".7536233",
+          ".2997387",
+          "-0.71",
+          "0.477",
+          ".3456255",
+          "1.643247"
+        ],
+        "_cons @2": [
+          ".1730769",
+          ".0312429",
+          "-9.72",
+          "0.000",
+          ".1215024",
+          ".2465434"
+        ]
       }
     }
   ],
-  "status": "gap",
-  "note": "Replay (`mlogit, rrr`) and the rrr option are not available (base() refused too)."
+  "status": "ok",
+  "note": "Supported from build .123 (mlogit base() with the outcome's numeric value, rrr, replay; Stata's layout). Before: Replay (`mlogit, rrr`) and the rrr option are not available (base() refused too)."
 }

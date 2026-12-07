@@ -8,7 +8,23 @@ squares). An audit compared it with lavaan 0.7-3 on 15 simulated designs:
 - a badly fitting model and a Heywood case (N = 40, saturated);
 - missing data (8–12%) and skewed data for ADF.
 
-**What matches.** For ML and MLMV, everything matched lavaan (`information = "observed"`) to about 10⁻⁵:
+**Build 2026-12-07.123: full precision, Stata's standard errors.** ML and MLMV now iterate to the exact
+maximum: after the quasi-Newton start, Fisher scoring uses the analytic gradient (for MLMV, summed over the
+missing-data patterns), and the standard errors come from the analytic observed information (Stata's OIM;
+for MLMV it includes the cross terms between the covariance parameters and the means). Before, the fit
+stopped near 10⁻⁶ (MLMV near 10⁻⁴) and the standard errors came from a second difference of a numerical
+gradient, off in the 4th–5th digit in ill-conditioned models. Against the fully converged solution (Newton on
+lavaan's analytic gradient to |g| ≈ 10⁻¹⁵), the estimates now agree to about 10⁻¹¹ and the standard errors to
+about 10⁻⁹. Every number Stata prints in [SEM] Examples 1, 3, 9, 20 and 26 (ML and MLMV) is matched to the last
+digit, or, where Stata stopped iterating early, to the fully converged value (`calculator/VALIDATION.md`).
+RMSEA follows each program's formula: Stata's `estat gof` divides by N − 1, lavaan by N. The Stata table and the
+Stata dialect show Stata's value, the lavaan text and the R dialect show lavaan's.
+Models the page does not fit are refused with a message rather than misread: paths from observed variables
+into factors (MIMIC), factors measured only by other factors, fixed values other than one `@1` anchor per
+factor, error covariances, multiple groups, and the `vce()`, `standardized`, `group()`, `cov()`, `covstr()`,
+`means()` options.
+
+**What matches (build .115).** For ML and MLMV, everything matched lavaan (`information = "observed"`) to about 10⁻⁵:
 estimates, standard errors, standardized coefficients (std.all), χ², CFI, TLI, RMSEA, SRMR (without the means)
 and the log likelihood. In 1,500 simulated samples, the 95% intervals covered the true loading 94.8% of the time
 and the true path 93.9%. The χ² test rejected a true model 5.9% of the time at n = 300.

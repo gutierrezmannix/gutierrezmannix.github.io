@@ -443,12 +443,20 @@
         return fail('mcompare(' + mc + ') is not available here — use tukey, dunnett, bonferroni or noadjust');
       }
       case 'mlogit': case 'probit': case 'nbreg': case 'qreg': {
-        if (v0 === 'qreg') only('quantile'); else only();
+        if (v0 === 'qreg') only('quantile'); else if (v0 === 'mlogit') only('baseoutcome', 'rrr'); else only();
+        // build .123: mlogit replay (mlogit, rrr) shows the last fit again with the display options
+        if (v0 === 'mlogit' && !T.length) { const L = this._cpMlLast; if (!L) return fail('mlogit needs an outcome and at least one predictor');
+          const bad = Object.keys(O).find(k => !/^(rrr|level|nolog)$/.test(k)); if (bad) return fail('replaying mlogit takes only display options (rrr, level()); option ' + bad + ' needs the variables again');
+          T.push(...L.T); const disp = { rrr: O.rrr, level: O.level }; Object.keys(O).forEach(k => delete O[k]); Object.assign(O, L.O); delete O.rrr; delete O.level; if (disp.rrr) O.rrr = true; if (disp.level !== undefined) O.level = disp.level; }
+        if (v0 === 'mlogit') this._cpMlLast = { T: T.slice(), O: Object.assign({}, O) };
         if (T.length < 2) return fail(v0 + ' needs an outcome and at least one predictor');
         const y = V(T[0]), X = terms(T.slice(1)), opts = {};
         if (v0 === 'qreg') { const q = O.quantile !== undefined ? numArg(O.quantile, 'quantile()') : 0.5, tau = q >= 1 ? q / 100 : q; if (!(tau > 0 && tau < 1)) return fail('quantile() takes a number between 0 and 1 (or 1 and 99)'); opts.tau = tau; }
         // build .122: Stata's conventions — probit's observed-information SEs, mlogit fitted to full convergence
         if (v0 === 'probit') opts.information = 'observed'; if (v0 === 'mlogit') opts.tight = true; if (v0 === 'probit' || v0 === 'mlogit') opts.stataHead = true;
+        if (v0 === 'mlogit') { const bo = Object.keys(O).find(k => k.length >= 4 && 'baseoutcome'.startsWith(k)); if (bo) { const bv = String(O[bo]).trim(), code = Number(bv); if (O[bo] === true || bv === '' || !Number.isFinite(code)) return fail('baseoutcome() takes the outcome\'s numeric value, e.g. base(2)');
+            const vl = this._raw.vlabs && this._raw.vlabs[y]; opts.base = vl && vl.has && vl.has(code) ? vl.get(code) : String(code); }
+          if (O.rrr) opts.rrr = true; }
         return this.cpEngRun({ mlogit: 'multinomial', probit: 'probit', nbreg: 'negbin', qreg: 'quantile' }[v0], { y: [y], predictors: X.vars.filter(v => v !== y) }, opts, Object.assign(ctx, { treat: X.treat }));
       }
       case 'mixed': case 'xtmixed': case 'melogit': case 'mepoisson': case 'menbreg': {

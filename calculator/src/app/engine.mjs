@@ -182,6 +182,12 @@ async function dtaRead(buf, prog) {
     const mi = head.indexOf('<map>'); if (mi < 0) throw new Error(u8.length < 2000 ? DTA_CUT : 'malformed .dta (no map).');
     const offs = []; for (let i = 0; i < 14; i++) offs.push(Number(dv.getBigUint64(mi + 5 + i * 8, le)));
     if (offs[13] > u8.length) throw new Error(DTA_CUT); // the map's last entry is where the file ends
+    // build .123: some files carry a wrong map entry (census.dta, release 117, gives 0 for <variable_labels>, so the labels
+    // were read from the file header); each section is checked against its tag and searched for when the map is off
+    { const TAGS = [null, null, 'variable_types', 'varnames', 'sortlist', 'formats', 'value_label_names', 'variable_labels', 'characteristics', 'data', 'strls', 'value_labels'], enc = new TextEncoder();
+      const isAt = (o, t) => { const tb = enc.encode('<' + t + '>'); if (!(o >= 0 && o + tb.length <= u8.length)) return false; for (let k = 0; k < tb.length; k++) if (u8[o + k] !== tb[k]) return false; return true; };
+      const find = (t, from) => { const tb = enc.encode('<' + t + '>'); outer: for (let o = Math.max(0, from); o + tb.length <= u8.length; o++) { for (let k = 0; k < tb.length; k++) if (u8[o + k] !== tb[k]) continue outer; return o; } return -1; };
+      let prev = mi; for (let k = 2; k < TAGS.length; k++) { if (!isAt(offs[k], TAGS[k])) { const o = find(TAGS[k], prev); if (o >= 0) offs[k] = o; } if (offs[k] > prev) prev = offs[k]; } }
     const W = rel >= 118 ? { name: 129, lbl: 129, vlab: 321 } : { name: 33, lbl: 33, vlab: 81 };
     const dec = rel >= 118 ? new TextDecoder('utf-8') : (() => { const u = new TextDecoder('utf-8', { fatal: true }), w = new TextDecoder('windows-1252'); return { decode: b => { try { return u.decode(b); } catch (e) { return w.decode(b); } } }; })();
     const rdFixed = (start, width, count) => { const out = []; for (let i = 0; i < count; i++) { const a = start + i * width; let e = a; const cap = a + width; while (e < cap && u8[e] !== 0) e++; out.push(dec.decode(u8.subarray(a, e))); } return out; };
@@ -820,7 +826,8 @@ export function sandwichV(bread, rows, vce, n, p, family) {
   const meat = Array.from({ length: P }, () => new Float64Array(P));
   const addOuter = u => { for (let r = 0; r < P; r++) { const ur = u[r]; if (!ur) continue; const M = meat[r]; for (let c = 0; c < P; c++) M[c] += ur * u[c]; } };
   let df, G = 0, H = 0, single = 0;
-  if (kind === 'robust') { for (const rw of rows) addOuter(rw.s); const f = family ? n / (n - 1) : n / (n - p); for (const M of meat) for (let c = 0; c < P; c++) M[c] *= f; df = family ? 0 : n - p; }
+  // build .123: vce.hc 'hc2' / 'hc3' (OLS; the scores arrive already divided by sqrt(1-h) or 1-h): no df factor, as Stata
+  if (kind === 'robust') { for (const rw of rows) addOuter(rw.s); const f = vce.hc ? 1 : family ? n / (n - 1) : n / (n - p); for (const M of meat) for (let c = 0; c < P; c++) M[c] *= f; df = family ? 0 : n - p; }
   else {
     const S = new Map();
     for (const rw of rows) { const h = kind === 'svy' && vce.st ? String(rw.st) : '_'; const g = vce.cl ? String(rw.cl) : '#' + rw.i; let Sh = S.get(h); if (!Sh) { Sh = new Map(); S.set(h, Sh); } let u = Sh.get(g); if (!u) { u = new Float64Array(P); Sh.set(g, u); } for (let r = 0; r < P; r++) u[r] += rw.s[r]; }
@@ -859,8 +866,9 @@ function waldF(b, V, df, svyAdj) {
 }
 
 // ---- variance inflation factors (Stata: estat vif) on the estimation rows of a regression
-export function vifOf(ya, preds, w) {
-  const cols = [];
+// build .123: unc — Stata's estat vif, uncentered: [(X'X)^-1]_jj * sum x_j^2 with the constant as a column (_cons listed)
+export function vifOf(ya, preds, w, unc) {
+  const cols = []; if (unc) cols.push({ label: '_cons', f: () => 1 });
   for (const pr of preds) {
     if (pr.kind === 'num') cols.push({ label: pr.name, f: i => pr.a[i] });
     else for (let l = 1; l < pr.levels.length; l++) { const L = pr.levels[l]; cols.push({ label: pr.name + ' = ' + L, f: i => (pr.a[i] === L ? 1 : 0), cat: pr }); }
@@ -876,7 +884,7 @@ export function vifOf(ya, preds, w) {
     n++; sw += wi; for (let j = 0; j < k; j++) sw0[j] += wi * cols[j].f(i); rows.push(i);
   }
   if (n < k + 2) return { error: 'not enough rows' };
-  const mu = Array.from(sw0, v => v / sw);
+  const mu = unc ? new Float64Array(k) : Array.from(sw0, v => v / sw);
   for (const i of rows) { const wi = w ? w[i] : 1; for (let j = 0; j < k; j++) x[j] = cols[j].f(i) - mu[j]; for (let a = 0; a < k; a++) { const xa = x[a] * wi; const Sa = S[a]; for (let b = a; b < k; b++) Sa[b] += xa * x[b]; } }
   for (let a = 0; a < k; a++) for (let b = 0; b < a; b++) S[a][b] = S[b][a];
   const sd = Array.from({ length: k }, (_, j) => Math.sqrt(S[j][j]));
@@ -1015,10 +1023,12 @@ function regressCore(ya, preds, w, vce) {
       zrow[0] = 1; for (let r = 1; r < p; r++) zrow[r] = (xrow[r] - ctr[r]) / scl[r];
       qz.add(zrow, y, wi);
       const ee = (y - fh) * wi, s = new Float64Array(p); for (let r = 0; r < p; r++) s[r] = zrow[r] * ee;
-      rows.push({ i, s, cl: vce.cl ? vce.cl[i] : null, st: vce.st ? vce.st[i] : null });
+      rows.push({ i, s, cl: vce.cl ? vce.cl[i] : null, st: vce.st ? vce.st[i] : null, z: vce.hc ? Float64Array.from(zrow) : null, w: wi });
     }
-    const solz = qz.solve();
-    const sv = sandwichV(solz.aliased.length ? inv : solz.inv, rows, vce, cnt, p, null);
+    const solz = qz.solve(), bread = solz.aliased.length ? inv : solz.inv;
+    // HC2 / HC3: the leverage h = w z' (Z'WZ)^-1 z of each row (in the centred and scaled design, the same hat values)
+    if (vce.hc === 'hc2' || vce.hc === 'hc3') for (const rw of rows) { let h = 0; for (let a = 0; a < p; a++) { let t = 0; for (let c = 0; c < p; c++) t += bread[a][c] * rw.z[c]; h += rw.z[a] * t; } h *= rw.w; if (!(h < 1)) return { error: 'vce(' + vce.hc + ') cannot be computed: an observation has leverage 1 (it alone determines a coefficient).' }; const k = vce.hc === 'hc2' ? 1 / Math.sqrt(1 - h) : 1 / (1 - h); for (let r = 0; r < p; r++) rw.s[r] *= k; }
+    const sv = sandwichV(bread, rows, vce, cnt, p, null);
     if (sv.error) return sv;
     const Vz = sv.V, T = Array.from({ length: p }, () => new Float64Array(p));
     T[0][0] = 1; for (let r = 1; r < p; r++) { T[0][r] = -ctr[r] / scl[r]; T[r][r] = 1 / scl[r]; }
@@ -1218,7 +1228,8 @@ function glmCore(ya, preds, w, family, vce) {
     X.push(Array.from(xrow)); yr.push(y); wr.push(wi); ri.push(i);
   }
   const n = X.length;
-  if (n < p + 2) return { error: 'not enough complete rows (' + n + ') for ' + p + ' parameters.' };
+  // build .123: a predictor collinear in these rows is left out first (as Stata, which then fits on the rows there are)
+  if (n < p + 2) { if (n > 0) { const f0 = irls(X, yr, wr, p, family); if (f0 && f0.aliasSol) { const so = f0.aliasSol; return { error: aliasMessage(so, terms.map(t => t.label)), aliased: so.aliased.map(j => terms[j].label), constTerms: so.aliased.filter(j => (so.constant || []).includes(j)).map(j => terms[j].label) }; } } if (n < p + 1) return { error: 'not enough complete rows (' + n + ') for ' + p + ' parameters.' }; }
   if (yr.every(v => v === yr[0])) return { error: 'the outcome is ' + yr[0] + ' in every complete row — nothing to model.' };
   if (family === 'logistic') { const separation = logitPredictionCheck(X, yr, ri, preds, terms); if (separation) return logitPredictionError(separation, n, N - n); }
   const fit = irls(X, yr, wr, p, family);
@@ -2231,11 +2242,77 @@ export function semFit(cols, names, spec) {
   const hess = (F, th) => { const n = th.length, H = Array.from({ length: n }, () => new Float64Array(n)); for (let j = 0; j < n; j++) { const h = 1e-4 * Math.max(1, Math.abs(th[j])), tj = th[j]; th[j] = tj + h; const ga = numGrad(F, th); th[j] = tj - h; const gb = numGrad(F, th); th[j] = tj; for (let i = 0; i < n; i++) H[i][j] = (ga[i] - gb[i]) / (2 * h); } for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { const v = (H[i][j] + H[j][i]) / 2; H[i][j] = H[j][i] = v; } return H; };
   // pattern log-likelihood part (FIML):  sum_g n_g [ log|S_oo| + tr(S_oo^-1 (C_g + d d')) ] / N
   const Fpat = (Sig, mu) => { let tot = 0; for (const g of pats) { const o = g.o, k = o.length, A = o.map(a => o.map(c => Sig[a][c])), L = mChol(A); if (!L) return Infinity; let ld = 0; for (let i = 0; i < k; i++) ld += 2 * Math.log(L[i][i]); const inv = mCholInv(L), d = o.map((a, t) => g.mg[t] - mu[a]); let tr = 0; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) tr += inv[i][j] * (g.C[j][i] + d[j] * d[i]); tot += g.n * (ld + tr); } return tot / N; };
+  const hstep = v => 1e-5 * Math.max(1, Math.abs(v));
+  const dSig = th0 => { const th1 = Array.from(th0); return th1.map((v, j) => { const h = hstep(v); th1[j] = v + h; const a = build(th1); th1[j] = v - h; const b = build(th1); th1[j] = v; if (!a || !b) return null; return a.Sig.map((r, i) => Float64Array.from(r, (x, k) => (x - b.Sig[i][k]) / (2 * h))); }); };
+  const trAB = (A, B) => { let t = 0; for (let i = 0; i < p; i++) for (let k = 0; k < p; k++) t += A[i][k] * B[k][i]; return t; };
+  const mlParts = th0 => { const b = build(th0); if (!b) return null; const L = mChol(b.Sig); if (!L) return null; const Si = mCholInv(L), D = dSig(th0); if (D.some(x => !x)) return null;
+    const SiS = mMul(Si, S), R = mMul(SiS, Si).map((r, i) => Float64Array.from(r, (x, k) => Si[i][k] - x)), M = D.map(Dj => mMul(Si, Dj));
+    const g = D.map(Dj => trAB(R, Dj)), I = M.map(Mi => M.map(Mj => trAB(Mi, Mj))); return { Si, SiS, R, D, M, g, I }; };
+  const mlPolish = th0 => {
+    let th1 = th0, f1 = Fml(th1), ok = false;
+    for (let it = 0; it < 200; it++) { const pt = mlParts(th1); if (!pt) return null; const Ii = mInv(pt.I); if (!Ii) return null;
+      const step = Ii.map(r => r.reduce((a, x, j) => a + x * pt.g[j], 0)); let lam = 1, moved = false;
+      for (let h = 0; h < 40; h++) { const tn = th1.map((v, k) => v - lam * step[k]), fn = Fml(tn); if (isFinite(fn) && fn <= f1 + 1e-15 * Math.abs(f1)) { th1 = tn; f1 = fn; moved = true; break; } lam /= 2; }
+      const sz = Math.max(...step.map((d, k) => Math.abs(d) * lam / Math.max(1, Math.abs(th1[k]))));
+      if (!moved || sz < 1e-13) { ok = sz < 1e-8; break; } }
+    // the observed Hessian of F at the solution
+    const pt = mlParts(th1); if (!pt) return null; const n = th1.length, H = Array.from({ length: n }, () => new Float64Array(n)), SiSSi = mMul(pt.SiS, pt.Si), N2 = pt.D.map(Dj => mMul(SiSSi, Dj)), tt = Array.from(th1);
+    for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
+      const hi = 1e-3 * Math.max(1, Math.abs(tt[i])), hj = 1e-3 * Math.max(1, Math.abs(tt[j])), ev = (di, dj) => { const a = tt[i], c = tt[j]; tt[i] = a + di; tt[j] = (i === j ? a + di : c) + (i === j ? 0 : dj); const b = build(tt); tt[i] = a; tt[j] = c; return b && b.Sig; };
+      let Dij; if (i === j) { const a = ev(hi, 0), b = ev(-hi, 0), c = build(tt).Sig; if (!a || !b) return null; Dij = a.map((r, u) => Float64Array.from(r, (x, w) => (x - 2 * c[u][w] + b[u][w]) / (hi * hi))); }
+      else { const a = ev(hi, hj), b = ev(hi, -hj), c = ev(-hi, hj), d = ev(-hi, -hj); if (!a || !b || !c || !d) return null; Dij = a.map((r, u) => Float64Array.from(r, (x, w) => (x - b[u][w] - c[u][w] + d[u][w]) / (4 * hi * hj))); }
+      const v = trAB(pt.R, Dij) - trAB(pt.M[j], pt.M[i]) + trAB(pt.M[j], N2[i]) + trAB(N2[j], pt.M[i]);
+      H[i][j] = H[j][i] = v; }
+    const Hi = mInv(H); if (!Hi) return null;
+    return { th: th1, conv: ok, se: th1.map((_, k) => Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN) };
+  };
+  // FIML over the missing-data patterns: x = [theta (q), mu (p)]; per pattern f = log|S_oo| + tr(S_oo^-1 W), W = C + d d'
+  const sub = (A, o) => o.map(a => Float64Array.from(o, c => A[a][c]));
+  const mvParts = (x, wantH) => {
+    const th0 = x.slice(0, q), mu = x.slice(q), b = build(th0); if (!b) return null; const D = dSig(th0); if (D.some(z => !z)) return null;
+    const nP = q + p, g = new Float64Array(nP), I = Array.from({ length: nP }, () => new Float64Array(nP)), per = [];
+    for (const gp of pats) { const o = gp.o, k = o.length, w = gp.n / N, So = sub(b.Sig, o), L = mChol(So); if (!L) return null; const Si = mCholInv(L), d = o.map((a, t) => gp.mg[t] - mu[a]);
+      const W = gp.C.map((r, i2) => Float64Array.from(r, (v, j2) => v + d[i2] * d[j2])), tr2 = (A, B) => { let t = 0; for (let i2 = 0; i2 < k; i2++) for (let j2 = 0; j2 < k; j2++) t += A[i2][j2] * B[j2][i2]; return t; };
+      const SiW = mMul(Si, W), SiWSi = mMul(SiW, Si), R = Si.map((r, i2) => Float64Array.from(r, (v, j2) => v - SiWSi[i2][j2])), Dg = D.map(Dj => sub(Dj, o)), M = Dg.map(Dj => mMul(Si, Dj)), Sid = Si.map(r => r.reduce((a2, v, t) => a2 + v * d[t], 0));
+      for (let i2 = 0; i2 < q; i2++) { g[i2] += w * tr2(R, Dg[i2]); for (let j2 = 0; j2 <= i2; j2++) { const v = w * tr2(M[i2], M[j2]); I[i2][j2] += v; if (j2 !== i2) I[j2][i2] += v; } }
+      o.forEach((a, t) => { g[q + a] += -2 * w * Sid[t]; o.forEach((c, u) => { I[q + a][q + c] += 2 * w * Si[t][u]; }); });
+      if (wantH) per.push({ o, k, w, Si, R, M, Nn: Dg.map(Dj => mMul(SiWSi, Dj)), MSid: M.map(Mi => Mi.map(r => r.reduce((a2, v, t) => a2 + v * Sid[t], 0))), tr2 }); }
+    return { g, I, per };
+  };
+  const mlmvPolish = x0 => {
+    let x = x0, f1 = (() => { const b = build(x.slice(0, q)); return b ? Fpat(b.Sig, x.slice(q)) : Infinity; })(), ok = false;
+    const Fx = z => { const b = build(z.slice(0, q)); return b ? Fpat(b.Sig, z.slice(q)) : Infinity; };
+    for (let it = 0; it < 300; it++) { const pt = mvParts(x, false); if (!pt) return null; const Ii = mInv(pt.I); if (!Ii) return null;
+      const step = Ii.map(r => r.reduce((a, v, j) => a + v * pt.g[j], 0)); let lam = 1, moved = false;
+      for (let h = 0; h < 40; h++) { const xn = x.map((v, k) => v - lam * step[k]), fn = Fx(xn); if (isFinite(fn) && fn <= f1 + 1e-15 * Math.abs(f1)) { x = xn; f1 = fn; moved = true; break; } lam /= 2; }
+      const sz = Math.max(...step.map((d, k) => Math.abs(d) * lam / Math.max(1, Math.abs(x[k]))));
+      if (!moved || sz < 1e-13) { ok = sz < 1e-8; break; } }
+    const pt = mvParts(x, true); if (!pt) return null; const nP = q + p, H = Array.from({ length: nP }, () => new Float64Array(nP)), th0 = x.slice(0, q), tt = Array.from(th0), base = build(tt).Sig;
+    for (let i = 0; i < q; i++) for (let j = 0; j <= i; j++) {
+      const hi = 1e-3 * Math.max(1, Math.abs(tt[i])), hj = 1e-3 * Math.max(1, Math.abs(tt[j]));
+      const at = (di, dj) => { const a = tt[i], c = tt[j]; tt[i] = a + di; if (i !== j) tt[j] = c + dj; const b = build(tt); tt[i] = a; tt[j] = c; return b && b.Sig; };
+      let Dij; if (i === j) { const a = at(hi, 0), b = at(-hi, 0); if (!a || !b) return null; Dij = a.map((r, u) => Float64Array.from(r, (v, w2) => (v - 2 * base[u][w2] + b[u][w2]) / (hi * hi))); }
+      else { const a = at(hi, hj), b = at(hi, -hj), c = at(-hi, hj), d = at(-hi, -hj); if (!a || !b || !c || !d) return null; Dij = a.map((r, u) => Float64Array.from(r, (v, w2) => (v - b[u][w2] - c[u][w2] + d[u][w2]) / (4 * hi * hj))); }
+      let v = 0; for (const P2 of pt.per) v += P2.w * (P2.tr2(P2.R, sub(Dij, P2.o)) - P2.tr2(P2.M[j], P2.M[i]) + P2.tr2(P2.M[j], P2.Nn[i]) + P2.tr2(P2.Nn[j], P2.M[i]));
+      H[i][j] = H[j][i] = v; }
+    // d2f / dtheta_i dmu_a = 2 (S_oo^-1 Sig_i S_oo^-1 d)_a; d2f / dmu dmu' = 2 S_oo^-1
+    for (const P2 of pt.per) { for (let i = 0; i < q; i++) P2.o.forEach((a, t) => { H[i][q + a] += 2 * P2.w * P2.MSid[i][t]; H[q + a][i] = H[i][q + a]; });
+      P2.o.forEach((a, t) => P2.o.forEach((c, u) => { H[q + a][q + c] += 2 * P2.w * P2.Si[t][u]; })); }
+    const Hi = mInv(H); if (!Hi) return null;
+    return { x, conv: ok, se: Array.from({ length: nP }, (_, k) => Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN) };
+  };
   let opt, th, Fmin, se, chisq, chi0, nuEst = null, nuSe = null, conv;
   const df0 = p * (p - 1) / 2;
   if (method === 'ml') {
     opt = bfgs(Fml, x0, 600); th = opt.x; Fmin = Math.max(0, opt.f); conv = opt.converged;
-    const Hi = mInv(hess(Fml, th)); se = th.map((_, k) => Hi && Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN);
+    // build .123: the ML solution to full precision and Stata's OIM standard errors. From the BFGS point, Fisher scoring
+    // with the analytic gradient g_i = tr[(Sig^-1 - Sig^-1 S Sig^-1) Sig_i] and expected information tr(Sig^-1 Sig_i
+    // Sig^-1 Sig_j); then the analytic observed Hessian of F = log|Sig| + tr(S Sig^-1) (V = 2 H^-1 / N). Sig_i and
+    // Sig_ij are central differences of the model (exact for loadings and variances, where Sig is a polynomial). It
+    // used a second difference of a numerical gradient (SEs off in the 4th-5th digit) and stopped near 1e-6.
+    const pol = mlPolish(Array.from(th));
+    if (pol) { th = pol.th; Fmin = Math.max(0, Fml(th)); conv = conv || pol.conv; opt = { x: th, f: Fmin, converged: conv }; se = pol.se; }
+    else { const Hi = mInv(hess(Fml, th)); se = th.map((_, k) => Hi && Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN); }
     chisq = N * Fmin; let ld0 = 0; for (let i = 0; i < p; i++) ld0 += Math.log(S[i][i]); chi0 = N * (ld0 - logdetS);
   } else if (method === 'adf') {
     const gd = Gam.map((r, e) => Math.sqrt(Math.max(0, r[e]))), Gs = Gam.map((r, e) => r.map((v, f) => gd[e] > 0 && gd[f] > 0 ? v / (gd[e] * gd[f]) : (e === f ? 0 : v)));
@@ -2285,10 +2362,13 @@ export function semFit(cols, names, spec) {
     const xs = Array.from(o1.x).concat(Array.from(emMu));
     const Fm = x => { const b = build(x); if (!b) return Infinity; return Fpat(b.Sig, x.slice ? x.slice(q) : Array.from(x).slice(q)); };
     opt = bfgs(Fm, Float64Array.from(xs), 900); conv = opt.converged;
-    const xx = opt.x; th = Array.from(xx).slice(0, q);
+    // build .123: Fisher scoring on the analytic FIML gradient to full precision, then the analytic observed Hessian
+    // (Stata's OIM) — it stopped near 1e-4 relative before (var(X) 94.06076 vs 94.04629)
+    let xx = opt.x, seAll = null; { const pol = mlmvPolish(Array.from(xx)); if (pol) { xx = pol.x; conv = conv || pol.conv; opt = { x: xx, f: Fm(xx), converged: conv }; seAll = pol.se; } }
+    th = Array.from(xx).slice(0, q);
     const Fsat = Fpat(emS, emMu);
     Fmin = Math.max(0, opt.f - Fsat);
-    const Hi = mInv(hess(Fm, Float64Array.from(xx))); const seAll = Array.from(xx, (_, k) => Hi && Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN);
+    if (!seAll) { const Hi = mInv(hess(Fm, Float64Array.from(xx))); seAll = Array.from(xx, (_, k) => Hi && Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN); }
     se = seAll.slice(0, q); nuEst = Array.from(xx).slice(q); nuSe = seAll.slice(q);
     chisq = N * Fmin;
     const bm = new Float64Array(p), bv = Array.from({ length: p }, () => new Float64Array(p)), c1 = new Float64Array(p), c2 = new Float64Array(p), cn = new Float64Array(p);
@@ -2306,6 +2386,8 @@ export function semFit(cols, names, spec) {
   const cfi = !isFinite(chi0) ? NaN : t1 < 1.5e-8 && t2 < 1.5e-8 ? 1 : 1 - t1 / t2;
   const tli = !isFinite(chi0) ? NaN : df > 0 && df0 > 0 ? ((chi0 / df0) - (chisq / df) < 0 && (chi0 / df0) - 1 < 0 ? 1 : ((chi0 / df0) - (chisq / df)) / ((chi0 / df0) - 1)) : 1;
   const rmsea = df > 0 ? Math.sqrt(Math.max(0, (chisq - df) / (df * (method === 'adf' ? N - 1 : N)))) : 0;
+  // build .123: Stata's estat gof divides by N - 1 ([SEM] Methods and formulas); lavaan's fitMeasures by N (rmsea above)
+  const rmseaStata = df > 0 ? Math.sqrt(Math.max(0, (chisq - df) / (df * (N - 1)))) : 0;
   let sr = 0, cnt2 = 0; for (let i = 0; i < p; i++) for (let j = 0; j <= i; j++) { const d = (S[i][j] - Sig[i][j]) / Math.sqrt(S[i][i] * S[j][j]); sr += d * d; cnt2++; }
   const srmr = Math.sqrt(sr / cnt2);
   const est = P.map((pr, k) => { const b = th[k], s = se[k], z = b / s; return Object.assign({}, pr, { est: b, se: s, z, p: pZ(z) }); });
@@ -2322,7 +2404,7 @@ export function semFit(cols, names, spec) {
   const heywood = est.some(r => (r.type === 'theta' || (r.type === 'psi' && r.i === r.j)) && r.est < 0);
   const r2Lat = Array.from({ length: m }, (_, i) => endo[i] ? 1 - (est.find(r => r.type === 'psi' && r.i === i && r.j === i) || { est: 0 }).est / Phi[i][i] : NaN);
   const improper = heywood || r2Lat.some(v => isFinite(v) && (v < 0 || v > 1)) || est.some(r => r.type === 'beta' && isFinite(r.std) && Math.abs(r.std) > 1) || est.some(r => r.type === 'lam' && isFinite(r.std) && Math.abs(r.std) > 1.0001) || est.some(r => r.type === 'psi' && r.i !== r.j && isFinite(r.std) && Math.abs(r.std) > 1.0001);
-  return { method, ll, improper, N, dropped: n0 - N, patterns: pats ? pats.length : 1, p, q, df, chisq, pv, cfi: Math.min(1, Math.max(0, cfi)), tli, rmsea, srmr, est, converged: conv, heywood, endo, r2Lat, names, factors: spec.factors.map(f => f.name), phi: Phi };
+  return { method, ll, improper, N, dropped: n0 - N, patterns: pats ? pats.length : 1, p, q, df, chisq, pv, cfi: Math.min(1, Math.max(0, cfi)), tli, rmsea, rmseaStata, srmr, est, converged: conv, heywood, endo, r2Lat, names, factors: spec.factors.map(f => f.name), phi: Phi };
 }
 
 export function semDiagram(R, fit, o) {
@@ -5430,7 +5512,7 @@ export function tsdFromDays(codes, to) {
 // GM26 time-series dates end
 
 // GM26 analysis engine begin
-// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 410881396b02a78d) — do not edit.
+// GENERATED by tools/engine/bundle.mjs from src/engine (source hash a746501878f15d82) — do not edit.
 const GMEngineFactory = function () {
 "use strict";
 const __m = {};
@@ -8116,7 +8198,9 @@ const formulaText = (ctx, des) => ctx.y[0] + ' ~ ' + des.termLabels.join(' + ') 
 
 // ---------- multinomial: nnet::multinom(ff, trace = FALSE, maxit = 1000, Hess = TRUE) ----------
 register('multinomial', ctx => {
-  const des = start(ctx), yf = ctx.group(ctx.value('y'));
+  // build .123: options.base — the outcome compared with (Stata's baseoutcome(); the first level otherwise)
+  const des = start(ctx), yf0 = ctx.group(ctx.value('y')), bsel = ctx.opt('base', null);
+  let yf = yf0; if (bsel != null && bsel !== '') { const k0 = yf0.levels.indexOf(String(bsel)); need(k0 >= 0, 'base(): the outcome has no value ' + bsel + '.'); const ord = [k0, ...yf0.levels.map((_, k) => k).filter(k => k !== k0)], inv = new Map(ord.map((k, i) => [k, i])); yf = { nlevels: yf0.nlevels, levels: ord.map(k => yf0.levels[k]), codes: yf0.codes.map(c => c == null ? c : inv.get(c)) }; }
   need(yf.nlevels >= 3, 'Select an outcome with at least three categories.');
   // nnet with size = 0, skip = TRUE, softmax: per output unit the weights [bias, x1…xp]; class 1 and biases fixed at 0
   const X = des.X, n = X.length, p = X[0].length, K = yf.nlevels, lev = yf.levels, cls = yf.codes, np1 = p + 1, nw = K * np1;
@@ -8145,7 +8229,14 @@ register('multinomial', ctx => {
   const zc = D.qnorm(1 - ctx.alpha / 2), rows = [];
   for (let a = 0; a < K - 1; a++) for (let j = 0; j < p; j++) { const b = coef[a][j], s = se[a][j], z = b / s; rows.push([lev[a + 1], des.names[j], b, s, z, 2 * D.pnorm(-Math.abs(z)), b - zc * s, b + zc * s]); }
   ctx.table('Multinomial coefficients', ['Outcome', 'Term', 'Estimate', 'SE', 'Z', 'P', 'Lower', 'Upper'], rows);
-  if (ctx.opt('stataHead', false)) { const nk = new Array(K).fill(0); cls.forEach(c => { if (c != null) nk[c]++; }); const ll0 = nk.reduce((t, c) => t + (c ? c * Math.log(c / n) : 0), 0); stataHead(ctx, -fit.value, ll0, (K - 1) * (p - 1)); }
+  if (ctx.opt('stataHead', false)) { const nk = new Array(K).fill(0); cls.forEach(c => { if (c != null) nk[c]++; }); const ll0 = nk.reduce((t, c) => t + (c ? c * Math.log(c / n) : 0), 0); stataHead(ctx, -fit.value, ll0, (K - 1) * (p - 1));
+    // build .123: Stata's mlogit table — one block per outcome (the base outcome named), factor levels under their
+    // variable, _cons last; rows [outcome, term, factor, level, b, se, z, p, lo, hi]
+    const tl = ctx.rhs(), fac = j => { const a = des.assign[j]; if (!a) return ['_cons', '', '']; const v = (tl[a - 1] || ''); const col = ctx.d.has && ctx.d.has(v) ? ctx.d.get(v) : null; return col && col.levels ? [v, v, des.names[j].slice(v.length)] : [des.names[j], '', '']; };
+    // rrr: relative-risk ratios exp(b), SE exp(b) se, the interval exponentiated (z and p unchanged)
+    const rrr = !!ctx.opt('rrr', false), srows = []; for (let a = 0; a < K - 1; a++) { const order = [...Array(p).keys()].filter(j => des.assign[j]).concat([...Array(p).keys()].filter(j => !des.assign[j])); for (const j of order) { const b = coef[a][j], s = se[a][j], z = b / s, [tn, fv, lv] = fac(j), lo = b - zc * s, hi = b + zc * s; srows.push(rrr ? [lev[a + 1], tn, fv, lv, Math.exp(b), Math.exp(b) * s, z, 2 * D.pnorm(-Math.abs(z)), Math.exp(lo), Math.exp(hi)] : [lev[a + 1], tn, fv, lv, b, s, z, 2 * D.pnorm(-Math.abs(z)), lo, hi]); } }
+    ctx.table('Stata mlogit', ['Outcome', 'Term', 'Factor', 'Level', 'b', 'se', 'z', 'p', 'lo', 'hi'], srows);
+    ctx.table('Stata mlogit info', ['Key', 'Value'], [['base', lev[0]], ['depvar', ctx.y[0]], ['level', 1 - ctx.alpha], ['rrr', rrr ? 1 : 0], ['order', yf0.levels.join('\u0001')]]); }
   ctx.note('Reference outcome: ' + lev[0]);
   const edf = (K - 1) * L.qrR(X).rank, dev = 2 * fit.value, hdr = ''.padEnd(8) + des.names.map(s => s.padStart(12)).join('');
   const mat = m => m.map((r, a) => lev[a + 1].padEnd(8) + r.map(v => fmtSig(v, 6).padStart(12)).join(''));

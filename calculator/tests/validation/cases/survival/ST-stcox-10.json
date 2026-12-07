@@ -1,8 +1,16 @@
 {
-  "id": "ST-stcox-10", "area": "survival",
-  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox", "where": "Remarks and examples, Cox regression with shared frailty: stcox age female, shared(patient) (catheter)", "url": "https://www.stata.com/manuals/ststcox.pdf" },
+  "id": "ST-stcox-10",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] stcox",
+    "where": "Remarks and examples, Cox regression with shared frailty: stcox age female, shared(patient) (catheter)",
+    "url": "https://www.stata.com/manuals/ststcox.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/catheter.dta",
-  "commands": ["stset time, fail(infect)", "stcox age female, shared(patient)"],
+  "commands": [
+    "stset time, fail(infect)",
+    "stcox age female, shared(patient)"
+  ],
   "status": "gap",
-  "note": "Console gap: shared() frailty is refused by stcox; Breslow ties not available."
+  "note": "From build .123 stcox uses Breslow ties and streg the PH metric by default, as Stata; what remains is below. Console gap: shared() frailty is refused by stcox"
 }
