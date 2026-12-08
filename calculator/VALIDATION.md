@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .128
+# How the calculator's numbers are checked — build .129
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -11,7 +11,7 @@ breaks a result is caught before it is published.
 | 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 147 of 149 runnable examples match every printed number (4,890 numbers); 2 differ by design; 99 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
-| 6. Stata 19 itself | the same 626 commands run in a licensed Stata 19 (two runs), every printed number and every stored result kept | every validation case, the SEM examples and the robustness cases | 8,874 of 9,194 printed numbers match to Stata's last digit; the other 320 are explained (float storage, convergence tolerance); 3 bugs found and fixed |
+| 6. Stata 19 itself | the same 626 commands run in a licensed Stata 19 (two runs), every printed number and every stored result kept | every validation case, the SEM examples and the robustness cases | 8,874 of 9,194 printed numbers match to Stata's last digit; the other 320 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
 
 Beyond these, every analysis is compared with R as it is built (tests/engine, tests/r): 510 engine cases are rerun
 against R's own output, and the post-estimation commands and the models the console fits itself are checked on a
@@ -117,8 +117,8 @@ Once the results are returned, they become a test: every build is compared with 
 ### Builds .127 and .128: the runs in Stata 19
 
 The pack was run in Stata 19 on 7 December 2026: 265 cases, 589 commands, then part 2 (7 cases, 37 commands: the SEM
-examples and boottest). What Stata printed and stored is kept in `tests/stata-cert/results/` (the logs, with the
-folder path shortened, and the results files). It is now a test:
+examples and boottest, run again once boottest could load). What Stata printed and stored is kept in
+`tests/stata-cert/results/` (the logs, with the folder path shortened, and the results files). It is now a test:
 `node --test calculator/tests/stata-cert.test.mjs` (about 2 minutes) runs every command again in the calculator's
 console and compares, with `tests/stata-cert/compare.mjs`:
 - each number Stata printed, to one unit in the last digit Stata printed;
@@ -154,11 +154,21 @@ command the calculator refuses in a case it supports.
   equal. Examples 3 and 9 (11 models): Stata 19 prints exactly the manual's numbers, which stop short of
   convergence; the calculator prints the fully converged solution (section 4). The 246 differences, from the 6th
   significant digit, are all there. Example 10 (a formative MIMIC path) is not available yet and is refused.
-- **`boottest`** could not run: the copy installed from SSC is compiled by StataNow (19.5), and Stata 19 cannot load
-  it (`boottest_stata() not found`, r(3499)); `update all` does not change that. The package ships its source, so
-  the do-file now checks that boottest loads and, if not, says how to rebuild it for the Stata at hand
-  (`findfile boottest.mata` then `do "`r(fn)'"`). Its steps are kept for the next run; `wildbootstrap`, Stata's own
-  command, covers the same method.
+- **`boottest`** (Roodman's, from SSC). The copy SSC installs is compiled by StataNow (19.5), and Stata 19 cannot load
+  it (r(3499); `update all` does not change that). It ships its source, so it was rebuilt for Stata 19
+  (`findfile boottest.mata` then `do "`r(fn)'"`); the do-file now checks this and says so. Then all 7 runs compare
+  (`compare.mjs`, `compareBoot`, against boottest's `r()`):
+  - *With 8 clusters* boottest uses all 256 Rademacher sign patterns, as the calculator does, so nothing is random.
+    The t statistics agree to 15 digits and the p-values exactly (40/256, 16/256, 56/256, 128/256 and, after the
+    weighted regression, 14/256). The whole p-value curve agrees too: at every point of boottest's grid (`r(plot)`, 25
+    points per test, 150 in all) p is the same.
+  - *The confidence sets differ slightly* (spending: [−.1542, .7702] in Stata, [−.1506, .7690] here). boottest's
+    `search()` stops early: when p is within 1/B of 5% (2/B for equal-tail p), when the p at its trial point is not
+    between the two ends' (frequent when p moves in steps of 1/256), or when the interval is narrower than `ptol()`.
+    The same search, run on the calculator's p-value curve, gives every one of Stata's 12 bounds to 9 digits. Stata's
+    bounds are points where p is already below 5% (12/256); the calculator prints the exact points where p crosses 5%.
+  - *With random draws* (Webb weights; 30 clusters, 99,999 draws), the p-values and the p at Stata's bounds agree
+    within simulation error.
 - **Stata's own errors.** `R-logit-tn2` does not converge, as in the manual. In 3 cases not available yet
   (`ME-mixed-11`, `ME-mixed-12`, `XT-xtreg-4` step 1) and `SEM-example20-group`, Stata refused the command as the
   case writes it; those cases will be checked against the manual.

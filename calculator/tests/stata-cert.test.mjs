@@ -6,7 +6,7 @@
 // (tests/stata-cert/known-differences.json: Stata's float storage of generated variables, Stata's convergence
 // tolerance), and on any command the calculator refuses in a case it supports. About 2 minutes.
 // Build .128: the part-2 run (boottest and the SEM examples, gm26_certify_part2.do) is kept too, and e(V) is compared
-// at full precision as well as e(b).
+// at full precision as well as e(b), and boottest's r() against the console's boottest (compare.mjs, compareBoot).
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadRun, allCases, compareCase } from './stata-cert/compare.mjs';
 const DIR = new URL('./stata-cert/results/', import.meta.url), runs = fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(f => f.endsWith('.results.txt.gz')).map(f => f.replace('.results.txt.gz', '')) : [];
@@ -15,13 +15,15 @@ const known = JSON.parse(fs.readFileSync(new URL('./stata-cert/known-differences
 for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async () => {
   const R = loadRun(new URL(run, DIR).pathname), out = [];
   for (const cs of allCases()) if (R.results.has(cs.id) || R.blocks.has(cs.id + '|0')) out.push(await compareCase(cs, R));   // a case that leaves nothing in e() or r() (tabstat) still has its log
-  let n = 0, ok = 0, exact = 0; const bad = [], refused = [], loose = [];
+  let n = 0, ok = 0, exact = 0, boots = 0; const bad = [], refused = [], loose = [], boot = [];
   for (const r of out) for (const s of r.steps || []) {
     const id = r.id + ':' + s.k, supported = r.status !== 'gap';
     if (s.printed && !s.random && supported) { n += s.printed.n; ok += s.printed.ok; if (s.printed.bad.length && !explained.has(id)) bad.push(id + ' ' + s.cmd + ' — ' + s.printed.bad.slice(0, 3).map(b => b.where + ': Stata ' + b.stata + ', calculator ' + b.calc).join('; ')); }
     if (s.exact && !s.random) { exact++; if (s.exact.maxB > 1e-6 && !explained.has(id)) loose.push(id + ' ' + s.cmd + ' — e(b) differs by ' + s.exact.maxB.toExponential(2) + ' (' + s.exact.worst.name + ')');
       if (s.exact.maxSE > 1e-6 && !explained.has(id)) loose.push(id + ' ' + s.cmd + ' — a standard error in e(V) differs by ' + s.exact.maxSE.toExponential(2) + ' (relative)'); }   // build .128: e(V) too
     if (supported && s.calc && !s.stata && !s.random) refused.push(id + ' ' + s.cmd + ' — ' + s.calc);
+    if (s.boot) { boots++; if (!s.boot.ok) boot.push(id + ' ' + s.cmd + ' — ' + s.boot.why.join('; ')); }   // build .128: boottest's r() (compare.mjs, compareBoot)
+    if (supported && s.calc && !s.stata && s.random && /^\s*boottest\b/.test(s.cmd)) refused.push(id + ' ' + s.cmd + ' — ' + s.calc);
   }
   console.log('  ' + run + ': ' + ok + ' of ' + n + ' printed numbers within the last digit Stata printed; ' + exact + ' fits compared at full precision');
   const floor = { 'stata19-2026-12-07': 6000, 'stata19-2026-12-07-part2': 2000 }[run] || 100;   // the comparison found the run's tables (the part-2 run is 7 cases)
@@ -29,4 +31,6 @@ for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async (
   assert.deepEqual(bad, [], 'printed numbers that differ from Stata, not explained');
   assert.deepEqual(loose, [], 'coefficients or standard errors that differ from Stata at full precision, not explained');
   assert.deepEqual(refused, [], 'commands the calculator refuses in cases it supports');
+  assert.deepEqual(boot, [], 'boottest results that differ from Stata\'s');
+  if (boots) console.log('  ' + run + ': ' + boots + ' boottest runs compared with Stata\'s r() (t, p, the p-value curve, the bounds)');
 });

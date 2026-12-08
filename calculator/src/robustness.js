@@ -161,6 +161,7 @@
     const R = this.rbBootRun(D, tests, o); if (R.error) return this.ceFail(R.error);
     // the same estimates as the fitted model
     if (R.res.some(x => Math.abs(x.b - e.b[kept[x.k]]) > 1e-6 * (Math.abs(x.b) + x.se))) return this.ceFail('boottest: the rows of the last model could not be rebuilt (were the data changed since?) — run regress again. Nothing was run.');
+    this._rbLastBoot = { G: R.meta.G, B: R.meta.B, type: R.meta.type, enumerated: !!R.meta.enumerated, ptype: o.ptype, level: o.level, res: R.res.map(x => ({ name: x.test.name, r: x.test.r, t: x.t, p: x.p, ci: x.ci ? x.ci.slice() : null, b: x.b, pAt: x.pAt })) };   // build .128: kept, as Stata's r(), for the comparison with Stata
     const lev = +o.level.toFixed(2), wName = { rademacher: 'Rademacher', webb: 'Webb', mammen: 'Mammen', normal: 'normal' }[R.meta.type], plab = { symmetric: 'Prob>|t|', equaltail: '2 × min(Prob<t, Prob>t)', lower: 'Prob<t', upper: 'Prob>t' }[o.ptype];
     const L = [...this.rbBootNote(R.meta, o)];
     R.res.forEach(x => {

@@ -238,6 +238,10 @@ The behavior follows boottest:
 
 The R lines use fwildclusterboot. It is archived on CRAN; install it from its GitHub or r-universe page.
 
+Compared with boottest in Stata 19 (VALIDATION.md): with every sign pattern, t and p are equal. The confidence set can
+be slightly wider in Stata. boottest's search for each bound stops once p is within 1/B of the level, and with 2^G
+draws p moves in steps of that size. The calculator prints the exact points where p crosses the level.
+
 Build .127 (found by the run in Stata 19, see VALIDATION.md):
 - `boottest` after a model with a typed weight (`regress y x [aw=w], vce(cluster g)`) uses that model's weight and
   sample, like the other post-estimation commands. Before, the weight was dropped and boottest found no estimates.

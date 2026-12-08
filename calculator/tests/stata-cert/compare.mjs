@@ -68,6 +68,64 @@ export function compareText(stataText, calcText) {
   }
   return out;
 }
+// boottest.mata's search() (boottest 4.5.4, GPL; Roodman): the bound in [x1, x2], where p crosses alpha
+export function boottestSearch(p, alpha, f1, x1, f2, x2, tol, ptol) {
+  let t = 0.5, x3, f3; const reldif = (u, v) => Math.abs(u - v) / (Math.abs(v) + 1);
+  for (let it = 0; it < 1000; it++) {
+    const x = x1 + t * (x2 - x1), fx = p(x);
+    if ((fx > f1) === (fx > f2)) return x;
+    if ((fx < alpha) === (f1 < alpha)) { x3 = x1; x1 = x; f3 = f1; f1 = fx; } else { x3 = x2; x2 = x1; x1 = x; f3 = f2; f2 = f1; f1 = fx; }
+    if (Math.abs(fx - alpha) < tol || reldif(x2, x1) < ptol) return Math.abs(f1 - alpha) < Math.abs(f2 - alpha) ? x1 : x2;
+    const phi1 = (f1 - f2) / (f3 - f2), phi1_2 = phi1 * phi1, xi1 = (x1 - x2) / (x3 - x2);
+    if (phi1_2 > xi1 || xi1 > phi1 + phi1 - phi1_2) t = 0.5;
+    else { t = ((f3 - alpha) / (f1 - f2) + (x3 - x1) / ((x2 - x1) * (f3 - f1)) * (f2 - alpha)) * (f1 - alpha) / (f3 - f2); t = Math.min(0.999999, Math.max(0.000001, t)); }
+  }
+  return NaN;
+}
+// boottest (build .128): Stata's r() against the console's last boottest, test by test.
+// t at full precision. With every Rademacher sign pattern (2^G draws) nothing is random: p must be equal, the whole
+// p-value curve must be equal on boottest's own grid (r(plot)), boottest's own search for the bounds, run on the
+// calculator's p-value curve, must give Stata's bounds, and the calculator's bounds must be the exact points where p
+// crosses 1 - level. With random draws,
+// p and p at Stata's bounds must be within 4 Monte Carlo standard errors.
+export function compareBoot(st, L) {
+  const K = L.res.length, get = (kind, name) => { const x = st.find(q => q.kind === kind && q.name === name); return x ? x.v : NaN; };
+  const reps = get('r', 'reps'), enumerated = L.enumerated && reps === L.B, a = 1 - L.level / 100, out = { enumerated, tests: [], ok: true, why: [] };
+  const bad = m => { out.ok = false; out.why.push(m); };
+  L.res.forEach((x, i) => {
+    const sfx = K > 1 ? '_' + (i + 1) : '', tS = get('r', 't' + sfx), pS = get('r', 'p' + sfx), ciK = 'r(CI' + sfx + ')';
+    const ci = st.filter(q => q.kind === ciK).map(q => q.v), grid = [];
+    for (const q of st.filter(q => q.kind === 'r(plot' + sfx + ')')) { const [row, col] = q.name.split('|'), j = +row.slice(1) - 1; (grid[j] = grid[j] || {})[col] = q.v; }
+    const t = { name: x.name, t: [tS, x.t], p: [pS, x.p], ci: [ci, x.ci] };
+    if (!(Math.abs(tS - x.t) <= 1e-8 * Math.max(1, Math.abs(tS)))) bad(x.name + ': t ' + tS + ' in Stata, ' + x.t + ' here');
+    const mc = p => 4 * Math.sqrt(2 * Math.max(p, 1 / reps) * (1 - p) / reps);
+    if (enumerated) {
+      if (Math.abs(pS - x.p) > 1e-12) bad(x.name + ': p ' + pS + ' in Stata, ' + x.p + ' here (all sign patterns)');
+      const pts = grid.filter(g => g && Number.isFinite(g.c1) && Number.isFinite(g.c2)); t.grid = pts.length;
+      for (const g of pts) if (Math.abs(x.pAt(g.c1) - g.c2) > 1e-9) { bad(x.name + ': p at ' + g.c1 + ' is ' + g.c2 + ' in Stata, ' + x.pAt(g.c1) + ' here'); break; }
+      // Stata's bounds: boottest adds the estimate (p = 1) to its grid, then searches each grid interval where p crosses
+      // 1 - level with search() in boottest.mata, which stops early: when p is within 1/B of 1 - level (2/B for
+      // equal-tail), when p at the trial point is not between the two ends' (likely with 2^G draws: p moves in steps),
+      // or when the interval is narrower than ptol. The same search, run on the calculator's p-value curve, must give
+      // Stata's bounds to 1e-9.
+      const tol = (1 + (L.ptype === 'equaltail')) / reps * 1.000001, ptol = get('r', 'ptol') || 1e-3;
+      const G2 = pts.map(g => [g.c1, g.c2]).concat(Number.isFinite(x.b) ? [[x.b, x.pAt(x.b)]] : []).sort((u, v) => u[0] - v[0]), br = [];
+      for (let j = 1; j < G2.length; j++) if ((G2[j - 1][1] > a) !== (G2[j][1] > a)) br.push([G2[j - 1], G2[j]]);
+      const found = br.map(([[x1, f1], [x2, f2]]) => boottestSearch(x.pAt, a, f1, x1, f2, x2, tol, ptol));
+      t.boottestSearch = found;
+      if (ci.length === 2 && found.length >= 2) [[ci[0], found[0]], [ci[1], found[found.length - 1]]].forEach(([bs, bf]) => {
+        if (!(Math.abs(bs - bf) <= 1e-9 * (1 + Math.abs(bs)))) bad(x.name + ': Stata\'s bound ' + bs + ', boottest\'s search on the p-value curve here ' + bf);
+      });
+      // the calculator's bounds: p steps across 1 - level there
+      if (x.ci) for (const [b, sgn] of [[x.ci[0], 1], [x.ci[1], -1]]) { const e = 1e-6 * (1 + Math.abs(b)); if (!(x.pAt(b - sgn * e) <= a && x.pAt(b + sgn * e) > a)) bad(x.name + ': p does not cross ' + a + ' at the bound ' + b); }
+    } else {
+      if (Math.abs(pS - x.p) > mc(pS)) bad(x.name + ': p ' + pS + ' in Stata, ' + x.p + ' here, beyond simulation error');
+      for (const b of ci) if (Math.abs(x.pAt(b) - a) > mc(a) + 1 / reps) bad(x.name + ': p here at Stata\'s bound ' + b + ' is ' + x.pAt(b));
+    }
+    out.tests.push(t);
+  });
+  return out;
+}
 export function loadRun(dir) {
   const f = n => [path.join(dir + n), path.join(dir + n + '.gz')].find(fs.existsSync);
   return { results: readStataResults(gz(f('.results.txt'))), blocks: logBlocks(gz(f('.log'))) };
@@ -87,10 +145,11 @@ export async function compareCase(cs, run) {
   for (let k = 0; k < cs.commands.length; k++) {
     const cmd = typeof cs.commands[k] === 'string' ? cs.commands[k] : cs.commands[k].cmd, st = S.get(k) || [], blk = run.blocks.get(cs.id + '|' + k);
     const stErr = st.find(x => x.kind === 'error'), skip = st.find(x => x.kind === 'skip');
-    let r; try { r = await V.run(c, cmd); } catch (e) { r = { error: String(e && e.message || e) }; }
+    c._rbLastBoot = null; let r; try { r = await V.run(c, cmd); } catch (e) { r = { error: String(e && e.message || e) }; }
     const step = { k, cmd, random: RANDOM.test(cmd) };
     if (skip) step.stata = 'skipped (' + skip.name + ')'; else if (stErr) step.stata = 'error r(' + stErr.text + ')';
     if (r.error) step.calc = 'error: ' + String(r.error).slice(0, 160);
+    if (!skip && !stErr && !r.error && /^\s*boottest\b/.test(cmd) && c._rbLastBoot && st.length) step.boot = compareBoot(st, c._rbLastBoot);
     if (!skip && !stErr && blk != null) {
       if (!r.error) step.printed = compareText(blk, r.text || '');
       // full precision: e(b) and the standard errors where the calculator keeps e() for this step
