@@ -95,6 +95,24 @@ in the calculator's console, as a student would, and compares every number print
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
 
+### The Stata check: the same commands run in real Stata
+
+The checks above use R, which runs here, and the numbers the Stata manuals print. Stata itself cannot run here, so
+`tests/stata-cert/` holds a pack for someone with Stata to run once per stable version of the calculator:
+
+- `gm26_certify.do` is written by `make-pack.mjs`. It covers every validation case (the manuals' examples, 262) and
+  the extra cases in `extra-cases.json`: the robustness table, HC2/HC3, `boottest` and `wildbootstrap` on the
+  synthetic `data/gm26_states.dta` and `data/gm26_clusters30.dta` (`make-data.R`).
+- After each command, it saves every result left in `e()` and `r()` to `gm26_results.txt`: scalars, `e(b)` with the
+  standard errors, and `r()` matrices such as `r(table)` and boottest's `r(CI)`. Values are written in Stata's
+  exact `%21x` form. The output goes to `gm26_certify.log`. A command that fails is noted with its return code, and
+  the run carries on.
+- `node calculator/tests/stata-cert/make-pack.mjs <folder>` writes the pack to give: the do-file, `README.txt`
+  (the steps, in plain words) and the datasets.
+- `results.mjs` reads the results file back, with `%21x` converted exactly.
+
+Once the results are returned, they become a test: every build is compared with that Stata, number by number.
+
 ### Build .126: the wild cluster bootstrap and the robustness table
 
 The wild cluster restricted bootstrap has no single "certified" answer with random draws: Stata's, R's and the
