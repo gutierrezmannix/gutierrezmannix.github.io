@@ -1,34 +1,137 @@
 [
-  { "id": "G-rb-1", "area": "robustness", "data": "gm26_states.dta",
-    "note": "The robustness table's columns and the wild cluster bootstrap on the 8-state example (build .126). With Rademacher weights and 8 clusters boottest enumerates all 256 sign patterns, so its p-values and intervals must match exactly; the Webb run (random draws) agrees within simulation error.",
-    "commands": [
-      "regress approval spending rural incumbent",
-      "regress approval spending rural incumbent, vce(robust)",
-      "regress approval spending rural incumbent, vce(hc2)",
-      "regress approval spending rural incumbent, vce(hc3)",
-      "regress approval spending rural incumbent, vce(cluster state)",
-      { "cmd": "boottest {spending} {rural} {incumbent}, reps(9999) nograph", "needs": "boottest" },
-      { "cmd": "boottest {spending = .5}, reps(9999) nograph", "needs": "boottest" },
-      { "cmd": "boottest spending, reps(9999) ptype(equaltail) nograph", "needs": "boottest" },
-      { "cmd": "boottest spending, reps(99999) weighttype(webb) seed(12345) nograph", "needs": "boottest" },
-      "regress approval spending rural incumbent [aw=w], vce(cluster state)",
-      { "cmd": "boottest spending, reps(9999) nograph", "needs": "boottest" },
-      { "cmd": "wildbootstrap regress approval spending rural incumbent, cluster(state) rseed(12345) reps(9999)", "needs": "stata18" }
-    ] },
-  { "id": "G-rb-2", "area": "robustness", "data": "gm26_clusters30.dta",
-    "note": "30 clusters of unequal size: Rademacher and Webb draws are random here (2^30 patterns), so p-values agree within simulation error at 99,999 draws.",
-    "commands": [
-      "regress y x1 x2 x3, vce(cluster cl)",
-      { "cmd": "boottest {x1} {x2}, reps(99999) seed(12345) nograph", "needs": "boottest" },
-      { "cmd": "boottest x1, reps(99999) weighttype(webb) seed(12345) nograph", "needs": "boottest" },
-      { "cmd": "wildbootstrap regress y x1 x2 x3, cluster(cl) rseed(12345) reps(99999)", "needs": "stata18" }
-    ] },
-  { "id": "G-rb-3", "area": "robustness", "data": "gm26_states.dta",
-    "note": "The robustness table for a logit: classical (OIM), robust and clustered standard errors, then average marginal effects.",
-    "commands": [
-      "logit won spending rural",
-      "logit won spending rural, vce(robust)",
-      "logit won spending rural, vce(cluster state)",
-      "margins, dydx(*)"
-    ] }
+ {
+  "id": "G-rb-1",
+  "area": "robustness",
+  "data": "gm26_states.dta",
+  "note": "The robustness table's columns and the wild cluster bootstrap on the 8-state example (build .126). With Rademacher weights and 8 clusters boottest enumerates all 256 sign patterns, so its p-values and intervals must match exactly; the Webb run (random draws) agrees within simulation error.",
+  "commands": [
+   "regress approval spending rural incumbent",
+   "regress approval spending rural incumbent, vce(robust)",
+   "regress approval spending rural incumbent, vce(hc2)",
+   "regress approval spending rural incumbent, vce(hc3)",
+   "regress approval spending rural incumbent, vce(cluster state)",
+   {
+    "cmd": "boottest {spending} {rural} {incumbent}, reps(9999) nograph",
+    "needs": "boottest"
+   },
+   {
+    "cmd": "boottest {spending = .5}, reps(9999) nograph",
+    "needs": "boottest"
+   },
+   {
+    "cmd": "boottest spending, reps(9999) ptype(equaltail) nograph",
+    "needs": "boottest"
+   },
+   {
+    "cmd": "boottest spending, reps(99999) weighttype(webb) seed(12345) nograph",
+    "needs": "boottest"
+   },
+   "regress approval spending rural incumbent [aw=w], vce(cluster state)",
+   {
+    "cmd": "boottest spending, reps(9999) nograph",
+    "needs": "boottest"
+   },
+   {
+    "cmd": "wildbootstrap regress approval spending rural incumbent, cluster(state) rseed(12345) reps(9999)",
+    "needs": "stata18"
+   }
+  ]
+ },
+ {
+  "id": "G-rb-2",
+  "area": "robustness",
+  "data": "gm26_clusters30.dta",
+  "note": "30 clusters of unequal size: Rademacher and Webb draws are random here (2^30 patterns), so p-values agree within simulation error at 99,999 draws.",
+  "commands": [
+   "regress y x1 x2 x3, vce(cluster cl)",
+   {
+    "cmd": "boottest {x1} {x2}, reps(99999) seed(12345) nograph",
+    "needs": "boottest"
+   },
+   {
+    "cmd": "boottest x1, reps(99999) weighttype(webb) seed(12345) nograph",
+    "needs": "boottest"
+   },
+   {
+    "cmd": "wildbootstrap regress y x1 x2 x3, cluster(cl) rseed(12345) reps(99999)",
+    "needs": "stata18"
+   }
+  ]
+ },
+ {
+  "id": "G-rb-3",
+  "area": "robustness",
+  "data": "gm26_states.dta",
+  "note": "The robustness table for a logit: classical (OIM), robust and clustered standard errors, then average marginal effects.",
+  "commands": [
+   "logit won spending rural",
+   "logit won spending rural, vce(robust)",
+   "logit won spending rural, vce(cluster state)",
+   "margins, dydx(*)"
+  ]
+ },
+ {
+  "id": "G-dg-1",
+  "area": "diagnostics",
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "note": "Regression diagnostics (build .130) beyond the manual's example 10: hettest's iid, fstat, varlist and rhs forms; szroeter with a varlist; ovtest, rhs; imtest, white; every influence statistic of predict, summarized; dfbeta; linktest after regress and logit (estat ic after linktest shows which results are active); estimates store, lrtest and estimates dir.",
+  "commands": [
+   "regress price weight foreign##c.mpg",
+   "estat hettest, iid",
+   "estat hettest, fstat",
+   "estat hettest weight mpg",
+   "estat hettest, rhs",
+   "estat szroeter, rhs",
+   "estat szroeter weight mpg, mtest(bonf)",
+   "estat ovtest, rhs",
+   "estat imtest, white",
+   "predict cd, cooksd",
+   "predict lev, leverage",
+   "predict rsta, rstandard",
+   "predict rstu, rstudent",
+   "predict dfw, dfbeta(weight)",
+   "predict dfi, dfits",
+   "predict cvr, covratio",
+   "predict wel, welsch",
+   "predict sr, stdr",
+   "summarize cd lev rsta rstu dfw dfi cvr wel sr",
+   "dfbeta",
+   "summarize _dfbeta_1 _dfbeta_2 _dfbeta_3 _dfbeta_4",
+   "linktest",
+   "estat ic",
+   "regress price weight foreign##c.mpg",
+   "estimates store full",
+   "regress price weight",
+   "estimates store small",
+   "lrtest full small",
+   "lrtest full small, stats",
+   "lrtest full",
+   "estimates dir",
+   "logit foreign weight mpg",
+   "linktest"
+  ]
+ },
+ {
+  "id": "G-dg-2",
+  "area": "diagnostics",
+  "status": "gap",
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "note": "What Stata does where the calculator refuses (build .130): the diagnostics after a robust or a weighted regression, and lrtest after a robust one. The calculator's answers are compared once Stata's are known.",
+  "commands": [
+   "regress price weight mpg, vce(robust)",
+   "estat hettest",
+   "estat ovtest",
+   "predict cdr, cooksd",
+   "predict levr, leverage",
+   "summarize cdr levr",
+   "regress price weight mpg [aw=displacement]",
+   "estat hettest",
+   "estat ovtest",
+   "estat imtest",
+   "predict cdw, cooksd",
+   "predict levw, leverage",
+   "predict rsw, rstudent",
+   "summarize cdw levw rsw"
+  ]
+ }
 ]

@@ -209,6 +209,27 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .130 — regression diagnostics
+
+Source: `src/diagnostics.js` (the commands) and `src/diagnostics.mjs` (the formulas; see REGRESSION.md). After
+`regress` without weights, as Stata prints them:
+
+| Command | What it does |
+|---|---|
+| `estat hettest` · `estat hettest x1 x2` · `estat hettest, rhs` · `, iid` · `, fstat` · `, rhs mtest(bonf)` | Breusch–Pagan / Cook–Weisberg test: on the fitted values, the named variables or all regressors; normal (default), Koenker's N·R² or F; `mtest()` one test per variable with Bonferroni, Holm or Šidák p-values, and the simultaneous test |
+| `estat szroeter x1, mtest(holm)` · `estat szroeter, rhs` | Szroeter's rank test, one row per variable |
+| `estat ovtest` · `estat ovtest, rhs` | Ramsey's RESET: powers of the fitted values, or of each regressor |
+| `estat imtest` · `estat imtest, white` | Cameron and Trivedi's decomposition (heteroskedasticity, skewness, kurtosis); `white` adds White's test |
+| `predict cd, cooksd` · `leverage` (`hat`) · `rstandard` · `rstudent` · `dfbeta(x)` · `dfits` · `covratio` · `welsch` · `stdr` | influence statistics of each row of the estimation sample (missing elsewhere) |
+| `dfbeta` · `dfbeta x1 x2, stub(db)` | one DFBETA variable per coefficient: `_dfbeta_1`, `_dfbeta_2` … |
+| `linktest` | the model refitted on its prediction (`_hat`) and its square (`_hatsq`), after `regress`, `logit`, `logistic`, `probit` and `poisson`; options are passed to the fit; no variables are left in the data |
+| `estimates store full` · `estimates restore full` · `estimates dir` · `estimates drop` · `estimates clear` | keep fitted models by name |
+| `lrtest full` · `lrtest full reduced` · `, stats` · `, force` · `, df(#)` | the likelihood-ratio test of nested models (`.` is the current one); refused after robust standard errors and with different samples, as in Stata, unless `force` |
+| `lvr2plot` · `avplot x` · `avplots` · `rvfplot` · `rvpplot x` | open Regression → 6 · Checks → Influence with that plot (the panel draws residuals against fitted values for `rvpplot`) |
+
+After `linktest`, the current results are those of the linktest regression. After a weighted or survey regression
+these commands are refused with a message.
+
 ## Build .126 — boottest and wildbootstrap
 
 Source: `src/robustness.js`, which also holds the Regression page's Robustness panel. They are the wild cluster

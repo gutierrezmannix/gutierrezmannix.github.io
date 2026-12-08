@@ -1,0 +1,51 @@
+"state","turnout","college","income","competitive"
+"Alabama",66.9,39.9,53.4,1
+"Alaska",71.7,26.8,98,1
+"Arizona",66.5,31.3,54.1,1
+"Arkansas",51.9,23.3,65.5,0
+"California",61.9,24.1,68.7,1
+"Colorado",60,29.5,43.5,1
+"Connecticut",62,24,61.7,1
+"Delaware",63.9,30.1,68.9,1
+"Florida",55.8,23.1,67.7,0
+"Georgia",61.2,34.6,64,0
+"Hawaii",81.4,41.8,95,1
+"Idaho",56.3,31.7,56.5,0
+"Illinois",57.8,29.3,70.5,1
+"Indiana",65.7,35.1,66.7,1
+"Iowa",60.3,28.3,69.8,0
+"Kansas",58.6,27.1,48.4,0
+"Kentucky",58.4,27.9,58,0
+"Louisiana",49.2,22.5,53.9,0
+"Maine",59.2,39.7,52.3,0
+"Maryland",50.8,29.2,58.7,0
+"Massachusetts",61.3,30.7,55.5,1
+"Michigan",57.3,26.8,63.3,0
+"Minnesota",61.2,31.4,64.3,0
+"Mississippi",57.7,34.6,66.4,0
+"Missouri",68.9,38.5,53.6,1
+"Montana",60.4,28,59.2,1
+"Nebraska",63.1,31.8,58.4,0
+"Nevada",47.2,20.6,71.2,0
+"New Hampshire",53.7,23,48,1
+"New Jersey",59.3,28.7,53.8,0
+"New Mexico",55,24.5,58,0
+"New York",59.8,29.7,61,0
+"North Carolina",50.9,27.8,64,1
+"North Dakota",70.8,42.9,53.2,1
+"Ohio",64.6,36.8,45,0
+"Oklahoma",66.7,28.1,59.5,1
+"Oregon",62.5,34.2,61.9,1
+"Pennsylvania",60.4,28.9,56.7,1
+"Rhode Island",71.9,51.5,55,1
+"South Carolina",64.9,38.1,68.9,1
+"South Dakota",60.2,22.5,75.3,1
+"Tennessee",55.1,26.4,86.7,0
+"Texas",58.3,31.6,49.9,0
+"Utah",57.2,29.1,56.4,0
+"Vermont",65.6,37,62.5,0
+"Virginia",63.8,37.9,63.1,1
+"Washington",64.1,36.9,57.4,0
+"West Virginia",64.2,32.2,54.1,1
+"Wisconsin",65.7,33.5,49.1,1
+"Wyoming",63.9,30.6,58.8,1

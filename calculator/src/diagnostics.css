@@ -1,0 +1,6 @@
+/* GM26 diagnostics (Regression → 6 · Checks → Influence) — built by tools/diagnostics.py */
+.rg .dg-plot{margin:6px 0 10px;max-width:760px}
+.rg .dg-plot svg{display:block;font-family:var(--fMono,'Space Mono',monospace)}
+.rg .dg-tbl tr.dg-hot td:first-child{color:#934425;font-weight:600}
+.rg .dg-tbl td.n{text-align:right;font-family:var(--fMono,'Space Mono',monospace);font-size:12px;white-space:nowrap}
+.rg .dg-tbl{margin-bottom:8px}

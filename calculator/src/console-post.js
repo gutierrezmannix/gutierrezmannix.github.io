@@ -1155,6 +1155,7 @@
   ceRun(s) {
     const w0 = (String(s).match(/^[A-Za-z_]\w*/) || [''])[0].toLowerCase();
     try {
+      if (this.dgRun) { const r = this.dgRun(s, w0); if (r !== false) return r; }   // build .130: regression diagnostics (src/diagnostics.js)
       if (w0 === 'predict') return this.cePredict(s);
       if (w0 === 'test') return this.ceTest(s, false);
       if (w0 === 'testparm') return this.ceTest(s, true);

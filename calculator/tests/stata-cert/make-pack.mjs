@@ -10,7 +10,7 @@ const cases = [];
 for (const d of fs.readdirSync(path.join(VAL, 'cases')).sort()) for (const f of fs.readdirSync(path.join(VAL, 'cases', d)).sort()) cases.push(JSON.parse(fs.readFileSync(path.join(VAL, 'cases', d, f), 'utf8')));
 const extra = JSON.parse(fs.readFileSync(path.join(HERE, 'extra-cases.json'), 'utf8'));
 // part 2: only the cases a first run could not do — the ones whose data are written here as CSV files, and boottest
-const PART2 = process.argv.includes('--part2');
+const PART2 = process.argv.includes('--part2'), PART3 = process.argv.includes('--part3'), SUF = PART3 ? '_part3' : PART2 ? '_part2' : '';
 const all = cases.concat(extra), q = s => '"' + String(s).replace(/"/g, "'") + '"';
 const build = (fs.readFileSync(path.join(HERE, '..', '..', 'tools', 'build.py'), 'utf8').match(/^BUILD = '([^']+)'/m) || [0, '?'])[1];
 const L = [];
@@ -20,8 +20,8 @@ L.push(
   '* and saves every result each command leaves in e() and r() at full precision. See README.txt.',
   '* It creates two files in this folder: gm26_results.txt and gm26_certify.log. Nothing else on the computer changes.',
   'clear all', 'set more off', 'set linesize 80', 'set graphics off',
-  'capture log close gm26', (PART2 ? 'log using gm26_certify_part2.log, text replace name(gm26)' : 'log using gm26_certify.log, text replace name(gm26)'),
-  'capture file close gm26', (PART2 ? 'file open gm26 using gm26_results_part2.txt, write text replace' : 'file open gm26 using gm26_results.txt, write text replace'),
+  'capture log close gm26', 'log using gm26_certify' + SUF + '.log, text replace name(gm26)',
+  'capture file close gm26', 'file open gm26 using gm26_results' + SUF + '.txt, write text replace',
   'file write gm26 "case" _tab "step" _tab "kind" _tab "name" _tab "hex" _tab "value" _n',
   'file write gm26 "about" _tab "-9" _tab "stata" _tab "version" _tab "" _tab "`c(stata_version)\'" _n',
   'file write gm26 "about" _tab "-9" _tab "stata" _tab "flavor" _tab "" _tab "`c(flavor)\' `c(os)\' `c(born_date)\'" _n',
@@ -81,7 +81,7 @@ L.push(
   '    }',
   'end', '');
 let nCmd = 0; const csvFiles = [];
-const runList = PART2 ? all.filter(cs => (cs.csv && !/^z\n1\n?$/.test(cs.csv)) || cs.commands.some(c0 => typeof c0 !== 'string' && c0.needs === 'boottest')) : all;
+const runList = PART3 ? all.filter(cs => cs.area === 'diagnostics') : PART2 ? all.filter(cs => (cs.csv && !/^z\n1\n?$/.test(cs.csv)) || cs.commands.some(c0 => typeof c0 !== 'string' && c0.needs === 'boottest')) : all;
 for (const cs of runList) {
   L.push('', '* ' + '='.repeat(70), '* ' + cs.id + (cs.source ? ' · ' + cs.source.title + ', ' + cs.source.where : cs.note ? ' · ' + cs.note.slice(0, 120) : ''), 'display as text _n "==== ' + cs.id + '"',
     'global GM26_LASTE ""', 'capture ereturn clear', 'capture estimates clear', 'set level 95');
@@ -97,8 +97,8 @@ for (const cs of runList) {
     nCmd++;
   });
 }
-L.push('', 'file close gm26', 'log close gm26', 'display as result _n "Done: ' + runList.length + ' cases, ' + nCmd + ' commands. Please send ' + (PART2 ? 'gm26_results_part2.txt and gm26_certify_part2.log' : 'gm26_results.txt and gm26_certify.log') + '."');
-const doText = L.join('\n') + '\n', doName = PART2 ? 'gm26_certify_part2.do' : 'gm26_certify.do';
+L.push('', 'file close gm26', 'log close gm26', 'display as result _n "Done: ' + runList.length + ' cases, ' + nCmd + ' commands. Please send ' + 'gm26_results' + SUF + '.txt and gm26_certify' + SUF + '.log' + '."');
+const doText = L.join('\n') + '\n', doName = 'gm26_certify' + SUF + '.do';
 fs.writeFileSync(path.join(HERE, doName), doText);
 console.log(doName + ': ' + runList.length + ' cases, ' + nCmd + ' commands');
 const out = process.argv.slice(2).find(a => !a.startsWith('--'));
@@ -106,7 +106,7 @@ if (out) {
   fs.mkdirSync(path.join(out, 'data'), { recursive: true });
   fs.writeFileSync(path.join(out, doName), doText);
   for (const cs of csvFiles) fs.writeFileSync(path.join(out, 'data', cs.id + '.csv'), cs.csv);
-  fs.copyFileSync(path.join(HERE, PART2 ? 'README_part2.txt' : 'README.txt'), path.join(out, 'README.txt'));
+  fs.copyFileSync(path.join(HERE, PART3 ? 'README_part3.txt' : PART2 ? 'README_part2.txt' : 'README.txt'), path.join(out, 'README.txt'));
   let n = 0; const want = new Set(runList.filter(c => c.data).map(c => path.basename(c.data)));
   for (const f of want) { for (const src of [path.join(VAL, '.cache', f), path.join(HERE, 'data', f)]) if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(out, 'data', f)); n++; break; } }
   console.log('pack in ' + out + ': ' + n + ' of ' + want.size + ' datasets included (the rest download in Stata)');

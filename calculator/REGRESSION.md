@@ -74,6 +74,62 @@ clusters are fewer than the coefficients. The random draws come from a seeded xo
 and R's, so with random draws p-values agree within simulation error (about ±0.003 at 99,999 draws); with
 enumeration they agree exactly.
 
+## Regression diagnostics (build .130)
+
+Source: `src/diagnostics.mjs` (the engine, copied into `src/app/engine.mjs` by `tools/diagnostics.py`) and
+`src/diagnostics.js` (the console commands and the page panel).
+
+**Step 6 · Checks** gains three checks for a linear model fitted without weights:
+- *Breusch–Pagan* (Stata's `estat hettest`): does the spread of the errors change with the fitted values? With
+  classical standard errors and p below the level, the check offers robust standard errors, as before. It replaces the
+  earlier rule of thumb (the correlation of |residuals| with the fitted values), which is kept for weighted models.
+- *Ramsey RESET* (`estat ovtest`): do powers of the fitted values add to the fit? A missing curve or interaction.
+- *Influential rows*: does a predictor change significance when the rows with a Cook's distance above 4/N are left
+  out? Otherwise, does one row have a Cook's distance above 1?
+
+**The Influence panel** follows Robustness in step 6:
+- a plot, chosen with *Plot*: leverage against the normalized squared residual (`lvr2plot`), the added-variable plot of
+  one predictor (`avplot`), or residuals against fitted values (`rvfplot`). The rows with a Cook's distance above 4/N
+  are marked and named by a column of the data (*Name the points by*: a column called state, country, name… is
+  chosen by itself, or a text column with a value for almost every row);
+- the most influential rows: Cook's distance, leverage, studentized residual and the DFBETA of the chosen predictor;
+- the model refitted without the rows above 4/N, next to the fit with every row, with the coefficients whose
+  significance changes shaded and said in words. Both fits use classical standard errors;
+- Copy Stata and Copy R.
+
+Typing `lvr2plot`, `avplot x`, `avplots`, `rvfplot` or `rvpplot x` in the console opens this panel with that plot.
+
+On more than 250,000 rows these checks take a few seconds, so step 6 waits for a click (*Run them*) instead of
+running them on its own (about 1.5 seconds for 300,000 rows and 8 coefficients).
+
+**Formulas** (the Stata 19 manual, [R] regress postestimation, Methods and formulas):
+- Leverage h is the diagonal of the hat matrix; the standardized residual is e / (s √(1 − h)); the studentized
+  residual uses s from the fit without the row; Cook's D = e² h / (k s² (1 − h)²); DFITS = r √(h / (1 − h)); COVRATIO
+  = (s₍ᵢ₎² / s²)ᵏ / (1 − h); Welsch's distance = DFITS √((n − 1) / (1 − h)); DFBETA is the change in one coefficient
+  without the row, in standard errors computed without the row (R's `dfbetas`).
+- `estat hettest`: e² / σ̂² (σ̂² = RSS/N) regressed on the fitted values (or the regressors, `rhs`, or a varlist); the
+  statistic is half the explained sum of squares. `iid` is N·R² of e² on them (Koenker); `fstat` the F test.
+  `mtest()` tests each variable on its own, with Bonferroni, Holm or Šidák adjustment.
+- `estat szroeter`: n (Σ h e² / Σ e² − h̄)² / (2 var(h)), h the ranks of the variable (ties share their mean rank,
+  and var(h) is their own variance).
+- `estat ovtest`: the F test of the second to fourth powers of the fitted values (of each regressor, `rhs`).
+- `estat imtest`: Cameron and Trivedi's decomposition. Heteroskedasticity is White's test, N·R² of e² on the
+  regressors, their squares and cross-products (collinear ones dropped). Skewness is N times the uncentered R² of
+  z³ − 3z (z = e/σ̂) on the regressors and the constant, with as many degrees of freedom as regressors. Kurtosis is
+  (Σ (z⁴ − 6z² + 3))² / Σ (z⁴ − 6z² + 3)², one degree of freedom.
+
+**Checked** (tests/diagnostics.test.mjs, tests/diagnostics-e2e.cjs):
+- every influence statistic against R's `influence.measures` to 10⁻⁹ or better;
+- Breusch–Pagan in all its forms, RESET and White against R (`lmtest`) to 10⁻⁹;
+- the manual's example 10 against what Stata 19 stored: `hettest` and each `mtest` row to 10⁻¹², Bonferroni
+  p-values to 10⁻¹⁰; `szroeter`, `ovtest` and `imtest` to 2 × 10⁻⁷. Stata keeps some intermediate variables of
+  these three in float; with the residuals rounded to float as Stata stores them, `szroeter` agrees to 10⁻¹⁴. The
+  console prints every one of the 91 numbers Stata printed, with the same layout;
+- `linktest` against `lm` and `glm`, `lrtest` against `lmtest::lrtest`.
+
+Not available yet (refused with a message): the diagnostics after a weighted or survey regression, and `lrtest` after
+robust standard errors (as Stata, unless `force`).
+
 ## Tests
 
 - `tests/wild-bootstrap.test.mjs` uses `tests/data/wild-bootstrap-reference.json`, written by

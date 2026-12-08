@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .129
+# How the calculator's numbers are checked — build .130
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -8,7 +8,7 @@ breaks a result is caught before it is published.
 |---|---|---|---|
 | 1. Distributions | 1,227 values computed to 40+ digits (mpmath) | every p-value, critical value and confidence interval | 10.5–15 correct digits |
 | 2. NIST StRD | values certified to 15 digits by the U.S. National Institute of Standards and Technology | descriptives, ANOVA, linear regression | at the level of R, ahead on several datasets |
-| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 147 of 149 runnable examples match every printed number (4,890 numbers); 2 differ by design; 99 need commands not available yet |
+| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 148 of 150 runnable examples match every printed number (4,921 numbers); 2 differ by design; 98 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
 | 6. Stata 19 itself | the same 626 commands run in a licensed Stata 19 (two runs), every printed number and every stored result kept | every validation case, the SEM examples and the robustness cases | 8,874 of 9,194 printed numbers match to Stata's last digit; the other 320 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
@@ -86,12 +86,12 @@ in the calculator's console, as a student would, and compares every number print
 | Area | Manual | Cases | Match every number | Known difference | Not available yet | Numbers checked |
 |---|---|---|---|---|---|---|
 | Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion | 101 | 53 | – | 48 | 1,073 |
-| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, glm, margins, test, estat ic | 73 | 64 | 2 | 7 | 2,630 |
+| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, glm, margins, test, estat ic, regression diagnostics | 73 | 65 | 2 | 6 | 2,661 |
 | Mixed models | [ME] mixed, melogit | 20 | 5 | – | 15 | 71 |
 | Panel data | [XT] xtreg | 12 | 5 | – | 7 | 348 |
 | Survival | [ST] stset, sts, stcox, streg | 31 | 13 | – | 18 | 491 |
 | Survey | [SVY] svyset, svy estimation | 11 | 7 | – | 4 | 277 |
-| **Total** | | **248** | **147** | **2** | **99** | **4,890** |
+| **Total** | | **248** | **148** | **2** | **98** | **4,921** |
 
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
@@ -187,6 +187,25 @@ Differences of layout, with the same numbers, to do: `mixed` and `svy: mean` pri
 labels its rows by the variable, where Stata writes `spending = 0`; `ranksum` and `signrank` lack the exact p-value;
 in `logistic` tables Stata writes factor levels as `1.treatment`, interactions as `1 2` and keeps each interaction
 after its main effects.
+
+### Build .130: regression diagnostics
+
+`estat hettest`, `szroeter`, `ovtest` and `imtest`, the influence statistics of `predict`, `dfbeta`, `linktest`,
+`estimates store` and `lrtest` (REGRESSION.md and CONSOLE.md, build .130):
+- The manual's example ([R] regress postestimation, example 10: `R-regress-post-10`) now runs: its 31 numbers match
+  the manual, and all 91 numbers Stata 19 printed match, with the same layout (`tests/stata-cert`).
+- Against Stata 19's stored results at full precision (tests/diagnostics.test.mjs): `hettest` and each `mtest` row to
+  10⁻¹², the Bonferroni p-values to 10⁻¹⁰. `szroeter`, `ovtest` and `imtest` agree to 2 × 10⁻⁷: Stata's ado-files keep
+  some intermediate variables in float. For `szroeter` this is shown exactly: with the residuals rounded to float, as
+  Stata stores them, it agrees to 10⁻¹⁴.
+- Against R (tests/r/diagnostics-reference.R): leverage, standardized and studentized residuals, Cook's distance,
+  DFITS, COVRATIO, Welsch's distance and every DFBETA (`influence.measures`) to 10⁻⁸ or better; Breusch–Pagan in all
+  its forms, RESET (fitted and regressors) and White's test (`lmtest`) to 10⁻⁹; `linktest` against `lm` and `glm`;
+  `lrtest` against `lmtest::lrtest`.
+- The Influence panel (tests/diagnostics-e2e.cjs) on synthetic state data: Cook's distances and the fit without the
+  six states above 4/N as R gives them.
+- `gm26_certify_part3.do` (`make-pack.mjs --part3`) runs the options the manual does not show, and what Stata does
+  after robust and weighted regressions, for the next Stata run.
 
 ### Build .126: the wild cluster bootstrap and the robustness table
 
@@ -284,8 +303,8 @@ collinear in the estimation sample is left out, as Stata does.
 These commands are refused with a message; the cases keep Stata's numbers for when they are added.
 - Tests: exact p-values of `ranksum` and `signrank`; `ci variances`; `oneway` comparison tables; `median`,
   `signtest`, `tabi`, `table` with `statistic()`; nested and repeated-measures `anova`.
-- Models: `gnbreg`, `xtprobit`; `glm` with HAC standard errors; `estimates store`, `lrtest`, `constraint`; `test` after
-  `mlogit`; `estat ovtest`, `hettest`, `szroeter`, `imtest`, `esize`; margins' `vce(unconditional)`, `contrast` and
+- Models: `gnbreg`, `xtprobit`; `glm` with HAC standard errors; `constraint`; `test`, `estimates store` and `lrtest`
+  after `mlogit`; `estat esize`; the regression diagnostics after a weighted or survey regression; margins' `vce(unconditional)`, `contrast` and
   `expression()`.
 - Mixed models: more than one random-effects level, crossed effects, residual covariance structures, weights,
   `dfmethod()`, `noconstant`; `melogit` uses the Laplace approximation (Stata's default is 7-point adaptive quadrature;
