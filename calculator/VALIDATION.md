@@ -154,9 +154,11 @@ command the calculator refuses in a case it supports.
   equal. Examples 3 and 9 (11 models): Stata 19 prints exactly the manual's numbers, which stop short of
   convergence; the calculator prints the fully converged solution (section 4). The 246 differences, from the 6th
   significant digit, are all there. Example 10 (a formative MIMIC path) is not available yet and is refused.
-- **`boottest`** could not run: the copy installed from SSC is compiled by Stata 19.5, newer than the Stata it ran
-  in (`boottest_stata() not found`, r(3499)). The do-file now checks that boottest loads and, if not, says to type
-  `update all`. Its steps are kept for the next run; `wildbootstrap`, Stata's own command, covers the same method.
+- **`boottest`** could not run: the copy installed from SSC is compiled by StataNow (19.5), and Stata 19 cannot load
+  it (`boottest_stata() not found`, r(3499)); `update all` does not change that. The package ships its source, so
+  the do-file now checks that boottest loads and, if not, says how to rebuild it for the Stata at hand
+  (`findfile boottest.mata` then `do "`r(fn)'"`). Its steps are kept for the next run; `wildbootstrap`, Stata's own
+  command, covers the same method.
 - **Stata's own errors.** `R-logit-tn2` does not converge, as in the manual. In 3 cases not available yet
   (`ME-mixed-11`, `ME-mixed-12`, `XT-xtreg-4` step 1) and `SEM-example20-group`, Stata refused the command as the
   case writes it; those cases will be checked against the manual.

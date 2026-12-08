@@ -19,12 +19,12 @@ file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2
 capture which boottest
 global GM26_BT = (_rc == 0)
 global GM26_V18 = (c(stata_version) >= 18)
-* boottest's compiled Mata library needs an up-to-date Stata: check that it loads (build .128)
+* boottest's compiled Mata library may be for a newer Stata (StataNow): check that it loads (build .128)
 if $GM26_BT {
     capture mata: mata which boottest_stata()
     if _rc {
         global GM26_BT 0
-        display as error _n "boottest is installed, but this copy of Stata is too old for it: type  update all ," _n "restart Stata, and run this file again. (Its steps are skipped.)" _n
+        display as error _n "boottest is installed, but its compiled library is for StataNow 19.5. To rebuild it for this Stata, type" _n "    findfile boottest.mata" _n `"    do "\`r(fn)'""' _n "and run this file again. (Its steps are skipped.)" _n
     }
 }
 else display as error _n "boottest is not installed (type  ssc install boottest ): its steps are skipped." _n
