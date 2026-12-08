@@ -1,4 +1,4 @@
-* GM26 calculator — the Stata check, generated for build 2026-12-08.127 by tests/stata-cert/make-pack.mjs
+* GM26 calculator — the Stata check, generated for build 2026-12-08.128 by tests/stata-cert/make-pack.mjs
 * Runs the calculator's 262 validation cases (the Stata manuals' examples) and 3 extra cases in Stata,
 * and saves every result each command leaves in e() and r() at full precision. See README.txt.
 * It creates two files in this folder: gm26_results.txt and gm26_certify.log. Nothing else on the computer changes.
@@ -14,11 +14,20 @@ file write gm26 "case" _tab "step" _tab "kind" _tab "name" _tab "hex" _tab "valu
 file write gm26 "about" _tab "-9" _tab "stata" _tab "version" _tab "" _tab "`c(stata_version)'" _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "flavor" _tab "" _tab "`c(flavor)' `c(os)' `c(born_date)'" _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "run" _tab "" _tab "`c(current_date)' `c(current_time)'" _n
-file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2026-12-08.127" _n
+file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2026-12-08.128" _n
 * boottest (Roodman; ssc install boottest) and wildbootstrap (Stata 18 and later) are used if available
 capture which boottest
 global GM26_BT = (_rc == 0)
 global GM26_V18 = (c(stata_version) >= 18)
+* boottest's compiled Mata library needs an up-to-date Stata: check that it loads (build .128)
+if $GM26_BT {
+    capture mata: mata which boottest_stata()
+    if _rc {
+        global GM26_BT 0
+        display as error _n "boottest is installed, but this copy of Stata is too old for it: type  update all ," _n "restart Stata, and run this file again. (Its steps are skipped.)" _n
+    }
+}
+else display as error _n "boottest is not installed (type  ssc install boottest ): its steps are skipped." _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "boottest" _tab "" _tab "$GM26_BT" _n
 
 * the data: the copy in data/ if there is one, else from stata-press.com

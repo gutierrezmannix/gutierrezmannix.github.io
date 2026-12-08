@@ -12,6 +12,9 @@ How to run it
   2. In Stata: File > Change Working Directory... and pick this folder (or  cd "path to this folder").
   3. Install boottest once (it is free, by David Roodman; it goes in Stata's own folder for added commands):
          ssc install boottest
+     boottest needs an up-to-date Stata 19. If the do-file says Stata is too old for it, type
+         update all
+     restart Stata, and run the do-file again.
   4. Type:  do gm26_certify_part2.do
   5. When it says "Done", send back the two files it made in this folder:
         gm26_results_part2.txt

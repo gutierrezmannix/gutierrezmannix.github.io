@@ -244,6 +244,9 @@ Build .127 (found by the run in Stata 19, see VALIDATION.md):
 - `regress …, vce(hc2)` and `vce(hc3)` print their own standard errors in Stata's layout. Before, the console showed
   the HC1 table.
 
+Build .128: after `regress …, vce(hc2)` or `vce(hc3)`, `e(V)` (and so `test`, `lincom`, `margins`) uses those standard
+errors. Before, a model refitted with another HC type kept the `vce(robust)` matrix.
+
 ## Build .124 — post-estimation, and the models Stata fits that the Regression page does not
 
 Source: `src/console-post.js` (its block in `src/app/component.js` is refreshed by `tools/console_page.py`). Every
