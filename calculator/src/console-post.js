@@ -228,6 +228,7 @@
     const vt = S.regVce || 'classical', svy = vt === 'svy';
     const e = { cmd: { ols: 'regress', logistic: (this._ceLast && this._ceLast.cmd === 'logistic') ? 'logistic' : 'logit', poisson: 'poisson', ologit: 'ologit' }[mdl], depvar: S.depVar, cols, b, V, N: M.n, sample, w: w || null, wtype: S.weightVar ? (mdl === 'ols' ? 'aweight' : 'pweight') : '',
       df_r: mdl === 'ols' ? (M.dfT > 0 ? M.dfT : M.df2) : (svy && M.dfT > 0 ? M.dfT : 0), family: fam, link, vce: vt === 'classical' ? (mdl === 'ols' ? 'ols' : 'oim') : vt === 'svy' ? 'linearized' : vt, svy, offset: null, src: 'reg' };
+    if (vt === 'cluster' && S.regCl) { e.clv = [S.regCl]; e.G = [M.vce && M.vce.G]; }   // build .126: boottest finds the clusters
     if (mdl === 'ologit') { e.J = M.J; e.ylev = (M.levels || []).slice(); e.cutAt = cols.findIndex(c => c.cut === 0); }
     if (mdl === 'logistic') { const one = this.regBin(S.depVar).one, oneN = Number(one); e.yOne = Number.isFinite(oneN) ? oneN : one; e.y = Float64Array.from(C.yM); }
     else e.y = Float64Array.from(C.yM);
@@ -1159,6 +1160,8 @@
       if (w0 === 'testparm') return this.ceTest(s, true);
       if (w0 === 'estat' && /^estat\s+(ic|gof)\b/i.test(s)) return this.ceEstat(s);
       if (w0 === 'margins' && this.ceMarginsWanted(s)) return this.ceMargins(s);
+      if (w0 === 'boottest' && this.rbBoottest) return this.rbBoottest(s);   // build .126: the wild cluster bootstrap (src/robustness.js)
+      if (w0 === 'wildbootstrap' && this.rbWildboot) return this.rbWildboot(s);
       if (this.ceModel) { const r = this.ceModel(s, w0); if (r !== false) return r; }
     } catch (er) { return this.ceFail(String(er && er.message || er)); }
     return false;

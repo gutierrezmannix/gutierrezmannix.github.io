@@ -29,6 +29,7 @@ NODE_PATH=$(npm root -g) node calculator/tests/chart-builder-e2e.cjs   # browser
 | `src/console-page.js` | The console page (Review, Results, Variables, command line) and the rule that it records actions, not views; typed commands that run on the Tests engine. See `CONSOLE.md`. |
 | `src/console-more.js` | Console macros, display, loops, quietly / capture / by, and the inspection and statistics commands (lookfor, levelsof, table, proportion, ci, spearman, sdtest, swilk, egen, encode, xtile …). |
 | `src/console-post.js` | Build .124: Stata's e() for every model, post-estimation (predict, test, testparm, estat ic / gof, margins with dydx(), at(), several terms) and the models the console fits itself (probit, oprobit, glm, poisson / nbreg with offsets, regress with noconstant, bn. and multiway clustering). See `CONSOLE.md`. |
+| `src/wild-boot.mjs`, `src/robustness.mjs`, `src/robustness.js`, `src/robustness.css` | Build .126: the wild cluster restricted bootstrap (validated against brute-force refits in R and fwildclusterboot), Regression → Checks → Robustness (the model's standard errors computed five ways side by side) and the console's `boottest` / `wildbootstrap`. Integrated by `tools/robustness.py`. See `REGRESSION.md`. |
 | `src/maps/*.json.gz` | Built-in maps (every country's first level; Mexico's states and municipalities), made by `tools/maps/` and embedded by `tools/build.py`. See `MAPS.md`. |
 | `tools/build.py` | Runs every integrator, writes the result back to `src/app/` and packs `index.html`. |
 

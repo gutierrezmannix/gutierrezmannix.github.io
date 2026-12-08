@@ -4910,6 +4910,259 @@ export function prLeakage(vars, y, rows, binary, weightName, yName) {
   return out;
 }
 // GM26 predict lab engine end
+// GM26 robustness engine begin
+// ---- GM26 wild cluster bootstrap (build .126) ----
+// The wild cluster restricted bootstrap (WCR) for one coefficient of a linear regression, as Cameron, Gelbach and
+// Miller (2008) proposed it and as Stata's boottest (Roodman, MacKinnon, Nielsen and Webb 2019), Stata 18's
+// wildbootstrap and R's fwildclusterboot compute it. It is the check that clustered standard errors need when the
+// clusters are few (states, countries, schools): with 10–40 clusters the usual clustered t test rejects too often.
+//
+// For the hypothesis b_k = r the model is refitted with b_k fixed at r; each bootstrap sample keeps that fit and
+// multiplies the residuals of every cluster by one random weight v_g (Rademacher ±1, Webb's six points, Mammen's two
+// points or a standard normal). The t statistic of each sample uses the clustered (CR1) standard error, as the
+// original one does. Conventions, as boottest and fwildclusterboot:
+//   - B draws, the original sample not among them; with Rademacher weights and 2^G <= B, all 2^G sign patterns are
+//     used instead (full enumeration), so the result is exact and needs no seed
+//   - symmetric p = share of draws with |t*| > |t|; equal-tailed p = 2 min(share t* > t, share t* < t)
+//   - the confidence interval is every r whose p-value is above 1 − level (the test inverted), found with the same draws
+//   - weights (aweight, pweight) enter as weighted least squares: rows multiplied by sqrt(w)
+// Everything is written as a function of r: each draw keeps five numbers, so p(r) for a new r costs one pass over the
+// draws and the interval is found by bisection on p(r). One draw costs O(G·k) (or O(G²) when the clusters are fewer
+// than the coefficients), so 9,999 draws of a model with 50 clusters and 20 coefficients take a fraction of a second.
+
+const WB_WEBB = [-Math.sqrt(1.5), -1, -Math.sqrt(0.5), Math.sqrt(0.5), 1, Math.sqrt(1.5)];
+const WB_M1 = (1 - Math.sqrt(5)) / 2, WB_M2 = (1 + Math.sqrt(5)) / 2, WB_MP = (Math.sqrt(5) + 1) / (2 * Math.sqrt(5));
+
+// xoshiro128** seeded through splitmix32: the same seed gives the same draws in every browser
+export function wbRng(seed) {
+  let s = (Math.floor(Math.abs(Number(seed) || 0)) >>> 0) || 0x2545F491;
+  const sm = () => { s = (s + 0x9E3779B9) >>> 0; let z = s; z = Math.imul(z ^ (z >>> 16), 0x85EBCA6B) >>> 0; z = Math.imul(z ^ (z >>> 13), 0xC2B2AE35) >>> 0; return (z ^ (z >>> 16)) >>> 0; };
+  let a = sm(), b = sm(), c = sm(), d = sm();
+  const rotl = (x, k) => ((x << k) | (x >>> (32 - k))) >>> 0;
+  const u32 = () => { const r = Math.imul(rotl(Math.imul(b, 5) >>> 0, 7), 9) >>> 0, t = (b << 9) >>> 0; c ^= a; d ^= b; b ^= c; a ^= d; c ^= t; d = rotl(d, 11); return r; };
+  return { u32, unif: () => (u32() + 0.5) / 4294967296 };
+}
+
+export const WB_TYPES = { rademacher: 'Rademacher', webb: 'Webb', mammen: 'Mammen', normal: 'normal' };
+
+// the draws: a function that fills v (length G) for draw b, and how many draws there are
+export function wbDraws(G, B, type, seed) {
+  type = WB_TYPES[type] ? type : 'rademacher';
+  if (type === 'rademacher' && G <= 30 && Math.pow(2, G) <= B) {
+    const n = Math.pow(2, G);
+    return { B: n, type, enumerated: true, fill: (v, b) => { for (let g = 0; g < G; g++) v[g] = Math.floor(b / Math.pow(2, g)) % 2 ? -1 : 1; } };
+  }
+  const R = wbRng(seed);
+  const one = type === 'rademacher' ? () => (R.u32() >>> 31 ? 1 : -1)
+    : type === 'webb' ? () => WB_WEBB[Math.floor(R.unif() * 6)]
+      : type === 'mammen' ? () => (R.unif() < WB_MP ? WB_M1 : WB_M2)
+        : (() => { let spare = null; return () => { if (spare != null) { const z = spare; spare = null; return z; } const u1 = R.unif(), u2 = R.unif(), m = Math.sqrt(-2 * Math.log(u1)); spare = m * Math.sin(2 * Math.PI * u2); return m * Math.cos(2 * Math.PI * u2); }; })();
+  return { B, type, enumerated: false, fill: v => { for (let g = 0; g < G; g++) v[g] = one(); } };
+}
+
+// the inverse of a symmetric positive definite matrix (Cholesky); null when it is singular
+function wbSpdInv(A, p) {
+  const L = Array.from({ length: p }, () => new Float64Array(p));
+  for (let i = 0; i < p; i++) for (let j = 0; j <= i; j++) {
+    let s = A[i][j]; for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+    if (i === j) { if (!(s > 1e-12 * Math.max(1, Math.abs(A[i][i])))) return null; L[i][i] = Math.sqrt(s); } else L[i][j] = s / L[j][j];
+  }
+  const Li = Array.from({ length: p }, () => new Float64Array(p));
+  for (let i = 0; i < p; i++) { Li[i][i] = 1 / L[i][i]; for (let j = 0; j < i; j++) { let s = 0; for (let k = j; k < i; k++) s -= L[i][k] * Li[k][j]; Li[i][j] = s / L[i][i]; } }
+  const out = Array.from({ length: p }, () => new Float64Array(p));
+  for (let i = 0; i < p; i++) for (let j = 0; j <= i; j++) { let s = 0; for (let k = i; k < p; k++) s += Li[k][i] * Li[k][j]; out[i][j] = s; out[j][i] = s; }
+  return out;
+}
+
+// the p-value of r from the stored draws. The data's t(r) is computed as the draw with every weight 1 (that draw
+// reproduces the sample), so the draws with all weights +1 and all −1 tie with it exactly and are not counted, as in
+// boottest and fwildclusterboot; a tie closer than 1e-12 of t counts as one too
+function wbPval(D, r, ptype) {
+  const tOf = (n0, n1, q0, q1, q2) => (n0 - r * n1) / Math.sqrt(D.f * (q0 - 2 * r * q1 + r * r * q2));
+  const O = D.one, t = tOf(O[0], O[1], O[2], O[3], O[4]), tol = 1e-12 * Math.max(1, Math.abs(t)), at = Math.abs(t);
+  let gt = 0, lt = 0, ab = 0, valid = 0;
+  for (let i = 0; i < D.B; i++) {
+    const den = D.f * (D.Q0[i] - 2 * r * D.Q1[i] + r * r * D.Q2[i]); if (!(den > 0)) continue;
+    const ts = (D.n0[i] - r * D.n1[i]) / Math.sqrt(den); valid++;
+    if (ts > t + tol) gt++; else if (ts < t - tol) lt++;
+    if (Math.abs(ts) > at + tol) ab++;
+  }
+  if (!valid) return { p: NaN, t, valid };
+  const p = ptype === 'equaltail' ? Math.min(1, 2 * Math.min(gt, lt) / valid) : ptype === 'upper' ? gt / valid : ptype === 'lower' ? lt / valid : ab / valid;
+  return { p, t, valid };
+}
+
+// the edge of the interval on one side: the r where p(r) first falls to alpha or below, moving away from the estimate
+function wbEdge(D, alpha, ptype, dir) {
+  const inside = r => wbPval(D, r, ptype).p > alpha;
+  let lo = D.b, step = D.se, hi = null;
+  for (let j = 0; j < 200; j++) { const r = D.b + dir * step * Math.pow(2, j / 2); if (!inside(r)) { hi = r; break; } lo = r; }
+  if (hi == null) return dir * Infinity;
+  const tol = 1e-13 * (Math.abs(D.b) + D.se);
+  for (let it = 0; it < 300 && Math.abs(hi - lo) > tol; it++) { const m = (lo + hi) / 2; if (inside(m)) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+// o: { X: rows (array of arrays, the constant included as a column), y, w (or null), cl (cluster of each row),
+//      coefs: indices to test, r: the value under the null (0), B (9999), type ('rademacher'), seed, level (0.95),
+//      ptype ('symmetric' | 'equaltail' | 'upper' | 'lower'), ci (true), draws (an explicit G×B list, for checks) }
+export function wildClusterBoot(o) {
+  const X0 = o.X || [], n = X0.length, p = n ? X0[0].length : 0, w = o.w || null;
+  if (!n || !p) return { error: 'no rows to bootstrap.' };
+  const gid = new Int32Array(n), gmap = new Map();
+  for (let i = 0; i < n; i++) { const key = String(o.cl[i]); let g = gmap.get(key); if (g === undefined) { g = gmap.size; gmap.set(key, g); } gid[i] = g; }
+  const G = gmap.size;
+  if (G < 2) return { error: 'the wild cluster bootstrap needs at least 2 clusters.' };
+  if (n <= p) return { error: 'more coefficients than rows.' };
+  // rows times sqrt(w); columns scaled to unit root mean square (t statistics do not change; estimates are scaled back)
+  const sc = new Float64Array(p);
+  for (let j = 0; j < p; j++) { let s = 0; for (let i = 0; i < n; i++) { const x = X0[i][j] * (w ? Math.sqrt(w[i]) : 1); s += x * x; } sc[j] = s > 0 ? Math.sqrt(s / n) : 1; }
+  const X = new Float64Array(n * p), y = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const sw = w ? Math.sqrt(w[i]) : 1; y[i] = o.y[i] * sw; for (let j = 0; j < p; j++) X[i * p + j] = X0[i][j] * sw / sc[j]; }
+  const A = Array.from({ length: p }, () => new Float64Array(p)), Xy = new Float64Array(p);
+  for (let i = 0; i < n; i++) { const o2 = i * p; for (let a = 0; a < p; a++) { const xa = X[o2 + a]; Xy[a] += xa * y[i]; for (let c = 0; c <= a; c++) A[a][c] += xa * X[o2 + c]; } }
+  for (let a = 0; a < p; a++) for (let c = 0; c < a; c++) A[c][a] = A[a][c];
+  const Ai = wbSpdInv(A, p); if (!Ai) return { error: 'the predictors are collinear.' };
+  const b = new Float64Array(p); for (let a = 0; a < p; a++) { let s = 0; for (let c = 0; c < p; c++) s += Ai[a][c] * Xy[c]; b[a] = s; }
+  // CR1 standard errors, as Stata's regress, vce(cluster): f = G/(G−1) · (N−1)/(N−k)
+  const f = (G / (G - 1)) * ((n - 1) / (n - p)), S = Array.from({ length: G }, () => new Float64Array(p));
+  for (let i = 0; i < n; i++) { const o2 = i * p; let fit = 0; for (let a = 0; a < p; a++) fit += X[o2 + a] * b[a]; const u = y[i] - fit, Sg = S[gid[i]]; for (let a = 0; a < p; a++) Sg[a] += X[o2 + a] * u; }
+  const seOf = k => { let s = 0; for (let g = 0; g < G; g++) { let q = 0; for (let a = 0; a < p; a++) q += Ai[k][a] * S[g][a]; s += q * q; } return Math.sqrt(f * s); };
+  const level = o.level > 0 && o.level < 1 ? o.level : 0.95, alpha = 1 - level, ptype = o.ptype || 'symmetric';
+  const dr = o.draws ? { B: o.draws.length, type: o.type || 'explicit', enumerated: false, fill: (v, bi) => { for (let g = 0; g < G; g++) v[g] = o.draws[bi][g]; } } : wbDraws(G, Math.max(1, Math.round(o.B || 9999)), o.type || 'rademacher', o.seed == null ? 1 : o.seed);
+  const coefs = (o.coefs && o.coefs.length ? o.coefs : Array.from({ length: p }, (_, k) => k)).filter(k => k >= 0 && k < p);
+  const results = [], v = new Float64Array(G);
+  for (const k of coefs) {
+    // the fit with b_k fixed: residuals u(r) = u0 − r·ux, from the regression of y and of x_k on the other columns
+    const keep = []; for (let j = 0; j < p; j++) if (j !== k) keep.push(j);
+    const m = keep.length, Ak = Array.from({ length: m }, (_, a) => Float64Array.from(keep, (jj) => Ai[keep[a]][jj] - Ai[keep[a]][k] * Ai[k][jj] / Ai[k][k]));
+    const cy = new Float64Array(m), cx = new Float64Array(m);
+    for (let a = 0; a < m; a++) { let sy = 0, sx = 0; for (let c = 0; c < m; c++) { sy += Ak[a][c] * Xy[keep[c]]; sx += Ak[a][c] * A[keep[c]][k]; } cy[a] = sy; cx[a] = sx; }
+    const a = Float64Array.from({ length: p }, (_, j) => Ai[j][k]);
+    const S0 = Array.from({ length: G }, () => new Float64Array(p)), Sx = Array.from({ length: G }, () => new Float64Array(p)), H = Array.from({ length: G }, () => new Float64Array(p));
+    for (let i = 0; i < n; i++) {
+      const o2 = i * p; let u0 = y[i], ux = X[o2 + k], xa = 0;
+      for (let c = 0; c < m; c++) { const xj = X[o2 + keep[c]]; u0 -= xj * cy[c]; ux -= xj * cx[c]; }
+      for (let j = 0; j < p; j++) xa += X[o2 + j] * a[j];
+      const g = gid[i], s0 = S0[g], sx = Sx[g], hg = H[g];
+      for (let j = 0; j < p; j++) { const xj = X[o2 + j]; s0[j] += xj * u0; sx[j] += xj * ux; hg[j] += xj * xa; }
+    }
+    const al0 = new Float64Array(G), alx = new Float64Array(G), M = Array.from({ length: G }, () => new Float64Array(p));
+    for (let g = 0; g < G; g++) { let s0 = 0, sx = 0; for (let j = 0; j < p; j++) { s0 += a[j] * S0[g][j]; sx += a[j] * Sx[g][j]; } al0[g] = s0; alx[g] = sx; for (let j = 0; j < p; j++) { let s = 0; for (let c = 0; c < p; c++) s += Ai[j][c] * H[g][c]; M[g][j] = s; } }
+    const small = G <= 2 * p; let M0 = null, Mx = null;
+    if (small) { M0 = Array.from({ length: G }, () => new Float64Array(G)); Mx = Array.from({ length: G }, () => new Float64Array(G)); for (let g = 0; g < G; g++) for (let j = 0; j < G; j++) { let s0 = 0, sx = 0; for (let c = 0; c < p; c++) { s0 += M[g][c] * S0[j][c]; sx += M[g][c] * Sx[j][c]; } M0[g][j] = s0; Mx[g][j] = sx; } }
+    const B = dr.B, D = { b: b[k], se: seOf(k), f, B, n0: new Float64Array(B), n1: new Float64Array(B), Q0: new Float64Array(B), Q1: new Float64Array(B), Q2: new Float64Array(B) };
+    const u0 = new Float64Array(p), ux = new Float64Array(p), fresh = o.draws || dr.enumerated ? null : wbDraws(G, B, dr.type, o.seed == null ? 1 : o.seed);
+    const oneDraw = () => {
+      let n0 = 0, n1 = 0, q0 = 0, q1 = 0, q2 = 0;
+      for (let g = 0; g < G; g++) { n0 += v[g] * al0[g]; n1 += v[g] * alx[g]; }
+      if (small) for (let g = 0; g < G; g++) { let c0 = v[g] * al0[g], c1 = v[g] * alx[g]; const r0 = M0[g], r1 = Mx[g]; for (let j = 0; j < G; j++) { c0 -= r0[j] * v[j]; c1 -= r1[j] * v[j]; } q0 += c0 * c0; q1 += c0 * c1; q2 += c1 * c1; }
+      else {
+        u0.fill(0); ux.fill(0); for (let g = 0; g < G; g++) { const vg = v[g]; if (!vg) continue; const s0 = S0[g], sx = Sx[g]; for (let j = 0; j < p; j++) { u0[j] += vg * s0[j]; ux[j] += vg * sx[j]; } }
+        for (let g = 0; g < G; g++) { const mg = M[g]; let d0 = 0, d1 = 0; for (let j = 0; j < p; j++) { d0 += mg[j] * u0[j]; d1 += mg[j] * ux[j]; } const c0 = v[g] * al0[g] - d0, c1 = v[g] * alx[g] - d1; q0 += c0 * c0; q1 += c0 * c1; q2 += c1 * c1; }
+      }
+      return [n0, n1, q0, q1, q2];
+    };
+    v.fill(1); D.one = oneDraw();   // the sample itself
+    for (let bi = 0; bi < B; bi++) {
+      (fresh || dr).fill(v, bi);   // the same draws for every coefficient, as boottest
+      const q = oneDraw(); D.n0[bi] = q[0]; D.n1[bi] = q[1]; D.Q0[bi] = q[2]; D.Q1[bi] = q[3]; D.Q2[bi] = q[4];
+    }
+    const r0 = (o.r == null ? 0 : Number(o.r)) * sc[k], P = wbPval(D, r0, ptype);
+    const res = { k, b: b[k] / sc[k], se: D.se / sc[k], t: (D.b - r0) / D.se, p: P.p, r: r0 / sc[k], valid: P.valid };
+    if (o.ci !== false) { const lo = wbEdge(D, alpha, ptype, -1), hi = wbEdge(D, alpha, ptype, 1); res.ci = [lo / sc[k], hi / sc[k]]; }
+    res.pAt = r => wbPval(D, Number(r) * sc[k], ptype).p;   // p-value of another null value, with the same draws
+    results.push(res);
+  }
+  return { G, n, k: p, B: dr.B, type: dr.type, enumerated: dr.enumerated, level, ptype, seed: o.seed == null ? 1 : o.seed, f, results };
+}
+// ---- GM26 robustness table (build .126) ----
+// The model of the Regression page with its standard errors computed several ways, side by side: classical, robust
+// (HC1, Stata's vce(robust); HC3, vce(hc3)), clustered (CR1, vce(cluster)) and, for linear models with a cluster
+// variable, the wild cluster restricted bootstrap (boottest / wildbootstrap). Every column uses the same rows: when a
+// cluster variable is chosen, the rows that have it. A generator, so the page shows its progress and can run it in
+// the background worker; it yields the share done.
+//   o: { model: 'ols' | 'logistic' | 'poisson' | 'ologit', cl (cluster of each row, or null), clName, svy (the page's
+//        survey vce, or null), omitted (terms the fit left out), alpha, hc3 (offer HC3), wild: { B, type, seed } or null }
+export function* robustnessTable(ya, preds, w, o) {
+  const model = o.model || 'ols', cl = o.cl || null, alpha = o.alpha > 0 && o.alpha < 1 ? o.alpha : 0.05;
+  const fit = vce => model === 'ols' ? regress(ya, preds, w, vce) : model === 'ologit' ? ologit(ya, preds, w, vce) : glm(ya, preds, w, model, vce);
+  const specs = [{ key: 'classical', label: model === 'ols' ? 'Classical' : 'Classical (OIM)', stata: model === 'ols' ? '' : 'oim', vce: cl ? { type: 'classical', cl } : null }];
+  specs.push({ key: 'hc1', label: model === 'ols' ? 'Robust (HC1)' : 'Robust', stata: 'robust', vce: { type: 'robust', hc: '', cl } });
+  if (model === 'ols' && o.hc3 && !w) specs.push({ key: 'hc3', label: 'Robust (HC3)', stata: 'hc3', vce: { type: 'robust', hc: 'hc3', cl } });
+  if (cl) specs.push({ key: 'cr1', label: 'Clustered', stata: 'cluster ' + (o.clName || ''), vce: { type: 'cluster', cl } });
+  if (o.svy) specs.push({ key: 'svy', label: 'Survey design', stata: 'svy', vce: o.svy });
+  const wildOn = !!(model === 'ols' && cl && o.wild);
+  const cols = [], rows = new Map(), fits = {}; let n = 0, G = 0, done = 0;
+  const total = specs.length + (wildOn ? 4 : 0);
+  for (const sp of specs) {
+    const M = fit(sp.vce); done++; yield done / total;
+    if (!M || M.error) { cols.push({ key: sp.key, label: sp.label, error: M ? M.error : 'could not be fitted' }); continue; }
+    fits[sp.key] = M; if (sp.key === 'classical' || !n) n = M.n;
+    const df = sp.vce && sp.vce.type !== 'classical' ? (M.dfT != null ? M.dfT : 0) : (model === 'ols' ? M.df2 : 0);
+    if (sp.key === 'cr1') G = M.vce ? M.vce.G : 0;
+    const crit = critInv(alpha, df);
+    cols.push({ key: sp.key, label: sp.label, df, stata: sp.stata, G: sp.key === 'cr1' ? G : 0 });
+    for (const c of M.coefs) {
+      if (c.term === '(constant)' || /^cut\d/.test(c.term) || c.omitted) continue;
+      let r = rows.get(c.term); if (!r) { r = { term: c.term, b: c.b, cells: {} }; rows.set(c.term, r); }
+      r.cells[sp.key] = { se: c.se, p: c.p, lo: c.b - crit * c.se, hi: c.b + crit * c.se };
+    }
+  }
+  let wild = null, wildErr = '';
+  if (wildOn) {
+    const base = fits.cr1 || fits.classical;
+    if (!base) wildErr = 'the model could not be fitted on the clustered rows.';
+    else {
+      const D = wbDesign(ya, preds, w, cl, (base.omitted || []).map(q => q.term));
+      const names = base.coefs.map(c => c.term);
+      if (D.error || D.labels.length !== names.length || D.labels.some((l, j) => l !== names[j])) wildErr = D.error || 'the bootstrap design does not match the fitted model.';
+      else {
+        const Gn = new Set(D.cl.map(String)).size, type = o.wild.type && o.wild.type !== 'auto' ? o.wild.type : (Gn <= 12 ? 'webb' : 'rademacher');
+        const targets = names.map((t, j) => j).filter(j => names[j] !== '(constant)');
+        const res = []; let meta = null;
+        for (let q = 0; q < targets.length; q++) {
+          const R = wildClusterBoot({ X: D.X, y: D.y, w: D.w, cl: D.cl, coefs: [targets[q]], B: o.wild.B || 9999, type, seed: o.wild.seed == null ? 12345 : o.wild.seed, level: 1 - alpha });
+          if (R.error) { wildErr = R.error; break; }
+          meta = R; const x = R.results[0];
+          // the same estimate as the page's fit (the design is rebuilt from the same rows and terms)
+          if (Math.abs(x.b - base.coefs[targets[q]].b) > 1e-7 * (Math.abs(x.b) + x.se)) { wildErr = 'the bootstrap fit differs from the page’s fit.'; break; }
+          res.push(x);
+          yield (specs.length + 4 * (q + 1) / targets.length) / total;
+        }
+        if (!wildErr && meta) {
+          wild = { B: meta.B, type: meta.type, enumerated: meta.enumerated, seed: meta.seed, level: meta.level, G: meta.G, auto: !o.wild.type || o.wild.type === 'auto' };
+          cols.push({ key: 'wild', label: 'Wild bootstrap', df: 0, stata: 'boottest' });
+          res.forEach(x => { const r = rows.get(names[x.k]); if (r) r.cells.wild = { se: NaN, p: x.p, lo: x.ci[0], hi: x.ci[1] }; });
+        }
+      }
+    }
+  }
+  return { model, n, G, alpha, clName: o.clName || '', cols, rows: [...rows.values()], wild, wildErr, wildAsked: wildOn };
+}
+
+// the design of the linear model the page fits (src/app/engine.mjs regressCore): the constant, each number, a dummy
+// for every category but the first, on the rows with the outcome, every predictor, the weight and the cluster
+export function wbDesign(ya, preds, w, cl, omitted) {
+  const red = omitReduce(ya, preds, omitted || []), P = red.preds, y0 = red.ya;
+  const labels = ['(constant)'], cols = [];
+  for (const pr of P) {
+    if (pr.kind === 'num') { labels.push(pr.name); cols.push(i => { const v = pr.a[i]; return isFinite(v) ? v : NaN; }); }
+    else for (let l = 1; l < pr.levels.length; l++) { const L = pr.levels[l]; labels.push(pr.name + ' = ' + L); cols.push(i => pr.a[i] == null ? NaN : pr.a[i] === L ? 1 : 0); }
+  }
+  const X = [], y = [], ws = [], cs = [];
+  for (let i = 0; i < y0.length; i++) {
+    const yi = y0[i], wi = w ? w[i] : 1; if (!isFinite(yi) || !isFinite(wi)) continue;
+    if (cl[i] == null || cl[i] !== cl[i]) continue;
+    const row = [1]; let ok = true;
+    for (const f of cols) { const v = f(i); if (!isFinite(v)) { ok = false; break; } row.push(v); }
+    if (!ok) continue;
+    X.push(row); y.push(yi); ws.push(wi); cs.push(cl[i]);
+  }
+  if (X.length <= labels.length) return { error: 'not enough rows for the bootstrap.' };
+  return { X, y, w: w ? ws : null, cl: cs, labels };
+}
+// GM26 robustness engine end
 
 // GM26 time-series module begin
 // Calendar preparation for GM26.1. Bundled into the existing engine; no network dependencies.

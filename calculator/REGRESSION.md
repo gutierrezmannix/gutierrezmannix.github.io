@@ -1,3 +1,100 @@
+# Robustness: the same model, its standard errors side by side — build 2026-12-08.126
+
+Regression → **6 · Checks** now ends with a **Robustness** panel. It refits the model with its standard errors
+computed several ways and shows them side by side:
+
+| Column | What it is | Stata | R |
+| --- | --- | --- | --- |
+| Classical | the textbook standard errors (equal spread assumed) | `regress` | `lm` |
+| Robust HC1 | Huber–White, as Stata's default robust | `vce(robust)` | `vcovHC(m, "HC1")` |
+| Robust HC3 | each residual divided by 1 − its leverage; safer below about 250 rows (Long & Ervin 2000) | `vce(hc3)` | `vcovHC(m, "HC3")` |
+| Clustered | CR1, t on G − 1 degrees of freedom | `vce(cluster g)` | `vcovCL(m, cluster = ~g)` |
+| Wild bootstrap | the wild cluster restricted bootstrap (WCR), for few clusters | `boottest` / `wildbootstrap` | `fwildclusterboot::boottest` |
+
+- **Each cell** shows the p-value and the interval. Hovering shows the standard error.
+- **The verdict:** each term is marked **holds** when it is significant with every method (or with none), and
+  **depends** when the conclusion changes with the choice. Cells that disagree with the standard errors the model
+  uses are shaded; that column is marked ✓.
+- **What this means:** a paragraph in words. It names the terms that depend and what to report. It warns when there
+  are fewer than about 40 clusters (Cameron, Gelbach & Miller 2008; MacKinnon, Nielsen & Webb 2023), says when Webb
+  weights were chosen, and recommends HC3 for small samples.
+- **Controls:**
+  - **Cluster by:** the groups the rows come in. The default is the model's cluster variable, or its survey PSU.
+  - **Bootstrap weights:** Auto picks Webb with 12 clusters or fewer, else Rademacher. Rademacher and Webb can also
+    be chosen directly.
+  - **Draws:** 999, 9,999 or 99,999.
+  - **Seed:** fixes the random draws.
+- **The sample:** every column uses the same rows, those that have the cluster variable.
+- **Model types:**
+  - Logit, ordered logit and Poisson get the classical, robust and clustered columns. The wild bootstrap here is for
+    linear models.
+  - With weights there is no HC3 column, since the page offers HC3 for unweighted regression; the bootstrap is
+    weighted.
+  - With a survey design, a survey column is added.
+- **Running it:** the panel runs as a background job with the page's progress bar. Nineteen coefficients with 50
+  clusters and 9,999 draws take about a second.
+- **Copy and Print in console:**
+  - **Copy the table** copies it as text with tabs, ready for a spreadsheet.
+  - **Print in console** writes `regress` and `estimates store` for every column, `boottest` with the page's
+    settings, `estimates table`, the R lines, and the table itself.
+
+Elsewhere on the page:
+- **The checks list** gains two items: "Few clusters" and "A conclusion depends on the standard errors" (or
+  "Conclusions hold across standard errors").
+- **Step 4** counts the groups of the cluster variable. With fewer than about 40, it points to step 6.
+
+**Fixed along the way:** Print in console wrote `vce(robust)` and R's HC1 for a model fitted with HC2 or HC3. It now
+writes `vce(hc2)` / `vce(hc3)` and `vcovHC(m, type = "HC3")`.
+
+## The wild cluster bootstrap
+
+Source: `src/wild-boot.mjs` (the engine) and `src/robustness.mjs` (the table). Both are copied into
+`src/app/engine.mjs` by `tools/robustness.py`.
+
+To test b_k = r, the model is refitted with b_k fixed at r. Each bootstrap sample keeps that fit and multiplies the
+residuals of every cluster by one random weight. The weights can be:
+- Rademacher: ±1;
+- Webb: ±√½, ±1, ±√1.5;
+- Mammen's two points;
+- a standard normal.
+
+The t statistic of each sample uses its own clustered (CR1) standard error. The conventions are boottest's and
+fwildclusterboot's:
+- B draws, with the original sample not among them.
+- With Rademacher weights and 2^G ≤ B, all 2^G sign patterns are used. The result is then exact and needs no seed.
+- The symmetric p-value is the share of draws with |t*| > |t|. The draws with all weights +1 and all −1 tie exactly
+  with t and are not counted.
+- The equal-tailed p-value is 2 × min(share t* > t, share t* < t).
+- The interval is every r whose p-value is above 1 − level: the test inverted, with the same draws, found by
+  bisection.
+- Weights enter as weighted least squares.
+
+Everything is written as a function of r, so each draw keeps five numbers. One draw costs O(G·k), or O(G²) when the
+clusters are fewer than the coefficients. The random draws come from a seeded xoshiro128**. They differ from Stata's
+and R's, so with random draws p-values agree within simulation error (about ±0.003 at 99,999 draws); with
+enumeration they agree exactly.
+
+## Tests
+
+- `tests/wild-bootstrap.test.mjs` uses `tests/data/wild-bootstrap-reference.json`, written by
+  `tests/r/wild-bootstrap-reference.R`. That script computes every bootstrap by brute force (each sample refitted
+  with `lm.wfit`, CR1 from its definition and checked against `sandwich::vcovCL`, the interval by inverting the
+  brute-force p-value) and with fwildclusterboot. It covers:
+  - 8 cases: enumerated Rademacher, weighted, equal-tailed, a nonzero null, and Webb and Mammen with explicit
+    draws. The p-values are equal (the same count of draws) and the intervals agree to 10⁻⁷. fwildclusterboot gives
+    the same p-values, t statistics and intervals.
+  - the classical, HC1, HC3 and clustered columns against `lmtest::coeftest` / `coefci`, to 10⁻⁸;
+  - the draws: enumeration, seeds, Webb's six values;
+  - the console's `boottest` and `wildbootstrap`.
+- `tests/robustness-e2e.cjs` runs in the browser on `tests/data/robustness-states.csv` (synthetic, 8 states). It
+  checks:
+  - the check items, the five columns, the "depends" badge and the shading;
+  - that the table fits at 1440 px without scrolling sideways;
+  - the Draws and Cluster by controls;
+  - Print in console (`vce(hc3)`, `boottest … weighttype(webb)`) and step 4's pointer.
+- A model with interactions (spending × region, 8 states) was also checked against fwildclusterboot with 99,999
+  draws each: p = .459 vs .456, .152 vs .152, .495 vs .493.
+
 # Simulation audit: robust SEs at full precision, one residual degree of freedom — build 2026-11-27.114
 
 A simulation audit compared regression, t-tests and correlation with statsmodels and SciPy:

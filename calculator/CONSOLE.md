@@ -209,6 +209,35 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .126 — boottest and wildbootstrap
+
+Source: `src/robustness.js`, which also holds the Regression page's Robustness panel. They are the wild cluster
+restricted bootstrap for a linear model (see REGRESSION.md, build .126). Both print as Stata does.
+
+| Command | What it does |
+| --- | --- |
+| `boottest x1` | after `regress`: tests x1 = 0 with the model's clusters (or `cluster(var)`) |
+| `boottest x1 = .5` · `boottest {x1} {x2 = .5}` | another null value · separate tests, one block each |
+| `wildbootstrap regress y x1 x2 [if] [weight], cluster(c)` | Stata 18's command: one row per coefficient (or `coefficients(x1 x2)`) |
+
+Options:
+- `reps(#)`: the default is 999 for boottest and 1,000 for wildbootstrap, as in Stata.
+- `seed(#)` / `rseed(#)`.
+- `weighttype()` / `errorweight()`: rademacher, webb, mammen or normal.
+- `level(#)`.
+- `ptype(symmetric | equaltail | lower | upper)`.
+- `noci`.
+- `nograph`, which is accepted and changes nothing.
+
+The behavior follows boottest:
+- With Rademacher weights and 2^G ≤ reps, every sign pattern is used once, with boottest's note suggesting Webb
+  weights.
+- `boottest x1 x2`, without braces, would be a joint test in Stata. That is refused with the braced form to use
+  instead.
+- Logit and other likelihood models, two-way clustering and frequency weights are refused with a message.
+
+The R lines use fwildclusterboot. It is archived on CRAN; install it from its GitHub or r-universe page.
+
 ## Build .124 — post-estimation, and the models Stata fits that the Regression page does not
 
 Source: `src/console-post.js` (its block in `src/app/component.js` is refreshed by `tools/console_page.py`). Every

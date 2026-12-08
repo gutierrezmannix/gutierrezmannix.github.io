@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .124
+# How the calculator's numbers are checked — build .126
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against four kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -10,6 +10,7 @@ breaks a result is caught before it is published.
 | 2. NIST StRD | values certified to 15 digits by the U.S. National Institute of Standards and Technology | descriptives, ANOVA, linear regression | at the level of R, ahead on several datasets |
 | 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 147 of 149 runnable examples match every printed number (4,890 numbers); 2 differ by design; 99 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
+| 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
 
 Beyond these, every analysis is compared with R as it is built (tests/engine, tests/r): 510 engine cases are rerun
 against R's own output, and the post-estimation commands and the models the console fits itself are checked on a
@@ -93,6 +94,18 @@ in the calculator's console, as a student would, and compares every number print
 
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
+
+### Build .126: the wild cluster bootstrap and the robustness table
+
+The wild cluster restricted bootstrap has no single "certified" answer with random draws: Stata's, R's and the
+calculator's random numbers differ. So it is checked in two ways that do not depend on them:
+- **Full enumeration.** With 8 clusters, all 256 Rademacher sign patterns are used. Then p-values and intervals are
+  exact, and they agree with fwildclusterboot and with brute-force refits.
+- **Explicit draws.** For Webb and Mammen weights, the same draws were given to R and to the calculator. The
+  brute-force refits agree: p-values equal, intervals to 10⁻⁷.
+
+The other columns of the robustness table (classical, HC1, HC3, clustered) agree with `lmtest` / `sandwich` to 10⁻⁸.
+See REGRESSION.md, build .126.
 
 ### Build .124: post-estimation and the models Stata fits that the Regression page does not
 
