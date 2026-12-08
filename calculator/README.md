@@ -10,6 +10,7 @@ python3 calculator/tools/build.py            # writes index.html, version.json a
 python3 calculator/tools/build.py --check    # exit 1 if index.html is not what the sources produce
 node --test calculator/tests/*.test.mjs      # unit and component tests (includes the --check above)
 node --test calculator/tests/validation/cases.test.mjs     # the Stata 19 manual examples and SEM checks (downloads the example data; see VALIDATION.md)
+node --test calculator/tests/stata-cert.test.mjs           # every command again, against what a real Stata 19 run printed and stored (see VALIDATION.md)
 Rscript calculator/tests/regression-numerics-reference.R   # regenerate the regression references (see REGRESSION.md)
 Rscript calculator/tests/descriptives-reference.R   # regenerate the descriptives references (see DESCRIPTIVES.md)
 NODE_PATH=$(npm root -g) node calculator/tests/chart-builder-e2e.cjs   # browser tests (Playwright), also *-e2e.cjs (map-lab-e2e.cjs: maps; compare-means-e2e.cjs: t-tests and the correlation matrix; regression-e2e.cjs: regression; descriptives-e2e.cjs: the descriptives tab; file-menu-e2e.cjs: the start page and File menu, see FILE-MENU.md; settings-e2e.cjs: Settings, see SETTINGS.md)
@@ -30,6 +31,7 @@ NODE_PATH=$(npm root -g) node calculator/tests/chart-builder-e2e.cjs   # browser
 | `src/console-more.js` | Console macros, display, loops, quietly / capture / by, and the inspection and statistics commands (lookfor, levelsof, table, proportion, ci, spearman, sdtest, swilk, egen, encode, xtile …). |
 | `src/console-post.js` | Build .124: Stata's e() for every model, post-estimation (predict, test, testparm, estat ic / gof, margins with dydx(), at(), several terms) and the models the console fits itself (probit, oprobit, glm, poisson / nbreg with offsets, regress with noconstant, bn. and multiway clustering). See `CONSOLE.md`. |
 | `src/wild-boot.mjs`, `src/robustness.mjs`, `src/robustness.js`, `src/robustness.css` | Build .126: the wild cluster restricted bootstrap (validated against brute-force refits in R and fwildclusterboot), Regression → Checks → Robustness (the model's standard errors computed five ways side by side) and the console's `boottest` / `wildbootstrap`. Integrated by `tools/robustness.py`. See `REGRESSION.md`. |
+| `tests/stata-cert/` | Build .127: the Stata check pack (`make-pack.mjs` writes `gm26_certify.do` for someone with Stata to run), the results of the Stata 19 run (`results/`) and `compare.mjs`, which reruns every command in the calculator and compares it with Stata number by number. See `VALIDATION.md`. |
 | `src/maps/*.json.gz` | Built-in maps (every country's first level; Mexico's states and municipalities), made by `tools/maps/` and embedded by `tools/build.py`. See `MAPS.md`. |
 | `tools/build.py` | Runs every integrator, writes the result back to `src/app/` and packs `index.html`. |
 

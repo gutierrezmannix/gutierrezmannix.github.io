@@ -238,6 +238,12 @@ The behavior follows boottest:
 
 The R lines use fwildclusterboot. It is archived on CRAN; install it from its GitHub or r-universe page.
 
+Build .127 (found by the run in Stata 19, see VALIDATION.md):
+- `boottest` after a model with a typed weight (`regress y x [aw=w], vce(cluster g)`) uses that model's weight and
+  sample, like the other post-estimation commands. Before, the weight was dropped and boottest found no estimates.
+- `regress …, vce(hc2)` and `vce(hc3)` print their own standard errors in Stata's layout. Before, the console showed
+  the HC1 table.
+
 ## Build .124 — post-estimation, and the models Stata fits that the Regression page does not
 
 Source: `src/console-post.js` (its block in `src/app/component.js` is refreshed by `tools/console_page.py`). Every

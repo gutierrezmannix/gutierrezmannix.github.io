@@ -1,0 +1,11 @@
+{
+  "about": "Steps where the calculator's printed numbers differ from Stata 19's in the last printed digit, each explained and checked in R. tests/stata-cert.test.mjs fails on any difference not listed here.",
+  "float": {
+    "why": "Stata's generate stores a new variable as float (about 7 digits) unless one types generate double; the calculator keeps doubles. R reproduces Stata's numbers exactly when the generated variable is rounded to float, and the calculator's when it is not.",
+    "steps": ["R-regress-2:1", "R-regress-3:1", "R-regress-3:2", "R-regress-5:2", "R-nbreg-1a:1", "R-nbreg-1b:1", "R-nbreg-1c:1"]
+  },
+  "convergence": {
+    "why": "Stata stops its likelihood iterations at its default tolerance; the calculator iterates further. A fit in R at a tolerance of 1e-15 agrees with the calculator to every digit (logit gear_ratio std. err. 8.1662315: Stata 8.166234, calculator 8.166231; logistic 1.treatment#2.group 1.67070008374: Stata 1.6707002, calculator 1.67070008374; glm Pearson in the 9th digit).",
+    "steps": ["R-logit-2:1", "R-margins-16:0", "R-margins-17:0", "R-margins-17:1", "R-glm-3:0"]
+  }
+}

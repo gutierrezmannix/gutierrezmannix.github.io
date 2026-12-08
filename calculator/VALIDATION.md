@@ -1,7 +1,7 @@
-# How the calculator's numbers are checked — build .126
+# How the calculator's numbers are checked — build .127
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
-is checked against four kinds of outside answers. Each check runs automatically with the tests, so a change that
+is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
 breaks a result is caught before it is published.
 
 | Check | What it compares with | Covers | Result |
@@ -11,6 +11,7 @@ breaks a result is caught before it is published.
 | 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 147 of 149 runnable examples match every printed number (4,890 numbers); 2 differ by design; 99 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
+| 6. Stata 19 itself | the same 589 commands run in a licensed Stata 19, every printed number and every stored result kept | every validation case and the robustness cases | 6,812 of 6,886 printed numbers match to Stata's last digit; the other 74 are explained (float storage, convergence tolerance); 2 bugs found and fixed |
 
 Beyond these, every analysis is compared with R as it is built (tests/engine, tests/r): 510 engine cases are rerun
 against R's own output, and the post-estimation commands and the models the console fits itself are checked on a
@@ -112,6 +113,58 @@ The checks above use R, which runs here, and the numbers the Stata manuals print
 - `results.mjs` reads the results file back, with `%21x` converted exactly.
 
 Once the results are returned, they become a test: every build is compared with that Stata, number by number.
+
+### Build .127: the first run in Stata 19
+
+The pack was run once in Stata 19 (7 December 2026): 265 cases, 589 commands. What Stata printed and stored is kept
+in `tests/stata-cert/results/` (the log, with the folder path shortened, and the results file). It is now a test:
+`node --test calculator/tests/stata-cert.test.mjs` (about 2 minutes) runs every command again in the calculator's
+console and compares, with `tests/stata-cert/compare.mjs`:
+- each number Stata printed, to one unit in the last digit Stata printed;
+- `e(b)` and the standard errors, at full precision, where the calculator keeps `e()` for that command.
+
+The test fails on any difference that is not explained in `tests/stata-cert/known-differences.json`, and on any
+command the calculator refuses in a case it supports.
+
+| | Cases | Printed numbers compared | Equal to Stata's last digit |
+|---|---|---|---|
+| Supported (manual examples and robustness cases) | 158 | 6,886 | 6,812 (98.9%); the other 74 are explained below |
+| Not available yet (refused by design) | 107 | 399, in the steps that do run | 399 (all) |
+
+- **Full precision.** 89 fits were compared coefficient by coefficient: 85 agree within 10⁻⁶ (relative to the
+  coefficient or its standard error). The other 4 are among the explained steps below.
+- **The 74 printed differences**, in 12 steps, are all in the 6th to 8th significant digit, and each was checked in R:
+  - *Float storage* (7 steps: `regress gp100m`, `regress gpmw`, and `poisson`/`nbreg` with `offset(logexp)`).
+    Stata stores a generated variable as float. R gives Stata's numbers when the variable is rounded to float, and the
+    calculator's when it is not.
+  - *Convergence tolerance* (5 steps: `logit foreign mpg weight gear_ratio`, the `logistic` model with
+    `c.age#c.age` and its `margins`, the `glm` cloglog Pearson statistic). Stata stops iterating at its default
+    tolerance; the calculator goes further. A fit in R at a tolerance of 10⁻¹⁵ equals the calculator to every digit
+    (std. err. of gear_ratio: R 8.1662315, calculator 8.166231, Stata 8.166234).
+- **The robustness cases.** Classical, HC1, HC2, HC3, clustered and weighted clustered regressions, `logit` with
+  robust and clustered errors, and `margins, dydx(*)`: every number equal.
+- **`wildbootstrap`** (Stata 18 and later) draws at random, so it agrees within simulation error, not digit by digit.
+  With 8 clusters the calculator uses all 256 sign patterns, which is exact. Stata's p-values (.1538, .0588,
+  .2182) are within Monte Carlo error of the exact ones (.1563, .0625, .2188). All 6 of Stata's interval bounds fall
+  exactly on the points where the calculator's p-value steps; 4 of the 6 are the same step.
+- **`boottest`** was not installed in this run. `gm26_certify_part2.do` (`make-pack.mjs --part2`) runs it, with
+  the SEM examples: their data were not passed to Stata in the first pack. It now writes them to CSV files, read
+  at full precision.
+- **Stata's own errors.** `R-logit-tn2` does not converge, as in the manual. In 3 cases not available yet
+  (`ME-mixed-11`, `ME-mixed-12`, `XT-xtreg-4` step 1) and `SEM-example20-group`, Stata refused the command as the
+  case writes it; those cases will be checked against the manual.
+
+Two bugs were found and fixed in build .127:
+- **Console `regress …, vce(hc2)` and `vce(hc3)`** printed the HC1 standard errors: the stored model's key did not
+  include the HC type. They now print the HC2/HC3 table in Stata's layout (HC3 std. err. .1670429, as in Stata).
+- **`boottest` after a regression with a typed weight** (`regress … [aw=w], vce(cluster state)`) said there were no
+  estimates: the weight typed on `regress` was dropped before `boottest` ran. `boottest` now keeps the last model's
+  weight and sample, like the other post-estimation commands (tests/wild-bootstrap.test.mjs).
+
+Differences of layout, with the same numbers, to do: `mixed` and `svy: mean` print R-style tables; `wildbootstrap`
+labels its rows by the variable, where Stata writes `spending = 0`; `ranksum` and `signrank` lack the exact p-value;
+in `logistic` tables Stata writes factor levels as `1.treatment`, interactions as `1 2` and keeps each interaction
+after its main effects.
 
 ### Build .126: the wild cluster bootstrap and the robustness table
 
@@ -262,6 +315,9 @@ means, formative (MIMIC) paths, second-order factors, and summary-statistics (SS
 - `node --test calculator/tests/distributions.test.mjs calculator/tests/nist.test.mjs`: offline, a few seconds.
 - `node --test calculator/tests/post-estimation.test.mjs`: offline; the post-estimation commands and the console's
   own models against R (`Rscript calculator/tests/r/post-estimation-reference.R` regenerates the data and the references).
+- `node --test calculator/tests/stata-cert.test.mjs`: the calculator against the Stata 19 run (about 2 minutes;
+  needs the cached example datasets, as below). `node calculator/tests/stata-cert/compare.mjs` prints the same
+  comparison; `--only <ids>` limits it to some cases, `--json <file>` keeps the details.
 - `node --test calculator/tests/validation/cases.test.mjs`: the Stata and SEM cases (about 15 minutes).
   - The example datasets belong to StataCorp and are not in this repository. They are downloaded once from
     www.stata-press.com into `tests/validation/.cache/`.

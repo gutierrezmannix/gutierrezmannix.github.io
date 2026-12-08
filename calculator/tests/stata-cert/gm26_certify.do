@@ -1,4 +1,4 @@
-* GM26 calculator — the Stata check, generated for build 2026-12-08.126 by tests/stata-cert/make-pack.mjs
+* GM26 calculator — the Stata check, generated for build 2026-12-08.127 by tests/stata-cert/make-pack.mjs
 * Runs the calculator's 262 validation cases (the Stata manuals' examples) and 3 extra cases in Stata,
 * and saves every result each command leaves in e() and r() at full precision. See README.txt.
 * It creates two files in this folder: gm26_results.txt and gm26_certify.log. Nothing else on the computer changes.
@@ -14,7 +14,7 @@ file write gm26 "case" _tab "step" _tab "kind" _tab "name" _tab "hex" _tab "valu
 file write gm26 "about" _tab "-9" _tab "stata" _tab "version" _tab "" _tab "`c(stata_version)'" _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "flavor" _tab "" _tab "`c(flavor)' `c(os)' `c(born_date)'" _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "run" _tab "" _tab "`c(current_date)' `c(current_time)'" _n
-file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2026-12-08.126" _n
+file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2026-12-08.127" _n
 * boottest (Roodman; ssc install boottest) and wildbootstrap (Stata 18 and later) are used if available
 capture which boottest
 global GM26_BT = (_rc == 0)
@@ -1553,7 +1553,8 @@ global GM26_LASTE ""
 capture ereturn clear
 capture estimates clear
 set level 95
-clear
+capture noisily import delimited using "data/R-ttest-6.csv", clear asdouble varnames(1)
+if _rc file write gm26 "R-ttest-6" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
 display as text _n "#### R-ttest-6 step 0"
 capture noisily ttesti 24 62.6 15.8 75
 gm26_save "R-ttest-6" 0 `=_rc'
@@ -3391,7 +3392,8 @@ global GM26_LASTE ""
 capture ereturn clear
 capture estimates clear
 set level 95
-clear
+capture noisily import delimited using "data/SEM-example10.csv", clear asdouble varnames(1)
+if _rc file write gm26 "SEM-example10" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
 display as text _n "#### SEM-example10 step 0"
 capture noisily sem (SubjSES -> s_income s_occpres s_socstat) (SubjSES <- income occpres)
 gm26_save "SEM-example10" 0 `=_rc'
@@ -3452,7 +3454,8 @@ global GM26_LASTE ""
 capture ereturn clear
 capture estimates clear
 set level 95
-clear
+capture noisily import delimited using "data/SEM-example20.csv", clear asdouble varnames(1)
+if _rc file write gm26 "SEM-example20" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
 display as text _n "#### SEM-example20 step 0"
 capture noisily sem (Peer -> peerrel1 peerrel2 peerrel3 peerrel4) (Par -> parrel1 parrel2 parrel3 parrel4)
 gm26_save "SEM-example20" 0 `=_rc'
@@ -3544,7 +3547,8 @@ global GM26_LASTE ""
 capture ereturn clear
 capture estimates clear
 set level 95
-clear
+capture noisily import delimited using "data/SEM-example3.csv", clear asdouble varnames(1)
+if _rc file write gm26 "SEM-example3" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
 display as text _n "#### SEM-example3 step 0"
 capture noisily sem (Affective -> a1 a2 a3 a4 a5) (Cognitive -> c1 c2 c3 c4 c5)
 gm26_save "SEM-example3" 0 `=_rc'
@@ -3584,7 +3588,8 @@ global GM26_LASTE ""
 capture ereturn clear
 capture estimates clear
 set level 95
-clear
+capture noisily import delimited using "data/SEM-example9.csv", clear asdouble varnames(1)
+if _rc file write gm26 "SEM-example9" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
 display as text _n "#### SEM-example9 step 0"
 capture noisily sem (anomia67 pwless67 <- Alien67) (anomia71 pwless71 <- Alien71) (Alien67 <- SES) (Alien71 <- Alien67 SES) (SES -> educ66 occstat66)
 gm26_save "SEM-example9" 0 `=_rc'
