@@ -127,7 +127,12 @@ running them on its own (about 1.5 seconds for 300,000 rows and 8 coefficients).
   console prints every one of the 91 numbers Stata printed, with the same layout;
 - `linktest` against `lm` and `glm`, `lrtest` against `lmtest::lrtest`.
 
-Not available yet (refused with a message): the diagnostics after a weighted or survey regression, and `lrtest` after
+Weights and robust standard errors follow Stata 19 (build .131, checked in its part-3 run): with analytic weights
+`estat hettest` uses σ̂² = Σ w e² / N and a weighted auxiliary regression, and `estat ovtest` weighted least squares;
+the influence statistics and `estat imtest` are refused with weights, and the heteroskedasticity tests and influence
+statistics after robust or clustered standard errors, as Stata refuses them. The page's checks and Influence panel
+still show them with robust standard errors: they do not depend on how the standard errors are computed. Not
+available yet: `leverage` after a weighted regression, the diagnostics after a survey regression, and `lrtest` after
 robust standard errors (as Stata, unless `force`).
 
 ## Tests

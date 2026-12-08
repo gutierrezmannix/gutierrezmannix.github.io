@@ -1,4 +1,4 @@
-* GM26 calculator — the Stata check, generated for build 2026-12-08.130 by tests/stata-cert/make-pack.mjs
+* GM26 calculator — the Stata check, generated for build 2026-12-08.131 by tests/stata-cert/make-pack.mjs
 * Runs the calculator's 262 validation cases (the Stata manuals' examples) and 5 extra cases in Stata,
 * and saves every result each command leaves in e() and r() at full precision. See README.txt.
 * It creates two files in this folder: gm26_results.txt and gm26_certify.log. Nothing else on the computer changes.
@@ -14,7 +14,7 @@ file write gm26 "case" _tab "step" _tab "kind" _tab "name" _tab "hex" _tab "valu
 file write gm26 "about" _tab "-9" _tab "stata" _tab "version" _tab "" _tab "`c(stata_version)'" _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "flavor" _tab "" _tab "`c(flavor)' `c(os)' `c(born_date)'" _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "run" _tab "" _tab "`c(current_date)' `c(current_time)'" _n
-file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2026-12-08.130" _n
+file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2026-12-08.131" _n
 * boottest (Roodman; ssc install boottest) and wildbootstrap (Stata 18 and later) are used if available
 capture which boottest
 global GM26_BT = (_rc == 0)
@@ -212,7 +212,7 @@ capture noisily linktest
 gm26_save "G-dg-1" 32 `=_rc'
 
 * ======================================================================
-* G-dg-2 · What Stata does where the calculator refuses (build .130): the diagnostics after a robust or a weighted regression, and 
+* G-dg-2 · What Stata 19 does after a robust or a weighted regression (part-3 run): after vce(robust), hettest is refused (r(498), 
 display as text _n "==== G-dg-2"
 global GM26_LASTE ""
 capture ereturn clear

@@ -227,8 +227,17 @@ Source: `src/diagnostics.js` (the commands) and `src/diagnostics.mjs` (the formu
 | `lrtest full` · `lrtest full reduced` · `, stats` · `, force` · `, df(#)` | the likelihood-ratio test of nested models (`.` is the current one); refused after robust standard errors and with different samples, as in Stata, unless `force` |
 | `lvr2plot` · `avplot x` · `avplots` · `rvfplot` · `rvpplot x` | open Regression → 6 · Checks → Influence with that plot (the panel draws residuals against fitted values for `rvpplot`) |
 
-After `linktest`, the current results are those of the linktest regression. After a weighted or survey regression
-these commands are refused with a message.
+As in Stata 19 (checked in its part-3 run, VALIDATION.md):
+- after `linktest` the model's own results are current again;
+- after robust or clustered standard errors, `estat hettest`, `szroeter` and `imtest`, `dfbeta` and `predict`'s
+  influence statistics are refused with Stata's message; `estat ovtest` runs (the classical RESET);
+- after `regress … [aw=w]`, `estat hettest` (normal) and `estat ovtest` run, weighted; `estat imtest`, `predict`'s
+  `cooksd`, `rstudent` and the like are refused with Stata's message. Stata computes `leverage` with weights; here it is
+  not available yet;
+- `lrtest` names the current model by the name it was stored under, and `estimates dir` counts e(b)'s columns, base
+  levels included.
+
+After a survey regression these commands are refused with a message.
 
 ## Build .126 — boottest and wildbootstrap
 

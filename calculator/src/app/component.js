@@ -8027,7 +8027,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-08.130') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-08.131') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9245,7 +9245,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-08.130 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-08.131 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -12328,11 +12328,12 @@ class Component extends DCLogic {
     return false;
   }
   // the design of a fitted linear model: the rows of e(sample), the kept columns (constant included), y
-  dgDesign(e, what) {
+  // o.weights: keep analytic weights (D.w, scaled to sum to the rows) instead of refusing a weighted model
+  dgDesign(e, what, o = {}) {
     if (!e || e.minimal) throw new Error(what + ' needs a model fitted with regress first');
     if (e.cmd !== 'regress') throw new Error(what + ' is available after regress here (the last model is ' + e.cmd + '). Nothing was run.');
     if (e.svy) throw new Error(what + ' is not available after svy estimation. Nothing was run.');
-    if (e.w) throw new Error(what + ' after a weighted regression is not available here. Nothing was run.');
+    if (e.w && !(o.weights && e.wtype === 'aweight')) throw new Error(o.wmsg || (what + ' after a weighted regression is not available here. Nothing was run.'));
     const js = e.cols.map((c, j) => j).filter(j => !e.cols[j].omit && e.cols[j].parts), cons = js.findIndex(j => !e.cols[j].parts.length);
     const yA = e.y || this.ceNumA(e.depvar), rows = [], X = [], y = [];
     // each column's value in row i, as ceColVal, with the variables read once (fast on large data)
@@ -12345,7 +12346,8 @@ class Component extends DCLogic {
       rows.push(i); X.push(x); y.push(yA[i]);
     }
     if (rows.length <= js.length + 1) throw new Error(what + ': too few observations');
-    return { e, js, cons, rows, X, y: Float64Array.from(y) };
+    let w = null; if (e.w) { let sw = 0; for (const i of rows) sw += e.w[i]; w = Float64Array.from(rows, i => e.w[i] * rows.length / sw); }
+    return { e, js, cons, rows, X, y: Float64Array.from(y), w };
   }
   // the influence statistics of e, kept while e is the same model
   dgInf(e, what) { if (this._dgInf && this._dgInf.e === e) return this._dgInf; const D = this.dgDesign(e, what), I = this._E.dgInfluence(D.X, D.y, { dfbeta: true }); this._dgInf = { e, D, I }; return this._dgInf; }
@@ -12380,7 +12382,16 @@ class Component extends DCLogic {
   dgKV(pairs) { const w = Math.max(...pairs.map(p => p[0].length)); return pairs.map(([k, v]) => k.padStart(w) + ' = ' + v); }
   dgP(p) { return Number.isFinite(p) ? p.toFixed(4) : '.'; }
   dgMtestName(o) { if (o === undefined) return null; const t = String(o === true ? '' : o).trim().toLowerCase(); if (!t || /^no/.test(t)) return 'noadjust'; if (/^b/.test(t)) return 'bonferroni'; if (/^h/.test(t)) return 'holm'; if (/^s/.test(t)) return 'sidak'; throw new Error('mtest(' + t + '): the adjustments are bonferroni, holm, sidak and noadjust'); }
-  dgAdjName(mt) { return { bonferroni: 'Bonferroni', holm: 'Holm', sidak: 'Šidák' }[mt]; }
+  dgAdjName(mt) { return { bonferroni: 'Bonferroni', holm: 'Holm', sidak: 'Šidák', noadjust: 'Unadjusted' }[mt]; }
+  dgRobust(e) { return /^(robust|cluster|hc[123]?)$/.test(String(e.vce || '')) || e.vcetype === 'Robust'; }
+  dgTitle(e) { return e.title || { regress: 'Linear regression', logit: 'Logistic regression', logistic: 'Logistic regression', probit: 'Probit regression', poisson: 'Poisson regression', nbreg: 'Negative binomial regression', ologit: 'Ordered logistic regression', oprobit: 'Ordered probit regression', glm: 'Generalized linear models' }[e.cmd] || ''; }
+  // the number of columns of Stata's e(b): the Regression page's model lists an interaction's cells without its base
+  // cells, which e(b) has (0b.foreign#co.mpg)
+  dgNpar(e) {
+    let k = (e.cols || []).length; const C = this._rgCtx;
+    if (e.src === 'reg' && C && C.bp && C.ixIdx) for (const [ai, bi] of C.ixIdx) { const A = C.bp[ai], B = C.bp[bi], L = v => v.kind === 'cat' ? v.levels.length : 1, L1 = v => v.kind === 'cat' ? v.levels.length - 1 : 1; k += L(A) * L(B) - L1(A) * L1(B); }
+    return k;
+  }
 
   // ---------- estat hettest / szroeter / ovtest / imtest ----------
   dgEstat(s, sub) {
@@ -12389,8 +12400,17 @@ class Component extends DCLogic {
     const O = this.cxOpts(opt), toks = body.trim().split(/\s+/).filter(Boolean);
     const okO = { hettest: ['rhs', 'normal', 'iid', 'fstat', 'mtest'], szroeter: ['rhs', 'mtest'], ovtest: ['rhs'], imtest: ['white', 'preserve'] }[sub];
     const bad = Object.keys(O).find(k => !okO.includes(k)); if (bad) return this.ceFail('estat ' + sub + ', ' + bad + ' is not available here. Nothing was run.');
-    let F; try { F = this.dgInf(e, 'estat ' + sub); } catch (er) { return this.ceFail(String(er.message || er)); }
-    const { D, I } = F, E = this._E, dep = e.depvar, line38 = '-'.repeat(38), sep38 = '-------------+------------------------', R = (x, w) => String(x).padStart(w);
+    // as Stata 19: the heteroskedasticity tests are refused after robust or clustered standard errors (ovtest runs);
+    // with analytic weights hettest and ovtest run (weighted), imtest is refused
+    if (sub !== 'ovtest' && this.dgRobust(e)) return this.ceFail(sub + ' not appropriate after estimation using robust or clustered VCE');
+    if (e.w) { if (sub === 'imtest') return this.ceFail('imtest does not support weights'); if (sub === 'szroeter') return this.ceFail('estat szroeter after a weighted regression is not available here. Nothing was run.'); if (sub === 'hettest' && (O.iid !== undefined || O.fstat !== undefined)) return this.ceFail('estat hettest, ' + (O.iid !== undefined ? 'iid' : 'fstat') + ' after a weighted regression is not available here. Nothing was run.'); }
+    let D, I;
+    try {
+      if (e.w) { D = this.dgDesign(e, 'estat ' + sub, { weights: true }); const f = this._E.dgLs(D.X, D.y, null, D.w); if (f.cols.length !== D.X[0].length) throw new Error('the design is collinear'); const fit = Float64Array.from(D.X, r => r.reduce((t, v, a) => t + v * f.b[a], 0)); I = { fit, e: Float64Array.from(D.y, (y, i) => y - fit[i]) }; }
+      else ({ D, I } = this.dgInf(e, 'estat ' + sub));
+    } catch (er) { return this.ceFail(String(er.message || er)); }
+    const E = this._E, dep = e.depvar, line38 = '-'.repeat(38), sep38 = '-------------+------------------------', R = (x, w) => String(x).padStart(w);
+    const foot = mt => mt === 'noadjust' ? '* Unadjusted p-values' : '* ' + this.dgAdjName(mt) + '-adjusted p-values';
     // the variables named: model columns (weight, 1.foreign) or variables of the data
     const pick = () => toks.map(t => { const q = this.dgCol(e, D, t); if (q >= 0) return { name: t, q, a: D.X.map(r => r[q]) }; const v = this.cxVarFind(t); if (!v) throw new Error('variable ' + t + ' not found'); const a0 = this.ceNumA(v), a = D.rows.map(i => a0[i]); if (a.some(x => !Number.isFinite(x))) throw new Error(v + ' has missing values in the estimation sample'); return { name: v, q: -1, a }; });
     const rhs = () => D.js.map((j, q) => q).filter(q => q !== D.cons).map(q => ({ q, a: D.X.map(r => r[q]) }));
@@ -12404,14 +12424,14 @@ class Component extends DCLogic {
         const mode = O.iid !== undefined ? 'iid' : O.fstat !== undefined ? 'fstat' : 'normal', mt = this.dgMtestName(O.mtest);
         const vars = O.rhs !== undefined ? rhs() : toks.length ? pick() : null;
         const Z = vars ? D.rows.map((_, i) => vars.map(v => v.a[i])) : D.rows.map((_, i) => [I.fit[i]]);
-        const all = E.dgHettest(I.e, Z, { mode }), val = r => mode === 'fstat' ? r.F : r.chi2;
+        const all = E.dgHettest(I.e, Z, { mode, w: D.w }), val = r => mode === 'fstat' ? r.F : r.chi2;
         const head = ['', 'Breusch–Pagan/Cook–Weisberg test for heteroskedasticity ', 'Assumption: ' + (mode === 'normal' ? 'Normal error terms' : 'i.i.d. error terms')];
         let out;
         if (mt && vars && vars.length > 1) {
-          const one = vars.map(v => E.dgHettest(I.e, D.rows.map((_, i) => [v.a[i]]), { mode })), adj = E.dgMtest(one.map(r => r.p), mt), star = mt === 'noadjust' ? '' : '*';
+          const one = vars.map(v => E.dgHettest(I.e, D.rows.map((_, i) => [v.a[i]]), { mode, w: D.w })), adj = E.dgMtest(one.map(r => r.p), mt), star = '*';
           const lines = varTable(vars, one.map((r, k) => R(val(r).toFixed(2), 10) + R(r.df, 5) + R(this.dgP(adj[k]), 9) + star));
           out = [...head, 'H0: Constant variance', '', line38, '    Variable |      ' + (mode === 'fstat' ? '   F' : 'chi2') + '   df        p', sep38, ...lines, sep38, 'Simultaneous |' + R(val(all).toFixed(2), 10) + R(all.df, 5) + R(this.dgP(all.p), 9), line38];
-          if (star) out.push('* ' + this.dgAdjName(mt) + '-adjusted p-values');
+          out.push(foot(mt));
         } else {
           head.push(vars ? 'Variable' + (vars.length > 1 ? 's' : '') + ': ' + (O.rhs !== undefined ? 'All independent variables' : vars.map(v => v.name).join(' ')) : 'Variable: Fitted values of ' + dep);
           out = [...head, '', 'H0: Constant variance', '', ...(mode === 'fstat' ? this.dgKV([['F(' + all.df + ', ' + all.df_r + ')', all.F.toFixed(2).padStart(6)], ['Prob > F', this.dgP(all.p)]]) : this.dgKV([['chi2(' + all.df + ')', all.chi2.toFixed(2).padStart(6)], ['Prob > chi2', this.dgP(all.p)]]))];
@@ -12423,14 +12443,14 @@ class Component extends DCLogic {
         if (O.rhs === undefined && !toks.length) throw new Error('estat szroeter needs a varlist or the rhs option');
         if (O.rhs !== undefined && toks.length) throw new Error('varlist and rhs may not be combined');
         const mt = this.dgMtestName(O.mtest) || 'noadjust', vars = O.rhs !== undefined ? rhs() : pick();
-        const one = vars.map(v => E.dgSzroeter(I.e, v.a)), adj = E.dgMtest(one.map(r => r.p), mt), star = mt === 'noadjust' ? '' : '*';
+        const one = vars.map(v => E.dgSzroeter(I.e, v.a)), adj = E.dgMtest(one.map(r => r.p), mt), star = '*';
         const lines = varTable(vars, one.map((r, k) => R(Number.isFinite(r.chi2) ? r.chi2.toFixed(2) : '.', 10) + R(1, 5) + R(this.dgP(adj[k]), 9) + (Number.isFinite(adj[k]) ? star : '')));
         const out = ['', "Szroeter's test for homoskedasticity", '', 'H0: Variance constant', 'Ha: Variance monotonic in variables', '', line38, '    Variable |      chi2   df        p', sep38, ...lines, line38];
-        if (star) out.push('* ' + this.dgAdjName(mt) + '-adjusted p-values');
+        out.push(foot(mt));
         return this.ceDone(s, out.join('\n'), "# Szroeter's test has no standard R function: n * (sum(rank(x) * e^2) / sum(e^2) - mean(rank(x)))^2 / (2 * var_n(rank(x)))", "Szroeter's test");
       }
       if (sub === 'ovtest') {
-        const r = E.dgOvtest(D.X, D.y, I.fit, { rhs: O.rhs !== undefined, cons: D.cons });
+        const r = E.dgOvtest(D.X, D.y, I.fit, { rhs: O.rhs !== undefined, cons: D.cons, w: D.w });
         const out = ['', 'Ramsey RESET test for omitted variables', 'Omitted: Powers of ' + (O.rhs !== undefined ? 'independent variables' : 'fitted values of ' + dep), '', 'H0: Model has no omitted variables', '', ...this.dgKV([['F(' + r.df + ', ' + r.df_r + ')', r.F.toFixed(2).padStart(6)], ['Prob > F', this.dgP(r.p)]])];
         return this.ceDone(s, out.join('\n'), O.rhs !== undefined ? 'lmtest::resettest(m, power = 2:4, type = "regressor")' : 'lmtest::resettest(m, power = 2:4, type = "fitted")', 'RESET F ' + r.F.toFixed(2) + ', p ' + this.dgP(r.p));
       }
@@ -12454,6 +12474,9 @@ class Component extends DCLogic {
     const toks = body.trim().split(/\s+/).filter(Boolean); if (/^(double|float|long|int|byte)$/i.test(toks[0] || '')) toks.shift();
     if (toks.length !== 1) return this.ceFail(toks.length ? 'predict creates one variable at a time here: predict ' + toks[0] + ', ' + mine[0] : 'predict needs a new variable name, e.g.  predict cd, cooksd');
     const nm = toks[0]; if (!/^[A-Za-z_]\w{0,31}$/.test(nm)) return this.ceFail(nm + ' is not a valid variable name'); if (this._raw.names.includes(nm)) return this.ceFail('variable ' + nm + ' already defined');
+    // as Stata 19: refused after robust standard errors; with weights only leverage runs in Stata (not here yet)
+    if (e.cmd === 'regress' && this.dgRobust(e)) return this.ceFail('option ' + mine[0] + ' not allowed after robust estimation');
+    if (e.cmd === 'regress' && e.w) return this.ceFail(st === 'leverage' ? 'predict, ' + mine[0] + ' after a weighted regression is not available here yet. Nothing was run.' : 'not possible with weighted data');
     let F; try { F = this.dgInf(e, 'predict, ' + st); } catch (er) { return this.ceFail(String(er.message || er)); }
     const { D, I } = F; let src, lab, q = -1;
     if (st === 'dfbeta') { const t = String(O.dfbeta === true ? '' : O.dfbeta).trim(); if (!t) return this.ceFail('dfbeta() needs the coefficient, e.g.  predict dfw, dfbeta(weight)'); q = this.dgCol(e, D, t); if (q < 0 || q === D.cons) return this.ceFail(t + ' is not a coefficient of the model'); src = I.dfbeta(q); lab = 'Dfbeta ' + e.cols[D.js[q]].name; }
@@ -12470,6 +12493,8 @@ class Component extends DCLogic {
     const e = this.ceE(m => this.ceFail(m)); if (!e) return true;
     let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => k !== 'stub'); if (bad) return this.ceFail('dfbeta, ' + bad + ' is not available here');
+    if (e.cmd === 'regress' && this.dgRobust(e)) return this.ceFail('option dfbeta not allowed after robust estimation');
+    if (e.cmd === 'regress' && e.w) return this.ceFail('not possible with weighted data');
     let F; try { F = this.dgInf(e, 'dfbeta'); } catch (er) { return this.ceFail(String(er.message || er)); }
     const { D, I } = F, stub = O.stub !== undefined ? String(O.stub).trim() : '_dfbeta_', toks = body.trim().split(/\s+/).filter(Boolean);
     if (!/^[A-Za-z_]\w{0,28}$/.test(stub)) return this.ceFail('stub(' + stub + ') is not a valid name');
@@ -12502,9 +12527,11 @@ class Component extends DCLogic {
     const own = k => Object.prototype.hasOwnProperty.call(this, k), keep = { find: own('cxVarFind') ? this.cxVarFind : null, num: own('ceNumA') ? this.ceNumA : null }, f0 = this.cxVarFind, n0 = this.ceNumA, self = this;
     this.cxVarFind = function (v) { return v === '_hat' || v === '_hatsq' ? v : f0.call(self, v); };
     this.ceNumA = function (v) { return v === '_hat' ? hat : v === '_hatsq' ? sq : n0.call(self, v); };
+    // as Stata 19, the model's own results are current again afterwards (estat ic after linktest describes the model)
+    const prev = { E: this._ceE, L: this._ceLast, Sp: this._ceSp };
     try { const sp = this.ceSpecOf(fit); this._ceSp = sp; this._dgInf = null; return cmd === 'regress' ? this.ceFitLS(s, sp) : this.ceFitML(s, sp, cmd); }
     catch (er) { return this.ceFail(String(er.message || er)); }
-    finally { if (keep.find) this.cxVarFind = keep.find; else delete this.cxVarFind; if (keep.num) this.ceNumA = keep.num; else delete this.ceNumA; }
+    finally { if (keep.find) this.cxVarFind = keep.find; else delete this.cxVarFind; if (keep.num) this.ceNumA = keep.num; else delete this.ceNumA; this._ceE = prev.E; this._ceLast = prev.L; this._ceSp = prev.Sp; this._dgInf = null; }
   }
 
   // ---------- estimates store / restore / dir / drop / clear ----------
@@ -12514,7 +12541,7 @@ class Component extends DCLogic {
     if (/^sto(r(e)?)?$/.test(sub)) {
       const name = rest.replace(/,.*$/, '').trim(); if (!/^[A-Za-z_]\w{0,26}$/.test(name)) return this.ceFail(name ? name + ' is not a valid name' : 'estimates store needs a name, e.g.  estimates store full');
       const e = this.ceE(mm => this.ceFail(mm)); if (!e) return true;
-      E0.set(name, { e });
+      E0.delete(name); E0.set(name, { e, npar: this.dgNpar(e) });
       return this.ceDone(s, '', name + ' <- m   # keep the fitted model', 'estimates store ' + name);
     }
     if (/^res(t(o(r(e)?)?)?)?$/.test(sub)) {
@@ -12523,9 +12550,10 @@ class Component extends DCLogic {
       return this.ceDone(s, '', 'm <- ' + name, 'estimates restore ' + name);
     }
     if (sub === 'dir') {
-      const R = (x, w) => String(x).padStart(w), L = (x, w) => String(x).padEnd(w), line = '-'.repeat(59);
-      const rows = [...E0.entries()].map(([k, v]) => R(this.abbr(k, 12), 12) + ' | ' + L(v.e.cmd, 12) + ' ' + L(this.abbr(v.e.depvar || '', 12), 12) + R(v.e.cols ? v.e.cols.length : '', 5));
-      return this.ceDone(s, ['', line, '        Name | Command      Depvar        npar  Title', '-------------+---------------------------------------------', ...rows, line].join('\n'), 'ls()', 'estimates dir');
+      // Stata 19's layout: name, command, dependent variable, the columns of e(b) and the title
+      const R = (x, w) => String(x).padStart(w), L = (x, w) => String(x).padEnd(w), line = '-'.repeat(64);
+      const rows = [...E0.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, v]) => R(this.abbr(k, 12), 12) + ' | ' + L(v.e.cmd, 7) + R(this.abbr(v.e.depvar || '', 12), 12) + R(v.npar != null ? v.npar : (v.e.cols || []).length, 11) + '  ' + this.dgTitle(v.e));
+      return this.ceDone(s, ['', line, '             |           Dependent  Number of        ', '        Name | Command    variable     param.  Title ', '-------------+' + '-'.repeat(50), ...rows, line].join('\n'), 'ls()', 'estimates dir');
     }
     if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail('estimation result ' + k + ' not found'); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', 'estimates drop'); }
     if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', 'estimates clear'); }
@@ -12538,6 +12566,8 @@ class Component extends DCLogic {
     const names = body.trim().split(/\s+/).filter(Boolean); if (!names.length || names.length > 2) return this.ceFail('lrtest needs one or two stored results:  lrtest full   or  lrtest full reduced  (. is the current model)'); if (names.length === 1) names.push('.');
     const E0 = this._dgEst || new Map(), get = k => { if (k === '.') { const e = this.ceE(); if (!e) throw new Error('last estimates not found'); return e; } const it = E0.get(k); if (!it) throw new Error('estimation result ' + k + ' not found'); return it.e; };
     let A, B; try { A = get(names[0]); B = get(names[1]); } catch (er) { return this.ceFail(String(er.message || er)); }
+    // the current model is named by the name it was stored under, as Stata does
+    for (let q = 0; q < 2; q++) if (names[q] === '.') { const cur = q ? B : A, hit = [...E0.entries()].reverse().find(([, v]) => v.e === cur); if (hit) names[q] = hit[0]; }
     for (const [k, e] of [[names[0], A], [names[1], B]]) {
       if (e.svy) return this.ceFail('lrtest is not appropriate with survey estimation results');
       if (!Number.isFinite(e.ll)) return this.ceFail((k === '.' ? 'the current model' : k) + ' has no log likelihood; lrtest needs one');
@@ -12551,8 +12581,8 @@ class Component extends DCLogic {
     const c2 = Math.max(0, chi2), p = this._E.pChi2(c2, df), out = ['', 'Likelihood-ratio test', 'Assumption: ' + nr + ' nested within ' + nu, '', ...this.dgKV([['LR chi2(' + df + ')', c2.toFixed(2).padStart(6)], ['Prob > chi2', this.dgP(p)]])];
     if (O.stats !== undefined) {
       const R = (v, w) => String(v).padStart(w), G = v => this.stataG(v), line = '-'.repeat(77);
-      out.push('', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63));
-      for (const [k, e] of [[names[0], A], [names[1], B]]) { const aic = -2 * e.ll + 2 * e.rank, bic = -2 * e.ll + Math.log(e.N) * e.rank; out.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(e.rank, 8) + R(G(aic), 11) + R(G(bic), 11)); }
+      out.push('', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63));
+      for (const [k, e] of [[nr, Rr], [nu, U]]) { const aic = -2 * e.ll + 2 * e.rank, bic = -2 * e.ll + Math.log(e.N) * e.rank; out.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(e.rank, 8) + R(G(aic), 11) + R(G(bic), 11)); }
       out.push(line, 'Note: BIC uses N = number of observations. See [R] IC note.');
     }
     return this.ceDone(s, out.join('\n'), 'lmtest::lrtest(' + (nr === '.' ? 'm' : nr) + ', ' + (nu === '.' ? 'm' : nu) + ')', 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
@@ -15737,7 +15767,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-08.130') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-08.131') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -16146,7 +16176,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-08.130)', () => { this.setState(closeMenu); this.dlProgram(); }]
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-08.131)', () => { this.setState(closeMenu); this.dlProgram(); }]
       ]],
       ['Data', { tab: 'data' }, 'Create, replace, recode and rename variables', [
         [(this._undo || []).length ? 'Undo: ' + (S.undoLabel || 'last change') + '   (Ctrl/\u2318+Z)' : 'Undo (nothing to undo)', () => { this.setState(closeMenu); this.undo(); }],

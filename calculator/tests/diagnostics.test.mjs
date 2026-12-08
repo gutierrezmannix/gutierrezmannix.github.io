@@ -67,6 +67,26 @@ test('the manual’s example: Stata 19’s stored results', async t => {
   assert.deepEqual([im.het.df, im.skew.df, im.kurt.df, im.total.df], [10, 4, 1, 15]);
 });
 
+test('Stata 19, part 3: the other options, and weighted and robust fits', async t => {
+  const c = await auto(); if (!c) return t.skip('auto.dta not available offline');
+  // tests/stata-cert/results/stata19-2026-12-07-part3 (G-dg-1, G-dg-2)
+  await V.run(c, 'regress price weight foreign##c.mpg'); let e = c.ceE(), D = c.dgDesign(e, 't'), E = c._E, I = E.dgInfluence(D.X, D.y);
+  const fit = D.rows.map((_, i) => [I.fit[i]]), col = nm => D.X.map(row => row[c.dgCol(e, D, nm)]);
+  const iid = E.dgHettest(I.e, fit, { mode: 'iid' }), fst = E.dgHettest(I.e, fit, { mode: 'fstat' });
+  assert.ok(rel(iid.chi2, 2.810908243941417695) < 1e-11 && rel(iid.p, .09362535544002019428) < 1e-10, 'hettest, iid');
+  assert.ok(rel(fst.F, 2.842927035188057339) < 1e-11 && fst.df === 1 && fst.df_r === 72, 'hettest, fstat');
+  assert.ok(rel(E.dgHettest(I.e, D.rows.map((_, i) => [col('weight')[i], col('mpg')[i]])).chi2, 15.29570225432848929) < 1e-11, 'hettest weight mpg');
+  const ov = E.dgOvtest(D.X, D.y, I.fit, { rhs: true, cons: D.cons }); assert.ok(rel(ov.F, 3.109418648487422665) < 2e-6 && ov.df === 9 && ov.df_r === 60, 'ovtest, rhs: ' + ov.F + ' ' + ov.df + ' ' + ov.df_r);
+  // after vce(robust): ovtest is the classical RESET
+  await V.run(c, 'regress price weight mpg, vce(robust)'); let r = await V.run(c, 'estat ovtest'); assert.match(r.text, /F\(3, 68\) =   5\.71/);
+  // with aweights: hettest and ovtest weighted (σ² = Σw e²/n, the auxiliary regression weighted; weighted least squares)
+  await V.run(c, 'regress price weight mpg [aw=displacement]'); e = c.ceE(); D = c.dgDesign(e, 't', { weights: true });
+  const f = E.dgLs(D.X, D.y, null, D.w), fw = Float64Array.from(D.X, row => row.reduce((t2, v, a) => t2 + v * f.b[a], 0)), ew = Float64Array.from(D.y, (y, i) => y - fw[i]);
+  const hw = E.dgHettest(ew, D.rows.map((_, i) => [fw[i]]), { w: D.w }); assert.ok(rel(hw.chi2, 4.106082537202212279) < 1e-9, 'weighted hettest ' + hw.chi2);
+  const ow = E.dgOvtest(D.X, D.y, fw, { w: D.w }); assert.ok(rel(ow.F, 8.106508453139662507) < 3e-6 && ow.df_r === 68, 'weighted ovtest ' + ow.F);
+  r = await V.run(c, 'estat hettest'); assert.match(r.text, /chi2\(1\) =   4\.11\nProb > chi2 = 0\.0427/);
+});
+
 test('console: estat, predict, dfbeta, linktest, estimates store, lrtest, plots', async t => {
   const c = await auto(); if (!c) return t.skip('auto.dta not available offline');
   let r = await V.run(c, 'regress price weight foreign##c.mpg'); assert.ok(!r.error);
@@ -83,16 +103,30 @@ test('console: estat, predict, dfbeta, linktest, estimates store, lrtest, plots'
   await V.run(c, 'estimates store full'); await V.run(c, 'regress price weight');
   r = await V.run(c, 'lrtest full .'); assert.ok(!r.error, r.error); assert.match(r.text, new RegExp('Assumption: \\. nested within full\\n\\n LR chi2\\(3\\) =  ' + R.lr.chi2.toFixed(2)));
   r = await V.run(c, 'lrtest full'); assert.match(r.text, /LR chi2\(3\)/);
-  // linktest after regress and logit: lm / glm on the prediction and its square
-  await V.run(c, 'regress price weight mpg'); r = await V.run(c, 'linktest'); assert.ok(!r.error, r.error);
-  let e = c.ceE(); assert.ok(maxRel([e.b[0], e.b[1], e.b[2]], R.B.link.slice(1).concat(R.B.link[0])) < 1e-9, 'linktest regress');
-  assert.ok(!c._raw.names.includes('_hat'), 'no variables are added');
-  await V.run(c, 'logit foreign weight mpg'); r = await V.run(c, 'linktest'); assert.ok(!r.error, r.error); e = c.ceE();
-  assert.ok(maxRel([e.b[0], e.b[1], e.b[2]], R.logit_link.b.slice(1).concat(R.logit_link.b[0])) < 1e-6, 'linktest logit');
+  // linktest after regress and logit: lm / glm on the prediction and its square (the printed coefficients, 7 digits);
+  // afterwards the model's own results are current again, as in Stata 19 (estat ic describes the model)
+  const coefOf = (txt, nm) => txt.match(new RegExp(nm + ' \\|\\s+(\\S+)'))[1], printed = v => c.stataG(v);
+  await V.run(c, 'regress price weight mpg'); const e0 = c.ceE(); r = await V.run(c, 'linktest'); assert.ok(!r.error, r.error);
+  assert.deepEqual(['_hat', '_hatsq', '_cons'].map(nm => coefOf(r.text, nm)), R.B.link.slice(1).concat(R.B.link[0]).map(printed), 'linktest regress');
+  assert.equal(c.ceE(), e0, 'the model’s results are current again'); assert.ok(!c._raw.names.includes('_hat'), 'no variables are added');
+  await V.run(c, 'logit foreign weight mpg'); r = await V.run(c, 'linktest'); assert.ok(!r.error, r.error);
+  assert.deepEqual(['_hat', '_hatsq', '_cons'].map(nm => coefOf(r.text, nm)), R.logit_link.b.slice(1).concat(R.logit_link.b[0]).map(printed), 'linktest logit');
+  r = await V.run(c, 'estat ic'); assert.match(r.text, /-27\.17516\s+3 /, 'estat ic after linktest: the logit model (ll -27.175156, 3 parameters)');
   // refused, not guessed
   r = await V.run(c, 'estat hettest'); assert.match(r.error, /after regress here/);
-  await V.run(c, 'regress price weight mpg [aw=weight]'); r = await V.run(c, 'predict c3, cooksd'); assert.match(r.error, /weighted regression is not available/);
+  // after robust and weighted fits, as Stata 19 (the part-3 run): the same refusals, with Stata's words
+  await V.run(c, 'regress price weight mpg [aw=weight]'); r = await V.run(c, 'predict c3, cooksd'); assert.equal(r.error, 'not possible with weighted data');
+  r = await V.run(c, 'estat imtest'); assert.equal(r.error, 'imtest does not support weights');
   await V.run(c, 'regress price weight mpg, vce(robust)'); await V.run(c, 'estimates store rob'); r = await V.run(c, 'lrtest rob'); assert.match(r.error, /robust vce/);
+  r = await V.run(c, 'estat hettest'); assert.equal(r.error, 'hettest not appropriate after estimation using robust or clustered VCE');
+  r = await V.run(c, 'predict c4, cooksd'); assert.equal(r.error, 'option cooksd not allowed after robust estimation');
+  r = await V.run(c, 'estat ovtest'); assert.ok(!r.error, r.error);
+  // layouts as Stata 19 prints them (part-3 log): szroeter without mtest, lrtest's stats, the stored name of '.', estimates dir
+  await V.run(c, 'regress price weight foreign##c.mpg'); r = await V.run(c, 'estat szroeter, rhs'); assert.match(r.text, /      weight \|     17\.07    1   0\.0000\*[\s\S]*\* Unadjusted p-values\n/);
+  await V.run(c, 'estimates clear'); await V.run(c, 'estimates store full'); await V.run(c, 'regress price weight'); await V.run(c, 'estimates store small');
+  r = await V.run(c, 'lrtest full small, stats'); assert.match(r.text, /\nAkaike's information criterion and Bayesian information criterion\n\n-+\n       Model \|[^\n]*\n-+\+-+\n       small \|[^\n]*\n        full \|         74  -695\.7129   -666\.034       5   1342\.068   1353\.588\n/);
+  r = await V.run(c, 'lrtest full'); assert.match(r.text, /Assumption: small nested within full/);
+  r = await V.run(c, 'estimates dir'); assert.ok(r.text.startsWith(['', '-'.repeat(64), '             |           Dependent  Number of        ', '        Name | Command    variable     param.  Title ', '-------------+' + '-'.repeat(50), '        full | regress       price          7  Linear regression', '       small | regress       price          2  Linear regression', '-'.repeat(64)].join('\n') + '\n'), r.text);
   // the plots open the Influence panel of the Regression page
   await V.run(c, 'regress price weight mpg'); r = await V.run(c, 'avplot mpg'); assert.ok(!r.error, r.error); assert.equal(c.state.dg.plot, 'av'); assert.equal(c.state.dg.x, 'mpg'); assert.equal(c.state.rgStep, 6);
   r = await V.run(c, 'lvr2plot'); assert.equal(c.state.dg.plot, 'lvr2');

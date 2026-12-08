@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .130
+# How the calculator's numbers are checked — build .131
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -11,7 +11,7 @@ breaks a result is caught before it is published.
 | 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 148 of 150 runnable examples match every printed number (4,921 numbers); 2 differ by design; 98 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
-| 6. Stata 19 itself | the same 626 commands run in a licensed Stata 19 (two runs), every printed number and every stored result kept | every validation case, the SEM examples and the robustness cases | 8,874 of 9,194 printed numbers match to Stata's last digit; the other 320 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
+| 6. Stata 19 itself | the same 673 commands run in a licensed Stata 19 (three runs), every printed number and every stored result kept | every validation case, the SEM examples, the robustness cases and the regression diagnostics | 9,292 of 9,617 printed numbers match to Stata's last digit; the other 325 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
 
 Beyond these, every analysis is compared with R as it is built (tests/engine, tests/r): 510 engine cases are rerun
 against R's own output, and the post-estimation commands and the models the console fits itself are checked on a
@@ -114,10 +114,11 @@ The checks above use R, which runs here, and the numbers the Stata manuals print
 
 Once the results are returned, they become a test: every build is compared with that Stata, number by number.
 
-### Builds .127 and .128: the runs in Stata 19
+### Builds .127, .128 and .131: the runs in Stata 19
 
 The pack was run in Stata 19 on 7 December 2026: 265 cases, 589 commands, then part 2 (7 cases, 37 commands: the SEM
-examples and boottest, run again once boottest could load). What Stata printed and stored is kept in
+examples and boottest, run again once boottest could load) and part 3 (2 cases, 47 commands: the regression
+diagnostics, build .130). What Stata printed and stored is kept in
 `tests/stata-cert/results/` (the logs, with the folder path shortened, and the results files). It is now a test:
 `node --test calculator/tests/stata-cert.test.mjs` (about 2 minutes) runs every command again in the calculator's
 console and compares, with `tests/stata-cert/compare.mjs`:
@@ -130,8 +131,8 @@ command the calculator refuses in a case it supports.
 
 | | Cases | Printed numbers compared | Equal to Stata's last digit |
 |---|---|---|---|
-| Supported (manual examples and robustness cases) | 158 | 6,886 | 6,812 (98.9%); the other 74 are explained below |
-| Not available yet (refused by design) | 107 | 399, in the steps that do run | 399 (all) |
+| Supported (manual examples and robustness cases) | 159 | 6,977 | 6,903 (98.9%); the other 74 are explained below |
+| Not available yet (refused by design) | 106 | 354, in the steps that do run | 354 (all) |
 
 - **Full precision.** 96 fits were compared coefficient by coefficient: 92 agree within 10⁻⁶ (relative to the
   coefficient or its standard error), and so do their standard errors. The other 4 are among the explained steps below.
@@ -204,8 +205,21 @@ after its main effects.
   `lrtest` against `lmtest::lrtest`.
 - The Influence panel (tests/diagnostics-e2e.cjs) on synthetic state data: Cook's distances and the fit without the
   six states above 4/N as R gives them.
-- `gm26_certify_part3.do` (`make-pack.mjs --part3`) runs the options the manual does not show, and what Stata does
-  after robust and weighted regressions, for the next Stata run.
+- **Part 3 in Stata 19** (build .131; `gm26_certify_part3.do`, `make-pack.mjs --part3`): the options the manual does
+  not show. 327 of the 332 numbers Stata printed match; the other 5 are `linktest`'s sums of squares, from the 7th
+  digit: Stata's linktest stores `_hat` as float (R on the float-rounded `_hat` gives Stata's numbers exactly). At full
+  precision `hettest, iid`, `fstat` and with a varlist agree to 10⁻¹¹, `ovtest, rhs` to 2 × 10⁻⁶. Every layout is
+  Stata's, line for line. The run also showed what the calculator did differently, now as Stata:
+  - after `linktest` the model's own results are current again (`estat ic` describes the model, not the linktest);
+  - after robust or clustered standard errors `hettest` (and `szroeter`, `imtest`) is refused ("not appropriate after
+    estimation using robust or clustered VCE"), as are `predict`'s `cooksd` and `leverage` ("option cooksd not
+    allowed after robust estimation"); `ovtest` runs, as the classical RESET;
+  - with analytic weights `hettest` and `ovtest` run, weighted (4.106083 and 8.10652; Stata 4.106083 and 8.10651);
+    `imtest` is refused ("imtest does not support weights"), and `cooksd` and `rstudent` ("not possible with weighted
+    data"). Stata computes `leverage` with weights; the calculator does not yet;
+  - `szroeter` without `mtest()` marks its p-values "* Unadjusted p-values"; `lrtest, stats` has its title and lists
+    the smaller model first; `lrtest full` names the current model by the name it was stored under; `estimates dir`
+    has Stata's layout and counts the columns of e(b), base levels included.
 
 ### Build .126: the wild cluster bootstrap and the robustness table
 

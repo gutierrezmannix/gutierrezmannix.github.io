@@ -5,7 +5,8 @@
 // errors at full precision. The run fails on any difference that is not one of the explained ones
 // (tests/stata-cert/known-differences.json: Stata's float storage of generated variables, Stata's convergence
 // tolerance), and on any command the calculator refuses in a case it supports. About 2 minutes.
-// Build .128: the part-2 run (boottest and the SEM examples, gm26_certify_part2.do) is kept too, and e(V) is compared
+// Build .128: the part-2 run (boottest and the SEM examples, gm26_certify_part2.do) is kept too (build .131: and part 3,
+// the regression diagnostics), and e(V) is compared
 // at full precision as well as e(b), and boottest's r() against the console's boottest (compare.mjs, compareBoot).
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadRun, allCases, compareCase } from './stata-cert/compare.mjs';
@@ -26,7 +27,7 @@ for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async (
     if (supported && s.calc && !s.stata && s.random && /^\s*boottest\b/.test(s.cmd)) refused.push(id + ' ' + s.cmd + ' — ' + s.calc);
   }
   console.log('  ' + run + ': ' + ok + ' of ' + n + ' printed numbers within the last digit Stata printed; ' + exact + ' fits compared at full precision');
-  const floor = { 'stata19-2026-12-07': 6000, 'stata19-2026-12-07-part2': 2000 }[run] || 100;   // the comparison found the run's tables (the part-2 run is 7 cases)
+  const floor = { 'stata19-2026-12-07': 6000, 'stata19-2026-12-07-part2': 2000, 'stata19-2026-12-07-part3': 250 }[run] || 100;   // the comparison found the run's tables (the part-2 run is 7 cases)
   assert.ok(n > floor, 'most of the run is compared (' + n + ' numbers)');
   assert.deepEqual(bad, [], 'printed numbers that differ from Stata, not explained');
   assert.deepEqual(loose, [], 'coefficients or standard errors that differ from Stata at full precision, not explained');

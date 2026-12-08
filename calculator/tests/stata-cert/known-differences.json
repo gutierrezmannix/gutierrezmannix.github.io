@@ -1,7 +1,7 @@
 {
   "about": "Steps where the calculator's printed numbers differ from Stata 19's in the last printed digit, each explained and checked in R. tests/stata-cert.test.mjs fails on any difference not listed here.",
   "float": {
-    "why": "Stata's generate stores a new variable as float (about 7 digits) unless one types generate double; the calculator keeps doubles. R reproduces Stata's numbers exactly when the generated variable is rounded to float, and the calculator's when it is not.",
+    "why": "Stata's generate stores a new variable as float (about 7 digits) unless one types generate double; the calculator keeps doubles. R reproduces Stata's numbers exactly when the generated variable is rounded to float, and the calculator's when it is not. linktest (G-dg-1:21): Stata's linktest stores _hat as float; R on the float-rounded _hat and _hat² gives Stata's numbers exactly (Model SS 404553440, _hat -.7212874), on doubles the calculator's (404553452, -.7212877).",
     "steps": [
       "R-regress-2:1",
       "R-regress-3:1",
@@ -9,7 +9,8 @@
       "R-regress-5:2",
       "R-nbreg-1a:1",
       "R-nbreg-1b:1",
-      "R-nbreg-1c:1"
+      "R-nbreg-1c:1",
+      "G-dg-1:21"
     ]
   },
   "convergence": {

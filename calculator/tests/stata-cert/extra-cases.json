@@ -116,7 +116,7 @@
   "area": "diagnostics",
   "status": "gap",
   "data": "https://www.stata-press.com/data/r19/auto.dta",
-  "note": "What Stata does where the calculator refuses (build .130): the diagnostics after a robust or a weighted regression, and lrtest after a robust one. The calculator's answers are compared once Stata's are known.",
+  "note": "What Stata 19 does after a robust or a weighted regression (part-3 run): after vce(robust), hettest is refused (r(498), 'not appropriate after estimation using robust or clustered VCE'), ovtest runs (the classical RESET), predict's cooksd and leverage are refused (r(198)). With aweights, hettest and ovtest run (weighted), imtest is refused (r(101)), cooksd and rstudent are refused (r(135), 'not possible with weighted data'), and leverage runs. The calculator does the same from build .131, except that leverage after a weighted regression is not available yet (step 11): the case stays a gap for that step.",
   "commands": [
    "regress price weight mpg, vce(robust)",
    "estat hettest",

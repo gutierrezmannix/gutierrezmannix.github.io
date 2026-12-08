@@ -5178,27 +5178,27 @@ export function wbDesign(ya, preds, w, cl, omitted) {
 //   dgAvplot      the added-variable plot of one column; dgMtest the p-value adjustments of mtest()
 // Uses lsqQR, pChi2 and pF of the engine.
 
-// least squares with the collinear columns dropped (later ones first, as Stata omits them): kept column indices, b,
-// (X'X)^-1, the residual sum of squares
-export function dgLs(X, y, cols0) {
+// least squares (weighted with w, if given) with the collinear columns dropped (later ones first, as Stata omits
+// them): kept column indices, b, (X'WX)^-1, the residual sum of squares
+export function dgLs(X, y, cols0, w) {
   let cols = cols0 ? cols0.slice() : (X.length ? Array.from(X[0], (_, j) => j) : []);
   for (let guard = 0; guard < 200; guard++) {
     const q = lsqQR(cols.length);
-    for (let i = 0; i < X.length; i++) q.add(cols.map(j => X[i][j]), y[i], 1);
+    for (let i = 0; i < X.length; i++) q.add(cols.map(j => X[i][j]), y[i], w ? w[i] : 1);
     const s = q.solve(1e-9);
     if (!s.aliased || !s.aliased.length) return { cols, b: s.b, inv: s.inv, rss: s.rss };
     const drop = new Set(s.aliased); cols = cols.filter((_, a) => !drop.has(a));
-    if (!cols.length) return { cols, b: new Float64Array(0), inv: [], rss: y.reduce((t, v) => t + v * v, 0) };
+    if (!cols.length) return { cols, b: new Float64Array(0), inv: [], rss: y.reduce((t, v, i) => t + (w ? w[i] : 1) * v * v, 0) };
   }
   throw new Error('dgLs: the design could not be reduced to full rank');
 }
 const dgSum = a => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s; };
-const dgTss = y => { const m = dgSum(y) / y.length; let s = 0; for (let i = 0; i < y.length; i++) s += (y[i] - m) * (y[i] - m); return s; };
-// an auxiliary regression of v on Z with a constant: the explained sum of squares, R², the residual sum of squares and
-// the number of Z columns kept (collinear ones dropped)
-function dgAux(v, Z) {
+const dgTss = (y, w) => { let sw = 0, m = 0; for (let i = 0; i < y.length; i++) { const wi = w ? w[i] : 1; sw += wi; m += wi * y[i]; } m /= sw; let s = 0; for (let i = 0; i < y.length; i++) s += (w ? w[i] : 1) * (y[i] - m) * (y[i] - m); return s; };
+// an auxiliary regression of v on Z with a constant (weighted with w, if given): the explained sum of squares, R², the
+// residual sum of squares and the number of Z columns kept (collinear ones dropped)
+function dgAux(v, Z, w) {
   const n = v.length, X = Z.map(z => { const r = new Float64Array(z.length + 1); r[0] = 1; for (let j = 0; j < z.length; j++) r[j + 1] = z[j]; return r; });
-  const f = dgLs(X, v), tss = dgTss(v), q = f.cols.filter(j => j > 0).length;
+  const f = dgLs(X, v, null, w), tss = dgTss(v, w), q = f.cols.filter(j => j > 0).length;
   return { ess: tss - f.rss, r2: tss > 0 ? 1 - f.rss / tss : 0, rss: f.rss, df: q, n, keep: f.cols.filter(j => j > 0).map(j => j - 1) };
 }
 
@@ -5232,10 +5232,12 @@ export function dgMtest(ps, how) {
 }
 
 // estat hettest: e residuals, Z rows of the variables of the variance (fitted values by default). o.mode: 'normal'
-// (Breusch–Pagan / Cook–Weisberg, ESS/2 of e²/σ̂² on Z), 'iid' (Koenker: N·R² of e² on Z) or 'fstat' (F of Z in e² on Z)
+// (Breusch–Pagan / Cook–Weisberg, ESS/2 of e²/σ̂² on Z), 'iid' (Koenker: N·R² of e² on Z) or 'fstat' (F of Z in e² on Z).
+// o.w: analytic weights (summing to n), as Stata after regress [aw=]: σ̂² = Σ w e² / n and the auxiliary regression
+// weighted (checked against Stata 19 for the normal form only)
 export function dgHettest(e, Z, o = {}) {
-  const n = e.length, mode = o.mode || 'normal'; let ss = 0; for (let i = 0; i < n; i++) ss += e[i] * e[i];
-  const s2 = ss / n, v = Float64Array.from(e, x => mode === 'normal' ? x * x / s2 : x * x), A = dgAux(v, Z);
+  const n = e.length, mode = o.mode || 'normal', w = o.w || null; let ss = 0; for (let i = 0; i < n; i++) ss += (w ? w[i] : 1) * e[i] * e[i];
+  const s2 = ss / n, v = Float64Array.from(e, x => mode === 'normal' ? x * x / s2 : x * x), A = dgAux(v, Z, w);
   if (mode === 'fstat') { const df2 = n - A.df - 1, F = (A.ess / A.df) / (A.rss / df2); return { F, df: A.df, df_r: df2, p: pF(F, A.df, df2), keep: A.keep }; }
   const chi2 = mode === 'normal' ? A.ess / 2 : n * A.r2;
   return { chi2, df: A.df, p: pChi2(chi2, A.df), keep: A.keep };
@@ -5258,14 +5260,14 @@ export function dgSzroeter(e, x) {
 }
 
 // estat ovtest: X rows (constant included), y, the fitted values; adds powers 2–4 of the standardized fitted values
-// (rhs: of each non-constant column) and tests them with F
+// (rhs: of each non-constant column) and tests them with F; o.w: analytic weights (weighted least squares, as Stata)
 export function dgOvtest(X, y, fit, o = {}) {
   const n = X.length, k0 = X[0].length, std = a => { const m = dgSum(a) / n; let v = 0; for (const t of a) v += (t - m) * (t - m); const sd = Math.sqrt(v / (n - 1)) || 1; return Float64Array.from(a, t => (t - m) / sd); };
   let add;
   if (o.rhs) { const cons = o.cons != null ? o.cons : -1; add = []; for (let j = 0; j < k0; j++) { if (j === cons) continue; const z = std(X.map(r => r[j])); add.push(z.map(t => t * t), z.map(t => t * t * t), z.map(t => t * t * t * t)); } }
   else { const z = std(fit); add = [z.map(t => t * t), z.map(t => t * t * t), z.map(t => t * t * t * t)]; }
-  const f0 = dgLs(X, y), XX = X.map((r, i) => { const a = new Float64Array(k0 + add.length); a.set(r); add.forEach((c, j) => { a[k0 + j] = c[i]; }); return a; });
-  const f1 = dgLs(XX, y), q = f1.cols.length - f0.cols.length, df2 = n - f1.cols.length, F = ((f0.rss - f1.rss) / q) / (f1.rss / df2);
+  const w = o.w || null, f0 = dgLs(X, y, null, w), XX = X.map((r, i) => { const a = new Float64Array(k0 + add.length); a.set(r); add.forEach((c, j) => { a[k0 + j] = c[i]; }); return a; });
+  const f1 = dgLs(XX, y, null, w), q = f1.cols.length - f0.cols.length, df2 = n - f1.cols.length, F = ((f0.rss - f1.rss) / q) / (f1.rss / df2);
   return { F, df: q, df_r: df2, p: pF(F, q, df2) };
 }
 
