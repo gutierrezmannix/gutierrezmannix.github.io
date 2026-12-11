@@ -14576,44 +14576,57 @@ class Component extends DCLogic {
       let tblStata = '', tblR = '';
       try { tblStata = this.semStataText(fit); tblR = this.semRText(fit); } catch (e) {}
       if (cmd) { done(); this.cpArm('typed'); }
-      this.pushLog({ t: 'sem', r: spec.r, stata, tbl: tblStata, tblStata, tblR, res: 'N = ' + this.fmtN(fit.N) + ' · CFI ' + this.fmt(fit.cfi, 3) + ' · RMSEA ' + this.fmt(fit.rmsea, 3) + ' · SRMR ' + this.fmt(fit.srmr, 3) });
+      this.pushLog({ t: 'sem', r: spec.r, stata, tbl: tblStata, tblStata, tblR, res: 'N = ' + this.fmtN(fit.N) + ' · CFI ' + this.fmt(fit.cfi, 3) + ' · RMSEA ' + this.fmt(this.state.dialect === 'r' ? fit.rmsea : fit.rmseaStata, 3) + ' · SRMR ' + this.fmt(fit.srmr, 3) });
     }, 30);
   }
   // Stata-style  sem  output plus  estat gof  (unstandardized; variances get log-scale intervals, as Stata prints them)
+  // build .132: Stata 19's layout: a label column 14 wide (79 in all), numbers as %9.0g, "std. err.", the variances
+  // right against the bar with long names shortened (var(e.anom~67)), a thin rule between the equations of a block
   semStataText(fit) {
     const cap = s => s.charAt(0).toUpperCase() + s.slice(1), Fn = fit.factors.map(cap), Nm = fit.names, est = fit.est;
-    const g = v => { if (!isFinite(v)) return '.'; if (Math.abs(v) >= 1e6 || (v !== 0 && Math.abs(v) < 1e-4)) return v.toExponential(2); const ip = Math.abs(v) >= 1 ? String(Math.trunc(Math.abs(v))).length : 0; return v.toFixed(Math.max(0, 7 - ip)).replace(/^(-?)0\./, '$1.'); };
-    const pad = (s, w) => String(s).padStart(w), lab = s => (s.length > 12 ? s.slice(0, 11) + '~' : s).padStart(12);
+    const g = v => this.stataCoef(v), pad = (s, w) => String(s).padStart(w);
+    // Stata's abbreviation: the trailing digits (or the last letter) kept after the ~
+    const abv = (s, n) => { s = String(s); if (s.length <= n) return s; const m = s.match(/\d+$/), suf = m && m[0].length <= n - 2 ? m[0] : s.slice(-1); return s.slice(0, n - 1 - suf.length) + '~' + suf; };
+    const lab = s => pad(abv(s, 13), 13) + ' |', vlab = (pre, nm) => pad(pre + abv(nm, 14 - pre.length - 1) + ')', 14) + '|';
     const zc = v => !isFinite(v) ? '.' : v.toFixed(2), pc = v => !isFinite(v) ? '.' : v.toFixed(3);
     const z975 = 1.959964;
-    const line = (term, r, variance) => {
-      if (r.fixed) return lab(term) + ' | ' + pad('1', 10) + '  (constrained)';
+    const vals = (r, variance) => {
       const lo = variance ? (r.est > 0 ? r.est * Math.exp(-z975 * r.se / r.est) : NaN) : r.est - z975 * r.se, hi = variance ? (r.est > 0 ? r.est * Math.exp(z975 * r.se / r.est) : NaN) : r.est + z975 * r.se;
-      return lab(term) + ' | ' + pad(g(r.est), 10) + ' ' + pad(g(r.se), 10) + (variance ? ' '.repeat(18) : ' ' + pad(zc(r.z), 8) + ' ' + pad(pc(r.p), 8)) + '    ' + pad(g(lo), 9) + '   ' + pad(g(hi), 9);
+      return pad(g(r.est), 11) + pad(g(r.se), 11) + (variance ? ' '.repeat(17) : pad(zc(r.z), 9) + pad(pc(r.p), 8)) + pad(g(lo), 13) + pad(g(hi), 12);
     };
-    const bar = '-'.repeat(13) + '+' + '-'.repeat(64), L = [];
-    L.push('Structural equation model'.padEnd(48) + 'Number of obs = ' + pad(this.fmtN(fit.N), 10), 'Estimation method: ' + ({ ml: 'ml', mlmv: 'mlmv', adf: 'adf' }[fit.method] || 'ml'));
-    if (isFinite(fit.ll)) L.push('Log likelihood = ' + fit.ll.toFixed(4));
-    L.push('');
+    const line = (term, r) => r.fixed ? lab(term) + pad('1', 11) + '  (constrained)' : lab(term) + vals(r);
+    const bar = '-'.repeat(14) + '+' + '-'.repeat(64), thin = '  ' + '-'.repeat(12) + '+' + '-'.repeat(64), L = [];
+    // the variables by role, as Stata lists them before the fit (wrapped at 79, continued under the first name)
+    const roles = (title, parts) => { parts = parts.filter(([, v]) => v.length); if (!parts.length) return; const w = Math.max(...parts.map(([k]) => k.length)) + 1; L.push(title);
+      parts.forEach(([k, v]) => { let cur = '  ' + (k + ':').padEnd(w + 1); const ind = ' '.repeat(cur.length); let first = true; v.forEach(nm => { if (!first && cur.length + 1 + nm.length > 79) { L.push(cur); cur = ind + nm; } else cur += (first ? '' : ' ') + nm; first = false; }); L.push(cur); }); L.push(''); };
+    roles('Endogenous variables', [['Measurement', Nm], ['Latent', Fn.filter((_, t) => fit.endo[t])]]);
+    roles('Exogenous variables', [['Latent', Fn.filter((_, t) => !fit.endo[t])]]);
+    // the log likelihood as %10.0g
+    const g10 = v => { for (let k = 9; k >= 1; k--) { const t = String(Number(v.toPrecision(k))); if (t.length <= 10 && !/e/.test(t)) return t; } return v.toExponential(3); };
+    L.push('Structural equation model' + pad('Number of obs = ' + this.fmtN(fit.N), 53), 'Estimation method: ' + ({ ml: 'ml', mlmv: 'mlmv', adf: 'adf' }[fit.method] || 'ml'), '');
+    if (isFinite(fit.ll)) L.push('Log likelihood = ' + g10(fit.ll), '');
     let c = 0; est.filter(r => r.type === 'lam' && r.fixed).forEach(r => L.push(' (' + pad(++c, 2) + ')  [' + Nm[r.i] + ']' + Fn[r.f] + ' = 1'));
-    L.push('-'.repeat(78), ' '.repeat(13) + '|' + (fit.method === 'adf' ? '' : ' '.repeat(17) + 'OIM'), ' '.repeat(13) + '| Coefficient  Std. err.      z    P>|z|     [95% conf. interval]', bar);
+    L.push('-'.repeat(79), ' '.repeat(14) + '|' + (fit.method === 'adf' ? '' : ' '.repeat(17) + 'OIM'), ' '.repeat(14) + '| Coefficient  std. err.      z    P>|z|     [95% conf. interval]', bar);
+    const head = nm => ('  ' + abv(nm, 12)).padEnd(14) + '|';
     const betas = est.filter(r => r.type === 'beta');
     if (betas.length) {
-      L.push('Structural'.padEnd(13) + '|');
-      fit.factors.forEach((_, t) => { const bs = betas.filter(r => r.to === t); if (!bs.length) return; L.push(('  ' + Fn[t]).padEnd(13) + '|'); bs.forEach(r => L.push(line(Fn[r.from], r))); });
+      L.push('Structural'.padEnd(14) + '|'); let first = true;
+      fit.factors.forEach((_, t) => { const bs = betas.filter(r => r.to === t); if (!bs.length) return; if (!first) L.push(thin); first = false; L.push(head(Fn[t])); bs.forEach(r => L.push(line(Fn[r.from], r))); });
       L.push(bar);
     }
-    L.push('Measurement'.padEnd(13) + '|');
-    Nm.forEach((nm, i) => { L.push(('  ' + (nm.length > 10 ? nm.slice(0, 9) + '~' : nm)).padEnd(13) + '|'); est.filter(r => r.type === 'lam' && r.i === i).forEach(r => L.push(line(Fn[r.f], r))); const nu = est.find(r => r.type === 'nu' && r.i === i); if (nu) L.push(line('_cons', nu)); L.push(bar); });
-    est.filter(r => r.type === 'theta').forEach(r => L.push(line('var(e.' + Nm[r.i] + ')', r, true)));
-    est.filter(r => r.type === 'psi' && r.i === r.j).forEach(r => L.push(line((fit.endo[r.i] ? 'var(e.' : 'var(') + Fn[r.i] + ')', r, true)));
+    L.push('Measurement'.padEnd(14) + '|');
+    Nm.forEach((nm, i) => { if (i) L.push(thin); L.push(head(nm)); est.filter(r => r.type === 'lam' && r.i === i).forEach(r => L.push(line(Fn[r.f], r))); const nu = est.find(r => r.type === 'nu' && r.i === i); if (nu) L.push(line('_cons', nu)); });
+    L.push(bar);
+    est.filter(r => r.type === 'theta').forEach(r => L.push(vlab('var(e.', Nm[r.i]) + vals(r, true)));
+    est.filter(r => r.type === 'psi' && r.i === r.j).forEach(r => L.push(vlab(fit.endo[r.i] ? 'var(e.' : 'var(', Fn[r.i]) + vals(r, true)));
     const cov = est.filter(r => r.type === 'psi' && r.i !== r.j);
-    if (cov.length) { L.push(bar); cov.forEach(r => { L.push(('cov(' + Fn[r.j] + ',').padEnd(13) + '|'); L.push(line(Fn[r.i] + ')', r)); }); }
-    L.push('-'.repeat(78));
-    L.push(fit.df > 0 ? 'LR test of model vs. saturated: chi2(' + fit.df + ') = ' + fit.chisq.toFixed(2) + '   Prob > chi2 = ' + fit.pv.toFixed(4) : 'LR test of model vs. saturated: chi2(0) = 0.00   Prob > chi2 = .');
+    if (cov.length) { L.push(bar); cov.forEach(r => { const one = 'cov(' + Fn[r.j] + ',' + Fn[r.i] + ')';
+      if (one.length <= 14) L.push(pad(one, 14) + '|' + vals(r)); else L.push(('cov(' + abv(Fn[r.j], 9) + ',').padEnd(14) + '|', pad(abv(Fn[r.i], 13) + ')', 14) + '|' + vals(r)); }); }
+    L.push('-'.repeat(79));
+    L.push(fit.df > 0 ? ('LR test of model vs. saturated: chi2(' + fit.df + ') = ' + fit.chisq.toFixed(2)).padEnd(59) + 'Prob > chi2 = ' + fit.pv.toFixed(4) : 'LR test of model vs. saturated: chi2(0) = 0.00'.padEnd(59) + 'Prob > chi2 = .');
     L.push('', '-'.repeat(21) + '+' + '-'.repeat(11), 'Fit statistic'.padEnd(21) + '|      Value', '-'.repeat(21) + '+' + '-'.repeat(11));
     const fr = (k, v, d) => L.push(k.padEnd(21) + '| ' + pad(isFinite(v) ? v.toFixed(d) : '.', 10));
-    fr('chi2_ms(' + fit.df + ')', fit.chisq, 3); if (fit.df > 0) fr('p > chi2', fit.pv, 3); fr('RMSEA', fit.rmsea, 3); fr('CFI', fit.cfi, 3); fr('TLI', fit.tli, 3); fr('SRMR', fit.srmr, 3);
+    fr('chi2_ms(' + fit.df + ')', fit.chisq, 3); if (fit.df > 0) fr('p > chi2', fit.pv, 3); fr('RMSEA', fit.rmseaStata, 3); fr('CFI', fit.cfi, 3); fr('TLI', fit.tli, 3); fr('SRMR', fit.srmr, 3);
     L.push('-'.repeat(21) + '+' + '-'.repeat(11));
     return L.join('\n');
   }
@@ -14640,7 +14653,6 @@ class Component extends DCLogic {
     est.filter(r => r.type === 'psi' && r.i === r.j).forEach(r => L.push(row((fit.endo[r.i] ? '   .' : '    ') + Fn[r.i], r)));
     return L.join('\n');
   }
-
 
   netKey(v) { return v == null ? '' : typeof v === 'number' ? (isFinite(v) ? String(v) : '') : String(v).trim(); }
   netMeta(raw, name) { return { name, n: raw.n, names: [...raw.names] }; }
