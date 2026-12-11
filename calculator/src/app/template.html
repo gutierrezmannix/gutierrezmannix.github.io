@@ -1327,7 +1327,6 @@ code, kbd, samp { font-family: var(--font-mono); }
           <div class="mf-set-col"><div class="mf-eyebrow">Palette</div><div class="mf-row" role="group" aria-label="Palette"><sc-for list="{{ mfViewPal }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
           <div class="mf-set-col"><div class="mf-eyebrow">Show commands in</div><div class="mf-row" role="group" aria-label="Show commands in"><sc-for list="{{ dialectBtns }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
           <div style="flex: 1;"></div>
-          <button class="mf-btn" sc-camel-on-click="{{ resetAll }}" title="Close this dataset and go back to the start screen" style="color: var(--c934425, #934425);">Close dataset</button>
           <button class="mf-btn mf-btn-primary" sc-camel-on-click="{{ mfSettingsToggle }}">Done</button>
         </div>
       </div>

@@ -10545,6 +10545,14 @@ class Component extends DCLogic {
     let allInt = true, lo = Infinity, hi = -Infinity; for (let r = 0; r < n; r += step) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v % 1) { allInt = false; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
     if (!allInt) return ['double', fmt || '%10.0g']; if (lo >= -127 && hi <= 100) return ['byte', fmt || '%8.0g']; if (lo >= -32767 && hi <= 32740) return ['int', fmt || '%8.0g']; return ['long', fmt || '%12.0g'];
   }
+  // build .133: auto-screen (Settings) treats survey codes such as 66, 77, 88 and 99 as missing. When it does, the console
+  // says so once for the dataset, with the Stata and R lines that do the same, so the change is never silent.
+  cqAutoNote() {
+    const S = this.state; if (!S.autoScreen || !this._raw) return; const hit = (S.cols || []).filter(c => c.autoCodes && c.autoCodes.length && c.autoCodeN > 0); if (!hit.length) return;
+    const ST = hit.map(c => 'mvdecode ' + c.name + ', mv(' + c.autoCodes.join(' ') + ')'), R = hit.map(c => 'df$' + c.name + '[df$' + c.name + ' %in% c(' + c.autoCodes.join(', ') + ')] <- NA');
+    const tbl = ['Auto-screen treats these codes as missing (Settings > auto-screen turns it off):', '', 'Variable          Codes             Rows', '-'.repeat(44), ...hit.map(c => c.name.padEnd(18).slice(0, 18) + c.autoCodes.join(' ').padEnd(18).slice(0, 18) + this.fmtN(c.autoCodeN).padStart(8))].join('\n');
+    this.pushLog({ t: 'stata', stata: ST.join('\n'), r: R.join('\n'), tbl, res: 'Auto-screen: ' + hit.length + ' variable' + (hit.length === 1 ? '' : 's') + ' had codes such as ' + hit[0].autoCodes.join(', ') + ' treated as missing', auto: true });
+  }
   // build .133: generate's storage type. Numbers default to float, as Stata's  set type float : the values are rounded to
   // float precision now and by every later replace; byte, int and long keep whole numbers; double keeps full precision.
   cqSetType(name, ty) {
@@ -14708,6 +14716,7 @@ class Component extends DCLogic {
         pins: [], plotN: 0, plotCur: -1, mfSettings: false, mfFile: false, mfNav: '', mfDl: false, mfCmd: '', mfCmdErr: '', mfCmdOk: '', mfRepTitle: ''
       }, extra || {}));
       this.afterIngest(data, name, extra, preData);
+      setTimeout(() => { try { if (this.cqAutoNote) this.cqAutoNote(); } catch (e) {} }, 0);   // build .133: say when auto-screen treats codes as missing
     } catch (e) {
       const back = prevRaw && this._raw === prevRaw && Array.isArray(prevRaw.cols) ? { screen: 'work' } : {}; // the dataset that was open is still loaded
       if (e && e.message === '__cancelled') { this._restoring = false; this._ingestCancel = false; this.setState(Object.assign({ parsing: false, error: '' }, back)); this.flash('Loading cancelled'); return; }
@@ -16523,6 +16532,7 @@ class Component extends DCLogic {
         this.clearMemo();
         const meta = this._raw ? this._raw.names.map((nm, i) => this._E.profileCol(this._raw, i, on)) : S.cols;
         this.setState({ autoScreen: on, cols: meta });
+        if (on) setTimeout(() => { try { if (this.cqAutoNote) this.cqAutoNote(); } catch (e) {} }, 0);   // build .133
       }
     }));
     out.autoScreenNote = S.autoScreen ? (nAutoVars ? nAutoVars + (nAutoVars === 1 ? ' VAR SCREENED' : ' VARS SCREENED') : 'NONE DETECTED') : 'CODES KEPT AS DATA';
@@ -16694,7 +16704,9 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-11.132)', () => { this.setState(closeMenu); this.dlProgram(); }]
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-11.132)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        SEP,
+        ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],
       ['Data', { tab: 'data' }, 'Create, replace, recode and rename variables', [
         [(this._undo || []).length ? 'Undo: ' + (S.undoLabel || 'last change') + '   (Ctrl/\u2318+Z)' : 'Undo (nothing to undo)', () => { this.setState(closeMenu); this.undo(); }],

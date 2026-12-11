@@ -349,6 +349,14 @@
     let allInt = true, lo = Infinity, hi = -Infinity; for (let r = 0; r < n; r += step) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v % 1) { allInt = false; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
     if (!allInt) return ['double', fmt || '%10.0g']; if (lo >= -127 && hi <= 100) return ['byte', fmt || '%8.0g']; if (lo >= -32767 && hi <= 32740) return ['int', fmt || '%8.0g']; return ['long', fmt || '%12.0g'];
   }
+  // build .133: auto-screen (Settings) treats survey codes such as 66, 77, 88 and 99 as missing. When it does, the console
+  // says so once for the dataset, with the Stata and R lines that do the same, so the change is never silent.
+  cqAutoNote() {
+    const S = this.state; if (!S.autoScreen || !this._raw) return; const hit = (S.cols || []).filter(c => c.autoCodes && c.autoCodes.length && c.autoCodeN > 0); if (!hit.length) return;
+    const ST = hit.map(c => 'mvdecode ' + c.name + ', mv(' + c.autoCodes.join(' ') + ')'), R = hit.map(c => 'df$' + c.name + '[df$' + c.name + ' %in% c(' + c.autoCodes.join(', ') + ')] <- NA');
+    const tbl = ['Auto-screen treats these codes as missing (Settings > auto-screen turns it off):', '', 'Variable          Codes             Rows', '-'.repeat(44), ...hit.map(c => c.name.padEnd(18).slice(0, 18) + c.autoCodes.join(' ').padEnd(18).slice(0, 18) + this.fmtN(c.autoCodeN).padStart(8))].join('\n');
+    this.pushLog({ t: 'stata', stata: ST.join('\n'), r: R.join('\n'), tbl, res: 'Auto-screen: ' + hit.length + ' variable' + (hit.length === 1 ? '' : 's') + ' had codes such as ' + hit[0].autoCodes.join(', ') + ' treated as missing', auto: true });
+  }
   // build .133: generate's storage type. Numbers default to float, as Stata's  set type float : the values are rounded to
   // float precision now and by every later replace; byte, int and long keep whole numbers; double keeps full precision.
   cqSetType(name, ty) {
