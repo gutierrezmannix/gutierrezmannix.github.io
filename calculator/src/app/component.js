@@ -17476,6 +17476,7 @@ class Component extends DCLogic {
 
     // ---------- OVERVIEW ----------
     if (out.isOverview) {
+      out.ovRowCount = String(Math.min(150, filtered.length) + 1);   // build .133: the overview is a table to screen readers
       out.ovRows = filtered.slice(0, 150).map(m => {
         const eff = this.effMeta(m.name);
         return {
@@ -18696,6 +18697,7 @@ class Component extends DCLogic {
       out.mfSettingsStyle = S.mfSettings ? 'color: var(--c194F39, #194F39); background: var(--cEDF5F0, #EDF5F0); border-color: var(--cAFD2BF, #AFD2BF);' : '';
       out.mfHelp = () => this.openModelGuide();
       out.mfUndoStyle = (this._undo || []).length ? '' : 'color: var(--c6B6455, #6B6455); border-style: dashed; cursor: default;';
+      out.mfFileOpenStr = String(!!S.mfFile);   // build .133: aria-expanded on the File button
       out.mfFileOpen = !!S.mfFile; out.mfFileToggle = () => this.setState({ mfFile: !S.mfFile, mfSettings: false, mfNav: '', ntOpen: false });
       out.mfFileStyle = S.mfFile ? 'color: var(--c194F39, #194F39); background: var(--cEDF5F0, #EDF5F0);' : '';
       const closeAll = { mfFile: false, mfNav: '', menu: '', mfDl: false, ntOpen: false, mfSettings: false };
@@ -18777,6 +18779,7 @@ class Component extends DCLogic {
       out.plotCmd = p ? p.cmd : ''; out.plotHasCmd = !!(p && p.cmd);
       out.plotThumbs = P.map((q, i) => ({ n: i + 1, title: q.title, click: () => this.setState({ plotCur: i, plotView: 'one', mfDl: false }), style: i === cur ? 'border-color: var(--cC4681E, #C4681E); box-shadow: 0 0 0 2px rgba(196,104,30,0.35);' : '',
         el: q.thumb ? R.createElement('img', { key: q.id, src: q.thumb, alt: q.title, style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block' } }) : R.createElement('span', { key: q.id, style: { fontSize: '10px', color: '#7E7563', textAlign: 'center' } }, q.title) }));
+      out.plotDlOpenStr = String(!!S.mfDl);
       out.plotDlOpen = !!S.mfDl; out.plotDlToggle = () => this.setState({ mfDl: !S.mfDl, mfFile: false, mfNav: '' });
       const dlI = (label, fn) => ({ label, isItem: true, sep: false, click: () => { this.setState({ mfDl: false }); fn(); } });
       out.plotDlItems = [dlI('This plot as PNG', () => this.dlPlotAs(p, 'png')), dlI('This plot as SVG', () => this.dlPlotAs(p, 'svg')), { label: '', isItem: false, sep: true, click: null }, dlI('All plots — ZIP of PNG files', () => this.dlAllPlots('zip-png')), dlI('All plots — ZIP of SVG files', () => this.dlAllPlots('zip-svg')), dlI('All plots — one Word file', () => this.dlAllPlots('word')), dlI('All plots — print / save as PDF', () => this.dlAllPlots('pdf'))];
