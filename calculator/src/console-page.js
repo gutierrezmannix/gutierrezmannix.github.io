@@ -251,15 +251,13 @@
     const raw = this._raw, S = this.state, hid = S.hiddenVars || [];
     const cols = d.vars ? d.vars.map(v => S.cols.find(c => c.name === v)).filter(Boolean) : S.cols.filter(c => !hid.includes(c.name));
     const L = (s, w) => { s = String(s); return s.length >= w ? s.slice(0, w - 2) + '~ ' : s + ' '.repeat(w - s.length); };
-    const typeOf = name => {
-      const i = raw.names.indexOf(name); if (i < 0) return ['', '']; const c = raw.cols[i], a = c.a, n = a.length, step = Math.max(1, Math.floor(n / 20000));
-      if (c.k === 's') { let mx = 1; for (let r = 0; r < n; r += step) { const v = a[r]; if (v != null) { const l = String(v).length; if (l > mx) mx = l; } } return mx > 2045 ? ['strL', '%9s'] : ['str' + mx, '%-' + Math.min(mx, 30) + 's']; }
-      let allInt = true, lo = Infinity, hi = -Infinity; for (let r = 0; r < n; r += step) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v % 1) { allInt = false; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
-      if (!allInt) return ['double', '%10.0g']; if (lo >= -127 && hi <= 100) return ['byte', '%8.0g']; if (lo >= -32767 && hi <= 32740) return ['int', '%8.0g']; return ['long', '%12.0g'];
-    };
+    const typeOf = name => this.cqStorage(name);   // build .133: one storage rule for describe, codebook and save
     const vl = name => raw.vlabs && raw.vlabs[name] && raw.vlabs[name].size ? name : '';
     let o = '';
-    if (!d.vars) o += 'Contains data from ' + (S.fileName || 'data') + '\n Observations: ' + this.fmtN(raw.n).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n' + '-'.repeat(79) + '\n';
+    if (d.simple) return cols.map(c => c.name).join('  ');   // build .133: describe, simple lists the names
+    const head = 'Contains data' + (S.fileName && /\.dta$/i.test(S.fileName) ? ' from ' + S.fileName : '') + '\n Observations: ' + this.fmtN(raw.n).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n';
+    if (d.short) return head + 'Sorted by: ';   // build .133: describe, short — the header alone, as Stata
+    if (!d.vars) o += head + '-'.repeat(79) + '\n';
     o += 'Variable      Storage   Display    Value\n    name         type    format    label      Variable label\n' + '-'.repeat(79) + '\n';
     for (const c of cols) { const [ty, fm] = typeOf(c.name); o += L(c.name, 16) + L(ty, 8) + L(fm, 11) + L(vl(c.name), 11) + (c.label || raw.labels[raw.names.indexOf(c.name)] || '') + '\n'; }
     return o + '-'.repeat(79);

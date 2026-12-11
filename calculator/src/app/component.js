@@ -9757,15 +9757,13 @@ class Component extends DCLogic {
     const raw = this._raw, S = this.state, hid = S.hiddenVars || [];
     const cols = d.vars ? d.vars.map(v => S.cols.find(c => c.name === v)).filter(Boolean) : S.cols.filter(c => !hid.includes(c.name));
     const L = (s, w) => { s = String(s); return s.length >= w ? s.slice(0, w - 2) + '~ ' : s + ' '.repeat(w - s.length); };
-    const typeOf = name => {
-      const i = raw.names.indexOf(name); if (i < 0) return ['', '']; const c = raw.cols[i], a = c.a, n = a.length, step = Math.max(1, Math.floor(n / 20000));
-      if (c.k === 's') { let mx = 1; for (let r = 0; r < n; r += step) { const v = a[r]; if (v != null) { const l = String(v).length; if (l > mx) mx = l; } } return mx > 2045 ? ['strL', '%9s'] : ['str' + mx, '%-' + Math.min(mx, 30) + 's']; }
-      let allInt = true, lo = Infinity, hi = -Infinity; for (let r = 0; r < n; r += step) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v % 1) { allInt = false; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
-      if (!allInt) return ['double', '%10.0g']; if (lo >= -127 && hi <= 100) return ['byte', '%8.0g']; if (lo >= -32767 && hi <= 32740) return ['int', '%8.0g']; return ['long', '%12.0g'];
-    };
+    const typeOf = name => this.cqStorage(name);   // build .133: one storage rule for describe, codebook and save
     const vl = name => raw.vlabs && raw.vlabs[name] && raw.vlabs[name].size ? name : '';
     let o = '';
-    if (!d.vars) o += 'Contains data from ' + (S.fileName || 'data') + '\n Observations: ' + this.fmtN(raw.n).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n' + '-'.repeat(79) + '\n';
+    if (d.simple) return cols.map(c => c.name).join('  ');   // build .133: describe, simple lists the names
+    const head = 'Contains data' + (S.fileName && /\.dta$/i.test(S.fileName) ? ' from ' + S.fileName : '') + '\n Observations: ' + this.fmtN(raw.n).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n';
+    if (d.short) return head + 'Sorted by: ';   // build .133: describe, short — the header alone, as Stata
+    if (!d.vars) o += head + '-'.repeat(79) + '\n';
     o += 'Variable      Storage   Display    Value\n    name         type    format    label      Variable label\n' + '-'.repeat(79) + '\n';
     for (const c of cols) { const [ty, fm] = typeOf(c.name); o += L(c.name, 16) + L(ty, 8) + L(fm, 11) + L(vl(c.name), 11) + (c.label || raw.labels[raw.names.indexOf(c.name)] || '') + '\n'; }
     return o + '-'.repeat(79);
@@ -10456,6 +10454,8 @@ class Component extends DCLogic {
   }
   cqGuard(f) { try { const m = f(); if (typeof m === 'string') { this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
   // build .133: list [varlist] [if] [in], Stata's boxed layout with a rule every 5 rows; at most 2,000 rows are printed
+  // build .133: a number as list prints it under a %w.0g format: w - 2 significant digits (%9.0g: .3333333, 4.666667)
+  cqListNum(x, f) { const m = /^%-?(\d+)\.0g$/.exec(f || ''); if (!m) return this.cqFmt(x, f).trim(); if (Number.isInteger(x) && Math.abs(x) < 1e9) return String(x); const p = Math.max(1, +m[1] - 2); let t = Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-5 && x !== 0) ? x.toExponential(Math.max(0, p - 4)).replace(/e([+-])(\d)$/, 'e$10$2') : String(+x.toPrecision(p)); return t.replace(/^(-?)0\./, '$1.'); }
   cqList(s) {
     const raw = this._raw; let body = s, m; const ci = this.cxTopComma(body), opt = ci >= 0 ? body.slice(ci + 1) : ''; if (ci >= 0) body = body.slice(0, ci);
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !/^(noobs|noo|clean|cl|sepby|sep|separator|nolabel|nol|abbreviate|ab|abb|abbr|table|t|compress)$/.test(k)); if (bad) return 'list, ' + bad + ' is not available here';
@@ -10465,7 +10465,8 @@ class Component extends DCLogic {
     const vars = L.vars, idx = vars.map(v => raw.names.indexOf(v)), noLab = !!(O.nolabel || O.nol), rows = [];
     for (let i = lo - 1; i < hi; i++) { if (mk && !mk[i]) continue; rows.push(i); }
     const cap = 2000, shown = rows.slice(0, cap);
-    const cell = (j, i) => { const col = raw.cols[idx[j]], x = col.a[i]; if (col.k !== 'n') return { t: x == null ? '' : String(x), left: true }; if (!Number.isFinite(x)) return { t: col.x && col.x[i] ? '.' + col.x[i] : '.', left: false }; const vl = !noLab && raw.vlabs && raw.vlabs[vars[j]]; if (vl && vl.has(x)) return { t: vl.get(x), left: false }; return { t: this.cqNum(x), left: false }; };
+    const fm = vars.map(v => this.cqStorage(v)[1]);
+    const cell = (j, i) => { const col = raw.cols[idx[j]], x = col.a[i]; if (col.k !== 'n') return { t: x == null ? '' : String(x), left: true }; if (!Number.isFinite(x)) return { t: col.x && col.x[i] ? '.' + col.x[i] : '.', left: false }; const vl = !noLab && raw.vlabs && raw.vlabs[vars[j]]; if (vl && vl.has(x)) return { t: vl.get(x), left: false }; return { t: this.cqListNum(x, fm[j]), left: false }; };   // build .133: each variable's display format (%9.0g for float)
     const C = shown.map(i => vars.map((_, j) => cell(j, i))), wd = vars.map((v, j) => Math.max(this.abbr(v, 8).length, ...C.map(r => r[j].t.length).slice(0, 4000), 1));
     const nw = String(hi).length + 2, pad = (c, j) => c.left ? c.t.padEnd(wd[j]) : c.t.padStart(wd[j]), inner = wd.reduce((a, b) => a + b, 0) + 2 * (vars.length - 1) + 2;
     const out = [' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+', ' '.repeat(nw) + ' | ' + vars.map((v, j) => { const h = this.abbr(v, 8); return C.length && C[0][j].left ? h.padEnd(wd[j]) : h.padStart(wd[j]); }).join('  ') + ' |', ' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'];
@@ -10529,6 +10530,59 @@ class Component extends DCLogic {
     if (u) { const sets = [...by.values()].map(a => a.join(',')), strong = sets.every(x => x === sets[0]), weak = [...by.values()].every(a => a.length === by.values().next().value.length); out.push('Panel variable: ' + u + ' (' + (strong ? 'strongly balanced' : weak ? 'weakly balanced' : 'unbalanced') + ')'); }
     out.push((u ? ' ' : '') + 'Time variable: ' + t + ', ' + G(lo) + ' to ' + G(hi) + (gaps ? ', but with gaps' : ''), (u ? '         ' : '        ') + 'Delta: ' + G(d) + ' unit' + (d === 1 ? '' : 's'));
     if (dup) out.push('', 'note: ' + t + ' repeats within ' + (u ? 'a panel' : 'the data') + '. Stata stops here with "repeated time values in sample" (r(451)); the Time series page averages the repeats instead.');
+    return out.join('\n');
+  }
+  // build .133: storage type and display format as describe and codebook show them. New variables from generate are
+  // float %9.0g, as in Stata (generate double keeps double); a .dta file's own types are kept.
+  cqStorage(name) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0) return ['', '']; const c = raw.cols[i], a = c.a, n = a.length, step = Math.max(1, Math.floor(n / 20000));
+    if (c.k === 's') { let mx = 1; for (let r = 0; r < n; r += step) { const v = a[r]; if (v != null) { const l = String(v).length; if (l > mx) mx = l; } } return mx > 2045 ? ['strL', '%9s'] : ['str' + mx, '%-' + Math.min(mx, 30) + 's']; }
+    const fmt = (raw.vfmts && raw.vfmts[name]) || (raw.fmts && raw.fmts[name] && /^%/.test(raw.fmts[name]) ? String(raw.fmts[name]) : ''), st = raw.stype && raw.stype[name];
+    const FM = { float: '%9.0g', double: '%10.0g', byte: '%8.0g', int: '%8.0g', long: '%12.0g' };
+    if (st && FM[st]) return [st, fmt || FM[st]];
+    if (a instanceof Float32Array) return ['float', fmt || '%9.0g'];
+    let allInt = true, lo = Infinity, hi = -Infinity; for (let r = 0; r < n; r += step) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v % 1) { allInt = false; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (!allInt) return ['double', fmt || '%10.0g']; if (lo >= -127 && hi <= 100) return ['byte', fmt || '%8.0g']; if (lo >= -32767 && hi <= 32740) return ['int', fmt || '%8.0g']; return ['long', fmt || '%12.0g'];
+  }
+  // build .133: generate's storage type. Numbers default to float, as Stata's  set type float : the values are rounded to
+  // float precision now and by every later replace; byte, int and long keep whole numbers; double keeps full precision.
+  cqSetType(name, ty) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0 || !ty || /^str/.test(ty)) return; const c = raw.cols[i]; if (c.k !== 'n') return;
+    raw.stype = raw.stype || {}; raw.stype[name] = ty;
+    if (ty === 'float') for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.fround(v); }
+    else if (/^(byte|int|long)$/.test(ty)) for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.trunc(v); }
+    this.reprofile && this.reprofile([i]); this.clearMemo && this.clearMemo();
+  }
+  // build .133: codebook in Stata's layout (type, label, range and units, unique values, missing, then a tabulation for
+  // up to 9 values, or mean, sd and percentiles for numbers, or examples for text)
+  cqCodebook(name) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0) return ''; const c = raw.cols[i], N = raw.n, G = x => this.cqNum(x), out = [];
+    const vlab = (raw.labels[i] || '').trim(), dash = '-'.repeat(79), L = (k, v) => (k + ': ').padStart(24) + v, LR = (k, v, k2, v2) => (L(k, v)).padEnd(50) + (k2 + ':').padStart(10) + ' ' + v2;
+    out.push(dash, name + (vlab || '(unlabeled)').padStart(Math.max(1, 79 - name.length)), dash, '');
+    const [ty] = this.cqStorage(name);
+    if (c.k === 's') {
+      const cnt = new Map(); let miss = 0; for (let r = 0; r < N; r++) { const v = c.a[r] == null ? '' : String(c.a[r]); if (v === '') { miss++; continue; } cnt.set(v, (cnt.get(v) || 0) + 1); }
+      out.push(L('Type', 'String (' + ty + ')'), '', LR('Unique values', this.fmtN(cnt.size), 'Missing ""', this.fmtN(miss) + '/' + this.fmtN(N)));
+      const lv = [...cnt.keys()].sort();
+      if (cnt.size && cnt.size <= 9) { out.push('', L('Tabulation', 'Freq.  Value')); lv.forEach(v => out.push(this.fmtN(cnt.get(v)).padStart(29) + '  "' + v + '"')); if (miss) out.push(this.fmtN(miss).padStart(29) + '  ""'); }
+      else if (cnt.size) { const pick = [0, 1, 2, 3].map(k => lv[Math.min(lv.length - 1, Math.floor((k + 0.5) * lv.length / 4))]); out.push('', L('Examples', '"' + pick[0] + '"'), ...pick.slice(1).map(v => ' '.repeat(24) + '"' + v + '"')); }
+      return out.join('\n');
+    }
+    const a = c.a, xs = []; let miss = 0; for (let r = 0; r < N; r++) { const v = a[r]; if (Number.isFinite(v)) xs.push(v); else miss++; }
+    xs.sort((p, q) => p - q); const uq = []; for (const v of xs) if (!uq.length || uq[uq.length - 1] !== v) uq.push(v);
+    const vm = raw.vlabs && raw.vlabs[name] && raw.vlabs[name].size ? raw.vlabs[name] : null, lname = vm ? ((this._lblNames && this._lblNames[name]) || (raw.vlabNames && raw.vlabNames[name]) || name) : '';
+    out.push(L('Type', 'Numeric (' + ty + ')')); if (vm) out.push(L('Label', lname + (uq.some(v => !vm.has(v)) ? ', but ' + this.fmtN(uq.filter(v => !vm.has(v)).length) + ' nonmissing value' + (uq.filter(v => !vm.has(v)).length === 1 ? ' is' : 's are') + ' not labeled' : '')));
+    let unit = '.'; if (xs.length) { for (let k = 6; k >= -7; k--) { const u = Math.pow(10, k); if (xs.every(v => Math.abs(v / u - Math.round(v / u)) < 1e-6 * Math.max(1, Math.abs(v / u)))) { unit = k >= 0 ? String(u) : G(u); break; } } if (unit === '.') unit = G(1e-7); }
+    out.push('', LR('Range', xs.length ? '[' + G(xs[0]) + ',' + G(xs[xs.length - 1]) + ']' : '[.,.]', 'Units', unit), LR('Unique values', this.fmtN(uq.length), 'Missing .', this.fmtN(miss) + '/' + this.fmtN(N)));
+    if (uq.length && uq.length <= 9) {
+      const f = new Map(); xs.forEach(v => f.set(v, (f.get(v) || 0) + 1));
+      if (vm) { out.push('', L('Tabulation', 'Freq.   Numeric  Label')); uq.forEach(v => out.push(this.fmtN(f.get(v)).padStart(29) + G(v).padStart(10) + '  ' + (vm.has(v) ? vm.get(v) : ''))); if (miss) out.push(this.fmtN(miss).padStart(29) + '.'.padStart(10) + '  '); }
+      else { out.push('', L('Tabulation', 'Freq.  Value')); uq.forEach(v => out.push(this.fmtN(f.get(v)).padStart(29) + '  ' + G(v))); if (miss) out.push(this.fmtN(miss).padStart(29) + '  .'); }
+    } else if (xs.length) {
+      const n = xs.length, mean = xs.reduce((p, q) => p + q, 0) / n, sd = n > 1 ? Math.sqrt(xs.reduce((p, q) => p + (q - mean) ** 2, 0) / (n - 1)) : NaN;
+      const pct = p => { const P = n * p / 100, k = Math.floor(P); return P === k ? (k < 1 ? xs[0] : k >= n ? xs[n - 1] : (xs[k - 1] + xs[k]) / 2) : xs[Math.min(n - 1, k)]; };   // summarize's definition
+      out.push('', L('Mean', G(mean)), L('Std. dev.', Number.isFinite(sd) ? G(sd) : '.'), '', L('Percentiles', '') .replace(/\s+$/, ' ') + ['10%', '25%', '50%', '75%', '90%'].map((h, k) => h.padStart(k ? 10 : 7)).join(''), ' '.repeat(23) + [10, 25, 50, 75, 90].map((p, k) => G(pct(p)).padStart(k ? 10 : 8)).join(''));
+    }
     return out.join('\n');
   }
   cqRunOne(s, w0, fail, ok) {
@@ -13205,6 +13259,7 @@ class Component extends DCLogic {
   }
   cmdCore(d, dial) {
     if (d.t === 'stata') return dial === 'stata' ? d.stata : (d.r || '# Stata: ' + d.stata);
+    if (d.t === 'describe' && (d.short || d.simple)) return dial === 'stata' ? 'describe' + (d.vars ? ' ' + d.vars.join(' ') : '') + (d.short ? ', short' : ', simple') : d.short ? 'dim(df)' : 'names(df)';   // build .133
     if (d.t === 'describe') return dial === 'stata' ? 'describe' + (d.vars ? ' ' + d.vars.join(' ') : '') : (d.vars ? 'str(df[c(' + d.vars.map(v => JSON.stringify(v)).join(', ') + ')])' : 'str(df)');
     if (d.t === 'codebook') return dial === 'stata' ? 'codebook ' + d.x : 'summary(df$' + d.x + ')';
     if (d.t === 'snacent') return (dial === 'stata' ? '* Stata has no built-in network centrality — this matches R (igraph):\n' : '') + 'library(igraph)\ng <- graph_from_data_frame(edges, directed = TRUE, vertices = nodes)\nnodes$sna_degree <- degree(g)\nnodes$sna_indegree <- degree(g, mode = "in")\nnodes$sna_outdegree <- degree(g, mode = "out")\nnodes$sna_betweenness <- betweenness(g)\nnodes$sna_closeness <- closeness(g, mode = "all", normalized = TRUE)\nnodes$sna_eigenvector <- eigen_centrality(as.undirected(g))$vector\nnodes$sna_pagerank <- page_rank(g)$vector';
@@ -13371,9 +13426,10 @@ class Component extends DCLogic {
     else str = vtxt === '.' ? '' : vtxt.replace(/^"(.*)"$/, '$1');
     this.snap('replace ' + name, [idx]);
     let changed = 0, hit = 0;
+    const fl = isNum && raw.stype && raw.stype[name] === 'float', it = isNum && raw.stype && /^(byte|int|long)$/.test(raw.stype[name] || '');   // build .133: a float variable keeps float precision, as in Stata
     for (let i = 0; i < raw.n; i++) {
       if (mk && !mk[i]) continue; hit++;
-      if (isNum) { const a = nv[i], o = col.a[i]; if (!(a === o || (isNaN(a) && isNaN(o)))) { col.a[i] = a; changed++; } }
+      if (isNum) { const a = fl ? Math.fround(nv[i]) : it && Number.isFinite(nv[i]) ? Math.trunc(nv[i]) : nv[i], o = col.a[i]; if (!(a === o || (isNaN(a) && isNaN(o)))) { col.a[i] = a; changed++; } }
       else { const o = col.a[i] == null ? '' : String(col.a[i]); if (o !== str) { col.a[i] = str; changed++; } }
     }
     this.reprofile([idx]);
@@ -13439,6 +13495,7 @@ class Component extends DCLogic {
     if (this._raw.vlabs && this._raw.vlabs[from]) { this._raw.vlabs[to] = this._raw.vlabs[from]; delete this._raw.vlabs[from]; }
     this.clearMemo();
     const ren = x => x === from ? to : x;
+    for (const k of ['stype', 'vfmts', 'fmts', 'vlabNames']) { const o = this._raw[k]; if (o && o[from] != null) { o[to] = o[from]; delete o[from]; } }   // build .133: storage type and format follow a rename
     this.setState(s => ({
       cols: s.cols.map(m => m.name === from ? { ...m, name: to } : m),
       exploreVar: ren(s.exploreVar), xVar: ren(s.xVar), yVar: ren(s.yVar), depVar: ren(s.depVar), weightVar: ren(s.weightVar),
@@ -13547,18 +13604,7 @@ class Component extends DCLogic {
       o += '-'.repeat(66);
       return o;
     }
-    if (d.t === 'codebook') {
-      const m = this.state.cols.find(c => c.name === d.x); if (!m) return '';
-      let o = d.x + ' '.repeat(Math.max(1, 40 - d.x.length)) + (m.label || '(no label)') + '\n' + '-'.repeat(66) + '\n';
-      o += '  type: ' + (m.src === 's' ? 'string' : 'numeric') + '   read as: ' + m.treatAs + '   obs: ' + this.fmtN(m.valid) + '   missing: ' + this.fmtN(m.miss) + '\n';
-      o += '  unique values: ' + (m.distinct > 1200 ? '>1200' : m.distinct) + '\n';
-      if (m.type === 'numeric' && isFinite(m.mean)) o += '  range: [' + E.numLab(m.mn) + ', ' + E.numLab(m.mx) + ']   mean: ' + this.fmt(m.mean) + '   sd: ' + this.fmt(m.sd) + '\n';
-      if (m.top && m.top.length) o += '  top values: ' + m.top.map(t => this.vlabel(m.name, t[0]) + ' (' + this.fmtN(t[1]) + ')').join(', ') + '\n';
-      const vm = this._raw.vlabs && this._raw.vlabs[d.x];
-      if (vm && vm.size) o += '  value labels: ' + [...vm.entries()].slice(0, 8).map(e2 => (this.cqXName ? this.cqXName(e2[0]) : e2[0]) + ' = "' + e2[1] + '"').join(', ') + (vm.size > 8 ? ' …' : '') + '\n';
-      o += '-'.repeat(66);
-      return o;
-    }
+    if (d.t === 'codebook') return this.cqCodebook ? this.cqCodebook(d.x) : '';   // build .133: Stata's codebook layout (src/console-more.js)
     const f = (x, dd) => isFinite(x) ? x.toFixed(dd === undefined ? 2 : dd) : '.';
     if (d.t === 'sum' || d.t === 'tab1') return this.descStataText(d);
     if (d.t === 'corr') return this.corrStataText(d);
@@ -15382,6 +15428,7 @@ class Component extends DCLogic {
       const L = varlist(m[1]); if (L.bad.length) return fail('Not variables: ' + L.bad.join(' '));
       const def = m[2] === '.' ? null : (this._lblDefs || {})[m[2]]; if (m[2] !== '.' && !def) return fail('No label called "' + m[2] + '" — make it first with  label define ' + m[2] + ' 1 "…"');
       raw.vlabs = raw.vlabs || {}; L.vars.forEach(v => { if (def) raw.vlabs[v] = new Map(def); else delete raw.vlabs[v]; }); this.rememberLabels(L.vars, !def);
+      raw.vlabNames = raw.vlabNames || {}; L.vars.forEach(v => { if (def) raw.vlabNames[v] = m[2]; else delete raw.vlabNames[v]; });   // build .133: codebook and describe show the label set's name
       // build .133: the type guess is redone for the labelled variables (4 labelled codes are categories), unless chosen by hand
       const reprof = new Set(L.vars.filter(v => !(S.treat || {})[v])), cols2 = S.cols.map(c => reprof.has(c.name) ? Object.assign(this._E.profileCol(raw, c.idx, S.autoScreen), { idx: c.idx }) : c);
       this.clearMemo(); this.stataLog(s); return ok(s, { dver: (S.dver || 0) + 1, cols: cols2 });
@@ -15545,7 +15592,7 @@ class Component extends DCLogic {
     const st = isStr ? (conds.length || /^"\s*"$/.test(val) ? 'empty' : 'other') : (conds.length || val === '.' ? '.' : 'other');
     this.setState({ nvName: name, nvType: isStr ? 'str' : 'num', nvStart: st, nvOther: conds.length ? '' : val, nvErr: '' }, () => {
       this.doNewVar();
-      setTimeout(() => { if (this.state.nvErr) return fail(this.state.nvErr); if (conds.length) runReplace(); else ok(s + '   (new ' + (isStr ? 'text' : 'numeric') + ' variable · ' + this.fmtN(raw.n) + ' rows)'); }, 30);
+      setTimeout(() => { if (this.state.nvErr) return fail(this.state.nvErr); this.cqSetType(name, isStr ? '' : (typ || 'float')); if (conds.length) runReplace(); else ok(s + '   (new ' + (isStr ? 'text' : 'numeric') + ' variable · ' + this.fmtN(raw.n) + ' rows)'); }, 30);
     });
   }
   runCmdLine(text) {
@@ -15671,7 +15718,7 @@ class Component extends DCLogic {
       else if (vb === 'bar') { const ov = opts.over || toks[0]; if (!ov) return fail('graph bar needs  graph bar, over(x)'); verb = 'plot'; opts.kind = 'bar'; vars = [ov]; }
       else if (vb === 'scatter') { if (toks.length < 2) return fail('scatter needs  scatter y x'); verb = 'plot'; opts.kind = opts.fit ? 'scatter' : 'scatterplain'; vars = [toks[1], toks[0]]; }   // build .133: scatter y x draws points only; twoway (scatter) (lfit) adds the line
       else if (vb === 'line') { if (toks.length < 2) return fail('line needs  line y time'); verb = 'plot'; opts.kind = 'line'; vars = [toks[toks.length - 1], toks[0]]; }
-      else if (vb === 'describe') { verb = 'describe'; if (toks.length) { const DL = this.cxVarlist(toks.join(' ')); if (DL.bad.length) return fail('variable ' + DL.bad[0] + ' not found'); opts.dvars = DL.vars; } }
+      else if (vb === 'describe') { verb = 'describe'; if (toks.length) { const DL = this.cxVarlist(toks.join(' ')); if (DL.bad.length) return fail('variable ' + DL.bad[0] + ' not found'); opts.dvars = DL.vars; } { const bad = Object.keys(O).find(k => !/^(s|sh|sho|shor|short|f|fu|ful|full|si|sim|simple)$/.test(k)); if (bad) return fail('describe, ' + bad + ' is not available here'); opts.dshort = Object.keys(O).some(k => /^s(h|ho|hor|hort)?$/.test(k)); opts.dsimple = Object.keys(O).some(k => /^si/.test(k)); } }   // build .133: short and simple, as Stata
       else if (vb === 'codebook') { if (!toks.length) return fail('codebook needs a variable'); verb = 'codebook'; vars = [toks[0]]; }
     }
     const fix = n => { const r = V(n); if (!r) throw new Error('"' + n + '" is not a variable in this dataset'); return r; };
@@ -15710,7 +15757,7 @@ class Component extends DCLogic {
     if (opts.w) { if (opts.w !== S.weightVar) this._cxW = { prev: S.weightVar, prevAuto: S.weightAuto, val: opts.w }; patch.weightVar = opts.w; patch.weightAuto = false; }
     if (opts.w || patch.subg || JSON.stringify(treat) !== JSON.stringify(S.treat || {})) this.clearMemo();
     const label = (s.length > 70 ? s.slice(0, 68) + '…' : s) + (opts.if ? '   · the if applies to this command only' : '');
-    if (verb === 'describe') { delete patch.conSig; this.setState(patch); this.runDirect(opts.dvars ? { t: 'describe', vars: opts.dvars } : { t: 'describe' }); return done(label, { mfPane: 'output' }); }
+    if (verb === 'describe') { delete patch.conSig; this.setState(patch); this.runDirect(Object.assign(opts.dvars ? { t: 'describe', vars: opts.dvars } : { t: 'describe' }, opts.dshort ? { short: true } : {}, opts.dsimple ? { simple: true } : {})); return done(label, { mfPane: 'output' }); }
     if (verb === 'codebook') { delete patch.conSig; this.setState(patch); this.runDirect({ t: 'codebook', x: vars[0] }); return done(label, { mfPane: 'output' }); }
     if (verb === 'summarize' || verb === 'tabulate') return done(label, Object.assign(patch, { tab: 'one', exploreVar: vars[0] }));
     if (verb === 'crosstab') return done(label, Object.assign(patch, { tab: 'two', twoMode: 'ct', yVar: vars[0], xVar: vars[1] }));

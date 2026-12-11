@@ -89,9 +89,9 @@ def integrate_component(c):
     c = _one(c, "if (toks.length > 1) return this.cxRun('tab1', s, { done, fail }); verb = 'tabulate'; vars = [toks[0]]; }",
              "return this.cxRun('tab1', s, { done, fail }); }", 'tab1 in the console')
     c = _one(c, "      else if (vb === 'describe') verb = 'describe';",
-             "      else if (vb === 'describe') { verb = 'describe'; if (toks.length) { const DL = this.cxVarlist(toks.join(' ')); if (DL.bad.length) return fail('variable ' + DL.bad[0] + ' not found'); opts.dvars = DL.vars; } }", 'describe varlist')
+             "      else if (vb === 'describe') { verb = 'describe'; if (toks.length) { const DL = this.cxVarlist(toks.join(' ')); if (DL.bad.length) return fail('variable ' + DL.bad[0] + ' not found'); opts.dvars = DL.vars; } { const bad = Object.keys(O).find(k => !/^(s|sh|sho|shor|short|f|fu|ful|full|si|sim|simple)$/.test(k)); if (bad) return fail('describe, ' + bad + ' is not available here'); opts.dshort = Object.keys(O).some(k => /^s(h|ho|hor|hort)?$/.test(k)); opts.dsimple = Object.keys(O).some(k => /^si/.test(k)); } }", 'describe varlist')
     c = _one(c, "if (verb === 'describe') { delete patch.conSig; this.setState(patch); this.runDirect({ t: 'describe' });",
-             "if (verb === 'describe') { delete patch.conSig; this.setState(patch); this.runDirect(opts.dvars ? { t: 'describe', vars: opts.dvars } : { t: 'describe' });", 'describe varlist run')
+             "if (verb === 'describe') { delete patch.conSig; this.setState(patch); this.runDirect(Object.assign(opts.dvars ? { t: 'describe', vars: opts.dvars } : { t: 'describe' }, opts.dshort ? { short: true } : {}, opts.dsimple ? { simple: true } : {}));", 'describe varlist run')
     c = _one(c, "if (d.t === 'describe') return dial === 'stata' ? 'describe' : 'str(df)';",
              "if (d.t === 'describe') return dial === 'stata' ? 'describe' + (d.vars ? ' ' + d.vars.join(' ') : '') : (d.vars ? 'str(df[c(' + d.vars.map(v => JSON.stringify(v)).join(', ') + ')])' : 'str(df)');", 'describe command text')
     c = _one(c, "    if (d.t === 'describe') {\n      const raw = this._raw, cols = this.state.cols;",

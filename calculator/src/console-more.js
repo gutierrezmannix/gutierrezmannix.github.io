@@ -259,6 +259,8 @@
   }
   cqGuard(f) { try { const m = f(); if (typeof m === 'string') { this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
   // build .133: list [varlist] [if] [in], Stata's boxed layout with a rule every 5 rows; at most 2,000 rows are printed
+  // build .133: a number as list prints it under a %w.0g format: w - 2 significant digits (%9.0g: .3333333, 4.666667)
+  cqListNum(x, f) { const m = /^%-?(\d+)\.0g$/.exec(f || ''); if (!m) return this.cqFmt(x, f).trim(); if (Number.isInteger(x) && Math.abs(x) < 1e9) return String(x); const p = Math.max(1, +m[1] - 2); let t = Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-5 && x !== 0) ? x.toExponential(Math.max(0, p - 4)).replace(/e([+-])(\d)$/, 'e$10$2') : String(+x.toPrecision(p)); return t.replace(/^(-?)0\./, '$1.'); }
   cqList(s) {
     const raw = this._raw; let body = s, m; const ci = this.cxTopComma(body), opt = ci >= 0 ? body.slice(ci + 1) : ''; if (ci >= 0) body = body.slice(0, ci);
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !/^(noobs|noo|clean|cl|sepby|sep|separator|nolabel|nol|abbreviate|ab|abb|abbr|table|t|compress)$/.test(k)); if (bad) return 'list, ' + bad + ' is not available here';
@@ -268,7 +270,8 @@
     const vars = L.vars, idx = vars.map(v => raw.names.indexOf(v)), noLab = !!(O.nolabel || O.nol), rows = [];
     for (let i = lo - 1; i < hi; i++) { if (mk && !mk[i]) continue; rows.push(i); }
     const cap = 2000, shown = rows.slice(0, cap);
-    const cell = (j, i) => { const col = raw.cols[idx[j]], x = col.a[i]; if (col.k !== 'n') return { t: x == null ? '' : String(x), left: true }; if (!Number.isFinite(x)) return { t: col.x && col.x[i] ? '.' + col.x[i] : '.', left: false }; const vl = !noLab && raw.vlabs && raw.vlabs[vars[j]]; if (vl && vl.has(x)) return { t: vl.get(x), left: false }; return { t: this.cqNum(x), left: false }; };
+    const fm = vars.map(v => this.cqStorage(v)[1]);
+    const cell = (j, i) => { const col = raw.cols[idx[j]], x = col.a[i]; if (col.k !== 'n') return { t: x == null ? '' : String(x), left: true }; if (!Number.isFinite(x)) return { t: col.x && col.x[i] ? '.' + col.x[i] : '.', left: false }; const vl = !noLab && raw.vlabs && raw.vlabs[vars[j]]; if (vl && vl.has(x)) return { t: vl.get(x), left: false }; return { t: this.cqListNum(x, fm[j]), left: false }; };   // build .133: each variable's display format (%9.0g for float)
     const C = shown.map(i => vars.map((_, j) => cell(j, i))), wd = vars.map((v, j) => Math.max(this.abbr(v, 8).length, ...C.map(r => r[j].t.length).slice(0, 4000), 1));
     const nw = String(hi).length + 2, pad = (c, j) => c.left ? c.t.padEnd(wd[j]) : c.t.padStart(wd[j]), inner = wd.reduce((a, b) => a + b, 0) + 2 * (vars.length - 1) + 2;
     const out = [' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+', ' '.repeat(nw) + ' | ' + vars.map((v, j) => { const h = this.abbr(v, 8); return C.length && C[0][j].left ? h.padEnd(wd[j]) : h.padStart(wd[j]); }).join('  ') + ' |', ' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'];
@@ -332,6 +335,59 @@
     if (u) { const sets = [...by.values()].map(a => a.join(',')), strong = sets.every(x => x === sets[0]), weak = [...by.values()].every(a => a.length === by.values().next().value.length); out.push('Panel variable: ' + u + ' (' + (strong ? 'strongly balanced' : weak ? 'weakly balanced' : 'unbalanced') + ')'); }
     out.push((u ? ' ' : '') + 'Time variable: ' + t + ', ' + G(lo) + ' to ' + G(hi) + (gaps ? ', but with gaps' : ''), (u ? '         ' : '        ') + 'Delta: ' + G(d) + ' unit' + (d === 1 ? '' : 's'));
     if (dup) out.push('', 'note: ' + t + ' repeats within ' + (u ? 'a panel' : 'the data') + '. Stata stops here with "repeated time values in sample" (r(451)); the Time series page averages the repeats instead.');
+    return out.join('\n');
+  }
+  // build .133: storage type and display format as describe and codebook show them. New variables from generate are
+  // float %9.0g, as in Stata (generate double keeps double); a .dta file's own types are kept.
+  cqStorage(name) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0) return ['', '']; const c = raw.cols[i], a = c.a, n = a.length, step = Math.max(1, Math.floor(n / 20000));
+    if (c.k === 's') { let mx = 1; for (let r = 0; r < n; r += step) { const v = a[r]; if (v != null) { const l = String(v).length; if (l > mx) mx = l; } } return mx > 2045 ? ['strL', '%9s'] : ['str' + mx, '%-' + Math.min(mx, 30) + 's']; }
+    const fmt = (raw.vfmts && raw.vfmts[name]) || (raw.fmts && raw.fmts[name] && /^%/.test(raw.fmts[name]) ? String(raw.fmts[name]) : ''), st = raw.stype && raw.stype[name];
+    const FM = { float: '%9.0g', double: '%10.0g', byte: '%8.0g', int: '%8.0g', long: '%12.0g' };
+    if (st && FM[st]) return [st, fmt || FM[st]];
+    if (a instanceof Float32Array) return ['float', fmt || '%9.0g'];
+    let allInt = true, lo = Infinity, hi = -Infinity; for (let r = 0; r < n; r += step) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v % 1) { allInt = false; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (!allInt) return ['double', fmt || '%10.0g']; if (lo >= -127 && hi <= 100) return ['byte', fmt || '%8.0g']; if (lo >= -32767 && hi <= 32740) return ['int', fmt || '%8.0g']; return ['long', fmt || '%12.0g'];
+  }
+  // build .133: generate's storage type. Numbers default to float, as Stata's  set type float : the values are rounded to
+  // float precision now and by every later replace; byte, int and long keep whole numbers; double keeps full precision.
+  cqSetType(name, ty) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0 || !ty || /^str/.test(ty)) return; const c = raw.cols[i]; if (c.k !== 'n') return;
+    raw.stype = raw.stype || {}; raw.stype[name] = ty;
+    if (ty === 'float') for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.fround(v); }
+    else if (/^(byte|int|long)$/.test(ty)) for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.trunc(v); }
+    this.reprofile && this.reprofile([i]); this.clearMemo && this.clearMemo();
+  }
+  // build .133: codebook in Stata's layout (type, label, range and units, unique values, missing, then a tabulation for
+  // up to 9 values, or mean, sd and percentiles for numbers, or examples for text)
+  cqCodebook(name) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0) return ''; const c = raw.cols[i], N = raw.n, G = x => this.cqNum(x), out = [];
+    const vlab = (raw.labels[i] || '').trim(), dash = '-'.repeat(79), L = (k, v) => (k + ': ').padStart(24) + v, LR = (k, v, k2, v2) => (L(k, v)).padEnd(50) + (k2 + ':').padStart(10) + ' ' + v2;
+    out.push(dash, name + (vlab || '(unlabeled)').padStart(Math.max(1, 79 - name.length)), dash, '');
+    const [ty] = this.cqStorage(name);
+    if (c.k === 's') {
+      const cnt = new Map(); let miss = 0; for (let r = 0; r < N; r++) { const v = c.a[r] == null ? '' : String(c.a[r]); if (v === '') { miss++; continue; } cnt.set(v, (cnt.get(v) || 0) + 1); }
+      out.push(L('Type', 'String (' + ty + ')'), '', LR('Unique values', this.fmtN(cnt.size), 'Missing ""', this.fmtN(miss) + '/' + this.fmtN(N)));
+      const lv = [...cnt.keys()].sort();
+      if (cnt.size && cnt.size <= 9) { out.push('', L('Tabulation', 'Freq.  Value')); lv.forEach(v => out.push(this.fmtN(cnt.get(v)).padStart(29) + '  "' + v + '"')); if (miss) out.push(this.fmtN(miss).padStart(29) + '  ""'); }
+      else if (cnt.size) { const pick = [0, 1, 2, 3].map(k => lv[Math.min(lv.length - 1, Math.floor((k + 0.5) * lv.length / 4))]); out.push('', L('Examples', '"' + pick[0] + '"'), ...pick.slice(1).map(v => ' '.repeat(24) + '"' + v + '"')); }
+      return out.join('\n');
+    }
+    const a = c.a, xs = []; let miss = 0; for (let r = 0; r < N; r++) { const v = a[r]; if (Number.isFinite(v)) xs.push(v); else miss++; }
+    xs.sort((p, q) => p - q); const uq = []; for (const v of xs) if (!uq.length || uq[uq.length - 1] !== v) uq.push(v);
+    const vm = raw.vlabs && raw.vlabs[name] && raw.vlabs[name].size ? raw.vlabs[name] : null, lname = vm ? ((this._lblNames && this._lblNames[name]) || (raw.vlabNames && raw.vlabNames[name]) || name) : '';
+    out.push(L('Type', 'Numeric (' + ty + ')')); if (vm) out.push(L('Label', lname + (uq.some(v => !vm.has(v)) ? ', but ' + this.fmtN(uq.filter(v => !vm.has(v)).length) + ' nonmissing value' + (uq.filter(v => !vm.has(v)).length === 1 ? ' is' : 's are') + ' not labeled' : '')));
+    let unit = '.'; if (xs.length) { for (let k = 6; k >= -7; k--) { const u = Math.pow(10, k); if (xs.every(v => Math.abs(v / u - Math.round(v / u)) < 1e-6 * Math.max(1, Math.abs(v / u)))) { unit = k >= 0 ? String(u) : G(u); break; } } if (unit === '.') unit = G(1e-7); }
+    out.push('', LR('Range', xs.length ? '[' + G(xs[0]) + ',' + G(xs[xs.length - 1]) + ']' : '[.,.]', 'Units', unit), LR('Unique values', this.fmtN(uq.length), 'Missing .', this.fmtN(miss) + '/' + this.fmtN(N)));
+    if (uq.length && uq.length <= 9) {
+      const f = new Map(); xs.forEach(v => f.set(v, (f.get(v) || 0) + 1));
+      if (vm) { out.push('', L('Tabulation', 'Freq.   Numeric  Label')); uq.forEach(v => out.push(this.fmtN(f.get(v)).padStart(29) + G(v).padStart(10) + '  ' + (vm.has(v) ? vm.get(v) : ''))); if (miss) out.push(this.fmtN(miss).padStart(29) + '.'.padStart(10) + '  '); }
+      else { out.push('', L('Tabulation', 'Freq.  Value')); uq.forEach(v => out.push(this.fmtN(f.get(v)).padStart(29) + '  ' + G(v))); if (miss) out.push(this.fmtN(miss).padStart(29) + '  .'); }
+    } else if (xs.length) {
+      const n = xs.length, mean = xs.reduce((p, q) => p + q, 0) / n, sd = n > 1 ? Math.sqrt(xs.reduce((p, q) => p + (q - mean) ** 2, 0) / (n - 1)) : NaN;
+      const pct = p => { const P = n * p / 100, k = Math.floor(P); return P === k ? (k < 1 ? xs[0] : k >= n ? xs[n - 1] : (xs[k - 1] + xs[k]) / 2) : xs[Math.min(n - 1, k)]; };   // summarize's definition
+      out.push('', L('Mean', G(mean)), L('Std. dev.', Number.isFinite(sd) ? G(sd) : '.'), '', L('Percentiles', '') .replace(/\s+$/, ' ') + ['10%', '25%', '50%', '75%', '90%'].map((h, k) => h.padStart(k ? 10 : 7)).join(''), ' '.repeat(23) + [10, 25, 50, 75, 90].map((p, k) => G(pct(p)).padStart(k ? 10 : 8)).join(''));
+    }
     return out.join('\n');
   }
   cqRunOne(s, w0, fail, ok) {

@@ -187,7 +187,8 @@ export function writeDTA(raw, opt = {}) {
     for (const r of rows) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v !== Math.round(v)) allInt = false; if (v < lo) lo = v; if (v > hi) hi = v; }
     if (lo === Infinity) { lo = 0; hi = 0; }
     const f32 = a instanceof Float32Array;
-    const type = allInt && lo >= -127 && hi <= 100 ? 65530 : allInt && lo >= -32767 && hi <= 32740 ? 65529 : allInt && lo >= -2147483647 && hi <= 2147483620 ? 65528 : f32 ? 65527 : 65526;
+    let type = allInt && lo >= -127 && hi <= 100 ? 65530 : allInt && lo >= -32767 && hi <= 32740 ? 65529 : allInt && lo >= -2147483647 && hi <= 2147483620 ? 65528 : f32 ? 65527 : 65526;
+    { const st = raw.stype && raw.stype[nm], fit = { byte: allInt && lo >= -127 && hi <= 100, int: allInt && lo >= -32767 && hi <= 32740, long: allInt && lo >= -2147483647 && hi <= 2147483620, float: true, double: true }, T = { byte: 65530, int: 65529, long: 65528, float: 65527, double: 65526 }; if (st && fit[st]) type = T[st]; }   // build .133: keep the type Stata had (generate makes float)
     const fmt = /^%/.test(fmt0) ? fmt0 : type === 65526 ? '%10.0g' : type === 65528 ? '%12.0g' : type === 65527 ? '%9.0g' : '%8.0g';
     return { num: true, a, x, type, fmt };
   });
@@ -289,6 +290,8 @@ async function dtaRead(buf, prog) {
     const varLabels = rdFixed(skipTag(offs[7]), W.vlab, K);
     // build .125: each variable's Stata date format (%td, %tm, %tc …), by name, so a timeline can read dates kept as numbers
     const fmtList = rdFixed(skipTag(offs[5]), rel >= 118 ? 57 : 49, K), fmts = {}; names.forEach((nm, i) => { if (/^%-?(t[dcCwmqhy]|d)/.test(fmtList[i])) fmts[nm] = fmtList[i]; });
+    // build .133: each variable's own storage type and display format, so describe and codebook show what the file holds
+    const STY = { 65526: 'double', 65527: 'float', 65528: 'long', 65529: 'int', 65530: 'byte' }, stype = {}, vfmts = {}; names.forEach((nm, i) => { if (STY[types[i]]) stype[nm] = STY[types[i]]; if (/^%/.test(fmtList[i])) vfmts[nm] = fmtList[i]; });
     const size = t => t === 65526 ? 8 : t === 65527 ? 4 : t === 65528 ? 4 : t === 65529 ? 2 : t === 65530 ? 1 : t === 32768 ? 8 : t;
     const colOff = []; let rowLen = 0; for (let i = 0; i < K; i++) { colOff.push(rowLen); rowLen += size(types[i]); }
     const dAt = skipTag(offs[9]);
@@ -348,7 +351,7 @@ async function dtaRead(buf, prog) {
     // Stata dates are numbers with a display format: %td days, %tc / %tC milliseconds and %tm months since 1960. They are
     // read as dates (2019-01-02, 2019-01-02 07:30:00, 2019-01), as Excel dates are, so time charts and text over time find them.
     dtaDates(cols, rdFixed(skipTag(offs[5]), rel === 117 ? 49 : 57, K), N);
-    return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, fmts };
+    return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, fmts, stype, vfmts };
   }
   const ver = u8[0];
   if (![105, 108, 110, 111, 113, 114, 115].includes(ver)) throw new Error('unsupported .dta version (' + ver + '). Export as CSV, or save it again from a newer Stata (File → Save as).');
