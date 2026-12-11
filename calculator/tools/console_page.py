@@ -102,7 +102,9 @@ def integrate_component(c):
     c = _one(c, "        const cond = c.op === '==' ? {", "        const cond = c.t === 'expr' || c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? {", 'conditions to the subgroup')   # build .122: expression conditions pass whole
     c = _one(c, "    if ((m = s.match(/^(destring|tostring)\\s+(.+?)(?:\\s*,.*)?$/i))) {",
              "    if (/^tostring\\s.*\\bgen(?:erate)?\\s*\\(/i.test(s)) return this.cpTostringGen(s, varlist, fail, ok);\n    if ((m = s.match(/^(destring|tostring)\\s+(.+?)(?:\\s*,.*)?$/i))) {", 'tostring gen()')
-    c = _one(c, GEN_OLD, GEN_INS + GEN_OLD, 'generate if missing()')
+    # build .133: generate / replace read their if through cpConds (which also reads missing()); the old anchor is gone
+    if GEN_OLD in c:
+        c = _one(c, GEN_OLD, GEN_INS + GEN_OLD, 'generate if missing()')
     # build .111: every log entry passes tagSg, which now records the typed command; svyset weights scope to svy:
     c = _one(c, "  tagSg(entry) { if (!entry.at) entry = { ...entry, at: Date.now() };", "  tagSg(entry) { if (!entry.at) entry = { ...entry, at: Date.now() }; if (this.cpTag) entry = this.cpTag(entry);", 'typed command on each entry')
     c = _one(c, "    if (this.cxScopeIf(text)) return;\n", "    if (this.cxScopeIf(text)) return;\n    if (this.cqSvyScope && this.cqSvyScope(text)) return;\n", 'svyset weight scope')

@@ -57,7 +57,10 @@
     });
   }
   // build .112: a typed graph command takes you to the drawn graph, as Stata opens its Graph window; Ctrl+K returns
+  // build .133: only a graph command opens the graph; a model or test that also draws a plot (regress, ttesti) stays here
+  cpIsGraphCmd(s) { return /^\s*(?:(?:quietly|qui|noisily|noi)\s*:?\s+)?(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|sts\s+graph|rvfplot|rvpplot|avplot|avplots|lvr2plot|cprplot|qnorm|pnorm|marginsplot|coefplot|ac|pac|corrgram|lowess|stem|dotplot|spikeplot|histogram)\b/i.test(String(s || '')); }
   cpAfter(n0, inner, graphOpened) {
+    if (!graphOpened && !this.cpIsGraphCmd(this._cpRunText)) return;
     const d = this.state.conLog.slice(n0).reverse().find(e => e.t === 'plot') || (graphOpened && this.state.tab === 'plots' && !this.state.mfCmdErr ? { t: 'plot-open' } : null); if (!d) return;
     // the Results line names the chart as drawn (its exact Stata command); Review and the do-file keep what was typed
     if (d.t === 'plot' && this.cpChartCmd && graphOpened) { try { const kc = this.cpChartCmd(this.state.plotKind, this.cbC ? this.cbC() : {}); if (kc && kc.stata) this.setState(st => ({ conLog: st.conLog.map(e => e === d ? { ...e, cxStata: kc.stata, cxR: kc.r } : e) })); } catch (e) {} }
@@ -79,7 +82,17 @@
     if (buf) lines.push(buf);
     const todo = lines.map(l => l.trim()).filter(Boolean); let i = 0;
     this._cpBatch = true; this._cpBatchPlot = null;
-    const next = () => { if (i >= todo.length) { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; return; } const l = todo[i++]; this.cpRun(l, () => setTimeout(next, 120)); };
+    // build .133: as Stata, a do-file stops at the first error (capture keeps a line's error from stopping it)
+    const nErr = () => (this.state.cpErrs || []).filter(e => e.kind === 'err').length;
+    const finish = () => { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; };
+    const next = () => {
+      if (i >= todo.length) return finish();
+      const l = todo[i++], e0 = nErr();
+      this.cpRun(l, () => setTimeout(() => {
+        if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); this._cpBatch = false; if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
+        next();
+      }, 120));
+    };
     next();
   }
   // text of the session for Copy / Save log (.log) and the commands alone for Save do-file (.do)
@@ -163,7 +176,9 @@
       const d = it.d, cmd = this.cpCmdOf(d, dial), tbl = this.cpTblOf(d, dial), lines = tbl ? tbl.split('\n') : [];
       const cut = lines.length > CAP ? lines.slice(0, CAP).join('\n') + '\n\n  … ' + this.fmtN(lines.length - CAP) + ' more lines (Copy or Save log keeps the whole table)' : tbl;
       return h('div', { key: 'd' + it.at, className: 'cp-item' },
-        cmd.split('\n').map((l, i) => h('div', { key: i, className: 'cp-cmd' }, (/^\s/.test(l) || /^\}/.test(l) ? '  ' : prompt) + l, i === 0 && d.src !== 'typed' && d.src !== 'inner' ? h('span', { className: 'cp-src' }, (dial === 'r' ? '  # ' : '  * ') + 'from ' + (d.t === 'asx' ? 'Tests ▾' : 'the page')) : null)),
+        // build .133: where a command came from is a comment line of its own above it, so a copied line still runs in Stata
+        d.src !== 'typed' && d.src !== 'inner' && cmd ? h('div', { className: 'cp-cmd cmt' }, prompt + (dial === 'r' ? '# ' : '* ') + 'from ' + (d.t === 'asx' ? 'Tests ▾' : 'the page')) : null,
+        cmd.split('\n').map((l, i) => h('div', { key: i, className: 'cp-cmd' }, (/^\s/.test(l) || /^\}/.test(l) ? '  ' : prompt) + l)),
         cut ? h('pre', { className: 'cp-tbl' }, cut) : d.res ? h('div', { className: 'cp-note' }, d.res) : null,
         d.t === 'plot' ? h('button', { type: 'button', className: 'cp-link', onClick: () => this.cpShowGraph(d) }, 'View the graph →') : null);
     });
@@ -319,12 +334,12 @@
     const o = (...a) => { const l = a.filter(Boolean); return l.length ? ', ' + l.join(' ') : ''; }, ttl = c.title ? 'title(' + q(c.title) + ')' : '', byf = f ? 'by(' + f + ')' : '';
     const need = (...v) => { if (v.some(z => !z)) throw new Error('pick the variables first'); };
     const vars = (c.vars || []).join(' '), R = [], ST = [];
-    if (id === 'bar' || id === 'dot') { need(x); const st = c.stat || 'count'; const gr = id === 'dot' ? 'graph dot' : 'graph hbar'; ST.push(st === 'mean' || st === 'sum' ? (need(y), gr + ' (' + st + ') ' + y + aw + ifs + o('over(' + x + ', sort(1) descending)', ttl)) : gr + ' (' + (st === 'percent' ? 'percent' : 'count') + ')' + (st === 'percent' ? aw : '') + ifs + o('over(' + x + ', sort(1) descending)', ttl)); R.push('library(ggplot2)', st === 'mean' || st === 'sum' ? 'ggplot(df, aes(' + x + ', ' + y + ')) + stat_summary(fun = ' + st + ', geom = "col")' : 'ggplot(df, aes(' + x + ')) + geom_bar(' + (st === 'percent' ? 'aes(y = after_stat(100 * prop), group = 1)' : '') + ') + coord_flip()'); }
+    if (id === 'bar' || id === 'dot') { need(x); const st = c.stat || 'count'; const gr = id === 'dot' ? 'graph dot' : c.horizontal === 'no' ? 'graph bar' : 'graph hbar', ov = 'over(' + x + (c.barSort === 'desc' ? ', sort(1) descending' : c.barSort === 'asc' ? ', sort(1)' : '') + ')'; ST.push(st === 'mean' || st === 'sum' ? (need(y), gr + ' (' + st + ') ' + y + aw + ifs + o(ov, ttl)) : gr + ' (' + (st === 'percent' ? 'percent' : 'count') + ')' + (st === 'percent' ? aw : '') + ifs + o(ov, ttl)); R.push('library(ggplot2)', st === 'mean' || st === 'sum' ? 'ggplot(df, aes(' + x + ', ' + y + ')) + stat_summary(fun = ' + st + ', geom = "col")' : 'ggplot(df, aes(' + x + ')) + geom_bar(' + (st === 'percent' ? 'aes(y = after_stat(100 * prop), group = 1)' : '') + ') + coord_flip()'); }
     else if (id === 'groupbar' || id === 'stackcount') { need(x, y); ST.push('graph hbar (' + (c.stat === 'percent' ? 'percent' : 'count') + ')' + ifs + o('over(' + y + ') over(' + x + ')', 'asyvars', id === 'stackcount' ? 'stack' : '', c.stat === 'percent' ? 'percentages' : '', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', fill = ' + y + ')) + geom_bar(position = "' + (id === 'stackcount' ? 'stack' : 'dodge') + '")'); }
     else if (id === 'stack') { need(x, y); ST.push('graph hbar' + aw + ifs + o('over(' + y + ') over(' + x + ')', 'asyvars stack percentages', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', fill = ' + y + ')) + geom_bar(position = "fill") + coord_flip()'); }
     else if (id === 'likert') { need(y); ST.push('* Likert chart: ssc install likert (or the same bars below)', 'graph hbar (percent)' + aw + ifs + o('over(' + y + ')', x ? 'over(' + x + ')' : '', 'asyvars stack percentages', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + (x || '""') + ', fill = ' + y + ')) + geom_bar(position = "fill") + coord_flip()'); }
     else if (id === 'pie' || id === 'donut') { need(x); ST.push((id === 'donut' ? '* donut: a pie with a hole is not built in; the pie\n' : '') + 'graph pie' + aw + ifs + o('over(' + x + ')', 'plabel(_all percent, format(%4.1f))', byf, ttl)); R.push('library(ggplot2)', 'ggplot(df, aes("", fill = ' + x + ')) + geom_bar(width = 1) + coord_polar("y")'); }
-    else if (id === 'hist') { need(x); ST.push((w ? '* histogram takes frequency weights only; the weight is left out\n' : '') + 'histogram ' + x + ifs + o(c.stat === 'percent' ? 'percent' : 'frequency', c.bins && c.bins !== 'auto' ? 'bin(' + c.bins + ')' : '', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ')) + geom_histogram(' + (c.bins && c.bins !== 'auto' ? 'bins = ' + c.bins : '') + ')'); }
+    else if (id === 'hist') { need(x); ST.push((w ? '* histogram takes frequency weights only; the weight is left out\n' : '') + 'histogram ' + x + ifs + o(({ percent: 'percent', fraction: 'fraction', density: '', count: 'frequency' })[c.stat || 'count'], c.bins && c.bins !== 'auto' ? 'bin(' + c.bins + ')' : '', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ')) + geom_histogram(' + (c.bins && c.bins !== 'auto' ? 'bins = ' + c.bins : '') + ')'); }
     else if (id === 'density') { need(x); ST.push(g ? 'twoway kdensity ' + x + aw + ifs + o('by(' + g + ', note(""))', ttl) : 'kdensity ' + x + aw + ifs + o(ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + (g ? ', colour = ' + g : '') + ')) + geom_density()'); }
     else if (id === 'box') { need(x); ST.push('graph box ' + x + aw + ifs + o(ttl)); R.push('boxplot(df$' + x + ')'); }
     else if (id === 'gbox' || id === 'violin') { need(x, y); ST.push((id === 'violin' ? '* violin plot: ssc install vioplot\nvioplot ' + y + ifs + ', over(' + x + ')\n* or the box plot:\n' : '') + 'graph box ' + y + aw + ifs + o('over(' + x + ')', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', ' + y + ')) + geom_' + (id === 'violin' ? 'violin' : 'boxplot') + '()'); }

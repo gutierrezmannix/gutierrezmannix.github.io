@@ -70,20 +70,22 @@
     const useSub = (nC ? this.fmtN(this.deKept()) + ' of ' + this.fmtN(raw.n) + ' rows' : 'rows · variables') + (hid.length ? ' · ' + hid.length + ' hidden' : '');
     const tasks = [['var', 'Fix a variable', 'rename · labels · recode'], ['new', 'Make a new variable', 'create it · set its values'], ['use', 'Choose what to use', useSub]];
     const saveBtn = (nC || hid.length)
-      ? this.tlBtn('Save data as CSV ▾', () => this.deSet(d => ({ saveOpen: !d.saveOpen })), 'primary', { title: 'Choose which rows and variables go into the file', 'aria-expanded': D.saveOpen ? 'true' : 'false' })
+      ? this.tlBtn('Save data ▾', () => this.deSet(d => ({ saveOpen: !d.saveOpen })), 'primary', { title: 'Choose which rows and variables go into the file', 'aria-expanded': D.saveOpen ? 'true' : 'false' })
       : this.tlBtn('Save data as CSV', () => this.deSaveCsv(false, false), 'primary', { title: 'Download the data with every change you made; open it again any time from File' });
+    const saveDtaBtn = (nC || hid.length) ? null : this.tlBtn('Save as Stata (.dta)', () => this.saveDta(false, false), '', { title: 'Download the data as a Stata file, with variable and value labels' });
     const head = h('div', { className: 'de-head' },
       h('h2', null, 'Edit data'),
       h('span', { className: 'de-dims' }, this.fmtN(raw.n) + ' rows × ' + raw.names.length + ' variables' + (hid.length ? ' · ' + hid.length + ' hidden' : '')),
       h('div', { className: 'de-head-r' },
         nU ? this.tlBtn('↶ Undo: ' + (S.undoLabel || 'last change'), () => this.undo(), '', { title: 'Undo the last change (Ctrl/⌘+Z)' }) : null,
-        saveBtn));
-    const save = (nC || hid.length) && D.saveOpen ? h('div', { className: 'de-save', role: 'group', 'aria-label': 'Save data as CSV' },
-      h('span', { className: 'tl-lbl' }, 'Save data as CSV'),
+        saveBtn, saveDtaBtn));
+    const save = (nC || hid.length) && D.saveOpen ? h('div', { className: 'de-save', role: 'group', 'aria-label': 'Save data' },
+      h('span', { className: 'tl-lbl' }, 'Save data'),
       nC ? h('label', { className: 'de-check' }, h('input', { type: 'checkbox', checked: !!D.saveRows, onChange: e => this.deSet({ saveRows: e.target.checked }) }), 'Only the ' + this.fmtN(this.deKept()) + ' rows in use (like Stata’s keep if)') : null,
       hid.length ? h('label', { className: 'de-check' }, h('input', { type: 'checkbox', checked: !!D.withHidden, onChange: e => this.deSet({ withHidden: e.target.checked }) }), 'Include the ' + hid.length + ' hidden variable' + (hid.length === 1 ? '' : 's')) : null,
       h('span', { className: 'tl-hint' }, (D.saveRows && nC ? this.fmtN(this.deKept()) : this.fmtN(raw.n)) + ' rows × ' + (raw.names.length - (D.withHidden ? 0 : hid.length)) + ' variables'),
-      this.tlBtn('Download CSV', () => this.deSaveCsv(!!D.withHidden, !!(D.saveRows && nC)), 'primary')) : null;
+      this.tlBtn('Download CSV', () => this.deSaveCsv(!!D.withHidden, !!(D.saveRows && nC)), 'primary'),
+      this.tlBtn('Download Stata (.dta)', () => { this.saveDta(!!D.withHidden, !!(D.saveRows && nC)); this.deSet({ saveOpen: false }); })) : null;
     const nav = h('div', { className: 'de-tasks', role: 'tablist', 'aria-label': 'Edit data tasks' }, tasks.map(([k, l, sub]) => h('button', { key: k, type: 'button', role: 'tab', 'aria-selected': D.task === k ? 'true' : 'false', className: 'de-task' + (D.task === k ? ' on' : ''), onClick: () => this.deSet(Object.assign({ task: k, armDel: '', armNum: '' }, k === 'new' ? { recipe: '', waysOpen: false } : {})) },
       h('span', { className: 'ic' }, this.deIcon(k)), h('span', { className: 'tx' }, h('b', null, l), h('span', null, sub)))));
     const body = D.task === 'new' ? this.deTaskNew(D) : D.task === 'use' ? this.deTaskUse(D) : this.deTaskVar(D);
@@ -606,7 +608,7 @@
     return this.tlPanel('Rows', 'which cases go into analyses and charts', h('span', { className: 'de-st' }, 'keep if'), status,
       h('div', { className: 'tl-row wide' }, this.tlField(chips.length ? 'And also keep rows where' : 'Keep rows where', this.deVarSelect(v, n => this.deSet({ rowsV: n, rowsSel: [], rowsLo: '', rowsHi: '', rowsQ: '' }), { placeholder: 'pick a variable…', aria: 'Keep rows where' }))),
       builder,
-      h('p', { className: 'tl-hint' }, 'Rows left out are only set aside, not deleted. This is the same subgroup as the IF bar above every analysis, so changing it in either place changes both. To save only these rows, use Save data as CSV ▾ at the top.'));
+      h('p', { className: 'tl-hint' }, 'Rows left out are only set aside, not deleted. This is the same subgroup as the IF bar above every analysis, so changing it in either place changes both. To save only these rows, use Save data ▾ at the top.'));
   }
   deKeepRows(v, c) { this.clearMemo(); this.setState(s => ({ subg: Object.assign({}, s.subg, { all: [...((s.subg && s.subg.all) || []).filter(x => x.v !== v), Object.assign({ v }, c)] }) })); this.deSet({ rowsV: '', rowsSel: [], rowsLo: '', rowsHi: '', rowsQ: '' }); }
 

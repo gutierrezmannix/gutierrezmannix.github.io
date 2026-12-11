@@ -147,6 +147,7 @@ class Component extends DCLogic {
     if (sig !== this.state.conSig) {
       const upd = { conSig: sig };
       if (d && (this._cxQuiet || fltQuiet)) d = null; if (d && !this.cpArmed()) d = null; let cpSrc = ''; if (d) { cpSrc = this.cpTakeArm(); d = this.cxAdopt(d); }
+      if (d && this._owTab) { if (d.t === 'anova' && String(d.y).toLowerCase() === this._owTab.y && String(d.g).toLowerCase() === this._owTab.g) d = { ...d, tabu: true }; this._owTab = null; }   // build .133: oneway …, tabulate
       if (d) { let res = '', tbl = ''; try { res = this.resFor(d); tbl = this.tableFor(d); } catch (e) {} upd.entry = this.tagSg({ ...d, src: cpSrc, res, tbl, tblR: (d.t === 'sum' || d.t === 'tab1') ? this.descRText(d) : d.t === 'corr' ? this.corrRText(d) : (d.t === 'ttest' || d.t === 'anova') ? this.meansRText(d) : d.t === 'reg' ? this.regRText(d) : d.tblR }); }
       // build .117: appended to the log as it is when the update applies, so a generate logged in the same tick is never overwritten
       const { entry, ...rest } = upd; this.setState(entry ? s => ({ ...rest, conLog: [...(s.conLog || []), entry].slice(-500) }) : rest);
@@ -1997,6 +1998,8 @@ class Component extends DCLogic {
   // stop it; where workers are unavailable it runs on the page. No internet connection is used.
   // Every completed analysis goes to the console, the Output view and the session .do / .R file: the equivalent
   // Stata and R commands by variable name (a comment where there is no single equivalent) and the result tables.
+  // build .133: the method page shows the Stata command it logged, and the result in Stata's layout where the console has one
+  asPush(styled,d){this._asLast={sig:this._asResult&&this._asResult.signature,stata:d.stata||'',tbl:styled?d.tbl||'':''};this.pushLog(d);}
   asLog(info,packet,result,extra){try{const cmd=this.asCmdIf(info,packet,extra),lab=k=>result.labels?.[k]||k,txt=v=>v==null?'.':typeof v==='number'?(Number.isInteger(v)?String(v):Math.abs(v)>0&&Math.abs(v)<1e-4?v.toExponential(4):String(Number(v.toPrecision(7)))):this.asRelabel(String(v),result.labels||{}).replace(/-?\d+\.\d{7,}/g,m=>String(Number(Number(m).toPrecision(6))));
     /* build .122: the header Stata prints above a maximum-likelihood fit, when the engine reports it (typed probit, mlogit) */
     const SH=(result.tables||[]).find(t=>t.title==='Stata header'),shv=k=>{const r=SH&&SH.rows.find(q=>q[0]===k);return r?r[1]:NaN;},shTitle={probit:'Probit regression',multinomial:'Multinomial logistic regression'}[info.id]||info.title;
@@ -2014,17 +2017,17 @@ class Component extends DCLogic {
     /* build .123: sts list and sts test as Stata prints them (every time, the number lost, Greenwood std. error, the
        log(-log) interval; observed and expected events with the log-rank chi2), from the engine's Stata tables */
     const stsSt=this.asStsText?(this.asStsText(result,cmd.stata)||this.asStText(result)):'';
-    if(stsSt){this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:stsSt,res:((result.tables||[]).some(t=>t.title==='Stata sts test')?'Log-rank test':(result.tables||[]).some(t=>t.title==='Stata st')?info.title:'Kaplan–Meier survivor function')+' · N = '+(result.analysisN||'')});return;}
+    if(stsSt){this.asPush(true,{t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:stsSt,res:((result.tables||[]).some(t=>t.title==='Stata sts test')?'Log-rank test':(result.tables||[]).some(t=>t.title==='Stata st')?info.title:'Kaplan–Meier survivor function')+' · N = '+(result.analysisN||'')});return;}
     const mlSt=this.asMlogitText?this.asMlogitText(result):'';
-    if(mlSt){this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:head+mlSt,res:'Multinomial logistic regression · N = '+(result.analysisN||'')});return;}
+    if(mlSt){this.asPush(true,{t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:head+mlSt,res:'Multinomial logistic regression · N = '+(result.analysisN||'')});return;}
     const svSt=this.asSvyText?this.asSvyText(result):'';
-    if(svSt){const hs=(result.tables||[]).find(t=>t.title==='Stata svy header'),st=hs&&hs.rows.find(r=>r[0]==='stat');this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:svSt,res:'Survey '+(st?st[1]:'mean')+' estimation · N = '+(result.analysisN||'')});return;}
+    if(svSt){const hs=(result.tables||[]).find(t=>t.title==='Stata svy header'),st=hs&&hs.rows.find(r=>r[0]==='stat');this.asPush(true,{t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:svSt,res:'Survey '+(st?st[1]:'mean')+' estimation · N = '+(result.analysisN||'')});return;}
     const mxSt=this.asMixedText?this.asMixedText(result):'';
-    if(mxSt){const mh=(result.tables||[]).find(t=>t.title==='Stata mixed header'),rm=mh&&mh.rows.find(r=>r[0]==='reml');this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:mxSt,res:'Mixed-effects '+(rm&&rm[1]?'REML':'ML')+' regression · N = '+(result.analysisN||'')});return;}
+    if(mxSt){const mh=(result.tables||[]).find(t=>t.title==='Stata mixed header'),rm=mh&&mh.rows.find(r=>r[0]==='reml');this.asPush(true,{t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:mxSt,res:'Mixed-effects '+(rm&&rm[1]?'REML':'ML')+' regression · N = '+(result.analysisN||'')});return;}
     const xtSt=this.asXtregText?this.asXtregText(result):'';
-    if(xtSt){this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:xtSt,res:(info.id==='panel_fe'?'Fixed-effects (within) regression':'Random-effects GLS regression')+' · N = '+(result.analysisN||'')});return;}
-    const tbl=head+anovaSt+(result.tables||[]).filter(t=>t.title!=='Stata header'&&!(anovaSt&&(t.title==='Analysis of variance'||t.title==='Joint effect tests'))&&!/^Predictions|^Holdout predictions|^Predicted survival|^Data preview|^Cluster membership|scores$/i.test(t.title)).map(t=>{const cols=[].concat(t.columns).map(txt),rows=[].concat(t.rows).slice(0,40).map(r=>[].concat(r).map(txt)),w=cols.map((c,j)=>Math.max(c.length,...rows.map(r=>(r[j]||'').length)));return [t.title,cols.map((c,j)=>j?c.padStart(w[j]):c.padEnd(w[j])).join('  '),...rows.map(r=>r.map((c,j)=>j?c.padStart(w[j]):c.padEnd(w[j])).join('  ')),...(t.totalRows>40?['  … '+(t.totalRows-40)+' more rows (see the Tests page)']:[])].join('\n');}).join('\n\n');
-    this.pushLog({t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl,res:(extra?.res||info.title)+(result.analysisN&&!extra?.res?' · N = '+result.analysisN:'')});}catch(e){}}
+    if(xtSt){this.asPush(true,{t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl:xtSt,res:(info.id==='panel_fe'?'Fixed-effects (within) regression':'Random-effects GLS regression')+' · N = '+(result.analysisN||'')});return;}
+    const tbl=head+anovaSt+(result.tables||[]).filter(t=>t.title!=='Stata header'&&!anovaSt/* build .133: Stata's anova prints its table only (no R model summary or coefficients) */&&!/^Predictions|^Holdout predictions|^Predicted survival|^Data preview|^Cluster membership|scores$/i.test(t.title)).map(t=>{const cols=[].concat(t.columns).map(txt),rows=[].concat(t.rows).slice(0,40).map(r=>[].concat(r).map(txt)),w=cols.map((c,j)=>Math.max(c.length,...rows.map(r=>(r[j]||'').length)));return [t.title,cols.map((c,j)=>j?c.padStart(w[j]):c.padEnd(w[j])).join('  '),...rows.map(r=>r.map((c,j)=>j?c.padStart(w[j]):c.padEnd(w[j])).join('  ')),...(t.totalRows>40?['  … '+(t.totalRows-40)+' more rows (see the Tests page)']:[])].join('\n');}).join('\n\n');
+    this.asPush(!!anovaSt,{t:'asx',id:info.id,title:info.title,stata:cmd.stata,r:cmd.r,stataIfDone:true,tbl,res:(extra?.res||info.title)+(result.analysisN&&!extra?.res?' · N = '+result.analysisN:'')});}catch(e){}}
   // build .122: xtreg as Stata prints it (fe / re header, coefficient table with omitted terms and factor blocks, sigma_u,
   // sigma_e, rho, the F test that all u_i = 0), from the engine's Stata xtreg tables
   asStsText(result,stata){const L=(result.tables||[]).find(t=>t.title==='Stata sts list'),T=(result.tables||[]).find(t=>t.title==='Stata sts test');if(!L&&!T)return '';
@@ -2521,7 +2524,9 @@ class Component extends DCLogic {
     const info=this.asCatalog().find(q=>q.id===S.analysisId),c=(S.analysisPages||{})[S.analysisId]||{},set=p=>this.asSet(p),sub=S.analysisSub||'Setup',cols=S.cols||[];
     if(!info){out.analysisEl=this.outputView(h,button);return;}
     // GM26 .70: searchable variable boxes (names and labels); several variables as chips with a box to add more
-    const select=(k,label,multiple=false,optional=false)=>h('div',{className:'cs-field',key:k,role:'group','aria-label':label},h('span',null,label+(optional?' (optional)':'')),multiple?this.tlMultiVar(c.fields?.[k]||[],cols,vals=>set({fields:{...c.fields,[k]:vals}}),label,{id:'as|'+k}):this.tlSelect(c.fields?.[k]?.[0]||'',[['',optional?'None':'Select a variable']].concat(cols.map(v=>[v.name,v.name])),v=>set({fields:{...c.fields,[k]:v?[v]:[]}}),label,{combo:true,comboId:'as|'+k}));
+    // build .133: group pickers list categorical variables (and few-valued numeric ones), never the outcome itself
+    const GROUPK=new Set(['group','group2','factors']),outV=(c.fields?.y||[])[0]||'',catCols=k=>!GROUPK.has(k)?cols:cols.filter(v=>(c.fields?.[k]||[]).includes(v.name)||(v.name!==outV&&(v.treatAs==='categorical'?!(v.distinct>50):v.distinct>=2&&v.distinct<=12)));
+    const select=(k,label,multiple=false,optional=false)=>h('div',{className:'cs-field',key:k,role:'group','aria-label':label},h('span',null,label+(optional?' (optional)':'')),multiple?this.tlMultiVar(c.fields?.[k]||[],catCols(k),vals=>set({fields:{...c.fields,[k]:vals}}),label,{id:'as|'+k}):this.tlSelect(c.fields?.[k]?.[0]||'',[['',optional?'None':'Select a variable']].concat(catCols(k).map(v=>[v.name,v.name])),v=>set({fields:{...c.fields,[k]:v?[v]:[]}}),label,{combo:true,comboId:'as|'+k}));
     const opt=(k,value)=>set({options:{...c.options,[k]:value}}),text=(k,label,value,area=false)=>h('label',{className:'cs-field',key:k},h('span',null,label),h(area?'textarea':'input',{'aria-label':label,value:c[k]??value,onChange:e=>set({[k]:e.target.value}),rows:area?5:undefined}));
     const labels={y:'Outcome',y2:'Second paired outcome',predictors:'Predictors',group:'Group / condition',group2:'Second categorical variable',subject:'Subject / panel identifier',time:info.group==='Survival analysis'?'Duration':'Numeric time index',variables:'Variables',factors:'Categorical factors',covariates:'Numeric covariates',event:'Event indicator (0 censored, 1 event)',weight:'Survey weights',keys:'Key columns',probability:'Predicted probability (held-out)',psu:'Primary sampling unit',strata:'Stratum',offset:'Exposure (positive)',auxiliary:'Auxiliary variables (optional: used to impute, not in the regression)'};
     const multi=new Set(['predictors','variables','factors','covariates','keys','auxiliary']);let inputs=[...info.inputs];if(info.id==='km')inputs.push('group');if(info.id.startsWith('survey_'))inputs.push('psu','strata');if(info.id==='permutation')inputs.push('strata');if(info.id==='bootstrap'&&((c.options?.resample||info.options.resample)==='block'))inputs.push('time');if(['negbin','hurdle','zeroinfl'].includes(info.id))inputs.push('offset');if(info.id==='impute')inputs.push('auxiliary');
@@ -2536,11 +2541,20 @@ class Component extends DCLogic {
     const plots=(forecastOnly=false)=>arr(r?.plots).filter(p=>forecastOnly?/forecast/i.test(p.title):!/forecast/i.test(p.title)).map((p,i)=>{const key='analysis-'+info.id+'-'+i;this._plotName=this._plotName||{};this._plotName[key]=info.title+' — '+p.title;return h('section',{key},h('h3',null,p.title),h('div',{className:'as-plot',ref:el=>{const svg=el?.querySelector('svg');if(svg){svg.setAttribute('role','img');svg.setAttribute('aria-label',p.title);this.svgRef(key)(svg);}},dangerouslySetInnerHTML:{__html:p.svg.replace(/id="([^"]+)"/g,(_,id)=>'id="'+key+'-'+id+'"').replace(/(href="#|url\(#)([^"\)]+)/g,(_,prefix,id)=>prefix+key+'-'+id)}}),button('Save SVG',()=>this.dlSvgFile(key,info.id+'-'+i)),button('Save PNG',()=>this.dlSvg(key,info.id+'-'+i)));});
     let annual=null,annualError='';const annualMode=c.inputMode==='annual_proportion';if(annualMode&&c.annualPreview===this.asAnnualSignature(c))try{annual=this.asAnnual(c);}catch(e){annualError=e.message;}
     const annualControls=this.asAnnualSupported(info.id)?h('section',{className:'as-preparation'},h('h3',null,'Prepare the time series'),h('label',{className:'cs-field'},h('span',null,'Source data'),h('select',{'aria-label':'Source data',value:c.inputMode||'raw',onChange:e=>{const mode=e.target.value;set({inputMode:mode,annualPreview:null,...(mode==='annual_proportion'?{annualWeight:c.annualWeight??S.weightVar??'',options:{...c.options,frequency:1,horizon:3}}:{})});}},h('option',{value:'raw'},'One observation per time point'),h('option',{value:'annual_proportion'},'Individual records → proportion by year'))),annualMode?h('div',null,h('p',null,'Choose a numeric 0/1 outcome and calendar year. Each year becomes one time point; missing responses are excluded. Original records and active subgroup filters are preserved.'),h('div',{className:'cs-controls'},select('y','Binary outcome (0 / 1)'),select('time','Calendar year')),h('p',null,'Annual preparation uses seasonal cycle 1. The default forecast horizon is 3 years; you can change the horizon below.'),h('label',{className:'cs-field'},h('span',null,'Population weight (optional)'),this.tlSelect(c.annualWeight||'',[['','None — unweighted proportion']].concat(cols.filter(v=>v.type==='numeric').map(v=>[v.name,v.name])),val=>set({annualWeight:val,annualPreview:null}),'Population weight (optional)',{combo:true,comboId:'as|annualWeight'})),S.weightVar&&c.annualWeight!==S.weightVar?h('p',{className:'as-warning'},'The active Settings weight is '+S.weightVar+'. This preparation uses '+(c.annualWeight||'no weight')+' as selected above.'):null,button('Preview annual series',()=>this.asAnnualPreview()),annualError?h('p',{role:'alert',className:'as-error'},annualError):null,annual?h('div',null,h('p',{role:'status'},annual.activeN+' individual records in the active sample → '+annual.rows.length+' annual time points; '+annual.usedN+' contributing records. '+(annual.weightName?'Weighted by '+annual.weightName+'.':'Unweighted.')),table({title:'Annual proportion preview',columns:['Year','Input records','Used records','Missing outcome','Observed ones','Weight total','Proportion coded 1'],rows:annual.rows.map(g=>[g.year,g.records,g.used,g.missing,g.ones,g.weightSum,g.proportion]),totalRows:annual.rows.length}),...annual.errors.map((e,i)=>h('p',{role:'alert',className:'as-error',key:'error'+i},e)),...annual.warnings.map((e,i)=>h('p',{className:'as-warning',key:'warning'+i},e)),button('Download annual series CSV',()=>this.dlBlob(new Blob([['year,input_records,used_records,missing_outcome,observed_ones,weight_total,proportion',...annual.rows.map(g=>[g.year,g.records,g.used,g.missing,g.ones,g.weightSum,g.proportion??''].join(','))].join('\n')],{type:'text/csv'}),'annual-proportions.csv'))):null):null):null;
-    let body;if(sub==='Setup'&&info.group==='Time series'&&!annualMode)body=this.tsSetup(info,c,h,button,set,opt,{source:annualControls});else if(sub==='Setup')body=h('div',null,h('p',{className:'as-runtime-note'},'Analyses run in your browser with the built-in statistical engine, which reproduces R\u2019s results. No internet connection is needed and your data stay on this device.'),annualControls,info.summary.length&&!info.id.startsWith('summary_t')?h('label',{className:'cs-field'},h('span',null,'Input format'),h('select',{value:c.inputMode||'raw',onChange:e=>set({inputMode:e.target.value})},h('option',{value:'raw'},'Dataset observations'),h('option',{value:'summary'},'Summary statistics / counts'))):null,h('div',{className:'cs-controls'},...(c.inputMode!=='summary'&&c.inputMode!=='annual_proportion'&&!info.id.startsWith('summary_t')?inputs.map(k=>select(k,labels[k]||k,multi.has(k),!info.inputs.includes(k))):[]),...optionControls),['arima','sarima'].includes(info.id)?h('p',null,'Set p, d and q to nonnegative integers for a manual order. A −1 in any of these selects the complete order automatically, including seasonality for SARIMA.'):null,info.id.startsWith('power_')?h('p',null,'Leave sample size at 0 to solve for n. A positive sample size calculates achieved power instead of using the target power.'):null,info.id==='tsreg'?(h('p',null,'Future predictor columns, in order: '+(c.fields?.predictors||[]).join(', '))):null,info.id==='tsreg'?text('future','Future predictors: one comma-separated row per future period','',true):null,['merge','append'].includes(info.id)?h('div',null,h('label',{className:'cs-field'},h('span',null,'Second dataset (CSV / TSV)'),h('input',{type:'file',accept:'.csv,.tsv,.txt',onChange:e=>this.asOtherFile(e.target.files?.[0])})),c.otherFile?h('p',null,'Loaded '+c.otherFile+' · '+c.otherData.n+' rows. '+c.otherData.names.join(', ')):null,c.otherData?button('Use pasted rows instead',()=>set({otherData:null,otherFile:''})):null,h('p',null,'Paste the second dataset. Start with a header line of column names (the keys plus the new variables); without one, the columns are read in this order: '+this._raw.names.join(', ')+'. Use commas or tabs; quoted delimiters are not supported here.'),!c.otherData?text('other','Second dataset rows','',true):null):null,info.group==='Data management'?h('p',null,'Data operations preview the complete dataset, including rows currently excluded by filters. Review before applying; Undo restores the original.'):null,button(S.analysisBusy?'Running…':'Run analysis',()=>this.asRun(),{disabled:!!S.analysisBusy||(annualMode&&(!annual||!!annual.errors.length)),className:'as-run'}),this.asRunStatus(h,button));
-    else if(!r)body=h('p',{role:'status'},'Run this specification from Setup to see current results.');else if(sub==='Results')body=h('div',null,h('p',{className:'as-sample'},(info.id.startsWith('power_')||info.id==='precision'?'Study planning':info.id.startsWith('summary_t')||c.inputMode==='summary'?'Summarized observations = '+r.analysisN:info.id==='repeated'?'Subjects = '+r.analysisN+' · Input measurement rows = '+r.inputN+' · Excluded rows = '+r.excludedN:'Analysis N = '+r.analysisN+' · Input rows = '+r.inputN+' · Excluded = '+r.excludedN)+' · '+r.runtime),...arr(r.notes).map((v,i)=>h('p',{key:i},noteText(v))),...arr(r.warnings).map((v,i)=>h('p',{key:'w'+i,className:'as-warning'},labelTerm(v))),...arr(r.tables).filter(t=>!/^Predictions|^Forecast|^Holdout predictions|^Predicted survival/.test(t.title)).map(t=>this.asPageTable(t)).filter(Boolean).map(table),button('Download reproducible R analysis',()=>this.asExportR()),r.outputData?h('div',null,button('Download preview as CSV',()=>this.dlBlob(new Blob([this.asDataCSV(r.outputData,r.labels)],{type:'text/csv'}),info.id+'-preview.csv')),button('Apply preview to dataset',()=>this.asApply())):null);
+    let body;if(sub==='Setup'&&info.group==='Time series'&&!annualMode)body=this.tsSetup(info,c,h,button,set,opt,{source:annualControls});else if(sub==='Setup')body=h('div',null,h('p',{className:'as-runtime-note'},'Analyses run in your browser with the built-in statistical engine, which reproduces R\u2019s results; Results also gives the Stata command for each run. No internet connection is needed and your data stay on this device.'),annualControls,info.summary.length&&!info.id.startsWith('summary_t')?h('label',{className:'cs-field'},h('span',null,'Input format'),h('select',{value:c.inputMode||'raw',onChange:e=>set({inputMode:e.target.value})},h('option',{value:'raw'},'Dataset observations'),h('option',{value:'summary'},'Summary statistics / counts'))):null,h('div',{className:'cs-controls'},...(c.inputMode!=='summary'&&c.inputMode!=='annual_proportion'&&!info.id.startsWith('summary_t')?inputs.map(k=>select(k,labels[k]||k,multi.has(k),!info.inputs.includes(k))):[]),...optionControls),['arima','sarima'].includes(info.id)?h('p',null,'Set p, d and q to nonnegative integers for a manual order. A −1 in any of these selects the complete order automatically, including seasonality for SARIMA.'):null,info.id.startsWith('power_')?h('p',null,'Leave sample size at 0 to solve for n. A positive sample size calculates achieved power instead of using the target power.'):null,info.id==='tsreg'?(h('p',null,'Future predictor columns, in order: '+(c.fields?.predictors||[]).join(', '))):null,info.id==='tsreg'?text('future','Future predictors: one comma-separated row per future period','',true):null,['merge','append'].includes(info.id)?h('div',null,h('label',{className:'cs-field'},h('span',null,'Second dataset (CSV / TSV)'),h('input',{type:'file',accept:'.csv,.tsv,.txt',onChange:e=>this.asOtherFile(e.target.files?.[0])})),c.otherFile?h('p',null,'Loaded '+c.otherFile+' · '+c.otherData.n+' rows. '+c.otherData.names.join(', ')):null,c.otherData?button('Use pasted rows instead',()=>set({otherData:null,otherFile:''})):null,h('p',null,'Paste the second dataset. Start with a header line of column names (the keys plus the new variables); without one, the columns are read in this order: '+this._raw.names.join(', ')+'. Use commas or tabs; quoted delimiters are not supported here.'),!c.otherData?text('other','Second dataset rows','',true):null):null,info.group==='Data management'?h('p',null,'Data operations preview the complete dataset, including rows currently excluded by filters. Review before applying; Undo restores the original.'):null,button(S.analysisBusy?'Running…':'Run analysis',()=>this.asRun(),{disabled:!!S.analysisBusy||(annualMode&&(!annual||!!annual.errors.length)),className:'as-run'}),this.asRunStatus(h,button));
+    else if(!r)body=h('p',{role:'status'},'Run this specification from Setup to see current results.');else if(sub==='Results')body=h('div',null,h('p',{className:'as-sample'},(info.id.startsWith('power_')||info.id==='precision'?'Study planning':info.id.startsWith('summary_t')||c.inputMode==='summary'?'Summarized observations = '+r.analysisN:info.id==='repeated'?'Subjects = '+r.analysisN+' · Input measurement rows = '+r.inputN+' · Excluded rows = '+r.excludedN:'Analysis N = '+r.analysisN+' · Input rows = '+r.inputN+' · Excluded = '+r.excludedN)+' · '+r.runtime),...arr(r.notes).map((v,i)=>h('p',{key:i},noteText(v))),...arr(r.warnings).map((v,i)=>h('p',{key:'w'+i,className:'as-warning'},labelTerm(v))),...arr(r.tables).filter(t=>!/^Predictions|^Forecast|^Holdout predictions|^Predicted survival/.test(t.title)).map(t=>this.asPageTable(t)).filter(Boolean).map(table),this.asStataSection(h,button,info),button('Download reproducible R analysis',()=>this.asExportR()),r.outputData?h('div',null,button('Download preview as CSV',()=>this.dlBlob(new Blob([this.asDataCSV(r.outputData,r.labels)],{type:'text/csv'}),info.id+'-preview.csv')),button('Apply preview to dataset',()=>this.asApply())):null);
     else if(sub==='Diagnostics')body=h('div',null,h('pre',{className:'as-diagnostics'},arr(r.diagnostics).map(labelTerm).join('\n')||'This method has no additional diagnostic output.'),...plots());else body=h('div',null,...arr(r.tables).filter(t=>/^Predictions|^Forecast|^Holdout predictions|^Predicted survival/.test(t.title)).map(table),...plots(true),!arr(r.tables).some(t=>/^Predictions|^Forecast|^Holdout predictions|^Predicted survival/.test(t.title))?h('p',null,'This analysis does not produce predictions.'):null);
-    out.analysisEl=h('section',{className:'as-workspace'},h('header',{className:'cs-heading'},button('Tests ▾',()=>{this.setState({mfNav:'tests',mfFile:false,mfDl:false});try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){}},{title:'Choose another analysis'}),h('span',null,' / '+info.group),h('h2',null,info.title)),h('div',{className:'as-tabs',role:'tablist','aria-label':'Analysis sections'},...['Setup','Results','Diagnostics','Predictions'].map(t=>button(t,()=>this.setState({analysisSub:t}),{key:t,role:'tab','aria-selected':sub===t,'aria-controls':'analysis-panel',id:'analysis-tab-'+t,tabIndex:sub===t?0:-1,onKeyDown:e=>{const tabs=['Setup','Results','Diagnostics','Predictions'];if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const j=e.key==='Home'?0:e.key==='End'?3:(tabs.indexOf(t)+(e.key==='ArrowRight'?1:3))%4;this.setState({analysisSub:tabs[j]},()=>document.getElementById('analysis-tab-'+tabs[j])?.focus());}}}))),sub!=='Setup'&&S.analysisBusy?h('div',null,h('p',{role:'status','aria-live':'polite'},S.analysisStatus),button('Cancel',()=>this.asCancel())):null,sub!=='Setup'&&S.analysisError?h('p',{role:'alert',className:'as-error'},S.analysisError):null,h('div',{id:'analysis-panel',role:'tabpanel','aria-labelledby':'analysis-tab-'+sub},body));
+    // build .133: the Predictions tab only for methods that predict (forecasts, predicted values or survival)
+    const PRED=/^Predictions|^Forecast|^Holdout predictions|^Predicted survival/,TABS=['Setup','Results','Diagnostics',...(this.asPredicts(info,r,PRED)?['Predictions']:[])];
+    out.analysisEl=h('section',{className:'as-workspace'},h('header',{className:'cs-heading'},button('Tests ▾',()=>{this.setState({mfNav:'tests',mfFile:false,mfDl:false});try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){}},{title:'Choose another analysis'}),h('span',null,' / '+info.group),h('h2',null,info.title)),h('div',{className:'as-tabs',role:'tablist','aria-label':'Analysis sections'},...TABS.map(t=>button(t,()=>this.setState({analysisSub:t}),{key:t,role:'tab','aria-selected':sub===t,'aria-controls':'analysis-panel',id:'analysis-tab-'+t,tabIndex:sub===t?0:-1,onKeyDown:e=>{const tabs=TABS,nT=tabs.length;if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();const j=e.key==='Home'?0:e.key==='End'?nT-1:(tabs.indexOf(t)+(e.key==='ArrowRight'?1:nT-1))%nT;this.setState({analysisSub:tabs[j]},()=>document.getElementById('analysis-tab-'+tabs[j])?.focus());}}}))),sub!=='Setup'&&S.analysisBusy?h('div',null,h('p',{role:'status','aria-live':'polite'},S.analysisStatus),button('Cancel',()=>this.asCancel())):null,sub!=='Setup'&&S.analysisError?h('p',{role:'alert',className:'as-error'},S.analysisError):null,h('div',{id:'analysis-panel',role:'tabpanel','aria-labelledby':'analysis-tab-'+sub},body));
   }
+  // build .133: does this method predict? From its result when there is one; before a run, from its group
+  asPredicts(info,r,PRED){if(r)return (r.tables||[]).some(t=>PRED.test(t.title))||(r.plots||[]).some(p=>/forecast/i.test(p.title));return ['Time series','Predictive modeling','Survival analysis'].includes(info.group)&&!['kmeans','hierarchical'].includes(info.id);}
+  // build .133: Results ends with the Stata command for the run (and Stata's layout where the console prints one), to copy or save as a do-file
+  asStataSection(h,button,info){const L=this._asLast,sig=this._asResult&&this._asResult.signature;if(!L||L.sig!==sig||!L.stata)return null;const st=String(L.stata).replace(/\s+$/,'');
+    return h('section',{className:'as-table-section as-stata',key:'stata'},h('h3',null,'Stata'),h('pre',{className:'as-diagnostics','aria-label':'Stata command'},st),
+      L.tbl?h('pre',{className:'as-diagnostics','aria-label':'Result in Stata’s layout'},L.tbl.replace(/^\n+/,'')):h('p',{className:'tl-hint'},'The tables above use R’s layout; this command gives the same estimates in Stata’s.'),
+      button('Copy Stata command',()=>this.copyTSV('as-stata',st)),button('Download Stata do-file',()=>this.dlBlob(new Blob(['* '+info.title+' · GM26\n'+st+'\n'],{type:'text/plain'}),info.id+'.do')));}
   // GM26 analysis suite end
   // GM26 time-series setup begin
   // Every Tests → Time series page starts like Stata's tsset: the time variable (numbers or text dates), an optional
@@ -5904,20 +5918,22 @@ class Component extends DCLogic {
     const useSub = (nC ? this.fmtN(this.deKept()) + ' of ' + this.fmtN(raw.n) + ' rows' : 'rows · variables') + (hid.length ? ' · ' + hid.length + ' hidden' : '');
     const tasks = [['var', 'Fix a variable', 'rename · labels · recode'], ['new', 'Make a new variable', 'create it · set its values'], ['use', 'Choose what to use', useSub]];
     const saveBtn = (nC || hid.length)
-      ? this.tlBtn('Save data as CSV ▾', () => this.deSet(d => ({ saveOpen: !d.saveOpen })), 'primary', { title: 'Choose which rows and variables go into the file', 'aria-expanded': D.saveOpen ? 'true' : 'false' })
+      ? this.tlBtn('Save data ▾', () => this.deSet(d => ({ saveOpen: !d.saveOpen })), 'primary', { title: 'Choose which rows and variables go into the file', 'aria-expanded': D.saveOpen ? 'true' : 'false' })
       : this.tlBtn('Save data as CSV', () => this.deSaveCsv(false, false), 'primary', { title: 'Download the data with every change you made; open it again any time from File' });
+    const saveDtaBtn = (nC || hid.length) ? null : this.tlBtn('Save as Stata (.dta)', () => this.saveDta(false, false), '', { title: 'Download the data as a Stata file, with variable and value labels' });
     const head = h('div', { className: 'de-head' },
       h('h2', null, 'Edit data'),
       h('span', { className: 'de-dims' }, this.fmtN(raw.n) + ' rows × ' + raw.names.length + ' variables' + (hid.length ? ' · ' + hid.length + ' hidden' : '')),
       h('div', { className: 'de-head-r' },
         nU ? this.tlBtn('↶ Undo: ' + (S.undoLabel || 'last change'), () => this.undo(), '', { title: 'Undo the last change (Ctrl/⌘+Z)' }) : null,
-        saveBtn));
-    const save = (nC || hid.length) && D.saveOpen ? h('div', { className: 'de-save', role: 'group', 'aria-label': 'Save data as CSV' },
-      h('span', { className: 'tl-lbl' }, 'Save data as CSV'),
+        saveBtn, saveDtaBtn));
+    const save = (nC || hid.length) && D.saveOpen ? h('div', { className: 'de-save', role: 'group', 'aria-label': 'Save data' },
+      h('span', { className: 'tl-lbl' }, 'Save data'),
       nC ? h('label', { className: 'de-check' }, h('input', { type: 'checkbox', checked: !!D.saveRows, onChange: e => this.deSet({ saveRows: e.target.checked }) }), 'Only the ' + this.fmtN(this.deKept()) + ' rows in use (like Stata’s keep if)') : null,
       hid.length ? h('label', { className: 'de-check' }, h('input', { type: 'checkbox', checked: !!D.withHidden, onChange: e => this.deSet({ withHidden: e.target.checked }) }), 'Include the ' + hid.length + ' hidden variable' + (hid.length === 1 ? '' : 's')) : null,
       h('span', { className: 'tl-hint' }, (D.saveRows && nC ? this.fmtN(this.deKept()) : this.fmtN(raw.n)) + ' rows × ' + (raw.names.length - (D.withHidden ? 0 : hid.length)) + ' variables'),
-      this.tlBtn('Download CSV', () => this.deSaveCsv(!!D.withHidden, !!(D.saveRows && nC)), 'primary')) : null;
+      this.tlBtn('Download CSV', () => this.deSaveCsv(!!D.withHidden, !!(D.saveRows && nC)), 'primary'),
+      this.tlBtn('Download Stata (.dta)', () => { this.saveDta(!!D.withHidden, !!(D.saveRows && nC)); this.deSet({ saveOpen: false }); })) : null;
     const nav = h('div', { className: 'de-tasks', role: 'tablist', 'aria-label': 'Edit data tasks' }, tasks.map(([k, l, sub]) => h('button', { key: k, type: 'button', role: 'tab', 'aria-selected': D.task === k ? 'true' : 'false', className: 'de-task' + (D.task === k ? ' on' : ''), onClick: () => this.deSet(Object.assign({ task: k, armDel: '', armNum: '' }, k === 'new' ? { recipe: '', waysOpen: false } : {})) },
       h('span', { className: 'ic' }, this.deIcon(k)), h('span', { className: 'tx' }, h('b', null, l), h('span', null, sub)))));
     const body = D.task === 'new' ? this.deTaskNew(D) : D.task === 'use' ? this.deTaskUse(D) : this.deTaskVar(D);
@@ -6440,7 +6456,7 @@ class Component extends DCLogic {
     return this.tlPanel('Rows', 'which cases go into analyses and charts', h('span', { className: 'de-st' }, 'keep if'), status,
       h('div', { className: 'tl-row wide' }, this.tlField(chips.length ? 'And also keep rows where' : 'Keep rows where', this.deVarSelect(v, n => this.deSet({ rowsV: n, rowsSel: [], rowsLo: '', rowsHi: '', rowsQ: '' }), { placeholder: 'pick a variable…', aria: 'Keep rows where' }))),
       builder,
-      h('p', { className: 'tl-hint' }, 'Rows left out are only set aside, not deleted. This is the same subgroup as the IF bar above every analysis, so changing it in either place changes both. To save only these rows, use Save data as CSV ▾ at the top.'));
+      h('p', { className: 'tl-hint' }, 'Rows left out are only set aside, not deleted. This is the same subgroup as the IF bar above every analysis, so changing it in either place changes both. To save only these rows, use Save data ▾ at the top.'));
   }
   deKeepRows(v, c) { this.clearMemo(); this.setState(s => ({ subg: Object.assign({}, s.subg, { all: [...((s.subg && s.subg.all) || []).filter(x => x.v !== v), Object.assign({ v }, c)] }) })); this.deSet({ rowsV: '', rowsSel: [], rowsLo: '', rowsHi: '', rowsQ: '' }); }
 
@@ -6599,6 +6615,12 @@ class Component extends DCLogic {
   cbRangeLab(a, w, allInt) {
     const r = x => { const v = Number(x.toPrecision(10)); return Math.abs(v) >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(v); };
     return allInt ? (w === 1 ? r(a) : r(a) + '–' + r(a + w - 1)) : r(a) + '–' + r(a + w);
+  }
+  // build .133: categories of a numeric (labelled) variable in code order, as Stata's over() draws them; null keeps the natural order
+  cbCodeOrder(v, lx) {
+    const raw = this._raw, i = raw ? raw.names.indexOf(v) : -1, col = i >= 0 ? raw.cols[i] : null; if (!col || col.k !== 'n' || !lx) return null;
+    const lo = new Map(); for (let r = 0; r < lx.length && r < col.a.length; r++) { const k = lx[r], x = col.a[r]; if (k == null || k === '' || !Number.isFinite(x)) continue; const key = String(k); if (!lo.has(key) || x < lo.get(key)) lo.set(key, x); }
+    return lo.size ? [...lo.keys()].sort((a, b) => lo.get(a) - lo.get(b)) : null;
   }
   cbCatLab(v, c, cap) {
     const base = this.groupLab(v) || [], mode = this.cbCatMode(v, c), info = this.cbCatInfo(v), mx = cap || 40;
@@ -6826,7 +6848,7 @@ class Component extends DCLogic {
     else if (id === 'groupbar' || id === 'stackcount') f.push(this.cbVarSel('x', 'For each category of', 'any'), this.cbVarSel('y', 'Split by', 'any'), this.cbChoice('stat', 'Show', [['count', 'Counts'], ['percent', '% within each category']], id === 'stackcount' ? 'count' : 'count'));
     else if (id === 'stack') f.push(this.cbVarSel('x', 'For each category of', 'any'), this.cbVarSel('y', 'Show the % of each', 'any'));
     else if (id === 'likert') { f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', 'Responses', 'any')); const lv = this.cbLevels(c.y, 9); f.push(this.cbText('order', 'Response order (low → high, separated by |)', lv.join('|'), 320), this.cbText('neutral', 'Neutral response (centered)', 'optional', 160)); }
-    else if (id === 'hist') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbText('bins', 'Number of bars (blank = automatic)', 'auto', 120), this.cbChoice('stat', 'Height', [['count', 'Count'], ['percent', 'Percent']], 'count'));
+    else if (id === 'hist') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbText('bins', 'Number of bars (blank = automatic)', 'auto', 120), this.cbChoice('stat', 'Height', [['density', 'Density (Stata default)'], ['count', 'Count'], ['percent', 'Percent'], ['fraction', 'Fraction']], 'count'));
     else if (id === 'box') f.push(this.cbVarSel('x', 'Numeric variable', 'num'));
     else if (id === 'gbox' || id === 'violin') { f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', 'Numeric variable', 'num')); if (id === 'violin') f.push(this.cbCheck('points', 'Show individual points')); }
     else if (id === 'density') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbVarSel('group', 'Compare groups', 'any', true));
@@ -6947,14 +6969,17 @@ class Component extends DCLogic {
     const prep = (kind, o) => E.csPrepare(kind, Object.assign({ mask, w }, o));
     // pies and donuts: one panel per category of the split variable, one legend
     if (id === 'pie' || id === 'donut') { need('x'); const d = prep(id, { x: lab(c.x), facet: c.facet ? lab(c.facet) : [], missing: !!c.missing, facetRequired: !!c.facet }); roles.series = c.x; roles.panels = c.facet || null; return { models: [E.cbModel(id, d, { sort: c.sort, other: +c.other || 0 })], data: d, roles }; }
-    if (id === 'bar' || id === 'dot') { need('x'); const st = c.stat || 'count'; if (st === 'mean' || st === 'sum') need('y'); const a = E.cbAggCat(lab(c.x), null, st === 'mean' || st === 'sum' ? num(c.y) : null, w, mask, { stat: st }); roles.cats = c.x;
+    if (id === 'bar' || id === 'dot') { need('x'); const st = c.stat || 'count'; if (st === 'mean' || st === 'sum') need('y'); const lx = lab(c.x), a = E.cbAggCat(lx, null, st === 'mean' || st === 'sum' ? num(c.y) : null, w, mask, { stat: st, catOrder: this.cbCodeOrder(c.x, lx) }); roles.cats = c.x;
       return { models: [{ type: 'cat', mode: id === 'dot' ? 'dot' : 'single', colorBy: 'cat', cats: a.cats, series: ['All'], seriesKeys: ['All'], vals: a.vals, pct: a.pct, table: a.table, headers: ['Category', st, 'n'], n: a.n, excluded: a.excluded, weighted: !!w }], data: a, roles }; }
     if (['groupbar', 'stackcount', 'stack', 'likert'].includes(id)) { need('x', 'y'); const kind = id === 'stack' ? 'stackcount' : id, d = prep(kind, { x: lab(c.x), y: lab(c.y), facet: c.facet ? lab(c.facet) : [], facetRequired: !!c.facet }); roles.cats = c.x; roles.series = c.y; roles.panels = c.facet || null;
       return { models: this.cbPanels(d, rr => E.cbModel(kind, rr, { stat: id === 'stack' ? 'percent' : c.stat, order: c.order, neutral: c.neutral })), data: d, roles }; }
     if (id === 'hist' || id === 'box') { need('x'); const d = E.descNum(this.nvA(c.x), w); if (!(d.n >= 2)) throw Error('Not enough valid values.'); roles.series = null;
       if (id === 'box') return { models: [{ type: 'box', groups: [E.cbBoxStats(c.x, d)], seriesKeys: [c.x], xTitle: c.x, n: d.n, excluded: d.missing, table: [[c.x, d.n, d.mn, d.q1, d.med, d.q3, d.mx, d.mean]], headers: ['Variable', 'n', 'Min', 'Q1', 'Median', 'Q3', 'Max', 'Mean'], note: 'Box = middle half of the values (Q1 to Q3); line = median; diamond = mean; whiskers reach 1.5 × the box length.' }], data: d, roles };
-      const bins = E.cbHistBins(d, +c.bins || 0), pct = c.stat === 'percent', tot = bins.reduce((t, b) => t + b.c, 0); if (pct) bins.forEach(b => { b.c = 100 * b.c / tot; });
-      return { models: [{ type: 'xy', bins, series: [], seriesKeys: ['All'], zero: true, pct, xTitle: c.x, yTitle: pct ? 'Percent' : (w ? 'Weighted count' : 'Count'), n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', pct ? 'Percent' : 'Count'], note: bins.length + ' bars of equal width' + (+c.bins ? '' : ' (Freedman–Diaconis rule)') + '.' }], data: d, roles }; }
+      // build .133: Stata's histogram heights: density (its default), fraction, percent or frequency
+      const bins = E.cbHistBins(d, +c.bins || 0), st = c.stat || 'count', pct = st === 'percent', tot = bins.reduce((t, b) => t + b.c, 0);
+      bins.forEach(b => { b.c = st === 'percent' ? 100 * b.c / tot : st === 'fraction' ? b.c / tot : st === 'density' ? b.c / (tot * ((b.b - b.a) || 1)) : b.c; });
+      const yT = { percent: 'Percent', fraction: 'Fraction', density: 'Density' }[st] || (w ? 'Weighted count' : 'Count');
+      return { models: [{ type: 'xy', bins, series: [], seriesKeys: ['All'], zero: true, pct, xTitle: c.x, yTitle: yT, n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', yT], note: bins.length + ' bars of equal width' + (+c.bins ? '' : ' (Freedman–Diaconis rule)') + '.' }], data: d, roles }; }
     if (id === 'gbox') { need('x', 'y'); const G = E.groupsOf(lab(c.x), this.nvA(c.y), w, 40), L = G.levels.filter(g => g.n >= 2 && isFinite(g.sd)).sort((a, b) => E.cbNatural(a.label, b.label)); if (L.length < 1) throw Error('Need at least one group with 2 or more values.'); roles.series = c.x;
       return { models: [{ type: 'box', groups: L.map(g => E.cbBoxStats(String(g.label), g)), seriesKeys: L.map(g => String(g.label)), showN: true, yTitle: c.y, xTitle: c.x, n: L.reduce((t, g) => t + g.n, 0), excluded: 0, table: L.map(g => [g.label, g.n, g.q1, g.med, g.q3, g.mean]), headers: ['Group', 'n', 'Q1', 'Median', 'Q3', 'Mean'], note: [G.capped ? 'Showing the 40 largest of ' + G.totalLevels + ' groups.' : '', (() => { const dr = G.levels.filter(g => !(g.n >= 2 && isFinite(g.sd))); return dr.length ? (dr.length === 1 ? 'Not drawn: "' + dr[0].label + '" has a single value.' : 'Not drawn: ' + dr.length + ' groups with a single value (' + dr.slice(0, 4).map(g => g.label).join(', ') + (dr.length > 4 ? '…' : '') + ').') : ''; })()].filter(Boolean).join(' ') }], data: G, roles }; }   /* build .117: dropped groups are named */
     if (['line', 'area', 'panel', 'multiline'].includes(id)) return this.cbTlCompute(id, c, w, mask, need, num, lab, roles);
@@ -7434,7 +7459,7 @@ class Component extends DCLogic {
     const verb = P.verb.toLowerCase(), q = v => '"' + v + '"', rvec = vs => 'df[, c(' + vs.map(q).join(', ') + ')]';
     let vars = L.vars, out;
     // build .122: options each command carries out; any other is refused (it used to be ignored, printing another table)
-    { const OK = { summarize: ['detail', 'd', 'separator', 'sep', 'format'], mean: ['over', 'level'], tabstat: ['statistics', 'stats', 's', 'stat', 'by', 'format', 'nototal', 'columns', 'col', 'c'], correlate: ['covariance', 'cov'], pwcorr: ['obs', 'sig', 'star', 'print', 'bonferroni', 'bon', 'sidak'], tab1: ['missing', 'm', 'nofreq', 'summarize', 'summ', 'sum', 'su', 'summa', 'summar', 'summari', 'summariz', 'means', 'mean', 'standard', 'freq', 'obs', 'nost', 'nomeans', 'nostandard', 'nofreq'], tab2: ['chi2', 'chi', 'row', 'column', 'col', 'cell', 'nofreq', 'v'] }[kind];
+    { const OK = { summarize: ['detail', 'd', 'separator', 'sep', 'format'], mean: ['over', 'level'], tabstat: ['statistics', 'stats', 's', 'stat', 'by', 'format', 'nototal', 'columns', 'col', 'c'], correlate: ['covariance', 'cov'], pwcorr: ['obs', 'sig', 'star', 'print', 'bonferroni', 'bon', 'sidak'], tab1: ['missing', 'm', 'nofreq', 'generate', 'gen', 'ge', 'g', 'gene', 'gener', 'genera', 'generat', 'summarize', 'summ', 'sum', 'su', 'summa', 'summar', 'summari', 'summariz', 'means', 'mean', 'standard', 'freq', 'obs', 'nost', 'nomeans', 'nostandard', 'nofreq'], tab2: ['chi2', 'chi', 'row', 'column', 'col', 'cell', 'nofreq', 'v'] }[kind];
       if (OK) { const bad = Object.keys(O).find(k => !OK.includes(k)); if (bad) return fail(verb + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run (the table without it would differ from Stata\'s).'); } }
     try {
       if (kind === 'summarize' || kind === 'mean' || kind === 'tabstat') {
@@ -7469,7 +7494,11 @@ class Component extends DCLogic {
       } else if (kind === 'tab1') {
         if (!vars.length) return fail('tab1 needs a variable');
         if (Object.keys(O).some(k => /^(means?|standard|freq|obs|nost|nomeans|nostandard)$/.test(k))) return fail('means, standard, freq and obs go with summarize(), e.g.  tabulate foreign, summarize(mpg)');
-        out = { tbl: vars.map(v => (vars.length > 1 ? '-> tabulation of ' + v + '\n\n' : '') + this.cxTab1(v, mk, w, O)).join('\n\n'), res: vars.length + ' frequency table' + (vars.length === 1 ? '' : 's') };
+        // build .133: tabulate x, generate(stub) makes stub1, stub2 … (1 in that category, 0 in the others), as Stata
+        const gk = Object.keys(O).find(k => /^g(e|en|ene|ener|enera|enerat|enerate)?$/.test(k));
+        let made = '';
+        if (gk) { if (vars.length !== 1 || O[gk] === true) return fail('generate() needs a stub, e.g.  tabulate region, generate(reg)'); if (/^tab1$/i.test(verb)) return fail('tab1 does not take generate(); use  tabulate ' + vars[0] + ', generate(stub)'); const r = this.cxTabGen(vars[0], String(O[gk]).trim(), mk); if (r.error) return fail(r.error); made = r.made; }
+        out = { tbl: vars.map(v => (vars.length > 1 ? '-> tabulation of ' + v + '\n\n' : '') + this.cxTab1(v, mk, w, O)).join('\n\n'), res: vars.length + ' frequency table' + (vars.length === 1 ? '' : 's') + (made ? ' · made ' + made : '') };
         out.expl = 'Frequency table of ' + vars.join(', '); out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = vars.map(v => 'table(df$' + v + ', useNA = "' + (O.missing || O.m ? 'ifany' : 'no') + '")').join('\n');
       } else if (kind === 'tab2') {
         if (vars.length < 2) return fail('tab2 needs at least two variables');
@@ -7581,15 +7610,38 @@ class Component extends DCLogic {
     const tbl = ['Mean estimation'.padEnd(62 - 16 - this.fmtN(nObs).length) + 'Number of obs = ' + this.fmtN(nObs), '', dash, '             |       Mean   Std. err.     [' + pct + '% conf. interval]', '-------------+------------------------------------------------', ...rows, dash].join('\n');
     return { tbl, res: 'n = ' + this.fmtN(nObs) };
   }
+  // build .133: the indicator variables of tabulate …, generate(stub): stubk = (x == k-th value), missing where x is missing
+  cxTabGen(v, stub, mk) {
+    const raw = this._raw, E = this._E; if (!/^[A-Za-z_]\w{0,28}$/.test(stub)) return { error: stub + ' invalid name' };
+    const a = this.cxLab(v, null), lv = this.cxOrder(v, [...new Set(a.filter((x, i) => x != null && x !== '' && (!mk || mk[i])))]);
+    if (!lv.length) return { error: 'no observations' }; if (lv.length > 500) return { error: v + ' has ' + lv.length + ' values; too many variables to make' };
+    const names = lv.map((_, j) => stub + (j + 1)), clash = names.find(n => raw.names.some(x => x.toLowerCase() === n.toLowerCase())); if (clash) return { error: 'variable ' + clash + ' already defined' };
+    this.snap('tabulate, generate(' + stub + ')');
+    lv.forEach((l, j) => { const col = new Float64Array(raw.n); for (let i = 0; i < raw.n; i++) col[i] = a[i] == null || a[i] === '' || (mk && !mk[i]) ? NaN : a[i] === l ? 1 : 0; raw.names.push(names[j]); raw.labels.push(v + '==' + l); raw.cols.push({ k: 'n', a: col }); });
+    const idx = names.map(n => raw.names.indexOf(n)), cols = this.state.cols.concat(idx.map(i => Object.assign(E.profileCol(raw, i, this.state.autoScreen), { idx: i })));
+    this._dataRev = (this._dataRev || 0) + 1; this.clearMemo(); this.setState({ cols, nRows: raw.n, dver: (this.state.dver || 0) + 1 });
+    return { made: names.length > 2 ? names[0] + '–' + names[names.length - 1] : names.join(', ') };
+  }
   cxTabstat(vars, mk, w, O) {
     const R = (v, n) => String(v).padStart(n), G = v => this.stataG(v), E = this._E;
-    if (O.by) throw new Error('tabstat …, by() is under Univariate → Break down by groups (the same table, with any statistic)');
     const want = String(O.statistics || O.stats || O.stat || O.s || 'mean').toLowerCase().split(/\s+/).filter(Boolean).flatMap(x => x === 'q' ? ['p25', 'p50', 'p75'] : [x]);
     const NAMES = { mean: 'Mean', sd: 'SD', n: 'N', count: 'N', sum: 'Sum', min: 'Min', max: 'Max', range: 'Range', var: 'Variance', variance: 'Variance', cv: 'CV', semean: 'SE(mean)', median: 'p50', p50: 'p50', p1: 'p1', p5: 'p5', p10: 'p10', p25: 'p25', p75: 'p75', p90: 'p90', p95: 'p95', p99: 'p99', iqr: 'IQR', skewness: 'Skewness', kurtosis: 'Kurtosis' };
     const bad = want.filter(x => !NAMES[x]); if (bad.length) throw new Error('tabstat: unknown statistic ' + bad.join(', ') + ' — use mean sd n sum min max range var cv semean median p1 p5 p10 p25 p50 p75 p90 p95 p99 iqr skewness kurtosis');
     const st = vars.map(v => { const a = this.cxNum(v, mk); if (!a) throw new Error(v + ' is text — tabstat needs numeric variables'); return E.descNum(a, w); });
     const val = (s, k) => { if (!s.n) return NaN; const m = s.mean; let m2 = 0, m3 = 0, m4 = 0; for (let i = 0; i < s.n; i++) { const d = s.xs[i] - m; m2 += s.ws[i] * d * d; m3 += s.ws[i] * d ** 3; m4 += s.ws[i] * d ** 4; } m2 /= s.sw; m3 /= s.sw; m4 /= s.sw;
       return k === 'mean' ? m : k === 'sd' ? s.sd : k === 'n' || k === 'count' ? s.n : k === 'sum' ? m * s.sw : k === 'min' ? s.mn : k === 'max' ? s.mx : k === 'range' ? s.mx - s.mn : k === 'var' || k === 'variance' ? s.sd * s.sd : k === 'cv' ? s.sd / m : k === 'semean' ? s.sd / Math.sqrt(s.n) : k === 'iqr' ? this.cxPct(s, .75) - this.cxPct(s, .25) : k === 'skewness' ? m3 / Math.pow(m2, 1.5) : k === 'kurtosis' ? m4 / (m2 * m2) : this.cxPct(s, (k === 'median' ? 50 : Number(k.slice(1))) / 100); };
+    // build .133: by(g) as Stata's tabstat: a block per group (its name on the first line), then Total
+    if (O.by) {
+      if (O.by === true) throw new Error('by() needs a variable'); const gL = this.cxVarlist(String(O.by)); if (gL.bad.length || gL.vars.length !== 1) throw new Error('by() takes one variable');
+      const gv = gL.vars[0], ga = this.cxLab(gv, mk), lv = this.cxOrder(gv, [...new Set(ga.filter(v => v != null && v !== ''))]); if (lv.length > 200) throw new Error(gv + ' has ' + lv.length + ' groups; tabstat, by() takes at most 200 here');
+      const gw = Math.max(8, Math.min(16, gv.length, ...lv.map(l => String(l).length))), sub = l => { const m = new Uint8Array(ga.length); for (let i = 0; i < ga.length; i++) m[i] = ga[i] === l && (!mk || mk[i]) ? 1 : 0; return m; };
+      const stOf = m => vars.map(v => E.descNum(this.cxNum(v, m), w)), cell = (S, k) => S.map(x => R(k === 'n' || k === 'count' ? String(x.n) : G(val(x, k)), 10)).join('');
+      const glab = (this.effMeta(gv) || {}).label, rule = '-'.repeat(gw + 1) + '+' + '-'.repeat(10 * vars.length), out = [want.length === 1 ? 'Summary for variables: ' + vars.join(' ') : 'Summary statistics: ' + want.map(k => NAMES[k]).join(', '), 'Group variable: ' + gv + (glab && glab !== gv ? ' (' + glab + ')' : '') + ' ', '', R(this.abbr(gv, gw), gw) + ' |' + vars.map(v => R(this.abbr(v, 8), 10)).join(''), rule];
+      const block = (name, S) => want.forEach((k, j) => out.push(R(j ? '' : String(name).slice(0, gw), gw) + ' |' + cell(S, k)));
+      lv.forEach(l => { block(l, stOf(sub(l))); if (want.length > 1) out.push(rule); });
+      if (want.length === 1) out.push(rule); block('Total', st); out.push('-'.repeat(gw + 2 + 10 * vars.length));
+      return { tbl: out.join('\n'), res: want.length + ' statistic' + (want.length === 1 ? '' : 's') + ' for ' + vars.length + ' variable' + (vars.length === 1 ? '' : 's') + ' by ' + gv };
+    }
     const line = '-'.repeat(10 + 10 * vars.length), cv = String(O.columns || O.col || O.c || 'variables').toLowerCase();
     // build .122: columns(statistics): a row per variable, a column per statistic, as Stata
     if (/^s/.test(cv)) { const t2 = ['    Variable |' + want.map(k => R(NAMES[k], 10)).join(''), '-------------+' + '-'.repeat(10 * want.length), ...vars.map((v, j) => R(this.abbr(v, 12), 12) + ' |' + want.map(k => R(k === 'n' || k === 'count' ? String(st[j].n) : G(val(st[j], k)), 10)).join('')), '-'.repeat(14 + 10 * want.length)].join('\n');
@@ -7698,6 +7750,7 @@ class Component extends DCLogic {
       if (O.v) out.push("Cramér's V = ".padStart(28) + R(ch.V.toFixed(4), 8));
       if (O.chi2 && ch.smallShare > 0) out.push('', 'note: ' + Math.round(100 * ch.smallShare) + '% of cells have an expected count below 5 — the chi-square p-value may be inaccurate; use Fisher\'s exact test instead (Tests ▾ → Proportions & categorical tests).');
     }
+    else if (O.chi2 || O.v) out.push('', 'note: ' + (O.chi2 ? 'chi2' : "Cramér's V") + ' needs at least 2 rows and 2 columns with data; this table is ' + yL.length + ' × ' + xL.length + ', so no test was run');   // build .133
     return { tbl: out.map(x => x.replace(/\s+$/, '')).join('\n'), res: yL.length + ' × ' + xL.length + ' table · n ' + cntf(n) + (ch.error ? '' : ' · chi2(' + ch.df + ') = ' + ch.stat.toFixed(2) + ' · p = ' + this.fmtP(ch.p)) };
   }
   // The crosstab entry logged by the page (tabulate y x): Stata's table with the options typed in the console,
@@ -9503,7 +9556,10 @@ class Component extends DCLogic {
     });
   }
   // build .112: a typed graph command takes you to the drawn graph, as Stata opens its Graph window; Ctrl+K returns
+  // build .133: only a graph command opens the graph; a model or test that also draws a plot (regress, ttesti) stays here
+  cpIsGraphCmd(s) { return /^\s*(?:(?:quietly|qui|noisily|noi)\s*:?\s+)?(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|sts\s+graph|rvfplot|rvpplot|avplot|avplots|lvr2plot|cprplot|qnorm|pnorm|marginsplot|coefplot|ac|pac|corrgram|lowess|stem|dotplot|spikeplot|histogram)\b/i.test(String(s || '')); }
   cpAfter(n0, inner, graphOpened) {
+    if (!graphOpened && !this.cpIsGraphCmd(this._cpRunText)) return;
     const d = this.state.conLog.slice(n0).reverse().find(e => e.t === 'plot') || (graphOpened && this.state.tab === 'plots' && !this.state.mfCmdErr ? { t: 'plot-open' } : null); if (!d) return;
     // the Results line names the chart as drawn (its exact Stata command); Review and the do-file keep what was typed
     if (d.t === 'plot' && this.cpChartCmd && graphOpened) { try { const kc = this.cpChartCmd(this.state.plotKind, this.cbC ? this.cbC() : {}); if (kc && kc.stata) this.setState(st => ({ conLog: st.conLog.map(e => e === d ? { ...e, cxStata: kc.stata, cxR: kc.r } : e) })); } catch (e) {} }
@@ -9525,7 +9581,17 @@ class Component extends DCLogic {
     if (buf) lines.push(buf);
     const todo = lines.map(l => l.trim()).filter(Boolean); let i = 0;
     this._cpBatch = true; this._cpBatchPlot = null;
-    const next = () => { if (i >= todo.length) { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; return; } const l = todo[i++]; this.cpRun(l, () => setTimeout(next, 120)); };
+    // build .133: as Stata, a do-file stops at the first error (capture keeps a line's error from stopping it)
+    const nErr = () => (this.state.cpErrs || []).filter(e => e.kind === 'err').length;
+    const finish = () => { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; };
+    const next = () => {
+      if (i >= todo.length) return finish();
+      const l = todo[i++], e0 = nErr();
+      this.cpRun(l, () => setTimeout(() => {
+        if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); this._cpBatch = false; if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
+        next();
+      }, 120));
+    };
     next();
   }
   // text of the session for Copy / Save log (.log) and the commands alone for Save do-file (.do)
@@ -9609,7 +9675,9 @@ class Component extends DCLogic {
       const d = it.d, cmd = this.cpCmdOf(d, dial), tbl = this.cpTblOf(d, dial), lines = tbl ? tbl.split('\n') : [];
       const cut = lines.length > CAP ? lines.slice(0, CAP).join('\n') + '\n\n  … ' + this.fmtN(lines.length - CAP) + ' more lines (Copy or Save log keeps the whole table)' : tbl;
       return h('div', { key: 'd' + it.at, className: 'cp-item' },
-        cmd.split('\n').map((l, i) => h('div', { key: i, className: 'cp-cmd' }, (/^\s/.test(l) || /^\}/.test(l) ? '  ' : prompt) + l, i === 0 && d.src !== 'typed' && d.src !== 'inner' ? h('span', { className: 'cp-src' }, (dial === 'r' ? '  # ' : '  * ') + 'from ' + (d.t === 'asx' ? 'Tests ▾' : 'the page')) : null)),
+        // build .133: where a command came from is a comment line of its own above it, so a copied line still runs in Stata
+        d.src !== 'typed' && d.src !== 'inner' && cmd ? h('div', { className: 'cp-cmd cmt' }, prompt + (dial === 'r' ? '# ' : '* ') + 'from ' + (d.t === 'asx' ? 'Tests ▾' : 'the page')) : null,
+        cmd.split('\n').map((l, i) => h('div', { key: i, className: 'cp-cmd' }, (/^\s/.test(l) || /^\}/.test(l) ? '  ' : prompt) + l)),
         cut ? h('pre', { className: 'cp-tbl' }, cut) : d.res ? h('div', { className: 'cp-note' }, d.res) : null,
         d.t === 'plot' ? h('button', { type: 'button', className: 'cp-link', onClick: () => this.cpShowGraph(d) }, 'View the graph →') : null);
     });
@@ -9765,12 +9833,12 @@ class Component extends DCLogic {
     const o = (...a) => { const l = a.filter(Boolean); return l.length ? ', ' + l.join(' ') : ''; }, ttl = c.title ? 'title(' + q(c.title) + ')' : '', byf = f ? 'by(' + f + ')' : '';
     const need = (...v) => { if (v.some(z => !z)) throw new Error('pick the variables first'); };
     const vars = (c.vars || []).join(' '), R = [], ST = [];
-    if (id === 'bar' || id === 'dot') { need(x); const st = c.stat || 'count'; const gr = id === 'dot' ? 'graph dot' : 'graph hbar'; ST.push(st === 'mean' || st === 'sum' ? (need(y), gr + ' (' + st + ') ' + y + aw + ifs + o('over(' + x + ', sort(1) descending)', ttl)) : gr + ' (' + (st === 'percent' ? 'percent' : 'count') + ')' + (st === 'percent' ? aw : '') + ifs + o('over(' + x + ', sort(1) descending)', ttl)); R.push('library(ggplot2)', st === 'mean' || st === 'sum' ? 'ggplot(df, aes(' + x + ', ' + y + ')) + stat_summary(fun = ' + st + ', geom = "col")' : 'ggplot(df, aes(' + x + ')) + geom_bar(' + (st === 'percent' ? 'aes(y = after_stat(100 * prop), group = 1)' : '') + ') + coord_flip()'); }
+    if (id === 'bar' || id === 'dot') { need(x); const st = c.stat || 'count'; const gr = id === 'dot' ? 'graph dot' : c.horizontal === 'no' ? 'graph bar' : 'graph hbar', ov = 'over(' + x + (c.barSort === 'desc' ? ', sort(1) descending' : c.barSort === 'asc' ? ', sort(1)' : '') + ')'; ST.push(st === 'mean' || st === 'sum' ? (need(y), gr + ' (' + st + ') ' + y + aw + ifs + o(ov, ttl)) : gr + ' (' + (st === 'percent' ? 'percent' : 'count') + ')' + (st === 'percent' ? aw : '') + ifs + o(ov, ttl)); R.push('library(ggplot2)', st === 'mean' || st === 'sum' ? 'ggplot(df, aes(' + x + ', ' + y + ')) + stat_summary(fun = ' + st + ', geom = "col")' : 'ggplot(df, aes(' + x + ')) + geom_bar(' + (st === 'percent' ? 'aes(y = after_stat(100 * prop), group = 1)' : '') + ') + coord_flip()'); }
     else if (id === 'groupbar' || id === 'stackcount') { need(x, y); ST.push('graph hbar (' + (c.stat === 'percent' ? 'percent' : 'count') + ')' + ifs + o('over(' + y + ') over(' + x + ')', 'asyvars', id === 'stackcount' ? 'stack' : '', c.stat === 'percent' ? 'percentages' : '', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', fill = ' + y + ')) + geom_bar(position = "' + (id === 'stackcount' ? 'stack' : 'dodge') + '")'); }
     else if (id === 'stack') { need(x, y); ST.push('graph hbar' + aw + ifs + o('over(' + y + ') over(' + x + ')', 'asyvars stack percentages', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', fill = ' + y + ')) + geom_bar(position = "fill") + coord_flip()'); }
     else if (id === 'likert') { need(y); ST.push('* Likert chart: ssc install likert (or the same bars below)', 'graph hbar (percent)' + aw + ifs + o('over(' + y + ')', x ? 'over(' + x + ')' : '', 'asyvars stack percentages', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + (x || '""') + ', fill = ' + y + ')) + geom_bar(position = "fill") + coord_flip()'); }
     else if (id === 'pie' || id === 'donut') { need(x); ST.push((id === 'donut' ? '* donut: a pie with a hole is not built in; the pie\n' : '') + 'graph pie' + aw + ifs + o('over(' + x + ')', 'plabel(_all percent, format(%4.1f))', byf, ttl)); R.push('library(ggplot2)', 'ggplot(df, aes("", fill = ' + x + ')) + geom_bar(width = 1) + coord_polar("y")'); }
-    else if (id === 'hist') { need(x); ST.push((w ? '* histogram takes frequency weights only; the weight is left out\n' : '') + 'histogram ' + x + ifs + o(c.stat === 'percent' ? 'percent' : 'frequency', c.bins && c.bins !== 'auto' ? 'bin(' + c.bins + ')' : '', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ')) + geom_histogram(' + (c.bins && c.bins !== 'auto' ? 'bins = ' + c.bins : '') + ')'); }
+    else if (id === 'hist') { need(x); ST.push((w ? '* histogram takes frequency weights only; the weight is left out\n' : '') + 'histogram ' + x + ifs + o(({ percent: 'percent', fraction: 'fraction', density: '', count: 'frequency' })[c.stat || 'count'], c.bins && c.bins !== 'auto' ? 'bin(' + c.bins + ')' : '', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ')) + geom_histogram(' + (c.bins && c.bins !== 'auto' ? 'bins = ' + c.bins : '') + ')'); }
     else if (id === 'density') { need(x); ST.push(g ? 'twoway kdensity ' + x + aw + ifs + o('by(' + g + ', note(""))', ttl) : 'kdensity ' + x + aw + ifs + o(ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + (g ? ', colour = ' + g : '') + ')) + geom_density()'); }
     else if (id === 'box') { need(x); ST.push('graph box ' + x + aw + ifs + o(ttl)); R.push('boxplot(df$' + x + ')'); }
     else if (id === 'gbox' || id === 'violin') { need(x, y); ST.push((id === 'violin' ? '* violin plot: ssc install vioplot\nvioplot ' + y + ifs + ', over(' + x + ')\n* or the box plot:\n' : '') + 'graph box ' + y + aw + ifs + o('over(' + x + ')', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', ' + y + ')) + geom_' + (id === 'violin' ? 'violin' : 'boxplot') + '()'); }
@@ -10348,6 +10416,11 @@ class Component extends DCLogic {
   // ---- commands read by the parser (console page and the command bar)
   cqRun(s) {
     const w0 = ((s.match(/^[a-z_]\w*/i) || [''])[0]).toLowerCase(), raw = this._raw;
+    if (/^(save|sav|saveold)$/.test(w0) || /^export\s+(delimited|delim|del)\b/i.test(s)) return this.cqSave(s, w0);   // build .133
+    // build .133: list prints the rows, tabi tabulates typed counts, table …, statistic() as Stata 17
+    if (/^(l|li|lis|list)$/.test(w0) && raw) return this.cqGuard(() => this.cqList(s));
+    if (w0 === 'tabi') return this.cqGuard(() => this.cqTabi(s));
+    if (w0 === 'table' && raw && /,\s*.*\bstat/i.test(s)) return this.cqGuard(() => this.cqTableStat(s));
     const known = /^(recode|recod|reco|rec|lookfor|lookf|ds|levelsof|levelso|levels|isid|label|lab|labe|table|proportion|proportio|proporti|proport|propor|propo|prop|ci|cii|spearman|spearma|spearm|spear|sdtest|swilk|egen|encode|decode|xtile|return|ereturn|preserve|restore|kdensity|kdens|graph|gr|order|sort|gsort|format|compress|notes|collapse|reshape|merge|append|qnorm|pnorm|set)$/;
     if (!known.test(w0) || /^[A-Za-z_][\w.]*\(/.test(s)) return false; // R calls (table(df$x)) are not Stata
     if (/^(label|lab|labe)$/.test(w0) && !/^\w+\s+(list|li|lis|dir)\b/i.test(s)) return false;
@@ -10357,6 +10430,99 @@ class Component extends DCLogic {
     const fail = msg => { this.setState({ mfCmdErr: msg, mfCmdOk: '' }); return true; };
     const ok = msg => { this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + (msg || s) }); return true; };
     try { return this.cqRunOne(s, w0, fail, ok); } catch (e) { return fail(String(e && e.message || e)); }
+  }
+  // build .133: save [filename] [, replace] downloads the data as a Stata .dta file (variable and value labels kept);
+  // export delimited [using] filename downloads a CSV. The browser saves to Downloads, so replace changes nothing.
+  cqSave(s, w0) {
+    const fail = msg => { this.setState({ mfCmdErr: msg, mfCmdOk: '' }); return true; };
+    if (!this._raw) return fail('no data in memory');
+    const ci = this.cxTopComma ? this.cxTopComma(s) : s.indexOf(','), opt = ci >= 0 ? s.slice(ci + 1).trim() : '', body = (ci >= 0 ? s.slice(0, ci) : s).trim();
+    const csv = /^export/i.test(body), name = body.replace(csv ? /^export\s+\w+\s*(using\s+)?/i : /^\w+\s*/, '').trim();
+    if (/\s/.test(name.replace(/^"[^"]*"$/, 'x'))) return fail('invalid file specification — put a file name with spaces in quotes');
+    const bad = opt.split(/\s+/).filter(Boolean).find(o => !/^(replace|replac|repla|repl|nolabel|nol|version\(\d+\)|nolab)$/i.test(o)); if (bad) return fail('option ' + bad + ' not allowed');
+    let fname;
+    if (csv) fname = this.saveCsv(false, name || '');
+    else fname = this.saveDta(false, false, name || '');
+    this.pushLog({ t: 'stata', stata: s, r: csv ? 'write.csv(df, ' + JSON.stringify(fname) + ', row.names = FALSE)' : 'haven::write_dta(df, ' + JSON.stringify(fname) + ')', tbl: 'file ' + fname + ' saved\n(your browser puts it in its Downloads folder)', res: '' });
+    this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s });
+    return true;
+  }
+  cqGuard(f) { try { const m = f(); if (typeof m === 'string') { this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
+  // build .133: list [varlist] [if] [in], Stata's boxed layout with a rule every 5 rows; at most 2,000 rows are printed
+  cqList(s) {
+    const raw = this._raw; let body = s, m; const ci = this.cxTopComma(body), opt = ci >= 0 ? body.slice(ci + 1) : ''; if (ci >= 0) body = body.slice(0, ci);
+    const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !/^(noobs|noo|clean|cl|sepby|sep|separator|nolabel|nol|abbreviate|ab|abb|abbr|table|t|compress)$/.test(k)); if (bad) return 'list, ' + bad + ' is not available here';
+    let lo = 1, hi = raw.n; if ((m = body.match(/\s+in\s+(-?\d+|f|first)\s*(?:\/\s*(-?\d+|l|last))?\s*$/i))) { const num = x => /^f/i.test(x) ? 1 : /^l/i.test(x) ? raw.n : +x < 0 ? raw.n + 1 + +x : +x; lo = num(m[1]); hi = m[2] ? num(m[2]) : lo; body = body.slice(0, m.index); if (lo < 1 || hi > raw.n || lo > hi) return 'Obs. nos. out of range'; }
+    const im = body.match(/\s+if\s+(.+)$/); let mk = null; if (im) { const r = this.stataConds(im[1].trim()); if (r.err) return r.err; mk = this.cxMaskFor(r.conds); body = body.slice(0, im.index); }
+    const toks = body.trim().split(/\s+/).slice(1), L = toks.length ? this.cxVarlist(toks.join(' ')) : { vars: raw.names.slice(), bad: [] }; if (L.bad.length) return 'variable ' + L.bad[0] + ' not found';
+    const vars = L.vars, idx = vars.map(v => raw.names.indexOf(v)), noLab = !!(O.nolabel || O.nol), rows = [];
+    for (let i = lo - 1; i < hi; i++) { if (mk && !mk[i]) continue; rows.push(i); }
+    const cap = 2000, shown = rows.slice(0, cap);
+    const cell = (j, i) => { const col = raw.cols[idx[j]], x = col.a[i]; if (col.k !== 'n') return { t: x == null ? '' : String(x), left: true }; if (!Number.isFinite(x)) return { t: col.x && col.x[i] ? '.' + col.x[i] : '.', left: false }; const vl = !noLab && raw.vlabs && raw.vlabs[vars[j]]; if (vl && vl.has(x)) return { t: vl.get(x), left: false }; return { t: this.cqNum(x), left: false }; };
+    const C = shown.map(i => vars.map((_, j) => cell(j, i))), wd = vars.map((v, j) => Math.max(this.abbr(v, 8).length, ...C.map(r => r[j].t.length).slice(0, 4000), 1));
+    const nw = String(hi).length + 2, pad = (c, j) => c.left ? c.t.padEnd(wd[j]) : c.t.padStart(wd[j]), inner = wd.reduce((a, b) => a + b, 0) + 2 * (vars.length - 1) + 2;
+    const out = [' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+', ' '.repeat(nw) + ' | ' + vars.map((v, j) => { const h = this.abbr(v, 8); return C.length && C[0][j].left ? h.padEnd(wd[j]) : h.padStart(wd[j]); }).join('  ') + ' |', ' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'];
+    shown.forEach((i, r) => { if (r && r % 5 === 0) out.push(' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'); out.push(((i + 1) + '.').padStart(nw) + ' | ' + C[r].map(pad).join('  ') + ' |'); });
+    out.push(' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+');
+    if (rows.length > cap) out.push('', 'note: ' + this.fmtN(rows.length - cap) + ' more rows not printed here; Browse shows every row');
+    const sel = (mk ? 'with(df, ' + (im ? this.rIf ? this.rIf(im[1].trim()) : 'TRUE' : 'TRUE') + ')' : '') ;
+    this.pushLog({ t: 'stata', stata: s, r: 'df[' + (lo > 1 || hi < raw.n ? lo + ':' + hi : '') + (sel && lo === 1 && hi === raw.n ? 'which(' + sel + ')' : '') + ', ' + (toks.length ? 'c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')' : '') + ']', tbl: rows.length ? out.join('\n') : '', res: '' });
+    this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
+  }
+  // build .133: tabi #11 #12 [...] \ #21 #22 [...] [, chi2 row column cell V] — a two-way table of typed counts, as Stata
+  cqTabi(s) {
+    const ci = this.cxTopComma(s), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\s*tabi\s*/i, '');
+    const bad = Object.keys(O).find(k => !['chi2', 'chi', 'row', 'column', 'col', 'cell', 'v', 'nofreq', 'replace'].includes(k)); if (bad) return 'tabi, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.';
+    if (O.chi) O.chi2 = true;
+    const rows = body.split('\\').map(r => r.trim().split(/\s+/).filter(Boolean).map(Number)); if (rows.length < 1 || !rows[0].length) return 'tabi needs counts, e.g.  tabi 10 20 \\ 30 40';
+    if (rows.some(r => r.length !== rows[0].length)) return 'each row of tabi needs the same number of counts';
+    if (rows.flat().some(x => !(Number.isInteger(x) && x >= 0))) return 'tabi takes whole counts of 0 or more';
+    const nR = rows.length, nC = rows[0].length, n = nR * nC, rr = new Float64Array(n), cc = new Float64Array(n), ww = new Float64Array(n); let k = 0;
+    rows.forEach((r, i) => r.forEach((x, j) => { rr[k] = i + 1; cc[k] = j + 1; ww[k] = x; k++; }));
+    if (O.replace) return 'tabi, replace is not available here (it would replace the data in memory). Nothing was run.';
+    const keep = this._raw, keepCols = this.state.cols, keepMemo = this._memo, keepTreat = this.state.treat; let res;
+    try { this._raw = { names: ['row', 'col'], labels: ['', ''], cols: [{ k: 'n', a: rr }, { k: 'n', a: cc }], n, vlabs: Object.create(null) }; this._memo = {}; this.state.treat = {}; this.state.cols = [0, 1].map(i => this._E.profileCol(this._raw, i)); res = this.cxTab2('row', 'col', null, ww, O); }
+    finally { this._raw = keep; this._memo = keepMemo; this.state.cols = keepCols; this.state.treat = keepTreat; }
+    if (res.error) return res.error;
+    const tbl = res.tbl;
+    this.pushLog({ t: 'stata', stata: s, r: 'm <- matrix(c(' + rows.flat().join(', ') + '), nrow = ' + nR + ', byrow = TRUE)' + (O.chi2 ? '\nchisq.test(m, correct = FALSE)' : '\naddmargins(m)'), tbl, res: '' });
+    this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
+  }
+  // build .133: table rowvar [colvar] [if], statistic(stat varlist) … (Stata 17): frequency, mean, sd, median, min, max, count, sum, percent
+  cqTableStat(s) {
+    const raw = this._raw, ci = this.cxTopComma(s), opt = s.slice(ci + 1), P = this.cxSplit(s.slice(0, ci)), G = v => this.stataG(v), R = (x, n) => String(x).padStart(n), E = this._E;
+    const NAMES = { frequency: 'Frequency', freq: 'Frequency', mean: 'Mean', sd: 'Standard deviation', median: 'Median', p50: 'Median', min: 'Minimum value', max: 'Maximum value', count: 'Number of nonmissing observations', sum: 'Total', total: 'Total', percent: 'Percent', variance: 'Variance', var: 'Variance' };
+    const st = []; let m; const re = /\b(?:statistic|statisti|statist|statis|stati|stat)\s*\(([^)]*)\)/gi; while ((m = re.exec(opt))) { const p = m[1].trim().split(/\s+/); const k = p[0].toLowerCase(); if (!NAMES[k]) return 'statistic(' + k + ') is not available here — use frequency, mean, sd, median, min, max, count, sum, percent or variance'; const vs = p.slice(1); if (['frequency', 'freq', 'percent'].includes(k)) st.push({ k, v: null }); else { if (!vs.length) return 'statistic(' + k + ') needs a variable, e.g.  statistic(' + k + ' income)'; const L = this.cxVarlist(vs.join(' ')); if (L.bad.length) return 'variable ' + L.bad[0] + ' not found'; L.vars.forEach(v => st.push({ k, v })); } }
+    const rest = opt.replace(re, '').trim(); if (rest) return 'table, ' + rest.split(/\s+/)[0] + ' is not available here. Nothing was run.';
+    if (!st.length) return 'table: add statistic(), e.g.  table region, statistic(mean income)';
+    const L = this.cxVarlist(P.toks.join(' ')); if (L.bad.length) return 'variable ' + L.bad[0] + ' not found'; if (L.vars.length !== 1) return 'table …, statistic() takes one row variable here (table rowvar, statistic(mean y))';
+    let mk = null; if (P.ifs) { const r = this.stataConds(P.ifs); if (r.err) return r.err; mk = this.cxMaskFor(r.conds); }
+    const gv = L.vars[0], ga = this.cxLab(gv, mk), lv = this.cxOrder(gv, [...new Set(ga.filter(x => x != null && x !== ''))]);
+    const ofMask = sub => st.map(q => { let nn = 0; for (let i = 0; i < ga.length; i++) if (sub[i]) nn++; if (q.k === 'frequency' || q.k === 'freq') return String(nn); if (q.k === 'percent') { let tot = 0; for (let i = 0; i < ga.length; i++) if (ga[i] != null && ga[i] !== '') tot++; return (100 * nn / tot).toFixed(2); }
+      const a = this.cxNum(q.v, sub); if (!a) throw new Error(q.v + ' is text'); const d = E.descNum(a, null); if (!d.n && q.k !== 'count') return '.';
+      return q.k === 'count' ? String(d.n) : q.k === 'mean' ? G(d.mean) : q.k === 'sd' ? G(d.sd) : q.k === 'median' || q.k === 'p50' ? G(d.med) : q.k === 'min' ? G(d.mn) : q.k === 'max' ? G(d.mx) : q.k === 'sum' || q.k === 'total' ? G(d.mean * d.n) : G(d.sd * d.sd); });
+    const subOf = l => { const u = new Uint8Array(ga.length); for (let i = 0; i < ga.length; i++) u[i] = ga[i] === l ? 1 : 0; return u; }, all = new Uint8Array(ga.length); for (let i = 0; i < ga.length; i++) all[i] = ga[i] != null && ga[i] !== '' ? 1 : 0;
+    const body = lv.map(l => [String(l), ofMask(subOf(l))]); body.push(['Total', ofMask(all)]);
+    const multiV = new Set(st.map(q => q.v).filter(Boolean)).size > 1, heads = st.map(q => NAMES[q.k] + (multiV && q.v ? ': ' + q.v : '')), cw = heads.map((h, j) => Math.max(h.length, ...body.map(b => b[1][j].length)) + 2);
+    const lw = Math.max(10, gv.length, ...body.map(b => b[0].length + 2)), line = '-'.repeat(lw + 1 + cw.reduce((a, b) => a + b, 0) + 1);
+    const out = [line, ' '.repeat(lw) + ' |' + heads.map((h, j) => R(h, cw[j])).join(''), '-'.repeat(lw + 1) + '+' + '-'.repeat(cw.reduce((a, b) => a + b, 0)), gv.padEnd(lw) + ' |', ...body.map(b => ('  ' + b[0]).padEnd(lw) + ' |' + b[1].map((x, j) => R(x, cw[j])).join('')), line];
+    this.pushLog({ t: 'stata', stata: s, r: st.filter(q => q.v).map(q => 'aggregate(' + q.v + ' ~ ' + gv + ', data = df, FUN = ' + ({ sd: 'sd', median: 'median', p50: 'median', min: 'min', max: 'max', count: 'length', sum: 'sum', total: 'sum', variance: 'var', var: 'var' }[q.k] || 'mean') + ')').join('\n') || 'table(df$' + gv + ')', tbl: out.join('\n'), res: '' });
+    this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
+  }
+  // build .133: what Stata's tsset / xtset print (time range, delta, gaps, panel balance), for the console log
+  cqTsText(t, u) {
+    const raw = this._raw, ti = raw.names.indexOf(t), ui = u ? raw.names.indexOf(u) : -1, tc = raw.cols[ti]; if (!tc || tc.k !== 'n') return '';
+    const vis = this.cxNum(t, null) || tc.a, idv = ui >= 0 ? raw.cols[ui].a : null, by = new Map();
+    for (let i = 0; i < raw.n; i++) { const x = vis[i]; if (!Number.isFinite(x)) continue; const k = idv ? String(idv[i]) : ''; if (idv && (idv[i] == null || (typeof idv[i] === 'number' && !Number.isFinite(idv[i])))) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+    const all = [...by.values()].flat(); if (!all.length) return ''; const lo = Math.min(...all), hi = Math.max(...all);
+    let dup = false, gaps = false, d = 0; const gcd = (a, b) => b < 1e-9 ? a : gcd(b, a % b);
+    for (const a of by.values()) { a.sort((x, y) => x - y); for (let i = 1; i < a.length; i++) { const s0 = a[i] - a[i - 1]; if (s0 === 0) dup = true; else d = d ? gcd(d, s0) : s0; } }
+    d = d || 1; for (const a of by.values()) for (let i = 1; i < a.length; i++) if (a[i] - a[i - 1] > d * 1.0000001) gaps = true;
+    const G = x => this.cqNum(x), out = [];
+    if (u) { const sets = [...by.values()].map(a => a.join(',')), strong = sets.every(x => x === sets[0]), weak = [...by.values()].every(a => a.length === by.values().next().value.length); out.push('Panel variable: ' + u + ' (' + (strong ? 'strongly balanced' : weak ? 'weakly balanced' : 'unbalanced') + ')'); }
+    out.push((u ? ' ' : '') + 'Time variable: ' + t + ', ' + G(lo) + ' to ' + G(hi) + (gaps ? ', but with gaps' : ''), (u ? '         ' : '        ') + 'Delta: ' + G(d) + ' unit' + (d === 1 ? '' : 's'));
+    if (dup) out.push('', 'note: ' + t + ' repeats within ' + (u ? 'a panel' : 'the data') + '. Stata stops here with "repeated time values in sample" (r(451)); the Time series page averages the repeats instead.');
+    return out.join('\n');
   }
   cqRunOne(s, w0, fail, ok) {
     const raw = this._raw, E = this._E, P = this.cxSplit(s), O = this.cxOpts(P.opt), T = P.toks, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v);
@@ -10492,7 +10658,7 @@ class Component extends DCLogic {
         const N = Number(m[1].replace(/,/g, '')), n0 = raw.n;
         if (N < n0) return fail('obs was ' + this.fmtN(n0) + ', now ' + this.fmtN(N) + ' — set obs cannot drop observations; keep the ones you want with  keep if …');
         if (N * Math.max(1, raw.cols.length) > 4e6) return fail(this.fmtN(N) + ' observations × ' + raw.cols.length + ' variables is more than the browser can hold here (4 million cells)');
-        if (N > n0) this.addRows(N - n0);
+        if (N > n0) this.addRows(N - n0, { quiet: true });   // build .133: one line, Stata's (addRows logged a second one)
         const fillNote = N > n0 && raw.names.length ? '\nnote: the ' + this.fmtN(N - n0) + ' new observations are missing (.) on every variable — fill them with, e.g.,  replace ' + raw.names[0] + ' = 0' : '';
         this.pushLog({ t: 'stata', stata: s, r: N > n0 ? 'df[(nrow(df) + 1):' + N + ', ] <- NA' : '# nrow(df) is already ' + N, tbl: 'Number of observations (_N) was ' + this.fmtN(n0) + ', now ' + this.fmtN(N) + '.' + fillNote, res: '' });
         return ok('set obs ' + N);
@@ -11049,12 +11215,14 @@ class Component extends DCLogic {
   // s: the typed command; its options (bin(), percent, (mean) y …) set the chart as Stata would draw it; returns a note
   cqChartSync(s) {
     const S = this.state, k = S.plotKind, x = S.pX, y = S.pY; if (S.tab !== 'plots' || !k || !x) return '';
-    const p = ['hist', 'box', 'density', 'pie', 'donut', 'bar', 'dot'].includes(k) ? { x } : ['gbox', 'violin', 'scatter', 'line', 'area', 'stack', 'groupbar'].includes(k) ? (y ? { x, y } : { x }) : null;
+    const p = ['hist', 'box', 'density', 'pie', 'donut', 'bar', 'dot'].includes(k) ? { x } : ['gbox', 'violin', 'scatter', 'scatterplain', 'line', 'area', 'stack', 'groupbar'].includes(k) ? (y ? { x, y } : { x }) : null;
     if (!p) return ''; let note = '';
     if (s) {
       const ci = s.indexOf(','), o = ci >= 0 ? this.cxOpts(s.slice(ci + 1)) : {};
-      if (k === 'hist') { const bn = o.bin || o.bins; p.bins = bn && bn !== true ? String(bn) : ''; p.stat = o.percent ? 'percent' : 'count'; if (o.by) note = 'note: by() is not drawn as separate panels here — the histogram uses every row; for groups use  graph box ' + x + ', over(' + String(o.by).trim() + ')'; }
-      if (k === 'bar') { const m = s.match(/^gr(?:aph)?\s+h?bar\s+(?:\(\s*(\w+)\s*\)\s*)?([A-Za-z_]\w*)?/i), yv = m && m[2] ? (this.cxVarlist(m[2]).vars[0] || null) : null;
+      // build .133: a histogram's height follows its option; density is Stata's default
+      if (k === 'hist') { const bn = o.bin || o.bins, has = (...a) => Object.keys(o).some(q => a.some(([full, min]) => full.startsWith(q) && q.length >= min)); p.bins = bn && bn !== true ? String(bn) : ''; p.stat = has(['percent', 4]) ? 'percent' : has(['frequency', 4]) ? 'count' : has(['fraction', 4]) ? 'fraction' : 'density'; if (o.by) note = 'note: by() is not drawn as separate panels here — the histogram uses every row; for groups use  graph box ' + x + ', over(' + String(o.by).trim() + ')'; }
+      if (k === 'bar') { p.horizontal = /^gr(?:aph)?\s+hbar\b/i.test(s) ? 'yes' : 'no'; p.barSort = /\bsort\s*\(/i.test(s) ? (/\bdesc/i.test(s) ? 'desc' : 'asc') : 'none';   // build .133: graph bar is vertical, in code order, as typed
+        const m = s.match(/^gr(?:aph)?\s+h?bar\s+(?:\(\s*(\w+)\s*\)\s*)?([A-Za-z_]\w*)?/i), yv = m && m[2] ? (this.cxVarlist(m[2]).vars[0] || null) : null;
         if (yv) { const st = (m[1] || 'mean').toLowerCase(); p.y = yv; p.stat = st === 'sum' ? 'sum' : st === 'count' ? 'count' : st === 'percent' ? 'percent' : 'mean'; if (!['mean', 'sum', 'count', 'percent'].includes(st)) note = 'note: (' + st + ') is drawn as the mean here'; } else p.stat = 'percent'; }
     }
     const cur = (S.csPages || {})[k] || {}; if (Object.keys(p).every(q => cur[q] === p[q])) return note;
@@ -11823,13 +11991,14 @@ class Component extends DCLogic {
   // those rows leave the sample and the indicator is omitted ("note: 1.repair != 0 predicts failure perfectly")
   cePerfect(D) {
     for (let pass = 0; pass < 50; pass++) {
-      let hit = -1, y1 = 0, cnt = 0;
+      let hit = -1, y1 = 0, cnt = 0, lev = 1;
       for (let a = 0; a < D.est.length && hit < 0; a++) { const c = D.cols[D.est[a]]; if (!c.parts.length) continue;
-        let bin = true, first = null, same = true, k = 0; for (let r = 0; r < D.X.length; r++) { const x = D.X[r][a]; if (x !== 0 && x !== 1) { bin = false; break; } if (x === 1) { k++; const yy = D.y[r] ? 1 : 0; if (first === null) first = yy; else if (yy !== first) same = false; } }
-        if (bin && k && same && k < D.X.length) { hit = a; y1 = first; cnt = k; } }
+        let bin = true, first = null, same = true, k = 0, f0 = null, same0 = true, k0 = 0; for (let r = 0; r < D.X.length; r++) { const x = D.X[r][a]; if (x !== 0 && x !== 1) { bin = false; break; } const yy = D.y[r] ? 1 : 0; if (x === 1) { k++; if (first === null) first = yy; else if (yy !== first) same = false; } else { k0++; if (f0 === null) f0 = yy; else if (yy !== f0) same0 = false; } }
+        if (bin && k && same && k < D.X.length) { hit = a; y1 = first; cnt = k; lev = 1; }
+        else if (bin && k0 && same0 && k0 < D.X.length) { hit = a; y1 = f0; cnt = k0; lev = 0; } }   // build .133: the 0 rows too ("x == 0 predicts failure perfectly")
       if (hit < 0) return;
-      const c = D.cols[D.est[hit]], keep = D.X.map(x => x[hit] !== 1);
-      D.notes.push('note: ' + c.name + ' != 0 predicts ' + (y1 ? 'success' : 'failure') + ' perfectly;', '      ' + c.name + ' omitted and ' + this.fmtN(cnt) + ' obs not used.');
+      const c = D.cols[D.est[hit]], keep = D.X.map(x => x[hit] !== lev);
+      D.notes.push('note: ' + c.name + (lev ? ' != 0' : ' == 0') + ' predicts ' + (y1 ? 'success' : 'failure') + ' perfectly;', '      ' + c.name + ' omitted and ' + this.fmtN(cnt) + ' obs not used.');
       D.rows.forEach((i, r) => { if (!keep[r]) D.sample[i] = 0; });
       D.rows = D.rows.filter((_, r) => keep[r]); D.y = D.y.filter((_, r) => keep[r]); if (D.w) D.w = D.w.filter((_, r) => keep[r]);
       D.X = D.X.filter((_, r) => keep[r]).map(x => Float64Array.from(x.filter((_, q) => q !== hit)));
@@ -12039,6 +12208,11 @@ class Component extends DCLogic {
     // what the Regression page does not fit comes here: base levels other than the lowest (ib2., ibn., bn.), single
     // levels (2.race), noconstant, offsets, multiway clustering
     const fvBase = /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(body), vo0 = String(this.ceOptGet(OL, 'vce', 3) || '').trim(), clO0 = this.ceOptGet(OL, 'cluster', 2), multi = /^cl\w*\s+\S+\s+\S/i.test(vo0) || (clO0 && clO0 !== true && /\s/.test(String(clO0).trim()));
+    // build .133: a logit, poisson or ologit that the Regression page fits is checked here first, so a model Stata refuses
+    // prints Stata's error in the console (it printed nothing and opened an empty page)
+    if (/^(logit|logistic|poisson|ologit)$/.test(W) && !/^\s*svy\b/i.test(s) && body.replace(/\s+if\s.*$/, '').trim()) { const why = this.cePageCheck(s, W);
+      if (why === 'console' && W !== 'poisson') { try { return this.ceFitML(s, this.ceSpecOf(s), W); } catch (er) { return this.ceFail(String(er && er.message || er)); } }
+      if (why) return this.ceFail(why); }
     if (W === 'regress' && !(has('noconstant', 5) || has('hascons', 7) || has('clustertable', 8) || fvBase || multi)) return false;
     if (W === 'poisson' && !(has('exposure', 3) || has('offset', 3) || has('noconstant', 5) || fvBase || multi)) return false;
     if ((W === 'logit' || W === 'logistic') && !(has('offset', 3) || has('noconstant', 5) || fvBase || multi)) return false;
@@ -12099,7 +12273,7 @@ class Component extends DCLogic {
     const fam = cmd === 'poisson' ? 'poisson' : 'binomial', link = cmd === 'probit' ? 'probit' : lgt ? 'logit' : 'log';
     if (fam === 'binomial') this.cePerfect(D);
     const offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null;
-    if (fam === 'binomial') { for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0; if (D.y.every(v => v === D.y[0])) throw new Error('outcome does not vary; remember: 0 = negative outcome, all other nonmissing values = positive outcome'); }
+    if (fam === 'binomial') { for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0; if (D.y.every(v => v === D.y[0])) throw new Error('outcome does not vary; remember:\n                                  0 = negative outcome,\n        all other nonmissing values = positive outcome'); }
     else if (D.y.some(v => v < 0)) throw new Error(D.dep + ' must be greater than or equal to zero');
     const fit = this.ceGlmFit(D, fam, link, null, null, offR, 0);
     if (!fit.conv) throw new Error('convergence not achieved — the model may be separated (a predictor perfectly predicts the outcome)');
@@ -12282,6 +12456,30 @@ class Component extends DCLogic {
     if (vc.vce === 'cluster' && vc.G) vc.clv.forEach((v, j) => e.head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[j]) + ' clusters in ' + v + ')').padStart(78)));
     const famR = { gaussian: 'gaussian', binomial: 'binomial', poisson: 'poisson', gamma: 'Gamma', igaussian: 'inverse.gaussian', nbinomial: 'MASS::negative.binomial(' + (1 / k0) + ')' }[fam], linkR = link === 'power' ? (pw === -1 ? 'inverse' : 'power(' + pw + ')') : link;
     return this.ceFinish(s, e, 'm <- glm(' + (nt ? 'cbind(' + D.dep + ', ' + ntS + ' - ' + D.dep + ')' : D.dep) + ' ~ ' + this.ceRhs(D) + (off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '') + ', family = ' + famR + '(link = "' + linkR + '"), data = df)\nsummary(m)');
+  }
+
+  // build .133: what Stata says when it cannot fit a logit, poisson or ologit (r(2000) and friends); '' when it can
+  cePageCheck(s, W) {
+    let sp, D; try { sp = this.ceSpecOf(s); D = this.ceDesign(sp, { cons: true }); } catch (er) { return /^no observations$/.test(String(er && er.message)) ? 'no observations' : ''; }
+    const y = Array.from(D.y);
+    if (W === 'ologit') return new Set(y).size < 2 ? 'outcome does not vary' : '';
+    if (W === 'poisson') return y.some(v => v < 0) ? D.dep + ' must be greater than or equal to zero' : '';
+    const NV = 'outcome does not vary; remember:\n                                  0 = negative outcome,\n        all other nonmissing values = positive outcome';
+    for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0;
+    if (D.y.every(v => v === D.y[0])) return NV;
+    // one continuous predictor that splits the outcome: "outcome = x > 3 predicts data perfectly"
+    for (let a = 0; a < D.est.length; a++) { const c = D.cols[D.est[a]]; if (!c.parts.length) continue;
+      let lo0 = Infinity, hi0 = -Infinity, lo1 = Infinity, hi1 = -Infinity, bin = true;
+      for (let r = 0; r < D.X.length; r++) { const x = D.X[r][a]; if (x !== 0 && x !== 1) bin = false; if (D.y[r]) { lo1 = Math.min(lo1, x); hi1 = Math.max(hi1, x); } else { lo0 = Math.min(lo0, x); hi0 = Math.max(hi0, x); } }
+      if (bin) continue;
+      if (hi0 < lo1) return 'outcome = ' + c.name + ' > ' + this.stataG(hi0) + ' predicts data perfectly';
+      if (hi1 < lo0) return 'outcome = ' + c.name + ' <= ' + this.stataG(hi1) + ' predicts data perfectly'; }
+    this.cePerfect(D);
+    if (!D.y.length || D.y.every(v => v === D.y[0])) return [...D.notes, NV].join('\n');
+    if (D.rules && D.rules.length) return 'console';   // Stata drops the rows and fits the rest: the console's own fit prints that
+    let fit = null; try { fit = this.ceGlmFit(D, 'binomial', 'logit', null, null, null, 0); } catch (er) { fit = null; }
+    if (fit && !fit.conv) return 'convergence not achieved';
+    return '';
   }
 
   // ---------- dispatch ----------
@@ -12988,7 +13186,7 @@ class Component extends DCLogic {
     const dat = /\bsub\b/.test(s) ? 'sub' : 'df';
     return [...lines.filter(l => !/^m <- /.test(l)), 'library(survey)', 'des <- svydesign(ids = ~' + (v.psu || '1') + ', strata = ' + (v.st ? '~' + v.st : 'NULL') + ', weights = ' + (d.w ? '~' + d.w : 'NULL') + ', data = ' + dat + ', nest = TRUE)', (d.m === 'ologit' ? 'summary(svyolr(' + (inner.match(/^MASS::polr\(([^,]+),/) || [0, 'factor(' + d.y + ') ~ 1'])[1] + ', design = des))' : 'summary(svyglm(' + f + ', design = des' + fam + '))')].join('\n');
   }
-  rExpr(e) { return String(e).replace(/\bln\(/g, 'log(').replace(/\bceil\(/g, 'ceiling(').replace(/\bint\(/g, 'trunc(').replace(/~=/g, '!=').replace(/~/g, '!').replace(/\bmissing\(/g, 'is.na(').replace(/(^|[^\w.])\.[a-z]?(?![\w.])/g, '$1NA'); }
+  rExpr(e) { return String(e).replace(/\brunifor\w*\(\s*\)/g, 'runif(nrow(df))').replace(/\brnormal\(\s*\)/g, 'rnorm(nrow(df))').replace(/\brnormal\(([^()]*)\)/g, 'rnorm(nrow(df), $1)').replace(/\bruniformint\(([^(),]+),([^(),]+)\)/g, 'sample($1:$2, nrow(df), replace = TRUE)').replace(/\bmod\(([^(),]+),([^(),]+)\)/g, '(($1) %% ($2))').replace(/\bround\(([^(),]+),([^(),]+)\)/g, '(round(($1) / ($2)) * ($2))').replace(/\b(max|min)\(([^()]*)\)/g, (m, f, a) => 'p' + f + '(' + a + ', na.rm = TRUE)').replace(/\bcond\(/g, 'ifelse(').replace(/\binvlogit\(/g, 'plogis(').replace(/\blogit\(/g, 'qlogis(').replace(/\binvnormal\(/g, 'qnorm(').replace(/\bnormal\(/g, 'pnorm(').replace(/\bln\(/g, 'log(').replace(/\bceil\(/g, 'ceiling(').replace(/\bint\(/g, 'trunc(').replace(/~=/g, '!=').replace(/~/g, '!').replace(/\bmissing\(/g, 'is.na(').replace(/(^|[^\w.])\.[a-z]?(?![\w.])/g, '$1NA'); }
   // build .117: a Stata condition as R reads it — missing() is.na(), inlist() %in%, inrange(), and x == . / x != . / x < .
   rIf(e) {
     let t = String(e);
@@ -13009,7 +13207,7 @@ class Component extends DCLogic {
     if (d.t === 'ergm') return dial === 'stata' ? '* Stata has no built-in ERGM — this matches R:\n' + d.r : d.r;
     if (d.t === 'retype' && d.cmd) return dial === 'stata' ? d.cmd.stata : d.cmd.r;
     if (d.t === 'retype') return dial === 'stata' ? (d.str ? 'tostring ' + d.name + ', replace' : 'destring ' + d.name + ', replace force') : 'df$' + d.name + ' <- as.' + (d.str ? 'character' : 'numeric') + '(df$' + d.name + ')';
-    if (d.t === 'dropcol') return dial === 'stata' ? 'drop ' + d.name : 'df$' + d.name + ' <- NULL';
+    if (d.t === 'dropcol') return dial === 'stata' ? 'drop ' + d.name : (d.list || [d.name]).map(v => 'df$' + v + ' <- NULL').join('; ');
     if (d.t === 'vrecode') {
       const q = x => d.str && x !== '.' ? '"' + x + '"' : x;
       if (dial === 'stata') return d.str ? d.pairs.map(([o, nv]) => 'replace ' + d.name + ' = ' + (nv === '.' ? '""' : q(nv)) + ' if ' + d.name + ' == ' + q(o)).join('\n') : 'recode ' + d.name + ' ' + d.pairs.map(([o, nv]) => '(' + o + '=' + nv + ')').join(' ');
@@ -13071,7 +13269,7 @@ class Component extends DCLogic {
       if (d.t === 'ct') { const T = this.memoView()['ct|' + d.x + '|' + d.y]; return 'tabulate ' + d.y + ' ' + d.x + aw + ', column chi2' + (T && T.fisher != null ? ' exact' : ''); }
       if (d.t === 'corr') return 'pwcorr ' + d.x + ' ' + d.y + aw + ', sig obs';
       if (d.t === 'ttest') return d.w ? (this.effMeta(d.g) && this.effMeta(d.g).type === 'numeric' ? 'regress ' + d.y + ' i.' + d.g + ' [pw=' + d.w + ']' : 'encode ' + d.g + ', gen(' + d.g.slice(0, 28) + '_n)\nregress ' + d.y + ' i.' + d.g.slice(0, 28) + '_n [pw=' + d.w + ']') : 'ttest ' + d.y + ', by(' + d.g + ') unequal';   // build .117: a weighted two-group test is a weighted regression with robust SEs
-      if (d.t === 'anova') return 'oneway ' + d.y + ' ' + d.g + aw;
+      if (d.t === 'anova') return 'oneway ' + d.y + ' ' + d.g + aw + (d.tabu ? ', tabulate' : '');
       if (d.t === 'reg') {
         const verb = d.m === 'ols' ? 'regress' : d.m === 'logistic' ? (d.eform === 'logistic' ? 'logistic' : 'logit') : d.m === 'ologit' ? 'ologit' : 'poisson';
         // build .122: the display options typed with it (odds ratios / IRR, beta, level)
@@ -13155,9 +13353,10 @@ class Component extends DCLogic {
     const col = raw.cols[idx], isNum = col.k === 'n', vtxt = (S.rpVal || '').trim();
     if (!vtxt && isNum) return this.setState({ rpErr: 'type the new value — a number, . for missing, or a formula' });
     const conds = (S.rpConds || []).filter(c => c.v);
-    for (const c of conds) if (String(c.val).trim() === '') return this.setState({ rpErr: 'finish the condition on ' + c.v + ' — type a value, or . for missing' });
-    const cs = conds.map(c => { const m = this.effMeta(c.v); return { v: c.v, t: 'op', op: c.op, val: String(c.val).trim().replace(/^"(.*)"$/, '$1'), cat: !m || m.treatAs !== 'numeric' }; });
-    for (const c of cs) if (!c.cat && c.val !== '.' && !isFinite(parseFloat(c.val))) return this.setState({ rpErr: c.v + ' is numeric — compare it to a number (or . for missing)' });
+    const plain = c => !c.t || c.t === 'op';   // build .133: typed conditions may also be expressions, lists or ranges
+    for (const c of conds) if (plain(c) && String(c.val).trim() === '') return this.setState({ rpErr: 'finish the condition on ' + c.v + ' — type a value, or . for missing' });
+    const cs = conds.map(c => { if (!plain(c)) return c; const m = this.effMeta(c.v); return { v: c.v, t: 'op', op: c.op, val: String(c.val).trim().replace(/^"(.*)"$/, '$1'), cat: !m || m.treatAs !== 'numeric' }; });
+    for (const c of cs) if (c.t === 'op' && !c.cat && c.val !== '.' && !isFinite(parseFloat(c.val))) return this.setState({ rpErr: c.v + ' is numeric — compare it to a number (or . for missing)' });
     let mk = null;
     for (const c of cs) { const m = this.condMask(c); if (!m) return this.setState({ rpErr: '"' + c.v + '" is not a variable in this dataset — fix the IF condition' }); if (!mk) mk = m; else for (let i = 0; i < mk.length; i++) mk[i] &= m[i]; }
     let nv = null, str = null;
@@ -13356,6 +13555,7 @@ class Component extends DCLogic {
     const f = (x, dd) => isFinite(x) ? x.toFixed(dd === undefined ? 2 : dd) : '.';
     if (d.t === 'sum' || d.t === 'tab1') return this.descStataText(d);
     if (d.t === 'corr') return this.corrStataText(d);
+    if (d.t === 'anova' && d.tabu) { let head = ''; try { const mk = this.mask(), ya = this.cxNum(d.y, mk); head = ya ? this.cxTabSum(d.g, d.y, ya, mk, {}) + '\n\n' : ''; } catch (e) {} return head + this.meansStataText(d); }
     if (d.t === 'ttest' || d.t === 'anova') return this.meansStataText(d);
     if (d.t === 'ct') {
       const T = M['ct|' + d.x + '|' + d.y]; if (!T) return '';
@@ -13461,7 +13661,7 @@ class Component extends DCLogic {
     if (d.t === 'sem') return 'Fits a structural equation model: factors measured by items, plus paths between factors';
     if (d.t === 'ergm') return 'Fits an exponential random graph model: which patterns make ties more likely';
     if (d.t === 'retype') return 'Changes ' + d.name + ' to a ' + (d.str ? 'text' : 'numeric') + ' variable';
-    if (d.t === 'dropcol') return 'Deletes the variable ' + d.name;
+    if (d.t === 'dropcol') return (d.list && d.list.length > 1 ? 'Deletes the variables ' : 'Deletes the variable ') + (d.list || [d.name]).join(', ');
     if (d.t === 'vrecode') return 'Recodes values of ' + d.name + ': ' + d.pairs.map(([o, nv]) => o + ' → ' + nv).join(', ');
     if (d.t === 'nvgen') return 'Creates a new ' + (d.str ? 'text' : 'numeric') + ' variable ' + d.name + ' that starts as ' + d.start + ' in every row';
     if (d.t === 'replace') return 'Sets ' + d.name + ' to ' + d.val + ((d.conds || []).length ? ' only in rows where ' + d.conds.map(c => this.condLabel(c)).join(' and ') : ' in every row');
@@ -13659,6 +13859,7 @@ class Component extends DCLogic {
       return { error: 'could not read "' + src.slice(i, i + 12) + '" in the condition' };
     }
     let k = 0; const peek = () => toks[k], isOp = (t, v) => t && t.t === 'op' && t.v === v, eat = v => { if (isOp(toks[k], v)) { k++; return true; } return false; };
+    const RND = ['runiform', 'rnormal', 'runiformint', 'rbinomial', 'rpoisson', 'rexponential', 'rchi2', 'rt'];
     const err = msg => { throw new Error(msg); };
     const findVar = id => {
       if (raw.names.includes(id)) return id;
@@ -13675,6 +13876,8 @@ class Component extends DCLogic {
       if (isOp(t, '(')) { const e = orE(); if (!eat(')')) err('a ( is not closed'); return e; }
       if (isOp(t, '!')) return { k: 'not', a: primary() };
       if (isOp(t, '-')) return { k: 'neg', a: power() };
+      if (t.t === 'id' && t.v === '_n' && !isOp(peek(), '(')) return { k: 'obsn' };   // build .133: _n and _N
+      if (t.t === 'id' && t.v === '_N' && !isOp(peek(), '(')) return { k: 'num', v: n };
       if (t.t === 'id') {
         const f = t.v.toLowerCase();
         if (['missing', 'mi', 'inlist', 'inrange'].includes(f) && isOp(peek(), '(')) {
@@ -13683,6 +13886,13 @@ class Component extends DCLogic {
           if (!args.length || (fn === 'inrange' && args.length !== 3) || (fn === 'inlist' && args.length < 2)) err(fn + '() needs ' + (fn === 'inrange' ? 'three values: inrange(x, low, high)' : fn === 'inlist' ? 'a variable and the values: inlist(x, 1, 2)' : 'a variable'));
           if (fn !== 'missing') args.slice(1).forEach((x, j) => { args[j + 1] = byLabel(args[0], x); });
           return { k: 'fn', f: fn, args };
+        }
+        // build .133: the functions generate accepts (cond, max, mod, invlogit …) and the random-number functions
+        if (isOp(peek(), '(') && (RND.includes(f) || (this._E.formulaFn && this._E.formulaFn(f)))) {
+          k++; const args = []; if (!eat(')')) { do { args.push(arith()); } while (eat(',')); if (!eat(')')) err(f + '( is not closed'); }
+          if (RND.includes(f)) { const nums = args.map(x => x.k === 'num' ? x.v : x.k === 'neg' && x.a.k === 'num' ? -x.a.v : NaN); const a = this.cqRandom ? this.cqRandom(f, nums, n) : null; if (!a) err(f + '() needs numbers as its arguments'); return { k: 'rnd', f, args, a }; }
+          const F = this._E.formulaFn(f), [lo, hi] = F.arity; if (args.length < lo || args.length > hi) err(f + '() takes ' + (lo === hi ? lo : hi === Infinity ? lo + ' or more' : lo + ' or ' + hi) + ' argument' + (lo === 1 && hi === 1 ? '' : 's') + ', not ' + args.length);
+          return { k: 'gfn', f, args, fn: F.f };
         }
         const name = findVar(t.v), ci = raw.names.indexOf(name), num = raw.cols[ci].k === 'n', core = num ? this.numCore(name) || this.valsCore(name) : this.valsCore(name);
         return { k: 'var', name, num, a: core && (!num || core.kind === 'num') ? core.a : raw.cols[ci].a };
@@ -13715,6 +13925,9 @@ class Component extends DCLogic {
         case 'and': return truth(e.a, r) && truth(e.b, r) ? 1 : 0;
         case 'or': return truth(e.a, r) || truth(e.b, r) ? 1 : 0;
         case 'not': return truth(e.a, r) ? 0 : 1;
+        case 'rnd': return e.a[r];
+        case 'obsn': return r + 1;
+        case 'gfn': { const A = e.args.map(x => { const v = val(x, r); return typeof v === 'number' ? v : NaN; }); const v = e.fn(...A); return Number.isFinite(v) ? v : NaN; }
         case 'fn': {
           const A = e.args.map(x => val(x, r)), m0 = x => (typeof x === 'number' ? Number.isNaN(x) : x === '');
           if (e.f === 'missing') return A.some(m0) ? 1 : 0;
@@ -13744,6 +13957,14 @@ class Component extends DCLogic {
       switch (e.k) {
         case 'num': case 'str': return litR(e);
         case 'var': return q(e.name);
+        case 'obsn': return 'seq_len(nrow(df))';
+        case 'rnd': return { runiform: e.args.length >= 2 ? 'runif(nrow(df), ' + e.args.map(R).join(', ') + ')' : 'runif(nrow(df))', rnormal: 'rnorm(nrow(df)' + e.args.map(x => ', ' + R(x)).join('') + ')', runiformint: 'sample(' + e.args.map(R).join(':') + ', nrow(df), replace = TRUE)', rbinomial: 'rbinom(nrow(df), ' + e.args.map(R).join(', ') + ')', rpoisson: 'rpois(nrow(df), ' + e.args.map(R).join(', ') + ')', rexponential: 'rexp(nrow(df), 1 / ' + (e.args.length ? R(e.args[0]) : '1') + ')', rchi2: 'rchisq(nrow(df), ' + e.args.map(R).join(', ') + ')', rt: 'rt(nrow(df), ' + e.args.map(R).join(', ') + ')' }[e.f];
+        case 'gfn': { const A = e.args.map(R), RF = { cond: 'ifelse', max: 'pmax', min: 'pmin', rowmax: 'pmax', rowmin: 'pmin', invlogit: 'plogis', logit: 'qlogis', normal: 'pnorm', invnormal: 'qnorm', normalden: 'dnorm', ln: 'log', ceil: 'ceiling', int: 'trunc', exp1: 'expm1', ln1p: 'log1p', comb: 'choose', lnfactorial: 'lfactorial' };
+          if (e.f === 'mod') return '(' + A[0] + ' %% ' + A[1] + ')';
+          if (e.f === 'round' && A.length === 2) return '(round(' + A[0] + ' / ' + A[1] + ') * ' + A[1] + ')';
+          if (e.f === 'missing') return '(' + A.map(x => 'is.na(' + x + ')').join(' | ') + ')';
+          if (e.f === 'cond' && A.length === 4) return 'ifelse(is.na(' + A[0] + '), ' + A[3] + ', ifelse(' + A[0] + ' != 0, ' + A[1] + ', ' + A[2] + '))';
+          return (RF[e.f] || e.f) + '(' + A.join(', ') + (/^(max|min|rowmax|rowmin)$/.test(e.f) ? ', na.rm = TRUE' : '') + ')'; }
         case 'neg': return '-' + R(e.a);
         case 'ar': return '(' + R(e.a) + ' ' + e.op + ' ' + R(e.b) + ')';
         case 'cmp': {
@@ -13783,7 +14004,7 @@ class Component extends DCLogic {
       return 'NA';
     };
     // a bare value as a condition: true when it is not 0, and a missing value counts as true
-    const Rb = e => ['var', 'ar', 'neg', 'num'].includes(e.k) ? '(is.na(' + R(e) + ') | ' + R(e) + ' != 0)' : R(e);
+    const Rb = e => ['var', 'ar', 'neg', 'num', 'gfn', 'rnd', 'obsn'].includes(e.k) ? '(is.na(' + R(e) + ') | ' + R(e) + ' != 0)' : R(e);
     return { mask, r: Rb(ast) };
   }
   condMask(c) {
@@ -13821,7 +14042,7 @@ class Component extends DCLogic {
   keptN() { const mk = this.mask(); if (!mk) return this._raw ? this._raw.n : 0; let k = 0; for (let i = 0; i < mk.length; i++) k += mk[i]; return k; }
   condLabel(c) { if (c.t === 'expr') return (c.keep ? 'if ' : 'not ') + c.expr; return c.t === 'in' ? c.v + ' = ' + (c.vals.length > 3 ? c.vals.slice(0, 3).join(', ') + ' +' + (c.vals.length - 3) : c.vals.join(', ')) : c.t === 'rng' ? c.v + ' ' + (c.lo !== '' ? this._E.numLab(parseFloat(c.lo)) : 'min') + '–' + (c.hi !== '' ? this._E.numLab(parseFloat(c.hi)) : 'max') : c.v + ' ' + c.op + ' ' + c.val; }
   condExpr(c, dial) {
-    if (c.t === 'expr') { if (dial === 'stata') return (c.keep ? '' : '!') + '(' + c.expr + ')'; const r = this.stataCond(c.expr); return (c.keep ? '' : '!') + (r.r || '(' + c.expr + ')'); }   // build .122
+    if (c.t === 'expr') { if (dial === 'stata') return c.keep && !/\|/.test(c.expr) ? c.expr : (c.keep ? '' : '!') + '(' + c.expr + ')'; const r = this.stataCond(c.expr); return (c.keep ? '' : '!') + (r.r || '(' + c.expr + ')'); }   // build .122
     const m = this.effMeta(c.v), isCat = !m || m.treatAs !== 'numeric', ci = this._raw ? this._raw.names.indexOf(c.v) : -1, numStore = ci >= 0 && this._raw.cols[ci].k === 'n';
     const bare = x => numStore && (x === '.' || (String(x).trim() !== '' && isFinite(Number(x))));
     // build .88: a value label (Sur) is written as its code (3): Stata and R (read_dta / read_sav) keep the codes
@@ -13910,7 +14131,7 @@ class Component extends DCLogic {
       const w2 = new Float64Array(w.length); for (let i = 0; i < w.length; i++) w2[i] = mk[i] ? w[i] : NaN; return w2;
     });
   }
-  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc(); this.setState(s => { const last = s.conLog[s.conLog.length - 1]; const same = last && entry.t === 'plot' && last.t === 'plot' && last.kind === entry.kind && last.x === entry.x && (entry.kind !== 'line' || last.y === entry.y || !last.y); return { conLog: [...(same ? s.conLog.slice(0, -1) : s.conLog), entry].slice(-500) }; }); }
+  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc(); if (entry && entry.t === 'anova' && this._owTab) { if (String(entry.y).toLowerCase() === this._owTab.y && String(entry.g).toLowerCase() === this._owTab.g) entry = { ...entry, tabu: true }; } this.setState(s => { const last = s.conLog[s.conLog.length - 1]; const same = last && entry.t === 'plot' && last.t === 'plot' && last.kind === entry.kind && last.x === entry.x && (entry.kind !== 'line' || last.y === entry.y || !last.y); return { conLog: [...(same ? s.conLog.slice(0, -1) : s.conLog), entry].slice(-500) }; }); }
   vlabel(nm, key) { const m = this._raw && this._raw.vlabs && this._raw.vlabs[nm]; if (m) { const x = Number(key); if (isFinite(x) && m.has(x)) return m.get(x); } return String(key); }
   copyTSV(key, text) { if (/^(desc|freq|corr|ct|grp|coef|ox|vif)$/.test(key)) { let st = ''; try { st = this.stampText(); } catch (e) {} if (st) text = String(text) + '\n\n' + st; } const doSet = ok => { this.setState({ copied: ok ? key : 'err' }); clearTimeout(this._ct); this._ct = setTimeout(() => this.setState({ copied: '' }), 1600); }; try { navigator.clipboard.writeText(text).then(() => doSet(true), () => doSet(false)); } catch (e) { doSet(false); } }
   cpLabel(key) { return this.state.copied === key ? 'COPIED ✓' : 'COPY'; }
@@ -14231,9 +14452,9 @@ class Component extends DCLogic {
     this.setState({ bcMsg: msg, bcErr: '', bcMap: {} });
     this.pushLog({ t: 'vrecode', name, str: !isNum, pairs, res: msg });
   }
-  deleteCol(name) {
+  deleteCol(name, o) {
     const raw = this._raw, idx = this.colIdx(name); if (idx < 0) return;
-    this.snap('delete ' + name);
+    if (!(o && o.quiet)) this.snap('delete ' + name);
     raw.names.splice(idx, 1); raw.labels.splice(idx, 1); raw.cols.splice(idx, 1);
     if (raw.vlabs) delete raw.vlabs[name];
     this.clearMemo();
@@ -14250,9 +14471,9 @@ class Component extends DCLogic {
       rpConds: (s.rpConds || []).map(c => c.v === name ? Object.assign({}, c, { v: '' }) : c), ttNew: s.ttNew ? Object.assign({}, s.ttNew, { v1: clr(s.ttNew.v1), v0: clr(s.ttNew.v0) }) : s.ttNew,
       bColMenu: '', bcDelArm: false, dver: (s.dver || 0) + 1
     }));
-    this.pushLog({ t: 'dropcol', name, res: name + ' deleted' });
+    if (!(o && o.quiet)) this.pushLog({ t: 'dropcol', name, res: name + ' deleted' });
   }
-  addRows(k) {
+  addRows(k, o) {
     const raw = this._raw;
     if ((raw.n + k) * raw.cols.length > 4e6) return this.setState({ bErr: 'This dataset is too large to add rows in the browser — add them in Excel/Stata and reload.' });
     this.snap('add ' + k + ' rows', raw.cols.map((c, i) => c.k === 's' ? i : -1).filter(i => i >= 0));
@@ -14262,7 +14483,7 @@ class Component extends DCLogic {
       else for (let j = 0; j < k; j++) c.a.push('');
     }
     raw.n += k;
-    this.pushLog({ t: 'addobs', n: raw.n, k, res: k + (k === 1 ? ' observation' : ' observations') + ' added (now ' + raw.n + ')' });   // build .119
+    if (!(o && o.quiet)) this.pushLog({ t: 'addobs', n: raw.n, k, res: k + (k === 1 ? ' observation' : ' observations') + ' added (now ' + raw.n + ')' });   // build .119
     this.setState({ bErr: '' });
     this.reprofile(raw.cols.map((_, i) => i));
   }
@@ -14324,7 +14545,7 @@ class Component extends DCLogic {
     const cols = d.cols.map(c => c.k === 'n' ? Object.assign({ k: 'n', a: Float64Array.from(c.a, v => v == null ? NaN : v) }, c.x ? { x: Uint8Array.from(c.x) } : {}, c.um ? { um: Float64Array.from(c.um, v => v == null ? NaN : v) } : {}) : { k: 's', a: c.a.slice() });
     return { n: d.n, names: d.names.slice(), labels: (d.labels || d.names.map(() => '')).slice(), vlabs: vl, cols };
   }
-  saveCsv(withHidden) {
+  saveCsv(withHidden, name) {
     this._dirty = false; this.setState({ dirty: false });
     const raw = this._raw, hid = new Set(withHidden === true ? [] : (this.state.hiddenVars || []).filter(v => raw.names.includes(v)));
     const idx = raw.names.map((n, i) => i).filter(i => !hid.has(raw.names[i]));
@@ -14333,10 +14554,28 @@ class Component extends DCLogic {
     for (let r = 0; r < raw.n; r++) lines.push(idx.map(i => { const c = raw.cols[i], v = c.a[r]; return c.k === 'n' ? this.numberText(v) : q(String(v == null ? '' : v)); }).join(','));
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = (this.state.fileName || 'my-dataset').replace(/\.(csv|dta|tsv|txt|tab|xlsx|xlsm|xls|json)$/i, '').replace(/\.gm26$/i, '') + '.csv'; a.click();
+    a.download = (name ? String(name).replace(/^["']|["']$/g, '').replace(/^.*[\\/]/, '') : (this.state.fileName || 'my-dataset')).replace(/\.(csv|dta|tsv|txt|tab|xlsx|xlsm|xls|json)$/i, '').replace(/\.gm26$/i, '') + '.csv'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     this.setState({ undoMsg: 'Saved ' + a.download + ' · ' + this.fmtN(raw.n) + ' rows × ' + idx.length + ' variables' + (hid.size ? ' (' + hid.size + ' hidden left out)' : '') });
     clearTimeout(this._umT); this._umT = setTimeout(() => this.setState({ undoMsg: '' }), 4000);
+    return a.download;
+  }
+
+  // build .133: save the data as a Stata .dta file (format 118) with variable and value labels; name = the file name typed
+  // in the console (save "name", replace), withHidden / onlyRows as for the CSV
+  saveDta(withHidden, onlyRows, name) {
+    const raw = this._raw; if (!raw || !this._E.writeDTA) return '';
+    const hid = new Set(withHidden === true ? [] : (this.state.hiddenVars || []).filter(v => raw.names.includes(v)));
+    const idx = raw.names.map((n, i) => i).filter(i => !hid.has(raw.names[i])), mk = onlyRows && this.deMask ? this.deMask() : null;
+    const r = this._E.writeDTA(raw, { idx, rows: mk });
+    const base = name ? String(name).replace(/^["']|["']$/g, '').replace(/^.*[\\/]/, '') : (this.state.fileName || 'my-dataset');
+    const fname = base.replace(/\.(csv|dta|tsv|txt|tab|xlsx|xlsm|xls|json|sav)$/i, '').replace(/\.gm26$/i, '') + '.dta';
+    this.dlBlob(new Blob([r.bytes], { type: 'application/x-stata-dta' }), fname);
+    this._dirty = false;
+    const nOut = mk ? mk.reduce((t, v) => t + (v ? 1 : 0), 0) : raw.n;
+    this.setState({ dirty: false, undoMsg: 'Saved ' + fname + ' · ' + this.fmtN(nOut) + ' rows × ' + idx.length + ' variables' + (hid.size ? ' (' + hid.size + ' hidden left out)' : '') + (r.renamed ? ' · ' + r.renamed + ' name' + (r.renamed === 1 ? '' : 's') + ' changed to fit Stata' : '') });
+    clearTimeout(this._umT); this._umT = setTimeout(() => this.setState({ undoMsg: '' }), 4000);
+    return fname;
   }
 
   // ---- ingest ----
@@ -15041,7 +15280,7 @@ class Component extends DCLogic {
       let k = raw.n; if (mk) { k = 0; for (let i = 0; i < mk.length; i++) k += mk[i]; }
       this._cpR = { N: k }; this.pushLog({ t: 'stata', stata: s, r: im ? 'sum(with(df, ' + this.rIf(im[1].replace(/\s+&\s+/g, ' & ')) + '), na.rm = TRUE)' : 'nrow(df)', tbl: '  ' + this.fmtN(k), res: '' }); return ok(s + '   = ' + this.fmtN(k) + ' rows', { mfPane: 'output' }); // build .111: printed as Stata does, r(N) stored
     }
-    if (/^(browse|br|list|li|edit|ed)$/.test(w0)) return ok('Browse', { tab: 'browse', browseMode: 'data', mfMobile: 'analysis' });
+    if (/^(browse|br|edit|ed)$/.test(w0)) return ok('Browse', { tab: 'browse', browseMode: 'data', mfMobile: 'analysis' });
     // ---- files
     if (/^(use|import|insheet|sysuse|webuse|infile)$/.test(w0)) return fail('Files cannot be opened by command in a browser — use File → Open another dataset.');
     if (w0 === 'clear') return fail('To start over, use File → Open another dataset (it asks before discarding unsaved changes).');
@@ -15104,10 +15343,15 @@ class Component extends DCLogic {
     }
     if ((m = s.match(/^(drop|keep)\s+(.+)$/i))) {
       const L = varlist(m[2]); if (L.bad.length) return fail('Not variables: ' + L.bad.join(' '));
-      const hide = m[1].toLowerCase() === 'drop' ? L.vars : raw.names.filter(n => !L.vars.includes(n));
-      this.setState(st2 => ({ hiddenVars: [...new Set([...(st2.hiddenVars || []), ...hide])] }));
-      this.pushLog({ t: 'dropv', list: hide, res: 'hidden from variable lists — data untouched, restore them under Edit data' });
-      return ok(s + '   (' + hide.length + ' hidden from the lists — restore them under Edit data)');
+      // build .133: as in Stata, drop / keep with a varlist deletes the variables (one Undo brings them all back)
+      const gone = m[1].toLowerCase() === 'drop' ? L.vars : raw.names.filter(n => !L.vars.includes(n));
+      if (!gone.length) return ok(s);
+      if (gone.length >= raw.names.length) return fail('no variables would be left; use clear to empty the dataset');
+      this.snap('drop ' + gone.join(' '));
+      gone.forEach(v => this.deleteCol(v, { quiet: true }));
+      this.pushLog({ t: 'dropcol', name: gone.join(' '), list: gone, res: gone.length + ' variable' + (gone.length === 1 ? '' : 's') + ' deleted' });
+      this.setState({ undoMsg: 'Dropped ' + gone.join(', ') + ' · Undo brings ' + (gone.length === 1 ? 'it' : 'them') + ' back' });
+      return ok(s);
     }
     if ((m = s.match(/^destring\s+(.+?)(?:\s*,(.*))?$/i))) return this.cxDestring(s, m[1], m[2] || '', varlist, fail, ok);
     if (/^tostring\s.*\bgen(?:erate)?\s*\(/i.test(s)) return this.cpTostringGen(s, varlist, fail, ok);
@@ -15192,13 +15436,16 @@ class Component extends DCLogic {
       if (L.vars.length > 5) return fail('A timeline takes up to 4 variables plus the time variable');
       const t = L.vars[L.vars.length - 1], ys = L.vars.slice(0, -1), rg = timeRange(m[2], t);
       if (rg.rest.replace(/&/g, '').trim()) return fail('After "if" in line, only ' + t + ' ranges work (e.g. if ' + t + ' >= 2015) — use the Subgroup bar for other conditions.');
+      this.pushLog({ t: 'stata', stata: s, r: 'plot(df$' + t + ', df$' + ys[0] + ', type = "l")', tbl: '', res: 'Line graph of ' + ys.join(', ') + ' over ' + t + ' is on the Plots page' });   // build .133: a confirmation line
       return ok(s, { tab: 'plots', plotKind: 'line', pX: t, pY: ys[0], pYs: ys.slice(1), pG: '', pGSel: [], pT0: rg.t0, pT1: rg.t1, mfMobile: 'analysis' });
     }
     if ((m = s.match(/^tsline\s+(\w+)/i))) { const y = V(m[1]), t = S.tsT; if (!y) return fail('"' + m[1] + '" is not a variable'); if (!t) return fail('Set the time variable first with  tsset year'); return ok(s, { tab: 'plots', plotKind: 'line', pX: t, pY: y, pYs: [], pG: '', pGSel: [], mfMobile: 'analysis' }); }
     // ---- time series, SEM, margins
     if ((m = s.match(/^(tsset|xtset)\s+(\w+)(?:\s+(\w+))?/i))) {
       const a = V(m[2]), b = m[3] ? V(m[3]) : null; if (!a || (m[3] && !b)) return fail('Not a variable: ' + (!a ? m[2] : m[3]));
-      const patch = Object.assign({ tsInputMode: 'existing', tsFreq: 'generic', tsTarget: 'same', tsAggregate: 'none' }, b ? { tsU: a, tsT: b } : { tsT: a, tsU: '' }); return ok(s, Object.assign({ tab: 'ts', mfMobile: 'analysis' }, patch));
+      const patch = Object.assign({ tsInputMode: 'existing', tsFreq: 'generic', tsTarget: 'same', tsAggregate: 'none' }, b ? { tsU: a, tsT: b } : { tsT: a, tsU: '' });
+      { const tt = this.cqTsText ? this.cqTsText(b || a, b ? a : '') : ''; if (tt) this.pushLog({ t: 'stata', stata: s, r: b ? 'pdata.frame(df, index = c("' + a + '", "' + b + '"))' : 'ts(df, start = min(df$' + a + '))', tbl: tt, res: '' }); }   // build .133: a confirmation, as Stata prints
+      return ok(s, Object.assign({ tab: 'ts', mfMobile: 'analysis' }, patch));
     }
     if ((m = s.match(/^itsa\s+(\w+)\s*,(.*)$/i))) {
       const y = V(m[1]), tp = m[2].match(/trperiod\(\s*([\d.\s]+)\)/i); if (!y) return fail('"' + m[1] + '" is not a variable'); if (!tp) return fail('itsa needs trperiod(year)');
@@ -15271,15 +15518,9 @@ class Component extends DCLogic {
     if (!m) return fail('Write it as:  generate name = value   or   replace name = value if var == 1');
     const isGen = !/^replace$/i.test(m[1]), typ = (m[2] || '').toLowerCase(), name = m[3], val = m[4].trim(), ifs = m[5];
     const conds = [...inConds];
-    if (ifs) {
-      if (/\|/.test(ifs)) return fail('Join conditions with & (or write one replace line per condition) — | (or) is not supported here.');
-      for (const part of ifs.split(/&+/)) {
-        const mm = part.trim().match(/^(!|~)?\s*missing\(\s*([A-Za-z_]\w*)\s*\)$/i); if (mm) { const v = raw.names.find(n => n.toLowerCase() === mm[2].toLowerCase()); if (!v) return fail('"' + mm[2] + '" is not a variable in this dataset'); conds.push({ v, op: mm[1] ? '!=' : '==', val: '.' }); continue; }
-        const c = part.trim().match(/^([A-Za-z_]\w*)\s*(==|!=|~=|>=|<=|>|<|=)\s*(.+)$/);
-        if (!c) return fail('Could not read the condition "' + part.trim() + '" — write it like  ent == 7  or  year >= 2015');
-        const v = c[1] === '_n' ? '_n' : raw.names.find(n => n.toLowerCase() === c[1].toLowerCase()); if (!v) return fail('"' + c[1] + '" is not a variable in this dataset');
-        conds.push({ v, op: c[2] === '=' ? '==' : c[2] === '~=' ? '!=' : c[2], val: c[3].trim() });
-      }
+    if (ifs) {   // build .133: the console's own condition reader (| ( ) ! and the functions generate accepts)
+      const r = this.cpConds(ifs); if (r.err) return fail(r.err);
+      for (const c of r.conds) { if (c.v === '_expr' || c.t !== 'op' || c.v === '_n') { conds.push(c); continue; } conds.push({ v: c.v, op: c.op, val: c.val }); }
     }
     const isStr = /^".*"$/.test(val) || typ.startsWith('str');
     const exists = raw.names.includes(name);
@@ -15290,7 +15531,7 @@ class Component extends DCLogic {
     if (!isGen) { if (!exists) return fail('"' + name + '" does not exist yet — create it first with  generate ' + name + ' = …'); return runReplace(); }
     if (exists) return fail('"' + name + '" already exists — use  replace ' + name + ' = …  to change it, or pick another name');
     if (!isStr && val !== '.') { const r = this.evalExprAll(val); if (r.error) return fail(r.error); } // GM26 .71: nothing is created when the formula fails
-    for (const c of conds) { if (c.val !== '.' && !/^".*"$/.test(c.val) && !isFinite(parseFloat(c.val)) && !(this.effMeta(c.v) && this.effMeta(c.v).treatAs !== 'numeric')) return fail(c.v + ' is numeric — compare it to a number (or . for missing)'); }
+    for (const c of conds) { if (c.t && c.t !== 'op') continue; if (c.val !== '.' && !/^".*"$/.test(c.val) && !isFinite(parseFloat(c.val)) && !(this.effMeta(c.v) && this.effMeta(c.v).treatAs !== 'numeric')) return fail(c.v + ' is numeric — compare it to a number (or . for missing)'); }
     // generate x = "" makes an empty text variable, as in Stata (build .109)
     const st = isStr ? (conds.length || /^"\s*"$/.test(val) ? 'empty' : 'other') : (conds.length || val === '.' ? '.' : 'other');
     this.setState({ nvName: name, nvType: isStr ? 'str' : 'num', nvStart: st, nvOther: conds.length ? '' : val, nvErr: '' }, () => {
@@ -15365,7 +15606,7 @@ class Component extends DCLogic {
       const toks = body.trim().split(/\s+/).filter(Boolean);
       let v0 = (toks.shift() || '').toLowerCase();
       if (v0 === 'graph' || v0 === 'gr') v0 = 'graph ' + (toks.shift() || '').toLowerCase();
-      if (v0 === 'twoway' || v0 === 'tw') { const sm = toks.join(' ').match(/\(?\s*(scatter|lfit|line|connected)\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)/); if (!sm) return fail('twoway: use  twoway (scatter y x)'); v0 = sm[1] === 'line' || sm[1] === 'connected' ? 'line' : 'scatter'; toks.length = 0; toks.push(sm[2], sm[3]); }
+      if (v0 === 'twoway' || v0 === 'tw') { const sm = toks.join(' ').match(/\(?\s*(scatter|lfit|line|connected)\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)/); if (!sm) return fail('twoway: use  twoway (scatter y x)'); v0 = sm[1] === 'line' || sm[1] === 'connected' ? 'line' : 'scatter'; opts.fit = /\blfit\b/i.test(toks.join(' ')); toks.length = 0; toks.push(sm[2], sm[3]); }
       const O = {}; optStr.replace(/(\w+)\s*\(([^)]*)\)|(\w+)/g, (all, k, v, flag) => { if (k) O[k.toLowerCase()] = v.trim(); else if (flag) O[flag.toLowerCase()] = true; return ''; });
       const A = { summarize: 'summarize', summ: 'summarize', sum: 'summarize', su: 'summarize', tabstat: 'summarize', mean: 'summarize', fre: 'tab', tabul: 'tab', tabu: 'tab', twoway: 'scatter', tabulate: 'tab', tab: 'tab', ta: 'tab', tab1: 'tabulate', tab2: 'crosstab', pwcorr: 'correlate', correlate: 'correlate', corr: 'correlate', cor: 'correlate', ttest: 'ttest', ttesti: 'ttesti', oneway: 'oneway', anova: 'oneway', regress: 'regress', reg: 'regress', logit: 'logit', logistic: 'logit', ologit: 'ologit', poisson: 'poisson', histogram: 'hist', hist: 'hist', scatter: 'scatter', line: 'line', tsline: 'line', 'graph box': 'box', 'graph bar': 'bar', 'graph hbar': 'bar', describe: 'describe', des: 'describe', d: 'describe', codebook: 'codebook' };
       const vb = A[v0]; if (!vb) return fail('"' + v0 + '" is not a Stata command this calculator runs. Try summarize, tabulate, pwcorr, ttest, ttesti, oneway, regress, logit, ologit, poisson, probit, oprobit, nbreg, glm, margins, predict, test, testparm, estat ic, histogram, scatter, line, graph box, graph bar, graph matrix, xtline, generate, replace, recode, rename, drop, keep, destring, label, mvdecode, svyset, sem, tsset, count, display, describe or codebook (type help for the list).');
@@ -15407,7 +15648,7 @@ class Component extends DCLogic {
         verb = 'ttesti'; opts.ttEq = !Object.keys(O).some(k => /^une/.test(k));
         opts.ttSum = toks.length === 6 ? { kind: 'two', n1: toks[0], m1: toks[1], s1: toks[2], n2: toks[3], m2: toks[4], s2: toks[5], mu: '0', l1: 'x', l2: 'y' } : { kind: 'one', n1: toks[0], m1: toks[1], s1: toks[2], mu: toks[3], n2: '', m2: '', s2: '', l1: 'x', l2: 'y' };
       }
-      else if (vb === 'oneway') { if (toks.length !== 2) return fail(toks.length < 2 ? 'oneway needs  oneway y group' : 'oneway takes two variables:  oneway y group'); { const bad = Object.keys(O)[0]; if (bad) return fail('oneway, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.'); } if (opts.wt && opts.wt !== 'aw') return fail('oneway takes analytic weights [aw=] (or [w=]), as Stata'); verb = 'oneway'; vars = [toks[0], toks[1]]; }   // build .122: options refused, not ignored
+      else if (vb === 'oneway') { if (toks.length !== 2) return fail(toks.length < 2 ? 'oneway needs  oneway y group' : 'oneway takes two variables:  oneway y group'); { const bad = Object.keys(O).find(k => !/^tab(u|ul|ula|ulat|ulate)?$/.test(k)); if (bad) return fail('oneway, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.'); this._owTab = Object.keys(O).length ? { y: toks[0].toLowerCase(), g: toks[1].toLowerCase() } : null; } if (opts.wt && opts.wt !== 'aw') return fail('oneway takes analytic weights [aw=] (or [w=]), as Stata'); verb = 'oneway'; vars = [toks[0], toks[1]]; }   // build .122: options refused, not ignored; build .133: tabulate prints the group summary first
       else if (['regress', 'logit', 'ologit', 'poisson'].includes(vb) && !toks.length && !opts.if && !opts.w) {
         // build .122: replay (regress, beta · logistic, level(90) · logit after logistic): the last model of this kind,
         // fitted again the same way, shown with the new options
@@ -15419,7 +15660,7 @@ class Component extends DCLogic {
         const cut = this.cxTopComma(s); this._lastModel = { vb, pre: opts.svy ? 'svy: ' : '', body: (cut >= 0 ? s.slice(0, cut) : s).replace(/^\s*(?:svy\s*:\s*)?\S+\s*/, '').trim(), opt: optStr.trim() }; this._ceLast = { kind: 'reg', cmd: v0 }; }
       else if (vb === 'hist' || vb === 'box') { if (!toks.length) return fail(v0 + ' needs a variable'); verb = 'plot'; const grouped = vb === 'box' && opts.over; opts.kind = grouped ? 'gbox' : vb; vars = grouped ? [opts.over, toks[0]] : [toks[0]]; }
       else if (vb === 'bar') { const ov = opts.over || toks[0]; if (!ov) return fail('graph bar needs  graph bar, over(x)'); verb = 'plot'; opts.kind = 'bar'; vars = [ov]; }
-      else if (vb === 'scatter') { if (toks.length < 2) return fail('scatter needs  scatter y x'); verb = 'plot'; opts.kind = 'scatter'; vars = [toks[1], toks[0]]; }
+      else if (vb === 'scatter') { if (toks.length < 2) return fail('scatter needs  scatter y x'); verb = 'plot'; opts.kind = opts.fit ? 'scatter' : 'scatterplain'; vars = [toks[1], toks[0]]; }   // build .133: scatter y x draws points only; twoway (scatter) (lfit) adds the line
       else if (vb === 'line') { if (toks.length < 2) return fail('line needs  line y time'); verb = 'plot'; opts.kind = 'line'; vars = [toks[toks.length - 1], toks[0]]; }
       else if (vb === 'describe') { verb = 'describe'; if (toks.length) { const DL = this.cxVarlist(toks.join(' ')); if (DL.bad.length) return fail('variable ' + DL.bad[0] + ' not found'); opts.dvars = DL.vars; } }
       else if (vb === 'codebook') { if (!toks.length) return fail('codebook needs a variable'); verb = 'codebook'; vars = [toks[0]]; }
@@ -15481,7 +15722,7 @@ class Component extends DCLogic {
       return done(label, Object.assign(patch, { tab: 'reg', rgStep: 5, rgModel: '', regModel: verb === 'regress' ? 'ols' : verb === 'logit' ? 'logistic' : verb, depVar: vars[0], predictors: preds, regIx: ix, regOrder: ord, regVce: opts.svy ? 'svy' : (opts.vce || (opts.wt === 'pw' ? 'robust' : 'classical')), regHC: opts.hc || '', regCl: opts.cl || '',
         regEform: !!opts.eform, regEformCmd: opts.eformCmd || '', regBeta: !!opts.beta, regLevel: opts.level || 0 }));   // build .122: or / irr / logistic, beta, level()
     }
-    if (verb === 'plot') { const needY = ['scatter', 'gbox', 'stack', 'line', 'map'].includes(opts.kind); return done(label, Object.assign(patch, { tab: 'plots', plotKind: opts.kind, pX: vars[0], pY: needY ? (vars[1] || '') : '' })); }
+    if (verb === 'plot') { const needY = ['scatter', 'scatterplain', 'gbox', 'stack', 'line', 'map'].includes(opts.kind); return done(label, Object.assign(patch, { tab: 'plots', plotKind: opts.kind, pX: vars[0], pY: needY ? (vars[1] || '') : '' })); }
     return fail('Could not run that command');
   }
 
@@ -15966,6 +16207,7 @@ class Component extends DCLogic {
     out.rlActs = [
       { label: 'Save session file', style: A.saved.length ? '' : G, click: () => { this.saveSession(); mark(base.replace(/\.gm26$/i, '') + '.gm26.json'); } },
       { label: 'Save data as CSV', style: '', click: () => { this.deSaveCsv(false, false); mark(base.replace(/\.gm26$/i, '') + '.csv'); } },
+      { label: 'Save data as Stata (.dta)', style: '', click: () => { const f = this.saveDta(); if (f) mark(f); } },
       { label: A.saved.length ? 'Reload now' : 'Reload without saving', style: A.saved.length ? G : R, click: () => { this.setState({ rlAsk: null }); this.doReload(A.build); } },
       { label: 'Cancel', style: '', click: () => this.setState({ rlAsk: null }) }];
     out.rlCancel = () => this.setState({ rlAsk: null });
@@ -16383,6 +16625,7 @@ class Component extends DCLogic {
         ['Open another dataset…', () => { this.setState(closeMenu); this.openFileDialog(); }],
         ['Create a new dataset', () => { this.setState(closeMenu); if (this._raw && this._dirty && !window.confirm('Start a new, empty dataset? It replaces the current one, which has unsaved changes.\n\nCancel, then use File → Save session, to keep them.')) return; this.newDataset(); }],
         ['Save data as CSV', () => { this.setState(closeMenu); this.saveCsv(); }],
+        ['Save data as Stata (.dta)', () => { this.setState(closeMenu); this.saveDta(); }],
         ['Save session (data + settings + log)', () => { this.setState(closeMenu); this.saveSession(); }],
         ['Open a saved session…', () => { this.setState(closeMenu); this.openFileDialog(); }],
         SEP,

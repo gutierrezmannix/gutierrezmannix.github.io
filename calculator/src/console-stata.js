@@ -119,7 +119,7 @@
     const verb = P.verb.toLowerCase(), q = v => '"' + v + '"', rvec = vs => 'df[, c(' + vs.map(q).join(', ') + ')]';
     let vars = L.vars, out;
     // build .122: options each command carries out; any other is refused (it used to be ignored, printing another table)
-    { const OK = { summarize: ['detail', 'd', 'separator', 'sep', 'format'], mean: ['over', 'level'], tabstat: ['statistics', 'stats', 's', 'stat', 'by', 'format', 'nototal', 'columns', 'col', 'c'], correlate: ['covariance', 'cov'], pwcorr: ['obs', 'sig', 'star', 'print', 'bonferroni', 'bon', 'sidak'], tab1: ['missing', 'm', 'nofreq', 'summarize', 'summ', 'sum', 'su', 'summa', 'summar', 'summari', 'summariz', 'means', 'mean', 'standard', 'freq', 'obs', 'nost', 'nomeans', 'nostandard', 'nofreq'], tab2: ['chi2', 'chi', 'row', 'column', 'col', 'cell', 'nofreq', 'v'] }[kind];
+    { const OK = { summarize: ['detail', 'd', 'separator', 'sep', 'format'], mean: ['over', 'level'], tabstat: ['statistics', 'stats', 's', 'stat', 'by', 'format', 'nototal', 'columns', 'col', 'c'], correlate: ['covariance', 'cov'], pwcorr: ['obs', 'sig', 'star', 'print', 'bonferroni', 'bon', 'sidak'], tab1: ['missing', 'm', 'nofreq', 'generate', 'gen', 'ge', 'g', 'gene', 'gener', 'genera', 'generat', 'summarize', 'summ', 'sum', 'su', 'summa', 'summar', 'summari', 'summariz', 'means', 'mean', 'standard', 'freq', 'obs', 'nost', 'nomeans', 'nostandard', 'nofreq'], tab2: ['chi2', 'chi', 'row', 'column', 'col', 'cell', 'nofreq', 'v'] }[kind];
       if (OK) { const bad = Object.keys(O).find(k => !OK.includes(k)); if (bad) return fail(verb + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run (the table without it would differ from Stata\'s).'); } }
     try {
       if (kind === 'summarize' || kind === 'mean' || kind === 'tabstat') {
@@ -154,7 +154,11 @@
       } else if (kind === 'tab1') {
         if (!vars.length) return fail('tab1 needs a variable');
         if (Object.keys(O).some(k => /^(means?|standard|freq|obs|nost|nomeans|nostandard)$/.test(k))) return fail('means, standard, freq and obs go with summarize(), e.g.  tabulate foreign, summarize(mpg)');
-        out = { tbl: vars.map(v => (vars.length > 1 ? '-> tabulation of ' + v + '\n\n' : '') + this.cxTab1(v, mk, w, O)).join('\n\n'), res: vars.length + ' frequency table' + (vars.length === 1 ? '' : 's') };
+        // build .133: tabulate x, generate(stub) makes stub1, stub2 … (1 in that category, 0 in the others), as Stata
+        const gk = Object.keys(O).find(k => /^g(e|en|ene|ener|enera|enerat|enerate)?$/.test(k));
+        let made = '';
+        if (gk) { if (vars.length !== 1 || O[gk] === true) return fail('generate() needs a stub, e.g.  tabulate region, generate(reg)'); if (/^tab1$/i.test(verb)) return fail('tab1 does not take generate(); use  tabulate ' + vars[0] + ', generate(stub)'); const r = this.cxTabGen(vars[0], String(O[gk]).trim(), mk); if (r.error) return fail(r.error); made = r.made; }
+        out = { tbl: vars.map(v => (vars.length > 1 ? '-> tabulation of ' + v + '\n\n' : '') + this.cxTab1(v, mk, w, O)).join('\n\n'), res: vars.length + ' frequency table' + (vars.length === 1 ? '' : 's') + (made ? ' · made ' + made : '') };
         out.expl = 'Frequency table of ' + vars.join(', '); out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = vars.map(v => 'table(df$' + v + ', useNA = "' + (O.missing || O.m ? 'ifany' : 'no') + '")').join('\n');
       } else if (kind === 'tab2') {
         if (vars.length < 2) return fail('tab2 needs at least two variables');
@@ -266,15 +270,38 @@
     const tbl = ['Mean estimation'.padEnd(62 - 16 - this.fmtN(nObs).length) + 'Number of obs = ' + this.fmtN(nObs), '', dash, '             |       Mean   Std. err.     [' + pct + '% conf. interval]', '-------------+------------------------------------------------', ...rows, dash].join('\n');
     return { tbl, res: 'n = ' + this.fmtN(nObs) };
   }
+  // build .133: the indicator variables of tabulate …, generate(stub): stubk = (x == k-th value), missing where x is missing
+  cxTabGen(v, stub, mk) {
+    const raw = this._raw, E = this._E; if (!/^[A-Za-z_]\w{0,28}$/.test(stub)) return { error: stub + ' invalid name' };
+    const a = this.cxLab(v, null), lv = this.cxOrder(v, [...new Set(a.filter((x, i) => x != null && x !== '' && (!mk || mk[i])))]);
+    if (!lv.length) return { error: 'no observations' }; if (lv.length > 500) return { error: v + ' has ' + lv.length + ' values; too many variables to make' };
+    const names = lv.map((_, j) => stub + (j + 1)), clash = names.find(n => raw.names.some(x => x.toLowerCase() === n.toLowerCase())); if (clash) return { error: 'variable ' + clash + ' already defined' };
+    this.snap('tabulate, generate(' + stub + ')');
+    lv.forEach((l, j) => { const col = new Float64Array(raw.n); for (let i = 0; i < raw.n; i++) col[i] = a[i] == null || a[i] === '' || (mk && !mk[i]) ? NaN : a[i] === l ? 1 : 0; raw.names.push(names[j]); raw.labels.push(v + '==' + l); raw.cols.push({ k: 'n', a: col }); });
+    const idx = names.map(n => raw.names.indexOf(n)), cols = this.state.cols.concat(idx.map(i => Object.assign(E.profileCol(raw, i, this.state.autoScreen), { idx: i })));
+    this._dataRev = (this._dataRev || 0) + 1; this.clearMemo(); this.setState({ cols, nRows: raw.n, dver: (this.state.dver || 0) + 1 });
+    return { made: names.length > 2 ? names[0] + '–' + names[names.length - 1] : names.join(', ') };
+  }
   cxTabstat(vars, mk, w, O) {
     const R = (v, n) => String(v).padStart(n), G = v => this.stataG(v), E = this._E;
-    if (O.by) throw new Error('tabstat …, by() is under Univariate → Break down by groups (the same table, with any statistic)');
     const want = String(O.statistics || O.stats || O.stat || O.s || 'mean').toLowerCase().split(/\s+/).filter(Boolean).flatMap(x => x === 'q' ? ['p25', 'p50', 'p75'] : [x]);
     const NAMES = { mean: 'Mean', sd: 'SD', n: 'N', count: 'N', sum: 'Sum', min: 'Min', max: 'Max', range: 'Range', var: 'Variance', variance: 'Variance', cv: 'CV', semean: 'SE(mean)', median: 'p50', p50: 'p50', p1: 'p1', p5: 'p5', p10: 'p10', p25: 'p25', p75: 'p75', p90: 'p90', p95: 'p95', p99: 'p99', iqr: 'IQR', skewness: 'Skewness', kurtosis: 'Kurtosis' };
     const bad = want.filter(x => !NAMES[x]); if (bad.length) throw new Error('tabstat: unknown statistic ' + bad.join(', ') + ' — use mean sd n sum min max range var cv semean median p1 p5 p10 p25 p50 p75 p90 p95 p99 iqr skewness kurtosis');
     const st = vars.map(v => { const a = this.cxNum(v, mk); if (!a) throw new Error(v + ' is text — tabstat needs numeric variables'); return E.descNum(a, w); });
     const val = (s, k) => { if (!s.n) return NaN; const m = s.mean; let m2 = 0, m3 = 0, m4 = 0; for (let i = 0; i < s.n; i++) { const d = s.xs[i] - m; m2 += s.ws[i] * d * d; m3 += s.ws[i] * d ** 3; m4 += s.ws[i] * d ** 4; } m2 /= s.sw; m3 /= s.sw; m4 /= s.sw;
       return k === 'mean' ? m : k === 'sd' ? s.sd : k === 'n' || k === 'count' ? s.n : k === 'sum' ? m * s.sw : k === 'min' ? s.mn : k === 'max' ? s.mx : k === 'range' ? s.mx - s.mn : k === 'var' || k === 'variance' ? s.sd * s.sd : k === 'cv' ? s.sd / m : k === 'semean' ? s.sd / Math.sqrt(s.n) : k === 'iqr' ? this.cxPct(s, .75) - this.cxPct(s, .25) : k === 'skewness' ? m3 / Math.pow(m2, 1.5) : k === 'kurtosis' ? m4 / (m2 * m2) : this.cxPct(s, (k === 'median' ? 50 : Number(k.slice(1))) / 100); };
+    // build .133: by(g) as Stata's tabstat: a block per group (its name on the first line), then Total
+    if (O.by) {
+      if (O.by === true) throw new Error('by() needs a variable'); const gL = this.cxVarlist(String(O.by)); if (gL.bad.length || gL.vars.length !== 1) throw new Error('by() takes one variable');
+      const gv = gL.vars[0], ga = this.cxLab(gv, mk), lv = this.cxOrder(gv, [...new Set(ga.filter(v => v != null && v !== ''))]); if (lv.length > 200) throw new Error(gv + ' has ' + lv.length + ' groups; tabstat, by() takes at most 200 here');
+      const gw = Math.max(8, Math.min(16, gv.length, ...lv.map(l => String(l).length))), sub = l => { const m = new Uint8Array(ga.length); for (let i = 0; i < ga.length; i++) m[i] = ga[i] === l && (!mk || mk[i]) ? 1 : 0; return m; };
+      const stOf = m => vars.map(v => E.descNum(this.cxNum(v, m), w)), cell = (S, k) => S.map(x => R(k === 'n' || k === 'count' ? String(x.n) : G(val(x, k)), 10)).join('');
+      const glab = (this.effMeta(gv) || {}).label, rule = '-'.repeat(gw + 1) + '+' + '-'.repeat(10 * vars.length), out = [want.length === 1 ? 'Summary for variables: ' + vars.join(' ') : 'Summary statistics: ' + want.map(k => NAMES[k]).join(', '), 'Group variable: ' + gv + (glab && glab !== gv ? ' (' + glab + ')' : '') + ' ', '', R(this.abbr(gv, gw), gw) + ' |' + vars.map(v => R(this.abbr(v, 8), 10)).join(''), rule];
+      const block = (name, S) => want.forEach((k, j) => out.push(R(j ? '' : String(name).slice(0, gw), gw) + ' |' + cell(S, k)));
+      lv.forEach(l => { block(l, stOf(sub(l))); if (want.length > 1) out.push(rule); });
+      if (want.length === 1) out.push(rule); block('Total', st); out.push('-'.repeat(gw + 2 + 10 * vars.length));
+      return { tbl: out.join('\n'), res: want.length + ' statistic' + (want.length === 1 ? '' : 's') + ' for ' + vars.length + ' variable' + (vars.length === 1 ? '' : 's') + ' by ' + gv };
+    }
     const line = '-'.repeat(10 + 10 * vars.length), cv = String(O.columns || O.col || O.c || 'variables').toLowerCase();
     // build .122: columns(statistics): a row per variable, a column per statistic, as Stata
     if (/^s/.test(cv)) { const t2 = ['    Variable |' + want.map(k => R(NAMES[k], 10)).join(''), '-------------+' + '-'.repeat(10 * want.length), ...vars.map((v, j) => R(this.abbr(v, 12), 12) + ' |' + want.map(k => R(k === 'n' || k === 'count' ? String(st[j].n) : G(val(st[j], k)), 10)).join('')), '-'.repeat(14 + 10 * want.length)].join('\n');
@@ -383,6 +410,7 @@
       if (O.v) out.push("Cramér's V = ".padStart(28) + R(ch.V.toFixed(4), 8));
       if (O.chi2 && ch.smallShare > 0) out.push('', 'note: ' + Math.round(100 * ch.smallShare) + '% of cells have an expected count below 5 — the chi-square p-value may be inaccurate; use Fisher\'s exact test instead (Tests ▾ → Proportions & categorical tests).');
     }
+    else if (O.chi2 || O.v) out.push('', 'note: ' + (O.chi2 ? 'chi2' : "Cramér's V") + ' needs at least 2 rows and 2 columns with data; this table is ' + yL.length + ' × ' + xL.length + ', so no test was run');   // build .133
     return { tbl: out.map(x => x.replace(/\s+$/, '')).join('\n'), res: yL.length + ' × ' + xL.length + ' table · n ' + cntf(n) + (ch.error ? '' : ' · chi2(' + ch.df + ') = ' + ch.stat.toFixed(2) + ' · p = ' + this.fmtP(ch.p)) };
   }
   // The crosstab entry logged by the page (tabulate y x): Stata's table with the options typed in the console,

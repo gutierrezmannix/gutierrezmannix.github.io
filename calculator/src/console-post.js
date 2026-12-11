@@ -716,13 +716,14 @@
   // those rows leave the sample and the indicator is omitted ("note: 1.repair != 0 predicts failure perfectly")
   cePerfect(D) {
     for (let pass = 0; pass < 50; pass++) {
-      let hit = -1, y1 = 0, cnt = 0;
+      let hit = -1, y1 = 0, cnt = 0, lev = 1;
       for (let a = 0; a < D.est.length && hit < 0; a++) { const c = D.cols[D.est[a]]; if (!c.parts.length) continue;
-        let bin = true, first = null, same = true, k = 0; for (let r = 0; r < D.X.length; r++) { const x = D.X[r][a]; if (x !== 0 && x !== 1) { bin = false; break; } if (x === 1) { k++; const yy = D.y[r] ? 1 : 0; if (first === null) first = yy; else if (yy !== first) same = false; } }
-        if (bin && k && same && k < D.X.length) { hit = a; y1 = first; cnt = k; } }
+        let bin = true, first = null, same = true, k = 0, f0 = null, same0 = true, k0 = 0; for (let r = 0; r < D.X.length; r++) { const x = D.X[r][a]; if (x !== 0 && x !== 1) { bin = false; break; } const yy = D.y[r] ? 1 : 0; if (x === 1) { k++; if (first === null) first = yy; else if (yy !== first) same = false; } else { k0++; if (f0 === null) f0 = yy; else if (yy !== f0) same0 = false; } }
+        if (bin && k && same && k < D.X.length) { hit = a; y1 = first; cnt = k; lev = 1; }
+        else if (bin && k0 && same0 && k0 < D.X.length) { hit = a; y1 = f0; cnt = k0; lev = 0; } }   // build .133: the 0 rows too ("x == 0 predicts failure perfectly")
       if (hit < 0) return;
-      const c = D.cols[D.est[hit]], keep = D.X.map(x => x[hit] !== 1);
-      D.notes.push('note: ' + c.name + ' != 0 predicts ' + (y1 ? 'success' : 'failure') + ' perfectly;', '      ' + c.name + ' omitted and ' + this.fmtN(cnt) + ' obs not used.');
+      const c = D.cols[D.est[hit]], keep = D.X.map(x => x[hit] !== lev);
+      D.notes.push('note: ' + c.name + (lev ? ' != 0' : ' == 0') + ' predicts ' + (y1 ? 'success' : 'failure') + ' perfectly;', '      ' + c.name + ' omitted and ' + this.fmtN(cnt) + ' obs not used.');
       D.rows.forEach((i, r) => { if (!keep[r]) D.sample[i] = 0; });
       D.rows = D.rows.filter((_, r) => keep[r]); D.y = D.y.filter((_, r) => keep[r]); if (D.w) D.w = D.w.filter((_, r) => keep[r]);
       D.X = D.X.filter((_, r) => keep[r]).map(x => Float64Array.from(x.filter((_, q) => q !== hit)));
@@ -932,6 +933,11 @@
     // what the Regression page does not fit comes here: base levels other than the lowest (ib2., ibn., bn.), single
     // levels (2.race), noconstant, offsets, multiway clustering
     const fvBase = /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(body), vo0 = String(this.ceOptGet(OL, 'vce', 3) || '').trim(), clO0 = this.ceOptGet(OL, 'cluster', 2), multi = /^cl\w*\s+\S+\s+\S/i.test(vo0) || (clO0 && clO0 !== true && /\s/.test(String(clO0).trim()));
+    // build .133: a logit, poisson or ologit that the Regression page fits is checked here first, so a model Stata refuses
+    // prints Stata's error in the console (it printed nothing and opened an empty page)
+    if (/^(logit|logistic|poisson|ologit)$/.test(W) && !/^\s*svy\b/i.test(s) && body.replace(/\s+if\s.*$/, '').trim()) { const why = this.cePageCheck(s, W);
+      if (why === 'console' && W !== 'poisson') { try { return this.ceFitML(s, this.ceSpecOf(s), W); } catch (er) { return this.ceFail(String(er && er.message || er)); } }
+      if (why) return this.ceFail(why); }
     if (W === 'regress' && !(has('noconstant', 5) || has('hascons', 7) || has('clustertable', 8) || fvBase || multi)) return false;
     if (W === 'poisson' && !(has('exposure', 3) || has('offset', 3) || has('noconstant', 5) || fvBase || multi)) return false;
     if ((W === 'logit' || W === 'logistic') && !(has('offset', 3) || has('noconstant', 5) || fvBase || multi)) return false;
@@ -992,7 +998,7 @@
     const fam = cmd === 'poisson' ? 'poisson' : 'binomial', link = cmd === 'probit' ? 'probit' : lgt ? 'logit' : 'log';
     if (fam === 'binomial') this.cePerfect(D);
     const offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null;
-    if (fam === 'binomial') { for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0; if (D.y.every(v => v === D.y[0])) throw new Error('outcome does not vary; remember: 0 = negative outcome, all other nonmissing values = positive outcome'); }
+    if (fam === 'binomial') { for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0; if (D.y.every(v => v === D.y[0])) throw new Error('outcome does not vary; remember:\n                                  0 = negative outcome,\n        all other nonmissing values = positive outcome'); }
     else if (D.y.some(v => v < 0)) throw new Error(D.dep + ' must be greater than or equal to zero');
     const fit = this.ceGlmFit(D, fam, link, null, null, offR, 0);
     if (!fit.conv) throw new Error('convergence not achieved — the model may be separated (a predictor perfectly predicts the outcome)');
@@ -1175,6 +1181,30 @@
     if (vc.vce === 'cluster' && vc.G) vc.clv.forEach((v, j) => e.head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[j]) + ' clusters in ' + v + ')').padStart(78)));
     const famR = { gaussian: 'gaussian', binomial: 'binomial', poisson: 'poisson', gamma: 'Gamma', igaussian: 'inverse.gaussian', nbinomial: 'MASS::negative.binomial(' + (1 / k0) + ')' }[fam], linkR = link === 'power' ? (pw === -1 ? 'inverse' : 'power(' + pw + ')') : link;
     return this.ceFinish(s, e, 'm <- glm(' + (nt ? 'cbind(' + D.dep + ', ' + ntS + ' - ' + D.dep + ')' : D.dep) + ' ~ ' + this.ceRhs(D) + (off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '') + ', family = ' + famR + '(link = "' + linkR + '"), data = df)\nsummary(m)');
+  }
+
+  // build .133: what Stata says when it cannot fit a logit, poisson or ologit (r(2000) and friends); '' when it can
+  cePageCheck(s, W) {
+    let sp, D; try { sp = this.ceSpecOf(s); D = this.ceDesign(sp, { cons: true }); } catch (er) { return /^no observations$/.test(String(er && er.message)) ? 'no observations' : ''; }
+    const y = Array.from(D.y);
+    if (W === 'ologit') return new Set(y).size < 2 ? 'outcome does not vary' : '';
+    if (W === 'poisson') return y.some(v => v < 0) ? D.dep + ' must be greater than or equal to zero' : '';
+    const NV = 'outcome does not vary; remember:\n                                  0 = negative outcome,\n        all other nonmissing values = positive outcome';
+    for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0;
+    if (D.y.every(v => v === D.y[0])) return NV;
+    // one continuous predictor that splits the outcome: "outcome = x > 3 predicts data perfectly"
+    for (let a = 0; a < D.est.length; a++) { const c = D.cols[D.est[a]]; if (!c.parts.length) continue;
+      let lo0 = Infinity, hi0 = -Infinity, lo1 = Infinity, hi1 = -Infinity, bin = true;
+      for (let r = 0; r < D.X.length; r++) { const x = D.X[r][a]; if (x !== 0 && x !== 1) bin = false; if (D.y[r]) { lo1 = Math.min(lo1, x); hi1 = Math.max(hi1, x); } else { lo0 = Math.min(lo0, x); hi0 = Math.max(hi0, x); } }
+      if (bin) continue;
+      if (hi0 < lo1) return 'outcome = ' + c.name + ' > ' + this.stataG(hi0) + ' predicts data perfectly';
+      if (hi1 < lo0) return 'outcome = ' + c.name + ' <= ' + this.stataG(hi1) + ' predicts data perfectly'; }
+    this.cePerfect(D);
+    if (!D.y.length || D.y.every(v => v === D.y[0])) return [...D.notes, NV].join('\n');
+    if (D.rules && D.rules.length) return 'console';   // Stata drops the rows and fits the rest: the console's own fit prints that
+    let fit = null; try { fit = this.ceGlmFit(D, 'binomial', 'logit', null, null, null, 0); } catch (er) { fit = null; }
+    if (fit && !fit.conv) return 'convergence not achieved';
+    return '';
   }
 
   // ---------- dispatch ----------

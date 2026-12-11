@@ -50,6 +50,12 @@
     const r = x => { const v = Number(x.toPrecision(10)); return Math.abs(v) >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(v); };
     return allInt ? (w === 1 ? r(a) : r(a) + '–' + r(a + w - 1)) : r(a) + '–' + r(a + w);
   }
+  // build .133: categories of a numeric (labelled) variable in code order, as Stata's over() draws them; null keeps the natural order
+  cbCodeOrder(v, lx) {
+    const raw = this._raw, i = raw ? raw.names.indexOf(v) : -1, col = i >= 0 ? raw.cols[i] : null; if (!col || col.k !== 'n' || !lx) return null;
+    const lo = new Map(); for (let r = 0; r < lx.length && r < col.a.length; r++) { const k = lx[r], x = col.a[r]; if (k == null || k === '' || !Number.isFinite(x)) continue; const key = String(k); if (!lo.has(key) || x < lo.get(key)) lo.set(key, x); }
+    return lo.size ? [...lo.keys()].sort((a, b) => lo.get(a) - lo.get(b)) : null;
+  }
   cbCatLab(v, c, cap) {
     const base = this.groupLab(v) || [], mode = this.cbCatMode(v, c), info = this.cbCatInfo(v), mx = cap || 40;
     if (mode === 'each' || (!mode && info.distinct <= 40)) return base;  // automatic: group above 40 values; “each value” allowed up to the chart’s limit
@@ -276,7 +282,7 @@
     else if (id === 'groupbar' || id === 'stackcount') f.push(this.cbVarSel('x', 'For each category of', 'any'), this.cbVarSel('y', 'Split by', 'any'), this.cbChoice('stat', 'Show', [['count', 'Counts'], ['percent', '% within each category']], id === 'stackcount' ? 'count' : 'count'));
     else if (id === 'stack') f.push(this.cbVarSel('x', 'For each category of', 'any'), this.cbVarSel('y', 'Show the % of each', 'any'));
     else if (id === 'likert') { f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', 'Responses', 'any')); const lv = this.cbLevels(c.y, 9); f.push(this.cbText('order', 'Response order (low → high, separated by |)', lv.join('|'), 320), this.cbText('neutral', 'Neutral response (centered)', 'optional', 160)); }
-    else if (id === 'hist') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbText('bins', 'Number of bars (blank = automatic)', 'auto', 120), this.cbChoice('stat', 'Height', [['count', 'Count'], ['percent', 'Percent']], 'count'));
+    else if (id === 'hist') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbText('bins', 'Number of bars (blank = automatic)', 'auto', 120), this.cbChoice('stat', 'Height', [['density', 'Density (Stata default)'], ['count', 'Count'], ['percent', 'Percent'], ['fraction', 'Fraction']], 'count'));
     else if (id === 'box') f.push(this.cbVarSel('x', 'Numeric variable', 'num'));
     else if (id === 'gbox' || id === 'violin') { f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', 'Numeric variable', 'num')); if (id === 'violin') f.push(this.cbCheck('points', 'Show individual points')); }
     else if (id === 'density') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbVarSel('group', 'Compare groups', 'any', true));
@@ -397,14 +403,17 @@
     const prep = (kind, o) => E.csPrepare(kind, Object.assign({ mask, w }, o));
     // pies and donuts: one panel per category of the split variable, one legend
     if (id === 'pie' || id === 'donut') { need('x'); const d = prep(id, { x: lab(c.x), facet: c.facet ? lab(c.facet) : [], missing: !!c.missing, facetRequired: !!c.facet }); roles.series = c.x; roles.panels = c.facet || null; return { models: [E.cbModel(id, d, { sort: c.sort, other: +c.other || 0 })], data: d, roles }; }
-    if (id === 'bar' || id === 'dot') { need('x'); const st = c.stat || 'count'; if (st === 'mean' || st === 'sum') need('y'); const a = E.cbAggCat(lab(c.x), null, st === 'mean' || st === 'sum' ? num(c.y) : null, w, mask, { stat: st }); roles.cats = c.x;
+    if (id === 'bar' || id === 'dot') { need('x'); const st = c.stat || 'count'; if (st === 'mean' || st === 'sum') need('y'); const lx = lab(c.x), a = E.cbAggCat(lx, null, st === 'mean' || st === 'sum' ? num(c.y) : null, w, mask, { stat: st, catOrder: this.cbCodeOrder(c.x, lx) }); roles.cats = c.x;
       return { models: [{ type: 'cat', mode: id === 'dot' ? 'dot' : 'single', colorBy: 'cat', cats: a.cats, series: ['All'], seriesKeys: ['All'], vals: a.vals, pct: a.pct, table: a.table, headers: ['Category', st, 'n'], n: a.n, excluded: a.excluded, weighted: !!w }], data: a, roles }; }
     if (['groupbar', 'stackcount', 'stack', 'likert'].includes(id)) { need('x', 'y'); const kind = id === 'stack' ? 'stackcount' : id, d = prep(kind, { x: lab(c.x), y: lab(c.y), facet: c.facet ? lab(c.facet) : [], facetRequired: !!c.facet }); roles.cats = c.x; roles.series = c.y; roles.panels = c.facet || null;
       return { models: this.cbPanels(d, rr => E.cbModel(kind, rr, { stat: id === 'stack' ? 'percent' : c.stat, order: c.order, neutral: c.neutral })), data: d, roles }; }
     if (id === 'hist' || id === 'box') { need('x'); const d = E.descNum(this.nvA(c.x), w); if (!(d.n >= 2)) throw Error('Not enough valid values.'); roles.series = null;
       if (id === 'box') return { models: [{ type: 'box', groups: [E.cbBoxStats(c.x, d)], seriesKeys: [c.x], xTitle: c.x, n: d.n, excluded: d.missing, table: [[c.x, d.n, d.mn, d.q1, d.med, d.q3, d.mx, d.mean]], headers: ['Variable', 'n', 'Min', 'Q1', 'Median', 'Q3', 'Max', 'Mean'], note: 'Box = middle half of the values (Q1 to Q3); line = median; diamond = mean; whiskers reach 1.5 × the box length.' }], data: d, roles };
-      const bins = E.cbHistBins(d, +c.bins || 0), pct = c.stat === 'percent', tot = bins.reduce((t, b) => t + b.c, 0); if (pct) bins.forEach(b => { b.c = 100 * b.c / tot; });
-      return { models: [{ type: 'xy', bins, series: [], seriesKeys: ['All'], zero: true, pct, xTitle: c.x, yTitle: pct ? 'Percent' : (w ? 'Weighted count' : 'Count'), n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', pct ? 'Percent' : 'Count'], note: bins.length + ' bars of equal width' + (+c.bins ? '' : ' (Freedman–Diaconis rule)') + '.' }], data: d, roles }; }
+      // build .133: Stata's histogram heights: density (its default), fraction, percent or frequency
+      const bins = E.cbHistBins(d, +c.bins || 0), st = c.stat || 'count', pct = st === 'percent', tot = bins.reduce((t, b) => t + b.c, 0);
+      bins.forEach(b => { b.c = st === 'percent' ? 100 * b.c / tot : st === 'fraction' ? b.c / tot : st === 'density' ? b.c / (tot * ((b.b - b.a) || 1)) : b.c; });
+      const yT = { percent: 'Percent', fraction: 'Fraction', density: 'Density' }[st] || (w ? 'Weighted count' : 'Count');
+      return { models: [{ type: 'xy', bins, series: [], seriesKeys: ['All'], zero: true, pct, xTitle: c.x, yTitle: yT, n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', yT], note: bins.length + ' bars of equal width' + (+c.bins ? '' : ' (Freedman–Diaconis rule)') + '.' }], data: d, roles }; }
     if (id === 'gbox') { need('x', 'y'); const G = E.groupsOf(lab(c.x), this.nvA(c.y), w, 40), L = G.levels.filter(g => g.n >= 2 && isFinite(g.sd)).sort((a, b) => E.cbNatural(a.label, b.label)); if (L.length < 1) throw Error('Need at least one group with 2 or more values.'); roles.series = c.x;
       return { models: [{ type: 'box', groups: L.map(g => E.cbBoxStats(String(g.label), g)), seriesKeys: L.map(g => String(g.label)), showN: true, yTitle: c.y, xTitle: c.x, n: L.reduce((t, g) => t + g.n, 0), excluded: 0, table: L.map(g => [g.label, g.n, g.q1, g.med, g.q3, g.mean]), headers: ['Group', 'n', 'Q1', 'Median', 'Q3', 'Mean'], note: [G.capped ? 'Showing the 40 largest of ' + G.totalLevels + ' groups.' : '', (() => { const dr = G.levels.filter(g => !(g.n >= 2 && isFinite(g.sd))); return dr.length ? (dr.length === 1 ? 'Not drawn: "' + dr[0].label + '" has a single value.' : 'Not drawn: ' + dr.length + ' groups with a single value (' + dr.slice(0, 4).map(g => g.label).join(', ') + (dr.length > 4 ? '…' : '') + ').') : ''; })()].filter(Boolean).join(' ') }], data: G, roles }; }   /* build .117: dropped groups are named */
     if (['line', 'area', 'panel', 'multiline'].includes(id)) return this.cbTlCompute(id, c, w, mask, need, num, lab, roles);
