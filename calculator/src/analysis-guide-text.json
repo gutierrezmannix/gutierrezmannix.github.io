@@ -1,0 +1,626 @@
+{
+ "summary_t1": [
+  "Does a mean differ from a target value when I only have the mean, SD and n?",
+  "Use it when a report or table gives you a sample's mean, standard deviation and size but not the raw data, and you want to test that mean against a fixed value.",
+  "Read t and its p-value, then the confidence interval: a value outside the interval is one the data reject.",
+  "A report says 40 students averaged 72 (SD 9); is that different from the state mean of 70?",
+  "ttesti 40 72 9 70",
+  "rttest"
+ ],
+ "summary_t2": [
+  "Do two group means differ when I only have each group's mean, SD and n?",
+  "Use it to compare two independent groups from published summaries. It uses Welch's version, so the two groups may have different spreads.",
+  "Read the difference in means, its confidence interval and the p-value; the interval tells you how large the gap could plausibly be.",
+  "Compare mean turnout reported for 30 urban and 25 rural districts in a paper's table.",
+  "ttesti 30 61.2 8.4 25 55.9 10.1, unequal",
+  "rttest"
+ ],
+ "summary_tp": [
+  "Did scores change between two measurements of the same people, from summaries of the change?",
+  "Use it when you have the mean and SD of the before-after differences and the number of pairs, not the raw pairs.",
+  "Read the mean difference, its confidence interval and the p-value. The SD must be of the differences, not of each measurement.",
+  "A study reports that 24 students gained 3.1 points on average (SD of the gains 5.2).",
+  "ttesti 24 3.1 5.2 0",
+  "rttest"
+ ],
+ "prop1": [
+  "Is a share different from a target share?",
+  "Use it for one yes/no variable, such as the share who voted, tested against a fixed percentage.",
+  "Read the sample proportion, its confidence interval and the p-value of the test against the target.",
+  "Is the share of respondents who trust Congress different from 25 percent?",
+  "prtest trust == .25",
+  "rprtest"
+ ],
+ "prop2": [
+  "Do two groups have different shares of yes answers?",
+  "Use it to compare a yes/no outcome between two independent groups, such as men and women.",
+  "Read the difference in proportions, its confidence interval and the p-value.",
+  "Did a higher share of young people than older people sign the petition?",
+  "prtest signed, by(young)",
+  "rprtest"
+ ],
+ "binomial": [
+  "Is a share different from a target when the sample is small?",
+  "Use it instead of the one-proportion test when the sample is small or the share is close to 0 or 1, because it does not rely on a normal approximation.",
+  "Read the exact p-value and the Clopper–Pearson interval, which are reliable at any sample size.",
+  "7 of 12 committee votes went to the governor's party; is that more than half?",
+  "bitest vote == .5",
+  "rbitest"
+ ],
+ "gof": [
+  "Do the observed category counts match the shares I expected?",
+  "Use it to compare one categorical variable's counts with known or hypothesized shares, such as census shares.",
+  "Read chi-square and its p-value; then look at which categories have the largest gaps between observed and expected counts.",
+  "Does the party mix in your sample match the official vote shares?",
+  "* not built in; user-written versions exist (findit csgof)",
+  ""
+ ],
+ "fisher": [
+  "Are two categorical variables related when some cell counts are small?",
+  "Use it instead of chi-square when expected counts in some cells are below 5, as in small samples.",
+  "Read the exact p-value. It tests association only; use the row percentages to describe its direction.",
+  "In 30 municipalities, is having a female mayor related to adopting a gender quota?",
+  "tabulate female quota, exact",
+  "rtabulatetwoway"
+ ],
+ "mcnemar": [
+  "Did the share of yes answers change for the same people between two times?",
+  "Use it for paired yes/no data, such as the same respondents before and after a debate.",
+  "It looks only at people who changed their answer. Read chi-square, its p-value and the two change counts.",
+  "Did more panel respondents switch to supporting the reform than away from it?",
+  "mcc support_after support_before",
+  "repitab"
+ ],
+ "mcnemar_exact": [
+  "Did paired yes/no answers change, with few people who switched?",
+  "Use it instead of McNemar's chi-square when fewer than about 25 people changed their answer.",
+  "Read the exact p-value from the people who switched; those who answered the same twice do not count.",
+  "Only 9 of 60 legislators changed their vote between two readings.",
+  "mcc vote2 vote1   (the exact p-value is printed)",
+  "repitab"
+ ],
+ "mannwhitney": [
+  "Do two independent groups differ when the outcome is skewed or ordinal?",
+  "Use it instead of a t-test when the outcome is ranked (like a 1 to 5 scale) or strongly skewed.",
+  "Read z, its p-value and the rank-biserial effect size; it compares whole distributions, not means.",
+  "Do trust ratings (1 to 5) differ between urban and rural respondents?",
+  "ranksum trust, by(urban)",
+  "rranksum"
+ ],
+ "signedrank": [
+  "Did paired values change when the differences are skewed?",
+  "Use it instead of a paired t-test for before-after or matched data that are ranked or skewed.",
+  "Read z and its p-value; the location estimate describes a typical change.",
+  "Did students' interest in politics (1 to 7) change after the course?",
+  "signrank after = before",
+  "rsignrank"
+ ],
+ "kruskal": [
+  "Do three or more independent groups differ when the outcome is skewed or ordinal?",
+  "Use it instead of one-way ANOVA for ranked or skewed outcomes across several groups.",
+  "Read chi-square (with ties) and its p-value; follow up with pairwise comparisons to see which groups differ.",
+  "Does satisfaction with democracy (1 to 4) differ across five regions?",
+  "kwallis satisfaction, by(region)",
+  "rkwallis"
+ ],
+ "friedman": [
+  "Do people rate several conditions differently, using ranks?",
+  "Use it when the same people or units rate three or more conditions and the outcome is ranked or skewed.",
+  "Read the chi-square statistic and its p-value; then compare the mean ranks of the conditions.",
+  "The same 20 experts rank four policy proposals.",
+  "* not built in; user-written versions exist (findit friedman)",
+  ""
+ ],
+ "welch_anova": [
+  "Do group means differ when the groups have different spreads?",
+  "Use it instead of classic one-way ANOVA when group variances or sizes differ a lot.",
+  "Read F with its adjusted degrees of freedom and the p-value; follow up with Games–Howell comparisons.",
+  "Compare average campaign spending across party families with very different spreads.",
+  "* oneway gives Bartlett's test only; Welch's F is user-written (findit welch).  regress spend i.family, vce(robust)  then  testparm i.family  is close",
+  "roneway"
+ ],
+ "factorial": [
+  "Do two or more categorical factors, and their combination, affect a mean?",
+  "Use it when the outcome is numeric and you have two or more grouping factors, such as treatment and gender.",
+  "Read the interaction first: if it matters, describe each factor's effect within levels of the other.",
+  "Does a get-out-the-vote message work differently for young and older voters?",
+  "anova turnout message##agegroup",
+  "ranova"
+ ],
+ "ancova": [
+  "Do groups differ after taking a numeric covariate into account?",
+  "Use it to compare group means while holding a numeric covariate, such as a pretest score, constant.",
+  "Read the group effect adjusted for the covariate; check whether the covariate's slope differs by group.",
+  "Do three teaching methods differ in final scores after adjusting for the pretest?",
+  "anova final i.method c.pretest",
+  "ranova"
+ ],
+ "repeated": [
+  "Does a mean change across three or more measurements of the same people?",
+  "Use it when each person is measured under every condition or at every wave.",
+  "Read the within-subject F test and its corrected p-value (Greenhouse–Geisser) when sphericity fails.",
+  "Does trust in government change across three survey waves of the same panel?",
+  "anova trust id wave, repeated(wave)",
+  "ranova"
+ ],
+ "tukey": [
+  "Which pairs of groups differ after an ANOVA?",
+  "Use it after a significant one-way ANOVA to compare every pair of groups while controlling for testing many pairs.",
+  "Read each pair's difference, adjusted confidence interval and adjusted p-value.",
+  "After finding that income differs across four regions, which regions differ from each other?",
+  "pwmean income, over(region) mcompare(tukey) effects",
+  "rpwmean"
+ ],
+ "gameshowell": [
+  "Which pairs of groups differ when the groups have unequal spreads?",
+  "Use it instead of Tukey after a Welch ANOVA, when group variances differ.",
+  "Read each pair's difference, interval and adjusted p-value.",
+  "Which party families differ in spending when their spreads are very different?",
+  "* not built in; user-written versions exist (findit games-howell).  pwmean gives Tukey, Dunnett and others",
+  "rpwmean"
+ ],
+ "dunnett": [
+  "Does each treatment group differ from one control group?",
+  "Use it when you only care about comparing each group with a single control, not every pair.",
+  "Read each treatment-versus-control difference and its adjusted p-value.",
+  "Compare three messages with the no-message control group.",
+  "pwmean turnout, over(message) mcompare(dunnett) effects",
+  "rpwmean"
+ ],
+ "contrasts": [
+  "Does a specific planned comparison of group means hold?",
+  "Use it when you decided before seeing the data which combination of groups to compare.",
+  "Read each contrast's estimate, confidence interval and adjusted p-value.",
+  "Is the average of the two treatment groups different from the control?",
+  "anova y group  then  contrast {group -2 1 1}",
+  "rcontrast"
+ ],
+ "pairwise": [
+  "Which pairs differ, with p-values adjusted for many tests?",
+  "Use it for all pairwise comparisons with Bonferroni, Holm or a similar correction.",
+  "Read the adjusted p-values; the unadjusted ones overstate how many differences are real.",
+  "Compare attitudes across six age groups, pair by pair.",
+  "pwmean y, over(group) mcompare(bonferroni) effects",
+  "rpwmean"
+ ],
+ "multinomial": [
+  "What predicts a choice among three or more unordered options?",
+  "Use it when the outcome is a category with no order, such as party vote choice.",
+  "Read each coefficient as the change in log odds of that category relative to the base category; relative-risk ratios are easier to explain.",
+  "What predicts voting Left, Center or Right rather than abstaining?",
+  "mlogit vote age educ i.woman, baseoutcome(0) rrr",
+  "rmlogit"
+ ],
+ "probit": [
+  "What predicts a yes/no outcome, with a probit link?",
+  "Use it like logit for a binary outcome when your field or a model you replicate uses probit.",
+  "Coefficients are in standard-normal units; read average marginal effects for changes in probability.",
+  "Does education predict whether someone voted?",
+  "probit voted educ age  then  margins, dydx(*)",
+  "rprobit"
+ ],
+ "negbin": [
+  "What predicts a count when the counts vary more than Poisson allows?",
+  "Use it for count outcomes, such as the number of protests, when the variance is larger than the mean.",
+  "Read incidence-rate ratios; check the alpha test to see whether Poisson would have been enough.",
+  "What predicts the number of bills a legislator sponsors?",
+  "nbreg bills seniority i.party, irr",
+  "rnbreg"
+ ],
+ "hurdle": [
+  "What predicts whether a count is zero, and how large it is when it is not?",
+  "Use it when zeros come from a separate decision, such as whether to donate at all, and positive counts from another.",
+  "Read the binary part (any versus none) and the count part (how many, given some) separately.",
+  "What predicts whether a citizen contacts officials at all, and how often?",
+  "* churdle is for continuous outcomes; for counts: ssc install hnblogit",
+  ""
+ ],
+ "zeroinfl": [
+  "What predicts a count with more zeros than a count model expects?",
+  "Use it when some units can never have the event (structural zeros) and others can have zero by chance.",
+  "Read the inflation part (who is always zero) and the count part separately; compare with a plain negative binomial.",
+  "Number of protests in municipalities where many never protest.",
+  "zinb protests pop i.region, inflate(urban) irr",
+  "rzinb"
+ ],
+ "robustreg": [
+  "How do the coefficients change if a few large outliers are down-weighted?",
+  "Use it to check whether a regression depends on a few extreme cases. It changes the estimates, not only the standard errors.",
+  "Compare its coefficients with ordinary regression; big changes mean outliers drive the result.",
+  "Is the link between GDP and spending driven by two oil states?",
+  "rreg spending gdp",
+  "rrreg"
+ ],
+ "quantile": [
+  "Does a predictor shift the median or the top of the outcome, not just its mean?",
+  "Use it when the effect may differ across the outcome's distribution, such as at low and high incomes.",
+  "Read each coefficient as the change in that quantile; compare several quantiles.",
+  "Does education raise the 90th percentile of income more than the median?",
+  "qreg income educ, quantile(.5)",
+  "rqreg"
+ ],
+ "spline": [
+  "Is a predictor's effect curved rather than a straight line?",
+  "Use it when a scatter plot shows a bend that a straight line misses, such as age effects.",
+  "Read the plotted fitted curve rather than the individual spline coefficients.",
+  "Does turnout rise with age and then fall after 70?",
+  "mkspline agesp = age, cubic nknots(4)  then  regress turnout agesp*",
+  "rmkspline"
+ ],
+ "gam": [
+  "What shape does each predictor's effect take, without choosing it in advance?",
+  "Use it to let the data show smooth curves for several numeric predictors at once.",
+  "Read the smooth-term plots and their effective degrees of freedom; near 1 means close to a line.",
+  "How do age and income each relate to political interest?",
+  "* no built-in command (npregress kernel is the nearest)",
+  ""
+ ],
+ "mixed": [
+  "How much do outcomes vary between groups, and what predicts them, with nested data?",
+  "Use it when people are nested in groups, such as students in schools or respondents in countries.",
+  "Read the fixed effects like regression coefficients, and the variance of the random intercept for how much groups differ.",
+  "Do student test scores depend on family income, with schools varying?",
+  "mixed score income || school:",
+  "memixed"
+ ],
+ "glmm": [
+  "What predicts a yes/no or count outcome in nested data?",
+  "Use it for binary or count outcomes when observations are grouped, such as voters within districts.",
+  "Read odds or rate ratios for the predictors and the group variance for between-group differences.",
+  "Does age predict voting, with districts varying in turnout?",
+  "melogit voted age || district:, or",
+  "memelogit"
+ ],
+ "panel_fe": [
+  "What changes in an outcome when a predictor changes within the same unit over time?",
+  "Use it with panel data to remove stable differences between units, such as countries.",
+  "Read coefficients as within-unit associations; stable traits drop out.",
+  "Does a country's democracy score rise when its GDP rises?",
+  "xtset country year  then  xtreg democracy gdp, fe vce(cluster country)",
+  "xtxtreg"
+ ],
+ "panel_re": [
+  "What predicts a panel outcome, assuming unit effects are unrelated to the predictors?",
+  "Use it with panel data when you also need effects of traits that do not change over time.",
+  "Read coefficients and the share of variance due to units (rho); a Hausman test compares it with fixed effects.",
+  "Does region, which never changes, predict party support across waves?",
+  "xtreg support educ i.region, re",
+  "xtxtreg"
+ ],
+ "panel_dynamic": [
+  "How does an outcome depend on its own past in a short panel?",
+  "Use it when last period's outcome affects this period's, with many units and few periods.",
+  "Read the lagged outcome's coefficient, then check the Arellano–Bond AR(2) test and the Hansen test.",
+  "Does last year's protest count predict this year's, across 100 cities?",
+  "xtabond protests gdp, lags(1)",
+  "xtxtabond"
+ ],
+ "decompose": [
+  "What part of a series is trend, what part is season, and what is left?",
+  "Use it on a regularly spaced series with a seasonal cycle, such as monthly approval ratings.",
+  "Look at the trend line first, then the size of the seasonal swing compared with the remainder.",
+  "Separate the seasonal pattern from the trend in monthly homicide counts.",
+  "* Stata has no STL; tssmooth ma  gives a moving-average trend",
+  "tstssmooth"
+ ],
+ "naive": [
+  "What is a simple baseline forecast for a series?",
+  "Use it as a baseline: every future value equals the last observed value. Any serious model should beat it.",
+  "Compare other forecasts' errors with this one's.",
+  "Forecast next year's turnout as this year's turnout.",
+  "tsappend, add(5)  then  replace y = L.y if missing(y)",
+  "tstsappend"
+ ],
+ "snaive": [
+  "What is a simple baseline forecast for a seasonal series?",
+  "Use it as a seasonal baseline: each month is forecast by the same month last year.",
+  "Compare other seasonal forecasts' errors with this one's.",
+  "Forecast each month of tourism arrivals with last year's same month.",
+  "tsappend, add(12)  then  replace y = L12.y if missing(y)",
+  "tstsappend"
+ ],
+ "drift": [
+  "What is a baseline forecast for a series with a steady trend?",
+  "Use it as a trend baseline: the series keeps its average past change.",
+  "Compare other forecasts with it; a model that cannot beat it adds little.",
+  "Forecast population growth by extending its average yearly change.",
+  "* no built-in command: regress D.y, then add the constant to the last value",
+  ""
+ ],
+ "ets": [
+  "How do level, trend and season combine to forecast a series?",
+  "Use it for short-term forecasts of series with a trend or seasonal pattern.",
+  "Read the chosen model type and the forecast intervals, which widen with the horizon.",
+  "Forecast quarterly unemployment for the next two years.",
+  "tssmooth hwinters f = y, forecast(8)",
+  "tstssmooth"
+ ],
+ "arima": [
+  "How does a series depend on its own past values and past shocks?",
+  "Use it to model and forecast one regularly spaced series without seasonality.",
+  "Read the AR and MA terms, then check that residuals look like white noise (Ljung–Box test).",
+  "Model and forecast yearly inflation.",
+  "arima inflation, arima(1,1,1)",
+  "tsarima"
+ ],
+ "sarima": [
+  "How does a series depend on its past, including the same season last year?",
+  "Use it for seasonal series, such as monthly or quarterly data with a yearly cycle.",
+  "Read the seasonal and non-seasonal terms, then check the residual tests.",
+  "Forecast monthly electricity demand.",
+  "arima y, arima(1,1,1) sarima(1,1,1,12)",
+  "tsarima"
+ ],
+ "tsreg": [
+  "What predicts a time series once its own autocorrelation is accounted for?",
+  "Use it to estimate effects of predictors on a series while modelling correlated errors.",
+  "Read predictor coefficients as in regression; the ARMA terms handle the leftover correlation.",
+  "Does unemployment predict presidential approval month to month?",
+  "arima approval unemp, ar(1)",
+  "tsarima"
+ ],
+ "ardl": [
+  "How do current and past values of a predictor affect an outcome over time?",
+  "Use it when effects build up over several periods, such as policy effects that take time.",
+  "Read short-run (current) and long-run (summed) effects.",
+  "How do past interest-rate changes affect housing starts?",
+  "* user-written: ssc install ardl  then  ardl y x, lags(2 2)",
+  ""
+ ],
+ "var": [
+  "How do several series affect each other over time?",
+  "Use it when variables move together and each may influence the others, such as GDP and unemployment.",
+  "Read impulse responses and Granger causality tests rather than the many coefficients.",
+  "Do approval and economic sentiment move each other?",
+  "var approval sentiment, lags(1/2)",
+  "tsvar"
+ ],
+ "vecm": [
+  "Do several trending series share a long-run equilibrium?",
+  "Use it when series are non-stationary but tend to move together over the long run (cointegrated).",
+  "Read the cointegration rank test first, then the adjustment (alpha) coefficients.",
+  "Do wages and prices share a long-run relationship?",
+  "vecrank wages prices  then  vec wages prices, rank(1)",
+  "tsvec"
+ ],
+ "breaks": [
+  "Did the relationship in a series change at some date?",
+  "Use it to find dates when a regression's coefficients shifted, such as after a reform.",
+  "Read the estimated break dates and the sup-F test; check that the dates make substantive sense.",
+  "Did the link between spending and growth change after 2008?",
+  "regress growth spending  then  estat sbsingle",
+  "tsestatsbsingle"
+ ],
+ "countts": [
+  "What predicts counts observed over time?",
+  "Use it for event counts per period, such as monthly protests, that depend on past counts.",
+  "Read rate ratios for predictors and for the lagged count term.",
+  "Do protests this month depend on last month's protests and on inflation?",
+  "poisson protests L.protests inflation, irr",
+  "rpoisson"
+ ],
+ "km": [
+  "How long until an event happens, and do groups differ?",
+  "Use it when you follow units until an event, and some are still waiting when observation ends (censored).",
+  "Read the survival curves and the median time; the log-rank test compares groups.",
+  "How long do cabinets survive, and do coalitions last as long as single-party cabinets?",
+  "stset duration, failure(ended)  then  sts graph, by(coalition)  and  sts test coalition",
+  "ststs"
+ ],
+ "cox": [
+  "What predicts how soon an event happens?",
+  "Use it to relate predictors to the timing of an event without assuming a shape for the baseline risk.",
+  "Read hazard ratios: above 1 means the event comes sooner. Check the proportional-hazards test.",
+  "Do minority governments fall sooner?",
+  "stcox minority seats  then  estat phtest",
+  "ststcox"
+ ],
+ "survreg": [
+  "How do predictors stretch or shrink the time until an event?",
+  "Use it when you are willing to assume a distribution for event times, such as Weibull.",
+  "Read time ratios: above 1 means a longer time until the event.",
+  "Do peace agreements with third-party guarantees last longer?",
+  "streg guarantee, distribution(weibull) time",
+  "ststreg"
+ ],
+ "pca": [
+  "Can many related numeric variables be summarized by a few components?",
+  "Use it to reduce many correlated items to a few summary scores, such as an index.",
+  "Read the variance explained by each component and which variables load on it.",
+  "Combine eight democracy indicators into one or two scores.",
+  "pca v1-v8  then  screeplot",
+  "mvpca"
+ ],
+ "efa": [
+  "Do my survey items reflect a few underlying factors?",
+  "Use it to see whether items group into hidden dimensions, such as types of trust.",
+  "Read the rotated loadings: items with large loadings on the same factor belong together.",
+  "Do ten trust items split into political and social trust?",
+  "factor t1-t10, factors(2)  then  rotate, promax",
+  "mvfactor"
+ ],
+ "bootstrap": [
+  "How uncertain is a statistic when its formula is unknown or the data are skewed?",
+  "Use it to get a confidence interval by resampling rows, for medians or other statistics.",
+  "Read the bootstrap confidence interval; more replications make it more stable.",
+  "A confidence interval for median household income.",
+  "bootstrap r(p50), reps(1000): summarize income, detail",
+  "rbootstrap"
+ ],
+ "permutation": [
+  "Is a group difference larger than shuffled labels would give?",
+  "Use it to test a two-group difference without assuming a distribution, by shuffling group labels.",
+  "Read the share of shuffles with a difference at least as large as the observed one.",
+  "Is the gender gap in a small experiment's outcome real?",
+  "permute treat diff=(r(mu_2)-r(mu_1)), reps(5000): ttest y, by(treat)",
+  "rpermute"
+ ],
+ "power_t": [
+  "How many people do I need to detect a difference in means?",
+  "Use it before collecting data, or to check what a finished study could detect.",
+  "Read the required sample size, or the power for the size you have; 80 percent power is the usual target.",
+  "How many students per group to detect a 5-point gain with SD 12?",
+  "power twomeans 70 75, sd(12)",
+  "pss-2powertwomeans"
+ ],
+ "power_prop": [
+  "How many people do I need to detect a difference in shares?",
+  "Use it to plan a survey or experiment with a yes/no outcome.",
+  "Read the sample size per group, or the power for a given size.",
+  "How many voters per arm to detect turnout of 45 versus 50 percent?",
+  "power twoproportions .45 .50",
+  "pss-2powertwoproportions"
+ ],
+ "power_corr": [
+  "How many cases do I need to detect a correlation?",
+  "Use it to plan a study of the link between two numeric variables.",
+  "Read the required sample size; small correlations need large samples.",
+  "How many districts to detect a correlation of 0.3?",
+  "power onecorrelation 0 .3",
+  "pss-2poweronecorrelation"
+ ],
+ "power_anova": [
+  "How many people per group do I need for a one-way ANOVA?",
+  "Use it to plan a study comparing three or more group means.",
+  "Read the sample size per group for the effect size (Cohen's f) you expect.",
+  "How many per group for four teaching methods with a medium effect?",
+  "power oneway 70 72 74 76, varerror(100)",
+  "pss-2poweroneway"
+ ],
+ "precision": [
+  "How many cases do I need for a given margin of error?",
+  "Use it to plan a survey that should estimate a mean or share within a chosen margin.",
+  "Read the sample size needed for that margin at your confidence level.",
+  "How many respondents for a ±3 point margin on a vote share?",
+  "ciwidth onemean, sd(15) width(4)",
+  "pss-3ciwidth"
+ ],
+ "survey_desc": [
+  "What are the population estimates from a weighted survey with strata and clusters?",
+  "Use it for survey data with sampling weights, strata or primary sampling units.",
+  "Read the design-based estimates and standard errors; they are usually wider than simple-random-sample ones.",
+  "Estimate the national share who trust the police from ENVIPE.",
+  "svyset upm [pw=fac], strata(est)  then  svy: proportion trust",
+  "svysvyestimation"
+ ],
+ "survey_test": [
+  "Do groups differ in a weighted survey with strata and clusters?",
+  "Use it to compare means or test associations while respecting the survey design.",
+  "Read the design-adjusted F or chi-square test and its p-value.",
+  "Does victimization differ between urban and rural areas in ENVIPE?",
+  "svy: tabulate victim urban",
+  "svysvytabulatetwoway"
+ ],
+ "impute": [
+  "How do my regression results look if missing values are imputed?",
+  "Use it when several variables have missing values and dropping incomplete rows would lose many cases.",
+  "Read the pooled coefficients and their standard errors, which include imputation uncertainty.",
+  "Regress income on education when a fifth of incomes are missing.",
+  "mi set wide  then  mi register imputed income  then  mi impute chained (regress) income = educ, add(20)  then  mi estimate: regress income educ",
+  "mimiimputechained"
+ ],
+ "missing": [
+  "Which variables are missing, and do they go missing together?",
+  "Use it before modelling to see how much data you would lose and which patterns are common.",
+  "Read each variable's missing count and the most common patterns of missingness.",
+  "How many respondents skipped both income and vote?",
+  "misstable summarize  then  misstable patterns",
+  "rmisstable"
+ ],
+ "ridge": [
+  "How well can many correlated predictors predict an outcome?",
+  "Use it for prediction when predictors are many or highly correlated; it shrinks all coefficients.",
+  "Read holdout prediction error; coefficients are shrunk and are not for inference.",
+  "Predict turnout from 40 survey items.",
+  "elasticnet linear turnout x1-x40, alpha(0)",
+  "lassoelasticnet"
+ ],
+ "lasso": [
+  "Which predictors matter most for predicting an outcome?",
+  "Use it to pick a small set of predictors from many, for prediction.",
+  "Read which coefficients are not zero and the holdout error; selected variables are not proof of causes.",
+  "Which of 40 items predict vote choice?",
+  "lasso linear y x1-x40",
+  "lassolasso"
+ ],
+ "elastic": [
+  "How can I predict an outcome from many predictors, mixing ridge and lasso?",
+  "Use it when predictors are many and correlated and you still want some selection.",
+  "Read the chosen mixing value (alpha), the holdout error and the non-zero coefficients.",
+  "Predict support for a reform from many attitude items.",
+  "elasticnet linear y x1-x40",
+  "lassoelasticnet"
+ ],
+ "tree": [
+  "Which simple splits of the predictors best sort cases by outcome?",
+  "Use it for an easy-to-explain set of if-then rules that predict an outcome.",
+  "Read the tree from the top; check holdout accuracy, since deep trees overfit.",
+  "Which combinations of age and education best predict voting?",
+  "* no built-in command in Stata",
+  ""
+ ],
+ "classification": [
+  "How good are predicted probabilities at sorting yes from no?",
+  "Use it after a logit or other model to judge its predictions.",
+  "Read AUC (0.5 is chance, 1 is perfect), the confusion table at your cutoff, and calibration.",
+  "How well does a logit model predict who votes?",
+  "logit voted age educ  then  lroc  and  estat classification",
+  "rlogisticpostestimation"
+ ],
+ "kmeans": [
+  "Do cases fall into a few groups of similar values?",
+  "Use it to explore whether observations form clusters on several numeric variables.",
+  "Read each cluster's size and means; the number of clusters is your choice, so compare several.",
+  "Group countries by their economic and social indicators.",
+  "cluster kmeans gdp educ health, k(3) name(cl)",
+  "mvcluster"
+ ],
+ "hierarchical": [
+  "How do cases group together step by step?",
+  "Use it to see a tree of nested groupings, then cut it into a chosen number of clusters.",
+  "Read the dendrogram; long vertical lines show well-separated groups.",
+  "Group states by their policy profiles.",
+  "cluster wardslinkage x1-x5  then  cluster dendrogram",
+  "mvcluster"
+ ],
+ "merge": [
+  "How do I add variables from another file by a shared id?",
+  "Use it to join two datasets on key variables, such as adding state data to individuals.",
+  "Read the match report: how many rows matched, and how many came from only one file.",
+  "Add state GDP to each respondent by state code.",
+  "merge m:1 state using states.dta",
+  "dmerge"
+ ],
+ "append": [
+  "How do I stack the rows of two files with the same variables?",
+  "Use it to combine waves or samples that have the same variables.",
+  "Check that variables with the same name have the same type and meaning in both files.",
+  "Stack the 2020 and 2024 survey waves.",
+  "append using wave2024.dta",
+  "dappend"
+ ],
+ "long": [
+  "How do I turn one row per person with several columns into one row per measurement?",
+  "Use it when repeated measures are stored side by side (score2020, score2021) and a method needs them stacked.",
+  "Check the new id, time and value columns in the preview.",
+  "Turn vote2018, vote2021 and vote2024 into one vote column with a year column.",
+  "reshape long vote, i(id) j(year)",
+  "dreshape"
+ ],
+ "wide": [
+  "How do I turn one row per measurement into one row per person?",
+  "Use it when each person has several rows and you need one column per time point.",
+  "Check that each id and time combination appears only once before reshaping.",
+  "Turn a panel with a year column into vote2018, vote2021 and vote2024.",
+  "reshape wide vote, i(id) j(year)",
+  "dreshape"
+ ],
+ "duplicates": [
+  "Are there repeated ids or repeated rows?",
+  "Use it before merging or reshaping, which need unique keys.",
+  "Read how many key combinations repeat and inspect them before dropping any.",
+  "Check that each respondent id appears once.",
+  "duplicates report id  then  duplicates list id",
+  "dduplicates"
+ ]
+}
