@@ -571,7 +571,9 @@ export function profileCol(raw, idx, screen) {
   }
   let labShare = 0;
   if (type === 'numeric' && hasVL && !overflow) { const vm = raw.vlabs[nm]; let lab = 0; for (const k of lv.keys()) { const x = Number(k); if (isFinite(x) && vm.has(x) && String(vm.get(x)).trim() !== String(x)) lab++; } labShare = distinct ? lab / distinct : 0; }
-  const idLike = type === 'numeric' && allInt && !hasVL && distinct > 15 && /^(strata|estrato|stratum|psu|upm|cluster|conglom|segment|region|regi[oó]n|prov|province|provincia|estado|state|dept|departamento|municip|municipio|district|distrito|canton|cant[oó]n|county|ccode|cow|iso_?n|country_?id|cntry_?id|pais|id|idnum|uniq_?id|hhid|pid|respid|school|schoolid|classid|parish|ward|zone|zona|area_?code|fips)(_?\d*|_?code|_?id)?$/i.test(nm);
+  // build .133: a column whose every value differs (1, 2, … 200) identifies rows; it is not a set of categories
+  const allUnique = !overflow && step === 1 && distinct === nonblank;
+  const idLike = type === 'numeric' && allInt && !hasVL && distinct > 15 && !allUnique && /^(strata|estrato|stratum|psu|upm|cluster|conglom|segment|region|regi[oó]n|prov|province|provincia|estado|state|dept|departamento|municip|municipio|district|distrito|canton|cant[oó]n|county|ccode|cow|iso_?n|country_?id|cntry_?id|pais|id|idnum|uniq_?id|hhid|pid|respid|school|schoolid|classid|parish|ward|zone|zona|area_?code|fips)(_?\d*|_?code|_?id)?$/i.test(nm);
   if (type === 'numeric') { treatAs = (((hasVL && distinct <= 12) && !scaleLike) || (hasVL && distinct > 12 && labShare >= 0.6) || idLike || (distinct <= 3 && allInt && distinct >= 2)) ? 'categorical' : 'numeric'; }
   else { treatAs = 'categorical'; }
   const canToggle = (type === 'numeric' && allInt && distinct >= 2 && distinct <= 1200) || (type === 'numeric' && distinct <= 15 && distinct >= 2) || (type === 'categorical' && numShare >= 0.9 && nonblank > 0);

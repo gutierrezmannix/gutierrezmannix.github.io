@@ -1396,6 +1396,16 @@ code, kbd, samp { font-family: var(--font-mono); }
 .mf-cpbtn kbd{font-family:var(--fMono,'Space Mono',monospace);font-size:10px;font-weight:400;opacity:.75;margin-left:4px}
 @media (max-width:900px){.cp{grid-template-columns:minmax(0,1fr)}.cp-rev,.cp-vars{display:none}.cp-sug{left:12px;right:12px}}
 .cp-item.cp-after{margin-top:-10px}
+
+/* build .133: phones — one scrolling row of toolbar buttons instead of a third of the screen, no keyboard hints, and the
+   console page uses the room above the bottom bar */
+@media (max-width:899px){
+  .mf-top-row{flex-wrap:nowrap !important;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  .mf-top-row>*{flex-shrink:0}
+  .mf-top-row kbd,.mf-cpbtn kbd{display:none}
+  .cp{min-height:300px}
+  .cp-res{min-height:120px}
+}
 </style><sc-if value="{{ cpShow }}" hint-placeholder-val="{{ false }}"><div data-screen-label="Console">{{ cpEl }}</div></sc-if><!-- GM26 console page end -->
       <div class="mf-grid" style="grid-template-columns: {{ layoutCols }}; {{ cpGridHide }}">
         <div class="mf-col-data" style="{{ mfAsideStyle }}">
@@ -4198,7 +4208,7 @@ code, kbd, samp { font-family: var(--font-mono); }
         <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46ch;">{{ sbVar }}</span>
       </div>
       <nav class="mf-bottom" style="{{ mfBottomStyle }}" aria-label="Panes">
-        <sc-for list="{{ mfBottomTabs }}" as="b" hint-placeholder-count="5"><button sc-camel-on-click="{{ b.click }}" style="{{ b.style }}">{{ b.label }}</button></sc-for>
+        <sc-for list="{{ mfBottomTabs }}" as="b" hint-placeholder-count="5"><button type="button" sc-camel-on-click="{{ b.click }}" style="{{ b.style }}" aria-current="{{ b.cur }}">{{ b.label }}</button></sc-for>
       </nav>
     </section>
   </sc-if>
