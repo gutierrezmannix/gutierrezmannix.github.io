@@ -37,7 +37,11 @@ function makeDesign(ctx) {
   const nPSU = new Array(slab.length).fill(0), seen = new Set(); for (const i of dRows) if (!seen.has(cl[i])) { seen.add(cl[i]); nPSU[sc[i]]++; }
   const degf = new Set(S.map(i => cl[i])).size - new Set(S.map(i => sc[i])).size;
   if (!est) ctx.note('Domain estimation retains the full sampled design before subsetting the analytic domain.');
-  return { S, w: S.map(i => wt[i]), cl: S.map(i => cl[i]), sc: S.map(i => sc[i]), slab, nPSU, degf };
+  // build .132: Stata's survey header — strata and PSUs of the design rows, the population size (sum of the weights) and,
+  // for a domain (subpop), the subpopulation's observations and size
+  const nStr = new Set(dRows.map(i => sc[i])).size, nPsuAll = new Set(dRows.map(i => cl[i])).size, popsize = dRows.reduce((t, i) => t + wt[i], 0);
+  const head = { nStrata: nStr, nPSU: nPsuAll, nObs: dRows.length, popsize, degf: new Set(dRows.map(i => cl[i])).size - nStr, subN: est ? null : S.length, subSize: est ? null : S.reduce((t, i) => t + wt[i], 0) };
+  return { S, w: S.map(i => wt[i]), cl: S.map(i => cl[i]), sc: S.map(i => sc[i]), slab, nPSU, degf, head };
 }
 // svyrecvar(x) for the domain rows: x is an array of rows (one per domain row) with p columns
 function recvar(des, x) {
@@ -68,16 +72,26 @@ register(['survey_desc', 'survey_test'], ctx => {
   const des = makeDesign(ctx), d = ctx.d, S = des.S;
   if (ctx.id === 'survey_desc') {
     need(ctx.variables.length > 0, "'termlabels' must be a character vector of length at least one");
-    const names = [], cols = [];
+    const names = [], cols = [], parts = [];
     for (const v of ctx.variables) {
       const c = d.get(v);
-      if (isFactor(c)) c.levels.forEach((l, j) => { names.push(v + l); cols.push(S.map(i => c.codes[i] === j ? 1 : 0)); });
-      else if (isNumVec(Array.from(c))) { names.push(v); cols.push(S.map(i => c[i])); }
-      else { const f = presentFactor(c, S); f.levels.forEach((l, j) => { names.push(v + l); cols.push(f.codes.map(cc => cc === j ? 1 : 0)); }); }
+      if (isFactor(c)) c.levels.forEach((l, j) => { names.push(v + l); parts.push([v, l]); cols.push(S.map(i => c.codes[i] === j ? 1 : 0)); });
+      else if (isNumVec(Array.from(c))) { names.push(v); parts.push([v, '']); cols.push(S.map(i => c[i])); }
+      else { const f = presentFactor(c, S); f.levels.forEach((l, j) => { names.push(v + l); parts.push([v, l]); cols.push(f.codes.map(cc => cc === j ? 1 : 0)); }); }
     }
-    const X = S.map((_, k) => cols.map(c => c[k])), s = ctx.opt('surveyStat', 'mean') === 'total' ? svytotal(des, X) : svymean(des, X);
+    const X = S.map((_, k) => cols.map(c => c[k])), stat = ctx.opt('surveyStat', 'mean'), s = stat === 'total' ? svytotal(des, X) : svymean(des, X);
     const a = (1 - ctx.level) / 2, lo = qtDf(a, des.degf), hi = qtDf(1 - a, des.degf);
     ctx.table('Design-based estimates', ['Term', 'Estimate', 'SE', 'Lower', 'Upper'], names.map((nm, j) => { const se = Math.sqrt(s.V[j][j]); return [nm, s.est[j], se, s.est[j] + se * lo, s.est[j] + se * hi]; }));
+    // the console's svy: mean / total / proportion as Stata prints them: a proportion's interval is Stata's logit interval
+    // (the t interval of ln(p/(1-p)) on the design df, transformed back; 0 and 1 have none)
+    if (ctx.opt('estsample', false)) {
+      const logit = stat === 'proportion';
+      ctx.table('Stata svy', ['Variable', 'Level', 'b', 'se', 'lo', 'hi'], parts.map(([v, l], j) => { const b = s.est[j], se = Math.sqrt(s.V[j][j]);
+        if (!logit) return [v, l, b, se, b + se * lo, b + se * hi];
+        if (!(b > 0 && b < 1)) return [v, l, b, se, NaN, NaN];
+        const g = Math.log(b / (1 - b)), sg = se / (b * (1 - b)), inv = x => 1 / (1 + Math.exp(-x)); return [v, l, b, se, inv(g + sg * lo), inv(g + sg * hi)]; }));
+      ctx.table('Stata svy header', ['Statistic', 'Value'], Object.entries({ ...des.head, stat, level: ctx.level }).map(([k, v]) => [k, v == null ? '' : typeof v === 'number' ? v : String(v)]));
+    }
   } else if (ctx.opt('surveyTest', 'means') === 'categorical') {
     const yv = d.get(ctx.y[0]), gv = d.get(ctx.g[0]), fr = presentFactor(yv, S), fc = presentFactor(gv, S), nr = fr.nlevels, nc = fc.nlevels, N = S.length, K = nr * nc;
     const X = S.map((_, k) => { const r = new Array(K).fill(0), a = fr.codes[k], b = fc.codes[k]; if (a !== null && b !== null) r[a + nr * b] = 1; return r; });

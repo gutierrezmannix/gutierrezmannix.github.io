@@ -187,17 +187,19 @@
     const N = use.length; if (!N) return { tbl: 'no observations', res: '' };
     const order = ov.map((v, j) => this.descOrder(v, [...new Set(use.map(i => labs[j][i]))].map(label => ({ label }))).map(r => r.label));
     const cells = ov.length === 1 ? order[0].map(a => [a]) : order[0].flatMap(a => order[1].map(b => [a, b]));
-    const crit = E.critInv(alpha, N - 1), lw = Math.max(12, ...vars.map(v => ('c.' + v + '@' + ov.join('#')).length + 1));
-    L.push('Mean estimation'.padEnd(lw + 40) + 'Number of obs = ' + R(this.fmtN(N), 7), '', '-'.repeat(lw + 1) + '+' + '-'.repeat(52), ' '.repeat(lw + 1) + '|       Mean   Std. err.     [' + +(100 * (1 - alpha)).toFixed(2) + '% conf. interval]', '-'.repeat(lw + 1) + '+' + '-'.repeat(52));
+    // build .132: Stata's layout — the label column is wide enough for c.y@g#h (right-aligned) and for each group's labels,
+    // which sit one column further left; the rules are 48 dashes past the column, the header ends at the table's edge
+    const crit = E.critInv(alpha, N - 1), W = Math.max(13, ...vars.map(v => ('c.' + v + '@' + ov.join('#')).length + 1), ...cells.map(cl => cl.join('#').length + 2)), TW = W + 49, nS = this.fmtN(N);
+    L.push('Mean estimation'.padEnd(TW - 16 - nS.length) + 'Number of obs = ' + nS, '', '-'.repeat(TW), ' '.repeat(W) + '|       Mean   Std. err.     [' + +(100 * (1 - alpha)).toFixed(2) + '% conf. interval]', '-'.repeat(W) + '+' + '-'.repeat(48));
     vars.forEach((v, k) => {
-      L.push(('c.' + v + '@' + ov.join('#')).padEnd(lw + 1) + '|');
+      L.push(R('c.' + v + '@' + ov.join('#'), W - 1) + ' |');
       for (const cl of cells) {
         const xs = use.filter(i => cl.every((c, j) => labs[j][i] === c)).map(i => ys[k][i]); if (!xs.length) continue;
         const ng = xs.length, m = xs.reduce((t, x) => t + x, 0) / ng, sd = ng > 1 ? Math.sqrt(xs.reduce((t, x) => t + (x - m) ** 2, 0) / (ng - 1)) : NaN, se = sd / Math.sqrt(ng);
-        L.push(R(cl.join('#'), lw) + ' |' + R(G(m), 11) + R(G(se), 11) + R(G(m - crit * se), 14) + R(G(m + crit * se), 12));
+        L.push(R(cl.join('#'), W - 2) + '  |' + R(G(m), 11) + R(G(se), 11) + R(G(m - crit * se), 14) + R(G(m + crit * se), 12));
       }
     });
-    L.push('-'.repeat(lw + 1) + '+' + '-'.repeat(52));
+    L.push('-'.repeat(TW));
     return { tbl: L.join('\n'), res: 'means of ' + vars.join(', ') + ' over ' + ov.join(' ') + ' · N = ' + this.fmtN(N) };
   }
   // build .123: the Weight column is the sum of the weights as given (aweights are rescaled to mean 1 inside)
@@ -258,7 +260,7 @@
       return R(this.abbr(vars[k], 12), 12) + ' |' + R(G(mean), 11) + R(G(se), 11) + R(G(mean - crit * se), 14) + R(G(mean + crit * se), 12);
     });
     const dash = '-'.repeat(62);
-    const tbl = ['Mean estimation'.padEnd(41) + 'Number of obs = ' + R(this.fmtN(nObs), 5), '', dash, '             |       Mean   Std. err.     [' + pct + '% conf. interval]', '-------------+------------------------------------------------', ...rows, dash].join('\n');
+    const tbl = ['Mean estimation'.padEnd(62 - 16 - this.fmtN(nObs).length) + 'Number of obs = ' + this.fmtN(nObs), '', dash, '             |       Mean   Std. err.     [' + pct + '% conf. interval]', '-------------+------------------------------------------------', ...rows, dash].join('\n');
     return { tbl, res: 'n = ' + this.fmtN(nObs) };
   }
   cxTabstat(vars, mk, w, O) {

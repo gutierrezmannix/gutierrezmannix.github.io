@@ -282,9 +282,11 @@
       }
       case 'proportion': case 'proportio': case 'proporti': case 'proport': case 'propor': case 'propo': case 'prop': {
         if (!T.length) return fail('proportion needs a variable'); const vars = list(T), mk = maskOf(), lv = this.cqLevel(O); if (lv.err) return fail(lv.err);
-        { const bad = Object.keys(O).find(k => !['level', 'percent', 'missing'].includes(k)); if (bad) return fail('proportion, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here' + (bad === 'over' ? ' — run it for one group at a time:  proportion ' + T.join(' ') + ' if ' + O.over + ' == …' : '') + '. Nothing was run.'); }
+        { const bad = Object.keys(O).find(k => !['level', 'percent', 'missing', 'over'].includes(k)); if (bad) return fail('proportion, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.'); }
         if (O.missing) return fail('proportion, missing is not available here. Nothing was run.');
-        this.cqPrint(s, this.cqProportion(vars, mk, lv.a, !!O.percent), vars.map(v => 'prop.table(table(' + rcode(v) + '))').join('\n')); return ok();
+        // build .132: over(g [h]) — each group's proportions, as Stata's proportion, over()
+        const ov = O.over ? list(String(O.over).trim().split(/\s+/)) : []; if (O.over && (!ov.length || O.over === true)) return fail('proportion, over() needs a variable');
+        this.cqPrint(s, this.cqProportion(vars, mk, lv.a, !!O.percent, ov), vars.map(v => ov.length ? 'prop.table(table(' + rcode(v) + ', interaction(' + ov.map(rcode).join(', ') + ')), 2)' : 'prop.table(table(' + rcode(v) + '))').join('\n')); return ok();
       }
       case 'ci': case 'cii': return this.cqCi(s, w0, T, O, maskOf, list, fail, ok);
       case 'spearman': case 'spearma': case 'spearm': case 'spear': {
@@ -404,24 +406,46 @@
     return [line, head1, head2, '-'.repeat(lw + 1) + '+' + '-'.repeat(width - lw - 2), yv.padEnd(lw) + ' |', ...body, totRow, line].join('\n');
   }
   // proportion: SE = sqrt(p(1-p)/(n-1)), logit-transformed CI with t(n-1), as Stata's proportion
-  cqProportion(vars, mk, alpha, pct) {
-    const E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), out = [];
-    let n = Infinity; const labs = vars.map(v => this.cxLab(v, mk));
-    // casewise deletion across the varlist, as Stata
-    const use = []; for (let i = 0; i < (labs[0] || []).length; i++) if (labs.every(a => a[i] != null)) use.push(i); n = use.length;
+  // build .132: proportion y, over(g [h]) as Stata prints it: within each group p = n_lg / n_g, SE sqrt(p(1-p)/n_g), the
+  // logit interval with t on the whole sample's N - 1 degrees of freedom; a level absent from a group prints (no observations)
+  cqPropOver(vars, labs, ov, olabs, use, alpha, pct) {
+    const E = this._E, R = (x, n) => String(x).padStart(n), G = v => pct ? v.toFixed(2) : this.stataG(v), n = use.length, t = E.critInv(alpha, n - 1), k = pct ? 100 : 1, out = [];
+    const order = ov.map((v, j) => this.descOrder(v, [...new Set(use.map(i => olabs[j][i]))].map(label => ({ label }))).map(r => r.label));
+    const cells = order.reduce((acc, lv) => acc.flatMap(a => lv.map(b => [...a, b])), [[]]), key = i => olabs.map(a => a[i]).join('\u0001');
+    const ng = new Map(); for (const i of use) ng.set(key(i), (ng.get(key(i)) || 0) + 1);
+    const blocks = vars.map((v, j) => { const lv = this.descOrder(v, [...new Set(use.map(i => labs[j][i]))].map(label => ({ label }))).map(r => r.label), cnt = new Map();
+      for (const i of use) { const kk = labs[j][i] + '\u0002' + key(i); cnt.set(kk, (cnt.get(kk) || 0) + 1); }
+      const rows = lv.flatMap(l => cells.filter(c => ng.get(c.join('\u0001'))).map(c => { const m = ng.get(c.join('\u0001')), x = cnt.get(l + '\u0002' + c.join('\u0001')) || 0, p = x / m, se = Math.sqrt(p * (1 - p) / m); let lo = NaN, hi = NaN;
+        if (p > 0 && p < 1) { const g = Math.log(p / (1 - p)), sg = se / (p * (1 - p)); lo = 1 / (1 + Math.exp(-(g - t * sg))); hi = 1 / (1 + Math.exp(-(g + t * sg))); }
+        return { lab: String(l) + ' ' + c.join('#'), p, se, lo, hi }; }));
+      return { head: v + '@' + ov.join('#'), rows }; });
+    const W = Math.min(33, Math.max(13, ...blocks.map(b => b.head.length + 1), ...blocks.flatMap(b => b.rows.map(r => r.lab.length + 2)))), TW = W + 49, nS = this.fmtN(n);
+    out.push((pct ? 'Percent' : 'Proportion') + ' estimation'.padEnd(TW - 16 - nS.length - (pct ? 7 : 10)) + 'Number of obs = ' + nS, '', '-'.repeat(TW), ' '.repeat(W) + '|' + ' '.repeat(35) + 'Logit', ' '.repeat(W) + '|' + R(pct ? 'Percent' : 'Proportion', 11) + '   Std. err.     [' + +(100 * (1 - alpha)).toFixed(2) + '% conf. interval]', '-'.repeat(W) + '+' + '-'.repeat(48));
+    for (const b of blocks) { out.push(R(this.abbr(b.head, W - 1), W - 1) + ' |');
+      for (const r of b.rows) out.push(R(this.abbr(r.lab, W - 2), W - 2) + '  |' + R(G(k * r.p), 11) + (r.p > 0 ? R(G(k * r.se), 11) + R(Number.isFinite(r.lo) ? G(k * r.lo) : '.', 14) + R(Number.isFinite(r.hi) ? G(k * r.hi) : '.', 12) : '  (no observations)')); }
+    out.push('-'.repeat(TW)); return out.join('\n');
+  }
+  cqProportion(vars, mk, alpha, pct, ov = []) {
+    const E = this._E, R = (x, n) => String(x).padStart(n), G = v => pct ? v.toFixed(2) : this.stataG(v), out = [];
+    let n = Infinity; const labs = vars.map(v => this.cxLab(v, mk)), olabs = ov.map(v => this.cxLab(v, mk));
+    // casewise deletion across the varlist (and the over() variables), as Stata
+    const use = []; for (let i = 0; i < (labs[0] || []).length; i++) if (labs.every(a => a[i] != null) && olabs.every(a => a[i] != null)) use.push(i); n = use.length;
+    if (ov.length && n) return this.cqPropOver(vars, labs, ov, olabs, use, alpha, pct);
     if (!n) return 'no observations';
-    const t = E.critInv(alpha, n - 1), lw = 12;
-    out.push('Proportion estimation' + ' '.repeat(22) + 'Number of obs = ' + R(this.fmtN(n), 7), '', '-'.repeat(62), ' '.repeat(13) + '|' + ' '.repeat(35) + 'Logit', ' '.repeat(13) + '| Proportion   Std. err.     [' + +(100 * (1 - alpha)).toFixed(2) + '% conf. interval]', '-------------+' + '-'.repeat(48));
+    // build .132: Stata's layout — the level labels sit one column left of the variable name, the label column widens for
+    // long labels (up to 32), the header ends at the table's edge
+    const t = E.critInv(alpha, n - 1), groups = vars.map((v, j) => { const cnt = new Map(); for (const i of use) { const l = labs[j][i]; cnt.set(l, (cnt.get(l) || 0) + 1); } return this.descOrder(v, [...cnt.entries()].map(([label, c]) => ({ label, c }))); });
+    const W = Math.min(33, Math.max(13, ...groups.flat().map(r => String(r.label).length + 2))), TW = W + 49, nS = this.fmtN(n);
+    out.push((pct ? 'Percent' : 'Proportion') + ' estimation'.padEnd(TW - 16 - nS.length - (pct ? 7 : 10)) + 'Number of obs = ' + nS, '', '-'.repeat(TW), ' '.repeat(W) + '|' + ' '.repeat(35) + 'Logit', ' '.repeat(W) + '|' + R(pct ? 'Percent' : 'Proportion', 11) + '   Std. err.     [' + +(100 * (1 - alpha)).toFixed(2) + '% conf. interval]', '-'.repeat(W) + '+' + '-'.repeat(48));
     vars.forEach((v, j) => {
-      const cnt = new Map(); for (const i of use) { const l = labs[j][i]; cnt.set(l, (cnt.get(l) || 0) + 1); }
-      const rows = this.descOrder(v, [...cnt.entries()].map(([label, c]) => ({ label, c })));
-      out.push(R(this.abbr(v, lw), lw) + ' |');
+      const rows = groups[j];
+      out.push(R(this.abbr(v, W - 1), W - 1) + ' |');
       // build .122: Stata 19's standard error is sqrt(p(1 - p)/n) (Methods and formulas); n - 1 was used. percent: × 100
       for (const r of rows) { const p = r.c / n, se = Math.sqrt(p * (1 - p) / n), k = pct ? 100 : 1; let lo = 0, hi = 1;
         if (p > 0 && p < 1) { const l = Math.log(p / (1 - p)), sl = se / (p * (1 - p)); lo = 1 / (1 + Math.exp(-(l - t * sl))); hi = 1 / (1 + Math.exp(-(l + t * sl))); }
-        out.push(R(this.abbr(String(r.label), lw), lw) + ' |' + R(G(k * p), 11) + R(G(k * se), 12) + R(G(k * lo), 14) + R(G(k * hi), 12)); }
+        out.push(R(this.abbr(String(r.label), W - 2), W - 2) + '  |' + R(G(k * p), 11) + R(G(k * se), 11) + R(G(k * lo), 14) + R(G(k * hi), 12)); }
     });
-    out.push('-'.repeat(62)); return out.join('\n');
+    out.push('-'.repeat(TW)); return out.join('\n');
   }
   cqCi(s, w0, T, O, maskOf, list, fail, ok) {
     const E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), lv = this.cqLevel(O); if (lv.err) return fail(lv.err);

@@ -122,6 +122,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "proportion, over() is refused from build .122 (it used to be ignored and print the overall table). Not yet available. Before build .122: Fails: over() and percent are silently ignored; both commands print the overall table of R-proportion-1 (with its n-1 standard errors), with no note. The marginsplot step is not included."
+  "status": "ok",
+  "note": "From build .132 proportion, over() runs as Stata 19: within each group p = n/n_g with SE sqrt(p(1 - p)/n_g), the logit interval on t with the whole sample's N - 1 degrees of freedom, (no observations) for a level absent from a group, and percent in Stata's two-decimal layout; the tables match Stata 19 character for character (tests/stata-cert run of 2026-12-07). Earlier: proportion, over() is refused from build .122 (it used to be ignored and print the overall table). Not yet available. Before build .122: Fails: over() and percent are silently ignored; both commands print the overall table of R-proportion-1 (with its n-1 standard errors), with no note. The marginsplot step is not included."
 }

@@ -390,7 +390,9 @@
   }
   cpEngine(s) {
     let body = String(s || '').trim(), m, svy = false;
-    if ((m = body.match(/^svy\s*(?:,[^:]*)?:\s*/i))) { svy = true; body = body.slice(m[0].length); }
+    if ((m = body.match(/^svy\s*(?:,[^:]*)?:\s*/i))) { svy = true; body = body.slice(m[0].length);
+      // build .132: svy, subpop(…): was run without its option (the whole sample's estimate under a subpop command)
+      if (/^svy\s*,\s*\S/i.test(m[0])) { this.setState({ mfCmdErr: "svy options such as subpop() are not available in the console yet. For a subpopulation, Tests ▾ → Survey inference takes the subgroup as Stata's subpop() does, keeping the full design; svy: … if … restricts the sample instead, which changes the standard errors.", mfCmdOk: '' }); return true; } }
     const v0 = ((body.match(/^[a-z]\w*/i) || [''])[0]).toLowerCase();
     // build .110: with 0 observations, commands that need data answer as Stata does (r(2000))
     { const ne = !svy && this.cqNoObs ? this.cqNoObs(body) : ''; if (ne) { this.setState({ mfCmdErr: ne, mfCmdOk: '' }); return true; } }
@@ -460,7 +462,7 @@
       // build .122: the weight is a number (a weight with few distinct values was read as a category: "weights must be
       // positive"); the design is Stata's estimation sample (estsample)
       const treat = Object.assign(/^prop/.test(v0) ? Object.fromEntries(vars.map(v => [v, 'categorical'])) : {}, { [S.weightVar]: 'numeric' });
-      return this.cpEngRun('survey_desc', Object.assign({ variables: vars }, design), { surveyStat: v0 === 'total' ? 'total' : 'mean', estsample: true }, Object.assign(ctx, { treat }));
+      return this.cpEngRun('survey_desc', Object.assign({ variables: vars }, design), { surveyStat: v0 === 'total' ? 'total' : /^prop/.test(v0) ? 'proportion' : 'mean', estsample: true }, Object.assign(ctx, { treat }));
     }
     if (/^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab2)$/.test(v0)) { if (T.length !== 2) return fail('tabulate …, exact takes two variables'); return this.cpEngRun('fisher', { group: [V(T[0])], group2: [V(T[1])] }, {}, ctx); }
     switch (v0) {
