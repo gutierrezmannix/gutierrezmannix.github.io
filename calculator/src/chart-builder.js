@@ -586,7 +586,7 @@
         errs.length ? this.tlBanner('warn', errs[0]) : null,
         h('div', { className: models.length > 1 ? 'cb-figs multi' : 'cb-figs' }, ...figs),
         m0.note || (models[1] || {}).note ? h('p', { className: 'tl-hint cb-note' }, m0.note) : null,
-        table.length ? h('details', { className: 'cb-table' }, h('summary', null, 'Data behind the chart (' + table.length.toLocaleString('en-US') + ' rows)'),
+        table.length ? h('details', { className: 'cb-table' }, h('summary', null, 'Data behind the chart (' + table.length.toLocaleString('en-US') + ' rows' + (Number.isFinite(m0.n) && m0.n > table.length ? ', summarizing ' + m0.n.toLocaleString('en-US') + ' observations' : '') + ')'),   // build .133: a smoother's 5 bins come from all 195 points
           h('div', { className: 'tl-row' }, this.tlBtn('Copy data', () => { const tsv = [headers.join('\t')].concat(table.map(r => r.map(fmtCell).join('\t'))).join('\n'); try { navigator.clipboard.writeText(tsv).then(() => this.flash('Copied ' + table.length + ' rows'), () => this.flash('Could not copy')); } catch (e) { this.flash('Could not copy'); } })),
           h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, headers.map((t, i) => h('th', { key: i }, t)))), h('tbody', null, table.slice(0, 500).map((r, i) => h('tr', { key: i }, r.map((v, j) => h('td', { key: j, className: typeof v === 'number' ? 'n' : '' }, fmtCell(v))))))))) : null);
     }

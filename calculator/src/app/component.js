@@ -7159,7 +7159,7 @@ class Component extends DCLogic {
         errs.length ? this.tlBanner('warn', errs[0]) : null,
         h('div', { className: models.length > 1 ? 'cb-figs multi' : 'cb-figs' }, ...figs),
         m0.note || (models[1] || {}).note ? h('p', { className: 'tl-hint cb-note' }, m0.note) : null,
-        table.length ? h('details', { className: 'cb-table' }, h('summary', null, 'Data behind the chart (' + table.length.toLocaleString('en-US') + ' rows)'),
+        table.length ? h('details', { className: 'cb-table' }, h('summary', null, 'Data behind the chart (' + table.length.toLocaleString('en-US') + ' rows' + (Number.isFinite(m0.n) && m0.n > table.length ? ', summarizing ' + m0.n.toLocaleString('en-US') + ' observations' : '') + ')'),   // build .133: a smoother's 5 bins come from all 195 points
           h('div', { className: 'tl-row' }, this.tlBtn('Copy data', () => { const tsv = [headers.join('\t')].concat(table.map(r => r.map(fmtCell).join('\t'))).join('\n'); try { navigator.clipboard.writeText(tsv).then(() => this.flash('Copied ' + table.length + ' rows'), () => this.flash('Could not copy')); } catch (e) { this.flash('Could not copy'); } })),
           h('div', { className: 'tl-tblwrap' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, headers.map((t, i) => h('th', { key: i }, t)))), h('tbody', null, table.slice(0, 500).map((r, i) => h('tr', { key: i }, r.map((v, j) => h('td', { key: j, className: typeof v === 'number' ? 'n' : '' }, fmtCell(v))))))))) : null);
     }
@@ -8312,7 +8312,7 @@ class Component extends DCLogic {
     const h = React.createElement, E = this._E, W = 340, H = 236, X0 = 26, X1 = W - 26, mid = 108;
     const sd = r.groups.length === 2 && this.cmName(D).mode === 'groups' ? Math.sqrt(((r.groups[0].n - 1) * r.groups[0].sd ** 2 + (r.groups[1].n - 1) * r.groups[1].sd ** 2) / (r.groups[0].n + r.groups[1].n - 2)) : r.sdDiff || r.groups[0].sd, neg = 0.2 * sd;
     const lo0 = Number.isFinite(r.lo) ? r.lo : r.estimate - 3 * r.se, hi0 = Number.isFinite(r.hi) ? r.hi : r.estimate + 3 * r.se, m = Math.max(Math.abs(lo0), Math.abs(hi0), neg) * 1.15, lo = -m, hi = m, x = v => X0 + (v - lo) / (hi - lo) * (X1 - X0), tk = this.cmTicks(lo, hi), kids = [];
-    kids.push(h('rect', { key: 'neg', x: x(-neg), y: 42, width: x(neg) - x(-neg), height: 104, fill: '#EEF5F0' }), h('text', { key: 'negt', x: x(0), y: 34, textAnchor: 'middle', fontSize: 9.5, fill: '#5D7A68' }, 'negligible (|' + this.cmName(D).dName + '| < 0.2)'), h('line', { key: 'z', x1: x(0), x2: x(0), y1: 42, y2: 146, stroke: '#8C8372', strokeDasharray: '4 3' }));
+    kids.push(h('rect', { key: 'neg', x: x(-neg), y: 42, width: x(neg) - x(-neg), height: 104, fill: '#EEF5F0' }), h('text', { key: 'negt', x: x(0), y: 34, textAnchor: 'middle', fontSize: 9.5, fill: '#5D7A68' }, 'band: |' + this.cmName(D).dName + '| < 0.2, negligible'), h('line', { key: 'z', x1: x(0), x2: x(0), y1: 42, y2: 146, stroke: '#8C8372', strokeDasharray: '4 3' }));
     const L = Math.max(X0, x(Math.max(lo, r.lo))), U = Math.min(X1, x(Math.min(hi, r.hi)));
     kids.push(h('line', { key: 'ci', x1: L, x2: U, y1: mid, y2: mid, stroke: '#A8521A', strokeWidth: 3 }), h('circle', { key: 'e', cx: x(r.estimate), cy: mid, r: 6.5, fill: '#A8521A' }), h('text', { key: 'et', x: x(r.estimate), y: mid - 14, textAnchor: 'middle', fontSize: 11, fontWeight: 700, fill: '#A8521A', fontFamily: 'Space Mono, monospace' }, this.cmSigned(r.estimate)));
     if (!Number.isFinite(r.lo)) kids.push(h('text', { key: 'inf1', x: X0 + 2, y: mid + 4, fontSize: 12, fill: '#A8521A' }, '◀'));
@@ -8320,7 +8320,8 @@ class Component extends DCLogic {
     tk.forEach((t, i) => kids.push(h('text', { key: 't' + i, x: x(t), y: 168, textAnchor: 'middle', fontSize: 10, fill: '#7E7563', fontFamily: 'Space Mono, monospace' }, (t > 0 ? '+' : '') + (E.fmtTick ? E.fmtTick(t) : t))));
     const N = this.cmName(D), left = N.mode === 'groups' ? '← ' + D.labels[1] + ' higher' : N.mode === 'paired' ? '← second higher' : '← below ' + this.cmFmt(r.mu), right = N.mode === 'groups' ? D.labels[0] + ' higher →' : N.mode === 'paired' ? 'first higher →' : 'above ' + this.cmFmt(r.mu) + ' →';
     kids.push(h('text', { key: 'lft', x: X0, y: 198, fontSize: 11, fill: '#6B6455' }, String(left).slice(0, 26)), h('text', { key: 'rgt', x: X1, y: 198, textAnchor: 'end', fontSize: 11, fill: '#6B6455' }, String(right).slice(0, 26)));
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'The difference and its confidence interval', style: { maxWidth: W + 'px' } }, kids);
+    if (Number.isFinite(r.d)) kids.push(h('text', { key: 'dmag', x: W / 2, y: 224, textAnchor: 'middle', fontSize: 11.5, fontWeight: 700, fill: '#2B271E' }, N.dName + ' = ' + this.fmt(r.d, 2) + ': ' + this.cmMag(r.d) + ' effect'));   // build .133: the effect's own size, not only the band
+    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'The difference and its confidence interval' + (Number.isFinite(r.d) ? '; ' + N.dName + ' = ' + this.fmt(r.d, 2) + ', a ' + this.cmMag(r.d) + ' effect' : ''), style: { maxWidth: W + 'px' } }, kids);
   }
   // ---- checks students should make
   cmChecks(D, r) {
@@ -15170,6 +15171,7 @@ class Component extends DCLogic {
     if (n === 'sem-path-diagram') return 'SEM path diagram';
     if (n === 'network-plot') return 'Network plot';
     if (n === 'ttest-chart') return 'Group means with 95% CIs';
+    if (n === 'tt') return 'Means with confidence intervals (t-test)';   // build .133: the ttesti plot had no name
     if (n === 'scatter-matrix') return 'Scatter matrix';
     if ((m = n.match(/^(hist|bar|box|scatter|gbox|stack|line|map|matrix)-(.+)$/))) { const K = { hist: 'Histogram', bar: 'Bar chart', box: 'Box plot', scatter: 'Scatter', gbox: 'Box plots by group', stack: 'Stacked bar', line: 'Timeline', map: 'Map', matrix: 'Matrix' }; return K[m[1]] + ': ' + m[2].replace(/-/g, ' · '); }
     return n.replace(/-/g, ' ');
@@ -15185,6 +15187,8 @@ class Component extends DCLogic {
       if (xml.length > 2500000) return;
       const S = this.state, TL = { ttest: 't-tests', corr: 'Correlation matrix', one: 'Univariate Descriptive Analysis', two: 'Correlation', reg: 'Regression', plots: 'Charts', sem: 'SEM', ergm: 'Networks', text: 'Text analysis', predict: 'Predict', ts: 'Time series' };
       let cmd = ''; try { if (key === 'rgmg' && this._rgMgCmd) cmd = S.dialect === 'r' ? this._rgMgCmd.r : this._rgMgCmd.stata; else { const d = this.descFor(); cmd = d ? this.cmdText(this.tagSg(d), S.dialect) : ''; } } catch (e) {}
+      // build .133: the Descriptives histogram and box plot show the graph command that draws them, not summarize
+      if (S.tab === 'one' && (key === 'hist' || key === 'box') && S.exploreVar && !S.oneCt) { try { const v = S.exploreVar, cs = this.conds(), ifs = cs.length ? ' if ' + cs.map(c => this.condExpr(c, S.dialect === 'r' ? 'r' : 'stata')).filter(Boolean).join(' & ') : '', wt = S.weightVar ? (key === 'hist' ? ' [fw=' + S.weightVar + ']' : ' [aw=' + S.weightVar + ']') : ''; cmd = S.dialect === 'r' ? (key === 'hist' ? 'hist(df$' + v + ')' : 'boxplot(df$' + v + ')') : (key === 'hist' ? 'histogram ' + v + wt + ifs + ', frequency' : 'graph box ' + v + wt + ifs); } catch (e) {} }
       let sg = ''; try { const cs = this.conds(); sg = cs.length ? cs.map(c => this.condLabel(c)).join(' & ') : ''; } catch (e) {}
       // the same picture under a different command (e.g. the selected pair stays while the matrix's variables change):
       // keep the plot, but show the command that is now current
@@ -15920,6 +15924,8 @@ class Component extends DCLogic {
     const S = this.state; if (!this._raw || S.screen !== 'work' || !this.sgTab()) return '';
     const cs = this.conds(), N = S.nRows, parts = [];
     parts.push(cs.length ? 'Subgroup: ' + cs.map(c => this.condLabel(c)).join(' & ') + ' · ' + this.fmtN(this.keptN()) + ' of ' + this.fmtN(N) + ' rows' : 'All ' + this.fmtN(N) + ' rows');
+    // build .133: a chart on the Descriptives page uses only the rows where the variable has a value, so say how many
+    if (S.tab === 'one' && S.exploreVar && !S.oneCt) { try { const raw = this._raw, i = raw.names.indexOf(S.exploreVar), c = raw.cols[i], mk = this.mask(); if (c && c.k === 'n') { let k = 0, kept = 0; for (let r = 0; r < raw.n; r++) { if (mk && !mk[r]) continue; kept++; if (Number.isFinite(c.a[r])) k++; } if (k < kept) parts[0] = (cs.length ? 'Subgroup: ' + cs.map(q => this.condLabel(q)).join(' & ') + ' · ' : '') + this.fmtN(k) + ' of ' + this.fmtN(cs.length ? kept : N) + ' rows used (' + this.fmtN(kept - k) + ' missing ' + S.exploreVar + ')'; } } catch (e) {} }
     if (S.tab === 'reg') { try { const dd = this.descFor(), Mo = dd && dd.t === 'reg' ? this.regModelFor(dd) : null; if (Mo && Number.isFinite(Mo.n)) parts.push(this.fmtN(Mo.n) + ' used in the model'); } catch (e) {} }
     if (S.weightVar) parts.push('weighted by ' + S.weightVar);
     if (S.fileName) parts.push(S.fileName);
