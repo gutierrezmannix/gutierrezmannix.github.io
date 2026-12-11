@@ -8321,14 +8321,14 @@ class Component extends DCLogic {
     const p4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', dash = '-'.repeat(78), mid = '---------+' + '-'.repeat(68);
     const row = (label, d) => { const se = d.sd / Math.sqrt(d.n), cr = E.ttCritical(r.alpha, d.n - 1); return R(label, 8) + ' |' + R(Number(d.n).toLocaleString('en-US'), 8) + R(g(d.mean), 12) + R(g(se), 12) + R(g(d.sd), 12) + R(g(d.mean - cr * se), 12) + R(g(d.mean + cr * se), 12); };
     const head = R('', 8) + ' |     Obs        Mean    Std. err.   Std. dev.   [' + lv + '% conf. interval]';
-    const pTwo = r.pTwo, tails = (t, h, w0) => { const lo = t < 0 ? pTwo / 2 : 1 - pTwo / 2; return [h[0].padEnd(w0) + h[1].padEnd(30) + h[2], ' Pr(T < t) = ' + p4(lo) + '         Pr(|T| > |t|) = ' + p4(pTwo) + '          Pr(T > t) = ' + p4(1 - lo)]; };
+    const pTwo = r.pTwo, tails = (t, h, w0, w1 = 30) => { const lo = t < 0 ? pTwo / 2 : 1 - pTwo / 2; return [h[0].padEnd(w0) + h[1].padEnd(w1) + h[2], ' Pr(T < t) = ' + p4(lo) + '         Pr(|T| > |t|) = ' + p4(pTwo) + '          Pr(T > t) = ' + p4(1 - lo)]; };
     const c2 = E.ttCritical(r.alpha, r.df), lo2 = r.estimate - c2 * r.se, hi2 = r.estimate + c2 * r.se, S = [];
     if (two) {
       const a = D.g1, b = D.g2, nC = a.n + b.n, mC = (a.n * a.mean + b.n * b.mean) / nC, sdC = Math.sqrt(((a.n - 1) * a.sd ** 2 + (b.n - 1) * b.sd ** 2 + a.n * (a.mean - mC) ** 2 + b.n * (b.mean - mC) ** 2) / (nC - 1));
       S.push('Two-sample t test with ' + (r.equal ? 'equal' : 'unequal') + ' variances', dash, head, mid, row('x', a), row('y', b), mid, row('Combined', { n: nC, mean: mC, sd: sdC }), mid, R('diff', 8) + ' |' + R('', 8) + R(g(r.estimate), 12) + R(g(r.se), 12) + R('', 12) + R(g(lo2), 12) + R(g(hi2), 12), dash,
         '    diff = mean(x) - mean(y)'.padEnd(66) + 't = ' + R(p4(r.t), 8), r.equal ? 'H0: diff = 0'.padEnd(49) + 'Degrees of freedom = ' + R(r.df, 8) : 'H0: diff = 0'.padEnd(33) + "Satterthwaite's degrees of freedom = " + R(g(r.df), 8), '', ...tails(r.t, ['    Ha: diff < 0', 'Ha: diff != 0', 'Ha: diff > 0'], 33));
     } else {
-      S.push('One-sample t test', dash, head, mid, row('x', D.g1), dash, '    mean = mean(x)'.padEnd(66) + 't = ' + R(p4(r.t), 8), ('H0: mean = ' + g(mu)).padEnd(47) + 'Degrees of freedom = ' + R(r.df, 8), '', ...tails(r.t, ['   Ha: mean < ' + g(mu), 'Ha: mean != ' + g(mu), 'Ha: mean > ' + g(mu)], 29));
+      S.push('One-sample t test', dash, head, mid, row('x', D.g1), dash, '    mean = mean(x)'.padEnd(66) + 't = ' + R(p4(r.t), 8), ('H0: mean = ' + g(mu)).padEnd(49) + 'Degrees of freedom = ' + R(r.df, 8), '', ...tails(r.t, ['    Ha: mean < ' + g(mu), 'Ha: mean != ' + g(mu), 'Ha: mean > ' + g(mu)], 32, 31));
     }
     // R: print.htest's rounding (5 significant digits for t and df, 4 for p, 7 for the interval); BSDA prints NA at the
     // open end of a one-sided interval
@@ -10576,7 +10576,13 @@ class Component extends DCLogic {
     let kind = 'means', toks = T; if (T[0] && /^(mean|means|prop|propo|propor|proport|proporti|proportio|proportion|proportions|var|vari|varia|varian|varianc|variance|variances|pois|poiss|poisso|poisson)$/i.test(T[0])) { kind = /^m/i.test(T[0]) ? 'means' : /^p(r|$)/i.test(T[0]) && !/^pois/i.test(T[0]) ? 'props' : /^v/i.test(T[0]) ? 'vars' : 'pois'; toks = T.slice(1); }
     if (O.binomial || O.b) kind = 'props';
     if (w0 === 'cii') return this.cqCii(s, kind, toks, O, lv, fail, ok);
-    if (kind === 'vars' || kind === 'pois') return fail('ci ' + T[0] + ' is not available here — use ci means or ci proportions');
+    if (kind === 'pois') return fail('ci ' + T[0] + ' is not available here — use ci means, poisson');
+    if (kind === 'vars') { if (O.bonett || O.bon || O.bone || O.bonet) return fail('ci variances, bonett is not available here; cii variances #obs #variance #kurtosis, bonett takes the kurtosis');
+      const sdo = !!(O.sd || O.sds || O.stddev), vars = list(toks); if (!vars.length) return fail('ci needs a variable'); const mk = maskOf(), lvl = +lv.lv.toFixed(2), rows = [];
+      for (const v of vars) { const a = this.cxNum(v, mk); const x = a ? Array.from(a).filter(Number.isFinite) : [], n = x.length; if (n < 2) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(n, 11)); continue; }
+        const m = x.reduce((u, z) => u + z, 0) / n, va = x.reduce((u, z) => u + (z - m) ** 2, 0) / (n - 1), [lo, hi] = this.cqVarCi(n, va, 0, false, sdo, lv);
+        rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(n), 11) + R(G(sdo ? Math.sqrt(va) : va), 14) + R(G(lo), 15) + R(G(hi), 12)); }
+      this.cqPrint(s, ['    Variable |        Obs' + (sdo ? '      Std. dev.' : '      Variance ') + '      [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(52), ...rows].join('\n'), vars.map(v => 'x <- na.omit(df$' + v + '); ' + (sdo ? 'sqrt(' : '') + '(length(x) - 1) * var(x) / qchisq(c(' + (1 - lv.a / 2) + ', ' + lv.a / 2 + '), length(x) - 1)' + (sdo ? ')' : '')).join('\n')); return ok(); }
     const vars = list(toks); if (!vars.length) return fail('ci needs a variable'); const mk = maskOf(), rows = [], lvl = +lv.lv.toFixed(2);
     // build .122: ci means, poisson / exposure(): Stata's exact Poisson interval for the rate (total count / exposure), from
     // gamma quantiles; a zero count gives the one-sided upper bound, starred. It printed the t interval before.
@@ -10592,11 +10598,11 @@ class Component extends DCLogic {
         this._cpR = { N: n, mean: m, se, lb: lo, ub: hi, level: lvl };
         rows.push(R(this.abbr(v, 12), 12) + ' |' + R(ex ? G(Ex) : this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(lo), 16) + R(G(hi), 12) + (S === 0 ? '*' : ''));
       }
-      this.cqPrint(s, [' '.repeat(57) + '-- Poisson exact --', '    Variable |   Exposure        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(63), ...rows, ...(star ? ['(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval'] : [])].join('\n'),
+      this.cqPrint(s, [' '.repeat(60) + 'Poisson exact', '    Variable |   Exposure        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(63), ...rows, ...(star ? ['(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval'] : [])].join('\n'),
         vars.map(v => 'x <- na.omit(df$' + v + '); poisson.test(sum(x), ' + (O.exposure ? 'sum(df$' + O.exposure + '[!is.na(df$' + v + ')])' : 'length(x)') + ', conf.level = ' + (1 - lv.a) + ')$conf.int   # exact, as Stata').join('\n'));
       return ok();
     }
-    const head = kind === 'props' ? [' '.repeat(57) + (O.wald ? '-- Wald ---' : O.wilson ? '-- Wilson --' : O.agresti ? '-- Agresti–Coull --' : O.jeffreys ? '-- Jeffreys --' : '-- Binomial exact --'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]'] : ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]'];
+    const head = kind === 'props' ? [(O.wald ? ' '.repeat(65) + 'Wald' : O.wilson ? ' '.repeat(64) + 'Wilson' : O.agresti ? ' '.repeat(60) + 'Agresti–Coull' : O.jeffreys ? ' '.repeat(63) + 'Jeffreys' : ' '.repeat(60) + 'Binomial exact'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]'] : ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]'];
     for (const v of vars) {
       const a = this.cxNum(v, mk); if (!a) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
       const x = Array.from(a).filter(Number.isFinite), n = x.length; if (!n) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
@@ -10608,13 +10614,29 @@ class Component extends DCLogic {
     const tbl = [...head, '-------------+---------------------------------------------------------------', ...rows].join('\n');
     this.cqPrint(s, tbl, kind === 'means' ? vars.map(v => 't.test(df$' + v + ', conf.level = ' + (1 - lv.a) + ')$conf.int').join('\n') : vars.map(v => 'binom.test(sum(df$' + v + ', na.rm = TRUE), sum(!is.na(df$' + v + ')), conf.level = ' + (1 - lv.a) + ')$conf.int').join('\n')); return ok();
   }
+  // build .132: interval for a variance (or, with sd, a standard deviation): chi-squared, or Bonett (2006) given the kurtosis
+  cqVarCi(n, v, k, bon, sdo, lv) {
+    const E = this._E, df = n - 1; let lo, hi;
+    if (bon) { const z = E.critInv(lv.a, 0), c = n / (n - z), se = c * Math.sqrt((k - (n - 3) / n) / df), l = Math.log(c * v); lo = Math.exp(l - z * se); hi = Math.exp(l + z * se); }
+    else { const qc = pr => { let a = 0, b = df + 60 * Math.sqrt(df) + 60; for (let i = 0; i < 200; i++) { const mid = (a + b) / 2; if (E.pChi2(mid, df) > pr) a = mid; else b = mid; } return (a + b) / 2; }; lo = df * v / qc(lv.a / 2); hi = df * v / qc(1 - lv.a / 2); }
+    return sdo ? [Math.sqrt(lo), Math.sqrt(hi)] : [lo, hi];
+  }
   cqCii(s, kind, toks, O, lv, fail, ok) {
     const E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), x = toks.map(Number), lvl = +lv.lv.toFixed(2); if (x.some(v => !Number.isFinite(v))) return fail('cii takes numbers');
+    // cii means #exposure #events, poisson: Stata's exact Poisson interval (gamma quantiles), as ci means, poisson
+    if ((kind === 'means' && (O.poisson || O.exposure)) || kind === 'pois') { if (x.length !== 2) return fail('cii means #exposure #events, poisson'); const [ex, S] = x; if (!(ex > 0 && S >= 0)) return fail('#exposure must be positive and #events 0 or more');
+      const qg = (pr, a) => { if (a <= 0) return 0; let lo = 0, hi = a + 60 * Math.sqrt(a) + 60; for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (1 - E.pChi2(2 * mid, 2 * a) < pr) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+      const m = S / ex, se = Math.sqrt(S) / ex, lo = S > 0 ? qg(lv.a / 2, S) / ex : 0, hi = qg(1 - lv.a / 2, S + 1) / ex;
+      this.cqPrint(s, [' '.repeat(60) + 'Poisson exact', '    Variable |   Exposure        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(63), '             |' + R(G(ex), 11) + R(G(m), 12) + R(G(se), 12) + R(G(lo), 16) + R(G(hi), 12) + (S === 0 ? '*' : ''), ...(S === 0 ? ['(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval'] : [])].join('\n'), 'poisson.test(' + S + ', ' + ex + ', conf.level = ' + (1 - lv.a) + ')$conf.int   # exact, as Stata'); return ok(); }
+    // cii variances #obs #variance (#sd with sd): the chi-squared interval, or Bonett's (2006) with bonett and the kurtosis
+    if (kind === 'vars') { const bon = !!(O.bonett || O.bon || O.bone || O.bonet); if (x.length !== (bon ? 3 : 2)) return fail(bon ? 'cii variances #obs #variance #kurtosis, bonett' : 'cii variances #obs #variance'); const [n, v0, k] = x; if (!(Number.isInteger(n) && n > 1 && v0 >= 0)) return fail('#obs must be a whole number above 1 and the variance 0 or more');
+      const sdo = !!(O.sd || O.sds || O.stddev), v = sdo ? v0 * v0 : v0, [lo, hi] = this.cqVarCi(n, v, k, bon, sdo, lv);
+      this.cqPrint(s, [...(bon ? [' '.repeat(53) + 'Bonett'] : []), '    Variable |        Obs' + (sdo ? '      Std. dev.' : '      Variance ') + '      [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(52), '             |' + R(this.fmtN(n), 11) + R(G(v0), 14) + R(G(lo), 15) + R(G(hi), 12)].join('\n'), bon ? '# Bonett (2006): c = n/(n - z), se = c*sqrt((kurtosis - (n - 3)/n)/(n - 1)), exp(log(c*s^2) +/- z*se)' : 'n <- ' + n + '; v <- ' + v + '\n' + (sdo ? 'sqrt(' : '') + '(n - 1) * v / qchisq(c(' + (1 - lv.a / 2) + ', ' + lv.a / 2 + '), n - 1)' + (sdo ? ')' : '')); return ok(); }
     if (kind === 'means') { if (x.length !== 3) return fail('cii means #obs #mean #sd'); const [n, m, sd] = x, se = sd / Math.sqrt(n), t = E.critInv(lv.a, n - 1);
       this.cqPrint(s, ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(m - t * se), 16) + R(G(m + t * se), 12)].join('\n'), 'm <- ' + m + '; s <- ' + sd + '; n <- ' + n + '\nm + c(-1, 1) * qt(' + (1 - lv.a / 2) + ', n - 1) * s / sqrt(n)'); return ok(); }
     if (kind === 'props') { if (x.length !== 2) return fail('cii proportions #obs #successes'); const [n, k] = x; if (!(Number.isInteger(n) && Number.isInteger(k) && k >= 0 && k <= n && n > 0)) return fail('#successes must be a whole number from 0 to #obs'); const r = this.cqPropCi(k, n, lv.a, O);
-      this.cqPrint(s, [' '.repeat(57) + (O.wald ? '-- Wald ---' : O.wilson ? '-- Wilson --' : O.agresti ? '-- Agresti–Coull --' : O.jeffreys ? '-- Jeffreys --' : '-- Binomial exact --'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 16) + R(G(r[1]), 12) + (r[2] || '')].join('\n'), 'binom.test(' + k + ', ' + n + ', conf.level = ' + (1 - lv.a) + ')$conf.int'); return ok(); }
-    return fail('cii: use  cii means #obs #mean #sd   or   cii proportions #obs #successes');
+      this.cqPrint(s, [(O.wald ? ' '.repeat(65) + 'Wald' : O.wilson ? ' '.repeat(64) + 'Wilson' : O.agresti ? ' '.repeat(60) + 'Agresti–Coull' : O.jeffreys ? ' '.repeat(63) + 'Jeffreys' : ' '.repeat(60) + 'Binomial exact'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 16) + R(G(r[1]), 12) + (r[2] || '')].join('\n'), 'binom.test(' + k + ', ' + n + ', conf.level = ' + (1 - lv.a) + ')$conf.int'); return ok(); }
+    return fail('cii: use  cii means #obs #mean #sd,  cii proportions #obs #successes  or  cii variances #obs #variance');
   }
   // proportion intervals: exact (Clopper–Pearson, Stata's default), Wald, Wilson, Agresti–Coull, Jeffreys
   cqPropCi(k, n, a, O) {

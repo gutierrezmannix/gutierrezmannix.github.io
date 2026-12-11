@@ -5,6 +5,6 @@
   "commands": ["cii variances 15 0.5"],
   "expect": [{ "after": 0,
     "rows": { "15": [".5", ".2680047", "1.243621"] } }],
-  "status": "gap",
-  "note": "Console gap: cii variances is refused (\"cii: use cii means ... or cii proportions ...\"). Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+  "status": "ok",
+  "note": "cii variances: chi-squared interval; output identical to the Stata 19 log (build .132). Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
 }
