@@ -391,7 +391,7 @@
         ('    diff = mean('+ab(a.label)+') - mean('+ab(b.label)+')').padEnd(66)+'t = '+R(p4(t),8),'H0: diff = 0'.padEnd(33)+"Satterthwaite's degrees of freedom = "+R(g(T.df),8),'','    Ha: diff < 0'.padEnd(29)+'Ha: diff != 0'.padEnd(30)+'Ha: diff > 0',' Pr(T < t) = '+p4(tl)+'         Pr(|T| > |t|) = '+p4(T.p)+'          Pr(T > t) = '+p4(1-tl)].join('\n');}
     const N=L.reduce((t,x)=>t+x.n,0),k=L.length,SW=L.reduce((t,x)=>t+x.sw,0),gm=L.reduce((t,x)=>t+x.sw*x.mean,0)/SW,sc=d.w?N/SW:1,ssb=sc*L.reduce((t,x)=>t+x.sw*(x.mean-gm)**2,0),ssw=sc*L.reduce((t,x)=>t+x.ssw,0),F=(ssb/(k-1))/(ssw/(N-k)),pF=E.pF(F,k-1,N-k);
     const bOk=!d.w&&L.every(x=>x.n>=2&&x.sd>0),sp=ssw/(N-k),bart=((N-k)*Math.log(sp)-L.reduce((t,x)=>t+(x.n-1)*Math.log(x.sd**2),0))/(1+(L.reduce((t,x)=>t+1/(x.n-1),0)-1/(N-k))/(3*(k-1))),pb=1-E.pChi2(bart,k-1);void pb;
-    const ss=v=>{let t=v.toPrecision(9);if(t.length>10)t=v.toPrecision(8);return t.includes('e')?g(v):t;},line='-'.repeat(72);
+    const ss=v=>{for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return g(v);},line='-'.repeat(72);
     return ['                        Analysis of variance','    Source              SS         df      MS            F     Prob > F',line,'Between groups'.padEnd(20)+R(ss(ssb),10)+R(k-1,7)+R(ss(ssb/(k-1)),13)+R(F.toFixed(2),10)+R(p4(pF),11),' Within groups'.padEnd(20)+R(ss(ssw),10)+R(N-k,7)+R(ss(ssw/(N-k)),13),line,'    Total'.padEnd(20)+R(ss(ssb+ssw),10)+R(N-1,7)+R(ss((ssb+ssw)/(N-1)),13),...(bOk?['',"Bartlett's equal-variances test: chi2("+(k-1)+') = '+R(bart.toFixed(4),8)+'    Prob>chi2 = '+E.pChi2(bart,k-1).toFixed(3)]:[])].join('\n');}
   meansRText(d){const L=this.meansGroups(d);if(!L)return '';const E=this._E,f=(v,k)=>this.rFormat([v],k)[0].trim();
     if(L.length===2&&d.w&&d.t!=='anova'){const [a,b]=L,T=E.wDiff(a,b);if(T.error)return T.error;const pt=(b0,se)=>{const t=b0/se;return {b:b0,se,t,p:E.pT(t,T.df)};};
@@ -432,8 +432,12 @@
     const svy=!!(d.vce&&d.vce.type==='svy');if(d.vce&&!rob&&!svy)return '';
     // build .122: level(#), odds ratios / IRR (eform), beta
     const lev=d.level||95,al=1-lev/100,ef=!!d.eform&&!ols,bt=!!d.beta&&ols&&!rob,X=v=>ef?Math.exp(v):v,ciHead=('['+lev+'% conf. interval]').padStart(25);
-    const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>{let t=v.toPrecision(9);if(t.length>10)t=v.toPrecision(8);return t.includes('e')?G(v):t;};
-    L.push(...this.omitNotes(Mo));if(L.length)L.push('');// GM26 .76: Stata prints its omission notes above the output
+    const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>{for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return G(v);};
+    L.push(...this.omitNotes(Mo));if(L.length)L.push('');
+    // build .132: with analytic or sampling weights Stata first gives their total over the estimation sample
+    if(d.w&&!svy){const wa=(this.numVals(d.w)||{}).a,mk=this.mask(),cols=[d.y,...d.xs.map(x=>x.n)].map(v=>(this.numVals(v)||this.vals(v)||{}).a||[]);let sw=0,nn=0;
+      if(wa){for(let i=0;i<wa.length;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]);if(!(w0>0)||cols.some(a=>a[i]==null||a[i]===''||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;sw+=w0;nn++;}
+        if(nn===Mo.n){const r=Math.round(sw);L.unshift('(sum of wgt is '+(Math.abs(sw-r)<1e-9*Math.max(1,sw)?this.fmtN(r):String(Number(sw.toPrecision(9))).replace(/^(\d+)/,m=>this.fmtN(+m)))+')','');}}}// GM26 .76: Stata prints its omission notes above the output
     /* build .122: svy: regress / logit / ologit / poisson as Stata prints them (design-based F on design df, Linearized SEs) */
     if(svy){const raw=this._raw,mk=this.mask(),wv=d.w||this.state.weightVar,wi=raw.names.indexOf(wv),wa=wi>=0?raw.cols[wi].a:null,ya=(this.numVals(d.y)||this.vals(d.y)||{}).a||[],xc=d.xs.map(x=>(this.numVals(x.n)||this.vals(x.n)||{}).a||[]);
       let pop=0;if(wa)for(let i=0;i<raw.n;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]),yv=ya[i];if(!(w0>0)||yv==null||(typeof yv==='number'&&!Number.isFinite(yv))||xc.some(a=>a[i]==null||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;pop+=w0;}

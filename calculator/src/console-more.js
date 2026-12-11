@@ -866,7 +866,7 @@
     const crit = Number.isFinite(dfR) && dfR > 0 ? E.critInv(1 - lvl / 100, dfR) : E.critInv(1 - lvl / 100, 0);
     const fix = q => { if (!Number.isFinite(dfR) || !(dfR > 0) || !Number.isFinite(q.se)) return q; const t = q.y / q.se; return { ...q, t, p: E.pT(t, dfR), lo: q.y - crit * q.se, hi: q.y + crit * q.se }; };
     const row = (lab, q0) => { const q = fix(q0); return R(this.abbr(String(lab), 12), 12) + ' |' + R(G(q.y), 11) + R(G(q.se), 11) + R(Number.isFinite(q.t) ? q.t.toFixed(2) : '.', 9) + R(Number.isFinite(q.p) ? q.p.toFixed(3) : '.', 8) + R(G(q.lo), 13) + R(G(q.hi), 12); };
-    const out = [(want.atmeans ? 'Adjusted predictions' : 'Predictive margins').padEnd(54) + 'Number of obs = ' + R(this.fmtN(mg.n), 8), 'Model VCE: ' + vce, '', 'Expression: ' + expr];
+    const out = [(want.atmeans ? 'Adjusted predictions' : 'Predictive margins') + ('Number of obs = ' + this.fmtN(mg.n)).padStart(78 - (want.atmeans ? 20 : 18)), 'Model VCE: ' + vce, '', 'Expression: ' + expr];
     // build .123: atmeans — Stata's At: legend, the other covariates at their means in the estimation sample (each level
     // of a factor as the share of rows in it, named code.variable)
     if (want.atmeans && this._rgCtx && this._rgCtx.bp && this._rgCtx.yM) { const C = this._rgCtx, raw = this._raw, at = [];

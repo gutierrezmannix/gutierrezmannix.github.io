@@ -2298,7 +2298,7 @@ class Component extends DCLogic {
         ('    diff = mean('+ab(a.label)+') - mean('+ab(b.label)+')').padEnd(66)+'t = '+R(p4(t),8),'H0: diff = 0'.padEnd(33)+"Satterthwaite's degrees of freedom = "+R(g(T.df),8),'','    Ha: diff < 0'.padEnd(29)+'Ha: diff != 0'.padEnd(30)+'Ha: diff > 0',' Pr(T < t) = '+p4(tl)+'         Pr(|T| > |t|) = '+p4(T.p)+'          Pr(T > t) = '+p4(1-tl)].join('\n');}
     const N=L.reduce((t,x)=>t+x.n,0),k=L.length,SW=L.reduce((t,x)=>t+x.sw,0),gm=L.reduce((t,x)=>t+x.sw*x.mean,0)/SW,sc=d.w?N/SW:1,ssb=sc*L.reduce((t,x)=>t+x.sw*(x.mean-gm)**2,0),ssw=sc*L.reduce((t,x)=>t+x.ssw,0),F=(ssb/(k-1))/(ssw/(N-k)),pF=E.pF(F,k-1,N-k);
     const bOk=!d.w&&L.every(x=>x.n>=2&&x.sd>0),sp=ssw/(N-k),bart=((N-k)*Math.log(sp)-L.reduce((t,x)=>t+(x.n-1)*Math.log(x.sd**2),0))/(1+(L.reduce((t,x)=>t+1/(x.n-1),0)-1/(N-k))/(3*(k-1))),pb=1-E.pChi2(bart,k-1);void pb;
-    const ss=v=>{let t=v.toPrecision(9);if(t.length>10)t=v.toPrecision(8);return t.includes('e')?g(v):t;},line='-'.repeat(72);
+    const ss=v=>{for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return g(v);},line='-'.repeat(72);
     return ['                        Analysis of variance','    Source              SS         df      MS            F     Prob > F',line,'Between groups'.padEnd(20)+R(ss(ssb),10)+R(k-1,7)+R(ss(ssb/(k-1)),13)+R(F.toFixed(2),10)+R(p4(pF),11),' Within groups'.padEnd(20)+R(ss(ssw),10)+R(N-k,7)+R(ss(ssw/(N-k)),13),line,'    Total'.padEnd(20)+R(ss(ssb+ssw),10)+R(N-1,7)+R(ss((ssb+ssw)/(N-1)),13),...(bOk?['',"Bartlett's equal-variances test: chi2("+(k-1)+') = '+R(bart.toFixed(4),8)+'    Prob>chi2 = '+E.pChi2(bart,k-1).toFixed(3)]:[])].join('\n');}
   meansRText(d){const L=this.meansGroups(d);if(!L)return '';const E=this._E,f=(v,k)=>this.rFormat([v],k)[0].trim();
     if(L.length===2&&d.w&&d.t!=='anova'){const [a,b]=L,T=E.wDiff(a,b);if(T.error)return T.error;const pt=(b0,se)=>{const t=b0/se;return {b:b0,se,t,p:E.pT(t,T.df)};};
@@ -2339,8 +2339,12 @@ class Component extends DCLogic {
     const svy=!!(d.vce&&d.vce.type==='svy');if(d.vce&&!rob&&!svy)return '';
     // build .122: level(#), odds ratios / IRR (eform), beta
     const lev=d.level||95,al=1-lev/100,ef=!!d.eform&&!ols,bt=!!d.beta&&ols&&!rob,X=v=>ef?Math.exp(v):v,ciHead=('['+lev+'% conf. interval]').padStart(25);
-    const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>{let t=v.toPrecision(9);if(t.length>10)t=v.toPrecision(8);return t.includes('e')?G(v):t;};
-    L.push(...this.omitNotes(Mo));if(L.length)L.push('');// GM26 .76: Stata prints its omission notes above the output
+    const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>{for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return G(v);};
+    L.push(...this.omitNotes(Mo));if(L.length)L.push('');
+    // build .132: with analytic or sampling weights Stata first gives their total over the estimation sample
+    if(d.w&&!svy){const wa=(this.numVals(d.w)||{}).a,mk=this.mask(),cols=[d.y,...d.xs.map(x=>x.n)].map(v=>(this.numVals(v)||this.vals(v)||{}).a||[]);let sw=0,nn=0;
+      if(wa){for(let i=0;i<wa.length;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]);if(!(w0>0)||cols.some(a=>a[i]==null||a[i]===''||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;sw+=w0;nn++;}
+        if(nn===Mo.n){const r=Math.round(sw);L.unshift('(sum of wgt is '+(Math.abs(sw-r)<1e-9*Math.max(1,sw)?this.fmtN(r):String(Number(sw.toPrecision(9))).replace(/^(\d+)/,m=>this.fmtN(+m)))+')','');}}}// GM26 .76: Stata prints its omission notes above the output
     /* build .122: svy: regress / logit / ologit / poisson as Stata prints them (design-based F on design df, Linearized SEs) */
     if(svy){const raw=this._raw,mk=this.mask(),wv=d.w||this.state.weightVar,wi=raw.names.indexOf(wv),wa=wi>=0?raw.cols[wi].a:null,ya=(this.numVals(d.y)||this.vals(d.y)||{}).a||[],xc=d.xs.map(x=>(this.numVals(x.n)||this.vals(x.n)||{}).a||[]);
       let pop=0;if(wa)for(let i=0;i<raw.n;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]),yv=ya[i];if(!(w0>0)||yv==null||(typeof yv==='number'&&!Number.isFinite(yv))||xc.some(a=>a[i]==null||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;pop+=w0;}
@@ -10983,7 +10987,7 @@ class Component extends DCLogic {
     const crit = Number.isFinite(dfR) && dfR > 0 ? E.critInv(1 - lvl / 100, dfR) : E.critInv(1 - lvl / 100, 0);
     const fix = q => { if (!Number.isFinite(dfR) || !(dfR > 0) || !Number.isFinite(q.se)) return q; const t = q.y / q.se; return { ...q, t, p: E.pT(t, dfR), lo: q.y - crit * q.se, hi: q.y + crit * q.se }; };
     const row = (lab, q0) => { const q = fix(q0); return R(this.abbr(String(lab), 12), 12) + ' |' + R(G(q.y), 11) + R(G(q.se), 11) + R(Number.isFinite(q.t) ? q.t.toFixed(2) : '.', 9) + R(Number.isFinite(q.p) ? q.p.toFixed(3) : '.', 8) + R(G(q.lo), 13) + R(G(q.hi), 12); };
-    const out = [(want.atmeans ? 'Adjusted predictions' : 'Predictive margins').padEnd(54) + 'Number of obs = ' + R(this.fmtN(mg.n), 8), 'Model VCE: ' + vce, '', 'Expression: ' + expr];
+    const out = [(want.atmeans ? 'Adjusted predictions' : 'Predictive margins') + ('Number of obs = ' + this.fmtN(mg.n)).padStart(78 - (want.atmeans ? 20 : 18)), 'Model VCE: ' + vce, '', 'Expression: ' + expr];
     // build .123: atmeans — Stata's At: legend, the other covariates at their means in the estimation sample (each level
     // of a factor as the share of rows in it, named code.variable)
     if (want.atmeans && this._rgCtx && this._rgCtx.bp && this._rgCtx.yM) { const C = this._rgCtx, raw = this._raw, at = [];
@@ -11700,7 +11704,7 @@ class Component extends DCLogic {
     const title = dyd ? (o.atmeans || allFixed ? 'Conditional marginal effects' : 'Average marginal effects') : (o.atmeans || allFixed ? 'Adjusted predictions' : 'Predictive margins');
     const vce = { ols: 'OLS', oim: 'OIM', eim: 'EIM', robust: 'Robust', cluster: 'Robust', linearized: 'Linearized', opg: 'OPG' }[e.vce] || 'OIM';
     const dep = e.depvar, expr = o.stat === 'xb' ? 'Linear prediction' + (e.cmd === 'regress' ? '' : ', predict(xb)') : e.family === 'ordinal' ? 'Pr(' + dep + '==' + this.ceLevLab(dep, e.ylev[o.outK]) + '), predict(' + (o.outK ? 'outcome(' + e.ylev[o.outK] + ')' : '') + ')' : o.stat === 'pr' ? 'Pr(' + dep + '), predict()' : o.stat === 'n' ? 'Predicted number of events, predict()' : o.stat === 'ir' ? 'Predicted incidence rate, predict(ir)' : o.stat === 'mu' ? 'Predicted mean ' + dep + ', predict()' : 'Linear prediction, predict()';
-    const out = [title.padEnd(54) + 'Number of obs = ' + R(this.fmtN(o.nObs), 8), 'Model VCE: ' + vce, '', 'Expression: ' + (o.stat === 'xb' && e.cmd === 'regress' ? 'Linear prediction, predict()' : expr)];
+    const out = [title + ('Number of obs = ' + this.fmtN(o.nObs)).padStart(78 - title.length), 'Model VCE: ' + vce, '', 'Expression: ' + (o.stat === 'xb' && e.cmd === 'regress' ? 'Linear prediction, predict()' : expr)];
     if (dyd) out.push('dy/dx wrt:  ' + o.dlist.map(d => d.c ? d.v : d.L + '.' + d.v).join(' '));
     // the at() legend: Stata's "At: x = v" for one set, "k._at: x = v" for several
     if (o.legend) { const one = o.atSets.length === 1, wv = Math.max(0, ...o.atSets.flatMap(s2 => s2.legend.map(l => l[0].length))), sets = o.atSets.map((s2, k) => s2.legend.map(([v, x, how], j) => (j ? ' '.repeat(one ? 4 : String(k + 1).length + 6) : one ? 'At: ' : (k + 1) + '._at: ') + (s2.legend.length > 1 ? v.padEnd(wv) : v) + ' = ' + (x == null ? '(mean)' : G(x)) + (how && how !== '' && x != null ? ' (' + how + ')' : '')));
@@ -12103,7 +12107,7 @@ class Component extends DCLogic {
     const M = this.ceMakeE(D, b, vc.V), rob = vc.vce !== 'ols';
     const e = { cmd: 'regress', title: 'Linear regression', depvar: D.dep, ...M, N, df_r: vc.G ? Math.min(...vc.G) - 1 : dfR, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: w ? (() => { const a = new Float64Array(this._raw.n); D.rows.forEach((i, q) => { a[i] = w[q]; }); return a; })() : null, wtype: wt === 'fw' ? 'fweight' : wt === 'pw' ? 'pweight' : wt ? 'aweight' : '', vce: vc.vce, vcetype: rob ? 'Robust' : '', G: vc.G, clv: vc.clv, level: lvl, notes: D.notes, rmse: Math.sqrt(s2) };
     e.ll = -0.5 * N * (Math.log(2 * Math.PI) + Math.log(rss / N) + 1); e.ll0 = c ? -0.5 * N * (Math.log(2 * Math.PI) + Math.log(tss / N) + 1) : NaN;
-    const R = (x, w2) => String(x).padStart(w2), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', ss = v => { let t = v.toPrecision(9); if (t.length > 10) t = v.toPrecision(8); return t.includes('e') ? this.stataG(v) : t; };
+    const R = (x, w2) => String(x).padStart(w2), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', ss = v => { for (let k = 9; k >= 1; k--) { const t = String(Number(v.toPrecision(k))).replace(/^(-?)0\./, '$1.'); if (!t.includes('e') && t.length <= 10) return t; } return this.stataG(v); }   // build .132: %10.0g, no trailing zeros;
     const head = [];
     if (!rob) { const R2f = (l, kk, v) => l + '   ' + kk.padEnd(16) + '=' + R(v, 10), top = '-------------+----------------------------------', F = (mss / dfM) / s2;
       head.push(R2f('      Source |       SS           df       MS   ', 'Number of obs', this.fmtN(N)), R2f(top, 'F(' + dfM + ', ' + dfR + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), R2f('       Model |' + R(ss(mss), 12) + R(dfM, 10) + R(ss(mss / dfM), 12), 'Prob > F', f4(this._E.pF(F, dfM, dfR))),
@@ -12127,6 +12131,8 @@ class Component extends DCLogic {
       head.push(H('Linear regression', 'Number of obs', this.fmtN(N)));
       head.push(H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(R2)), H('', 'Adj R-squared', f4(aR2)), H('', 'Root MSE', String(Number(Math.sqrt(s2).toPrecision(5)))), '');
       if (vc.G) head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[0]) + ' clusters in ' + vc.clv[0] + ')').padStart(78)); }
+    // build .132: Stata reports the total of analytic weights first
+    if (wt === 'aw' && D.w) { const t = D.w.reduce((a, v) => a + v, 0), r = Math.round(t); head.unshift('(sum of wgt is ' + (Math.abs(t - r) < 1e-9 * Math.max(1, Math.abs(t)) ? this.fmtN(r) : String(Number(t.toPrecision(9))).replace(/^(\d+)/, m => this.fmtN(+m))) + ')', ''); }
     e.head = head;
     if (ctab && vc.G && vc.G.length === 1) { e.foot = ['', 'Cluster variable |   Clusters', '-----------------+-----------', ...vc.clv.map((v, j) => R(v, 16) + ' |' + R(this.fmtN(vc.G[j]), 11))]; }
     return this.ceFinish(s, e, 'm <- lm(' + D.dep + ' ~ ' + (nocons || hascons ? '0 + ' : '') + this.ceRhs(D) + ', data = df' + (w ? ', weights = ' + sp.wv : '') + ')\n' + (vc.clv ? 'lmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = ~ ' + vc.clv.join(' + ') + '))' : 'summary(m)'));
