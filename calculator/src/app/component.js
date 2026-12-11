@@ -2519,7 +2519,7 @@ class Component extends DCLogic {
   asExportR(){const s=this._asResult;if(!s||s.signature!==this.asSignature())return;const json=JSON.stringify(s.packet);const script='# Computed in GM26 with: '+s.result.runtime+'\n# Reproduce this analysis in R. Install the packages listed below once.\n# install.packages('+JSON.stringify(['jsonlite','car','lmtest',...this.asCatalog().find(q=>q.id===s.packet.id).packages]).replace('[','c(').replace(']',')')+')\n'+this.asSource()+'\npacket <- jsonlite::fromJSON('+JSON.stringify(json)+', simplifyVector=FALSE)\nresult <- gm_run(packet)\nprint(result)\n';this.dlBlob(new Blob([script],{type:'text/plain'}),'analysis-'+s.packet.id+'.R');}
   analysisSuiteVals(out){
     const S=this.state,h=React.createElement,button=(text,fn,props={})=>h('button',{type:'button',onClick:fn,...props},text),groups=this.asGroups();
-    for(const g of out.mfNavGroups||[])for(const t of g.items||[])if(t.key==='tests'){t.items=[];t.hasMenu=true;t.caretLabel='Open the list of tests';t.click=()=>this.setState({mfNav:S.mfNav==='tests'?'':'tests',mfFile:false,mfDl:false});t.content=h('nav',{'aria-label':'Test categories',className:'cs-menu'},button('Output — everything you have run',()=>this.asOpen('__directory')),...groups.map(([title,items])=>h('details',{key:title},h('summary',null,title),h('div',{className:'cs-submenu'},...items.map(([title,route])=>route&&route.models?h('div',{key:title,className:'cs-rg'},button(title,()=>this.asRoute(route.route)),...route.models.map(([g,ms])=>h('div',{key:g,className:'cs-rg-group'},h('span',{className:'cs-rg-g'},g),h('div',{className:'cs-rg-ms'},...ms.map(([l,cmd,r])=>button([l,h('code',{key:'c'},cmd)],()=>this.asRoute(r),{key:l})))))):button(title,()=>this.asRoute(route),{key:title}))))));if(S.tab==='analysis'){t.style='color:#194F39;background:#FFFEFA;border-color:#698477;box-shadow:inset 0 -2px #C4681E';t.caretStyle='color:#194F39';}}
+    for(const g of out.mfNavGroups||[])for(const t of g.items||[])if(t.key==='tests'){t.items=[];t.hasMenu=true;t.caretLabel='Open the list of tests';t.click=()=>this.setState({mfNav:S.mfNav==='tests'?'':'tests',mfFile:false,mfDl:false});t.content=h('nav',{'aria-label':'Test categories',className:'cs-menu'},button('Output — everything you have run',()=>this.asOpen('__directory')),...groups.filter(([title])=>title!=='Data management').map(([title,items])=>h('details',{key:title},h('summary',null,title),h('div',{className:'cs-submenu'},...items.map(([title,route])=>route&&route.models?h('div',{key:title,className:'cs-rg'},button(title,()=>this.asRoute(route.route)),...route.models.map(([g,ms])=>h('div',{key:g,className:'cs-rg-group'},h('span',{className:'cs-rg-g'},g),h('div',{className:'cs-rg-ms'},...ms.map(([l,cmd,r])=>button([l,h('code',{key:'c'},cmd)],()=>this.asRoute(r),{key:l})))))):button(title,()=>this.asRoute(route),{key:title}))))));if(S.tab==='analysis'){t.style='color:#194F39;background:#FFFEFA;border-color:#698477;box-shadow:inset 0 -2px #C4681E';t.caretStyle='color:#194F39';}}
     out.isAnalysis=S.tab==='analysis';if(!out.isAnalysis)return;out.plotEmpty=true;out.plotReady=false;out.plotChartEl=null;
     const info=this.asCatalog().find(q=>q.id===S.analysisId),c=(S.analysisPages||{})[S.analysisId]||{},set=p=>this.asSet(p),sub=S.analysisSub||'Setup',cols=S.cols||[];
     if(!info){out.analysisEl=this.outputView(h,button);return;}
@@ -9588,15 +9588,16 @@ class Component extends DCLogic {
     for (const raw of String(text || '').split(/\r?\n/)) { const l = raw.replace(/\s+$/, ''); if (/\s\/\/\/\s*$/.test(l) || /^\/\/\/$/.test(l.trim())) { buf += l.replace(/\/\/\/\s*$/, ' '); continue; } lines.push(buf + l); buf = ''; }
     if (buf) lines.push(buf);
     const todo = lines.map(l => l.trim()).filter(Boolean); let i = 0;
-    this._cpBatch = true; this._cpBatchPlot = null;
+    this._cpBatch = true; this._cpBatchPlot = null; this._cpBatchN = { ok: 0, err: 0, last: '' };
+    const bell = (stopAt) => { const n = this._cpBatchN; this._cpBatchN = null; if (!n || !this.notePush) return; this.notePush(stopAt ? 'Do-file stopped at line ' + stopAt + ' of ' + todo.length + (n.last ? ': ' + (n.last.length > 140 ? n.last.slice(0, 137) + '…' : n.last) : '') : 'Do-file ran ' + todo.length + ' line' + (todo.length === 1 ? '' : 's') + (n.err ? ' (' + n.err + ' captured error' + (n.err === 1 ? '' : 's') + ')' : ''), stopAt ? 'err' : 'ok'); };
     // build .133: as Stata, a do-file stops at the first error (capture keeps a line's error from stopping it)
     const nErr = () => (this.state.cpErrs || []).filter(e => e.kind === 'err').length;
-    const finish = () => { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; };
+    const finish = () => { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; bell(0); if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; };
     const next = () => {
       if (i >= todo.length) return finish();
       const l = todo[i++], e0 = nErr();
       this.cpRun(l, () => setTimeout(() => {
-        if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); this._cpBatch = false; if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
+        if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); this._cpBatch = false; bell(i); if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
         next();
       }, 120));
     };
@@ -14358,6 +14359,8 @@ class Component extends DCLogic {
     if (S.semErr && S.semErr !== this._nS) this.notePush('SEM: ' + S.semErr, 'err'); this._nS = S.semErr;
   }
   notePush(text, kind) {
+    // build .133: a do-file gives one bell notice at its end, not one per line
+    if (this._cpBatch && this._cpBatchN) { this._cpBatchN[kind === 'err' ? 'err' : 'ok']++; if (kind === 'err') this._cpBatchN.last = String(text); return; }
     this._notes = [{ t: Date.now(), text: String(text), kind: kind || 'ok' }].concat(this._notes || []).slice(0, 40);
     if (!this.state.ntOpen) this.setState(s => ({ ntUnseen: (s.ntUnseen || 0) + 1 })); else this.forceUpdate();
   }
@@ -16713,7 +16716,9 @@ class Component extends DCLogic {
         SEP,
         ['Fix a variable (rename · labels · recode · delete)', () => { this.setState(closeMenu); this.deGo('var'); }],
         ['Make a new variable (0/1 · groups · scale · formula)', () => { this.setState(closeMenu); this.deGo('new'); }],
-        ['Choose what to use (rows · variables)', () => { this.setState(closeMenu); this.deGo('use'); }]
+        ['Choose what to use (rows · variables)', () => { this.setState(closeMenu); this.deGo('use'); }],
+        // build .133: data management moved here from the Tests menu
+        SEP, ...[['Merge / join datasets (merge)', 'merge'], ['Append datasets (append)', 'append'], ['Reshape wide to long (reshape long)', 'long'], ['Reshape long to wide (reshape wide)', 'wide'], ['Find duplicate keys (duplicates)', 'duplicates']].map(([l, id]) => [l, () => { this.setState(closeMenu); if (this.asOpen) this.asOpen(id); }])
       ]],
       ['Statistics', { tab: this._lastStat || 'one' }, 'Summaries, tests and regression', [
         ['Summary statistics & frequencies', go({ tab: 'one' })],

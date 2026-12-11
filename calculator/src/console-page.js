@@ -81,15 +81,16 @@
     for (const raw of String(text || '').split(/\r?\n/)) { const l = raw.replace(/\s+$/, ''); if (/\s\/\/\/\s*$/.test(l) || /^\/\/\/$/.test(l.trim())) { buf += l.replace(/\/\/\/\s*$/, ' '); continue; } lines.push(buf + l); buf = ''; }
     if (buf) lines.push(buf);
     const todo = lines.map(l => l.trim()).filter(Boolean); let i = 0;
-    this._cpBatch = true; this._cpBatchPlot = null;
+    this._cpBatch = true; this._cpBatchPlot = null; this._cpBatchN = { ok: 0, err: 0, last: '' };
+    const bell = (stopAt) => { const n = this._cpBatchN; this._cpBatchN = null; if (!n || !this.notePush) return; this.notePush(stopAt ? 'Do-file stopped at line ' + stopAt + ' of ' + todo.length + (n.last ? ': ' + (n.last.length > 140 ? n.last.slice(0, 137) + '…' : n.last) : '') : 'Do-file ran ' + todo.length + ' line' + (todo.length === 1 ? '' : 's') + (n.err ? ' (' + n.err + ' captured error' + (n.err === 1 ? '' : 's') + ')' : ''), stopAt ? 'err' : 'ok'); };
     // build .133: as Stata, a do-file stops at the first error (capture keeps a line's error from stopping it)
     const nErr = () => (this.state.cpErrs || []).filter(e => e.kind === 'err').length;
-    const finish = () => { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; };
+    const finish = () => { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; bell(0); if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; };
     const next = () => {
       if (i >= todo.length) return finish();
       const l = todo[i++], e0 = nErr();
       this.cpRun(l, () => setTimeout(() => {
-        if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); this._cpBatch = false; if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
+        if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); this._cpBatch = false; bell(i); if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
         next();
       }, 120));
     };
