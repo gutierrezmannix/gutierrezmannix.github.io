@@ -332,7 +332,14 @@
     else if (more === 'copy') body = this.deRecipeCopy(D);
     // a recipe from More ways replaces the two steps while it is open (one form at a time)
     if (more) return h(React.Fragment, null, h('div', { className: 'tl-row' }, this.tlBtn('← Back to Create it · Change values', () => { this.setState({ deMsg: '', deErr: '' }); this.deSet({ recipe: '', waysOpen: false }); })), moreEl, body);
-    return h(React.Fragment, null, create, change, moreEl);
+    // build .133: a new dataset starts with 0 rows (as Stata's); ask how many first, so a new variable is not an empty column
+    const rowsBox = raw.n === 0 ? this.tlPanel('0 · How many rows?', 'a new dataset has no rows yet, as in Stata (set obs)', null,
+      h('div', { className: 'tl-row' },
+        h('label', { htmlFor: 'de-nrows', className: 'tl-hint' }, 'Rows (observations)'),
+        h('input', { id: 'de-nrows', type: 'number', min: 1, max: 100000, step: 1, inputMode: 'numeric', className: 'tl-in', style: { width: '8em' }, value: S.deNRows == null ? '30' : S.deNRows, onChange: e => this.setState({ deNRows: e.target.value }), onKeyDown: e => { if (e.key === 'Enter') e.currentTarget.parentNode.querySelector('button').click(); } }),
+        this.tlBtn('Add rows', () => { const k = Math.floor(Number(S.deNRows == null ? 30 : S.deNRows)); if (!(k >= 1 && k <= 100000)) return this.setState({ nvErr: 'Type a whole number of rows from 1 to 100,000' }); this.addRows(k, { quiet: true }); this.pushLog({ t: 'stata', stata: 'set obs ' + k, r: 'df <- data.frame(row.names = 1:' + k + ')', tbl: 'Number of observations (_N) was 0, now ' + this.fmtN(k) + '.', res: '' }); this.setState({ nvErr: '', deNRows: null }); })),
+      h('span', { className: 'tl-hint' }, 'You can add more later under Choose what to use → More, or by typing in the last row of Browse.')) : null;
+    return h(React.Fragment, null, rowsBox, create, change, moreEl);
   }
   deNameRow(nameKey, descKey, D, ph) {
     const h = React.createElement;
