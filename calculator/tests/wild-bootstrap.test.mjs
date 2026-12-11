@@ -66,7 +66,8 @@ test('the console: boottest after regress and wildbootstrap regress, as Stata pr
   r = await V.run(c, 'boottest spending rural'); assert.match(r.error, /tests the coefficients jointly/);
   r = await V.run(c, 'wildbootstrap regress approval spending rural incumbent, cluster(state) reps(9999)');
   assert.match(r.text, /Number of clusters =\s+8/); assert.match(r.text, /Cluster variable: state/);
-  const row = r.text.split('\n').find(l => /^\s+spending \|/.test(l)).trim().split(/\s+/); assert.equal(Number(row[4]).toFixed(3), ref.p.toFixed(3));
+  assert.match(r.text, /^constraints {14}\|$/m);   // build .132: Stata 19's layout, a row per hypothesis
+  const row = r.text.split('\n').find(l => /^\s+spending = 0 \|/.test(l)).split('|')[1].trim().split(/\s+/); assert.equal(Number(row[2]).toFixed(3), ref.p.toFixed(3));
   // after a weighted regression: the weight typed on regress stays for boottest, as Stata's e() does (build .127)
   const wref = R.cases.find(q => q.id === 'd1-x1-enum-weighted');
   const c2 = await V.open(fs.readFileSync(new URL('./stata-cert/data/gm26_states.dta', import.meta.url)), 'gm26_states.dta');
