@@ -5,6 +5,6 @@
   "commands": ["bitesti 2500000 36 .00001"],
   "expect": [{ "after": 0,
     "values": { "Pr(k >= 36)": "0.022458", "Pr(k <= 36)": "0.985448", "Pr(k <= 14 or k >= 36)": "0.034859" } }],
-  "status": "gap",
-  "note": "Console gap / output fidelity: bitesti prints R's binom.test layout (\"Statistic 36, DF 2500000, P 0.0348593, Exact binomial test\", estimate 1.440e-5 and the Clopper-Pearson CI) instead of Stata's table. The two-sided p (0.0348593) matches Stata's 0.034859, but the one-sided Pr(k >= 36) = 0.022458 and Pr(k <= 36) = 0.985448, the expected k (25) and the opposite-tail boundary (k <= 14) are not printed. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+  "status": "ok",
+  "note": "bitesti prints Stata 19's binomial probability table (build .132); output identical to the Stata 19 log. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
 }
