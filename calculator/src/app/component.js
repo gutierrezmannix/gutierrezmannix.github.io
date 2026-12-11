@@ -10809,22 +10809,23 @@ class Component extends DCLogic {
     const N = (n, k) => { if (!(Number.isInteger(n) && n >= 1)) throw new Error('#obs' + k + ' must be a whole number of 1 or more'); return n; };
     const P = (n, v) => { if (O.count) { if (!Number.isInteger(v) || v < 0 || v > n) throw new Error('the count ' + v + ' must be a whole number from 0 to ' + n); return v / n; } if (!(v >= 0 && v <= 1)) throw new Error('the proportion ' + v + ' must be between 0 and 1 (or add , count)'); return v; };
     const tails = z => [' Pr(Z < z) = ' + p4(this.cqPhi(z)) + '         Pr(|Z| > |z|) = ' + p4(pz(z)) + '          Pr(Z > z) = ' + p4(1 - this.cqPhi(z))];
-    const row = (l, m, s) => R(l, 12) + ' |' + R(G(m), 11) + R(G(s), 11) + ' '.repeat(22) + R(G(m - z0 * s), 11) + R(G(m + z0 * s), 12);
+    const row = (l, m, s) => R(l, 12) + ' |' + R(G(m), 11) + R(G(s), 11) + ' '.repeat(17) + R(G(m - z0 * s), 13) + R(G(m + z0 * s), 12);   // build .132: the interval under Stata's columns
     const out = r => { this.pushLog({ t: 'stata', stata: body, r, tbl: out.t, res: '' }); this.setState({ mfCmdOk: '✓ prtesti' }); return true; };
     try {
       if (x.length === 3) {
         const n = N(x[0], ''), ph = P(n, x[1]), p0 = x[2]; if (!(p0 > 0 && p0 < 1)) return fail('the hypothesized proportion must be between 0 and 1');
         const se = Math.sqrt(ph * (1 - ph) / n), z = (ph - p0) / Math.sqrt(p0 * (1 - p0) / n); this._cpR = { N: n, P: ph, z, p: pz(z) };
-        out.t = ['', 'One-sample test of proportion' + R('x: Number of obs = ' + R(this.fmtN(n), 9), 49), '-'.repeat(78), '    Variable |       Mean   Std. err.                     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64),
-          row('x', ph, se), '-'.repeat(78), '    p = proportion(x)' + R('z = ' + R(z.toFixed(4), 8), 60), 'H0: p = ' + this.cqNum(p0), '', '     Ha: p < ' + this.cqNum(p0) + '                 Ha: p != ' + this.cqNum(p0) + '                   Ha: p > ' + this.cqNum(p0), ...tails(z)].join('\n');
+        const h0 = String(p0);   // build .132: Stata writes the hypothesized share with its leading zero (0.7)
+        out.t = ['', 'One-sample test of proportion' + R('x: Number of obs = ' + R(this.fmtN(n), 8), 49), '-'.repeat(78), '             |       Mean   Std. err.                     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64),
+          row('x', ph, se), '-'.repeat(78), '    p = proportion(x)' + R('z = ' + R(z.toFixed(4), 8), 57), 'H0: p = ' + h0, '', '     Ha: p < ' + h0 + '                 Ha: p != ' + h0 + '                   Ha: p > ' + h0, ...tails(z)].join('\n');
         return out('prop.test(' + Math.round(ph * n) + ', ' + n + ', p = ' + p0 + ', correct = FALSE)   # z = sqrt(X-squared); the Wald interval is p ± z·sqrt(p(1 − p)/n)');
       }
       if (x.length === 4) {
         const n1 = N(x[0], '1'), p1 = P(n1, x[1]), n2 = N(x[2], '2'), p2 = P(n2, x[3]), d = p1 - p2, pp = (p1 * n1 + p2 * n2) / (n1 + n2);
         const s1 = Math.sqrt(p1 * (1 - p1) / n1), s2 = Math.sqrt(p2 * (1 - p2) / n2), sd = Math.sqrt(s1 * s1 + s2 * s2), s0 = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n2)), z = d / s0; this._cpR = { N_1: n1, N_2: n2, P_1: p1, P_2: p2, z, p: pz(z) };
         out.t = ['', 'Two-sample test of proportions' + R('x: Number of obs = ' + R(this.fmtN(n1), 8), 48), R('y: Number of obs = ' + R(this.fmtN(n2), 8), 78), '-'.repeat(78),
-          '    Variable |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row('x', p1, s1), row('y', p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd),
-          '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 8) + R(pz(z).toFixed(3), 8), '-'.repeat(78), '        diff = prop(x) - prop(y)' + R('z = ' + R(z.toFixed(4), 8), 46), '    H0: diff = 0', '',
+          '             |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row('x', p1, s1), row('y', p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd),
+          '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), '        diff = prop(x) - prop(y)' + R('z = ' + R(z.toFixed(4), 8), 46), '    H0: diff = 0', '',
           '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z)].join('\n');
         return out('prop.test(c(' + Math.round(p1 * n1) + ', ' + Math.round(p2 * n2) + '), c(' + n1 + ', ' + n2 + '), correct = FALSE)');
       }
