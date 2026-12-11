@@ -13,62 +13,91 @@
   "expect": [
     {
       "after": 0,
+      "values": {
+        "Number of obs": "432",
+        "Number of groups": "48",
+        "min": "9",
+        "avg": "9.0",
+        "max": "9",
+        "Log likelihood": "-868.96185",
+        "Prob > chi2": "0.0000",
+        "linear model: chi2(3)": "764.58",
+        "Wald chi2(1)": "4649.17"
+      },
       "rows": {
-        "Number of observations": [
-          "432"
-        ],
-        "Log likelihood": [
-          "-868.96185"
-        ],
         "week": [
           "6.209896",
           ".0910745",
           "68.18",
+          "0.000",
           "6.031393",
           "6.388399"
         ],
-        "(Intercept)": [
+        "_cons": [
           "19.35561",
           ".3996387",
           "48.43",
+          "0.000",
           "18.57234",
           "20.13889"
         ],
-        "id               week": [
-          ".3715251"
+        "var(week)": [
+          ".3715251",
+          ".0812958",
+          ".2419532",
+          ".570486"
         ],
-        "id        (Intercept)": [
-          "6.823363"
+        "var(_cons)": [
+          "6.823363",
+          "1.566194",
+          "4.351297",
+          "10.69986"
         ],
-        "id        (Intercept)  week": [
-          "-.0984378"
+        "cov(week,_cons)": [
+          "-.0984378",
+          ".2545768",
+          "-.5973991",
+          ".4005234"
         ],
-        "Residual": [
-          "1.596829"
+        "var(Residual)": [
+          "1.596829",
+          ".123198",
+          "1.372735",
+          "1.857505"
         ]
       },
       "converged": {
         "rows": {
-          "id        (Intercept)": [
-            "6.823355"
-          ],
-          "id        (Intercept)  week": [
-            "-.0984376"
-          ],
-          "(Intercept)": [
+          "_cons": [
             null,
             ".3996385",
             null,
             null,
+            null,
             null
           ],
-          "id               week": [
-            ".3715247"
+          "var(week)": [
+            ".3715246",
+            ".0812956",
+            null,
+            null
+          ],
+          "var(_cons)": [
+            "6.823355",
+            "1.566192",
+            "4.351293",
+            null
+          ],
+          "cov(week,_cons)": [
+            "-.0984375",
+            ".2545762",
+            "-.5973977",
+            ".4005227"
           ]
         }
       }
     }
   ],
   "status": "ok",
-  "note": "Adapted to the calculator's layout (see ME-mixed-1): coefficient rows are coef, se, z ('t value'), lower, upper; random-effects rows give var(week), var(_cons), cov(week,_cons) and var(Residual) (rows 'id week', 'id (Intercept)', 'id (Intercept) week', 'Residual'). Stata's ML fit stopped slightly early: it printed var(_cons) = 6.823363 and cov(week,_cons) = -.0984378, while lme4 2.1 (REML = FALSE, bobyqa rhoend 1e-14) gives 6.82335360 and -.09843760 (log likelihood -868.9618532, same as Stata's to the printed digits); the calculator prints 6.82335 and -0.0984375, the converged values. Not printed (gap): Number of groups, Wald chi2(1) = 4649.17, the SEs and CIs of the variance components, LR test chi2(3) = 764.58. lme4 at rhoend = 1e-14 (ML, unstructured): var(_cons) 6.82335458, var(week) .37152466, SE(_cons) .39963853, as the calculator."
+  "note": "From build .132 mixed prints Stata's layout: the header (Number of obs, Number of groups, Obs per group min/avg/max, Wald chi2 and Prob > chi2, the log likelihood), the fixed effects with z and P>|z|, the random-effects table with the standard errors and 95% CIs of the variance components (observed information of the likelihood, delta method, log-scale intervals for variances, as Stata), and the LR test vs. linear model; every number Stata 19 printed is checked (tests/stata-cert run of 2026-12-07). Where Stata stopped iterating early the fully converged values are checked (converged), each reproduced in R by tests/r/mixed-variance-components.R (lme4 at rhoend 1e-14, then numDeriv on the marginal likelihood). Earlier: Adapted to the calculator's layout (see ME-mixed-1): coefficient rows are coef, se, z ('t value'), lower, upper; random-effects rows give var(week), var(_cons), cov(week,_cons) and var(Residual) (rows 'id week', 'id (Intercept)', 'id (Intercept) week', 'Residual'). Stata's ML fit stopped slightly early: it printed var(_cons) = 6.823363 and cov(week,_cons) = -.0984378, while lme4 2.1 (REML = FALSE, bobyqa rhoend 1e-14) gives 6.82335360 and -.09843760 (log likelihood -868.9618532, same as Stata's to the printed digits); the calculator prints 6.82335 and -0.0984375, the converged values. Not printed (gap): Number of groups, Wald chi2(1) = 4649.17, the SEs and CIs of the variance components, LR test chi2(3) = 764.58. lme4 at rhoend = 1e-14 (ML, unstructured): var(_cons) 6.82335458, var(week) .37152466, SE(_cons) .39963853, as the calculator."
 }

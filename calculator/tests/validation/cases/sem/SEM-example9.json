@@ -41,74 +41,74 @@
           "13.38927",
           "13.83073"
         ],
-        "var(e.anomi~": [
-          "4.009921",
-          ".3582978",
-          "3.365724",
-          "4.777416"
-        ],
-        "var(e.pwles~": [
-          "3.187468",
-          ".283374",
-          "2.677762",
-          "3.794197"
-        ],
-        "var(e.educ6~": [
-          "2.943819",
-          ".5002527",
-          "2.109908",
-          "4.107319"
-        ],
-        "var(e.occst~": [
-          "260.63",
-          "18.24572",
-          "227.2139",
-          "298.9605"
-        ],
-        "var(e.Alien~": [
-          "5.301416",
-          ".483144",
-          "4.434225",
-          "6.338201"
-        ],
         "var(SES)": [
           "6.65587",
           ".6409484",
           "5.511067",
           "8.038482"
+        ],
+        "var(e.anom~67)": [
+          "4.009921",
+          ".3582978",
+          "3.365724",
+          "4.777416"
+        ],
+        "var(e.pwle~67)": [
+          "3.187468",
+          ".283374",
+          "2.677762",
+          "3.794197"
+        ],
+        "var(e.educ66)": [
+          "2.943819",
+          ".5002527",
+          "2.109908",
+          "4.107319"
+        ],
+        "var(e.occs~66)": [
+          "260.63",
+          "18.24572",
+          "227.2139",
+          "298.9605"
+        ],
+        "var(e.Alien67)": [
+          "5.301416",
+          ".483144",
+          "4.434225",
+          "6.338201"
         ]
       },
       "converged": {
         "rows": {
-          "var(e.anomi~": [
-            "4.009919",
-            ".3582981",
-            "3.365722",
-            "4.777415"
-          ],
-          "var(e.pwles~": [
-            "3.187470",
-            null,
-            null,
-            "3.794199"
-          ],
-          "var(e.educ6~": [
-            null,
-            null,
-            "2.109909",
-            "4.107320"
-          ],
-          "var(e.Alien~": [
-            "5.301417",
-            null,
-            null,
-            "6.338204"
-          ],
           "var(SES)": [
             null,
             ".6409483",
             null,
             "8.038481"
+          ],
+          "var(e.anom~67)": [
+            "4.009919",
+            ".3582981",
+            "3.365722",
+            "4.777415"
+          ],
+          "var(e.pwle~67)": [
+            "3.187470",
+            null,
+            null,
+            "3.794199"
+          ],
+          "var(e.educ66)": [
+            null,
+            null,
+            "2.109909",
+            "4.107320"
+          ],
+          "var(e.Alien67)": [
+            "5.301417",
+            null,
+            null,
+            "6.338204"
           ]
         }
       }
@@ -140,19 +140,19 @@
           "13.90285",
           "14.35715"
         ],
-        "var(e.anomi~": [
+        "var(e.anom~71)": [
           "3.695593",
           ".3911512",
           "3.003245",
           "4.54755"
         ],
-        "var(e.pwles~": [
+        "var(e.pwle~71)": [
           "3.621531",
           ".3037908",
           "3.072483",
           "4.268693"
         ],
-        "var(e.Alien~": [
+        "var(e.Alien71)": [
           "3.737286",
           ".3881546",
           "3.048951",
@@ -169,19 +169,19 @@
             ".6000677",
             ".8092005"
           ],
-          "var(e.anomi~": [
+          "var(e.anom~71)": [
             "3.695588",
             ".3911518",
             "3.003239",
             null
           ],
-          "var(e.pwles~": [
+          "var(e.pwle~71)": [
             "3.621534",
             ".3037912",
             "3.072485",
             "4.268697"
           ],
-          "var(e.Alien~": [
+          "var(e.Alien71)": [
             "3.737294",
             ".3881558",
             "3.048958",
@@ -244,5 +244,5 @@
     }
   ],
   "status": "ok",
-  "note": "From build .123 the calculator reaches the fully converged ML solution (estimates within ~1e-11 and standard errors within ~1e-9 relative: Fisher scoring on the analytic gradient, then the analytic observed information, Stata's OIM); every printed digit agrees. Earlier notes: Stata vs fully converged ML: within 1 unit except var(e.Alien71) and a few SEs (Stata stopped early, up to 12 units of the 7th digit; \"converged\" holds those). Calculator: estimates within ~1.5e-6 relative, SEs up to 8e-6 relative off (SE var(e.anomia71) .3911487 vs .3911518). Not addressable by the runner: the pwless67, pwless71 and occstat66 loadings (their labels Alien67/Alien71/SES first appear as structural rows or block headers; checked in scratch sem-checks). Labels: the calculator truncates var(e.anomia67) and var(e.anomia71) both to var(e.anomi~ (also pwles~, Alien~), so the two rows cannot be told apart; Stata prints var(e.ano~67) and var(e.ano~71). The second model of this example (cov(e.anomia67*e.anomia71) cov(e.pwless67*e.pwless71)) cannot be written in the calculator (no error covariances). The manual fits this model to summary statistics data (SSD: N, means, standard deviations and correlations or covariances), which the calculator cannot open. The csv here is synthetic raw data built from that SSD (scratch gen.R: QR-orthonormalized random columns times the Cholesky factor of the covariance), whose N, means and covariances (divisor N - 1) equal the SSD to about 1e-10. ML sem uses only those moments, so Stata's results apply unchanged. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Rows the runner cannot address here: Alien67=~anomia67 (fixed), Alien67=~pwless67, Alien71=~anomia71 (fixed), Alien71=~pwless71, SES=~educ66 (fixed), SES=~occstat66. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
+  "note": "From build .123 the calculator reaches the fully converged ML solution (estimates within ~1e-11 and standard errors within ~1e-9 relative: Fisher scoring on the analytic gradient, then the analytic observed information, Stata's OIM); every printed digit agrees. Earlier notes: Stata vs fully converged ML: within 1 unit except var(e.Alien71) and a few SEs (Stata stopped early, up to 12 units of the 7th digit; \"converged\" holds those). Calculator: estimates within ~1.5e-6 relative, SEs up to 8e-6 relative off (SE var(e.anomia71) .3911487 vs .3911518). Not addressable by the runner: the pwless67, pwless71 and occstat66 loadings (their labels Alien67/Alien71/SES first appear as structural rows or block headers; checked in scratch sem-checks). Labels: from build .132 the calculator prints Stata 19's labels (var(e.anom~67), var(e.anom~71), var(e.Alien67)), so each error variance has its own row; before, both were var(e.anomi~. The second model of this example (cov(e.anomia67*e.anomia71) cov(e.pwless67*e.pwless71)) cannot be written in the calculator (no error covariances). The manual fits this model to summary statistics data (SSD: N, means, standard deviations and correlations or covariances), which the calculator cannot open. The csv here is synthetic raw data built from that SSD (scratch gen.R: QR-orthonormalized random columns times the Cholesky factor of the covariance), whose N, means and covariances (divisor N - 1) equal the SSD to about 1e-10. ML sem uses only those moments, so Stata's results apply unchanged. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Rows the runner cannot address here: Alien67=~anomia67 (fixed), Alien67=~pwless67, Alien71=~anomia71 (fixed), Alien71=~pwless71, SES=~educ66 (fixed), SES=~occstat66. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
 }

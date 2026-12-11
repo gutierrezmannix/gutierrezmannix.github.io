@@ -1,10 +1,23 @@
 {
-  "id": "R-ranksum-1b", "area": "basic",
-  "source": {"title": "Stata 19 Base Reference Manual, [R] ranksum", "where": "Remarks and examples, example 1 (exact p-value, printed by default for n <= 200)", "url": "https://www.stata.com/manuals/rranksum.pdf"},
+  "id": "R-ranksum-1b",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ranksum",
+    "where": "Remarks and examples, example 1 (exact p-value, printed by default for n <= 200)",
+    "url": "https://www.stata.com/manuals/rranksum.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/fuel2.dta",
-  "commands": ["ranksum mpg, by(treat)"],
-  "expect": [{ "after": 0,
-    "values": { "Exact prob": "0.2117" } }],
-  "status": "gap",
-  "note": "Console gap: ranksum does not print the exact p-value (Stata 17+ prints Exact prob by default when the combined sample has at most 200 observations; here 0.2117 with ties). Everything else in the output is checked in R-ranksum-1. R (coin::wilcox_test, distribution = \"exact\", with ties) gives 0.2116838, = Stata's 0.2117."
+  "commands": [
+    "ranksum mpg, by(treat)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Exact prob": "0.2117"
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "From build .132 the exact p-value is printed as Stata 17+ does for at most 200 observations: the permutation distribution of the statistic with midranks, two-sided P(|T - E| >= |t - E|) (the same as coin; tests/r/rank-exact-reference.R). Earlier: Console gap: ranksum does not print the exact p-value (Stata 17+ prints Exact prob by default when the combined sample has at most 200 observations; here 0.2117 with ties). Everything else in the output is checked in R-ranksum-1. R (coin::wilcox_test, distribution = \"exact\", with ties) gives 0.2116838, = Stata's 0.2117."
 }

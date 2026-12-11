@@ -183,18 +183,25 @@
     const names = D0.est.map(j => D0.cols[j].name), clA = this.ceClusters([o.cl], D0.rows)[0];
     const want = o.coefs ? o.coefs : names.filter(n => n !== '_cons');
     const D = { X: D0.X, y: D0.y, w: D0.w, cl: clA, names };
+    // build .132: Stata 19 raises reps() so that the tail share of the replications, (1 - level)/2 * reps, is a whole
+    // number, and says so; the calculator does the same (it matters only when the draws are sampled, not enumerated)
+    const tail = (100 - o.level) / 200, reps0 = o.B; let bump = false;
+    if (o.ci && Math.abs(tail * o.B - Math.round(tail * o.B)) > 1e-9) { o.B = Math.round(Math.ceil(tail * o.B - 1e-9) / tail); bump = true; }
     const R = this.rbBootRun(D, want.map(n => ({ name: n, r: 0 })), o); if (R.error) return this.ceFail(R.error);
     const G = R.meta.G, sizes = new Map(); clA.forEach(c => sizes.set(String(c), (sizes.get(String(c)) || 0) + 1)); const sz = [...sizes.values()];
-    const wName = { rademacher: 'Rademacher', webb: 'Webb', mammen: 'Mammen', normal: 'normal' }[R.meta.type], lev = +o.level.toFixed(2);
-    const R2 = (t, n) => String(t).padStart(n), Lp = (a, b) => (a + ' '.repeat(Math.max(1, 47 - a.length)) + b);
-    const L = [...this.rbBootNote(R.meta, o), ...D0.notes, '',
-      Lp('Wild cluster bootstrap', 'Number of obs      = ' + R2(this.fmtN(D0.y.length), 10)), Lp('Linear regression', 'Number of clusters = ' + R2(this.fmtN(G), 10)),
-      Lp('Cluster variable: ' + o.cl, 'Cluster size:'), Lp('Error weight: ' + wName, '               min = ' + R2(this.fmtN(Math.min(...sz)), 10)),
-      Lp('', '               avg = ' + R2((D0.y.length / G).toFixed(1), 10)), Lp('', '               max = ' + R2(this.fmtN(Math.max(...sz)), 10)),
-      '-'.repeat(78), R2(D0.dep.slice(0, 12), 12) + ' |   Estimate        t   p-value     [' + lev + '% conf. interval]', '-'.repeat(13) + '+' + '-'.repeat(64)];
-    const ab = n => n.length > 12 ? n.slice(0, 10) + '~' + n.slice(-1) : n;   // Stata's abbreviation of a long name
-    R.res.forEach(x => L.push(R2(ab(x.test.name), 12) + ' | ' + R2(this.stataCoef(x.b), 10) + R2(x.t.toFixed(2), 9) + R2(x.p.toFixed(3), 10) + R2(x.ci ? this.stataCoef(x.ci[0]) : '.', 14) + R2(x.ci ? this.stataCoef(x.ci[1]) : '.', 12)));
-    L.push('-'.repeat(78), 'Each row tests that coefficient = 0 with the wild cluster restricted bootstrap (WCR), the null imposed; ' + this.fmtN(R.meta.B) + (R.meta.enumerated ? ' (every sign pattern)' : ' replications, seed ' + o.seed) + '.');
+    const wName = { rademacher: 'Rademacher', webb: 'Webb', mammen: 'Mammen', normal: 'Normal' }[R.meta.type], lev = +o.level.toFixed(2);
+    // build .132: Stata 19's layout: the header's right column at 52 with the values as wide as the widest; the table
+    // 77 wide, the label column 24, each row the hypothesis tested under "constraints"
+    const R2 = (t, n) => String(t).padStart(n), sizeV = [this.fmtN(D0.y.length), this.fmtN(G), this.fmtN(Math.min(...sz)), (D0.y.length / G).toFixed(1), this.fmtN(Math.max(...sz))];
+    const vw = Math.max(...sizeV.map(v => v.length)) + 1, Lp = (a, k, v) => (a + ' '.repeat(Math.max(1, 52 - a.length)) + k + (v == null ? '' : '= ' + R2(v, vw).slice(1))).replace(/\s+$/, '');
+    const rn = Number(tail.toFixed(6)).toString().replace(/^0\./, '.');
+    const stNote = bump && !R.meta.enumerated ? ['note: for equal-tailed ' + lev + '% CI, better performance is obtained when ' + rn + '*reps()', '      is an integer.', 'note: setting repetitions to ' + this.fmtN(o.B) + '.'] : [];
+    const L = [...(R.meta.enumerated ? this.rbBootNote(R.meta, Object.assign({}, o, { B: reps0 })) : stNote.concat(this.rbBootNote(R.meta, o))), ...D0.notes, '',
+      Lp('Wild cluster bootstrap', 'Number of obs      ', sizeV[0]), Lp('Linear regression', 'Number of clusters ', sizeV[1]), Lp('', 'Cluster size:'),
+      Lp('Cluster variable: ' + o.cl, '               min ', sizeV[2]), Lp('Error weight: ' + wName, '               avg ', sizeV[3]), Lp('', '               max ', sizeV[4]),
+      '-'.repeat(77), R2(this.abbr(D0.dep, 24), 24) + ' |' + R2('Estimate', 11) + R2('t', 7) + R2('p-value', 9) + '    [' + lev + '% conf. interval]', '-'.repeat(25) + '+' + '-'.repeat(51), 'constraints'.padEnd(25) + '|'];
+    R.res.forEach(x => L.push(R2(this.abbr(x.test.name, 20) + ' = 0', 24) + ' |' + R2(this.stataCoef(x.b), 11) + R2(x.t.toFixed(2), 8) + R2(x.p.toFixed(3), 8) + R2(x.ci ? this.stataCoef(x.ci[0]) : '.', 12) + R2(x.ci ? this.stataCoef(x.ci[1]) : '.', 12)));
+    L.push('-'.repeat(77));
     const rhs = D0.terms ? (body.replace(/\s+if\s.*$/, '').replace(/\[[^\]]*\]/, '').trim().split(/\s+/).slice(1).join(' + ').replace(/\bi\.(\w+)/g, 'factor($1)')) : '';
     const rr = ['library(fwildclusterboot)   # archived on CRAN: install it from its GitHub or r-universe page', 'm <- lm(' + D0.dep + ' ~ ' + (rhs || '1') + ', data = df' + (sp.wv ? ', weights = ' + sp.wv : '') + ')'].concat(R.res.map(x => 'boottest(m, param = "' + x.test.name + '", clustid = "' + o.cl + '", B = ' + o.B + ', type = "' + R.meta.type + '")'));
     return this.ceDone(s, L.join('\n'), rr.join('\n'), 'wild cluster bootstrap · ' + G + ' clusters');

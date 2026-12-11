@@ -14,7 +14,7 @@
     ]
   },
   "convergence": {
-    "why": "Stata stops its likelihood iterations at its default tolerance; the calculator iterates further. A fit in R at a tolerance of 1e-15 agrees with the calculator to every digit (logit gear_ratio std. err. 8.1662315: Stata 8.166234, calculator 8.166231; logistic 1.treatment#2.group 1.67070008374: Stata 1.6707002, calculator 1.67070008374; glm Pearson in the 9th digit). SEM Examples 3 and 9: Stata 19 prints the manual's numbers, which stop short of convergence; the calculator prints the fully converged solution (tests/validation, VALIDATION.md section 4).",
+    "why": "Stata stops its likelihood iterations at its default tolerance; the calculator iterates further. A fit in R at a tolerance of 1e-15 agrees with the calculator to every digit (logit gear_ratio std. err. 8.1662315: Stata 8.166234, calculator 8.166231; logistic 1.treatment#2.group 1.67070008374: Stata 1.6707002, calculator 1.67070008374; glm Pearson in the 9th digit). SEM Examples 3 and 9: Stata 19 prints the manual's numbers, which stop short of convergence; the calculator prints the fully converged solution (tests/validation, VALIDATION.md section 4). mixed (ME-mixed-1 to 4 and 7, build .132): Stata stops the ML/REML iterations a little early; lme4 at rhoend 1e-14 gives the calculator's numbers (pig.dta var(_cons) 14.817492, Stata 14.81751), so the variance components, their standard errors and confidence limits differ in the 6th or 7th digit.",
     "steps": [
       "R-logit-2:1",
       "R-margins-16:0",
@@ -31,7 +31,12 @@
       "SEM-example9:2",
       "SEM-example9:3",
       "SEM-example9:4",
-      "SEM-example9:5"
+      "SEM-example9:5",
+      "ME-mixed-1:0",
+      "ME-mixed-2:0",
+      "ME-mixed-3:0",
+      "ME-mixed-4:0",
+      "ME-mixed-7:0"
     ]
   }
 }

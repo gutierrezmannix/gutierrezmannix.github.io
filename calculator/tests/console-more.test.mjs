@@ -37,7 +37,7 @@ test('spearman, sdtest, swilk, ci and proportion match R', async () => {
   run(c, 'ci proportions z, wilson'); close(c._cpR.lb, 0.3420853425); close(c._cpR.ub, 0.7418021417);
   run(c, 'ci proportions z, jeffreys'); close(c._cpR.lb, 0.3376649585); close(c._cpR.ub, 0.7489765568);
   d = run(c, 'ci means y'); close(c._cpR.lb, 6.4998736627); close(c._cpR.ub, 10.3738105479); assert.match(d.tbl, /Variable \|\s+Obs\s+Mean\s+Std\. err\./);
-  d = run(c, 'proportion g'); const row = d.tbl.split('\n').find(l => /^\s+A \|/.test(l)); const v = nums(row.split('|')[1]);
+  d = run(c, 'proportion g'); const row = d.tbl.split('\n').find(l => /^\s+A\s+\|/.test(l)); const v = nums(row.split('|')[1]);
   // build .122: Stata 19's standard error sqrt(p(1 - p)/n) (Methods and formulas; [R] proportion example 1 checks it)
   close(v[0], 0.5); close(v[1], 0.1118033989, 1e-5); close(v[2], 0.2817032014, 1e-5); close(v[3], 0.7182967986, 1e-5);
 });

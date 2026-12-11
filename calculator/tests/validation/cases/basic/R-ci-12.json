@@ -5,6 +5,6 @@
   "commands": ["cii means 1 27, poisson"],
   "expect": [{ "after": 0,
     "rows": { "1": ["27", "5.196152", "17.79317", "39.28358"] } }],
-  "status": "gap",
-  "note": "Console gap: cii means with poisson (exposure and count) is refused (\"cii means #obs #mean #sd\"). R: SE sqrt(27) = 5.1961524, exact CI 17.7931701-39.2835824. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+  "status": "ok",
+  "note": "cii means with poisson (exposure and count): Stata 19's exact Poisson interval; output identical to the Stata 19 log (build .132). R: SE sqrt(27) = 5.1961524, exact CI 17.7931701-39.2835824. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
 }

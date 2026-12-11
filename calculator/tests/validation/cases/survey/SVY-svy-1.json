@@ -1,11 +1,51 @@
 {
-  "id": "SVY-svy-1", "area": "survey",
-  "source": { "title": "Stata 19 Survey Data Reference Manual, [SVY] svy", "where": "Remarks and examples, example 1: design-based mean of zinc vs. the unweighted mean (nhanes2f)", "url": "https://www.stata.com/manuals/svysvy.pdf" },
+  "id": "SVY-svy-1",
+  "area": "survey",
+  "source": {
+    "title": "Stata 19 Survey Data Reference Manual, [SVY] svy",
+    "where": "Remarks and examples, example 1: design-based mean of zinc vs. the unweighted mean (nhanes2f)",
+    "url": "https://www.stata.com/manuals/svysvy.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/nhanes2f.dta",
-  "commands": ["svyset psuid [pweight=finalwgt], strata(stratid)", "svy: mean zinc", "mean zinc"],
+  "commands": [
+    "svyset psuid [pweight=finalwgt], strata(stratid)",
+    "svy: mean zinc",
+    "mean zinc"
+  ],
   "expect": [
-    { "after": 1, "rows": { "zinc": ["87.18207", ".4944827", "86.17356", "88.19057"] } },
-    { "after": 2, "rows": { "zinc": ["86.51518", ".1510744", "86.21904", "86.81132"] } }],
+    {
+      "after": 1,
+      "rows": {
+        "zinc": [
+          "87.18207",
+          ".4944827",
+          "86.17356",
+          "88.19057"
+        ]
+      },
+      "values": {
+        "Number of strata": "31",
+        "Number of PSUs": "62",
+        "Number of obs": "9189",
+        "Population size": "104176071",
+        "Design df": "31"
+      }
+    },
+    {
+      "after": 2,
+      "rows": {
+        "zinc": [
+          "86.51518",
+          ".1510744",
+          "86.21904",
+          "86.81132"
+        ]
+      },
+      "values": {
+        "Number of obs": "9189"
+      }
+    }
+  ],
   "status": "ok",
-  "note": "Output-fidelity: svy: mean prints a 'Design-based estimates' table (Term, Estimate, SE, Lower, Upper) to 6 significant digits and a 'Survey design' table (Observations, Design.DF) in column-headed form the runner cannot read; Number of strata, Number of PSUs and Population size are not printed, and the header is not Stata's 'Survey: Mean estimation'. The svyset echo is one line ('PSU psuid · strata stratid · weight finalwgt'), not Stata's settings list. Number of obs is not checked: Stata prints 9,189 and the runner's number pattern stops at the thousands comma (runner limitation). Design df (31) is printed and right but unreadable. Plain mean after svyset correctly runs unweighted, in Stata's layout."
+  "note": "From build .132 svy: mean, total and proportion print Stata's layout (\"(running mean on estimation sample)\", Survey: Mean estimation, the header with Number of strata, Number of PSUs, Number of obs, Population size and Design df, the Linearized table; proportions with Stata's logit interval), and svy: regress / logistic their header as Stata spaces it; the header numbers are checked too. Earlier: Output-fidelity: svy: mean prints a 'Design-based estimates' table (Term, Estimate, SE, Lower, Upper) to 6 significant digits and a 'Survey design' table (Observations, Design.DF) in column-headed form the runner cannot read; Number of strata, Number of PSUs and Population size are not printed, and the header is not Stata's 'Survey: Mean estimation'. The svyset echo is one line ('PSU psuid · strata stratid · weight finalwgt'), not Stata's settings list. Number of obs is not checked: Stata prints 9,189 and the runner's number pattern stops at the thousands comma (runner limitation). Design df (31) is printed and right but unreadable. Plain mean after svyset correctly runs unweighted, in Stata's layout."
 }

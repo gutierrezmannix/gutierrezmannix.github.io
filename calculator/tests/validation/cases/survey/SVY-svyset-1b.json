@@ -21,9 +21,16 @@
           "3.63433",
           "7.261966"
         ]
+      },
+      "values": {
+        "Number of strata": "2",
+        "Number of PSUs": "8",
+        "Number of obs": "8",
+        "Population size": "27",
+        "Design df": "6"
       }
     }
   ],
   "status": "ok",
-  "note": "[SVY] svyset example 5, the design without fpc(). Build .122: the weight (3 or 4) is read as a number, not as a category (\"Survey weights must be positive\" before)."
+  "note": "From build .132 svy: mean, total and proportion print Stata's layout (\"(running mean on estimation sample)\", Survey: Mean estimation, the header with Number of strata, Number of PSUs, Number of obs, Population size and Design df, the Linearized table; proportions with Stata's logit interval), and svy: regress / logistic their header as Stata spaces it; the header numbers are checked too. Earlier: [SVY] svyset example 5, the design without fpc(). Build .122: the weight (3 or 4) is read as a number, not as a category (\"Survey weights must be positive\" before)."
 }

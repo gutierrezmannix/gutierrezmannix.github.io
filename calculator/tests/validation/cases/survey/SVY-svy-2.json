@@ -1,42 +1,56 @@
 {
- "id": "SVY-svy-2",
- "area": "survey",
- "source": {
-  "title": "Stata 19 Survey Data Reference Manual, [SVY] svy",
-  "where": "Remarks and examples, example 2: weights only, then weights and clustering without strata (nhanes2f)",
-  "url": "https://www.stata.com/manuals/svysvy.pdf"
- },
- "data": "https://www.stata-press.com/data/r19/nhanes2f.dta",
- "commands": [
-  "svyset [pweight=finalwgt]",
-  "svy: mean zinc",
-  "svyset psuid [pweight=finalwgt]",
-  "svy: mean zinc"
- ],
- "expect": [
-  {
-   "after": 1,
-   "rows": {
-    "zinc": [
-     "87.18207",
-     ".1828747",
-     "86.82359",
-     "87.54054"
-    ]
-   }
+  "id": "SVY-svy-2",
+  "area": "survey",
+  "source": {
+    "title": "Stata 19 Survey Data Reference Manual, [SVY] svy",
+    "where": "Remarks and examples, example 2: weights only, then weights and clustering without strata (nhanes2f)",
+    "url": "https://www.stata.com/manuals/svysvy.pdf"
   },
-  {
-   "after": 3,
-   "rows": {
-    "zinc": [
-     "87.18207",
-     ".7426221",
-     "77.74616",
-     "96.61798"
-    ]
-   }
-  }
- ],
- "status": "ok",
- "note": "Numeric finding (first svy: mean, weights only): the calculator prints SE 0.182874, Stata .1828747. Stata drops the 1,148 observations with missing zinc from the design ('running mean on estimation sample'): R survey on the complete cases gives .1828746551. The calculator keeps them in the design as out-of-domain rows (as R svymean(\u2026, na.rm = TRUE) on the full design does: .1828735499). With one row per PSU the dropped rows change the variance factor; with PSU clusters (second command, and SVY-svy-1) both give the same SE. See also SVY-svyest-1. Output-fidelity: svy: mean prints a 'Design-based estimates' table (Term, Estimate, SE, Lower, Upper) to 6 significant digits and a 'Survey design' table (Observations, Design.DF) in column-headed form the runner cannot read; Number of strata, Number of PSUs and Population size are not printed, and the header is not Stata's 'Survey: Mean estimation'. The svyset echo is one line ('PSU psuid \u00b7 strata stratid \u00b7 weight finalwgt'), not Stata's settings list. Number of obs is not checked: Stata prints 9,189 and the runner's number pattern stops at the thousands comma (runner limitation). Design df 9,188 and 1 are printed (Design.DF) and right."
+  "data": "https://www.stata-press.com/data/r19/nhanes2f.dta",
+  "commands": [
+    "svyset [pweight=finalwgt]",
+    "svy: mean zinc",
+    "svyset psuid [pweight=finalwgt]",
+    "svy: mean zinc"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "zinc": [
+          "87.18207",
+          ".1828747",
+          "86.82359",
+          "87.54054"
+        ]
+      },
+      "values": {
+        "Number of strata": "1",
+        "Number of PSUs": "9189",
+        "Number of obs": "9189",
+        "Population size": "104176071",
+        "Design df": "9188"
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "zinc": [
+          "87.18207",
+          ".7426221",
+          "77.74616",
+          "96.61798"
+        ]
+      },
+      "values": {
+        "Number of strata": "1",
+        "Number of PSUs": "2",
+        "Number of obs": "9189",
+        "Population size": "104176071",
+        "Design df": "1"
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "From build .132 svy: mean, total and proportion print Stata's layout (\"(running mean on estimation sample)\", Survey: Mean estimation, the header with Number of strata, Number of PSUs, Number of obs, Population size and Design df, the Linearized table; proportions with Stata's logit interval), and svy: regress / logistic their header as Stata spaces it; the header numbers are checked too. Earlier: Numeric finding (first svy: mean, weights only): the calculator prints SE 0.182874, Stata .1828747. Stata drops the 1,148 observations with missing zinc from the design ('running mean on estimation sample'): R survey on the complete cases gives .1828746551. The calculator keeps them in the design as out-of-domain rows (as R svymean(…, na.rm = TRUE) on the full design does: .1828735499). With one row per PSU the dropped rows change the variance factor; with PSU clusters (second command, and SVY-svy-1) both give the same SE. See also SVY-svyest-1. Output-fidelity: svy: mean prints a 'Design-based estimates' table (Term, Estimate, SE, Lower, Upper) to 6 significant digits and a 'Survey design' table (Observations, Design.DF) in column-headed form the runner cannot read; Number of strata, Number of PSUs and Population size are not printed, and the header is not Stata's 'Survey: Mean estimation'. The svyset echo is one line ('PSU psuid · strata stratid · weight finalwgt'), not Stata's settings list. Number of obs is not checked: Stata prints 9,189 and the runner's number pattern stops at the thousands comma (runner limitation). Design df 9,188 and 1 are printed (Design.DF) and right."
 }

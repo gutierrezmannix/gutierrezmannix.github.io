@@ -197,14 +197,14 @@
     const p4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', dash = '-'.repeat(78), mid = '---------+' + '-'.repeat(68);
     const row = (label, d) => { const se = d.sd / Math.sqrt(d.n), cr = E.ttCritical(r.alpha, d.n - 1); return R(label, 8) + ' |' + R(Number(d.n).toLocaleString('en-US'), 8) + R(g(d.mean), 12) + R(g(se), 12) + R(g(d.sd), 12) + R(g(d.mean - cr * se), 12) + R(g(d.mean + cr * se), 12); };
     const head = R('', 8) + ' |     Obs        Mean    Std. err.   Std. dev.   [' + lv + '% conf. interval]';
-    const pTwo = r.pTwo, tails = (t, h, w0) => { const lo = t < 0 ? pTwo / 2 : 1 - pTwo / 2; return [h[0].padEnd(w0) + h[1].padEnd(30) + h[2], ' Pr(T < t) = ' + p4(lo) + '         Pr(|T| > |t|) = ' + p4(pTwo) + '          Pr(T > t) = ' + p4(1 - lo)]; };
+    const pTwo = r.pTwo, tails = (t, h, w0, w1 = 30) => { const lo = t < 0 ? pTwo / 2 : 1 - pTwo / 2; return [h[0].padEnd(w0) + h[1].padEnd(w1) + h[2], ' Pr(T < t) = ' + p4(lo) + '         Pr(|T| > |t|) = ' + p4(pTwo) + '          Pr(T > t) = ' + p4(1 - lo)]; };
     const c2 = E.ttCritical(r.alpha, r.df), lo2 = r.estimate - c2 * r.se, hi2 = r.estimate + c2 * r.se, S = [];
     if (two) {
       const a = D.g1, b = D.g2, nC = a.n + b.n, mC = (a.n * a.mean + b.n * b.mean) / nC, sdC = Math.sqrt(((a.n - 1) * a.sd ** 2 + (b.n - 1) * b.sd ** 2 + a.n * (a.mean - mC) ** 2 + b.n * (b.mean - mC) ** 2) / (nC - 1));
       S.push('Two-sample t test with ' + (r.equal ? 'equal' : 'unequal') + ' variances', dash, head, mid, row('x', a), row('y', b), mid, row('Combined', { n: nC, mean: mC, sd: sdC }), mid, R('diff', 8) + ' |' + R('', 8) + R(g(r.estimate), 12) + R(g(r.se), 12) + R('', 12) + R(g(lo2), 12) + R(g(hi2), 12), dash,
         '    diff = mean(x) - mean(y)'.padEnd(66) + 't = ' + R(p4(r.t), 8), r.equal ? 'H0: diff = 0'.padEnd(49) + 'Degrees of freedom = ' + R(r.df, 8) : 'H0: diff = 0'.padEnd(33) + "Satterthwaite's degrees of freedom = " + R(g(r.df), 8), '', ...tails(r.t, ['    Ha: diff < 0', 'Ha: diff != 0', 'Ha: diff > 0'], 33));
     } else {
-      S.push('One-sample t test', dash, head, mid, row('x', D.g1), dash, '    mean = mean(x)'.padEnd(66) + 't = ' + R(p4(r.t), 8), ('H0: mean = ' + g(mu)).padEnd(47) + 'Degrees of freedom = ' + R(r.df, 8), '', ...tails(r.t, ['   Ha: mean < ' + g(mu), 'Ha: mean != ' + g(mu), 'Ha: mean > ' + g(mu)], 29));
+      S.push('One-sample t test', dash, head, mid, row('x', D.g1), dash, '    mean = mean(x)'.padEnd(66) + 't = ' + R(p4(r.t), 8), ('H0: mean = ' + g(mu)).padEnd(49) + 'Degrees of freedom = ' + R(r.df, 8), '', ...tails(r.t, ['    Ha: mean < ' + g(mu), 'Ha: mean != ' + g(mu), 'Ha: mean > ' + g(mu)], 32, 31));
     }
     // R: print.htest's rounding (5 significant digits for t and df, 4 for p, 7 for the interval); BSDA prints NA at the
     // open end of a one-sided interval

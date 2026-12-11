@@ -390,7 +390,9 @@
   }
   cpEngine(s) {
     let body = String(s || '').trim(), m, svy = false;
-    if ((m = body.match(/^svy\s*(?:,[^:]*)?:\s*/i))) { svy = true; body = body.slice(m[0].length); }
+    if ((m = body.match(/^svy\s*(?:,[^:]*)?:\s*/i))) { svy = true; body = body.slice(m[0].length);
+      // build .132: svy, subpop(…): was run without its option (the whole sample's estimate under a subpop command)
+      if (/^svy\s*,\s*\S/i.test(m[0])) { this.setState({ mfCmdErr: "svy options such as subpop() are not available in the console yet. For a subpopulation, Tests ▾ → Survey inference takes the subgroup as Stata's subpop() does, keeping the full design; svy: … if … restricts the sample instead, which changes the standard errors.", mfCmdOk: '' }); return true; } }
     const v0 = ((body.match(/^[a-z]\w*/i) || [''])[0]).toLowerCase();
     // build .110: with 0 observations, commands that need data answer as Stata does (r(2000))
     { const ne = !svy && this.cqNoObs ? this.cqNoObs(body) : ''; if (ne) { this.setState({ mfCmdErr: ne, mfCmdOk: '' }); return true; } }
@@ -460,7 +462,7 @@
       // build .122: the weight is a number (a weight with few distinct values was read as a category: "weights must be
       // positive"); the design is Stata's estimation sample (estsample)
       const treat = Object.assign(/^prop/.test(v0) ? Object.fromEntries(vars.map(v => [v, 'categorical'])) : {}, { [S.weightVar]: 'numeric' });
-      return this.cpEngRun('survey_desc', Object.assign({ variables: vars }, design), { surveyStat: v0 === 'total' ? 'total' : 'mean', estsample: true }, Object.assign(ctx, { treat }));
+      return this.cpEngRun('survey_desc', Object.assign({ variables: vars }, design), { surveyStat: v0 === 'total' ? 'total' : /^prop/.test(v0) ? 'proportion' : 'mean', estsample: true }, Object.assign(ctx, { treat }));
     }
     if (/^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab2)$/.test(v0)) { if (T.length !== 2) return fail('tabulate …, exact takes two variables'); return this.cpEngRun('fisher', { group: [V(T[0])], group2: [V(T[1])] }, {}, ctx); }
     switch (v0) {
@@ -472,6 +474,7 @@
         only('count', 'detail'); const x = T.map(Number); if (x.some(v => !Number.isFinite(v))) return fail(v0 + ' takes numbers only');
         const cnt = (n, p, k) => { if (O.count || v0 === 'bitesti') { if (!Number.isInteger(p) || p < 0 || p > n) throw new Error('the count ' + p + ' must be a whole number from 0 to ' + n); return p; } const c = Math.round(p * n); if (!(p >= 0 && p <= 1)) throw new Error('the proportion ' + p + ' must be between 0 and 1 (or add , count)'); if (Math.abs(p * n - c) > 0.01) throw new Error('#obs × p' + k + ' = ' + +(p * n).toFixed(3) + ' is not a whole number of successes — type the counts and add , count'); return c; };
         const N = (n, k) => { if (!(Number.isInteger(n) && n >= 1)) throw new Error('#obs' + k + ' must be a whole number of 1 or more'); return n; };
+        if (v0 === 'bitesti' && this.cqBitestI && x.length === 3 && !O.count) return this.cqBitestI(body, x, O, fail);   // build .132: Stata's layout
         if (v0 === 'bitesti') { if (x.length !== 3) return fail('bitesti: use  bitesti #N #successes #p'); const n = N(x[0], ''); if (!(x[2] > 0 && x[2] < 1)) return fail('#p must be between 0 and 1'); return this.cpEngRun('binomial', {}, { trials: n, successes: cnt(n, x[1], ''), null: x[2] }, Object.assign(ctx, { mode: 'summary' })); }
         if (this.cqPrtestI && (x.length === 3 || x.length === 4)) { const bad = Object.keys(O).find(k => !['count', 'level'].includes(k)); if (bad) return fail('option ' + bad + ' is not available with prtesti here'); return this.cqPrtestI(body, x, O, fail); }   // build .122: Stata's z test
         if (x.length === 3) { const n = N(x[0], ''); if (!(x[2] > 0 && x[2] < 1)) return fail('the hypothesized proportion must be between 0 and 1'); return this.cpEngRun('prop1', {}, { trials: n, successes: cnt(n, x[1], ''), null: x[2] }, Object.assign(ctx, { mode: 'summary' })); }

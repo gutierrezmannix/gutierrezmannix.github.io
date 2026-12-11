@@ -209,6 +209,24 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .132 — output laid out as Stata 19 prints it
+
+Checked line by line against the Stata 19 logs in `tests/stata-cert/results` (the cases whose data are kept locally):
+
+- `mixed`, `svy:` tables, `proportion, over()`, the regression table, multiway clusters, `ranksum` / `signrank`
+  exact p, `tabulate`, `ci` / `cii` widths and `summarize` follow Stata's columns.
+- `wildbootstrap`: Stata's table (one row per tested coefficient, `constraints` row), and its note when the
+  repetitions are raised so that the tail counts are whole numbers.
+- `sem`: Stata's header (endogenous and exogenous variables, number of obs), equation blocks, `var(e.…)` and
+  `cov(…)` labels abbreviated as Stata does, and the LR test line.
+- `regress`: SS and MS in Stata's %10.0g; `(sum of wgt is …)` after weighted fits; `margins` header.
+- `prtesti`, `ttest` / `ttesti`: the H0, degrees-of-freedom and Ha lines at Stata's columns.
+- `ci` / `cii proportions`: method label placed as Stata does; new: `cii means #exposure #events, poisson`,
+  `cii variances` (with `sd`, and `bonett` with the kurtosis) and `ci variances` (chi-squared interval).
+- `bitest` / `bitesti`: Stata's binomial probability table (`bitesti` printed R's layout before).
+
+Not reproduced: iteration logs (logit, sem); `tabi`; `sem` standardized replay.
+
 ## Build .130 — regression diagnostics
 
 Source: `src/diagnostics.js` (the commands) and `src/diagnostics.mjs` (the formulas; see REGRESSION.md). After

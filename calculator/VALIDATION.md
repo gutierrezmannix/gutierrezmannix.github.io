@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .131
+# How the calculator's numbers are checked — build .132
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that

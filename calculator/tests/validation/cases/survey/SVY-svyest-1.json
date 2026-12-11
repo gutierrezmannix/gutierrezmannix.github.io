@@ -1,9 +1,36 @@
 {
-  "id": "SVY-svyest-1", "area": "survey",
-  "source": { "title": "Stata 19 Survey Data Reference Manual, [SVY] svy estimation", "where": "Remarks and examples, example 1: survey mean of birthweight with strata and no PSU variable (nmihs)", "url": "https://www.stata.com/manuals/svysvyestimation.pdf" },
+  "id": "SVY-svyest-1",
+  "area": "survey",
+  "source": {
+    "title": "Stata 19 Survey Data Reference Manual, [SVY] svy estimation",
+    "where": "Remarks and examples, example 1: survey mean of birthweight with strata and no PSU variable (nmihs)",
+    "url": "https://www.stata.com/manuals/svysvyestimation.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/nmihs.dta",
-  "commands": ["svyset [pweight=finwgt], strata(stratan)", "svy: mean birthwgt"],
-  "expect": [{ "after": 1, "rows": { "birthwgt": ["3355.452", "6.402741", "3342.902", "3368.003"] } }],
+  "commands": [
+    "svyset [pweight=finwgt], strata(stratan)",
+    "svy: mean birthwgt"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "birthwgt": [
+          "3355.452",
+          "6.402741",
+          "3342.902",
+          "3368.003"
+        ]
+      },
+      "values": {
+        "Number of strata": "6",
+        "Number of PSUs": "9946",
+        "Number of obs": "9946",
+        "Population size": "3895562",
+        "Design df": "9940"
+      }
+    }
+  ],
   "status": "ok",
-  "note": "Numeric finding: SE 6.40296 (calculator) vs 6.402741 (Stata); the CI bounds print to 6 significant digits (3342.9, 3368) and pass. Cause: 7 of the 9,953 records have missing birthwgt. Stata drops them from the design (estimation sample: 9,946 obs, design df 9,940); R survey on the complete cases gives 6.40274. The calculator keeps them as out-of-domain rows, like R's svymean(~birthwgt, des, na.rm = TRUE) on the full design, which gives 6.40296. With strata and one row per PSU, the stratum sizes n_h enter the variance, so the two differ in the 5th digit. (The calculator's design df 9940 matches Stata, so df and variance use different samples.) Output-fidelity as in SVY-svy-1: no Number of strata (6) / PSUs (9,946) / Population size (3,895,562)."
+  "note": "From build .132 svy: mean, total and proportion print Stata's layout (\"(running mean on estimation sample)\", Survey: Mean estimation, the header with Number of strata, Number of PSUs, Number of obs, Population size and Design df, the Linearized table; proportions with Stata's logit interval), and svy: regress / logistic their header as Stata spaces it; the header numbers are checked too. Earlier: Numeric finding: SE 6.40296 (calculator) vs 6.402741 (Stata); the CI bounds print to 6 significant digits (3342.9, 3368) and pass. Cause: 7 of the 9,953 records have missing birthwgt. Stata drops them from the design (estimation sample: 9,946 obs, design df 9,940); R survey on the complete cases gives 6.40274. The calculator keeps them as out-of-domain rows, like R's svymean(~birthwgt, des, na.rm = TRUE) on the full design, which gives 6.40296. With strata and one row per PSU, the stratum sizes n_h enter the variance, so the two differ in the 5th digit. (The calculator's design df 9940 matches Stata, so df and variance use different samples.) Output-fidelity as in SVY-svy-1: no Number of strata (6) / PSUs (9,946) / Population size (3,895,562)."
 }

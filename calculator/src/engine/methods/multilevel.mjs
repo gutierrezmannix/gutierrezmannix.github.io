@@ -36,6 +36,45 @@ const varCorrRows = (grp, names, Sig, sigma2) => {
   if (sigma2 !== null) rows.push(['Residual', null, null, sigma2, Math.sqrt(sigma2)]);
   return rows;
 };
+// build .132: what Stata's mixed prints, from the fit: the fixed effects with z, the Wald test of the slopes, the group
+// sizes, the variance components with standard errors and intervals, and the LR test against the linear model.
+// Standard errors: the observed information of the log likelihood in Stata's parameters (ln sd, atanh corr, ln sd of the
+// residual), with the fixed effects profiled out (ML) or the restricted likelihood (REML), from a Richardson-extrapolated
+// numerical Hessian; then the delta method. Intervals: log scale for variances, normal for covariances. LR test: the
+// deviance at theta = 0 is the linear model's (chibar2(01) with one variance component, else chi2(k), conservative).
+function stataMixed(ctx, o) {
+  const { S, reml, th, fit, s2, V, q, slope, indep, des, n, p, G, gf, opt, f0, ntheta, yname, sub } = o, lvl = ctx.level || 0.95, zc = D.qnorm(1 - (1 - lvl) / 2);
+  const covk = !slope ? 'identity' : indep ? 'independent' : 'unstructured', T = thetaT(th, q), Sig = L.scale(L.mul(T, L.t(T)), s2);
+  const sd = Array.from({ length: q }, (_, a) => Math.sqrt(Sig[a][a])), rho = covk === 'unstructured' ? Sig[1][0] / (sd[0] * sd[1]) : 0;
+  // a variance on the boundary (0) is held there, with the correlation, and the information is taken over the rest
+  const phi0 = [...sd.map(v => v > 1e-12 ? Math.log(v) : -Infinity), ...(covk === 'unstructured' ? [sd.every(v => v > 1e-12) ? Math.atanh(rho) : 0] : []), Math.log(Math.sqrt(s2))], kE = phi0.length - 1;
+  const free = phi0.map((v, i) => i).filter(i => Number.isFinite(phi0[i]) && !(covk === 'unstructured' && i === 2 && !sd.every(v => v > 1e-12)));
+  const toTheta = ph => { const se = Math.exp(ph[kE]), s0 = Math.exp(ph[0]) / se; if (q === 1) return [s0]; const s1 = Math.exp(ph[1]) / se, r = covk === 'unstructured' ? Math.tanh(ph[2]) : 0; return [s0, r * s1, s1 * Math.sqrt(1 - r * r)]; };
+  const m2ll = ph => { const r = lmmFit(S, toTheta(ph), reml); if (!r) return NaN; const v = Math.exp(2 * ph[kE]), nn = reml ? n - p : n; return r.ldL2 + (reml ? r.ldRX2 : 0) + nn * Math.log(2 * Math.PI * v) + r.pwrss / v; };
+  const hess = (f, x) => { const k = x.length, H = Array.from({ length: k }, () => new Array(k).fill(0)), fx = f(x);
+    const D2 = (i, j, h) => { if (i === j) { const a = x.slice(), b = x.slice(); a[i] += h; b[i] -= h; return (f(a) - 2 * fx + f(b)) / (h * h); }
+      const e = (si, sj) => { const z = x.slice(); z[i] += si * h; z[j] += sj * h; return f(z); }; return (e(1, 1) - e(1, -1) - e(-1, 1) + e(-1, -1)) / (4 * h * h); };
+    for (let i = 0; i < k; i++) for (let j = i; j < k; j++) { const h = 2e-3, v = (4 * D2(i, j, h / 2) - D2(i, j, h)) / 3; H[i][j] = H[j][i] = v; } return H; };
+  let C = null; try { const sub = z => { const ph = phi0.slice(); free.forEach((i, a) => { ph[i] = z[a]; }); return m2ll(ph); };
+    const H = hess(sub, free.map(i => phi0[i])); if (H.every(r => r.every(Number.isFinite))) { const Cs = L.scale(L.inv(H), 2);
+      if (Cs.every((r, a) => r[a] > 0)) { C = phi0.map(() => phi0.map(() => NaN)); free.forEach((i, a) => free.forEach((j, b) => { C[i][j] = Cs[a][b]; })); } } } catch (e) { C = null; }
+  const vrow = (label, i) => { const v = Math.exp(2 * phi0[i]), se = C ? 2 * v * Math.sqrt(C[i][i]) : NaN, sl = se / v; return [label, v, se, v * Math.exp(-zc * sl), v * Math.exp(zc * sl)]; };
+  const re = [];
+  if (slope) re.push(vrow('var(' + slope + ')', 1));
+  re.push(vrow('var(_cons)', 0));
+  if (covk === 'unstructured') { const c = Sig[1][0], g = [c, c, sd[0] * sd[1] * (1 - rho * rho), 0]; let qf = NaN; if (C) { qf = 0; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) qf += g[a] * C[a][b] * g[b]; } const se = Math.sqrt(qf); re.push(['cov(' + slope + ',_cons)', c, se, c - zc * se, c + zc * se]); }
+  re.push(vrow('var(Residual)', kE));
+  ctx.table('Stata mixed variance components', ['Parameter', 'Estimate', 'Std. err.', 'Lower', 'Upper'], re);
+  // the fixed effects: z and normal intervals, as Stata
+  const names = des.names, se = V.map((r, i) => Math.sqrt(r[i])), rows = names.map((nm, j) => { const b = fit.beta[j], z = b / se[j]; return [nm, b, se[j], z, 2 * D.pnorm(-Math.abs(z)), b - zc * se[j], b + zc * se[j]]; });
+  ctx.table('Stata mixed', ['Term', 'b', 'se', 'z', 'p', 'lo', 'hi'], rows);
+  const js = names.map((nm, j) => j).filter(j => names[j] !== '(Intercept)'); let W = NaN;
+  if (js.length) { try { const Vs = js.map(a => js.map(b => V[a][b])), bs = js.map(a => fit.beta[a]), z = L.solve(Vs, bs); W = z.reduce((t, v, a) => t + v * bs[a], 0); } catch (e) { W = NaN; } }
+  const Tn = new Array(G).fill(0); for (const c of gf.codes) if (c >= 0) Tn[c]++;
+  const lin = f0(new Array(ntheta).fill(0)), lr = Math.max(0, lin - opt.value), lrDf = covk === 'identity' ? 1 : covk === 'independent' ? 2 : 3;
+  const head = { N: n, G, Tmin: Math.min(...Tn.filter(v => v > 0)), Tavg: n / G, Tmax: Math.max(...Tn), wald: W, waldDf: js.length, waldP: D.pchisq(W, js.length, false), ll: -opt.value / 2, reml: reml ? 1 : 0, cov: covk, lr, lrDf, lrP: lrDf === 1 ? (lr > 0 ? 0.5 * D.pchisq(lr, 1, false) : 1) : D.pchisq(lr, lrDf, false), depvar: yname, groupvar: sub, level: lvl };
+  ctx.table('Stata mixed header', ['Statistic', 'Value'], Object.entries(head).map(([k, v]) => [k, typeof v === 'number' ? v : String(v)]));
+}
 const NOTE_MIXED = 'Mixed-model fixed-effect intervals are asymptotic Wald intervals. Linear mixed-model t statistics have no automatically assigned finite-sample p-values.';
 
 register(['mixed', 'glmm'], ctx => {
@@ -84,6 +123,8 @@ register(['mixed', 'glmm'], ctx => {
       header: [reml ? "Linear mixed model fit by REML ['lmerMod']" : "Linear mixed model fit by maximum likelihood  ['lmerMod']", 'Formula: ' + formula, (reml ? 'REML criterion at convergence: ' : 'Deviance: ') + fmtSig(opt.value, 6)] });
     ctx.note(NOTE_MIXED);
     if (!slope) ctx.table('Intraclass correlation', ['ICC'], [[vc[0][3] / (vc[0][3] + vc[1][3])]]);
+    // printed after the random-effect variances (m.mixedHook); a failure there leaves the lme4-style tables in place
+    m.stata = c2 => stataMixed(c2, { S, reml, th, fit, s2, V, T, q, slope, indep, des, n, p, G, gf, opt, f0, ntheta, yname, sub });
   } else {
     const lowerAll = [...lower, ...new Array(p).fill(-Infinity)];
     // a glmer fit: stage 1 (nAGQ = 0, bobyqa → exact minimum) over theta, then lme4's Nelder_Mead on the Laplace
@@ -150,6 +191,7 @@ function mixedModel(o) {
   m.mixedHook = ctx => {
     need(!msgs.length || msgs.every(s => /singular/.test(s)), 'The mixed model did not converge.');
     ctx.table('Random-effect variances', ['grp', 'var1', 'var2', 'vcov', 'sdcor'], vc);
+    if (m.stata) { try { m.stata(ctx); } catch (e) { /* the console then prints the lme4-style summary */ } }
     ctx.note('Singular fit: ' + (isSing ? 'TRUE' : 'FALSE'));
   };
   m.predictions = () => ({ columns: ['Prediction'], rows: o.pred.map(v => [v]) });

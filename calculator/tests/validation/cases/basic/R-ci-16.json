@@ -5,6 +5,6 @@
   "commands": ["cii variances 10 0.56 5, sd bonett"],
   "expect": [{ "after": 0,
     "rows": { "10": [".56", ".2689449", "1.45029"] } }],
-  "status": "gap",
-  "note": "Console gap: cii variances (and bonett) is refused. Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
+  "status": "ok",
+  "note": "cii variances, sd bonett with the kurtosis: Bonett (2006); output identical to the Stata 19 log (build .132). Immediate command: the one-row inline dataset is only there because the runner needs a dataset."
 }

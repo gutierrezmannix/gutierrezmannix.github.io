@@ -13,56 +13,79 @@
   "expect": [
     {
       "after": 0,
+      "values": {
+        "Number of obs": "432",
+        "Number of groups": "48",
+        "min": "9",
+        "avg": "9.0",
+        "max": "9",
+        "Log likelihood": "-869.03825",
+        "Prob > chi2": "0.0000",
+        "linear model: chi2(2)": "764.42",
+        "Wald chi2(1)": "4689.51"
+      },
       "rows": {
-        "Number of observations": [
-          "432"
-        ],
-        "Log likelihood": [
-          "-869.03825"
-        ],
         "week": [
           "6.209896",
           ".0906819",
           "68.48",
+          "0.000",
           "6.032163",
           "6.387629"
         ],
-        "(Intercept)": [
+        "_cons": [
           "19.35561",
           ".3979159",
           "48.64",
+          "0.000",
           "18.57571",
           "20.13551"
         ],
-        "id               week": [
-          ".3680668"
+        "var(week)": [
+          ".3680668",
+          ".0801181",
+          ".2402389",
+          ".5639103"
         ],
-        "id        (Intercept)": [
-          "6.756364"
+        "var(_cons)": [
+          "6.756364",
+          "1.543503",
+          "4.317721",
+          "10.57235"
         ],
-        "Residual": [
-          "1.598811"
+        "var(Residual)": [
+          "1.598811",
+          ".1233988",
+          "1.374358",
+          "1.85992"
         ]
       },
       "converged": {
         "rows": {
-          "(Intercept)": [
+          "_cons": [
             null,
             ".3979157",
             null,
             null,
+            null,
             null
           ],
-          "id               week": [
-            ".3680664"
+          "var(week)": [
+            ".3680664",
+            null,
+            ".2402386",
+            ".5639095"
           ],
-          "id        (Intercept)": [
-            "6.756356"
+          "var(_cons)": [
+            "6.756356",
+            "1.543501",
+            "4.317717",
+            "10.57233"
           ]
         }
       }
     }
   ],
   "status": "ok",
-  "note": "Supported from build .122 (random slope with Stata's default covariance(independent)). Before: Console gap: Stata's default covariance for a random slope is covariance(independent) (Independent: var(week), var(_cons), no covariance). The calculator fits only the unstructured (correlated) slope and intercept: it runs this command as covariance(unstructured) (with a note) and prints the estimates of example 3 (log likelihood -868.962 instead of -869.03825; week SE 0.0910744 instead of .0906819), and refuses covariance(independent)/covariance(identity)/covariance(exchangeable). R (nlme::lme with pdDiag, method ML) reproduces Stata: logLik -869.0382505, var(_cons) 6.7564, var(week) .36807, residual 1.598811556, SEs .3988401/.0908925 (z-based SEs slightly differ from nlme's t). Expected rows are in the calculator's layout (see ME-mixed-1). lme4 with (1 | id) + (0 + week | id) at rhoend = 1e-14 (ML): var(_cons) 6.75635556, var(week) .36806636, SE(_cons) .39791574, as the calculator; Stata's printed values come from an earlier stop."
+  "note": "From build .132 mixed prints Stata's layout: the header (Number of obs, Number of groups, Obs per group min/avg/max, Wald chi2 and Prob > chi2, the log likelihood), the fixed effects with z and P>|z|, the random-effects table with the standard errors and 95% CIs of the variance components (observed information of the likelihood, delta method, log-scale intervals for variances, as Stata), and the LR test vs. linear model; every number Stata 19 printed is checked (tests/stata-cert run of 2026-12-07). Where Stata stopped iterating early the fully converged values are checked (converged), each reproduced in R by tests/r/mixed-variance-components.R (lme4 at rhoend 1e-14, then numDeriv on the marginal likelihood). Earlier: Supported from build .122 (random slope with Stata's default covariance(independent)). Before: Console gap: Stata's default covariance for a random slope is covariance(independent) (Independent: var(week), var(_cons), no covariance). The calculator fits only the unstructured (correlated) slope and intercept: it runs this command as covariance(unstructured) (with a note) and prints the estimates of example 3 (log likelihood -868.962 instead of -869.03825; week SE 0.0910744 instead of .0906819), and refuses covariance(independent)/covariance(identity)/covariance(exchangeable). R (nlme::lme with pdDiag, method ML) reproduces Stata: logLik -869.0382505, var(_cons) 6.7564, var(week) .36807, residual 1.598811556, SEs .3988401/.0908925 (z-based SEs slightly differ from nlme's t). Expected rows are in the calculator's layout (see ME-mixed-1). lme4 with (1 | id) + (0 + week | id) at rhoend = 1e-14 (ML): var(_cons) 6.75635556, var(week) .36806636, SE(_cons) .39791574, as the calculator; Stata's printed values come from an earlier stop."
 }

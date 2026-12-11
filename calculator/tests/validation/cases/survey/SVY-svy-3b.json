@@ -1,30 +1,188 @@
 {
-  "id": "SVY-svy-3b", "area": "survey",
-  "source": { "title": "Stata 19 Survey Data Reference Manual, [SVY] svy", "where": "Remarks and examples, example 3: svy: regress vs. regress — the quadratic term entered as nhanes2f's own age2 variable", "url": "https://www.stata.com/manuals/svysvy.pdf" },
+  "id": "SVY-svy-3b",
+  "area": "survey",
+  "source": {
+    "title": "Stata 19 Survey Data Reference Manual, [SVY] svy",
+    "where": "Remarks and examples, example 3: svy: regress vs. regress — the quadratic term entered as nhanes2f's own age2 variable",
+    "url": "https://www.stata.com/manuals/svysvy.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/nhanes2f.dta",
-  "commands": ["svyset psuid [pweight=finalwgt], strata(stratid)", "svy: regress zinc age age2 weight female black orace rural", "regress zinc age age2 weight female black orace rural"],
+  "commands": [
+    "svyset psuid [pweight=finalwgt], strata(stratid)",
+    "svy: regress zinc age age2 weight female black orace rural",
+    "regress zinc age age2 weight female black orace rural"
+  ],
   "expect": [
-    { "after": 1,
-      "values": { "F(7, 25)": "62.50", "R-squared": "0.0698" },
-      "rows": { "age": ["-.1701161", ".0844192", "-2.02", "0.053", "-.3422901", ".002058"],
-                "age2": [".0008744", ".0008655", "1.01", "0.320", "-.0008907", ".0026396"],
-                "weight": [".0535225", ".0139115", "3.85", "0.001", ".0251499", ".0818951"],
-                "female": ["-6.134161", ".4403625", "-13.93", "0.000", "-7.032286", "-5.236035"],
-                "black": ["-2.881813", "1.075958", "-2.68", "0.012", "-5.076244", "-.687381"],
-                "orace": ["-4.118051", "1.621121", "-2.54", "0.016", "-7.424349", "-.8117528"],
-                "rural": ["-.5386327", ".6171836", "-0.87", "0.390", "-1.797387", ".7201216"],
-                "_cons": ["92.47495", "2.228263", "41.50", "0.000", "87.93038", "97.01952"] } },
-    { "after": 2,
-      "values": { "F(7, 9181)": "79.72", "R-squared": "0.0573", "Adj R-squared": "0.0566", "Root MSE": "14.066" },
-      "rows": { "Model": ["110417.827", "7", "15773.9753"], "Residual": ["1816535.3", "9181", "197.85811"], "Total": ["1926953.13", "9188", "209.724982"],
-                "age": ["-.090298", ".0638452", "-1.41", "0.157", "-.2154488", ".0348528"],
-                "age2": ["-.0000324", ".0006788", "-0.05", "0.962", "-.0013631", ".0012983"],
-                "weight": [".0606481", ".0105986", "5.72", "0.000", ".0398725", ".0814237"],
-                "female": ["-5.021949", ".3194705", "-15.72", "0.000", "-5.648182", "-4.395716"],
-                "black": ["-2.311753", ".5073536", "-4.56", "0.000", "-3.306279", "-1.317227"],
-                "orace": ["-3.390879", "1.060981", "-3.20", "0.001", "-5.470637", "-1.311121"],
-                "rural": ["-.0966462", ".3098948", "-0.31", "0.755", "-.7041089", ".5108166"],
-                "_cons": ["89.49465", "1.477528", "60.57", "0.000", "86.59836", "92.39093"] } }],
+    {
+      "after": 1,
+      "values": {
+        "F(7, 25)": "62.50",
+        "R-squared": "0.0698",
+        "Number of strata": "31",
+        "Number of PSUs": "62",
+        "Number of obs": "9189",
+        "Population size": "104176071",
+        "Design df": "31"
+      },
+      "rows": {
+        "age": [
+          "-.1701161",
+          ".0844192",
+          "-2.02",
+          "0.053",
+          "-.3422901",
+          ".002058"
+        ],
+        "age2": [
+          ".0008744",
+          ".0008655",
+          "1.01",
+          "0.320",
+          "-.0008907",
+          ".0026396"
+        ],
+        "weight": [
+          ".0535225",
+          ".0139115",
+          "3.85",
+          "0.001",
+          ".0251499",
+          ".0818951"
+        ],
+        "female": [
+          "-6.134161",
+          ".4403625",
+          "-13.93",
+          "0.000",
+          "-7.032286",
+          "-5.236035"
+        ],
+        "black": [
+          "-2.881813",
+          "1.075958",
+          "-2.68",
+          "0.012",
+          "-5.076244",
+          "-.687381"
+        ],
+        "orace": [
+          "-4.118051",
+          "1.621121",
+          "-2.54",
+          "0.016",
+          "-7.424349",
+          "-.8117528"
+        ],
+        "rural": [
+          "-.5386327",
+          ".6171836",
+          "-0.87",
+          "0.390",
+          "-1.797387",
+          ".7201216"
+        ],
+        "_cons": [
+          "92.47495",
+          "2.228263",
+          "41.50",
+          "0.000",
+          "87.93038",
+          "97.01952"
+        ]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "F(7, 9181)": "79.72",
+        "R-squared": "0.0573",
+        "Adj R-squared": "0.0566",
+        "Root MSE": "14.066",
+        "Number of obs": "9189"
+      },
+      "rows": {
+        "Model": [
+          "110417.827",
+          "7",
+          "15773.9753"
+        ],
+        "Residual": [
+          "1816535.3",
+          "9181",
+          "197.85811"
+        ],
+        "Total": [
+          "1926953.13",
+          "9188",
+          "209.724982"
+        ],
+        "age": [
+          "-.090298",
+          ".0638452",
+          "-1.41",
+          "0.157",
+          "-.2154488",
+          ".0348528"
+        ],
+        "age2": [
+          "-.0000324",
+          ".0006788",
+          "-0.05",
+          "0.962",
+          "-.0013631",
+          ".0012983"
+        ],
+        "weight": [
+          ".0606481",
+          ".0105986",
+          "5.72",
+          "0.000",
+          ".0398725",
+          ".0814237"
+        ],
+        "female": [
+          "-5.021949",
+          ".3194705",
+          "-15.72",
+          "0.000",
+          "-5.648182",
+          "-4.395716"
+        ],
+        "black": [
+          "-2.311753",
+          ".5073536",
+          "-4.56",
+          "0.000",
+          "-3.306279",
+          "-1.317227"
+        ],
+        "orace": [
+          "-3.390879",
+          "1.060981",
+          "-3.20",
+          "0.001",
+          "-5.470637",
+          "-1.311121"
+        ],
+        "rural": [
+          "-.0966462",
+          ".3098948",
+          "-0.31",
+          "0.755",
+          "-.7041089",
+          ".5108166"
+        ],
+        "_cons": [
+          "89.49465",
+          "1.477528",
+          "60.57",
+          "0.000",
+          "86.59836",
+          "92.39093"
+        ]
+      }
+    }
+  ],
   "status": "ok",
-  "note": "Variant of SVY-svy-3: nhanes2f already contains age2 = age^2, so the model is the manual's without the factor-variable notation that the calculator drops. Passing, but the svy: regress check is weak: the calculator prints only 3 decimals (e.g. -0.170, 0.084), so each number is compared to half a unit of its third decimal (age2 0.001 vs .0008744 passes on rounding alone). Output-fidelity as in SVY-svy-3 (3-decimal svy table, '<.001' p-values, an SS table under svy, no design header)."
+  "note": "From build .132 svy: mean, total and proportion print Stata's layout (\"(running mean on estimation sample)\", Survey: Mean estimation, the header with Number of strata, Number of PSUs, Number of obs, Population size and Design df, the Linearized table; proportions with Stata's logit interval), and svy: regress / logistic their header as Stata spaces it; the header numbers are checked too. Earlier: Variant of SVY-svy-3: nhanes2f already contains age2 = age^2, so the model is the manual's without the factor-variable notation that the calculator drops. Passing, but the svy: regress check is weak: the calculator prints only 3 decimals (e.g. -0.170, 0.084), so each number is compared to half a unit of its third decimal (age2 0.001 vs .0008744 passes on rounding alone). Output-fidelity as in SVY-svy-3 (3-decimal svy table, '<.001' p-values, an SS table under svy, no design header)."
 }
