@@ -168,10 +168,13 @@
       if (/^(g|ge|gen|gene|gener|genera|generat|generate|replace)\s/i.test(inner)) return this.cqErr(s, 'by …: generate is not available here (it needs _n / _N within groups) — for group statistics use  egen newvar = mean(x), by(' + L.vars.join(' ') + ')', then);
       if (/^(by|bys|bysort|quietly|qui|capture|cap)\b/i.test(inner)) return this.cqErr(s, 'by … : ' + inner.split(/\s/)[0] + ' cannot be nested here', then);
       const groups = this.cqGroups(L.vars, this.mask()); if (groups.length > 60) return this.cqErr(s, 'by … : ' + groups.length + ' groups — too many to print one by one here (60 at most); use tabstat …, by() or table', then);
+      // build .132: ci's total option (by only) adds the combined sample after the groups, as Stata ("-> Total"); the group
+      // rule spans the 80-column line as Stata's {hline} in a log, the Total one 79 dashes as Stata prints it
+      let body = inner, total = false; { const tm = inner.match(/^(ci|cii)\b([^,]*),(.*)$/i); if (tm && /(^|\s)total(\s|$)/i.test(tm[3])) { total = true; const rest = tm[3].replace(/(^|\s)total(?=\s|$)/i, ' ').trim(); body = tm[1] + tm[2] + (rest ? ', ' + rest : ''); } }
       this.cpNote(s, '', 'note'); let i = 0;
-      const next = () => { if (i >= groups.length) return fin(); const g = groups[i++];
-        this.cpNote('', '-'.repeat(78) + '\n-> ' + L.vars.map((v, j) => v + ' = ' + this.cqValText(v, g[j])).join(', '), 'note');
-        this.cpRun(this.cqAddIf(inner, L.vars.map((v, j) => this.cqCondFor(v, g[j])).join(' & ')), () => setTimeout(next, 40), true); };
+      const next = () => { if (i >= groups.length) { if (!total) return fin(); total = false; this.cpNote('', '-'.repeat(79) + '\n-> Total', 'note'); return this.cpRun(body, () => setTimeout(fin, 40), true); } const g = groups[i++];
+        this.cpNote('', '-'.repeat(80) + '\n-> ' + L.vars.map((v, j) => v + ' = ' + this.cqValText(v, g[j])).join(', '), 'note');
+        this.cpRun(this.cqAddIf(body, L.vars.map((v, j) => this.cqCondFor(v, g[j])).join(' & ')), () => setTimeout(next, 40), true); };
       next(); return true;
     }
     // housekeeping that changes nothing here
@@ -466,7 +469,7 @@
         if (!n) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
         const m = S / Ex, se = Math.sqrt(S) / Ex, lo = S > 0 ? qg(lv.a / 2, S) / Ex : 0, hi = qg(1 - lv.a / 2, S + 1) / Ex; if (S === 0) star = true;
         this._cpR = { N: n, mean: m, se, lb: lo, ub: hi, level: lvl };
-        rows.push(R(this.abbr(v, 12), 12) + ' |' + R(ex ? G(Ex) : this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(lo), 15) + R(G(hi), 11) + (S === 0 ? '*' : ''));
+        rows.push(R(this.abbr(v, 12), 12) + ' |' + R(ex ? G(Ex) : this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(lo), 16) + R(G(hi), 12) + (S === 0 ? '*' : ''));
       }
       this.cqPrint(s, [' '.repeat(57) + '-- Poisson exact --', '    Variable |   Exposure        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(63), ...rows, ...(star ? ['(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval'] : [])].join('\n'),
         vars.map(v => 'x <- na.omit(df$' + v + '); poisson.test(sum(x), ' + (O.exposure ? 'sum(df$' + O.exposure + '[!is.na(df$' + v + ')])' : 'length(x)') + ', conf.level = ' + (1 - lv.a) + ')$conf.int   # exact, as Stata').join('\n'));
@@ -477,9 +480,9 @@
       const a = this.cxNum(v, mk); if (!a) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
       const x = Array.from(a).filter(Number.isFinite), n = x.length; if (!n) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
       if (kind === 'means') { const st = E.descNum(Float64Array.from(x), null), se = st.sd / Math.sqrt(n), t = n > 1 ? E.critInv(lv.a, n - 1) : NaN; this._cpR = { N: n, mean: st.mean, se, lb: st.mean - t * se, ub: st.mean + t * se, level: lvl };
-        rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(n), 11) + R(G(st.mean), 12) + R(G(se), 12) + R(G(st.mean - t * se), 15) + R(G(st.mean + t * se), 11)); }
+        rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(n), 11) + R(G(st.mean), 12) + R(G(se), 12) + R(G(st.mean - t * se), 16) + R(G(st.mean + t * se), 12)); }
       else { if (x.some(z => z !== 0 && z !== 1)) return fail(v + ' is not a 0/1 variable'); const k = x.reduce((u, z) => u + z, 0), r = this.cqPropCi(k, n, lv.a, O); this._cpR = { N: n, proportion: k / n, se: Math.sqrt(k / n * (1 - k / n) / n), lb: r[0], ub: r[1], level: lvl };
-        rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 15) + R(G(r[1]), 11) + (r[2] ? r[2] : '')); }
+        rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 16) + R(G(r[1]), 12) + (r[2] ? r[2] : '')); }
     }
     const tbl = [...head, '-------------+---------------------------------------------------------------', ...rows].join('\n');
     this.cqPrint(s, tbl, kind === 'means' ? vars.map(v => 't.test(df$' + v + ', conf.level = ' + (1 - lv.a) + ')$conf.int').join('\n') : vars.map(v => 'binom.test(sum(df$' + v + ', na.rm = TRUE), sum(!is.na(df$' + v + ')), conf.level = ' + (1 - lv.a) + ')$conf.int').join('\n')); return ok();
@@ -487,9 +490,9 @@
   cqCii(s, kind, toks, O, lv, fail, ok) {
     const E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), x = toks.map(Number), lvl = +lv.lv.toFixed(2); if (x.some(v => !Number.isFinite(v))) return fail('cii takes numbers');
     if (kind === 'means') { if (x.length !== 3) return fail('cii means #obs #mean #sd'); const [n, m, sd] = x, se = sd / Math.sqrt(n), t = E.critInv(lv.a, n - 1);
-      this.cqPrint(s, ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(m - t * se), 15) + R(G(m + t * se), 11)].join('\n'), 'm <- ' + m + '; s <- ' + sd + '; n <- ' + n + '\nm + c(-1, 1) * qt(' + (1 - lv.a / 2) + ', n - 1) * s / sqrt(n)'); return ok(); }
+      this.cqPrint(s, ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(m - t * se), 16) + R(G(m + t * se), 12)].join('\n'), 'm <- ' + m + '; s <- ' + sd + '; n <- ' + n + '\nm + c(-1, 1) * qt(' + (1 - lv.a / 2) + ', n - 1) * s / sqrt(n)'); return ok(); }
     if (kind === 'props') { if (x.length !== 2) return fail('cii proportions #obs #successes'); const [n, k] = x; if (!(Number.isInteger(n) && Number.isInteger(k) && k >= 0 && k <= n && n > 0)) return fail('#successes must be a whole number from 0 to #obs'); const r = this.cqPropCi(k, n, lv.a, O);
-      this.cqPrint(s, [' '.repeat(57) + (O.wald ? '-- Wald ---' : O.wilson ? '-- Wilson --' : O.agresti ? '-- Agresti–Coull --' : O.jeffreys ? '-- Jeffreys --' : '-- Binomial exact --'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 15) + R(G(r[1]), 11) + (r[2] || '')].join('\n'), 'binom.test(' + k + ', ' + n + ', conf.level = ' + (1 - lv.a) + ')$conf.int'); return ok(); }
+      this.cqPrint(s, [' '.repeat(57) + (O.wald ? '-- Wald ---' : O.wilson ? '-- Wilson --' : O.agresti ? '-- Agresti–Coull --' : O.jeffreys ? '-- Jeffreys --' : '-- Binomial exact --'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 16) + R(G(r[1]), 12) + (r[2] || '')].join('\n'), 'binom.test(' + k + ', ' + n + ', conf.level = ' + (1 - lv.a) + ')$conf.int'); return ok(); }
     return fail('cii: use  cii means #obs #mean #sd   or   cii proportions #obs #successes');
   }
   // proportion intervals: exact (Clopper–Pearson, Stata's default), Wald, Wilson, Agresti–Coull, Jeffreys
@@ -716,7 +719,22 @@
     const print = (tbl, r) => { this.pushLog({ t: 'stata', stata: body, r, tbl, res: '' }); this.setState({ mfCmdOk: '✓ ' + v0 }); return true; };
     // build .123: options each test carries out; others are refused (they were accepted and ignored, e.g. bitest, detail)
     { const OKO = { ranksum: ['by'], signrank: [], kwallis: ['by'], bitest: ['detail'] }[v0]; if (OKO) { const bad = Object.keys(O).find(k => !OKO.includes(k)); if (bad) return fail(v0 + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.'); } }
-    const varLines = rows => rows.map(([l, v]) => l.padEnd(19) + R(v.toFixed(2), 11));
+    // build .132: Stata's layout (the values end at column 31) and its rounding of an exact half to even (-1.625 → -1.62)
+    const f2 = v => { const x = Math.abs(v) * 100, fl = Math.floor(x); if (x - fl === 0.5) { const q = (fl % 2 ? fl + 1 : fl) / 100; return (v < 0 && q ? '-' : '') + q.toFixed(2); } return v.toFixed(2); };
+    const varLines = rows => rows.map(([l, v]) => l.padEnd(21) + R(f2(v), 10));
+    // build .132: the exact p-value Stata 17+ prints when the sample has at most 200 observations: the permutation
+    // distribution of the statistic with midranks (twice the ranks, so the sums are integers), two-sided as
+    // P(|T - E| >= |t - E|); ranksum over the smaller group (the same p), signrank with each nonzero difference's sign
+    const twice = r => r.map(v => Math.round(2 * v)), exactP = (dist, t, E) => { let p = 0, tot = 0; for (let s2 = 0; s2 < dist.length; s2++) { if (!dist[s2]) continue; tot += dist[s2]; if (Math.abs(s2 - E) >= Math.abs(t - E)) p += dist[s2]; } return Math.min(1, p / tot); };
+    const rsExact = (r2, inG) => { const n1 = inG.filter(Boolean).length, S = r2.reduce((a, b) => a + b, 0), grp = new Map(); r2.forEach(v => grp.set(v, (grp.get(v) || 0) + 1));
+      const dp = Array.from({ length: n1 + 1 }, () => new Float64Array(S + 1)), lo = new Array(n1 + 1).fill(Infinity), hi = new Array(n1 + 1).fill(-1); dp[0][0] = 1; lo[0] = hi[0] = 0;
+      for (const [v, t] of grp) { const C = [1]; for (let k = 1; k <= t; k++) C[k] = C[k - 1] * (t - k + 1) / k;
+        for (let c = n1 - 1; c >= 0; c--) { if (hi[c] < 0) continue; const src = dp[c], a = lo[c], b = hi[c];
+          for (let k = 1; k <= t && c + k <= n1; k++) { const dst = dp[c + k], off = k * v, ck = C[k]; for (let s2 = a; s2 <= b; s2++) { const x = src[s2]; if (x) dst[s2 + off] += x * ck; } if (a + off < lo[c + k]) lo[c + k] = a + off; if (b + off > hi[c + k]) hi[c + k] = b + off; } } }
+      return exactP(dp[n1], r2.reduce((a, v, i) => a + (inG[i] ? v : 0), 0), n1 * (r2.length + 1)); };
+    const srExact = (r2, d) => { const nz = d.map((x, i) => [x, r2[i]]).filter(q => q[0] !== 0), S = nz.reduce((a, q) => a + q[1], 0); let dp = new Float64Array(S + 1); dp[0] = 1;
+      for (const [, v] of nz) { const nd = new Float64Array(S + 1); for (let s2 = 0; s2 <= S; s2++) if (dp[s2]) { nd[s2] += dp[s2] / 2; nd[s2 + v] += dp[s2] / 2; } dp = nd; }
+      return exactP(dp, nz.reduce((a, q) => a + (q[0] > 0 ? q[1] : 0), 0), S / 2); };
     const twoGroups = (gv, a) => { const gc = raw.cols[raw.names.indexOf(gv)].a, groups = this.cqGroups([gv], mk).filter(x => x[0] != null && !(typeof x[0] === 'number' && !Number.isFinite(x[0]))), out = [[], []];
       if (groups.length !== 2) throw new Error(groups.length > 2 ? 'more than 2 groups found, only 2 allowed' : 'only one group found');
       for (let i = 0; i < raw.n; i++) { if (!Number.isFinite(a[i])) continue; const j = gc[i] === groups[0][0] ? 0 : gc[i] === groups[1][0] ? 1 : -1; if (j >= 0) out[j].push(a[i]); }
@@ -728,11 +746,12 @@
       const { r, ties } = this.cqRank(xs), T1 = sum(r.slice(0, n1)), T2 = n * (n + 1) / 2 - T1, E1 = n1 * (n + 1) / 2, E2 = n2 * (n + 1) / 2;
       const vu = n1 * n2 * (n + 1) / 12, adj = n > 1 ? -n1 * n2 * ties / (12 * n * (n - 1)) : 0, va = vu + adj, z = (T1 - E1) / Math.sqrt(va), p = pz(z);
       this._cpR = { N_1: n1, N_2: n2, z, Var_a: va, sum_obs: T1, sum_exp: E1, p };
-      const gl = x => this.abbr(this.cqValText(g, x), 12);
+      const gl = x => this.abbr(this.cqValText(g, x), 12), small = n1 <= n2, pe = n <= 200 ? rsExact(twice(r), r.map((_, i) => small ? i < n1 : i >= n1)) : NaN; if (Number.isFinite(pe)) this._cpR.p_exact = pe;
+      const hl = x => typeof x === 'string' ? lab(g, x) : g + '==' + this.cqValText(g, x);   // value labels, as Stata's H0 line
       return print(['', 'Two-sample Wilcoxon rank-sum (Mann–Whitney) test', '', R(this.abbr(g, 12), 12) + ' |      Obs    Rank sum    Expected', '-------------+---------------------------------',
         R(gl(groups[0]), 12) + ' |' + R(this.fmtN(n1), 9) + R(G(T1), 12) + R(G(E1), 12), R(gl(groups[1]), 12) + ' |' + R(this.fmtN(n2), 9) + R(G(T2), 12) + R(G(E2), 12), '-------------+---------------------------------',
-        R('Combined', 12) + ' |' + R(this.fmtN(n), 9) + R(G(T1 + T2), 12) + R(G(E1 + E2), 12), '', ...varLines([['Unadjusted variance', vu], ['Adjustment for ties', adj]]), ' '.repeat(22) + '----------', ...varLines([['Adjusted variance', va]]), '',
-        'H0: ' + y + '(' + lab(g, groups[0]) + ') = ' + y + '(' + lab(g, groups[1]) + ')', '         z = ' + z.toFixed(3), 'Prob > |z| = ' + p4(p)].join('\n'),
+        R('Combined', 12) + ' |' + R(this.fmtN(n), 9) + R(G(T1 + T2), 12) + R(G(E1 + E2), 12), '', ...varLines([['Unadjusted variance', vu], ['Adjustment for ties', adj]]), ' '.repeat(21) + '----------', ...varLines([['Adjusted variance', va]]), '',
+        'H0: ' + y + '(' + hl(groups[0]) + ') = ' + y + '(' + hl(groups[1]) + ')', '         z = ' + z.toFixed(3), 'Prob > |z| = ' + p4(p), ...(Number.isFinite(pe) ? ['Exact prob = ' + p4(pe)] : [])].join('\n'),
         'wilcox.test(' + y + ' ~ ' + g + ', data = df, exact = FALSE, correct = FALSE)  # Stata: no continuity correction');
     }
     if (v0 === 'signrank') {
@@ -743,10 +762,10 @@
       const { r } = this.cqRank(d.map(Math.abs)), nz = d.filter(x => x !== 0), { ties } = this.cqRank(nz.map(Math.abs));
       let sp = 0, sn = 0, s0 = 0, np = 0, nn = 0, n0 = 0; d.forEach((x, i) => { if (x > 0) { sp += r[i]; np++; } else if (x < 0) { sn += r[i]; nn++; } else { s0 += r[i]; n0++; } });
       const tot = n * (n + 1) / 2, E = (tot - s0) / 2, vu = n * (n + 1) * (2 * n + 1) / 24, ta = -ties / 48, za = -n0 * (n0 + 1) * (2 * n0 + 1) / 24, va = vu + ta + za, z = va > 0 ? (sp - E) / Math.sqrt(va) : NaN, p = pz(z);
-      this._cpR = { N_pos: np, N_neg: nn, N_tie: n0, sum_pos: sp, sum_neg: sn, z, Var_a: va, p };
+      this._cpR = { N_pos: np, N_neg: nn, N_tie: n0, sum_pos: sp, sum_neg: sn, z, Var_a: va, p }; const pe = n <= 200 && nz.length ? srExact(twice(r), d) : NaN; if (Number.isFinite(pe)) this._cpR.p_exact = pe;
       const row = (l, k, s, e) => R(l, 12) + ' |' + R(this.fmtN(k), 9) + R(G(s), 12) + R(G(e), 12);
       return print(['', 'Wilcoxon signed-rank test', '', '        Sign |      Obs   Sum ranks    Expected', '-------------+---------------------------------', row('Positive', np, sp, E), row('Negative', nn, sn, E), row('Zero', n0, s0, s0), '-------------+---------------------------------', row('All', n, tot, tot), '',
-        ...varLines([['Unadjusted variance', vu], ['Adjustment for ties', ta], ['Adjustment for zeros', za]]), ' '.repeat(22) + '----------', ...varLines([['Adjusted variance', va]]), '', 'H0: ' + mm[1] + ' = ' + mm[2], '         z = ' + z.toFixed(3), 'Prob > |z| = ' + p4(p)].join('\n'),
+        ...varLines([['Unadjusted variance', vu], ['Adjustment for ties', ta], ['Adjustment for zeros', za]]), ' '.repeat(21) + '----------', ...varLines([['Adjusted variance', va]]), '', 'H0: ' + mm[1] + ' = ' + mm[2], '         z = ' + z.toFixed(3), 'Prob > |z| = ' + p4(p), ...(Number.isFinite(pe) ? ['Exact prob = ' + p4(pe)] : [])].join('\n'),
         isC ? 'wilcox.test(df$' + mm[1] + ', mu = ' + c + ', exact = FALSE, correct = FALSE)' : 'wilcox.test(df$' + mm[1] + ', df$' + mm[2] + ', paired = TRUE, exact = FALSE, correct = FALSE)  # R drops zero differences; Stata keeps them');
     }
     if (v0 === 'kwallis') {

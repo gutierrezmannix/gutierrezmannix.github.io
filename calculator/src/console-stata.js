@@ -123,9 +123,10 @@
       if (OK) { const bad = Object.keys(O).find(k => !OK.includes(k)); if (bad) return fail(verb + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run (the table without it would differ from Stata\'s).'); } }
     try {
       if (kind === 'summarize' || kind === 'mean' || kind === 'tabstat') {
-        if (!vars.length) vars = this._raw.names.filter((n, i) => this._raw.cols[i].k === 'n');
+        // build .132: summarize without a varlist lists every variable, strings with Obs 0, as Stata (they were left out)
+        if (!vars.length) vars = kind === 'summarize' ? this._raw.names.slice() : this._raw.names.filter((n, i) => this._raw.cols[i].k === 'n');
         if (kind === 'summarize' && wt === 'pw') return fail('pweights may not be used with summarize — use  mean ' + vars.join(' ') + ' [pw=' + wv + ']');
-        if (kind === 'summarize') out = O.detail || O.d ? this.cxSumDetail(vars, mk, w, wt, wv) : this.cxSum(vars, mk, w, wt, wv);
+        if (kind === 'summarize') out = O.detail || O.d ? this.cxSumDetail(vars, mk, w, wt, wv) : this.cxSum(vars, mk, w, wt, wv, O);
         else if (kind === 'mean' && O.over) { if (w) return fail('mean, over() with weights is not available here — run it without weights, or for one group at a time with if. Nothing was run.'); const ov = this.cxVarlist(String(O.over)); if (ov.bad.length || !ov.vars.length || ov.vars.length > 2) return fail('over() takes one or two variables'); out = this.cxMeanOver(vars, ov.vars, mk); }
         else if (kind === 'mean') out = this.cxMean(vars, mk, w, wt);
         else out = this.cxTabstat(vars, mk, w, O);
@@ -204,7 +205,7 @@
   }
   // build .123: the Weight column is the sum of the weights as given (aweights are rescaled to mean 1 inside)
   cxSumRawW(a, w, wv) { const rc = wv && this._raw.cols[this._raw.names.indexOf(wv)]; if (!rc) return NaN; let t = 0; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && Number.isFinite(w[i])) { const v = rc.k === 'n' ? rc.a[i] : Number(rc.a[i]); if (Number.isFinite(v)) t += v; } return t; }
-  cxSum(vars, mk, w, wt, wv) {
+  cxSum(vars, mk, w, wt, wv, O = {}) {
     const R = (v, n) => String(v).padStart(n), G = v => this.stataG(v), E = this._E, fw = wt === 'fw', notes = [];
     const head = w && !fw ? ['    Variable |     Obs      Weight        Mean   Std. dev.       Min        Max', '-------------+-----------------------------------------------------------------'] : ['    Variable |        Obs        Mean    Std. dev.       Min        Max', '-------------+---------------------------------------------------------'];
     let shown = 0;
@@ -216,7 +217,9 @@
       const swR = w && wv ? this.cxSumRawW(a, w, wv) : s.sw; if (w && wv) this._cpR.sum_w = swR;
       return w ? nm + ' |' + R(this.fmtN(s.n), 8) + R(Number.isInteger(swR) && swR < 1e11 ? String(swR) : G(swR), 12) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 10) + R(G(s.mx), 11) : nm + ' |' + R(this.fmtN(s.n), 11) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11);
     });
-    const tbl = [...head, ...this.cxRows(rows, 5).map(r => r === null ? head[1] : r), ...notes].join('\n');
+    // build .132: separator(#) — a rule every # rows (5 by default, 0 for none), as Stata; it was always 5
+    const sv = O.separator !== undefined ? O.separator : O.sep, sep = sv === undefined || sv === true ? 5 : Math.max(0, Math.floor(Number(sv)) || 0);
+    const tbl = [...head, ...(sep ? this.cxRows(rows, sep) : rows).map(r => r === null ? head[1] : r), ...notes].join('\n');
     return { tbl, res: shown + ' of ' + vars.length + ' variable' + (vars.length === 1 ? '' : 's') + ' summarized' };
   }
   cxSS(s) { let ss = 0; for (let i = 0; i < s.n; i++) ss += s.ws[i] * (s.xs[i] - s.mean) ** 2; return ss; }
@@ -361,11 +364,18 @@
     const sep = '-'.repeat(lw + 1) + '+' + '-'.repeat(block) + '+' + '-'.repeat(cw - 1);
     const out = [];
     if (stats.length > 1) { const kw = Math.max(...stats.map(s2 => s2.length), 3) + 2; out.push('+' + '-'.repeat(kw) + '+', '| Key' + ' '.repeat(kw - 4) + '|', '|' + '-'.repeat(kw) + '|', ...stats.map(s2 => { const pad = kw - s2.length, l2 = Math.floor(pad / 2); return '|' + ' '.repeat(l2) + s2 + ' '.repeat(pad - l2) + '|'; }), '+' + '-'.repeat(kw) + '+', ''); }
-    const title = xTitle.slice(0, block); out.push(' '.repeat(lw + 1) + '|' + ' '.repeat(Math.max(0, Math.floor((block - title.length) / 2))) + title);
-    out.push(R(this.abbr(yv, lw), lw) + ' |' + xL.map(l => R(clab(l), cw)).join('') + ' |' + R('Total', cw - 1), sep);
-    yL.forEach((l, r) => { cellLines(C[r], rT[r], cT, n).forEach((pair, k) => out.push(R(k ? '' : lab(l), lw) + ' |' + pair[0].map(v => R(v, cw)).join('') + ' |' + R(pair[1], cw - 1) + ' ')); if (stats.length > 1) out.push(sep); });
+    // build .132: the titles as Stata prints them — the row variable's label wrapped down the label column (right-aligned,
+    // its last line beside the categories), the column variable's label wrapped and centred over the cells (rounding the
+    // left margin up); the first cell is one character narrower than the rest, so the bars line up with the rules
+    const wrap = (t, wd) => { const L2 = []; let cur = ''; for (const wd0 of String(t).split(/\s+/).filter(Boolean)) { const word = wd0.length > wd ? wd0.slice(0, wd) : wd0; if (!cur) cur = word; else if ((cur + ' ' + word).length <= wd) cur += ' ' + word; else { L2.push(cur); cur = word; } } if (cur) L2.push(cur); return L2.length ? L2 : ['']; };
+    const yT = wrap((this.effMeta(yv) || {}).label || yv, lw), xT = wrap(xTitle, block - 2), H = Math.max(yT.length, xT.length + 1);
+    for (let q = 0; q < H; q++) { const yl = yT[q - (H - yT.length)], xl2 = q < H - 1 ? xT[q - (H - 1 - xT.length)] : null;
+      out.push(R(yl || '', lw) + ' |' + (q < H - 1 ? (xl2 ? ' '.repeat(Math.ceil((block - xl2.length) / 2)) + xl2 : '') : xL.map((l, j) => R(clab(l), j ? cw : cw - 1)).join('') + ' |' + R('Total', cw - 1))); }
+    out.push(sep);
+    const cells = cs => cs.map((v, j) => R(v, j ? cw : cw - 1)).join('');
+    yL.forEach((l, r) => { cellLines(C[r], rT[r], cT, n).forEach((pair, k) => out.push(R(k ? '' : lab(l), lw) + ' |' + cells(pair[0]) + ' |' + R(pair[1], cw - 1) + ' ')); if (stats.length > 1) out.push(sep); });
     if (stats.length === 1) out.push(sep);
-    cellLines(cT, n, cT, n).forEach((pair, k) => out.push(R(k ? '' : 'Total', lw) + ' |' + pair[0].map(v => R(v, cw)).join('') + ' |' + R(pair[1], cw - 1) + ' '));
+    cellLines(cT, n, cT, n).forEach((pair, k) => out.push(R(k ? '' : 'Total', lw) + ' |' + cells(pair[0]) + ' |' + R(pair[1], cw - 1) + ' '));
     const ct = { counts: C, colW: cT }, ch = yL.length >= 2 && xL.length >= 2 ? E.chi2Of(ct) : { error: 'need a 2×2 table' };
     if ((O.chi2 || O.v) && !ch.error) {
       out.push('');

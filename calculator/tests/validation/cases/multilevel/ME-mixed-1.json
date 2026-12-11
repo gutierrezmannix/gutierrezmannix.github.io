@@ -13,45 +13,63 @@
   "expect": [
     {
       "after": 0,
+      "values": {
+        "Number of obs": "432",
+        "Number of groups": "48",
+        "min": "9",
+        "avg": "9.0",
+        "max": "9",
+        "Log likelihood": "-1014.9268",
+        "Prob > chi2": "0.0000",
+        "linear model: chibar2(01)": "472.65",
+        "Prob >= chibar2": "0.0000",
+        "Wald chi2(1)": "25337.49"
+      },
       "rows": {
-        "Number of observations": [
-          "432"
-        ],
-        "Log likelihood": [
-          "-1014.9268"
-        ],
         "week": [
           "6.209896",
           ".0390124",
           "159.18",
+          "0.000",
           "6.133433",
           "6.286359"
         ],
-        "(Intercept)": [
+        "_cons": [
           "19.35561",
           ".5974059",
           "32.40",
+          "0.000",
           "18.18472",
           "20.52651"
         ],
-        "id        (Intercept)": [
-          "14.81751"
+        "var(_cons)": [
+          "14.81751",
+          "3.124225",
+          "9.801716",
+          "22.40002"
         ],
-        "Residual": [
-          "4.383264"
+        "var(Residual)": [
+          "4.383264",
+          ".3163348",
+          "3.805112",
+          "5.04926"
         ]
       },
       "converged": {
         "rows": {
-          "(Intercept)": [
+          "_cons": [
             null,
             ".5974055",
             null,
             null,
+            null,
             null
           ],
-          "id        (Intercept)": [
-            "14.81749"
+          "var(_cons)": [
+            "14.81749",
+            null,
+            "9.801705",
+            "22.39999"
           ]
         }
       }
