@@ -136,6 +136,126 @@ export async function parseCSV(buf, prog) {
   return { names, labels: names.map(() => ''), cols, vlabs: Object.create(null), n: N, csv: { delim, decComma } };
 }
 
+// build .136: a large CSV / TSV file is read from disk 32 MB at a time. The whole file used to become one text first,
+// and a browser cannot hold a text longer than about 512 MB, so larger files did not open at all. Columns are typed
+// from the first 50,000 rows (numbers go straight into number arrays); a column kept as text is checked again at the
+// end over the whole file, as for a small file, and becomes numeric when 98% of its values are numbers.
+export const CSV_BIG = 256 * 1048576;
+export async function parseCSVFile(file, prog, opt) {
+  const SIZE = file.size, CH = (opt && opt.chunk) || 32 * 1048576;
+  const first = new Uint8Array(await file.slice(0, Math.min(SIZE, CH)).arrayBuffer());
+  const u16 = nlUtf16(first.buffer);
+  let enc = u16 ? 'utf-16' + u16 : 'utf-8';
+  if (!u16) { try { new TextDecoder('utf-8', { fatal: true }).decode(first.subarray(0, Math.max(0, first.length - 4))); } catch (e) { enc = 'windows-1252'; } }
+  const td = new TextDecoder(enc);
+  let delim = null, header = null, K = 0, N = 0, cols = null, cap = 0, decided = false, decComma = false;
+  const isMiss = v => v === '' || v === '.' || v === 'NA' || v === 'N/A' || v === 'na' || v === 'n/a' || v === 'NULL' || v === 'null';
+  const DC = /^[-+]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
+  const sample = [], SAMPLE = (opt && opt.sample) || 50000; let sampleBytes = 0;
+  // the columns: kind 'n' (a Float64Array that grows), 'c' (numbers with decimal commas) or 's' (texts)
+  const decide = () => {
+    decided = true; const kinds = [];
+    for (let c = 0; c < K; c++) {
+      let num = 0, seen = 0, dc = 0, comma = 0;
+      for (const row of sample) { const v = row[c] === undefined ? '' : row[c]; if (isMiss(v)) continue; seen++; if (isFinite(Number(v))) num++; if (delim === ';' && DC.test(v)) { dc++; if (v.indexOf(',') >= 0) comma++; } }
+      kinds.push(seen > 0 && num / seen >= 0.98 ? 'n' : delim === ';' && seen > 0 && comma > 0 && dc / seen >= 0.98 ? 'c' : 's');
+    }
+    const avg = Math.max(8, sampleBytes / Math.max(1, sample.length));
+    cap = Math.max(sample.length + 16, Math.ceil(SIZE / avg * 1.03) + 16);
+    cols = kinds.map(k => k === 's' ? { k: 's', a: [] } : { k, a: new Float64Array(cap) });
+    for (const row of sample) addRow(row); sample.length = 0;
+  };
+  // a text cell is cut out of the 32 MB piece it was read from, and Chrome keeps the whole piece alive while any cut of it
+  // lives (an 8M-tweet file then held every piece, several GB). Each cell gets its own copy; short values that repeat
+  // (a country, a party) share one copy per column.
+  const own = (col, v) => {
+    if (v.length > 24) return (' ' + v).slice(1);
+    const m = col.m || (col.m = new Map()); let o = m.get(v);
+    if (o === undefined) { o = (' ' + v).slice(1); if (m.size < 65536) m.set(o, o); }
+    return o;
+  };
+  const grow = () => { const nc = Math.ceil(cap * 1.25) + 1024; for (const col of cols) if (col.k !== 's') { const b = new Float64Array(nc); b.set(col.a); col.a = b; } cap = nc; };
+  const addRow = row => {
+    if (N >= cap) grow();
+    for (let c = 0; c < K; c++) {
+      const raw = row[c], v = raw === undefined ? '' : raw.trim(), col = cols[c];
+      if (col.k === 's') col.a.push(own(col, v));
+      else if (col.k === 'n') col.a[N] = isMiss(v) ? NaN : Number(v);
+      else { col.a[N] = isMiss(v) || !DC.test(v) ? NaN : Number(v.replace(/\./g, '').replace(',', '.')); if (!Number.isNaN(col.a[N])) decComma = true; }
+    }
+    N++;
+  };
+  const onRow = row => {
+    if (row.length === 1 && row[0] === '') return;
+    if (!header) { header = row.map(s => String(s).trim().replace(/^"|"$/g, '')); K = header.length; return; }
+    if (!decided) { sample.push(row); for (const f of row) sampleBytes += f.length + 1; if (sample.length >= SAMPLE) decide(); return; }
+    addRow(row);
+  };
+  const pickDelim = text => {
+    const nl = text.search(/\r\n|\r|\n/), line = nl > 0 ? text.slice(0, nl) : text; let best = -1, d0 = ',';
+    for (const d of [',', ';', '\t', '|']) { let c = 0, q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (ch === '"') q = !q; else if (!q && ch === d) c++; } if (c > best) { best = c; d0 = d; } }
+    if (best <= 0) { if (!line.trim()) throw new Error('no columns detected — is this a delimited text file?'); d0 = '\u0001'; }
+    return d0;
+  };
+  // the reader's state between pieces: inside quotes or not, the row so far, the field so far
+  let row = [], field = '', inQ = false, carry = '', got = 0, bom = true, tY = performance.now();
+  const D = () => delim.charCodeAt(0);
+  const scan = (t, last) => {
+    const n = t.length, dc = D(); let i = 0, s = 0;
+    if (!inQ && field === '' && t.indexOf('"') === -1) {   // no quotes in this piece: whole lines at a time
+      let cr = t.lastIndexOf('\r'); if (cr === n - 1 && !last) cr = n > 1 ? t.lastIndexOf('\r', n - 2) : -1;
+      const lastNL = last ? n : Math.max(t.lastIndexOf('\n'), cr);
+      if (lastNL < 0) return t;
+      const lines = t.slice(0, lastNL).split(/\r\n|\r|\n/);
+      if (row.length) { const parts = lines[0].split(delim); parts[0] = (field || '') + parts[0]; row.push(...parts); onRow(row); row = []; lines.shift(); }
+      for (const ln of lines) if (ln !== '') onRow(ln.split(delim));
+      return last ? '' : t.slice(lastNL + 1);
+    }
+    while (i < n) {
+      const ch = t.charCodeAt(i);
+      if (inQ) {
+        const j = t.indexOf('"', i);
+        if (j < 0) { field += t.slice(i); return ''; }
+        if (j + 1 >= n && !last) { field += t.slice(i, j); return '"'; }   // a quote at the end of the piece: decide with the next one
+        if (t.charCodeAt(j + 1) === 34) { field += t.slice(i, j + 1); i = j + 2; continue; }
+        field += t.slice(i, j); inQ = false; i = j + 1; s = i; continue;
+      }
+      if (ch === 34) { field += t.slice(s, i); inQ = true; i++; continue; }
+      if (ch === dc) { row.push(field + t.slice(s, i)); field = ''; i++; s = i; continue; }
+      if (ch === 10 || ch === 13) {
+        if (ch === 13 && i + 1 >= n && !last) { field += t.slice(s, i); return '\r'; }
+        row.push(field + t.slice(s, i)); field = ''; onRow(row); row = [];
+        i += ch === 13 && t.charCodeAt(i + 1) === 10 ? 2 : 1; s = i; continue;
+      }
+      i++;
+    }
+    if (!inQ) field += t.slice(s, n); return '';
+  };
+  for (let at = 0; at < SIZE; at += CH) {
+    const u8 = at === 0 ? first : new Uint8Array(await file.slice(at, Math.min(SIZE, at + CH)).arrayBuffer()), last = at + CH >= SIZE;
+    got += u8.length;
+    let t = carry + td.decode(u8, { stream: !last });
+    if (bom) { t = t.replace(/^﻿/, ''); bom = false; }
+    if (delim === null) delim = pickDelim(t);
+    carry = scan(t, last);
+    if (last && (field !== '' || row.length)) { row.push(field); field = ''; onRow(row); row = []; }
+    if (performance.now() - tY > 60) { prog(Math.round(84 * got / SIZE)); await yieldUI(); tY = performance.now(); }
+  }
+  if (!header) throw new Error('no columns detected — is this a delimited text file?');
+  if (!decided) { if (!sample.length) throw new Error('found a header but no data rows.'); decide(); }
+  const seen = Object.create(null);
+  const names = header.map((h, i) => { let nm = h || ('var' + (i + 1)); if (seen[nm]) { seen[nm]++; nm = nm + '_' + seen[nm]; } else seen[nm] = 1; return nm; });
+  for (let c = 0; c < K; c++) {
+    const col = cols[c];
+    if (col.k !== 's') { cols[c] = { k: 'n', a: col.a.length === N ? col.a : col.a.slice(0, N) }; col.a = null; continue; }
+    // a column kept as text: the same test as for a small file, over the whole file
+    col.m = null; const a = col.a, sStep = Math.max(1, Math.floor(N / 2000)); let num = 0, sn = 0;
+    for (let r = 0; r < N; r += sStep) { const v = a[r]; if (isMiss(v)) continue; sn++; if (isFinite(Number(v))) num++; }
+    if (sn > 0 && num / sn >= 0.98) { const fa = new Float64Array(N); for (let r = 0; r < N; r++) { const v = a[r]; fa[r] = isMiss(v) ? NaN : Number(v); } cols[c] = { k: 'n', a: fa }; }
+    if ((c & 7) === 7) { prog(84 + Math.round(9 * c / K)); await yieldUI(); }
+  }
+  return { names, labels: names.map(() => ''), cols, vlabs: Object.create(null), n: N, csv: { delim, decComma } };
+}
 // Stata dates are numbers with a display format: %td (or %d before Stata 10) days, %tc / %tC milliseconds and %tm months
 // since 1960. They are read as dates (2019-01-02, 2019-01-02 07:30:00, 2019-01), as Excel dates are, so time charts and
 // text over time find them. Used by every .dta release.
@@ -249,7 +369,7 @@ export function writeDTA(raw, opt = {}) {
   return { bytes: out, names, renamed: names.filter((n, j) => n !== raw.names[idx[j]]).length };
 }
 export async function parseDTA(buf, prog) {
-  try { return await dtaRead(buf, prog); } catch (e) { if (e instanceof RangeError) throw new Error(DTA_CUT); throw e; }
+  try { return await dtaRead(buf, prog); } catch (e) { if (e instanceof RangeError && !/allocation|memory/i.test(e.message)) throw new Error(DTA_CUT); throw e; }
 }
 // Stata's extended missing values .a … .z (No aplica, No sabe … in many surveys): the cell stays missing (NaN), and its
 // letter is kept in col.x (1 = .a … 26 = .z), only for columns that have one. Their value labels are kept under the long
@@ -262,97 +382,7 @@ async function dtaRead(buf, prog) {
   const asc = (s, e) => { let r = ''; for (let i = s; i < Math.min(e, u8.length); i++) r += String.fromCharCode(u8[i]); return r; };
   const skipTag = (off) => { let i = off; const cap = off + 64; while (i < cap && u8[i] !== 62) i++; return i + 1; };
   const DMAX = 8.988e307, FMAX = 1.7e38;
-  if (asc(0, 11) === '<stata_dta>') {
-    const head = asc(0, 300);
-    const rel = +(head.match(/<release>(\d+)<\/release>/) || [0, 0])[1];
-    if (rel < 117 || rel > 119) throw new Error('unsupported Stata format (release ' + rel + ').');
-    const le = head.indexOf('<byteorder>LSF') >= 0;
-    const kAt = head.indexOf('<K>') + 3;
-    const K = rel >= 119 ? dv.getUint32(kAt, le) : dv.getUint16(kAt, le);
-    const nAt = head.indexOf('<N>') + 3;
-    const N = rel >= 118 ? Number(dv.getBigUint64(nAt, le)) : dv.getUint32(nAt, le);
-    const mi = head.indexOf('<map>'); if (mi < 0) throw new Error(u8.length < 2000 ? DTA_CUT : 'malformed .dta (no map).');
-    const offs = []; for (let i = 0; i < 14; i++) offs.push(Number(dv.getBigUint64(mi + 5 + i * 8, le)));
-    if (offs[13] > u8.length) throw new Error(DTA_CUT); // the map's last entry is where the file ends
-    // build .123: some files carry a wrong map entry (census.dta, release 117, gives 0 for <variable_labels>, so the labels
-    // were read from the file header); each section is checked against its tag and searched for when the map is off
-    { const TAGS = [null, null, 'variable_types', 'varnames', 'sortlist', 'formats', 'value_label_names', 'variable_labels', 'characteristics', 'data', 'strls', 'value_labels'], enc = new TextEncoder();
-      const isAt = (o, t) => { const tb = enc.encode('<' + t + '>'); if (!(o >= 0 && o + tb.length <= u8.length)) return false; for (let k = 0; k < tb.length; k++) if (u8[o + k] !== tb[k]) return false; return true; };
-      const find = (t, from) => { const tb = enc.encode('<' + t + '>'); outer: for (let o = Math.max(0, from); o + tb.length <= u8.length; o++) { for (let k = 0; k < tb.length; k++) if (u8[o + k] !== tb[k]) continue outer; return o; } return -1; };
-      let prev = mi; for (let k = 2; k < TAGS.length; k++) { if (!isAt(offs[k], TAGS[k])) { const o = find(TAGS[k], prev); if (o >= 0) offs[k] = o; } if (offs[k] > prev) prev = offs[k]; } }
-    const W = rel >= 118 ? { name: 129, lbl: 129, vlab: 321 } : { name: 33, lbl: 33, vlab: 81 };
-    const dec = rel >= 118 ? new TextDecoder('utf-8') : (() => { const u = new TextDecoder('utf-8', { fatal: true }), w = new TextDecoder('windows-1252'); return { decode: b => { try { return u.decode(b); } catch (e) { return w.decode(b); } } }; })();
-    const rdFixed = (start, width, count) => { const out = []; for (let i = 0; i < count; i++) { const a = start + i * width; let e = a; const cap = a + width; while (e < cap && u8[e] !== 0) e++; out.push(dec.decode(u8.subarray(a, e))); } return out; };
-    let p = skipTag(offs[2]);
-    const types = []; for (let i = 0; i < K; i++) types.push(dv.getUint16(p + i * 2, le));
-    const names = rdFixed(skipTag(offs[3]), W.name, K);
-    const lblNames = rdFixed(skipTag(offs[6]), W.lbl, K);
-    const varLabels = rdFixed(skipTag(offs[7]), W.vlab, K);
-    // build .125: each variable's Stata date format (%td, %tm, %tc …), by name, so a timeline can read dates kept as numbers
-    const fmtList = rdFixed(skipTag(offs[5]), rel >= 118 ? 57 : 49, K), fmts = {}; names.forEach((nm, i) => { if (/^%-?(t[dcCwmqhy]|d)/.test(fmtList[i])) fmts[nm] = fmtList[i]; });
-    // build .133: each variable's own storage type and display format, so describe and codebook show what the file holds
-    const STY = { 65526: 'double', 65527: 'float', 65528: 'long', 65529: 'int', 65530: 'byte' }, stype = {}, vfmts = {}; names.forEach((nm, i) => { if (STY[types[i]]) stype[nm] = STY[types[i]]; if (/^%/.test(fmtList[i])) vfmts[nm] = fmtList[i]; });
-    const size = t => t === 65526 ? 8 : t === 65527 ? 4 : t === 65528 ? 4 : t === 65529 ? 2 : t === 65530 ? 1 : t === 32768 ? 8 : t;
-    const colOff = []; let rowLen = 0; for (let i = 0; i < K; i++) { colOff.push(rowLen); rowLen += size(types[i]); }
-    const dAt = skipTag(offs[9]);
-    // long strings (strL, type 32768): each data cell holds (v, o); the text itself is in the <strls> section as GSO blocks.
-    // 117: v and o are 4 bytes each; 118: v 2 bytes and o 6 bytes; 119: v 3 bytes and o 5 bytes (in the file's byte order).
-    const hasStrL = types.includes(32768), strl = new Map(), vB = rel === 117 ? 4 : rel === 118 ? 2 : 3;
-    const uint = (at, n) => { let x = 0; if (le) { for (let i = n - 1; i >= 0; i--) x = x * 256 + u8[at + i]; } else { for (let i = 0; i < n; i++) x = x * 256 + u8[at + i]; } return x; };
-    if (hasStrL) {
-      let g = skipTag(offs[10]); const gEnd = offs[11];
-      while (g + 3 <= gEnd && u8[g] === 71 && u8[g + 1] === 83 && u8[g + 2] === 79) {
-        const v = uint(g + 3, 4), o = uint(g + 7, rel === 117 ? 4 : 8); g += rel === 117 ? 11 : 15;
-        const tt = u8[g], len = uint(g + 1, 4); g += 5;
-        let e = g + len; if (tt === 130 && e > g && u8[e - 1] === 0) e--;
-        strl.set(v + ':' + o, dec.decode(u8.subarray(g, e))); g += len;
-      }
-    }
-    // some writers (e.g. ReadStat / R haven) use the 118 split (v 2 bytes) in 119 files: try the other split when a key is not found
-    const strlAt = q => { let v = uint(q, vB), o = uint(q + vB, 8 - vB); if (v === 0 && o === 0) return ''; let x = strl.get(v + ':' + o); if (x === undefined && rel >= 118) { const b2 = vB === 2 ? 3 : 2; x = strl.get(uint(q, b2) + ':' + uint(q + b2, 8 - b2)); } return x === undefined ? '' : x; };
-    const cols = types.map(t => (t >= 65526 && t <= 65530) ? { k: 'n', a: (t === 65527 || t === 65529 || t === 65530) ? new Float32Array(N) : new Float64Array(N) } : { k: 's', a: new Array(N) });
-    for (let r0 = 0; r0 < N; r0 += 1500) {
-      const r1 = Math.min(N, r0 + 1500);
-      for (let r = r0; r < r1; r++) {
-        const base = dAt + r * rowLen;
-        for (let c = 0; c < K; c++) {
-          const t = types[c], q = base + colOff[c];
-          if (t === 65526) { const v = dv.getFloat64(q, le); if (isFinite(v) && v <= DMAX && v >= -DMAX) cols[c].a[r] = v; else { cols[c].a[r] = NaN; if (v > DMAX) dtaX(cols[c], N, r, Math.round((v / 8.98846567431158e307 - 1) * 4096)); } }
-          else if (t === 65527) { const v = dv.getFloat32(q, le); if (isFinite(v) && v <= FMAX && v >= -FMAX) cols[c].a[r] = v; else { cols[c].a[r] = NaN; if (v > FMAX) dtaX(cols[c], N, r, Math.round((v / 1.7014118346046923e38 - 1) * 4096)); } }
-          else if (t === 65528) { const v = dv.getInt32(q, le); if (v > 2147483620) { cols[c].a[r] = NaN; dtaX(cols[c], N, r, v - 2147483621); } else cols[c].a[r] = v; }
-          else if (t === 65529) { const v = dv.getInt16(q, le); if (v > 32740) { cols[c].a[r] = NaN; dtaX(cols[c], N, r, v - 32741); } else cols[c].a[r] = v; }
-          else if (t === 65530) { const v = dv.getInt8(q); if (v > 100) { cols[c].a[r] = NaN; dtaX(cols[c], N, r, v - 101); } else cols[c].a[r] = v; }
-          else if (t === 32768) { cols[c].a[r] = strlAt(q); }
-          else { let e = q; const cap = q + t; while (e < cap && u8[e] !== 0) e++; cols[c].a[r] = e > q ? dec.decode(u8.subarray(q, e)) : ''; }
-        }
-      }
-      prog(8 + Math.round(78 * r1 / N));
-      await yieldUI();
-    }
-    const vmaps = Object.create(null);
-    let vp = skipTag(offs[11]); const vEnd = offs[12];
-    while (vp + 5 <= vEnd && asc(vp, vp + 5) === '<lbl>') {
-      vp += 5;
-      const tableLen = dv.getInt32(vp, le); vp += 4;
-      let e = vp; const cap = vp + W.lbl; while (e < cap && u8[e] !== 0) e++;
-      const lname = dec.decode(u8.subarray(vp, e)); vp += W.lbl + 3;
-      const tStart = vp;
-      const nn = dv.getInt32(vp, le); vp += 4;
-      const txtlen = dv.getInt32(vp, le); vp += 4;
-      const offA = []; for (let i = 0; i < nn; i++) { offA.push(dv.getInt32(vp, le)); vp += 4; }
-      const vals = []; for (let i = 0; i < nn; i++) { vals.push(dv.getInt32(vp, le)); vp += 4; }
-      const txt = u8.subarray(vp, vp + txtlen); vp += txtlen;
-      const m = new Map();
-      for (let i = 0; i < nn; i++) { let te = offA[i]; while (te < txtlen && txt[te] !== 0) te++; m.set(vals[i], dec.decode(txt.subarray(offA[i], te))); }
-      vmaps[lname] = m;
-      if (asc(vp, vp + 6) === '</lbl>') vp += 6; else vp = tStart + tableLen;
-    }
-    const vlabs = Object.create(null), vlabNames = Object.create(null); names.forEach((nm, i) => { if (lblNames[i] && vmaps[lblNames[i]]) { vlabs[nm] = vmaps[lblNames[i]]; vlabNames[nm] = lblNames[i]; } });   // build .117: the label set's own name, for  label list name
-    // Stata dates are numbers with a display format: %td days, %tc / %tC milliseconds and %tm months since 1960. They are
-    // read as dates (2019-01-02, 2019-01-02 07:30:00, 2019-01), as Excel dates are, so time charts and text over time find them.
-    dtaDates(cols, rdFixed(skipTag(offs[5]), rel === 117 ? 49 : 57, K), N);
-    return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, fmts, stype, vfmts };
-  }
+  if (asc(0, 11) === '<stata_dta>') { const r = await dta117(dtaSrcBuf(buf), prog); if (r) return r; throw new Error('malformed .dta (no map).'); }
   const ver = u8[0];
   if (![105, 108, 110, 111, 113, 114, 115].includes(ver)) throw new Error('unsupported .dta version (' + ver + '). Export as CSV, or save it again from a newer Stata (File → Save as).');
   const old = ver < 113;
@@ -418,6 +448,150 @@ async function dtaRead(buf, prog) {
   const vlabs = Object.create(null), vlabNames = Object.create(null); names.forEach((nm, i) => { if (lblNames[i] && vmaps[lblNames[i]]) { vlabs[nm] = vmaps[lblNames[i]]; vlabNames[nm] = lblNames[i]; } });   // build .117: the label set's own name, for  label list name
   dtaDates(cols, fmts, N);
   return { names, labels: varLabels, cols, vlabs, vlabNames, n: N };
+}
+
+// build .136: releases 117-119 (Stata 13 and later) are read section by section through src.bytes(from, to), from an
+// ArrayBuffer or straight from the File. A large file is read 64 MB at a time, so opening it no longer needs the whole
+// file and the data in memory at once (a 20 million by 100 file took about 16 GB; now about the data's own size).
+export function dtaSrcBuf(buf) { const u8 = new Uint8Array(buf); return { size: u8.length, u8, bytes: async (a, b) => u8.subarray(a, Math.min(b, u8.length)) }; }
+export function dtaSrcFile(file) { return { size: file.size, u8: null, bytes: async (a, b) => new Uint8Array(await file.slice(a, Math.min(b, file.size)).arrayBuffer()) }; }
+// is this a release 117-119 file (its first bytes)?
+export function dtaIsXml(u8) { const s = '<stata_dta>'; if (!u8 || u8.length < s.length) return false; for (let i = 0; i < s.length; i++) if (u8[i] !== s.charCodeAt(i)) return false; return true; }
+// a file that is opened from disk; null when it is not a release 117-119 file or its map needs the whole-file search
+export async function parseDTAFile(file, prog) {
+  const src = dtaSrcFile(file); if (!dtaIsXml(await src.bytes(0, 16))) return null;
+  try { return await dta117(src, prog); } catch (e) { if (e instanceof RangeError && !/allocation|memory/i.test(e.message)) throw new Error(DTA_CUT); throw e; }
+}
+async function dta117(src, prog) {
+  const DMAX = 8.988e307, FMAX = 1.7e38, SIZE = src.size;
+  const h8 = await src.bytes(0, Math.min(SIZE, 4096)), hdv = new DataView(h8.buffer, h8.byteOffset, h8.byteLength);
+  const asc = (u, s, e) => { let r = ''; for (let i = s; i < Math.min(e, u.length); i++) r += String.fromCharCode(u[i]); return r; };
+  const head = asc(h8, 0, 300);
+  const rel = +(head.match(/<release>(\d+)<\/release>/) || [0, 0])[1];
+  if (rel < 117 || rel > 119) throw new Error('unsupported Stata format (release ' + rel + ').');
+  const le = head.indexOf('<byteorder>LSF') >= 0;
+  const kAt = head.indexOf('<K>') + 3;
+  const K = rel >= 119 ? hdv.getUint32(kAt, le) : hdv.getUint16(kAt, le);
+  const nAt = head.indexOf('<N>') + 3;
+  const N = rel >= 118 ? Number(hdv.getBigUint64(nAt, le)) : hdv.getUint32(nAt, le);
+  const mi = asc(h8, 0, h8.length).indexOf('<map>'); if (mi < 0 || mi + 5 + 14 * 8 > h8.length) throw new Error(SIZE < 2000 ? DTA_CUT : 'malformed .dta (no map).');
+  const offs = []; for (let i = 0; i < 14; i++) offs.push(Number(hdv.getBigUint64(mi + 5 + i * 8, le)));
+  if (offs[13] > SIZE) throw new Error(DTA_CUT); // the map's last entry is where the file ends
+  // build .123: some files carry a wrong map entry (census.dta, release 117, gives 0 for <variable_labels>, so the labels
+  // were read from the file header); each section is checked against its tag and searched for when the map is off
+  const TAGS = [null, null, 'variable_types', 'varnames', 'sortlist', 'formats', 'value_label_names', 'variable_labels', 'characteristics', 'data', 'strls', 'value_labels'], enc = new TextEncoder();
+  if (src.u8) {
+    const u8 = src.u8;
+    const isAt = (o, t) => { const tb = enc.encode('<' + t + '>'); if (!(o >= 0 && o + tb.length <= u8.length)) return false; for (let k = 0; k < tb.length; k++) if (u8[o + k] !== tb[k]) return false; return true; };
+    const find = (t, from) => { const tb = enc.encode('<' + t + '>'); outer: for (let o = Math.max(0, from); o + tb.length <= u8.length; o++) { for (let k = 0; k < tb.length; k++) if (u8[o + k] !== tb[k]) continue outer; return o; } return -1; };
+    let prev = mi; for (let k = 2; k < TAGS.length; k++) { if (!isAt(offs[k], TAGS[k])) { const o = find(TAGS[k], prev); if (o >= 0) offs[k] = o; } if (offs[k] > prev) prev = offs[k]; }
+  } else {   // from disk: every tag must be where the map says (a file with a wrong map is read whole, as before)
+    for (let k = 2; k < TAGS.length; k++) { const tb = enc.encode('<' + TAGS[k] + '>'), at = await src.bytes(offs[k], offs[k] + tb.length); if (at.length !== tb.length || tb.some((b, j) => at[j] !== b)) return null; }
+  }
+  // everything before the data: types, names, formats, labels (small)
+  const m8 = src.u8 || await src.bytes(0, Math.min(SIZE, offs[9] + 64)), mdv = new DataView(m8.buffer, m8.byteOffset, m8.byteLength);
+  const skipTag = (u, off) => { let i = off; const cap = off + 64; while (i < cap && u[i] !== 62) i++; return i + 1; };
+  const W = rel >= 118 ? { name: 129, lbl: 129, vlab: 321 } : { name: 33, lbl: 33, vlab: 81 };
+  const dec = rel >= 118 ? new TextDecoder('utf-8') : (() => { const u = new TextDecoder('utf-8', { fatal: true }), w = new TextDecoder('windows-1252'); return { decode: b => { try { return u.decode(b); } catch (e) { return w.decode(b); } } }; })();
+  const rdFixed = (start, width, count) => { const out = []; for (let i = 0; i < count; i++) { const a = start + i * width; let e = a; const cap = a + width; while (e < cap && m8[e] !== 0) e++; out.push(dec.decode(m8.subarray(a, e))); } return out; };
+  let p = skipTag(m8, offs[2]);
+  const types = []; for (let i = 0; i < K; i++) types.push(mdv.getUint16(p + i * 2, le));
+  const names = rdFixed(skipTag(m8, offs[3]), W.name, K);
+  const lblNames = rdFixed(skipTag(m8, offs[6]), W.lbl, K);
+  const varLabels = rdFixed(skipTag(m8, offs[7]), W.vlab, K);
+  // build .125: each variable's Stata date format (%td, %tm, %tc …), by name, so a timeline can read dates kept as numbers
+  const fmtList = rdFixed(skipTag(m8, offs[5]), rel >= 118 ? 57 : 49, K), fmts = {}; names.forEach((nm, i) => { if (/^%-?(t[dcCwmqhy]|d)/.test(fmtList[i])) fmts[nm] = fmtList[i]; });
+  // build .133: each variable's own storage type and display format, so describe and codebook show what the file holds
+  const STY = { 65526: 'double', 65527: 'float', 65528: 'long', 65529: 'int', 65530: 'byte' }, stype = {}, vfmts = {}; names.forEach((nm, i) => { if (STY[types[i]]) stype[nm] = STY[types[i]]; if (/^%/.test(fmtList[i])) vfmts[nm] = fmtList[i]; });
+  const size = t => t === 65526 ? 8 : t === 65527 ? 4 : t === 65528 ? 4 : t === 65529 ? 2 : t === 65530 ? 1 : t === 32768 ? 8 : t;
+  const colOff = []; let rowLen = 0; for (let i = 0; i < K; i++) { colOff.push(rowLen); rowLen += size(types[i]); }
+  const dAt = skipTag(m8, offs[9]);
+  if (dAt + N * rowLen > SIZE) throw new Error(DTA_CUT);
+  const uintU = (u, at, n) => { let x = 0; if (le) { for (let i = n - 1; i >= 0; i--) x = x * 256 + u[at + i]; } else { for (let i = 0; i < n; i++) x = x * 256 + u[at + i]; } return x; };
+  // long strings (strL, type 32768): each data cell holds (v, o); the text itself is in the <strls> section as GSO blocks.
+  // 117: v and o are 4 bytes each; 118: v 2 bytes and o 6 bytes; 119: v 3 bytes and o 5 bytes (in the file's byte order).
+  // build .136: the texts are kept by variable in arrays indexed by o (Stata writes o as an observation number), not in one
+  // map with a text key for each cell, which took a third of the memory for 8 million tweets; other keys go to a map.
+  const hasStrL = types.includes(32768), vB = rel === 117 ? 4 : rel === 118 ? 2 : 3, sByV = new Map(), sOther = new Map();
+  const sPut = (v, o, s) => { if (o >= 1 && o <= N + 1 && v >= 1 && v <= 16777215) { let a = sByV.get(v); if (!a) sByV.set(v, a = new Array(N + 2)); a[o] = s; } else sOther.set(v + ':' + o, s); };
+  const sGet = (v, o) => { if (o >= 1 && o <= N + 1) { const a = sByV.get(v); if (a) return a[o]; return undefined; } return sOther.get(v + ':' + o); };
+  if (hasStrL) {
+    const gEnd = offs[11], CH = 64 * 1048576, hl = rel === 117 ? 16 : 20;
+    let g = skipTag(await src.bytes(offs[10], offs[10] + 16), 0) + offs[10];
+    let bA = g, b8 = await src.bytes(g, Math.min(gEnd, g + CH));
+    const need = async (from, len) => { if (from >= bA && from + len <= bA + b8.length) return; bA = from; b8 = await src.bytes(from, Math.min(gEnd, from + Math.max(len, CH))); };
+    let tY = performance.now();
+    for (;;) {
+      if (g + hl > gEnd) break;
+      await need(g, hl); let q = g - bA;
+      if (!(b8[q] === 71 && b8[q + 1] === 83 && b8[q + 2] === 79)) break;
+      const v = uintU(b8, q + 3, 4), o = uintU(b8, q + 7, rel === 117 ? 4 : 8); q += rel === 117 ? 11 : 15;
+      const tt = b8[q], len = uintU(b8, q + 1, 4); g += hl;
+      await need(g, len); q = g - bA;
+      let e = q + len; if (tt === 130 && e > q && b8[e - 1] === 0) e--;
+      sPut(v, o, dec.decode(b8.subarray(q, e))); g += len;
+      if (performance.now() - tY > 60) { prog(4 + Math.round(10 * (g - offs[10]) / Math.max(1, gEnd - offs[10]))); await yieldUI(); tY = performance.now(); }
+    }
+  }
+  const cols = types.map(t => (t >= 65526 && t <= 65530) ? { k: 'n', a: (t === 65527 || t === 65529 || t === 65530) ? new Float32Array(N) : new Float64Array(N) } : { k: 's', a: new Array(N) });
+  // build .136: short texts (up to 6 bytes: language codes, state abbreviations, yes/no) are made once and shared
+  const shortCache = types.map(t => t > 0 && t <= 2045 ? new Map() : null);
+  const ROWS = Math.max(1, Math.floor(64 * 1048576 / Math.max(1, rowLen)));
+  let tY = performance.now();
+  for (let r0 = 0; r0 < N; r0 += ROWS) {
+    const r1 = Math.min(N, r0 + ROWS), u8 = await src.bytes(dAt + r0 * rowLen, dAt + r1 * rowLen), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    for (let c = 0; c < K; c++) {
+      const t = types[c], col = cols[c], a = col.a; let q = colOff[c];
+      if (t === 65526) { for (let r = r0; r < r1; r++, q += rowLen) { const v = dv.getFloat64(q, le); if (isFinite(v) && v <= DMAX && v >= -DMAX) a[r] = v; else { a[r] = NaN; if (v > DMAX) dtaX(col, N, r, Math.round((v / 8.98846567431158e307 - 1) * 4096)); } } }
+      else if (t === 65527) { for (let r = r0; r < r1; r++, q += rowLen) { const v = dv.getFloat32(q, le); if (isFinite(v) && v <= FMAX && v >= -FMAX) a[r] = v; else { a[r] = NaN; if (v > FMAX) dtaX(col, N, r, Math.round((v / 1.7014118346046923e38 - 1) * 4096)); } } }
+      else if (t === 65528) { for (let r = r0; r < r1; r++, q += rowLen) { const v = dv.getInt32(q, le); if (v > 2147483620) { a[r] = NaN; dtaX(col, N, r, v - 2147483621); } else a[r] = v; } }
+      else if (t === 65529) { for (let r = r0; r < r1; r++, q += rowLen) { const v = dv.getInt16(q, le); if (v > 32740) { a[r] = NaN; dtaX(col, N, r, v - 32741); } else a[r] = v; } }
+      else if (t === 65530) { for (let r = r0; r < r1; r++, q += rowLen) { const v = dv.getInt8(q); if (v > 100) { a[r] = NaN; dtaX(col, N, r, v - 101); } else a[r] = v; } }
+      else if (t === 32768) {
+        // some writers (e.g. ReadStat / R haven) use the 118 split (v 2 bytes) in 119 files: try the other split when a key is not found
+        for (let r = r0; r < r1; r++, q += rowLen) {
+          const v = uintU(u8, q, vB), o = uintU(u8, q + vB, 8 - vB); if (v === 0 && o === 0) { a[r] = ''; continue; }
+          let x = sGet(v, o); if (x === undefined && rel >= 118) { const b2 = vB === 2 ? 3 : 2; x = sGet(uintU(u8, q, b2), uintU(u8, q + b2, 8 - b2)); }
+          a[r] = x === undefined ? '' : x;
+        }
+      }
+      else {
+        const sc = shortCache[c];
+        for (let r = r0; r < r1; r++, q += rowLen) {
+          let e = q; const cap = q + t; while (e < cap && u8[e] !== 0) e++;
+          if (e === q) { a[r] = ''; continue; }
+          if (e - q <= 6 && sc) { let key = e - q; for (let i = q; i < e; i++) key = key * 256 + u8[i]; let s = sc.get(key); if (s === undefined) { s = dec.decode(u8.subarray(q, e)); if (sc.size < 65536) sc.set(key, s); } a[r] = s; }
+          else a[r] = dec.decode(u8.subarray(q, e));
+        }
+      }
+      if (performance.now() - tY > 60) { prog(14 + Math.round(72 * (r0 + (r1 - r0) * (c + 1) / K) / N)); await yieldUI(); tY = performance.now(); }
+    }
+  }
+  sByV.clear(); sOther.clear();
+  const vmaps = Object.create(null);
+  { const v8 = await src.bytes(offs[11], offs[12]), vdv = new DataView(v8.buffer, v8.byteOffset, v8.byteLength), W2 = W;
+    let vp = skipTag(v8, 0); const vEnd = v8.length;
+    while (vp + 5 <= vEnd && asc(v8, vp, vp + 5) === '<lbl>') {
+      vp += 5;
+      const tableLen = vdv.getInt32(vp, le); vp += 4;
+      let e = vp; const cap = vp + W2.lbl; while (e < cap && v8[e] !== 0) e++;
+      const lname = dec.decode(v8.subarray(vp, e)); vp += W2.lbl + 3;
+      const tStart = vp;
+      const nn = vdv.getInt32(vp, le); vp += 4;
+      const txtlen = vdv.getInt32(vp, le); vp += 4;
+      const offA = []; for (let i = 0; i < nn; i++) { offA.push(vdv.getInt32(vp, le)); vp += 4; }
+      const vals = []; for (let i = 0; i < nn; i++) { vals.push(vdv.getInt32(vp, le)); vp += 4; }
+      const txt = v8.subarray(vp, vp + txtlen); vp += txtlen;
+      const m = new Map();
+      for (let i = 0; i < nn; i++) { let te = offA[i]; while (te < txtlen && txt[te] !== 0) te++; m.set(vals[i], dec.decode(txt.subarray(offA[i], te))); }
+      vmaps[lname] = m;
+      if (asc(v8, vp, vp + 6) === '</lbl>') vp += 6; else vp = tStart + tableLen;
+    } }
+  const vlabs = Object.create(null), vlabNames = Object.create(null); names.forEach((nm, i) => { if (lblNames[i] && vmaps[lblNames[i]]) { vlabs[nm] = vmaps[lblNames[i]]; vlabNames[nm] = lblNames[i]; } });   // build .117: the label set's own name, for  label list name
+  // Stata dates are numbers with a display format: %td days, %tc / %tC milliseconds and %tm months since 1960. They are
+  // read as dates (2019-01-02, 2019-01-02 07:30:00, 2019-01), as Excel dates are, so time charts and text over time find them.
+  dtaDates(cols, fmtList, N);
+  return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, fmts, stype, vfmts };
 }
 
 // ---------- SPSS .sav / .zsav ----------
@@ -676,7 +850,9 @@ export function wQuantile(xs, ws, sw, p) {
   }
   return xs[n - 1];
 }
-export function descNum(a, w) {
+// build .136: lite = only n, mean, sd, min and max (and the moments): no sorted copy and no percentiles, for summarize
+// without detail (it sorted every variable, which took most of its time and kept two sorted copies of each in memory)
+export function descNum(a, w, lite) {
   const N = a.length;
   // GM26 .91: sums are taken from a nearby value (the first valid one), so values near 1e9 (timestamps, ids) keep their
   // digits in the skewness and kurtosis too; the mean is then corrected once more
@@ -687,6 +863,11 @@ export function descNum(a, w) {
   { let c = 0; for (let i = 0; i < N; i++) { const x = a[i], wi = w ? w[i] : 1; if (!isFinite(x) || !isFinite(wi)) continue; c += wi * ((x - x0) - md); } md += c / sw; }
   const mean = x0 + md;
   let ss = 0, s3 = 0, s4 = 0, sPw = 0, j = 0;
+  if (lite) {
+    for (let i = 0; i < N; i++) { const x = a[i], wi = w ? w[i] : 1; if (!isFinite(x) || !isFinite(wi)) continue; const e = (x - x0) - md, e2 = e * e; ss += wi * e2; s3 += wi * e2 * e; s4 += wi * e2 * e2; sPw += wi * wi * e2; }
+    const m2 = ss / sw, sk = n > 1 && m2 > 0 ? (s3 / sw) / Math.pow(m2, 1.5) : NaN, ku = n > 1 && m2 > 0 ? (s4 / sw) / (m2 * m2) : NaN;
+    return { n, sw, missing: N - n, mean, sd: n > 1 ? Math.sqrt(ss / sw * n / (n - 1)) : NaN, mn, mx, allInt, sk, ku, sePw: n > 1 ? Math.sqrt(n / (n - 1) * sPw) / sw : NaN, lite: true };
+  }
   const xs = new Float64Array(n), ws = new Float64Array(n);
   for (let i = 0; i < N; i++) { const x = a[i], wi = w ? w[i] : 1; if (!isFinite(x) || !isFinite(wi)) continue; const e = (x - x0) - md, e2 = e * e; ss += wi * e2; s3 += wi * e2 * e; s4 += wi * e2 * e2; sPw += wi * wi * e2; xs[j] = x; ws[j] = wi; j++; }
   const idx = argsortNum(xs);
@@ -12593,10 +12774,13 @@ export function tlFeatures(C, R, stemFn) {
   // 1. split hyphens (types only; a split token becomes several tokens)
   if (R.hyphen === 'split' && types.some(t => t.indexOf('-') > 0)) {
     const map = new Map(types.map((t, i) => [t, i])), nt = types.slice(), nk = Array.from(kind), parts = types.map((t, i) => kind[i] === 1 && t.indexOf('-') > 0 ? t.split('-').filter(Boolean).map(x => { let id = map.get(x); if (id === undefined) { id = nt.length; nt.push(x); nk.push(/\p{L}/u.test(x) ? 1 : 5); map.set(x, id); } return id; }) : null);
-    const T = [], B = [], S0 = [], E0 = [], O = new Int32Array(off.length);
-    for (let d = 0; d < off.length - 1; d++) { O[d] = T.length; for (let i = off[d]; i < off[d + 1]; i++) { const ps = parts[tok[i]]; if (!ps) { T.push(tok[i]); B.push(brk[i]); S0.push(start[i]); E0.push(end[i]); } else ps.forEach((id, j) => { T.push(id); B.push(j ? 0 : brk[i]); S0.push(start[i]); E0.push(end[i]); }); } }
-    O[off.length - 1] = T.length;
-    types = nt; kind = Uint8Array.from(nk); tok = Int32Array.from(T); brk = Uint8Array.from(B); start = Int32Array.from(S0); end = Int32Array.from(E0); off = O;
+    // typed arrays sized once (not JS arrays): millions of texts stay out of the JS heap
+    let len = 0; for (let i = 0; i < tok.length; i++) { const ps = parts[tok[i]]; len += ps ? ps.length : 1; }
+    const T = new Int32Array(len), B = new Uint8Array(len), S0 = new Int32Array(len), E0 = new Int32Array(len), O = new Int32Array(off.length);
+    let q = 0;
+    for (let d = 0; d < off.length - 1; d++) { O[d] = q; for (let i = off[d]; i < off[d + 1]; i++) { const ps = parts[tok[i]]; if (!ps) { T[q] = tok[i]; B[q] = brk[i]; S0[q] = start[i]; E0[q] = end[i]; q++; } else for (let j = 0; j < ps.length; j++) { T[q] = ps[j]; B[q] = j ? 0 : brk[i]; S0[q] = start[i]; E0[q] = end[i]; q++; } } }
+    O[off.length - 1] = q;
+    types = nt; kind = Uint8Array.from(nk); tok = T; brk = B; start = S0; end = E0; off = O;
   }
   // 2. compound phrases (before stopwords, as tokens_compound then tokens_remove)
   const phr = (R.phrases || []).filter(p => p.length > 1).map(p => p.map(x => F(x.toLowerCase())));
@@ -12604,21 +12788,22 @@ export function tlFeatures(C, R, stemFn) {
   if (phr.length) {
     const ftypes = types.map(F), trie = new Map();
     phr.forEach((p, pi) => { let node = trie; for (const w of p) { if (!node.has(w)) node.set(w, new Map()); node = node.get(w); } node.set('$', pi); });
-    const nt = types.slice(), nk = Array.from(kind), cid = new Map(), T = [], B = [], O = new Int32Array(off.length);
+    const nt = types.slice(), nk = Array.from(kind), cid = new Map(), T = new Int32Array(tok.length), B = new Uint8Array(tok.length), O = new Int32Array(off.length);
+    let q = 0;
     for (let d = 0; d < off.length - 1; d++) {
-      O[d] = T.length;
+      O[d] = q;
       for (let i = off[d]; i < off[d + 1];) {
         let node = trie, j = i, best = -1, bestPi = -1;
         while (j < off[d + 1] && (j === i || !brk[j]) && node.has(ftypes[tok[j]])) { node = node.get(ftypes[tok[j]]); j++; if (node.has('$')) { best = j; bestPi = node.get('$'); } }
         if (best > i + 1) {
           const label = Array.from(tok.subarray(i, best), t => types[t]).join(' ');
           let id = cid.get(label); if (id === undefined) { id = nt.length; nt.push(label); nk.push(7); cid.set(label, id); }
-          T.push(id); B.push(brk[i]); i = best;
-        } else { T.push(tok[i]); B.push(brk[i]); i++; }
+          T[q] = id; B[q] = brk[i]; q++; i = best;
+        } else { T[q] = tok[i]; B[q] = brk[i]; q++; i++; }
       }
     }
-    O[off.length - 1] = T.length;
-    ctypes = nt; ckind = Uint8Array.from(nk); ctok = Int32Array.from(T); cbrk = Uint8Array.from(B); coff = O;
+    O[off.length - 1] = q;
+    ctypes = nt; ckind = Uint8Array.from(nk); ctok = T.slice(0, q); cbrk = B.slice(0, q); coff = O;
   }
   // 3. type → feature key (or removed)
   const nT = ctypes.length, fkey = new Array(nT), fdisp = new Array(nT), lemma = R.lemma || null;

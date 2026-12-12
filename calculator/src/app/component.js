@@ -7563,7 +7563,7 @@ class Component extends DCLogic {
     const rows = vars.map(v => {
       const nm = R(this.abbr(v, 12), 12), a = this.cxNum(v, mk);
       if (!a) { const h = this.cxTextNumberHint(v); if (h) notes.push('note: ' + h); return nm + ' |' + R(0, w && !fw ? 8 : 11); }
-      const s = E.descNum(a, w); if (!s.n) return nm + ' |' + R(0, w && !fw ? 8 : 11); shown++; this._cpR = { N: s.n, sum_w: s.sw, mean: s.mean, Var: s.sd * s.sd, sd: s.sd, min: s.mn, max: s.mx, sum: s.mean * s.sw }; // r() for display / return list (build .106)
+      const s = E.descNum(a, w, true); if (!s.n) return nm + ' |' + R(0, w && !fw ? 8 : 11); shown++; this._cpR = { N: s.n, sum_w: s.sw, mean: s.mean, Var: s.sd * s.sd, sd: s.sd, min: s.mn, max: s.mx, sum: s.mean * s.sw }; // r() for display / return list (build .106)
       if (fw) { const N = s.sw, sd = N > 1 ? Math.sqrt(this.cxSS(s) / (N - 1)) : NaN; return nm + ' |' + R(this.fmtN(N), 11) + R(G(s.mean), 12) + R(G(sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11); }
       const swR = w && wv ? this.cxSumRawW(a, w, wv) : s.sw; if (w && wv) this._cpR.sum_w = swR;
       return w ? nm + ' |' + R(this.fmtN(s.n), 8) + R(Number.isInteger(swR) && swR < 1e11 ? String(swR) : G(swR), 12) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 10) + R(G(s.mx), 11) : nm + ' |' + R(this.fmtN(s.n), 11) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11);
@@ -8172,7 +8172,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-12.135') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-12.136') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9391,7 +9391,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-12.135 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-12.136 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -14452,7 +14452,21 @@ class Component extends DCLogic {
     }
     return { pending: true, p: jb.p, label, id: jb.id, secs: (performance.now() - jb.t0) / 1000, indet: !!jb.indet };
   }
-  memo(k, fn) { if (!/^(v\||vn\||vnf\||mask\||vf\||w\||opt|sgLv\||txc\|)/.test(k)) k = k + '#' + this.filterSig(); if (!(k in this._memo)) this._memo[k] = fn(); return this._memo[k]; }
+  memo(k, fn) { if (!/^(v\||vn\||vnf\||mask\||vf\||w\||opt|sgLv\||txc\|)/.test(k)) k = k + '#' + this.filterSig(); if (!(k in this._memo)) { this._memo[k] = fn(); this.memoBig(k, true); } else if (this._mBig && this._mBigOf === this._memo && this._mBig.has(k)) this.memoBig(k, false); return this._memo[k]; }
+  // build .136: the copies of variables kept for quick reuse (each a number array as long as the data) are limited to
+  // about 2 GB; the least recently used are let go and made again when needed. Summarizing 100 variables of 20 million
+  // rows kept 16 GB of copies before.
+  memoBig(k, added) {
+    if (!/^(v\||vn\||vnf\||vf\|)/.test(k)) return;
+    if (this._mBigOf !== this._memo) { this._mBig = new Map(); this._mBigOf = this._memo; this._mBigT = 0; }
+    const M = this._mBig;
+    if (!added) { const b = M.get(k); M.delete(k); M.set(k, b); return; }
+    const v = this._memo[k], a = v && v.a, b = a && a.byteLength ? a.byteLength : Array.isArray(a) ? a.length * 8 : 0;
+    if (b < 8 * 1048576) return;
+    M.set(k, b); this._mBigT += b;
+    const cap = this._memoCap || 2 * 1073741824;
+    for (const [k2, b2] of M) { if (this._mBigT <= cap || k2 === k) break; M.delete(k2); delete this._memo[k2]; this._mBigT -= b2; }
+  }
   effMeta(name) {
     const m = this.state.cols.find(c => c.name === name); if (!m) return null; const S = this.state, ov = S.treat[name]; if (ov) return Object.assign({}, m, { treatAs: ov });
     // GM26 .75: in Regression a numeric predictor enters as a number, as Stata's regress y x does — also when every code has a
@@ -14505,7 +14519,92 @@ class Component extends DCLogic {
   // A numeric variable with value labels may be compared with a label's text (region == "North"). Variables may be
   // abbreviated when the abbreviation is unique. Returns { mask } (1 = the condition holds) and { r } (the same
   // condition in R, exact), or { error }.
-  stataCond(expr) {
+  // build .136: Stata's text functions, for if conditions and for generate and replace (stataCond reads them).
+  // Each: out = what it gives ('s' text, 'n' number), a = what each argument must be, n = [fewest, most] arguments,
+  // f = the value for one row, r = the same in R (base R, inside with(df, …)).
+  stataStrFns() {
+    const G = v => this.stataG(v);
+    const u8 = (s, end) => { const e = end == null ? s.length : end; let b = 0; for (let i = 0; i < e; i++) { const c = s.charCodeAt(i); if (c < 0x80) b++; else if (c < 0x800) b += 2; else if (c >= 0xD800 && c < 0xDC00) { b += 4; i++; } else b += 3; } return b; };   // bytes in UTF-8, as Stata 14+ counts
+    const cp = (s, end) => { const e = end == null ? s.length : end; let k = e; for (let i = 0; i < e; i++) { const c = s.charCodeAt(i); if (c >= 0xD800 && c < 0xDC00) { k--; i++; } } return k; };   // characters
+    const sub = (s, n1, n2) => {
+      if (!Number.isFinite(n1)) return ''; n1 = Math.trunc(n1); if (n1 === 0) return '';
+      const A = /[\uD800-\uDFFF]/.test(s) ? Array.from(s) : null, L = A ? A.length : s.length, a = n1 > 0 ? n1 - 1 : L + n1;
+      if (a < 0 || a >= L) return '';
+      const len = Number.isNaN(n2) ? L - a : Math.trunc(n2); if (!(len > 0)) return '';
+      const b = Math.min(L, a + len); return A ? A.slice(a, b).join('') : s.slice(a, b);
+    };
+    const lowA = s => s.replace(/[A-Z]+/g, m => m.toLowerCase()), upA = s => s.replace(/[a-z]+/g, m => m.toUpperCase());
+    const nWords = s => { let c = 0, w = false; for (let i = 0; i < s.length; i++) { if (s.charCodeAt(i) === 32) w = false; else if (!w) { c++; w = true; } } return c; };
+    const rxC = new Map(), rxOf = (p, fl) => { const key = fl + '\u0000' + p; let R = rxC.get(key); if (!R) { try { R = new RegExp(p, fl); } catch (e) { throw new Error('the regular expression "' + p + '" is not valid'); } rxC.set(key, R); } return R; };
+    const glob = p => rxOf('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 's');
+    const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('und', { granularity: 'word' }) : null;
+    const fmtNum = (v, f) => {
+      if (!Number.isFinite(v)) return '.';
+      if (f == null) return G(v);
+      const m = /^%-?0?\d*\.(\d+)([fge])(c?)$/.exec(String(f).trim()); if (!m) throw new Error('string() and strofreal() read formats such as "%9.2f", "%9.0g", "%10.0fc" or "%9.2e"');
+      const d = +m[1];
+      if (m[2] === 'f') return m[3] ? v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : v.toFixed(d);
+      if (m[2] === 'e') return v.toExponential(d).replace(/e([+-])(\d)$/, 'e$10$2');
+      return d === 0 ? G(v) : String(Number(v.toPrecision(d))).replace(/^(-?)0\./, '$1.');
+    };
+    const lit = x => x && x.k === 'num' ? x.v : x && x.k === 'neg' && x.a.k === 'num' ? -x.a.v : null;
+    const ic = (R, args, j) => args.length > j ? ', ignore.case = (' + R[j] + ') != 0' : '';
+    const F = (out, a, lo, f, r) => ({ out, a, n: [lo, a.length], f, r });
+    const T = {
+      strlen: F('n', ['s'], 1, A => u8(A[0]), R => 'nchar(' + R[0] + ', type = "bytes")'),
+      ustrlen: F('n', ['s'], 1, A => cp(A[0]), R => 'nchar(' + R[0] + ')'),
+      strpos: F('n', ['s', 's'], 2, A => { const i = A[0].indexOf(A[1]); return i < 0 ? 0 : u8(A[0], i) + 1; }, R => 'pmax(regexpr(' + R[1] + ', ' + R[0] + ', fixed = TRUE), 0)'),
+      ustrpos: F('n', ['s', 's'], 2, A => { const i = A[0].indexOf(A[1]); return i < 0 ? 0 : cp(A[0], i) + 1; }, R => 'pmax(regexpr(' + R[1] + ', ' + R[0] + ', fixed = TRUE), 0)'),
+      strrpos: F('n', ['s', 's'], 2, A => { const i = A[0].lastIndexOf(A[1]); return i < 0 ? 0 : u8(A[0], i) + 1; }, R => 'sapply(gregexpr(' + R[1] + ', ' + R[0] + ', fixed = TRUE), function(p) max(0, p))'),
+      ustrrpos: F('n', ['s', 's'], 2, A => { const i = A[0].lastIndexOf(A[1]); return i < 0 ? 0 : cp(A[0], i) + 1; }, R => 'sapply(gregexpr(' + R[1] + ', ' + R[0] + ', fixed = TRUE), function(p) max(0, p))'),
+      lower: F('s', ['s'], 1, A => lowA(A[0]), R => 'tolower(' + R[0] + ')'),
+      upper: F('s', ['s'], 1, A => upA(A[0]), R => 'toupper(' + R[0] + ')'),
+      ustrlower: F('s', ['s', 's'], 1, A => A[0].toLowerCase(), R => 'tolower(' + R[0] + ')'),
+      ustrupper: F('s', ['s', 's'], 1, A => A[0].toUpperCase(), R => 'toupper(' + R[0] + ')'),
+      proper: F('s', ['s'], 1, A => lowA(A[0]).replace(/(^|[^A-Za-z])([a-z])/g, (m, p, c) => p + c.toUpperCase()), R => 'gsub("(^|[^A-Za-z])([a-z])", "\\\\1\\\\U\\\\2", tolower(' + R[0] + '), perl = TRUE)'),
+      ustrtitle: F('s', ['s', 's'], 1, A => A[0].toLowerCase().replace(/(^|[^\p{L}\p{M}'’])(\p{L})/gu, (m, p, c) => p + c.toUpperCase()), R => 'gsub("(^|[^\\\\p{L}])(\\\\p{L})", "\\\\1\\\\U\\\\2", tolower(' + R[0] + '), perl = TRUE)'),
+      trim: F('s', ['s'], 1, A => A[0].replace(/^ +| +$/g, ''), R => 'trimws(' + R[0] + ', whitespace = " ")'),
+      ltrim: F('s', ['s'], 1, A => A[0].replace(/^ +/, ''), R => 'trimws(' + R[0] + ', which = "left", whitespace = " ")'),
+      rtrim: F('s', ['s'], 1, A => A[0].replace(/ +$/, ''), R => 'trimws(' + R[0] + ', which = "right", whitespace = " ")'),
+      stritrim: F('s', ['s'], 1, A => A[0].replace(/ {2,}/g, ' '), R => 'gsub(" {2,}", " ", ' + R[0] + ')'),
+      ustrtrim: F('s', ['s'], 1, A => A[0].trim(), R => 'trimws(' + R[0] + ')'),
+      ustrltrim: F('s', ['s'], 1, A => A[0].trimStart(), R => 'trimws(' + R[0] + ', which = "left")'),
+      ustrrtrim: F('s', ['s'], 1, A => A[0].trimEnd(), R => 'trimws(' + R[0] + ', which = "right")'),
+      substr: F('s', ['s', 'n', 'n'], 3, A => sub(A[0], A[1], A[2]), (R, args) => {
+        const x = R[0], a = lit(args[1]), b = lit(args[2]);
+        if (a != null && b != null && a > 0) return 'substr(' + x + ', ' + a + ', ' + (Number.isNaN(b) ? 'nchar(' + x + ')' : a + b - 1) + ')';
+        if (a != null && b != null && a < 0) return 'substr(' + x + ', nchar(' + x + ')' + (a === -1 ? '' : ' - ' + (-a - 1)) + ', ' + (Number.isNaN(b) ? 'nchar(' + x + ')' : 'nchar(' + x + ')' + (-a - b === 0 ? '' : ' - ' + (-a - b))) + ')';
+        const st = 'ifelse(' + R[1] + ' > 0, ' + R[1] + ', nchar(' + x + ') + ' + R[1] + ' + 1)';
+        return 'substr(' + x + ', ' + st + ', ifelse(is.na(' + R[2] + '), nchar(' + x + '), ' + st + ' + ' + R[2] + ' - 1))';
+      }),
+      subinstr: F('s', ['s', 's', 's', 'n'], 4, A => {
+        const [s, a, b, k] = A; if (a === '') return s; if (Number.isNaN(k)) return s.split(a).join(b);
+        let out = '', i = 0, c = 0; const lim = Math.trunc(k);
+        while (c < lim) { const j = s.indexOf(a, i); if (j < 0) break; out += s.slice(i, j) + b; i = j + a.length; c++; }
+        return out + s.slice(i);
+      }, (R, args) => (lit(args[3]) === 1 ? 'sub(' : 'gsub(') + R[1] + ', ' + R[2] + ', ' + R[0] + ', fixed = TRUE)'),
+      word: F('s', ['s', 'n'], 2, A => { const k = A[1]; if (!Number.isFinite(k) || Math.trunc(k) === 0) return ''; const w = A[0].split(' ').filter(Boolean), i = k > 0 ? Math.trunc(k) - 1 : w.length + Math.trunc(k); return i >= 0 && i < w.length ? w[i] : ''; },
+        R => 'mapply(function(s, k) { w <- strsplit(s, " +")[[1]]; w <- w[w != ""]; i <- if (k > 0) k else length(w) + k + 1; if (i >= 1 && i <= length(w)) w[i] else "" }, ' + R[0] + ', ' + R[1] + ')'),
+      wordcount: F('n', ['s'], 1, A => nWords(A[0]), R => 'lengths(regmatches(' + R[0] + ', gregexpr("[^ ]+", ' + R[0] + ')))'),
+      ustrwordcount: F('n', ['s', 's'], 1, A => { if (!seg) return nWords(A[0]); let c = 0; for (const x of seg.segment(A[0])) if (x.isWordLike) c++; return c; }, R => 'lengths(regmatches(' + R[0] + ', gregexpr("\\\\w+", ' + R[0] + ', perl = TRUE)))'),
+      strmatch: F('n', ['s', 's'], 2, A => glob(A[1]).test(A[0]) ? 1 : 0, R => 'as.numeric(grepl(glob2rx(' + R[1] + '), ' + R[0] + '))'),
+      strreverse: F('s', ['s'], 1, A => Array.from(A[0]).reverse().join(''), R => 'sapply(lapply(strsplit(' + R[0] + ', NULL), rev), paste, collapse = "")'),
+      regexm: F('n', ['s', 's'], 2, (A, r, e) => { const m = rxOf(A[1], '').exec(A[0]); if (e.rx) e.rx[r] = m; return m ? 1 : 0; }, (R, args, e) => { if (e.rx) e.rx.R = { x: R[0], p: R[1] }; return 'as.numeric(grepl(' + R[1] + ', ' + R[0] + '))'; }),
+      ustrregexm: F('n', ['s', 's', 'n'], 2, (A, r, e) => { const m = rxOf(A[1], 'u' + (A.length > 2 && A[2] !== 0 && !Number.isNaN(A[2]) ? 'i' : '')).exec(A[0]); if (e.rx) e.rx[r] = m; return m ? 1 : 0; }, (R, args, e) => { if (e.rx) e.rx.R = { x: R[0], p: R[1], perl: 1 }; return 'as.numeric(grepl(' + R[1] + ', ' + R[0] + ', perl = TRUE' + ic(R, args, 2) + '))'; }),
+      regexs: F('s', ['n'], 1, (A, r, e) => { const m = e.rx && e.rx[r], i = Math.trunc(A[0]); return m && i >= 0 && m[i] != null ? m[i] : ''; }, (R, args, e) => { const q = e.rx && e.rx.R; return q ? 'sapply(regmatches(' + q.x + ', regexec(' + q.p + ', ' + q.x + (q.perl ? ', perl = TRUE' : '') + ')), function(m) if (length(m) > ' + R[0] + ') m[' + R[0] + ' + 1] else "")' : 'NA'; }),
+      regexr: F('s', ['s', 's', 's'], 3, A => A[0].replace(rxOf(A[1], ''), () => A[2]), R => 'sub(' + R[1] + ', ' + R[2] + ', ' + R[0] + ')'),
+      ustrregexrf: F('s', ['s', 's', 's', 'n'], 3, A => A[0].replace(rxOf(A[1], 'u' + (A.length > 3 && A[3] !== 0 && !Number.isNaN(A[3]) ? 'i' : '')), A[2]), (R, args) => 'sub(' + R[1] + ', ' + R[2] + ', ' + R[0] + ', perl = TRUE' + ic(R, args, 3) + ')'),
+      ustrregexra: F('s', ['s', 's', 's', 'n'], 3, A => A[0].replace(rxOf(A[1], 'gu' + (A.length > 3 && A[3] !== 0 && !Number.isNaN(A[3]) ? 'i' : '')), A[2]), (R, args) => 'gsub(' + R[1] + ', ' + R[2] + ', ' + R[0] + ', perl = TRUE' + ic(R, args, 3) + ')'),
+      real: F('n', ['s'], 1, A => { const t = A[0].trim(); return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t) ? Number(t) : NaN; }, R => 'suppressWarnings(as.numeric(' + R[0] + '))'),
+      string: F('s', ['n', 's'], 1, A => fmtNum(A[0], A[1]), (R, args) => { const m = args[1] && args[1].k === 'str' && /^%-?0?\d*\.(\d+)f$/.exec(args[1].v); return m ? 'sprintf("%.' + m[1] + 'f", ' + R[0] + ')' : 'as.character(' + R[0] + ')'; }),
+    };
+    T.ustrregexs = T.regexs; T.strofreal = T.string; T.strlower = T.lower; T.strupper = T.upper; T.strproper = T.proper; T.strtrim = T.trim; T.strltrim = T.ltrim; T.strrtrim = T.rtrim; T.usubstr = T.substr; T.usubinstr = T.subinstr; T.ustrreverse = T.strreverse;
+    return T;
+  }
+  // a text function named in a command (outside "quoted text")
+  stataStrUse(x) { if (!this._strRe) this._strRe = new RegExp('\\b(' + Object.keys(this.stataStrFns()).join('|') + ')\\s*\\(', 'i'); return this._strRe.test(String(x || '').replace(/"[^"]*"/g, '""')); }
+  stataCond(expr, opt) {
+    opt = opt || {};
     const raw = this._raw, n = raw.n, src = String(expr).replace(/[“”]/g, '"').replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=').replace(/~=/g, '!=');
     const toks = []; let i = 0;
     while (i < src.length) {
@@ -14521,6 +14620,8 @@ class Component extends DCLogic {
     let k = 0; const peek = () => toks[k], isOp = (t, v) => t && t.t === 'op' && t.v === v, eat = v => { if (isOp(toks[k], v)) { k++; return true; } return false; };
     const RND = ['runiform', 'rnormal', 'runiformint', 'rbinomial', 'rpoisson', 'rexponential', 'rchi2', 'rt'];
     const err = msg => { throw new Error(msg); };
+    const SF = this.stataStrFns(), rx = opt.rx || (/regexs\s*\(/i.test(src) ? [] : null), ORD = ['first', 'second', 'third', 'fourth'];
+    const isStrE = e => e.k === 'str' || (e.k === 'var' && !e.num) || (e.k === 'sfn' && e.F.out === 's') || (e.k === 'ar' && e.op === '+' && (isStrE(e.a) || isStrE(e.b)));
     const findVar = id => {
       if (raw.names.includes(id)) return id;
       const ci = raw.names.filter(nm => nm.toLowerCase() === id.toLowerCase()); if (ci.length === 1) return ci[0];
@@ -14547,6 +14648,12 @@ class Component extends DCLogic {
           if (fn !== 'missing') args.slice(1).forEach((x, j) => { args[j + 1] = byLabel(args[0], x); });
           return { k: 'fn', f: fn, args };
         }
+        if (isOp(peek(), '(') && Object.prototype.hasOwnProperty.call(SF, f)) {   // build .136: text functions
+          k++; const args = []; if (!eat(')')) { do { args.push(arith()); } while (eat(',')); if (!eat(')')) err(f + '( is not closed'); }
+          const F = SF[f], [lo, hi] = F.n; if (args.length < lo || args.length > hi) err(f + '() takes ' + (lo === hi ? lo : lo + ' or ' + hi) + ' argument' + (hi === 1 ? '' : 's') + ', not ' + args.length);
+          args.forEach((x, j) => { const sx = isStrE(x); if (F.a[j] === 's' && !sx) err('type mismatch: ' + f + '() needs text as its ' + ORD[j] + ' argument'); if (F.a[j] === 'n' && sx) err('type mismatch: ' + f + '() needs a number as its ' + ORD[j] + ' argument'); });
+          return { k: 'sfn', f, args, F, rx };
+        }
         // build .133: the functions generate accepts (cond, max, mod, invlogit …) and the random-number functions
         if (isOp(peek(), '(') && (RND.includes(f) || (this._E.formulaFn && this._E.formulaFn(f)))) {
           k++; const args = []; if (!eat(')')) { do { args.push(arith()); } while (eat(',')); if (!eat(')')) err(f + '( is not closed'); }
@@ -14554,6 +14661,7 @@ class Component extends DCLogic {
           const F = this._E.formulaFn(f), [lo, hi] = F.arity; if (args.length < lo || args.length > hi) err(f + '() takes ' + (lo === hi ? lo : hi === Infinity ? lo + ' or more' : lo + ' or ' + hi) + ' argument' + (lo === 1 && hi === 1 ? '' : 's') + ', not ' + args.length);
           return { k: 'gfn', f, args, fn: F.f };
         }
+        if (isOp(peek(), '(') && !raw.names.includes(t.v)) err('unknown function ' + t.v + '()');
         const name = findVar(t.v), ci = raw.names.indexOf(name), num = raw.cols[ci].k === 'n', core = num ? this.numCore(name) || this.valsCore(name) : this.valsCore(name);
         return { k: 'var', name, num, a: core && (!num || core.kind === 'num') ? core.a : raw.cols[ci].a };
       }
@@ -14573,7 +14681,7 @@ class Component extends DCLogic {
     const andE = () => { let a = cmp(); while (eat('&')) a = { k: 'and', a, b: cmp() }; return a; };
     const orE = () => { let a = andE(); while (eat('|')) a = { k: 'or', a, b: andE() }; return a; };
     let ast; try { ast = orE(); if (k < toks.length) err('unexpected "' + (toks[k].v || '.') + '"'); } catch (e) { return { error: e.message }; }
-    const isStr = e => e.k === 'str' || (e.k === 'var' && !e.num) || (e.k === 'ar' && e.op === '+' && (isStr(e.a) || isStr(e.b)));
+    const isStr = isStrE;
     const val = (e, r) => {
       switch (e.k) {
         case 'num': case 'str': return e.v;
@@ -14587,6 +14695,7 @@ class Component extends DCLogic {
         case 'not': return truth(e.a, r) ? 0 : 1;
         case 'rnd': return e.a[r];
         case 'obsn': return r + 1;
+        case 'sfn': { const A = e.args.map(x => val(x, r)); for (let j = 0; j < A.length; j++) if (e.F.a[j] === 's') A[j] = A[j] == null ? '' : String(A[j]); else if (typeof A[j] !== 'number') A[j] = NaN; return e.F.f(A, r, e); }
         case 'gfn': { const A = e.args.map(x => { const v = val(x, r); return typeof v === 'number' ? v : NaN; }); const v = e.fn(...A); return Number.isFinite(v) ? v : NaN; }
         case 'fn': {
           const A = e.args.map(x => val(x, r)), m0 = x => (typeof x === 'number' ? Number.isNaN(x) : x === '');
@@ -14604,8 +14713,13 @@ class Component extends DCLogic {
       return NaN;
     };
     const truth = (e, r) => { const v = val(e, r); return typeof v === 'string' ? v !== '' : v !== 0; };   // a missing number counts as true, as in Stata
-    if (isStr(ast)) return { error: 'a condition cannot be a text value; compare it, e.g. region == "north"' };
-    const mask = new Uint8Array(n); for (let r = 0; r < n; r++) mask[r] = truth(ast, r) ? 1 : 0;
+    if (!opt.values && isStr(ast)) return { error: 'a condition cannot be a text value; compare it, e.g. region == "north"' };
+    // opt.rOnly: only the R code (the command log asks for it often); opt.values: each row's value (generate, replace)
+    let mask = null, vals = null; const vStr = !!opt.values && isStr(ast);
+    try {
+      if (opt.values && !opt.rOnly) { const mk = opt.mask; vals = vStr ? new Array(n) : new Float64Array(n); for (let r = 0; r < n; r++) { if (mk && !mk[r]) { vals[r] = vStr ? '' : NaN; continue; } const v = val(ast, r); vals[r] = vStr ? (v == null ? '' : String(v)) : typeof v === 'number' && Number.isFinite(v) ? v : NaN; } }
+      else if (!opt.rOnly) { mask = new Uint8Array(n); for (let r = 0; r < n; r++) mask[r] = truth(ast, r) ? 1 : 0; }
+    } catch (e) { return { error: e.message }; }
     // the same condition in R. NA plays Stata's missing: a comparison with a constant says what NA does
     // (is.na(x) | x > 3), and two variables are compared with NA as Inf; a missing text is NA or ""
     const q = nm => /^[A-Za-z.][A-Za-z0-9._]*$/.test(nm) && !/^\.\d/.test(nm) ? nm : '`' + nm + '`';
@@ -14625,8 +14739,9 @@ class Component extends DCLogic {
           if (e.f === 'missing') return '(' + A.map(x => 'is.na(' + x + ')').join(' | ') + ')';
           if (e.f === 'cond' && A.length === 4) return 'ifelse(is.na(' + A[0] + '), ' + A[3] + ', ifelse(' + A[0] + ' != 0, ' + A[1] + ', ' + A[2] + '))';
           return (RF[e.f] || e.f) + '(' + A.join(', ') + (/^(max|min|rowmax|rowmin)$/.test(e.f) ? ', na.rm = TRUE' : '') + ')'; }
+        case 'sfn': return e.F.r(e.args.map(R), e.args, e);
         case 'neg': return '-' + R(e.a);
-        case 'ar': return '(' + R(e.a) + ' ' + e.op + ' ' + R(e.b) + ')';
+        case 'ar': return e.op === '+' && isStr(e) ? 'paste0(' + R(e.a) + ', ' + R(e.b) + ')' : '(' + R(e.a) + ' ' + e.op + ' ' + R(e.b) + ')';
         case 'cmp': {
           let a = e.a, b = e.b, op = e.op; if (lit(a) && !lit(b)) { [a, b] = [b, a]; op = FLIP[op]; }
           if (lit(b) && !lit(a)) {
@@ -14664,7 +14779,8 @@ class Component extends DCLogic {
       return 'NA';
     };
     // a bare value as a condition: true when it is not 0, and a missing value counts as true
-    const Rb = e => ['var', 'ar', 'neg', 'num', 'gfn', 'rnd', 'obsn'].includes(e.k) ? '(is.na(' + R(e) + ') | ' + R(e) + ' != 0)' : R(e);
+    const Rb = e => ['var', 'ar', 'neg', 'num', 'gfn', 'rnd', 'obsn', 'sfn'].includes(e.k) ? '(is.na(' + R(e) + ') | ' + R(e) + ' != 0)' : R(e);
+    if (opt.values) return { vals, str: vStr, r: R(ast) };
     return { mask, r: Rb(ast) };
   }
   condMask(c) {
@@ -14702,7 +14818,7 @@ class Component extends DCLogic {
   keptN() { const mk = this.mask(); if (!mk) return this._raw ? this._raw.n : 0; let k = 0; for (let i = 0; i < mk.length; i++) k += mk[i]; return k; }
   condLabel(c) { if (c.t === 'expr') return (c.keep ? 'if ' : 'not ') + c.expr; return c.t === 'in' ? c.v + ' = ' + (c.vals.length > 3 ? c.vals.slice(0, 3).join(', ') + ' +' + (c.vals.length - 3) : c.vals.join(', ')) : c.t === 'rng' ? c.v + ' ' + (c.lo !== '' ? this._E.numLab(parseFloat(c.lo)) : 'min') + '–' + (c.hi !== '' ? this._E.numLab(parseFloat(c.hi)) : 'max') : c.v + ' ' + c.op + ' ' + c.val; }
   condExpr(c, dial) {
-    if (c.t === 'expr') { if (dial === 'stata') return c.keep && !/\|/.test(c.expr) ? c.expr : (c.keep ? '' : '!') + '(' + c.expr + ')'; const r = this.stataCond(c.expr); return (c.keep ? '' : '!') + (r.r || '(' + c.expr + ')'); }   // build .122
+    if (c.t === 'expr') { if (dial === 'stata') return c.keep && !/\|/.test(c.expr) ? c.expr : (c.keep ? '' : '!') + '(' + c.expr + ')'; const r = this.stataCond(c.expr, { rOnly: true }); return (c.keep ? '' : '!') + (r.r || '(' + c.expr + ')'); }   // build .122
     const m = this.effMeta(c.v), isCat = !m || m.treatAs !== 'numeric', ci = this._raw ? this._raw.names.indexOf(c.v) : -1, numStore = ci >= 0 && this._raw.cols[ci].k === 'n';
     const bare = x => numStore && (x === '.' || (String(x).trim() !== '' && isFinite(Number(x))));
     // build .88: a value label (Sur) is written as its code (3): Stata and R (read_dta / read_sav) keep the codes
@@ -15250,6 +15366,19 @@ class Component extends DCLogic {
     try {
       const E = await this._engineP;
       let data = preData;
+      // build .136: a large Stata file (release 117-119, Stata 13 and later) or CSV / TSV file is read from disk piece by
+      // piece, without first copying the whole file into memory; a CSV over 512 MB could not be opened before
+      if (!data && fileOrBuf && !(fileOrBuf instanceof ArrayBuffer) && fileOrBuf.slice && fileOrBuf.size > 32 * 1048576 && E.parseDTAFile) {
+        const h = new Uint8Array(await fileOrBuf.slice(0, 16).arrayBuffer()), kind0 = this.dataKind(name, h), total = fileOrBuf.size;
+        const mbB = x => (x / 1048576).toFixed(0) + ' MB';
+        const progF = p => this._ingestCancel ? (() => { throw new Error('__cancelled'); })() : this.setState({ progress: Math.round(2 + 0.95 * Math.max(0, Math.min(93, p))), parseStage: 'reading ' + mbB(total) + ' · ' + Math.round(100 * Math.min(1, p / 86)) + '%' });
+        const isZip0 = h[0] === 0x50 && h[1] === 0x4B, isOle0 = h[0] === 0xD0 && h[1] === 0xCF;
+        if (kind0 === 'dta' && E.dtaIsXml(h)) { this._memo = {}; this.setState({ progress: 2, parseStage: 'reading ' + mbB(total) }); data = await E.parseDTAFile(fileOrBuf, progF); }
+        else if (kind0 === 'csv' && total > E.CSV_BIG && !isZip0 && !isOle0 && h[0] !== 0x7B && !/\.(xlsx|xlsm|xltx|xltm|xls|json|sav|zsav)$/i.test(name)) {
+          const why0 = this.notDataReason(name, null) || this.notDataReason(name, await fileOrBuf.slice(0, 65536).arrayBuffer()); if (why0) throw Object.assign(new Error(why0), { userFacing: true });
+          this._memo = {}; this._xlsx = null; this.setState({ progress: 2, parseStage: 'reading ' + mbB(total) }); data = await E.parseCSVFile(fileOrBuf, progF);
+        }
+      }
       if (!data) {
       const mb = x => (x / 1048576).toFixed(x > 1048576 * 10 ? 0 : 1) + ' MB';
       let buf;
@@ -15320,6 +15449,8 @@ class Component extends DCLogic {
     } catch (e) {
       const back = prevRaw && this._raw === prevRaw && Array.isArray(prevRaw.cols) ? { screen: 'work' } : {}; // the dataset that was open is still loaded
       if (e && e.message === '__cancelled') { this._restoring = false; this._ingestCancel = false; this.setState(Object.assign({ parsing: false, error: '' }, back)); this.flash('Loading cancelled'); return; }
+      // build .136: running out of memory while opening says so, instead of a bare RangeError
+      if (e instanceof RangeError && /allocation|Invalid (typed )?array length|memory|string length/i.test(e.message || '')) e = Object.assign(new Error('"' + name + '" is too large for the memory this browser tab can use' + (fileOrBuf && fileOrBuf.size ? ' (the file is ' + (fileOrBuf.size / 1073741824).toFixed(1) + ' GB)' : '') + '. Close other tabs and try again, or open it on a computer with more memory, or keep fewer variables or rows in Stata first (keep / sample) and open that copy.'), { userFacing: true });
       if (!(e && e.userFacing)) console.error(e); this._restoring = false; const msg = e.message || String(e);
       if (back.screen) { this.setState({ parsing: false, error: '', screen: 'work', undoMsg: 'Could not open ' + name + ': ' + msg }); clearTimeout(this._umT); this._umT = setTimeout(() => this.setState({ undoMsg: '' }), 9000); }
       else this.setState({ parsing: false, error: msg });
@@ -16178,7 +16309,8 @@ class Component extends DCLogic {
   }
   runGenReplace(s) {
     const raw = this._raw;
-    s = s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/−/g, '-').replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/\s+/g, ' ').trim();
+    s = s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/−/g, '-').replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/"[^"]*"|\s+/g, x => x[0] === '"' ? x : ' ').trim();   // build .136: spaces inside "text" are kept
+    const s0 = s;
     const fail = msg => this.setState({ mfCmdErr: msg, mfCmdOk: '' });
     const ok = msg => { this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + msg }); clearTimeout(this._mfOkT); this._mfOkT = setTimeout(() => this.setState({ mfCmdOk: '' }), 4000); };
     // build .112: an in range (in 1/100, in f/l, in -10/l) becomes conditions on _n, the observation number
@@ -16193,13 +16325,17 @@ class Component extends DCLogic {
     }
     const isStr = /^".*"$/.test(val) || typ.startsWith('str');
     const exists = raw.names.includes(name);
+    // build .136: text functions (strlen, strpos, lower, substr, word, regexm …) and text joined with + go through stataCond
+    const lit = /^"[^"]*"$/.test(val) || val === '.', tgtStr = exists && raw.cols[raw.names.indexOf(name)].k === 's';
+    const X = () => this.runGenExpr({ isGen, typ, name, val, ifs, inConds, s0, fail, ok });
+    if (this.stataStrUse(val) || this.stataStrUse(ifs) && /regexs/i.test(val) || (!lit && /"/.test(val)) || (typ.startsWith('str') && !lit) || (!isGen && tgtStr && !lit)) return X();
     const runReplace = () => this.setState({ nvCur: name, rpVal: val, rpConds: conds.length ? conds : [{ v: '', op: '==', val: '' }], rpErr: '', rpMsg: '' }, () => {
       this.doReplace();
       setTimeout(() => { const e = this.state.rpErr; if (e) fail(e); else ok(s + '   ' + (this.state.rpMsg || '')); }, 30);
     });
     if (!isGen) { if (!exists) return fail('"' + name + '" does not exist yet — create it first with  generate ' + name + ' = …'); return runReplace(); }
     if (exists) return fail('"' + name + '" already exists — use  replace ' + name + ' = …  to change it, or pick another name');
-    if (!isStr && val !== '.') { const r = this.evalExprAll(val); if (r.error) return fail(r.error); } // GM26 .71: nothing is created when the formula fails
+    if (!isStr && val !== '.') { const r = this.evalExprAll(val); if (r.error) { if (!this.stataCond(val, { values: true, rOnly: true }).error) return X(); return fail(r.error); } } // GM26 .71: nothing is created when the formula fails
     for (const c of conds) { if (c.t && c.t !== 'op') continue; if (c.val !== '.' && !/^".*"$/.test(c.val) && !isFinite(parseFloat(c.val)) && !(this.effMeta(c.v) && this.effMeta(c.v).treatAs !== 'numeric')) return fail(c.v + ' is numeric — compare it to a number (or . for missing)'); }
     // generate x = "" makes an empty text variable, as in Stata (build .109)
     const st = isStr ? (conds.length || /^"\s*"$/.test(val) ? 'empty' : 'other') : (conds.length || val === '.' ? '.' : 'other');
@@ -16207,6 +16343,45 @@ class Component extends DCLogic {
       this.doNewVar();
       setTimeout(() => { if (this.state.nvErr) return fail(this.state.nvErr); this.cqSetType(name, isStr ? '' : (typ || 'float')); if (conds.length) runReplace(); else ok(s + '   (new ' + (isStr ? 'text' : 'numeric') + ' variable · ' + this.fmtN(raw.n) + ' rows)'); }, 30);
     });
+  }
+  // build .136: generate / replace with any Stata expression, text included: the values come from stataCond, row by row
+  runGenExpr(o) {
+    const raw = this._raw, n = raw.n, { isGen, typ, name, val, ifs, inConds, s0, fail, ok } = o;
+    const q = nm => /^[A-Za-z.][A-Za-z0-9._]*$/.test(nm) && !/^\.\d/.test(nm) ? nm : '`' + nm + '`';
+    const rx = /regexs\s*\(/i.test(val) ? new Array(n) : null;   // regexs() reads what regexm() found in the same row
+    let mk = null; const rc = [];
+    if (ifs) { const c = this.stataCond(ifs, { rx }); if (c.error) return fail(c.error); mk = c.mask; rc.push(c.r); }
+    for (const c of inConds) { const m = this.condMask(c); if (!m) return fail('could not read the in range'); if (!mk) mk = m; else for (let i = 0; i < n; i++) mk[i] &= m[i]; rc.push('seq_len(nrow(df)) ' + c.op + ' ' + c.val); }
+    const idx = raw.names.indexOf(name);
+    if (isGen) { if (idx >= 0) return fail('"' + name + '" already exists — use  replace ' + name + ' = …  to change it, or pick another name'); const bad = this.validName(name); if (bad) return fail(bad); }
+    else if (idx < 0) return fail('"' + name + '" does not exist yet — create it first with  generate ' + name + ' = …');
+    const r = this.stataCond(val, { values: true, rx, mask: mk }); if (r.error) return fail(r.error);
+    const rIf = rc.join(' & '), rv = 'with(df, ' + r.r + ')';
+    if (isGen) {
+      if (typ && typ.startsWith('str') !== r.str) return fail('type mismatch: ' + val + (r.str ? ' gives text; leave out ' + typ + ', or use real() to make a number' : ' gives a number; leave out ' + typ + ', or use string() to make text'));
+      let miss = 0; for (let i = 0; i < n; i++) if (r.str ? r.vals[i] === '' : !Number.isFinite(r.vals[i])) miss++;
+      this.addDerivedCol(name, r.str ? { k: 's', a: r.vals } : { k: 'n', a: r.vals }, '', 'new');
+      this.clearMemo(); if (!r.str) this.cqSetType(name, typ || 'float');
+      const res = miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : 'new ' + (r.str ? 'text' : 'numeric') + ' variable · ' + this.fmtN(n) + ' rows';
+      this.pushLog({ t: 'stata', stata: s0, r: rIf ? 'df$' + q(name) + ' <- ' + (r.str ? '""' : 'NA') + '\ni <- which(with(df, ' + rIf + '))\ndf$' + q(name) + '[i] <- ' + rv + '[i]' : 'df$' + q(name) + ' <- ' + rv, res });
+      this.setState({ nvCur: name });
+      return ok(s0 + '   ' + res);
+    }
+    const col = raw.cols[idx], isNum = col.k === 'n';
+    if (isNum === r.str) return fail('type mismatch: ' + name + ' is ' + (isNum ? 'numeric' : 'text') + ' and ' + val + ' gives ' + (r.str ? 'text' : 'a number'));
+    this.snap('replace ' + name, [idx]);
+    const fl = isNum && raw.stype && raw.stype[name] === 'float', it = isNum && raw.stype && /^(byte|int|long)$/.test(raw.stype[name] || '');
+    let changed = 0;
+    for (let i = 0; i < n; i++) {
+      if (mk && !mk[i]) continue;
+      if (isNum) { const v = r.vals[i], a = fl ? Math.fround(v) : it && Number.isFinite(v) ? Math.trunc(v) : v, o0 = col.a[i]; if (!(a === o0 || (isNaN(a) && isNaN(o0)))) { col.a[i] = a; changed++; } }
+      else { const v = r.vals[i], o0 = col.a[i] == null ? '' : String(col.a[i]); if (o0 !== v) { col.a[i] = v; changed++; } }
+    }
+    this.reprofile([idx]); this.clearMemo();
+    const res = '(' + this.fmtN(changed) + ' real change' + (changed === 1 ? '' : 's') + ' made)';
+    this.pushLog({ t: 'stata', stata: s0, r: rIf ? 'i <- which(with(df, ' + rIf + '))\ndf$' + q(name) + '[i] <- ' + rv + '[i]' : 'df$' + q(name) + ' <- ' + rv, res });
+    this.setState({ nvCur: name });
+    return ok(s0 + '   ' + res);
   }
   runCmdLine(text) {
     this._lastCmd = String(text || '').trim().replace(/^[.>]\s*/, ''); this.jumpArm();
@@ -16893,7 +17068,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-12.135') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-12.136') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -17304,7 +17479,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-12.135)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-12.136)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],
@@ -19066,7 +19241,11 @@ class Component extends DCLogic {
           }
           const ixIdx = ixList.map(([a1, b1]) => [preds.indexOf(a1), preds.indexOf(b1)]);
           this._rgCtx = { mdl, bp, preds, ixIdx, yM, w: mdl === 'ols' ? w : wML, a, M, oneLabel, olLv, ixSig, full: buildPreds };
-          let mg = yM ? this.jobMemo('mg|' + mdl + '|' + S.depVar + '|' + preds.join(',') + '|' + ixSig + '|' + fi + '|' + bi + '|' + at + '|' + cat + '|' + a + '|' + this._vceSig, () => ({ __work: 'marginsGen', args: [{ family: mdl, y: yM, w, vars: bp, ix: ixIdx, focus: fi, by: bi, at, cat, alpha: a, vce: this._vceObj }] }), 'Computing the margins plot') : { error: 'outcome not available' };
+          // build .136: with more than a million rows the margins plot (which refits the model row by row) is drawn when asked,
+          // not again after every change to the data: at 10 million rows it ran out of memory after a robust regression
+          const mgBig = yM && yM.length > 1e6, mgKey = 'mg|' + mdl + '|' + S.depVar + '|' + preds.join(',') + '|' + ixSig + '|' + fi + '|' + bi + '|' + at + '|' + cat + '|' + a + '|' + this._vceSig, mgAsk = mgBig && !(this._mgGo && this._mgGo.k === mgKey && this._mgGo.memo === this._memo);
+          out.mgAskShow = !!mgAsk; out.mgAskText = mgAsk ? 'The margins plot is drawn when you ask for it with ' + this.fmtN(yM.length) + ' rows, because it refits the model row by row.' : ''; out.mgAskGo = () => { this._mgGo = { k: mgKey, memo: this._memo }; this.forceUpdate(); };
+          let mg = mgAsk ? { error: '' } : yM ? this.jobMemo('mg|' + mdl + '|' + S.depVar + '|' + preds.join(',') + '|' + ixSig + '|' + fi + '|' + bi + '|' + at + '|' + cat + '|' + a + '|' + this._vceSig, () => ({ __work: 'marginsGen', args: [{ family: mdl, y: yM, w, vars: bp, ix: ixIdx, focus: fi, by: bi, at, cat, alpha: a, vce: this._vceObj }] }), 'Computing the margins plot') : { error: 'outcome not available' };
           if (mg && mg.pending) { out.mgBusy = true; out.mgBusyInfo = busyOf(mg); mg = { error: '' }; }
           const what = mdl === 'ols' ? 'VALUE' : mdl === 'poisson' ? 'COUNT' : 'PROBABILITY';
           out.mgWhat = what;

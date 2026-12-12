@@ -1,0 +1,123 @@
+{
+ "file": "num_20m.dta",
+ "node": "v22.23.5",
+ "rows": [
+  {
+   "step": "read and parse from disk (dta)",
+   "sec": 54.86,
+   "rssGB": 9.26,
+   "peakGB": 9.26,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 9.16,
+   "error": ""
+  },
+  {
+   "step": "check each variable (profileCol)",
+   "sec": 0.52,
+   "rssGB": 9.19,
+   "peakGB": 9.19,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 9.09,
+   "error": ""
+  },
+  {
+   "step": "let the file bytes go",
+   "sec": 0,
+   "rssGB": 9.19,
+   "peakGB": 9.19,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 9.09,
+   "error": ""
+  },
+  {
+   "step": "describe",
+   "sec": 0.14,
+   "rssGB": 9.2,
+   "peakGB": 9.2,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 9.09,
+   "error": ""
+  },
+  {
+   "step": "summarize income",
+   "sec": 1.13,
+   "rssGB": 9.5,
+   "peakGB": 9.5,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 9.39,
+   "error": ""
+  },
+  {
+   "step": "summarize income, detail",
+   "sec": 3.17,
+   "rssGB": 10.16,
+   "peakGB": 10.16,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 10.04,
+   "error": ""
+  },
+  {
+   "step": "tabulate educ",
+   "sec": 2.44,
+   "rssGB": 9.71,
+   "peakGB": 10.07,
+   "heapGB": 0.37,
+   "arrayBuffersGB": 9.24,
+   "error": ""
+  },
+  {
+   "step": "tabulate state female",
+   "sec": 11.44,
+   "rssGB": 12.17,
+   "peakGB": 12.17,
+   "heapGB": 2.52,
+   "arrayBuffersGB": 9.54,
+   "error": ""
+  },
+  {
+   "step": "generate z = x1 + 2*f1",
+   "sec": 17.69,
+   "rssGB": 10.27,
+   "peakGB": 11.31,
+   "heapGB": 0.62,
+   "arrayBuffersGB": 9.54,
+   "error": ""
+  },
+  {
+   "step": "replace z = 0 if female == 1",
+   "sec": 7.83,
+   "rssGB": 10.42,
+   "peakGB": 11.04,
+   "heapGB": 0.62,
+   "arrayBuffersGB": 9.69,
+   "error": ""
+  },
+  {
+   "step": "egen mz = mean(income), by(state)",
+   "sec": 11.44,
+   "rssGB": 10.57,
+   "peakGB": 11.82,
+   "heapGB": 0.62,
+   "arrayBuffersGB": 9.83,
+   "error": ""
+  },
+  {
+   "step": "correlate x1 x2 f1 y",
+   "sec": 39.98,
+   "rssGB": 11.46,
+   "peakGB": 12.87,
+   "heapGB": 0.32,
+   "arrayBuffersGB": 11.03,
+   "error": ""
+  },
+  {
+   "step": "regress y x1 x2 f1 i.educ",
+   "sec": 30.91,
+   "rssGB": 12.21,
+   "peakGB": 12.21,
+   "heapGB": 1.92,
+   "arrayBuffersGB": 10.15,
+   "error": ""
+  }
+ ]
+}

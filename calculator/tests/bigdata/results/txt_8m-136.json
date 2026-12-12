@@ -1,0 +1,204 @@
+{
+ "file": "txt_8m.dta",
+ "node": "v22.23.5",
+ "rows": [
+  {
+   "step": "read and parse from disk (dta)",
+   "sec": 53.22,
+   "rssGB": 4.61,
+   "peakGB": 4.61,
+   "heapGB": 2.41,
+   "arrayBuffersGB": 1.79,
+   "error": ""
+  },
+  {
+   "step": "check each variable (profileCol)",
+   "sec": 0.46,
+   "rssGB": 4.58,
+   "peakGB": 4.58,
+   "heapGB": 2.41,
+   "arrayBuffersGB": 1.73,
+   "error": ""
+  },
+  {
+   "step": "let the file bytes go",
+   "sec": 1.42,
+   "rssGB": 4.63,
+   "peakGB": 4.63,
+   "heapGB": 2.4,
+   "arrayBuffersGB": 1.73,
+   "error": ""
+  },
+  {
+   "step": "describe",
+   "sec": 0.16,
+   "rssGB": 4.67,
+   "peakGB": 4.67,
+   "heapGB": 2.41,
+   "arrayBuffersGB": 1.73,
+   "error": ""
+  },
+  {
+   "step": "summarize likes",
+   "sec": 2.25,
+   "rssGB": 4.79,
+   "peakGB": 4.79,
+   "heapGB": 2.41,
+   "arrayBuffersGB": 1.85,
+   "error": ""
+  },
+  {
+   "step": "tabulate lang",
+   "sec": 2.77,
+   "rssGB": 4.89,
+   "peakGB": 5.04,
+   "heapGB": 2.55,
+   "arrayBuffersGB": 1.79,
+   "error": ""
+  },
+  {
+   "step": "generate nchar = strlen(text)",
+   "sec": 3.33,
+   "rssGB": 4.93,
+   "peakGB": 4.93,
+   "heapGB": 2.53,
+   "arrayBuffersGB": 1.85,
+   "error": ""
+  },
+  {
+   "step": "generate hashtag = strpos(text, \"#\") > 0",
+   "sec": 2.89,
+   "rssGB": 5.04,
+   "peakGB": 5.04,
+   "heapGB": 2.59,
+   "arrayBuffersGB": 1.91,
+   "error": ""
+  },
+  {
+   "step": "tabulate hashtag",
+   "sec": 2.63,
+   "rssGB": 4.95,
+   "peakGB": 5.16,
+   "heapGB": 2.55,
+   "arrayBuffersGB": 1.85,
+   "error": ""
+  },
+  {
+   "step": "generate low = lower(text)",
+   "sec": 6.35,
+   "rssGB": 5.55,
+   "peakGB": 5.55,
+   "heapGB": 3.14,
+   "arrayBuffersGB": 1.85,
+   "error": ""
+  },
+  {
+   "step": "count if strpos(low, \"frontera\") > 0",
+   "sec": 4.47,
+   "rssGB": 5.61,
+   "peakGB": 5.61,
+   "heapGB": 3.2,
+   "arrayBuffersGB": 1.86,
+   "error": ""
+  },
+  {
+   "step": "generate nwords = wordcount(text)",
+   "sec": 3.9,
+   "rssGB": 5.61,
+   "peakGB": 5.61,
+   "heapGB": 3.15,
+   "arrayBuffersGB": 1.91,
+   "error": ""
+  },
+  {
+   "step": "summarize nwords",
+   "sec": 2.17,
+   "rssGB": 5.61,
+   "peakGB": 5.73,
+   "heapGB": 3.03,
+   "arrayBuffersGB": 2.03,
+   "error": ""
+  },
+  {
+   "step": "regress likes followers verified nwords",
+   "sec": 7.61,
+   "rssGB": 5.95,
+   "peakGB": 5.99,
+   "heapGB": 3.25,
+   "arrayBuffersGB": 2.15,
+   "error": ""
+  },
+  {
+   "step": "keep if lang == \"es\"",
+   "sec": 9.74,
+   "rssGB": 5.88,
+   "peakGB": 6.39,
+   "heapGB": 3.29,
+   "arrayBuffersGB": 2.03,
+   "error": ""
+  },
+  {
+   "step": "summarize likes",
+   "sec": 6.79,
+   "rssGB": 5.84,
+   "peakGB": 6.07,
+   "heapGB": 3.26,
+   "arrayBuffersGB": 2.03,
+   "error": ""
+  },
+  {
+   "step": "Text tab: read text into words",
+   "sec": 62.9,
+   "rssGB": 8.36,
+   "peakGB": 8.36,
+   "heapGB": 3.39,
+   "arrayBuffersGB": 4.86,
+   "error": ""
+  },
+  {
+   "step": "Text tab: word list (default settings)",
+   "sec": 8.7,
+   "rssGB": 7.55,
+   "peakGB": 7.55,
+   "heapGB": 3.33,
+   "arrayBuffersGB": 3.96,
+   "error": ""
+  },
+  {
+   "step": "Text tab: word list with stems, split hyphens and a phrase",
+   "sec": 12.88,
+   "rssGB": 7.59,
+   "peakGB": 8.02,
+   "heapGB": 3.37,
+   "arrayBuffersGB": 3.95,
+   "error": ""
+  },
+  {
+   "step": "Text tab: dictionary score per text",
+   "sec": 3.52,
+   "rssGB": 7.07,
+   "peakGB": 7.07,
+   "heapGB": 3.18,
+   "arrayBuffersGB": 3.3,
+   "error": ""
+  },
+  {
+   "step": "Text tab: keywords in context",
+   "sec": 1.03,
+   "rssGB": 7.01,
+   "peakGB": 7.01,
+   "heapGB": 3.19,
+   "arrayBuffersGB": 3.24,
+   "error": ""
+  },
+  {
+   "step": "undo history (copies kept)",
+   "sec": 0,
+   "rssGB": 7.01,
+   "peakGB": 7.01,
+   "heapGB": 3.18,
+   "arrayBuffersGB": 3.24,
+   "error": ""
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 * Commands to time on the tweet test files (gm26_text_*.dta). Type each one in the calculator's console and time it.
-* The text functions (strlen, strpos, lower, wordcount) are not in the console yet: they show what a text dataset needs.
+* The text functions (strlen, strpos, lower, wordcount …) are in the console from build .136.
 describe
 summarize likes
 tabulate lang
