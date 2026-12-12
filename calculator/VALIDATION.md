@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .132
+# How the calculator's numbers are checked — build .134
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -188,6 +188,18 @@ Differences of layout, with the same numbers, to do: `mixed` and `svy: mean` pri
 labels its rows by the variable, where Stata writes `spending = 0`; `ranksum` and `signrank` lack the exact p-value;
 in `logistic` tables Stata writes factor levels as `1.treatment`, interactions as `1 2` and keeps each interaction
 after its main effects.
+
+### Build .134: time series in the console
+
+`tsset` / `xtset`, the operators `L.` `F.` `D.` `S.`, `newey`, `prais`, `arima`, `dfuller`, `corrgram`, `var` and
+`estat dwatson` are checked on a synthetic 120-period series (tests/ts-console-cmds.test.mjs) against Python's
+statsmodels 0.15: `SARIMAX` (exact likelihood, OPG standard errors) for arima, to the printed digit of the log
+likelihood and 10⁻⁴ in the coefficients; `VAR` for var (log likelihood, FPE, det Σ, coefficients; the standard errors
+after rescaling statsmodels' N − m divisor to Stata's Σ_ml); `adfuller` for dfuller (the statistic and MacKinnon's
+p-value); `acf`, `pacf(method='ols')` and `q_stat` for corrgram; the HAC covariance with the small-sample correction for
+newey; a direct Prais–Winsten iteration for prais. Fuller's critical values agree with the values Stata prints in its
+manual examples. The layouts have not yet been compared with Stata 19 itself: the part-4 run (3 cases, 42 commands,
+`node tests/stata-cert/make-pack.mjs --part4 <folder>`) is ready for that.
 
 ### Build .130: regression diagnostics
 

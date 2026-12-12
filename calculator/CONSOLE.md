@@ -209,6 +209,39 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .134 — time series in the console, and no automatic weight
+
+The console runs Stata's time-series commands itself (src/console-ts.js); they no longer send you to the Time series
+tab or say they are not supported.
+
+- `tsset t` and `xtset id t` print Stata's summary (range, gaps, panel balance, delta) and take `delta()`, `daily`,
+  `weekly`, `monthly`, `quarterly`, `halfyearly`, `yearly`, `format()` and `clear`; `tsset` alone shows the setting.
+  The time range is written in the date format (`1990q1 to 2019q4`). As before, tsset also sets up the Time series tab.
+- The operators `L.` `F.` `D.` `S.` and their combinations (`L2.x`, `LD.y`, `D2.y`, `S4.y`, `L(1/3).x`, `L.(x z)`)
+  work in models (`regress y L.y x L.x`, also logit, probit, poisson, glm, nbreg …) and in `generate` / `replace`.
+  A lag is looked up on the time variable within the panel, so a gap gives a missing value, as in Stata. Tables show
+  Stata's operator blocks (`y |` then `L1.`, `L2.`, `--.`).
+- `newey y x, lag(#)` (Newey–West, Bartlett weights, Stata's n/(n−k) scale; `force` for gaps).
+- `prais y x` (iterated Prais–Winsten), `corc` (Cochrane–Orcutt), `twostep`; ρ and both Durbin–Watson statistics.
+- `arima y x, ar(#) ma(#)` and `arima y, arima(p,d,q)`: exact maximum likelihood (Kalman filter, stationary start),
+  OPG standard errors by default, `vce(oim)`; `noconstant`. A sample with gaps or a panel is refused.
+- `dfuller y` with `lags()`, `trend`, `drift`, `noconstant`, `regress`: the Dickey–Fuller statistic, Fuller's
+  critical values (interpolated in N as Stata does) and MacKinnon's approximate p-value.
+- `corrgram y, lags(#)` (`noplot`): AC, PAC (regression-based, Stata's default), Ljung–Box Q and the character plots.
+- `var y x, lags(1/2)` (`exog()`, `noconstant`, `small`, `dfk`): the log likelihood, FPE, det(Σ_ml), AIC, HQIC, SBIC,
+  the equation summary and the coefficient table.
+- `estat dwatson` after `regress`.
+
+Opening a file no longer picks a weight. Before, a numeric column named `weight`, `wt`, `wgt`, `pweight`, `anweight`,
+`pspwght`, `dweight`, `sample_weight` or `nationscape_weight` was applied as the weight on every page, so the car
+weight in auto.dta weighted every result. Now, as in Stata, a weight is used only when it is typed (`[pw=…]`,
+`[aw=…]`), set with `svyset [pw=…]` or picked on a page. Files such as the ESS (`anweight`, `pspwght`) open
+unweighted too: set the weight with `svyset [pw=anweight]` or the Weight picker.
+
+Checked: every number against Python statsmodels on the same data (tests/ts-console-cmds.test.mjs). The layouts are
+Stata 19's as far as they could be checked without Stata at hand; the part-4 Stata run (tests/stata-cert, `node
+make-pack.mjs --part4`) checks them against Stata itself.
+
 ## Build .133 — the button-by-button audit (24 fixes)
 
 - `generate` / `replace` and `if` take the multi-argument functions (`cond`, `max`, `min`, `inrange`, `inlist`, `mod` …).
