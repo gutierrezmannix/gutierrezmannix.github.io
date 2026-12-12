@@ -366,6 +366,20 @@
     else if (/^(byte|int|long)$/.test(ty)) for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.trunc(v); }
     this.reprofile && this.reprofile([i]); this.clearMemo && this.clearMemo();
   }
+  // build .137: replace promotes the storage type as Stata does. Decimals into a byte, int or long variable make it
+  // float (double for long), and whole numbers past the type's range move it up to int, long or double, so the
+  // values are kept, not cut. Stata says so on its own line: variable age was byte now float.
+  cqPromote(name, vals, mk) {
+    const raw = this._raw, st = raw.stype && raw.stype[name]; if (!/^(byte|int|long)$/.test(st || '')) return '';
+    let frac = false, lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < vals.length; i++) { if (mk && !mk[i]) continue; const v = vals[i]; if (!Number.isFinite(v)) continue; if (v % 1) { frac = true; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
+    const R = { byte: [-127, 100], int: [-32767, 32740], long: [-2147483647, 2147483620] }, fits = t => lo >= R[t][0] && hi <= R[t][1];
+    let ty = st;
+    if (frac) ty = st === 'long' ? 'double' : 'float';
+    else if (lo <= hi && !fits(st)) ty = st === 'byte' && fits('int') ? 'int' : st !== 'long' && fits('long') ? 'long' : 'double';
+    if (ty === st) return '';
+    raw.stype[name] = ty; return 'variable ' + name + ' was ' + st + ' now ' + ty;
+  }
   // build .133: codebook in Stata's layout (type, label, range and units, unique values, missing, then a tabulation for
   // up to 9 values, or mean, sd and percentiles for numbers, or examples for text)
   cqCodebook(name) {

@@ -41,7 +41,7 @@
   }
   // a token with operators (L.x, L2D.y, D.ln_gdp) → the name of its values ('L.x'); the values are kept for the model
   ctRef(tok) {
-    const m = String(tok).match(/^((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)$/i); if (!m) return null;
+    const m = this.ctChain(tok).match(/^((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)$/i); if (!m) return null;
     const o = this.ctOps(m[1]); if (!o) return null;
     const v = this.cxVarFind(m[2]); if (!v) throw new Error('variable ' + m[2] + ' not found');
     const name = o.canon + '.' + v;
@@ -78,16 +78,24 @@
     }
     items.splice(0, items.length, ...out);
   }
+  // build .137: chained operators read as their compact form, as in Stata: L.D.x → LD.x, D.L.x → DL.x (the same values),
+  // L(1/2).D.x → L(1/2)D.x, L.D.(x z) → LD.(x z). Text inside quotes is left alone.
+  ctChain(str) {
+    const re = /(^|[^\w.])((?:[LFDS]\d*)+(?:\(\s*[\d\s/]+\s*\))?(?:[LFDS]\d*)*)\.((?:[LFDS]\d*)+)(?=\.)/gi;
+    return String(str).split(/("[^"]*")/).map((part, i) => {
+      if (i % 2) return part; let prev; do { prev = part; part = part.replace(re, (m0, a, op1, op2) => a + op1 + op2); } while (part !== prev); return part;
+    }).join('');
+  }
   // L(1/3).x → L.x L2.x L3.x; L(0/2).x → x L.x L2.x; L.(x z) → L.x L.z; D.(x z), L2.(…) the same
   ctExpand(body) {
-    let s = String(body);
+    let s = this.ctChain(body);
     s = s.replace(/(^|\s)((?:[LFDS]\d*)+)\.\(([^()]*)\)/gi, (m0, a, op, vl) => a + vl.trim().split(/\s+/).filter(Boolean).map(v => op + '.' + v).join(' '));
     s = s.replace(/(^|\s)([LFDS])\(\s*([\d\s/]+)\s*\)((?:[LFDS]\d*)*)\.([A-Za-z_]\w*)/gi, (m0, a, op, nl, rest, v) => {
       const ks = this.ceNumlist(nl); return a + ks.map(k => k === 0 ? (rest ? rest + '.' + v : v) : op + (k > 1 ? k : '') + rest + '.' + v).join(' ');
     });
     return s;
   }
-  ctHasOps(s) { return /(^|[\s(#])(?:[LFDS]\d*)+(\([\d\s/]+\))?\.[A-Za-z_(]/i.test(String(s)); }
+  ctHasOps(s) { return /(^|[\s(#])(?:[LFDS]\d*)+(\([\d\s/]+\))?(?:[LFDS]\d*)*\.[A-Za-z_(]/i.test(String(s)); }   // build .137: also L(1/2)D.x
   // a variable's Stata date format (from the file, or tsset's daily … yearly)
   ctFmtOf(t) {
     const S = this.state; if (S.tsFmtVar === t && S.tsFmt) return S.tsFmt;
@@ -162,7 +170,7 @@
   // returns { ex, extra } with __ts# names in place of L.x, or { error }
   ctExprOps(ex, extra) {
     if (!this.ctHasOps(ex)) return { ex };
-    let err = '';
+    ex = this.ctChain(ex); let err = '';
     const out = String(ex).replace(/(^|[^\w.])((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)/gi, (m0, a, op, v) => {
       if (err) return m0;
       try { const nm = this.ctRef(op + '.' + v); if (!nm) return m0; const k = '__ts' + Object.keys(extra).filter(x => /^__ts/.test(x)).length; extra[k] = this._ctV[nm]; return a + k; }
