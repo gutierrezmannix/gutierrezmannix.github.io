@@ -10,7 +10,8 @@ const cases = [];
 for (const d of fs.readdirSync(path.join(VAL, 'cases')).sort()) for (const f of fs.readdirSync(path.join(VAL, 'cases', d)).sort()) cases.push(JSON.parse(fs.readFileSync(path.join(VAL, 'cases', d, f), 'utf8')));
 const extra = JSON.parse(fs.readFileSync(path.join(HERE, 'extra-cases.json'), 'utf8'));
 // part 2: only the cases a first run could not do — the ones whose data are written here as CSV files, and boottest
-const PART2 = process.argv.includes('--part2'), PART3 = process.argv.includes('--part3'), SUF = PART3 ? '_part3' : PART2 ? '_part2' : '';
+// build .134: --part4, the time-series commands (extra cases of area time-series)
+const PART2 = process.argv.includes('--part2'), PART3 = process.argv.includes('--part3'), PART4 = process.argv.includes('--part4'), SUF = PART4 ? '_part4' : PART3 ? '_part3' : PART2 ? '_part2' : '';
 const all = cases.concat(extra), q = s => '"' + String(s).replace(/"/g, "'") + '"';
 const build = (fs.readFileSync(path.join(HERE, '..', '..', 'tools', 'build.py'), 'utf8').match(/^BUILD = '([^']+)'/m) || [0, '?'])[1];
 const L = [];
@@ -81,7 +82,7 @@ L.push(
   '    }',
   'end', '');
 let nCmd = 0; const csvFiles = [];
-const runList = PART3 ? all.filter(cs => cs.area === 'diagnostics') : PART2 ? all.filter(cs => (cs.csv && !/^z\n1\n?$/.test(cs.csv)) || cs.commands.some(c0 => typeof c0 !== 'string' && c0.needs === 'boottest')) : all;
+const runList = PART4 ? all.filter(cs => cs.area === 'time-series') : PART3 ? all.filter(cs => cs.area === 'diagnostics') : PART2 ? all.filter(cs => (cs.csv && !/^z\n1\n?$/.test(cs.csv)) || cs.commands.some(c0 => typeof c0 !== 'string' && c0.needs === 'boottest')) : all;
 for (const cs of runList) {
   L.push('', '* ' + '='.repeat(70), '* ' + cs.id + (cs.source ? ' · ' + cs.source.title + ', ' + cs.source.where : cs.note ? ' · ' + cs.note.slice(0, 120) : ''), 'display as text _n "==== ' + cs.id + '"',
     'global GM26_LASTE ""', 'capture ereturn clear', 'capture estimates clear', 'set level 95');
@@ -106,7 +107,7 @@ if (out) {
   fs.mkdirSync(path.join(out, 'data'), { recursive: true });
   fs.writeFileSync(path.join(out, doName), doText);
   for (const cs of csvFiles) fs.writeFileSync(path.join(out, 'data', cs.id + '.csv'), cs.csv);
-  fs.copyFileSync(path.join(HERE, PART3 ? 'README_part3.txt' : PART2 ? 'README_part2.txt' : 'README.txt'), path.join(out, 'README.txt'));
+  fs.copyFileSync(path.join(HERE, PART4 ? 'README_part4.txt' : PART3 ? 'README_part3.txt' : PART2 ? 'README_part2.txt' : 'README.txt'), path.join(out, 'README.txt'));
   let n = 0; const want = new Set(runList.filter(c => c.data).map(c => path.basename(c.data)));
   for (const f of want) { for (const src of [path.join(VAL, '.cache', f), path.join(HERE, 'data', f)]) if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(out, 'data', f)); n++; break; } }
   console.log('pack in ' + out + ': ' + n + ' of ' + want.size + ' datasets included (the rest download in Stata)');

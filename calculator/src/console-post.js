@@ -49,7 +49,8 @@
       return { a: c.kind === 'num' ? c.a : c.a.map(x => x == null || x === '' ? null : String(x)), num: c.kind === 'num' };
     });
   }
-  ceNumA(v) { return this.memo('cenum|' + v, () => { let c = this.valsCore(v); if (c && c.kind !== 'num') c = this.numCore(v) || c; if (!c) throw new Error('variable ' + v + ' not found'); if (c.kind !== 'num') throw new Error(v + ' is text — a model needs numbers here (use encode, or i.' + v + ' for its categories)'); return c.a; }); }
+  ceNumA(v) { if (this.ctRefArr && /^(?:[LFDS]\d*)+\.[A-Za-z_]\w*$/i.test(v)) return this.ctRefArr(v);   // build .134: L.x, D.y …
+    return this.memo('cenum|' + v, () => { let c = this.valsCore(v); if (c && c.kind !== 'num') c = this.numCore(v) || c; if (!c) throw new Error('variable ' + v + ' not found'); if (c.kind !== 'num') throw new Error(v + ' is text — a model needs numbers here (use encode, or i.' + v + ' for its categories)'); return c.a; }); }
   ceOk(x) { return x != null && x === x && x !== ''; }
   ceLevLab(v, code) { return typeof code === 'number' ? String(this.vlabel(v, this._E.numLab(code))) : String(code); }
   // the code of a level the Regression page names by its label
@@ -88,6 +89,7 @@
       else if ((m = t.match(/^i?b\(\s*(#?\d+|first|last|freq)\s*\)\.(.+)$/i)) || (m = t.match(/^i?b(\d+)\.(.+)$/i))) { p.f = true; p.base = m[1].toLowerCase(); t = m[2]; }
       else if ((m = t.match(/^i\(([\d\s]+)\)\.(.+)$/i))) { p.f = true; p.bn = true; p.only = m[1].trim().split(/\s+/).map(Number); t = m[2]; }
       else if ((m = t.match(/^(\d+)\.(.+)$/))) { p.f = true; p.bn = true; p.only = [Number(m[1])]; t = m[2]; }
+      else if (this.ctRef && /^(?:[LFDS]\d*)+\.[A-Za-z_]\w*$/i.test(t)) { p.f = false; p.v = this.ctRef(t); return p; }   // build .134: time-series operators
       else if (/^[a-z]+\./i.test(t)) throw new Error(t + ': the prefix ' + t.split('.')[0] + '. is not available here (use i., c., ib#., ibn. or #.)');
       const v = this.cxVarFind(t); if (!v) throw new Error('variable ' + t + ' not found');
       p.v = v; return p;
@@ -676,12 +678,13 @@
     let wt = '', wv = ''; const wm = body.match(/\[\s*(pw|aw|fw|iw|pweight|aweight|fweight|iweight|w|weight)\s*=\s*([^\]]+)\]/i);
     if (wm) { wt = /^w(eight)?$/i.test(wm[1]) ? '' : wm[1].slice(0, 1).toLowerCase() + 'w'; wv = this.cxVarFind(wm[2].trim()); if (!wv) throw new Error('variable ' + wm[2].trim() + ' not found'); body = body.replace(wm[0], ' '); }
     let ifs = ''; const im = body.match(/(?:^|\s+)if\s+(.+)$/); if (im) { ifs = im[1]; body = body.slice(0, im.index); }
+    if (this.ctExpand) body = this.ctExpand(body);   // build .134: L(1/3).x, L.(x z)
     return { toks: body.trim().split(/\s+/).filter(Boolean), ifs, inm, wt, wv, OL: this.ceOptList(opt), opt };
   }
   // the estimation sample and design: { dep, y, cols (Stata order, _cons last), est (indices of the estimated columns),
   // rows, X (one row per estimation row, the estimated columns), w, off, notes }
   ceDesign(sp, o) {
-    const dep = this.cxVarFind(sp.toks[0]); if (!dep) throw new Error('variable ' + sp.toks[0] + ' not found');
+    const dep = (this.ctRef && /^(?:[LFDS]\d*)+\.[A-Za-z_]\w*$/i.test(sp.toks[0]) ? this.ctRef(sp.toks[0]) : this.cxVarFind(sp.toks[0])); if (!dep) throw new Error('variable ' + sp.toks[0] + ' not found');
     const terms = this.ceParseTerms(sp.toks.slice(1)), N0 = this._raw.n, mk = this.ceIfMask(sp.ifs, null); if (sp.inm) for (let i = 0; i < N0; i++) mk[i] &= sp.inm.mk[i];
     const y = o.ycodes ? this.ceFac(dep).a : this.ceNumA(dep);
     let w = null; if (sp.wv) { const a = this.ceNumA(sp.wv); w = new Float64Array(N0); for (let i = 0; i < N0; i++) { const v = a[i]; w[i] = Number.isFinite(v) && v > 0 ? v : NaN; if (sp.wt === 'fw' && Number.isFinite(w[i]) && w[i] !== Math.round(w[i])) throw new Error('may not use noninteger frequency weights'); if (Number.isFinite(v) && v < 0) throw new Error('negative weights encountered'); } }
@@ -880,6 +883,7 @@
       const ix = o0.c.parts.length > 1;
       items.push({ t: 'block', ix, lab: this.ceColLab(grp[0].c)[0], rows: grp.map(o => { const ls = String(this.ceColLab(o.c)[1]).split('#'); return { l: ls.join(ix && ls.every(x => /^-?\d+$/.test(x)) ? ' ' : '#'), j: o.j }; }) });
     }
+    if (this.ctGroup) this.ctGroup(items, e);   // build .134: x, L.x, L2.x as Stata's block
     const W = items.some(it => it.lab.length === 13) ? 13 : 12, TW = W + 66, BL = ' '.repeat(W + 1) + '|', sep = '-'.repeat(W + 1) + '+' + '-'.repeat(64);
     out.push('-'.repeat(TW));
     if (e.vcetype) { const t = e.vcetype, c = 13 + 1 + 11 + 11 - Math.ceil(t.length / 2) - 5; out.push(BL + ' '.repeat(Math.max(1, c - 13)) + t); }
@@ -890,7 +894,8 @@
     let n0 = 0, after = false; const blank = () => { if (n0 && out[out.length - 1] !== BL) out.push(BL); };
     for (const it of items) {
       const block = it.t !== 'plain'; if (block || after === true) blank();
-      if (it.t === 'block') { out.push(lab(it.lab) + ' |'); it.rows.forEach(r => out.push(row(R(r.l.slice(0, W - 2), W - 1) + ' ', r.j))); after = it.ix || it.rows.length > 1 ? true : 'one'; }
+      if (it.t === 'ts') { out.push(lab(it.lab) + ' |'); it.rows.forEach(r => out.push(row(R(r.l, W), r.j))); after = true; }
+      else if (it.t === 'block') { out.push(lab(it.lab) + ' |'); it.rows.forEach(r => out.push(row(R(r.l.slice(0, W - 2), W - 1) + ' ', r.j))); after = it.ix || it.rows.length > 1 ? true : 'one'; }
       else { out.push(row(lab(it.lab), it.j)); after = block; }
       n0++;
     }
@@ -935,6 +940,11 @@
     const fvBase = /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(body), vo0 = String(this.ceOptGet(OL, 'vce', 3) || '').trim(), clO0 = this.ceOptGet(OL, 'cluster', 2), multi = /^cl\w*\s+\S+\s+\S/i.test(vo0) || (clO0 && clO0 !== true && /\s/.test(String(clO0).trim()));
     // build .133: a logit, poisson or ologit that the Regression page fits is checked here first, so a model Stata refuses
     // prints Stata's error in the console (it printed nothing and opened an empty page)
+    // build .134: a model with time-series operators (regress y L.y x) is fitted here; the Regression page has no lags
+    if (this.ctHasOps && this.ctHasOps(body.replace(/\s+if\s.*$/, '')) && !/^\s*svy\b/i.test(s)) {
+      if (W === 'ologit') return this.ceFail('ologit with time-series operators is not available here. Nothing was run.');
+      if (/^(regress|logit|logistic|probit|poisson)$/.test(W)) { try { const sp = this.ceSpecOf(s); this._ceSp = sp; return W === 'regress' ? this.ceFitLS(s, sp) : this.ceFitML(s, sp, W); } catch (er) { return this.ceFail(String(er && er.message || er)); } }
+    }
     if (/^(logit|logistic|poisson|ologit)$/.test(W) && !/^\s*svy\b/i.test(s) && body.replace(/\s+if\s.*$/, '').trim()) { const why = this.cePageCheck(s, W);
       if (why === 'console' && W !== 'poisson') { try { return this.ceFitML(s, this.ceSpecOf(s), W); } catch (er) { return this.ceFail(String(er && er.message || er)); } }
       if (why) return this.ceFail(why); }
@@ -1212,6 +1222,7 @@
   ceRun(s) {
     const w0 = (String(s).match(/^[A-Za-z_]\w*/) || [''])[0].toLowerCase();
     try {
+      if (this.ctRun) { const r = this.ctRun(s, w0); if (r !== false) return r; }   // build .134: time series (src/console-ts.js)
       if (this.dgRun) { const r = this.dgRun(s, w0); if (r !== false) return r; }   // build .130: regression diagnostics (src/diagnostics.js)
       if (w0 === 'predict') return this.cePredict(s);
       if (w0 === 'test') return this.ceTest(s, false);

@@ -45,6 +45,9 @@ def integrate_component(c):
     # build .124: post-estimation (predict, test, testparm, estat ic, margins) and the models fitted in the console
     post = (ROOT / 'src' / 'console-post.js').read_text()
     c = _between(c, '  // GM26 console post begin', '  // GM26 console post end', post.rstrip(), '  descFor() {')
+    # build .134: time series in the console (tsset, L./D./F./S., newey, prais, arima, dfuller, corrgram, var, estat dwatson)
+    ts = (ROOT / 'src' / 'console-ts.js').read_text()
+    c = _between(c, '  // GM26 console ts begin', '  // GM26 console ts end', ts.rstrip(), '  descFor() {')
     # render values
     c = _one(c, "    out.isPredict = S.tab === 'predict'; if (out.isPredict) out.prEl = this.prRender();",
              "    out.isPredict = S.tab === 'predict'; if (out.isPredict) out.prEl = this.prRender();\n"
