@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .134
+# How the calculator's numbers are checked — build .135
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -11,7 +11,7 @@ breaks a result is caught before it is published.
 | 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 148 of 150 runnable examples match every printed number (4,921 numbers); 2 differ by design; 98 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
-| 6. Stata 19 itself | the same 673 commands run in a licensed Stata 19 (three runs), every printed number and every stored result kept | every validation case, the SEM examples, the robustness cases and the regression diagnostics | 9,292 of 9,617 printed numbers match to Stata's last digit; the other 325 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
+| 6. Stata 19 itself | the same 715 commands run in a licensed Stata 19 (four runs), every printed number and every stored result kept | every validation case, the SEM examples, the robustness cases, the regression diagnostics and the time-series commands | 9,895 of 10,279 printed numbers match to Stata's last digit; the other 384 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
 
 Beyond these, every analysis is compared with R as it is built (tests/engine, tests/r): 510 engine cases are rerun
 against R's own output, and the post-estimation commands and the models the console fits itself are checked on a
@@ -198,8 +198,18 @@ likelihood and 10⁻⁴ in the coefficients; `VAR` for var (log likelihood, FPE,
 after rescaling statsmodels' N − m divisor to Stata's Σ_ml); `adfuller` for dfuller (the statistic and MacKinnon's
 p-value); `acf`, `pacf(method='ols')` and `q_stat` for corrgram; the HAC covariance with the small-sample correction for
 newey; a direct Prais–Winsten iteration for prais. Fuller's critical values agree with the values Stata prints in its
-manual examples. The layouts have not yet been compared with Stata 19 itself: the part-4 run (3 cases, 42 commands,
-`node tests/stata-cert/make-pack.mjs --part4 <folder>`) is ready for that.
+manual examples.
+
+**Part 4 in Stata 19** (build .135; `gm26_certify_part4.do`, `make-pack.mjs --part4`, run on 12 December 2026, 3 cases,
+42 commands): all 521 numbers Stata printed outside `arima` match to the last digit, and so do the coefficients and
+standard errors of `regress`, `newey` and `prais` at full precision (10⁻¹⁵). Of the 141 `arima` numbers, 82 match; the
+others differ from the 6th or 7th digit because Stata stops a little before the maximum (its log likelihood at its own
+estimates is lower than at the calculator's, and statsmodels at a tolerance of 10⁻¹² agrees with the calculator), or,
+in `arima(1,1,1)`, because the MA root is on the unit circle, where the standard errors are not identified. These are
+listed in known-differences.json. The run showed layouts and two results that differed, now as Stata: the `dfuller`
+trend (counted from 0) and header, `corrgram`'s Q digits, `var`'s columns and `dfk` note, the `newey` and `dwatson`
+labels, the `tsset`, `xtset` and panel `dwatson` messages, `format %tq`, and `arima` reaching the higher maximum that
+Stata finds on two models (CONSOLE.md, build .135).
 
 ### Build .130: regression diagnostics
 

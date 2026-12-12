@@ -1,7 +1,7 @@
-* GM26 calculator — the Stata check, generated for build 2026-12-12.134 by tests/stata-cert/make-pack.mjs
-* Runs the calculator's 262 validation cases (the Stata manuals' examples) and 8 extra cases in Stata,
+* GM26 calculator — the Stata check, generated for build 2026-12-12.135 by tests/stata-cert/make-pack.mjs
+* Runs this part's cases in Stata (see README.txt for what they check),
 * and saves every result each command leaves in e() and r() at full precision. See README.txt.
-* It creates two files in this folder: gm26_results.txt and gm26_certify.log. Nothing else on the computer changes.
+* It creates two files in this folder: gm26_results_part4.txt and gm26_certify_part4.log. Nothing else on the computer changes.
 clear all
 set more off
 set linesize 80
@@ -14,7 +14,7 @@ file write gm26 "case" _tab "step" _tab "kind" _tab "name" _tab "hex" _tab "valu
 file write gm26 "about" _tab "-9" _tab "stata" _tab "version" _tab "" _tab "`c(stata_version)'" _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "flavor" _tab "" _tab "`c(flavor)' `c(os)' `c(born_date)'" _n
 file write gm26 "about" _tab "-9" _tab "stata" _tab "run" _tab "" _tab "`c(current_date)' `c(current_time)'" _n
-file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2026-12-12.134" _n
+file write gm26 "about" _tab "-9" _tab "calculator" _tab "build" _tab "" _tab "2026-12-12.135" _n
 * boottest (Roodman; ssc install boottest) and wildbootstrap (Stata 18 and later) are used if available
 capture which boottest
 global GM26_BT = (_rc == 0)
