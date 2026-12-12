@@ -14,7 +14,7 @@
     ]
   },
   "convergence": {
-    "why": "Stata stops its likelihood iterations at its default tolerance; the calculator iterates further. A fit in R at a tolerance of 1e-15 agrees with the calculator to every digit (logit gear_ratio std. err. 8.1662315: Stata 8.166234, calculator 8.166231; logistic 1.treatment#2.group 1.67070008374: Stata 1.6707002, calculator 1.67070008374; glm Pearson in the 9th digit). SEM Examples 3 and 9: Stata 19 prints the manual's numbers, which stop short of convergence; the calculator prints the fully converged solution (tests/validation, VALIDATION.md section 4). mixed (ME-mixed-1 to 4 and 7, build .132): Stata stops the ML/REML iterations a little early; lme4 at rhoend 1e-14 gives the calculator's numbers (pig.dta var(_cons) 14.817492, Stata 14.81751), so the variance components, their standard errors and confidence limits differ in the 6th or 7th digit.",
+    "why": "Stata stops its likelihood iterations at its default tolerance; the calculator iterates further. A fit in R at a tolerance of 1e-15 agrees with the calculator to every digit (logit gear_ratio std. err. 8.1662315: Stata 8.166234, calculator 8.166231; logistic 1.treatment#2.group 1.67070008374: Stata 1.6707002, calculator 1.67070008374; glm Pearson in the 9th digit). SEM Examples 3 and 9: Stata 19 prints the manual's numbers, which stop short of convergence; the calculator prints the fully converged solution (tests/validation, VALIDATION.md section 4). mixed (ME-mixed-1 to 4 and 7, build .132): Stata stops the ML/REML iterations a little early; lme4 at rhoend 1e-14 gives the calculator's numbers (pig.dta var(_cons) 14.817492, Stata 14.81751), so the variance components, their standard errors and confidence limits differ in the 6th or 7th digit. ARIMA (part 4, build .135: TS-1:16, TS-1:17, TS-2:4): Stata 19 stops its BHHH/BFGS search at its default tolerance, a little short of the maximum, so its estimates differ from the calculator's in the 6th or 7th digit; statsmodels' SARIMAX, iterated to a tolerance of 1e-12, agrees with the calculator to every digit (arima y x, ar(1): log likelihood at Stata's estimates -177.27863446796, at the calculator's -177.27863446787, the maximum). TS-1:18 and TS-1:19 end with the MA(1) coefficient on the unit circle (-1, the series is over-differenced): there the likelihood is flat along the boundary and the information matrix singular, so the estimates agree only to about 5 digits and the standard errors are not identified (Stata prints 38.6 for the MA term from a near-singular matrix; the calculator prints its own or '.'); the log likelihoods agree (-177.2932 and -183.8497).",
     "steps": [
       "R-logit-2:1",
       "R-margins-16:0",
@@ -36,7 +36,12 @@
       "ME-mixed-2:0",
       "ME-mixed-3:0",
       "ME-mixed-4:0",
-      "ME-mixed-7:0"
+      "ME-mixed-7:0",
+      "TS-1:16",
+      "TS-1:17",
+      "TS-1:18",
+      "TS-1:19",
+      "TS-2:4"
     ]
   }
 }

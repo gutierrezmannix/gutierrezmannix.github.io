@@ -209,6 +209,32 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .135 — time-series output checked against Stata 19
+
+The part-4 run in Stata 19 (3 cases, 42 commands) showed where the console's time-series output differed. Now as Stata:
+
+- `dfuller, trend`: the trend is the period's position counted from 0, so `_cons` in the `regress` table is Stata's.
+  The header follows Stata's layout with and without lags; `drift` shows the t-distribution heading and
+  `H0: Random walk with drift, d = 0`; `noconstant` prints no p-value line; `regress` adds the "Regression table" line.
+- `corrgram`: Q is printed to 5 significant digits (72.959, 105.87), and lines are as wide as Stata's.
+- `var`: the header values line up with Stata's columns; with `small` the F column and its heading are Stata's, and
+  `dfk` prints Stata's note on the small-sample adjustment.
+- `newey`: the `F(  1,       118)` label is spaced as in Stata; `estat dwatson` prints `(  2,   120)`.
+- `tsset, delta()` with time values closer than delta stops with Stata's error ("time values with period less than
+  delta() found"); `xtset` says "but with a gap" for one gap; `estat dwatson` on a panel stops with "sample may not
+  include multiple panels".
+- `generate` that leaves missing values says `(N missing values generated)`.
+- `format q %tq` is kept, so `tsset q` then shows the range as `1990q1 to 2019q4`.
+- `arima` no longer forces the MA part to be invertible. Two models reach a higher likelihood than before, the one
+  Stata finds (with `arima(1,1,1)` and `x` the log likelihood is −177.29, not −183.20). When an invertible and a
+  non-invertible solution fit equally well, the invertible one is shown, as in Stata. A standard error that cannot be
+  computed (an MA root on the unit circle) is shown as `.`.
+
+Still different: the `arima` estimates differ from Stata's in the 6th or 7th digit because Stata stops its iterations
+a little before the maximum (statsmodels at a tighter tolerance agrees with the calculator); at an MA root of −1 the
+standard errors are not identified, so they differ from Stata's. `generate` with no missing values still prints the
+console's own line, where Stata prints nothing.
+
 ## Build .134 — time series in the console, and no automatic weight
 
 The console runs Stata's time-series commands itself (src/console-ts.js); they no longer send you to the Time series

@@ -135,6 +135,7 @@
     const tc = this.numCore(t); if (!tc) return this.ceFail('time variable must contain only integer values');
     if (!fmt) fmt = this.ctFmtOf(t) || ''; if (fmt === '%tg') fmt = '';
     const text = this.ctTsText(t, u, d, fmt);
+    if (this._ctTsClose) return this.ceFail('time values with period less than delta() found');
     const patch = { tsInputMode: 'existing', tsFreq: 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
     this._cpXt = u ? { id: u, t } : null;
     this.pushLog({ t: 'stata', stata: s, r: u ? 'pdata.frame(df, index = c("' + u + '", "' + t + '"))' : 'ts(df, start = min(df$' + t + '))', tbl: text, res: '' });
@@ -147,13 +148,13 @@
     const raw = this._raw, tc = this.numCore(t); if (!tc) return ''; const vis = tc.a, idv = u ? this.ceFac(u).a : null, by = new Map();
     for (let i = 0; i < raw.n; i++) { const x = vis[i]; if (!Number.isFinite(x)) continue; if (idv && !this.ceOk(idv[i])) continue; const k = idv ? String(idv[i]) : ''; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
     const all = [...by.values()].flat(); if (!all.length) return ''; let lo = Infinity, hi = -Infinity; for (const x of all) { if (x < lo) lo = x; if (x > hi) hi = x; }
-    let dup = false, gaps = false, close = false;
-    for (const a of by.values()) { a.sort((x, y) => x - y); for (let i = 1; i < a.length; i++) { const s0 = a[i] - a[i - 1]; if (s0 === 0) dup = true; else if (s0 < d * 0.9999999) close = true; else if (s0 > d * 1.0000001) gaps = true; } }
+    let dup = false, gaps = 0, close = false;
+    for (const a of by.values()) { a.sort((x, y) => x - y); for (let i = 1; i < a.length; i++) { const s0 = a[i] - a[i - 1]; if (s0 === 0) dup = true; else if (s0 < d * 0.9999999) close = true; else if (s0 > d * 1.0000001) gaps++; } }
     const F = x => this.ctFmtTime(x, fmt), out = [];
     if (u) { const sets = [...by.values()].map(a => a.join(',')), strong = sets.every(x => x === sets[0]), first = by.values().next().value.length, weak = [...by.values()].every(a => a.length === first); out.push('Panel variable: ' + u + ' (' + (strong ? 'strongly balanced' : weak ? 'weakly balanced' : 'unbalanced') + ')'); }
-    out.push((u ? ' ' : '') + 'Time variable: ' + t + ', ' + F(lo) + ' to ' + F(hi) + (gaps ? ', but with gaps' : ''), (u ? '         ' : '        ') + 'Delta: ' + this.ctUnit(fmt, d));
+    out.push((u ? ' ' : '') + 'Time variable: ' + t + ', ' + F(lo) + ' to ' + F(hi) + (gaps ? (gaps === 1 ? ', but with a gap' : ', but with gaps') : ''), (u ? '         ' : '        ') + 'Delta: ' + this.ctUnit(fmt, d));
     if (dup) out.push('', 'note: ' + t + ' repeats within ' + (u ? 'a panel' : 'the data') + '. Stata stops here with "repeated time values ' + (u ? 'within panel' : 'in sample') + '" (r(451)); time-series operators and models need one row per time' + (u ? ' in each panel' : '') + '. The Time series page averages the repeats instead.');
-    if (close && !dup) out.push('', 'note: ' + t + ' has values closer together than delta(' + this.cqNum(d) + '). Stata stops here with "time values with period less than delta() found" (r(451)).');
+    this._ctTsClose = close && !dup;   // build .135: Stata stops here (r(451)), so tsset does too
     return out.join('\n');
   }
 
@@ -173,6 +174,11 @@
   // ---------- the commands ----------
   ctRun(s, w0) {
     if (/^(tsset|xtset)$/.test(w0)) return this.ctTsset(s);
+    // build .135: format varlist %tq (and the other date formats) is kept, so tsset reads the dates as Stata does
+    if (/^(format|forma|form|for|fo)$/.test(w0)) { const m = s.match(/^\w+\s+(.+?)\s+(%-?(?:t[cCdwmqhyg]|d)\S*)\s*$/); if (!m) return false;
+      const vs = m[1].split(/\s+/).map(t => this.cxVarFind(t)); if (vs.some(v => !v)) return false;
+      const raw = this._raw; raw.vfmts = raw.vfmts || {}; for (const v of vs) raw.vfmts[v] = m[2]; this.clearMemo && this.clearMemo();
+      return this.ceDone(s, '', '# a Stata display format (no R equivalent)', ''); }
     const sub = w0 === 'estat' ? ((s.match(/^estat\s+(\w+)/i) || [])[1] || '').toLowerCase() : '';
     const run = f => { try { return f(); } catch (er) { return this.ceFail(String(er && er.message || er)); } };
     if (w0 === 'estat' && /^(dwatson|dwat|dwa|dw)$/.test(sub)) return run(() => this.ctDwatson(s));
@@ -249,7 +255,7 @@
   ctDwatson(s) {
     const e = this.ceE(m => { throw new Error(m); });
     if (!e || !/^(regress|newey)$/.test(e.cmd || 'regress') || e.minimal) throw new Error('estat dwatson is only allowed after regress');
-    const I = this.ctIndex(); if (I.ts.u) throw new Error('estat dwatson not valid with panel data');
+    const I = this.ctIndex(); if (I.ts.u) throw new Error('sample may not include multiple panels');
     if (I.rep) throw new Error('repeated time values in sample');
     if (e.wtype) throw new Error('estat dwatson is not allowed after a weighted regression');
     const N = this._raw.n, r = new Float64Array(N); r.fill(NaN);
@@ -258,7 +264,7 @@
     const l = this.ctShift(r, 1); let num = 0, den = 0;
     for (let i = 0; i < N; i++) { if (!e.sample[i]) continue; den += r[i] * r[i]; if (Number.isFinite(l[i])) num += (r[i] - l[i]) * (r[i] - l[i]); }
     const k = e.rank != null ? e.rank : e.cols.filter(c => !c.omit).length, d = num / den;
-    const txt = ['', 'Durbin–Watson d-statistic(' + String(k).padStart(3) + ', ' + String(e.N).padStart(6) + ') = ' + String(this.stataG(d)).padStart(9)];
+    const txt = ['', 'Durbin–Watson d-statistic(' + String(k).padStart(3) + ',' + String(e.N).padStart(6) + ') = ' + String(this.stataG(d)).padStart(9)];
     return this.ceDone(s, txt.join('\n'), 'lmtest::dwtest(m)', 'Durbin–Watson d = ' + d.toFixed(4));
   }
 
@@ -290,7 +296,7 @@
     const ev = { cmd: 'newey', title: 'Regression with Newey–West standard errors', depvar: D.dep, ...M, N: n, df_r: n - k, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: null, wtype: '', vce: 'newey', vcetype: 'Newey–West', level: lvl, notes: D.notes, lag: m };
     const js = ev.cols.map((c, j) => j).filter(j => ev.cols[j].parts && ev.cols[j].parts.length && !ev.cols[j].omit), wa = this.ctWald(ev.b, ev.V, js), q = wa.q, F = q ? wa.W / q : NaN;
     ev.F = F; ev.df_m = q;
-    ev.head = [this.ctHead('Regression with Newey–West standard errors', 'Number of obs', this.fmtN(n)), this.ctHead('Maximum lag = ' + m, 'F(' + q + ', ' + (n - k) + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), this.ctHead('', 'Prob > F', this.ctF4(this._E.pF(F, q, n - k))), ''];
+    ev.head = [this.ctHead('Regression with Newey–West standard errors', 'Number of obs', this.fmtN(n)), this.ctHead('Maximum lag = ' + m, 'F(' + String(q).padStart(3) + ',' + String(n - k).padStart(10) + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), this.ctHead('', 'Prob > F', this.ctF4(this._E.pF(F, q, n - k))), ''];
     return this.ceFinish(s, ev, 'm <- lm(' + this.ctRName(D.dep) + ' ~ ' + this.ceRhs(D) + ', data = df)\nlmtest::coeftest(m, vcov. = sandwich::NeweyWest(m, lag = ' + m + ', prewhite = FALSE, adjust = TRUE))');
   }
   ctRName(v) { return String(v).replace(/^([A-Z0-9]+)\.(\w+)$/, (m0, o, x) => o + '_' + x); }
@@ -361,20 +367,22 @@
     for (let k = 0; k <= L; k++) { const nm = nmOf(k === 0 ? 'L' : 'L' + (k > 1 ? k : '') + 'D'); names.push(nm); cols.push(this._ctV[nm]); }
     const S = this.ctSeries(sp, [yv, ...cols], 'dfuller');
     const rows = S.rows, n = rows.length;
-    const X = rows.map((i, t) => { const r = cols.map(a => a[i]); if (trend) r.push(t + 1); if (!nocons) r.push(1); return Float64Array.from(r); });
+    let pos = null; if (trend) { const tv = this.numCore(S.I.ts.t).a, ord = [...Array(this._raw.n).keys()].filter(i => Number.isFinite(tv[i])).sort((a2, b2) => tv[a2] - tv[b2]); pos = new Map(ord.map((i, j) => [i, j])); }   // build .135: Stata's _trend counts from 0 at the first time (from its Stata 19 run: _cons matches only so)
+    const X = rows.map(i => { const r = cols.map(a => a[i]); if (trend) r.push(pos.get(i)); if (!nocons) r.push(1); return Float64Array.from(r); });
     if (trend) names.push('_trend'); if (!nocons) names.push('_cons');
     const y = Float64Array.from(rows, i => yv[i]), f = this.ctOls(y, X), k = X[0].length, dfR = n - k, s2 = f.rss / dfR, se = f.inv.map((r, j) => Math.sqrt(r[j] * s2)), Zt = f.b[0] / se[0];
     const kind = nocons ? 'n' : trend ? 'ct' : 'c';
     let cv, p, pLine;
-    if (drift) { cv = [0.01, 0.05, 0.10].map(a => -this._E.critInv(2 * a, dfR)); p = this._E.pT(Zt, dfR) / 2; if (Zt > 0) p = 1 - p; pLine = 'p-value for Z(t) = ' + p.toFixed(4) + '.'; }
-    else { cv = this.ctFullerCV(n, kind); p = this.ctMacKinnon(Zt, kind); pLine = 'MacKinnon approximate p-value for Z(t) = ' + p.toFixed(4) + '.'; }
+    if (drift) { cv = [0.01, 0.05, 0.10].map(a => -this._E.critInv(2 * a, dfR)); p = this._E.pT(Zt, dfR) / 2; if (Zt > 0) p = 1 - p; pLine = 'p-value for Z(t) = ' + p.toFixed(4); }
+    else { cv = this.ctFullerCV(n, kind); p = this.ctMacKinnon(Zt, kind); pLine = nocons ? '' : 'MacKinnon approximate p-value for Z(t) = ' + p.toFixed(4) + '.'; }
     const R = (x, w) => String(x).padStart(w), nw = Math.max(String(n).length, String(L).length);
-    const H0 = nocons ? 'H0: Random walk without drift, a = 0, d = 0' : trend ? 'H0: Random walk with or without drift' : drift ? 'H0: Random walk with drift' : 'H0: Random walk without drift, d = 0';
-    const out = [((L ? 'Augmented ' : '') + 'Dickey–Fuller test for unit root').padEnd(51) + 'Number of obs  = ' + R(n, nw), ('Variable: ' + vlab).padEnd(51) + 'Number of lags = ' + R(L, nw), '', H0, ''];
-    if (drift) out.push('                                       ' + 'Z(t) has t-distribution');
-    out.push('                                       Dickey–Fuller', '                   Test      -------- critical value ---------', '              statistic           1%           5%          10%',
-      '--------------------------------------------------------------', ' Z(t)' + R(Zt.toFixed(3), 18) + cv.map(c => R(c.toFixed(3), 13)).join(''), '--------------------------------------------------------------', pLine);
-    if (reg) { const tb = this.ctEqTable({ depvar: Dn, df: dfR, level: 95, eqs: [{ name: '', items: this.ctItems(names.map((nm, j) => nm), f.b, se) }] }); out.push('', ...tb); }
+    const H0 = nocons ? 'H0: Random walk without drift, a = 0, d = 0' : trend ? 'H0: Random walk with or without drift' : drift ? 'H0: Random walk with drift, d = 0' : 'H0: Random walk without drift, d = 0';
+    // build .135, from the Stata 19 run: the header at column 42; with lags, the title on its own line
+    const out = L ? ['Augmented Dickey–Fuller test for unit root', '', ('Variable: ' + vlab).padEnd(42) + 'Number of obs  = ' + R(n, nw), ' '.repeat(42) + 'Number of lags = ' + R(L, nw), '', H0, '']
+      : ['Dickey–Fuller test for unit root'.padEnd(42) + 'Number of obs  = ' + R(n, nw), ('Variable: ' + vlab).padEnd(42) + 'Number of lags = ' + R(L, nw), '', H0, ''];
+    out.push(drift ? ' '.repeat(38) + 't-distribution' : ' '.repeat(39) + 'Dickey–Fuller', '                   Test      -------- critical value ---------', '              statistic           1%           5%          10%',
+      '--------------------------------------------------------------', ' Z(t)' + R(Zt.toFixed(3), 18) + cv.map(c => R(c.toFixed(3), 13)).join(''), '--------------------------------------------------------------'); if (pLine) out.push(pLine);
+    if (reg) { const tb = this.ctEqTable({ depvar: Dn, df: dfR, level: 95, eqs: [{ name: '', items: this.ctItems(names.map((nm, j) => nm), f.b, se) }] }); out.push('', 'Regression table', ...tb); }
     this._ctDf = { Zt, p, cv, n, lags: L };
     return this.ceDone(s, out.join('\n'), 'tseries::adf.test(df$' + this.ctRName(vlab) + ', k = ' + L + ')  # urca::ur.df(df$' + vb + ', type = "' + (nocons ? 'none' : trend ? 'trend' : 'drift') + '", lags = ' + L + ')', 'Z(t) = ' + Zt.toFixed(3) + ', p = ' + p.toFixed(4));
   }
@@ -401,8 +409,8 @@
     const bar = r => { const f = new Array(17).fill(' '); f[8] = '|'; if (Number.isFinite(r)) { const m = Math.min(8, Math.trunc(Math.abs(r) * 8)); for (let j = 1; j <= m; j++) f[8 + (r < 0 ? -j : j)] = '-'; } return f.join(''); };
     const R = (x2, w) => String(x2).padStart(w), noplot = sp.OL.some(o => /^noplot/.test(o.k));
     const out = noplot ? ['', ' LAG       AC       PAC      Q     Prob>Q', '-----------------------------------------'] : ['', ' '.repeat(42) + '-1       0       1 -1       0       1', ' LAG       AC       PAC      Q     Prob>Q  [Autocorrelation]  [Partial autocor]', '-'.repeat(79)];
-    for (let k = 1; k <= K; k++) { const p = this._E.pChi2(Q[k - 1], k), line = String(k).padEnd(6) + R(ac[k - 1].toFixed(4), 9) + R(Number.isFinite(pac[k - 1]) ? pac[k - 1].toFixed(4) : '.', 9) + R(Q[k - 1].toFixed(2), 9) + R(p.toFixed(4), 8);
-      out.push(noplot ? line : (line + '  ' + bar(ac[k - 1]) + '  ' + bar(pac[k - 1])).replace(/\s+$/, '')); }
+    for (let k = 1; k <= K; k++) { const p = this._E.pChi2(Q[k - 1], k), line = String(k).padEnd(6) + R(ac[k - 1].toFixed(4), 9) + R(Number.isFinite(pac[k - 1]) ? pac[k - 1].toFixed(4) : '.', 9) + R(this.ctQ(Q[k - 1]), 9) + R(p.toFixed(4), 8);
+      out.push(noplot ? line.padEnd(62) : (line + '  ' + bar(ac[k - 1]) + '  ' + bar(pac[k - 1])).padEnd(79)); }
     this._ctCg = { ac, pac, Q };
     return this.ceDone(s, out.join('\n'), 'acf(df$' + v + ', lag.max = ' + K + ', plot = FALSE); Box.test(df$' + v + ', lag = ' + K + ', type = "Ljung-Box")', 'Q(' + K + ') = ' + Q[K - 1].toFixed(2));
   }
@@ -452,15 +460,22 @@
     const p = arL.length ? Math.max(...arL) : 0, q = maL.length ? Math.max(...maL) : 0, na = arL.length, nm = maL.length, P = kb + na + nm + 1;
     if (n <= P) throw new Error('insufficient observations');
     const unpack = th => { const b = th.slice(0, kb), phi = new Array(p).fill(0), tht = new Array(q).fill(0); arL.forEach((l, j) => { phi[l - 1] = th[kb + j]; }); maL.forEach((l, j) => { tht[l - 1] = th[kb + na + j]; }); return { b, phi, tht, sig: th[P - 1] }; };
-    // the search stays where the AR part is stationary and the MA part invertible (where Stata's ends)
-    const llt = (th, sigScale) => { const U = unpack(th), sig = sigScale ? Math.exp(U.sig) : U.sig; if (!(sig > 0)) return null; if (sigScale && (!this.ctStable(U.phi) || !this.ctStable(U.tht.map(v => -v)))) return null; const u = Float64Array.from(y, (v, t) => v - (kb ? X[t].reduce((a, x, j) => a + x * U.b[j], 0) : 0)); return this.ctKalman(u, U.phi, U.tht, sig * sig); };
+    // the search stays where the AR part is stationary (the exact likelihood starts from the stationary distribution).
+    // Build .135: the MA part is not held invertible: Stata's arima does not, and its Stata 19 run found MA(1) = -1 on an
+    // over-differenced series (arima(1,1,1)), a higher likelihood than any invertible MA
+    const llt = (th, sigScale) => { const U = unpack(th), sig = sigScale ? Math.exp(U.sig) : U.sig; if (!(sig > 0)) return null; if (sigScale && !this.ctStable(U.phi)) return null; const u = Float64Array.from(y, (v, t) => v - (kb ? X[t].reduce((a, x, j) => a + x * U.b[j], 0) : 0)); return this.ctKalman(u, U.phi, U.tht, sig * sig); };
     const LL = (th, sc) => { const l = llt(th, sc); if (!l) return -Infinity; let s2 = 0; for (const v of l) s2 += v; return Number.isFinite(s2) ? s2 : -Infinity; };
     // start: least squares for β, an AR fit of its residuals for φ, θ = 0
     const st = new Array(P).fill(0); let res = y;
     if (kb) { const f = this.ctOls(y, X); for (let j = 0; j < kb; j++) st[j] = f.b[j]; res = f.e; }
     if (p) { const yy = [], XX = []; for (let t = p; t < n; t++) { yy.push(res[t]); XX.push(Float64Array.from(arL, l => res[t - l])); } try { const f = this.ctOls(yy, XX); arL.forEach((l, j) => { st[kb + j] = Math.max(-0.9, Math.min(0.9, f.b[j])); }); } catch (er) {} }
     let sd = 0; res.forEach(v => { sd += v * v / n; }); st[P - 1] = Math.log(Math.sqrt(sd) || 1);
-    const best = this.ctMaximize(th => LL(th, true), st);
+    // several starts for the MA part (0, ±0.5, -0.95), keeping the highest likelihood: one start can stop at a local maximum
+    let best = null;
+    for (const m0 of nm ? [0, -0.5, 0.5, -0.95] : [0]) { const s0 = st.slice(); for (let j = 0; j < nm; j++) s0[kb + na + j] = j === 0 ? m0 : 0; const b = this.ctMaximize(th => LL(th, true), s0); if (!b || !Number.isFinite(b.f)) continue;
+      // θ and 1/θ give the same likelihood: on a tie, the invertible one (Stata's answer on its Stata 19 run)
+      const inv = this.ctStable(unpack(b.x).tht.map(v => -v)); b.inv = inv;
+      if (!best || b.f > best.f + 1e-6 || (b.f > best.f - 1e-6 && inv && !best.inv)) best = b; }
     if (!best || !Number.isFinite(best.f)) throw new Error('convergence not achieved');
     const th = best.x.slice(); th[P - 1] = Math.exp(th[P - 1]);
     const ll = LL(th, false);
@@ -470,7 +485,7 @@
       for (let j = 0; j < P; j++) { const a = th.slice(), b2 = th.slice(); a[j] += h[j]; b2[j] -= h[j]; const la = llt(a, false), lb = llt(b2, false); if (!la || !lb) throw new Error('the standard errors could not be computed'); for (let t = 0; t < n; t++) G[t][j] = (la[t] - lb[t]) / (2 * h[j]); }
       const M = Array.from({ length: P }, () => new Float64Array(P)); for (const gt of G) for (let a = 0; a < P; a++) for (let c = 0; c < P; c++) M[a][c] += gt[a] * gt[c]; V = this.ceInvsym(M).inv; }
     else { const H = this.ctHess(x => LL(x, false), th); V = this.ceInvsym(H.map(r => Array.from(r, v => -v))).inv; }
-    const se = th.map((_, j) => Math.sqrt(Math.max(0, V[j][j])));
+    const se = th.map((_, j) => V[j][j] > 0 ? Math.sqrt(V[j][j]) : NaN);   // a singular information matrix (an MA root on the unit circle) leaves '.'
     // e(): the regression part, ARMA, sigma (eq names as Stata's: the dependent variable's own name, ARMA, sigma)
     const yb = (this.ctSplit(yN) || { v: yN }).v, bN = [...xN, ...(nocons ? [] : ['_cons'])];
     const eqs = [];
@@ -551,15 +566,18 @@
       const s2 = Sig[e][e] * sc, se = f.inv.map((r, j) => Math.sqrt(r[j] * s2)), V = f.inv.map(r => r.map(v => v * s2));
       const js = names.map((_, j) => j).filter(j => names[j] !== '_cons'), wa = this.ctWald(f.b, V, js), r2 = 1 - f.rss / f.tss, rmse = Math.sqrt(f.rss / (N - m));
       eqs.push({ name: Y[e], items: this.ctItems(names, f.b, se) });
-      sum.push(this.abbr(Y[e], 12).padEnd(15) + R(m, 8) + R(this.ctG(rmse, 7), 12) + R(r2.toFixed(4), 9) + R(small ? (wa.W / wa.q).toFixed(4) : this.ctG(wa.W, 8), 11) + R(this.ctF4(small ? this._E.pF(wa.W / wa.q, wa.q, dfR) : this._E.pChi2(wa.W, wa.q)), 9));
+      sum.push(this.abbr(Y[e], 12).padEnd(15) + R(m, 8) + R(this.ctG(rmse, 7), 12) + R(r2.toFixed(4), 9) + R(this.ctG(small ? wa.W / wa.q : wa.W, 8), 11) + R(this.ctF4(small ? this._E.pF(wa.W / wa.q, wa.q, dfR) : this._E.pChi2(wa.W, wa.q)), 9));
     });
-    const head = ['Vector autoregression', '', this.ctHead(this.ctSampleLine(S), 'Number of obs', this.fmtN(N)), this.ctHead('Log likelihood = ' + R(G(ll), 9), 'AIC', G(aic)), this.ctHead('FPE            = ' + R(G(fpe), 9), 'HQIC', G(hqic)), this.ctHead('Det(Sigma_ml)  = ' + R(G(det), 9), 'SBIC', G(sbic)), '',
-      'Equation'.padEnd(19) + 'Parms' + R('RMSE', 10) + R('R-sq', 9) + R(small ? 'F' : 'chi2', 10) + R(small ? 'P > F' : 'P>chi2', 11), '-'.repeat(64), ...sum, '-'.repeat(64), ''];
+    const head = ['Vector autoregression', '', this.ctHead(this.ctSampleLine(S), 'Number of obs', this.fmtN(N)), this.ctHead('Log likelihood = ' + R(G(ll), 10), 'AIC', G(aic)), this.ctHead('FPE            = ' + R(G(fpe), 10), 'HQIC', G(hqic)), this.ctHead('Det(Sigma_ml)  = ' + R(G(det), 10), 'SBIC', G(sbic)), '',
+      'Equation'.padEnd(19) + 'Parms' + R('RMSE', 10) + R('R-sq', 9) + (small ? R('F', 9) + R('P > F', 12) : R('chi2', 10) + R('P>chi2', 11)), '-'.repeat(64), ...sum, '-'.repeat(64), ''];
     const tbl = this.ctEqTable({ depvar: '', df: dfR, level: lvl, eqs });
+    if (dfk) tbl.push('Note: Small-sample degrees-of-freedom adjustment applied when estimating', '      covariance matrix of residuals.');
     this._ceE = null; this._ceLast = { kind: 'var', cmd: 'var' };
     this._ctVarE = { Y, names, fits, Sig, N, ll, aic, hqic, sbic, fpe, det };
     return this.ceDone(s, [...head, ...tbl].join('\n'), 'vars::VAR(df[, c(' + Y.map(v => '"' + this.ctRName(v) + '"').join(', ') + ')], p = ' + Math.max(...lags) + ', type = "' + (nocons ? 'none' : 'const') + '")', 'Vector autoregression · N = ' + this.fmtN(N));
   }
+  // corrgram's Q: five significant digits (%8.5g)
+  ctQ(v) { if (!Number.isFinite(v)) return '.'; const t = String(Number(v.toPrecision(5))); return t.includes('e') ? v.toFixed(0) : t; }
   // %#.0g of width w (Stata's g format: as many significant digits as fit)
   ctG(v, w) { if (!Number.isFinite(v)) return '.'; for (let d = w; d >= 1; d--) { const t = String(Number(v.toPrecision(d))).replace(/^(-?)0\./, '$1.'); if (!t.includes('e') && t.length <= w) return t; } return v.toExponential(2).replace(/e([+-])(\d)$/, 'e$10$2'); }
   // GM26 console ts end

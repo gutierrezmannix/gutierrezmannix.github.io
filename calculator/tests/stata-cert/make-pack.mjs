@@ -17,9 +17,9 @@ const build = (fs.readFileSync(path.join(HERE, '..', '..', 'tools', 'build.py'),
 const L = [];
 L.push(
   '* GM26 calculator — the Stata check, generated for build ' + build + ' by tests/stata-cert/make-pack.mjs',
-  '* Runs the calculator\'s ' + cases.length + ' validation cases (the Stata manuals\' examples) and ' + extra.length + ' extra cases in Stata,',
+  SUF ? '* Runs this part\'s cases in Stata (see README.txt for what they check),' : '* Runs the calculator\'s ' + cases.length + ' validation cases (the Stata manuals\' examples) and ' + extra.length + ' extra cases in Stata,',
   '* and saves every result each command leaves in e() and r() at full precision. See README.txt.',
-  '* It creates two files in this folder: gm26_results.txt and gm26_certify.log. Nothing else on the computer changes.',
+  '* It creates two files in this folder: gm26_results' + SUF + '.txt and gm26_certify' + SUF + '.log. Nothing else on the computer changes.',   // build .135: the part's own names
   'clear all', 'set more off', 'set linesize 80', 'set graphics off',
   'capture log close gm26', 'log using gm26_certify' + SUF + '.log, text replace name(gm26)',
   'capture file close gm26', 'file open gm26 using gm26_results' + SUF + '.txt, write text replace',
