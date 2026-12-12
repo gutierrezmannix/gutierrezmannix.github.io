@@ -209,6 +209,20 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .133 — the button-by-button audit (24 fixes)
+
+- `generate` / `replace` and `if` take the multi-argument functions (`cond`, `max`, `min`, `inrange`, `inlist`, `mod` …).
+- `logit`, `probit`, `ologit` and `poisson` stop with Stata's error when they cannot fit (perfect prediction, no
+  variation in the outcome) instead of printing a table.
+- File > Save data as Stata (.dta); `generate` stores float (`%9.0g`), as Stata's `set type float`, and the .dta
+  keeps byte / int / long / float / double.
+- A do-file stops at the first error (`capture` keeps a line's error from stopping it) and gives one bell notice.
+- `drop varlist` removes variables; `histogram`, `scatter` and `graph bar` run as typed; `tabi`, `table …, stat()`,
+  `tab …, gen()`, `oneway …, tabulate`, `tabstat …, by()` and `list` print Stata's tables.
+- `describe`, `describe, short`, `describe, simple` and `codebook` follow Stata's layout.
+- Auto-screen logs `mvdecode var, mv(codes)` when it treats codes as missing.
+- merge, append, reshape and duplicates moved from the Tests menu to the Data menu; Close dataset moved to File.
+
 ## Build .132 — output laid out as Stata 19 prints it
 
 Checked line by line against the Stata 19 logs in `tests/stata-cert/results` (the cases whose data are kept locally):
@@ -225,7 +239,7 @@ Checked line by line against the Stata 19 logs in `tests/stata-cert/results` (th
   `cii variances` (with `sd`, and `bonett` with the kurtosis) and `ci variances` (chi-squared interval).
 - `bitest` / `bitesti`: Stata's binomial probability table (`bitesti` printed R's layout before).
 
-Not reproduced: iteration logs (logit, sem); `tabi`; `sem` standardized replay.
+Not reproduced: iteration logs (logit, sem); `sem` standardized replay. (`tabi` follows Stata from build .133.)
 
 ## Build .130 — regression diagnostics
 

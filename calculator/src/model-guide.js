@@ -9,7 +9,7 @@
     return ({one:'univariate',plots:'univariate',text:'word-frequency',ts:'time-series',ergm:'centrality',sem:'cfa',data:'alpha'})[S.tab]||'univariate';
   }
   openModelGuide() {
-    this.setState({mfPane:'help',mfDock:true,mfMobile:'dock',mfFile:false,mfNav:'',mfSettings:false,
+    this.setState({mfPane:'help',mfDock:true,mfBrowseDock:this.state.tab==='browse'?true:this.state.mfBrowseDock,mfMobile:'dock',mfFile:false,mfNav:'',mfSettings:false,
       dhOpen:false,exOpen:false,modelGuideQuery:'',modelGuideCategory:'',modelGuideId:this.modelGuideCurrent()});
   }
   modelGuideVals(out) {
