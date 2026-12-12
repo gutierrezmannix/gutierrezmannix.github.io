@@ -106,10 +106,13 @@ export function tlFeatures(C, R, stemFn) {
   // 1. split hyphens (types only; a split token becomes several tokens)
   if (R.hyphen === 'split' && types.some(t => t.indexOf('-') > 0)) {
     const map = new Map(types.map((t, i) => [t, i])), nt = types.slice(), nk = Array.from(kind), parts = types.map((t, i) => kind[i] === 1 && t.indexOf('-') > 0 ? t.split('-').filter(Boolean).map(x => { let id = map.get(x); if (id === undefined) { id = nt.length; nt.push(x); nk.push(/\p{L}/u.test(x) ? 1 : 5); map.set(x, id); } return id; }) : null);
-    const T = [], B = [], S0 = [], E0 = [], O = new Int32Array(off.length);
-    for (let d = 0; d < off.length - 1; d++) { O[d] = T.length; for (let i = off[d]; i < off[d + 1]; i++) { const ps = parts[tok[i]]; if (!ps) { T.push(tok[i]); B.push(brk[i]); S0.push(start[i]); E0.push(end[i]); } else ps.forEach((id, j) => { T.push(id); B.push(j ? 0 : brk[i]); S0.push(start[i]); E0.push(end[i]); }); } }
-    O[off.length - 1] = T.length;
-    types = nt; kind = Uint8Array.from(nk); tok = Int32Array.from(T); brk = Uint8Array.from(B); start = Int32Array.from(S0); end = Int32Array.from(E0); off = O;
+    // typed arrays sized once (not JS arrays): millions of texts stay out of the JS heap
+    let len = 0; for (let i = 0; i < tok.length; i++) { const ps = parts[tok[i]]; len += ps ? ps.length : 1; }
+    const T = new Int32Array(len), B = new Uint8Array(len), S0 = new Int32Array(len), E0 = new Int32Array(len), O = new Int32Array(off.length);
+    let q = 0;
+    for (let d = 0; d < off.length - 1; d++) { O[d] = q; for (let i = off[d]; i < off[d + 1]; i++) { const ps = parts[tok[i]]; if (!ps) { T[q] = tok[i]; B[q] = brk[i]; S0[q] = start[i]; E0[q] = end[i]; q++; } else for (let j = 0; j < ps.length; j++) { T[q] = ps[j]; B[q] = j ? 0 : brk[i]; S0[q] = start[i]; E0[q] = end[i]; q++; } } }
+    O[off.length - 1] = q;
+    types = nt; kind = Uint8Array.from(nk); tok = T; brk = B; start = S0; end = E0; off = O;
   }
   // 2. compound phrases (before stopwords, as tokens_compound then tokens_remove)
   const phr = (R.phrases || []).filter(p => p.length > 1).map(p => p.map(x => F(x.toLowerCase())));
@@ -117,21 +120,22 @@ export function tlFeatures(C, R, stemFn) {
   if (phr.length) {
     const ftypes = types.map(F), trie = new Map();
     phr.forEach((p, pi) => { let node = trie; for (const w of p) { if (!node.has(w)) node.set(w, new Map()); node = node.get(w); } node.set('$', pi); });
-    const nt = types.slice(), nk = Array.from(kind), cid = new Map(), T = [], B = [], O = new Int32Array(off.length);
+    const nt = types.slice(), nk = Array.from(kind), cid = new Map(), T = new Int32Array(tok.length), B = new Uint8Array(tok.length), O = new Int32Array(off.length);
+    let q = 0;
     for (let d = 0; d < off.length - 1; d++) {
-      O[d] = T.length;
+      O[d] = q;
       for (let i = off[d]; i < off[d + 1];) {
         let node = trie, j = i, best = -1, bestPi = -1;
         while (j < off[d + 1] && (j === i || !brk[j]) && node.has(ftypes[tok[j]])) { node = node.get(ftypes[tok[j]]); j++; if (node.has('$')) { best = j; bestPi = node.get('$'); } }
         if (best > i + 1) {
           const label = Array.from(tok.subarray(i, best), t => types[t]).join(' ');
           let id = cid.get(label); if (id === undefined) { id = nt.length; nt.push(label); nk.push(7); cid.set(label, id); }
-          T.push(id); B.push(brk[i]); i = best;
-        } else { T.push(tok[i]); B.push(brk[i]); i++; }
+          T[q] = id; B[q] = brk[i]; q++; i = best;
+        } else { T[q] = tok[i]; B[q] = brk[i]; q++; i++; }
       }
     }
-    O[off.length - 1] = T.length;
-    ctypes = nt; ckind = Uint8Array.from(nk); ctok = Int32Array.from(T); cbrk = Uint8Array.from(B); coff = O;
+    O[off.length - 1] = q;
+    ctypes = nt; ckind = Uint8Array.from(nk); ctok = T.slice(0, q); cbrk = B.slice(0, q); coff = O;
   }
   // 3. type → feature key (or removed)
   const nT = ctypes.length, fkey = new Array(nT), fdisp = new Array(nT), lemma = R.lemma || null;

@@ -1,0 +1,133 @@
+{
+ "file": "num_10m.dta",
+ "node": "v22.23.5",
+ "rows": [
+  {
+   "step": "read file into memory",
+   "sec": 2.08,
+   "rssGB": 3.36,
+   "peakGB": 3.36,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 3.29,
+   "error": ""
+  },
+  {
+   "step": "parse (dta)",
+   "sec": 10.4,
+   "rssGB": 7.93,
+   "peakGB": 7.93,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 7.83,
+   "error": ""
+  },
+  {
+   "step": "check each variable (profileCol)",
+   "sec": 0.38,
+   "rssGB": 7.96,
+   "peakGB": 7.96,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 7.83,
+   "error": ""
+  },
+  {
+   "step": "let the file bytes go",
+   "sec": 0,
+   "rssGB": 7.96,
+   "peakGB": 7.96,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 4.54,
+   "error": ""
+  },
+  {
+   "step": "describe",
+   "sec": 0.14,
+   "rssGB": 4.68,
+   "peakGB": 4.68,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 4.54,
+   "error": ""
+  },
+  {
+   "step": "summarize income",
+   "sec": 1.53,
+   "rssGB": 5.16,
+   "peakGB": 5.16,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 5.02,
+   "error": ""
+  },
+  {
+   "step": "summarize income, detail",
+   "sec": 1.39,
+   "rssGB": 4.98,
+   "peakGB": 5.26,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 4.84,
+   "error": ""
+  },
+  {
+   "step": "tabulate educ",
+   "sec": 1.13,
+   "rssGB": 5.07,
+   "peakGB": 5.07,
+   "heapGB": 0.35,
+   "arrayBuffersGB": 4.62,
+   "error": ""
+  },
+  {
+   "step": "tabulate state female",
+   "sec": 5.64,
+   "rssGB": 6.27,
+   "peakGB": 6.27,
+   "heapGB": 1.39,
+   "arrayBuffersGB": 4.77,
+   "error": ""
+  },
+  {
+   "step": "generate z = x1 + 2*f1",
+   "sec": 8.28,
+   "rssGB": 5.2,
+   "peakGB": 5.73,
+   "heapGB": 0.32,
+   "arrayBuffersGB": 4.77,
+   "error": ""
+  },
+  {
+   "step": "replace z = 0 if female == 1",
+   "sec": 3.74,
+   "rssGB": 5.28,
+   "peakGB": 5.59,
+   "heapGB": 0.32,
+   "arrayBuffersGB": 4.84,
+   "error": ""
+  },
+  {
+   "step": "egen mz = mean(income), by(state)",
+   "sec": 5.2,
+   "rssGB": 5.35,
+   "peakGB": 5.93,
+   "heapGB": 0.32,
+   "arrayBuffersGB": 4.92,
+   "error": ""
+  },
+  {
+   "step": "correlate x1 x2 f1 y",
+   "sec": 15.98,
+   "rssGB": 5.8,
+   "peakGB": 6.68,
+   "heapGB": 0.17,
+   "arrayBuffersGB": 5.51,
+   "error": ""
+  },
+  {
+   "step": "regress y x1 x2 f1 i.educ",
+   "sec": 14.41,
+   "rssGB": 6.16,
+   "peakGB": 6.16,
+   "heapGB": 0.92,
+   "arrayBuffersGB": 5.08,
+   "error": ""
+  }
+ ],
+ "machine": "cloud Linux, 4 cores, 15 GB memory, Node 22 (V8), JS heap capped at 4 GB like Chrome"
+}

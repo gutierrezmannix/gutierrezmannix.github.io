@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GM26 browser memory check</title>
+<style>
+  body { font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 760px; margin: 30px auto; padding: 0 16px; color: #111; background: #fff; line-height: 1.45; }
+  button { font-size: 15px; padding: 6px 14px; margin: 4px 8px 4px 0; }
+  pre { background: #f4f4f4; padding: 10px; white-space: pre-wrap; font-size: 13px; }
+  h2 { font-size: 18px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<h1>Browser memory check for the GM26 calculator</h1>
+<p>This page tests how much data this browser lets one tab hold, using made-up numbers and text only. It sends nothing
+anywhere. Close other tabs first. Run each test once, in each browser you use (Chrome, Safari). Tests 3 and 4 fill memory
+on purpose: the tab may stop or reload, and that is the answer. If it does, open this page again and it shows how far the
+last test got.</p>
+
+<h2>About this browser</h2>
+<pre id="about"></pre>
+
+<h2>1. Largest single block of memory</h2>
+<p>The calculator reads a file into one block. This finds the largest block the browser will hand out (1 to 32 GB).</p>
+<button id="b1">Run test 1</button><pre id="o1"></pre>
+
+<h2>2. Longest single text</h2>
+<p>The calculator reads a CSV file as one long text. This finds the longest text the browser allows.</p>
+<button id="b2">Run test 2</button><pre id="o2"></pre>
+
+<h2>3. Numeric data (20 million rows)</h2>
+<p>Adds numeric variables of 20 million values each (160 MB each, the way the calculator keeps a double) until the target
+is reached or the browser refuses. 100 such variables are 16 GB.</p>
+<label>Stop at <select id="t3"><option>2</option><option>4</option><option selected>8</option><option>12</option><option>16</option><option>24</option></select> GB</label>
+<button id="b3">Run test 3</button><pre id="o3"></pre>
+
+<h2>4. Text data (tweets)</h2>
+<p>Adds tweet-like texts (about 80 characters, some accents) one million at a time, as the calculator keeps text, until
+the target is reached or the browser refuses. 8 million tweets with 4 text variables are 32 million texts.</p>
+<label>Stop at <select id="t4"><option>8</option><option>16</option><option selected>32</option><option>64</option></select> million texts</label>
+<button id="b4">Run test 4</button><pre id="o4"></pre>
+
+<h2>Results to send back</h2>
+<p>Copy this box into a message.</p>
+<pre id="all"></pre>
+
+<script>
+const $ = id => document.getElementById(id);
+const GB = 2 ** 30, KEY = 'gm26-browser-check';
+const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+const save = () => { localStorage.setItem(KEY, JSON.stringify(saved)); showAll(); };
+const heap = () => performance.memory ? ' · JS memory in use ' + (performance.memory.usedJSHeapSize / GB).toFixed(2) + ' GB of ' + (performance.memory.jsHeapSizeLimit / GB).toFixed(2) + ' GB allowed' : '';
+const tick = () => new Promise(r => setTimeout(r, 0));
+function showAll() {
+  const lines = ['Browser: ' + navigator.userAgent, 'Memory the browser reports: ' + (navigator.deviceMemory ? navigator.deviceMemory + ' GB or more' : 'not reported') + (performance.memory ? '; JS memory allowed ' + (performance.memory.jsHeapSizeLimit / GB).toFixed(2) + ' GB' : '')];
+  for (const k of ['t1', 't2', 't3', 't4']) if (saved[k]) lines.push(saved[k].done ? saved[k].text : saved[k].text + '  (the tab stopped during this test: this is how far it got)');
+  $('all').textContent = lines.join('\n');
+  $('about').textContent = lines.slice(0, 2).join('\n');
+  for (const k of ['t3', 't4']) if (saved[k] && !saved[k].done) $('o' + k.slice(1)).textContent = 'Last run stopped here (the tab gave out): ' + saved[k].text;
+}
+showAll();
+
+$('b1').onclick = async () => {
+  let best = 0; const out = [];
+  for (const g of [1, 2, 4, 8, 16, 32]) { await tick();
+    try { let b = new ArrayBuffer(g * GB); b = null; best = g; out.push(g + ' GB: yes'); } catch (e) { out.push(g + ' GB: no (' + e.message + ')'); break; } }
+  saved.t1 = { done: true, text: 'Test 1, largest single block: ' + best + ' GB' }; save(); $('o1').textContent = out.join('\n');
+};
+$('b2').onclick = async () => {
+  let lo = 1 << 20, hi = 2 ** 31; await tick();
+  while (hi - lo > (1 << 20)) { const mid = Math.floor((lo + hi) / 2); try { let s = 'x'.repeat(mid); s = null; lo = mid; } catch (e) { hi = mid; } }
+  saved.t2 = { done: true, text: 'Test 2, longest text: about ' + (lo / 2 ** 20).toFixed(0) + ' million characters (a CSV file larger than about ' + (lo / 2 ** 20).toFixed(0) + ' MB cannot be read as one text)' }; save(); $('o2').textContent = saved.t2.text;
+};
+$('b3').onclick = async () => {
+  const target = Number($('t3').value), cols = [], N = 20e6, t0 = performance.now(); let msg = '';
+  try {
+    while (cols.length * N * 8 < target * GB) {
+      const a = new Float64Array(N); for (let i = 0; i < N; i++) a[i] = i * 0.5; cols.push(a);
+      const got = cols.length * N * 8 / GB;
+      saved.t3 = { done: false, text: 'Test 3, numeric: ' + got.toFixed(2) + ' GB held (' + cols.length + ' variables of 20 million doubles) after ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s' }; save();
+      $('o3').textContent = saved.t3.text + heap(); await tick();
+    }
+    msg = ' · reached the target';
+  } catch (e) { msg = ' · stopped: ' + e.message; }
+  saved.t3.done = true; saved.t3.text += msg; save(); $('o3').textContent = saved.t3.text; cols.length = 0;
+};
+$('b4').onclick = async () => {
+  const target = Number($('t4').value) * 1e6, cols = [], t0 = performance.now(); let msg = '', n = 0;
+  const words = 'la frontera el muro the border vote voto elección migración economía México Texas McAllen #RGV hoy mañana people gente'.split(' ');
+  try {
+    while (n < target) {
+      const a = new Array(1e6);
+      for (let i = 0; i < 1e6; i++) { const w = []; let len = 0; while (len < 70) { const x = words[(len * 13 + i + n) % words.length]; w.push(x); len += x.length + 1; } w.push(String(n + i)); a[i] = w.join(' '); }
+      cols.push(a); n += 1e6;
+      saved.t4 = { done: false, text: 'Test 4, text: ' + (n / 1e6) + ' million texts held after ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s' }; save();
+      $('o4').textContent = saved.t4.text + heap(); await tick();
+    }
+    msg = ' · reached the target';
+  } catch (e) { msg = ' · stopped: ' + e.message; }
+  saved.t4.done = true; saved.t4.text += msg; save(); $('o4').textContent = saved.t4.text; cols.length = 0;
+};
+</script>
+</body>
+</html>

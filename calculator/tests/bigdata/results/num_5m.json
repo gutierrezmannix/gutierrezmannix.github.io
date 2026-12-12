@@ -1,0 +1,187 @@
+{
+ "file": "num_5m.dta",
+ "node": "v22.23.5",
+ "rows": [
+  {
+   "step": "read file into memory",
+   "sec": 1.01,
+   "rssGB": 1.74,
+   "peakGB": 1.74,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 1.64,
+   "error": ""
+  },
+  {
+   "step": "parse (dta)",
+   "sec": 5.41,
+   "rssGB": 4.04,
+   "peakGB": 4.04,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 3.92,
+   "error": ""
+  },
+  {
+   "step": "check each variable (profileCol)",
+   "sec": 0.41,
+   "rssGB": 4.06,
+   "peakGB": 4.06,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 3.92,
+   "error": ""
+  },
+  {
+   "step": "let the file bytes go",
+   "sec": 0,
+   "rssGB": 4.05,
+   "peakGB": 4.06,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 2.27,
+   "error": ""
+  },
+  {
+   "step": "describe",
+   "sec": 0.14,
+   "rssGB": 2.42,
+   "peakGB": 2.42,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 2.27,
+   "error": ""
+  },
+  {
+   "step": "summarize income",
+   "sec": 0.96,
+   "rssGB": 2.65,
+   "peakGB": 2.65,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 2.51,
+   "error": ""
+  },
+  {
+   "step": "summarize income, detail",
+   "sec": 0.75,
+   "rssGB": 2.55,
+   "peakGB": 2.7,
+   "heapGB": 0.03,
+   "arrayBuffersGB": 2.42,
+   "error": ""
+  },
+  {
+   "step": "tabulate educ",
+   "sec": 0.73,
+   "rssGB": 2.64,
+   "peakGB": 2.64,
+   "heapGB": 0.23,
+   "arrayBuffersGB": 2.31,
+   "error": ""
+  },
+  {
+   "step": "tabulate state female",
+   "sec": 3.31,
+   "rssGB": 3.21,
+   "peakGB": 3.21,
+   "heapGB": 0.71,
+   "arrayBuffersGB": 2.38,
+   "error": ""
+  },
+  {
+   "step": "generate z = x1 + 2*f1",
+   "sec": 5,
+   "rssGB": 2.67,
+   "peakGB": 2.97,
+   "heapGB": 0.17,
+   "arrayBuffersGB": 2.38,
+   "error": ""
+  },
+  {
+   "step": "replace z = 0 if female == 1",
+   "sec": 2.41,
+   "rssGB": 2.72,
+   "peakGB": 2.94,
+   "heapGB": 0.18,
+   "arrayBuffersGB": 2.42,
+   "error": ""
+  },
+  {
+   "step": "egen mz = mean(income), by(state)",
+   "sec": 3.2,
+   "rssGB": 2.75,
+   "peakGB": 3.07,
+   "heapGB": 0.18,
+   "arrayBuffersGB": 2.46,
+   "error": ""
+  },
+  {
+   "step": "correlate x1 x2 f1 y",
+   "sec": 7.56,
+   "rssGB": 2.97,
+   "peakGB": 3.43,
+   "heapGB": 0.1,
+   "arrayBuffersGB": 2.76,
+   "error": ""
+  },
+  {
+   "step": "regress y x1 x2 f1 i.educ",
+   "sec": 8.01,
+   "rssGB": 3.2,
+   "peakGB": 3.2,
+   "heapGB": 0.54,
+   "arrayBuffersGB": 2.54,
+   "error": ""
+  },
+  {
+   "step": "regress y x1 x2 f1 i.educ, vce(robust)",
+   "sec": 159.17,
+   "rssGB": 6.31,
+   "peakGB": 6.57,
+   "heapGB": 1.67,
+   "arrayBuffersGB": 2.54,
+   "error": ""
+  },
+  {
+   "step": "logit female x1 x2 age",
+   "sec": 49.52,
+   "rssGB": 6.07,
+   "peakGB": 6.42,
+   "heapGB": 0.91,
+   "arrayBuffersGB": 2.53,
+   "error": ""
+  },
+  {
+   "step": "keep if age >= 30",
+   "sec": 51.85,
+   "rssGB": 6.11,
+   "peakGB": 6.59,
+   "heapGB": 1.78,
+   "arrayBuffersGB": 2.58,
+   "error": ""
+  },
+  {
+   "step": "summarize y",
+   "sec": 1.63,
+   "rssGB": 5.95,
+   "peakGB": 6.01,
+   "heapGB": 0.11,
+   "arrayBuffersGB": 2.57,
+   "error": ""
+  },
+  {
+   "step": "summarize",
+   "sec": 47.1,
+   "rssGB": 9.92,
+   "peakGB": 9.99,
+   "heapGB": 0.1,
+   "arrayBuffersGB": 6.22,
+   "error": ""
+  },
+  {
+   "step": "undo history (copies kept)",
+   "sec": 0,
+   "rssGB": 9.92,
+   "peakGB": 9.92,
+   "heapGB": 0.1,
+   "arrayBuffersGB": 6.19,
+   "error": ""
+  }
+ ],
+ "machine": "cloud Linux, 4 cores, 15 GB memory, Node 22 (V8), JS heap capped at 4 GB like Chrome"
+}

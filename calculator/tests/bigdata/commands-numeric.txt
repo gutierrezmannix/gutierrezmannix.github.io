@@ -1,0 +1,18 @@
+* Commands to time on the numeric test files (gm26_num_*.dta). Type each one in the calculator's console and time it
+* with a stopwatch, from Enter until the result shows. Leave a regression for last: a change to the data after a
+* regression makes the Regression page work again in the background (see BIG-DATA.md).
+describe
+summarize income
+summarize income, detail
+tabulate educ
+tabulate state female
+generate z = x1 + 2*f1
+replace z = 0 if female == 1
+egen mz = mean(income), by(state)
+correlate x1 x2 f1 y
+regress y x1 x2 f1 i.educ
+regress y x1 x2 f1 i.educ, vce(robust)
+logit female x1 x2 age
+keep if age >= 30
+summarize y
+summarize

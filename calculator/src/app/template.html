@@ -3837,6 +3837,7 @@ code, kbd, samp { font-family: var(--font-mono); }
                         </sc-if>
                       </div>
                       <sc-if value="{{ hasMgErr }}" hint-placeholder-val="{{ false }}"><div style="font-family: var(--fMono, 'Space Mono', monospace); font-size: 11.5px; color: var(--c934425, #934425);">ERR // {{ mgErr }}</div></sc-if>
+                      <sc-if value="{{ mgAskShow }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--c2B271E, #2B271E);"><span>{{ mgAskText }}</span><button class="mf-axbtn" sc-camel-on-click="{{ mgAskGo }}">Draw the margins plot</button></div></sc-if>
                       <div role="figure" aria-label="{{ alt_mgChartEl.label }}">{{ mgChartEl }}</div>
 <sc-if value="{{ axMg.show }}" hint-placeholder-val="{{ false }}">
   <div class="mf-axes" data-screen-label="Axes" role="group" aria-label="Axis ranges">
@@ -4215,7 +4216,7 @@ code, kbd, samp { font-family: var(--font-mono); }
   </sc-if>
 
   <footer style="border-top: 1px solid var(--cC3CAD1, #C3CAD1); padding: 10px 24px; display: flex; justify-content: center; gap: 20px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; color: var(--c6B6455, #6B6455); letter-spacing: 0.1em;">
-    <span>GM 26.11</span><span>·</span><span>BUILD 2026-12-12.135</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
+    <span>GM 26.11</span><span>·</span><span>BUILD 2026-12-12.136</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
   </footer>
 </div>
 </x-dc>

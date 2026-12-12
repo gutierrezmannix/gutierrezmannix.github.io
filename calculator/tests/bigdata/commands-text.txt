@@ -1,0 +1,16 @@
+* Commands to time on the tweet test files (gm26_text_*.dta). Type each one in the calculator's console and time it.
+* The text functions (strlen, strpos, lower, wordcount …) are in the console from build .136.
+describe
+summarize likes
+tabulate lang
+generate nchar = strlen(text)
+generate hashtag = strpos(text, "#") > 0
+tabulate hashtag
+generate low = lower(text)
+count if strpos(low, "frontera") > 0
+generate nwords = wordcount(text)
+summarize nwords
+regress likes followers verified nwords
+keep if lang == "es"
+summarize likes
+* Then, in the Text tab, pick the variable text and time: the word list, and a dictionary (frontera, border, migra*, muro, wall).

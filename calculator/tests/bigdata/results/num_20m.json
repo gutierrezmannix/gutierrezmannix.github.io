@@ -1,0 +1,16 @@
+{
+ "file": "num_20m.dta",
+ "node": "v22.23.5",
+ "rows": [
+  {
+   "step": "read file into memory",
+   "sec": 3.9,
+   "rssGB": 6.65,
+   "peakGB": 6.65,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 6.58,
+   "error": ""
+  }
+ ],
+ "machine": "cloud Linux, 4 cores, 15 GB memory, Node 22 (V8), JS heap capped at 4 GB like Chrome"
+}
