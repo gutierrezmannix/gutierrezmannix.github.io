@@ -8172,7 +8172,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-12.136') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-12.137') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9391,7 +9391,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-12.136 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-12.137 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -10562,6 +10562,20 @@ class Component extends DCLogic {
     if (ty === 'float') for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.fround(v); }
     else if (/^(byte|int|long)$/.test(ty)) for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.trunc(v); }
     this.reprofile && this.reprofile([i]); this.clearMemo && this.clearMemo();
+  }
+  // build .137: replace promotes the storage type as Stata does. Decimals into a byte, int or long variable make it
+  // float (double for long), and whole numbers past the type's range move it up to int, long or double, so the
+  // values are kept, not cut. Stata says so on its own line: variable age was byte now float.
+  cqPromote(name, vals, mk) {
+    const raw = this._raw, st = raw.stype && raw.stype[name]; if (!/^(byte|int|long)$/.test(st || '')) return '';
+    let frac = false, lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < vals.length; i++) { if (mk && !mk[i]) continue; const v = vals[i]; if (!Number.isFinite(v)) continue; if (v % 1) { frac = true; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
+    const R = { byte: [-127, 100], int: [-32767, 32740], long: [-2147483647, 2147483620] }, fits = t => lo >= R[t][0] && hi <= R[t][1];
+    let ty = st;
+    if (frac) ty = st === 'long' ? 'double' : 'float';
+    else if (lo <= hi && !fits(st)) ty = st === 'byte' && fits('int') ? 'int' : st !== 'long' && fits('long') ? 'long' : 'double';
+    if (ty === st) return '';
+    raw.stype[name] = ty; return 'variable ' + name + ' was ' + st + ' now ' + ty;
   }
   // build .133: codebook in Stata's layout (type, label, range and units, unique values, missing, then a tabulation for
   // up to 9 values, or mean, sd and percentiles for numbers, or examples for text)
@@ -13252,7 +13266,7 @@ class Component extends DCLogic {
   }
   // a token with operators (L.x, L2D.y, D.ln_gdp) → the name of its values ('L.x'); the values are kept for the model
   ctRef(tok) {
-    const m = String(tok).match(/^((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)$/i); if (!m) return null;
+    const m = this.ctChain(tok).match(/^((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)$/i); if (!m) return null;
     const o = this.ctOps(m[1]); if (!o) return null;
     const v = this.cxVarFind(m[2]); if (!v) throw new Error('variable ' + m[2] + ' not found');
     const name = o.canon + '.' + v;
@@ -13289,16 +13303,24 @@ class Component extends DCLogic {
     }
     items.splice(0, items.length, ...out);
   }
+  // build .137: chained operators read as their compact form, as in Stata: L.D.x → LD.x, D.L.x → DL.x (the same values),
+  // L(1/2).D.x → L(1/2)D.x, L.D.(x z) → LD.(x z). Text inside quotes is left alone.
+  ctChain(str) {
+    const re = /(^|[^\w.])((?:[LFDS]\d*)+(?:\(\s*[\d\s/]+\s*\))?(?:[LFDS]\d*)*)\.((?:[LFDS]\d*)+)(?=\.)/gi;
+    return String(str).split(/("[^"]*")/).map((part, i) => {
+      if (i % 2) return part; let prev; do { prev = part; part = part.replace(re, (m0, a, op1, op2) => a + op1 + op2); } while (part !== prev); return part;
+    }).join('');
+  }
   // L(1/3).x → L.x L2.x L3.x; L(0/2).x → x L.x L2.x; L.(x z) → L.x L.z; D.(x z), L2.(…) the same
   ctExpand(body) {
-    let s = String(body);
+    let s = this.ctChain(body);
     s = s.replace(/(^|\s)((?:[LFDS]\d*)+)\.\(([^()]*)\)/gi, (m0, a, op, vl) => a + vl.trim().split(/\s+/).filter(Boolean).map(v => op + '.' + v).join(' '));
     s = s.replace(/(^|\s)([LFDS])\(\s*([\d\s/]+)\s*\)((?:[LFDS]\d*)*)\.([A-Za-z_]\w*)/gi, (m0, a, op, nl, rest, v) => {
       const ks = this.ceNumlist(nl); return a + ks.map(k => k === 0 ? (rest ? rest + '.' + v : v) : op + (k > 1 ? k : '') + rest + '.' + v).join(' ');
     });
     return s;
   }
-  ctHasOps(s) { return /(^|[\s(#])(?:[LFDS]\d*)+(\([\d\s/]+\))?\.[A-Za-z_(]/i.test(String(s)); }
+  ctHasOps(s) { return /(^|[\s(#])(?:[LFDS]\d*)+(\([\d\s/]+\))?(?:[LFDS]\d*)*\.[A-Za-z_(]/i.test(String(s)); }   // build .137: also L(1/2)D.x
   // a variable's Stata date format (from the file, or tsset's daily … yearly)
   ctFmtOf(t) {
     const S = this.state; if (S.tsFmtVar === t && S.tsFmt) return S.tsFmt;
@@ -13373,7 +13395,7 @@ class Component extends DCLogic {
   // returns { ex, extra } with __ts# names in place of L.x, or { error }
   ctExprOps(ex, extra) {
     if (!this.ctHasOps(ex)) return { ex };
-    let err = '';
+    ex = this.ctChain(ex); let err = '';
     const out = String(ex).replace(/(^|[^\w.])((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)/gi, (m0, a, op, v) => {
       if (err) return m0;
       try { const nm = this.ctRef(op + '.' + v); if (!nm) return m0; const k = '__ts' + Object.keys(extra).filter(x => /^__ts/.test(x)).length; extra[k] = this._ctV[nm]; return a + k; }
@@ -14033,6 +14055,7 @@ class Component extends DCLogic {
     else str = vtxt === '.' ? '' : vtxt.replace(/^"(.*)"$/, '$1');
     this.snap('replace ' + name, [idx]);
     let changed = 0, hit = 0;
+    const promo = isNum ? this.cqPromote(name, nv, mk) : '';   // build .137: decimals make a byte, int or long variable float, as in Stata
     const fl = isNum && raw.stype && raw.stype[name] === 'float', it = isNum && raw.stype && /^(byte|int|long)$/.test(raw.stype[name] || '');   // build .133: a float variable keeps float precision, as in Stata
     for (let i = 0; i < raw.n; i++) {
       if (mk && !mk[i]) continue; hit++;
@@ -14040,7 +14063,7 @@ class Component extends DCLogic {
       else { const o = col.a[i] == null ? '' : String(col.a[i]); if (o !== str) { col.a[i] = str; changed++; } }
     }
     this.reprofile([idx]);
-    const msg = '(' + this.fmtN(changed) + ' real change' + (changed === 1 ? '' : 's') + ' made' + (hit !== changed ? ' · ' + this.fmtN(hit) + ' rows matched' : '') + ')';
+    const msg = (promo ? promo + '\n' : '') + '(' + this.fmtN(changed) + ' real change' + (changed === 1 ? '' : 's') + ' made' + (hit !== changed ? ' · ' + this.fmtN(hit) + ' rows matched' : '') + ')';
     this.setState({ rpMsg: msg, rpErr: '' });
     this.pushLog({ t: 'replace', name, val: isNum ? vtxt : '"' + str + '"', conds: cs, res: msg });
   }
@@ -15286,7 +15309,7 @@ class Component extends DCLogic {
     this._snapT = now; this._snapLab = label;
     const d = new Set(deep || []), S = this.state;
     const st = {}; ['cols', 'treat', 'hiddenVars', 'genTags', 'weightVar', 'exploreVar', 'xVar', 'yVar', 'depVar', 'predictors', 'nvCur', 'flt', 'regCl', 'svyStrata', 'svyPsu'].forEach(k => { st[k] = S[k]; });
-    const s = { logLen: (S.conLog || []).length, label, n: raw.n, names: raw.names.slice(), labels: raw.labels.slice(), vlabs: raw.vlabs ? Object.assign({}, raw.vlabs) : raw.vlabs, cols: raw.cols.map((c, i) => d.has(i) ? Object.assign({}, c, { a: c.a.slice() }) : Object.assign({}, c)), st };
+    const s = { logLen: (S.conLog || []).length, label, n: raw.n, names: raw.names.slice(), labels: raw.labels.slice(), vlabs: raw.vlabs ? Object.assign({}, raw.vlabs) : raw.vlabs, stype: raw.stype ? Object.assign({}, raw.stype) : raw.stype, cols: raw.cols.map((c, i) => d.has(i) ? Object.assign({}, c, { a: c.a.slice() }) : Object.assign({}, c)), st };
     this._undo = (this._undo || []).slice(-24).concat([s]);
     this._dirty = true;
     this.setState({ undoN: this._undo.length, undoLabel: label, dirty: true });
@@ -15296,6 +15319,7 @@ class Component extends DCLogic {
     this._dataRev = (this._dataRev || 0) + 1;
     const raw = this._raw;
     raw.n = s.n; raw.names = s.names; raw.labels = s.labels; raw.vlabs = s.vlabs; raw.cols = s.cols;
+    if ('stype' in s) raw.stype = s.stype;   // build .137: undo also puts back a storage type that replace promoted
     this._snapT = 0; this.clearMemo();
     // build .117: the commands of the undone change stay in the log as comments, so the do-file and R script still match the data
     const DATA = new Set(['gen01', 'tsvars', 'txdict', 'vrecode', 'retype', 'dropcol', 'gen', 'nvgen', 'replace', 'recode', 'rename', 'dropv', 'restorev']), log = this.state.conLog || []; let marked = 0;
@@ -16370,6 +16394,7 @@ class Component extends DCLogic {
     const col = raw.cols[idx], isNum = col.k === 'n';
     if (isNum === r.str) return fail('type mismatch: ' + name + ' is ' + (isNum ? 'numeric' : 'text') + ' and ' + val + ' gives ' + (r.str ? 'text' : 'a number'));
     this.snap('replace ' + name, [idx]);
+    const promo = isNum ? this.cqPromote(name, r.vals, mk) : '';   // build .137: as in Stata, decimals make a byte, int or long variable float
     const fl = isNum && raw.stype && raw.stype[name] === 'float', it = isNum && raw.stype && /^(byte|int|long)$/.test(raw.stype[name] || '');
     let changed = 0;
     for (let i = 0; i < n; i++) {
@@ -16378,7 +16403,7 @@ class Component extends DCLogic {
       else { const v = r.vals[i], o0 = col.a[i] == null ? '' : String(col.a[i]); if (o0 !== v) { col.a[i] = v; changed++; } }
     }
     this.reprofile([idx]); this.clearMemo();
-    const res = '(' + this.fmtN(changed) + ' real change' + (changed === 1 ? '' : 's') + ' made)';
+    const res = (promo ? promo + '\n' : '') + '(' + this.fmtN(changed) + ' real change' + (changed === 1 ? '' : 's') + ' made)';
     this.pushLog({ t: 'stata', stata: s0, r: rIf ? 'i <- which(with(df, ' + rIf + '))\ndf$' + q(name) + '[i] <- ' + rv + '[i]' : 'df$' + q(name) + ' <- ' + rv, res });
     this.setState({ nvCur: name });
     return ok(s0 + '   ' + res);
@@ -17068,7 +17093,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-12.136') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-12.137') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -17479,7 +17504,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-12.136)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-12.137)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],

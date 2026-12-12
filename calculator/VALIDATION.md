@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .135
+# How the calculator's numbers are checked — build .137
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -210,6 +210,20 @@ listed in known-differences.json. The run showed layouts and two results that di
 trend (counted from 0) and header, `corrgram`'s Q digits, `var`'s columns and `dfk` note, the `newey` and `dwatson`
 labels, the `tsset`, `xtset` and panel `dwatson` messages, `format %tq`, and `arima` reaching the higher maximum that
 Stata finds on two models (CONSOLE.md, build .135).
+
+### Build .137: replace keeps decimals; chained time-series operators
+
+- `replace` changes a variable's storage type as Stata does when the new values do not fit it: decimals make a byte or
+  int variable float and a long variable double, and whole numbers past the range move it up to int, long or double.
+  The console prints Stata's note (`variable age was byte now float`) before `(N real changes made)`. Builds .133 to
+  .136 cut the decimals off instead (a .dta file's byte `age` divided by 5 kept whole numbers). The case that shows it
+  in Stata 19 is `ST-stcox-3` (`replace age = age/5` on drugtr.dta, gm26_certify.do), whose log has that note and 48
+  changes; its data come from www.stata-press.com, which the test machine for this build could not reach, so that case
+  was not rerun here. tests/stata-replace-ts.test.mjs checks each rule on a .dta file made in the test, the Data page
+  form, and that undo puts the type back.
+- Chained operators read like the compact form, as in Stata: `L.D.wpi` is `LD.wpi`, `D.L.wpi` the same values,
+  `L(1/2).D.wpi` is `L(1/2)D.wpi`, that is `LD.wpi L2D.wpi`. The same test checks that `generate` gives equal values
+  and that `regress` prints the same table for every spelling.
 
 ### Build .130: regression diagnostics
 
