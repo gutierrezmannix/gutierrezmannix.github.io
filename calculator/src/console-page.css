@@ -16,6 +16,8 @@
 .cp-vars{border-left:1px solid var(--cE3DCCE,#E3DCCE)}
 .cp-ph{display:flex;justify-content:space-between;font-family:var(--fMono,'Space Mono',monospace);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--c6B6455,#6B6455);padding:0 4px 6px}
 .cp-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+/* build .133: rows keep their height and the list scrolls (rows with overflow:hidden used to shrink and overlap past ~30 commands) */
+.cp-list>*{flex-shrink:0}
 .cp-rv{display:block;text-align:left;font-family:var(--fMono,'Space Mono',monospace);font-size:11.5px;color:var(--c2B271E,#2B271E);background:none;border:0;border-radius:5px;padding:3px 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-rv:hover{background:var(--cEDF5F0,#EDF5F0)}
 .cp-rv .n{display:inline-block;min-width:24px;color:var(--c8A8070,#8A8070)}
@@ -59,3 +61,13 @@
 .mf-cpbtn kbd{font-family:var(--fMono,'Space Mono',monospace);font-size:10px;font-weight:400;opacity:.75;margin-left:4px}
 @media (max-width:900px){.cp{grid-template-columns:minmax(0,1fr)}.cp-rev,.cp-vars{display:none}.cp-sug{left:12px;right:12px}}
 .cp-item.cp-after{margin-top:-10px}
+
+/* build .133: phones — one scrolling row of toolbar buttons instead of a third of the screen, no keyboard hints, and the
+   console page uses the room above the bottom bar */
+@media (max-width:899px){
+  .mf-top-row{flex-wrap:nowrap !important;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  .mf-top-row>*{flex-shrink:0}
+  .mf-top-row kbd,.mf-cpbtn kbd{display:none}
+  .cp{min-height:300px}
+  .cp-res{min-height:120px}
+}

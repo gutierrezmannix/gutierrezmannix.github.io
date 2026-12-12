@@ -616,6 +616,8 @@ code, kbd, samp { font-family: var(--font-mono); }
     .mf-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 95; min-width: 240px; background: var(--cFFFFFF, #FFFFFF); border: 1px solid var(--cD2C5AF, #D2C5AF); border-radius: 10px; box-shadow: 0 8px 24px rgba(43,39,30,0.16); padding: 5px; }
     .mf-menu-right { left: auto; right: 0; }
     .mf-menu-item { font: 500 12.5px/1.3 var(--fUI, 'Hanken Grotesk', sans-serif); color: var(--c1A1711, #1A1711); padding: 7px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+    button.mf-menu-item { display: block; width: 100%; text-align: left; border: 0; background: transparent; margin: 0; }
+    .mf-menu-item:focus-visible { outline: 2px solid var(--c194F39, #194F39); outline-offset: -2px; }
     .mf-menu-item:hover { background: var(--cEDF5F0, #EDF5F0); color: var(--c194F39, #194F39); }
     .mf-menu-sep { height: 1px; background: var(--cE3DCCE, #E3DCCE); margin: 4px 6px; }
     .mf-settings { border-top: 1px solid var(--cE3DCCE, #E3DCCE); background: var(--cFAF7F1, #FAF7F1); }
@@ -1184,12 +1186,12 @@ code, kbd, samp { font-family: var(--font-mono); }
       <div ref="{{ stickTabsRef }}" class="mf-chooser mf-commandbar" data-screen-label="Main toolbar" role="toolbar" aria-label="Main toolbar">
         <div class="mf-navgroup mf-commandgroup">
         <div class="mf-menuwrap">
-          <button class="mf-btn" sc-camel-on-click="{{ mfFileToggle }}" style="{{ mfFileStyle }}"><svg class="mf-control-icon" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2-3h5a2 2 0 0 1 2 2v3"></path><path d="M3 7v13h16l3-11H8l-3 8"></path></svg><span>File ▾</span></button>
+          <button type="button" class="mf-btn" sc-camel-on-click="{{ mfFileToggle }}" style="{{ mfFileStyle }}" aria-haspopup="menu" aria-expanded="{{ mfFileOpenStr }}"><svg class="mf-control-icon" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2-3h5a2 2 0 0 1 2 2v3"></path><path d="M3 7v13h16l3-11H8l-3 8"></path></svg><span>File ▾</span></button>
           <sc-if value="{{ mfFileOpen }}" hint-placeholder-val="{{ false }}">
-            <div class="mf-menu">
+            <div class="mf-menu" role="menu">
               <sc-for list="{{ mfFileItems }}" as="it" hint-placeholder-count="4">
-                <sc-if value="{{ it.sep }}" hint-placeholder-val="{{ false }}"><div class="mf-menu-sep"></div></sc-if>
-                <sc-if value="{{ it.isItem }}" hint-placeholder-val="{{ true }}"><div class="mf-menu-item" sc-camel-on-click="{{ it.click }}">{{ it.label }}</div></sc-if>
+                <sc-if value="{{ it.sep }}" hint-placeholder-val="{{ false }}"><div class="mf-menu-sep" role="separator"></div></sc-if>
+                <sc-if value="{{ it.isItem }}" hint-placeholder-val="{{ true }}"><button type="button" role="menuitem" class="mf-menu-item" sc-camel-on-click="{{ it.click }}">{{ it.label }}</button></sc-if>
               </sc-for>
             </div>
           </sc-if>
@@ -1198,10 +1200,10 @@ code, kbd, samp { font-family: var(--font-mono); }
 <sc-for list="{{ mfNavGroups }}" as="g" hint-placeholder-count="1">                <sc-for list="{{ g.items }}" as="t" hint-placeholder-count="4">
                   <div class="mf-navwrap">
                     <button class="mf-nav" data-nav="{{ t.key }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}" title="{{ t.title }}">{{ t.label }}</button>
-                    <sc-if value="{{ t.hasMenu }}" hint-placeholder-val="{{ false }}"><button class="mf-caret" sc-camel-on-click="{{ t.caret }}" style="{{ t.caretStyle }}" title="More options" aria-label="{{ t.caretLabel }}" aria-haspopup="true" aria-expanded="{{ t.open }}">▾</button></sc-if>
+                    <sc-if value="{{ t.hasMenu }}" hint-placeholder-val="{{ false }}"><button class="mf-caret" sc-camel-on-click="{{ t.caret }}" style="{{ t.caretStyle }}" title="More options" aria-label="{{ t.caretLabel }}" aria-haspopup="menu" aria-expanded="{{ t.open }}">▾</button></sc-if>
                     <sc-if value="{{ t.open }}" hint-placeholder-val="{{ false }}">
                       <div class="mf-menu">{{ t.content }}
-                        <sc-for list="{{ t.items }}" as="it" hint-placeholder-count="3"><div class="mf-menu-item" sc-camel-on-click="{{ it.click }}">{{ it.label }}</div></sc-for>
+                        <sc-for list="{{ t.items }}" as="it" hint-placeholder-count="3"><button type="button" class="mf-menu-item" sc-camel-on-click="{{ it.click }}">{{ it.label }}</button></sc-for>
                       </div>
                     </sc-if>
                   </div>
@@ -1327,7 +1329,6 @@ code, kbd, samp { font-family: var(--font-mono); }
           <div class="mf-set-col"><div class="mf-eyebrow">Palette</div><div class="mf-row" role="group" aria-label="Palette"><sc-for list="{{ mfViewPal }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
           <div class="mf-set-col"><div class="mf-eyebrow">Show commands in</div><div class="mf-row" role="group" aria-label="Show commands in"><sc-for list="{{ dialectBtns }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
           <div style="flex: 1;"></div>
-          <button class="mf-btn" sc-camel-on-click="{{ resetAll }}" title="Close this dataset and go back to the start screen" style="color: var(--c934425, #934425);">Close dataset</button>
           <button class="mf-btn mf-btn-primary" sc-camel-on-click="{{ mfSettingsToggle }}">Done</button>
         </div>
       </div>
@@ -1351,6 +1352,8 @@ code, kbd, samp { font-family: var(--font-mono); }
 .cp-vars{border-left:1px solid var(--cE3DCCE,#E3DCCE)}
 .cp-ph{display:flex;justify-content:space-between;font-family:var(--fMono,'Space Mono',monospace);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--c6B6455,#6B6455);padding:0 4px 6px}
 .cp-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+/* build .133: rows keep their height and the list scrolls (rows with overflow:hidden used to shrink and overlap past ~30 commands) */
+.cp-list>*{flex-shrink:0}
 .cp-rv{display:block;text-align:left;font-family:var(--fMono,'Space Mono',monospace);font-size:11.5px;color:var(--c2B271E,#2B271E);background:none;border:0;border-radius:5px;padding:3px 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-rv:hover{background:var(--cEDF5F0,#EDF5F0)}
 .cp-rv .n{display:inline-block;min-width:24px;color:var(--c8A8070,#8A8070)}
@@ -1394,6 +1397,16 @@ code, kbd, samp { font-family: var(--font-mono); }
 .mf-cpbtn kbd{font-family:var(--fMono,'Space Mono',monospace);font-size:10px;font-weight:400;opacity:.75;margin-left:4px}
 @media (max-width:900px){.cp{grid-template-columns:minmax(0,1fr)}.cp-rev,.cp-vars{display:none}.cp-sug{left:12px;right:12px}}
 .cp-item.cp-after{margin-top:-10px}
+
+/* build .133: phones — one scrolling row of toolbar buttons instead of a third of the screen, no keyboard hints, and the
+   console page uses the room above the bottom bar */
+@media (max-width:899px){
+  .mf-top-row{flex-wrap:nowrap !important;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  .mf-top-row>*{flex-shrink:0}
+  .mf-top-row kbd,.mf-cpbtn kbd{display:none}
+  .cp{min-height:300px}
+  .cp-res{min-height:120px}
+}
 </style><sc-if value="{{ cpShow }}" hint-placeholder-val="{{ false }}"><div data-screen-label="Console">{{ cpEl }}</div></sc-if><!-- GM26 console page end -->
       <div class="mf-grid" style="grid-template-columns: {{ layoutCols }}; {{ cpGridHide }}">
         <div class="mf-col-data" style="{{ mfAsideStyle }}">
@@ -1519,29 +1532,29 @@ code, kbd, samp { font-family: var(--font-mono); }
                 <div style="flex: 1;"></div>
                 <button sc-camel-on-click="{{ copyOverview }}" style="font-family: var(--fMono, 'Space Mono', monospace); font-size: 10.5px; letter-spacing: 0.1em; color: var(--c5D5648, #5D5648); background: var(--cF2ECE1, #F2ECE1); border: 1px solid var(--cD2C5AF, #D2C5AF); border-radius: 9px; padding: 6px 12px; cursor: pointer; white-space: nowrap;" style-hover="border-color: var(--cC4681E, #C4681E); color: var(--c9C4A08, #9C4A08);">{{ copyOverviewLabel }}</button>
               </div>
-              <div style="display: grid; grid-template-columns: minmax(160px, 1.7fr) 62px 74px 74px 62px minmax(170px, 2fr) 92px; gap: 10px; padding: 8px 18px; border-bottom: 1px solid var(--cE5DBCB, #E5DBCB); font-family: var(--fMono, 'Space Mono', monospace); font-size: 10.5px; letter-spacing: 0.14em; color: var(--c5D5648, #5D5648);">
-                <div>VARIABLE</div><div>TYPE</div><div style="text-align: right;">VALID</div><div style="text-align: right;">MISS</div><div style="text-align: right;">LVLS</div><div>SUMMARY</div><div></div>
-              </div>
-              <div style="max-height: 32vh; overflow-y: auto;">
+              <div role="table" aria-label="All variables" aria-rowcount="{{ ovRowCount }}"><div role="rowgroup"><div role="row" style="display: grid; grid-template-columns: minmax(160px, 1.7fr) 62px 74px 74px 62px minmax(170px, 2fr) 92px; gap: 10px; padding: 8px 18px; border-bottom: 1px solid var(--cE5DBCB, #E5DBCB); font-family: var(--fMono, 'Space Mono', monospace); font-size: 10.5px; letter-spacing: 0.14em; color: var(--c5D5648, #5D5648);">
+                <div role="columnheader">VARIABLE</div><div role="columnheader">TYPE</div><div role="columnheader" style="text-align: right;" aria-label="Valid">VALID</div><div role="columnheader" style="text-align: right;" aria-label="Missing">MISS</div><div role="columnheader" style="text-align: right;" aria-label="Levels">LVLS</div><div role="columnheader">SUMMARY</div><div role="columnheader" aria-label="Read as"></div>
+              </div></div>
+              <div role="rowgroup" style="max-height: 32vh; overflow-y: auto;">
                 <sc-for list="{{ ovRows }}" as="r" hint-placeholder-count="6">
-                  <div style="display: grid; grid-template-columns: minmax(160px, 1.7fr) 62px 74px 74px 62px minmax(170px, 2fr) 92px; gap: 10px; padding: 4px 18px; border-bottom: 1px solid var(--cF2ECE1, #F2ECE1); align-items: center;">
-                    <div style="min-width: 0;">
+                  <div role="row" style="display: grid; grid-template-columns: minmax(160px, 1.7fr) 62px 74px 74px 62px minmax(170px, 2fr) 92px; gap: 10px; padding: 4px 18px; border-bottom: 1px solid var(--cF2ECE1, #F2ECE1); align-items: center;">
+                    <div role="rowheader" style="min-width: 0;">
                       <div style="font-family: var(--fMono, 'Space Mono', monospace); font-size: 12.5px; color: var(--c1A1711, #1A1711); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ r.name }}</div>
                       <div style="font-size: 11px; color: var(--c5D5648, #5D5648); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ r.label }}</div>
                     </div>
-                    <div><span style="{{ r.chipStyle }}">{{ r.chip }}</span></div>
-                    <div style="text-align: right; font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; color: var(--c2B271E, #2B271E);">{{ r.valid }}</div>
-                    <div style="text-align: right; font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; color: var(--c6B6455, #6B6455);">{{ r.miss }}</div>
-                    <div style="text-align: right; font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; color: var(--c2B271E, #2B271E);">{{ r.levels }}</div>
-                    <div style="font-size: 12px; line-height: 1.45; color: var(--c433D31, #433D31);">{{ r.summary }}</div>
-                    <div style="text-align: right;">
+                    <div role="cell"><span style="{{ r.chipStyle }}">{{ r.chip }}</span></div>
+                    <div role="cell" style="text-align: right; font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; color: var(--c2B271E, #2B271E);">{{ r.valid }}</div>
+                    <div role="cell" style="text-align: right; font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; color: var(--c6B6455, #6B6455);">{{ r.miss }}</div>
+                    <div role="cell" style="text-align: right; font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; color: var(--c2B271E, #2B271E);">{{ r.levels }}</div>
+                    <div role="cell" style="font-size: 12px; line-height: 1.45; color: var(--c433D31, #433D31);">{{ r.summary }}</div>
+                    <div role="cell" style="text-align: right;">
                       <sc-if value="{{ r.canToggle }}" hint-placeholder-val="{{ false }}">
-                        <a href="#" sc-camel-on-click="{{ r.toggle }}" style="font-family: var(--fMono, 'Space Mono', monospace); font-size: 10.5px; color: var(--c1A5061, #1A5061); text-decoration: none; border-bottom: 1px dotted var(--c1A5061, #1A5061);">{{ r.toggleLabel }}</a>
+                        <a href="#" role="button" sc-camel-on-click="{{ r.toggle }}" style="font-family: var(--fMono, 'Space Mono', monospace); font-size: 10.5px; color: var(--c1A5061, #1A5061); text-decoration: none; border-bottom: 1px dotted var(--c1A5061, #1A5061);">{{ r.toggleLabel }}</a>
                       </sc-if>
                     </div>
                   </div>
                 </sc-for>
-              </div>
+              </div></div>
               <div style="padding: 10px 18px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 10.5px; color: var(--c6B6455, #6B6455); border-top: 1px solid var(--cE5DBCB, #E5DBCB);">{{ ovNote }}</div>
             </div>
           </sc-if>
@@ -3988,12 +4001,12 @@ code, kbd, samp { font-family: var(--font-mono); }
                       <button class="mf-btn mf-btn-sm" sc-camel-on-click="{{ plotViewToggle }}" title="Switch between one plot at a time and all plots side by side">{{ plotViewLabel }}</button>
                       <div style="flex: 1;"></div>
                       <div class="mf-menuwrap">
-                        <button class="mf-btn mf-btn-sm mf-btn-primary" sc-camel-on-click="{{ plotDlToggle }}" title="Download this plot, or every plot at once">⤓ Download ▾</button>
+                        <button type="button" class="mf-btn mf-btn-sm mf-btn-primary" aria-haspopup="menu" aria-expanded="{{ plotDlOpenStr }}" sc-camel-on-click="{{ plotDlToggle }}" title="Download this plot, or every plot at once">⤓ Download ▾</button>
                         <sc-if value="{{ plotDlOpen }}" hint-placeholder-val="{{ false }}">
-                          <div class="mf-menu mf-menu-right">
+                          <div class="mf-menu mf-menu-right" role="menu">
                             <sc-for list="{{ plotDlItems }}" as="it" hint-placeholder-count="4">
-                              <sc-if value="{{ it.sep }}" hint-placeholder-val="{{ false }}"><div class="mf-menu-sep"></div></sc-if>
-                              <sc-if value="{{ it.isItem }}" hint-placeholder-val="{{ true }}"><div class="mf-menu-item" sc-camel-on-click="{{ it.click }}">{{ it.label }}</div></sc-if>
+                              <sc-if value="{{ it.sep }}" hint-placeholder-val="{{ false }}"><div class="mf-menu-sep" role="separator"></div></sc-if>
+                              <sc-if value="{{ it.isItem }}" hint-placeholder-val="{{ true }}"><button type="button" role="menuitem" class="mf-menu-item" sc-camel-on-click="{{ it.click }}">{{ it.label }}</button></sc-if>
                             </sc-for>
                           </div>
                         </sc-if>
@@ -4196,13 +4209,13 @@ code, kbd, samp { font-family: var(--font-mono); }
         <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46ch;">{{ sbVar }}</span>
       </div>
       <nav class="mf-bottom" style="{{ mfBottomStyle }}" aria-label="Panes">
-        <sc-for list="{{ mfBottomTabs }}" as="b" hint-placeholder-count="5"><button sc-camel-on-click="{{ b.click }}" style="{{ b.style }}">{{ b.label }}</button></sc-for>
+        <sc-for list="{{ mfBottomTabs }}" as="b" hint-placeholder-count="5"><button type="button" sc-camel-on-click="{{ b.click }}" style="{{ b.style }}" aria-current="{{ b.cur }}">{{ b.label }}</button></sc-for>
       </nav>
     </section>
   </sc-if>
 
   <footer style="border-top: 1px solid var(--cC3CAD1, #C3CAD1); padding: 10px 24px; display: flex; justify-content: center; gap: 20px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; color: var(--c6B6455, #6B6455); letter-spacing: 0.1em;">
-    <span>GM 26.11</span><span>·</span><span>BUILD 2026-12-11.132</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
+    <span>GM 26.11</span><span>·</span><span>BUILD 2026-12-11.133</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
   </footer>
 </div>
 </x-dc>

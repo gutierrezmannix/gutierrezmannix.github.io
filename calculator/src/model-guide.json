@@ -15,6 +15,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] summarize",
+        "url": "https://www.stata.com/manuals/rsummarize.pdf"
+      },
+      {
         "label": "R: summary statistics",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/base/html/summary.html"
       }
@@ -37,6 +41,10 @@
       "ttMode": "groups"
     },
     "sources": [
+      {
+        "label": "Stata manual [R] ttest",
+        "url": "https://www.stata.com/manuals/rttest.pdf"
+      },
       {
         "label": "NIST: two-sample t-test",
         "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda353.htm"
@@ -61,6 +69,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] ttest",
+        "url": "https://www.stata.com/manuals/rttest.pdf"
+      },
+      {
         "label": "R: t-tests",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/t.test.html"
       }
@@ -83,6 +95,10 @@
       "ttMode": "paired"
     },
     "sources": [
+      {
+        "label": "Stata manual [R] ttest",
+        "url": "https://www.stata.com/manuals/rttest.pdf"
+      },
       {
         "label": "NIST: paired observations",
         "url": "https://www.itl.nist.gov/div898/handbook/prc/section3/prc311.htm"
@@ -107,6 +123,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] oneway",
+        "url": "https://www.stata.com/manuals/roneway.pdf"
+      },
+      {
         "label": "R: analysis of variance",
         "url": "https://www.stat.ethz.ch/R-manual/R-devel/library/stats/html/aov.html"
       }
@@ -128,6 +148,10 @@
       "twoMode": "ct"
     },
     "sources": [
+      {
+        "label": "Stata manual [R] tabulatetwoway",
+        "url": "https://www.stata.com/manuals/rtabulatetwoway.pdf"
+      },
       {
         "label": "R: chi-square tests",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/chisq.test.html"
@@ -152,6 +176,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] correlate",
+        "url": "https://www.stata.com/manuals/rcorrelate.pdf"
+      },
+      {
         "label": "R: correlation tests",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/cor.test.html"
       }
@@ -174,6 +202,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] spearman",
+        "url": "https://www.stata.com/manuals/rspearman.pdf"
+      },
+      {
         "label": "R: rank correlation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/cor.test.html"
       }
@@ -195,6 +227,10 @@
       "regModel": "ols"
     },
     "sources": [
+      {
+        "label": "Stata manual [R] regress",
+        "url": "https://www.stata.com/manuals/rregress.pdf"
+      },
       {
         "label": "R: linear models",
         "url": "https://www.stat.math.ethz.ch/R-manual/R-devel/library/stats/html/lm.html"
@@ -219,6 +255,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] logit",
+        "url": "https://www.stata.com/manuals/rlogit.pdf"
+      },
+      {
         "label": "R: generalized linear models",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/glm.html"
       }
@@ -242,6 +282,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] ologit",
+        "url": "https://www.stata.com/manuals/rologit.pdf"
+      },
+      {
         "label": "R MASS: proportional-odds models",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/MASS/html/polr.html"
       }
@@ -264,6 +308,10 @@
       "regModel": "poisson"
     },
     "sources": [
+      {
+        "label": "Stata manual [R] poisson",
+        "url": "https://www.stata.com/manuals/rpoisson.pdf"
+      },
       {
         "label": "R: Poisson family and log link",
         "url": "https://www.stat.ethz.ch/R-manual/R-devel/library/stats/html/family.html"
@@ -351,6 +399,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] tsset",
+        "url": "https://www.stata.com/manuals/tstsset.pdf"
+      },
+      {
         "label": "Bernal et al.: interrupted time series tutorial",
         "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5407170/"
       }
@@ -416,6 +468,10 @@
     },
     "sources": [
       {
+        "label": "Stata manual [SEM]",
+        "url": "https://www.stata.com/manuals/sem.pdf"
+      },
+      {
         "label": "lavaan: CFA example",
         "url": "https://www.lavaan.ugent.be/tutorial/cfa.html"
       }
@@ -437,6 +493,10 @@
       "tab": "sem"
     },
     "sources": [
+      {
+        "label": "Stata manual [SEM]",
+        "url": "https://www.stata.com/manuals/sem.pdf"
+      },
       {
         "label": "lavaan: SEM and estimation",
         "url": "https://www.lavaan.ugent.be/tutorial/est.html"
@@ -460,6 +520,10 @@
       "deTask": "scale"
     },
     "sources": [
+      {
+        "label": "Stata manual [MV] alpha",
+        "url": "https://www.stata.com/manuals/mvalpha.pdf"
+      },
       {
         "label": "psych: internal consistency and alpha",
         "url": "https://personality-project.org/r/psych/help/alpha.html"
@@ -490,13 +554,13 @@
     "id": "advanced-summary_t1",
     "category": "means",
     "title": "One-sample t-test from summaries",
-    "question": "When should I use One-sample t-test from summaries?",
+    "question": "Does a mean differ from a target value when I only have the mean, SD and n?",
     "what": "Tests whether a population mean differs from a reference value using the sample mean, standard deviation and size.",
-    "use": "Use this dedicated t-tests page when its outcome type and study design match your question. Tests whether a population mean differs from a reference value using the sample mean, standard deviation and size.",
+    "use": "Use it when a report or table gives you a sample's mean, standard deviation and size but not the raw data, and you want to test that mean against a fixed value. In Stata: ttesti 40 72 9 70",
     "data": "Use the named planning inputs; a raw dataset is not required. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read t and its p-value, then the confidence interval: a value outside the interval is one the data reject.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "A report says 40 students averaged 72 (SD 9); is that different from the state mean of 70?",
     "route": {
       "tab": "analysis",
       "analysisId": "summary_t1",
@@ -504,23 +568,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] ttest",
+        "url": "https://www.stata.com/manuals/rttest.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "summary_t1 T-tests"
+    "aliases": "summary_t1 T-tests",
+    "stata": "ttesti 40 72 9 70"
   },
   {
     "id": "advanced-summary_t2",
     "category": "means",
     "title": "Independent t-test from summaries",
-    "question": "When should I use Independent t-test from summaries?",
+    "question": "Do two group means differ when I only have each group's mean, SD and n?",
     "what": "Uses Welch's t-test to compare independent means from two sets of sample summaries.",
-    "use": "Use this dedicated t-tests page when its outcome type and study design match your question. Uses Welch's t-test to compare independent means from two sets of sample summaries.",
+    "use": "Use it to compare two independent groups from published summaries. It uses Welch's version, so the two groups may have different spreads. In Stata: ttesti 30 61.2 8.4 25 55.9 10.1, unequal",
     "data": "Use the named planning inputs; a raw dataset is not required. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the difference in means, its confidence interval and the p-value; the interval tells you how large the gap could plausibly be.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Compare mean turnout reported for 30 urban and 25 rural districts in a paper's table.",
     "route": {
       "tab": "analysis",
       "analysisId": "summary_t2",
@@ -528,23 +597,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] ttest",
+        "url": "https://www.stata.com/manuals/rttest.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "summary_t2 T-tests"
+    "aliases": "summary_t2 T-tests",
+    "stata": "ttesti 30 61.2 8.4 25 55.9 10.1, unequal"
   },
   {
     "id": "advanced-summary_tp",
     "category": "means",
     "title": "Paired t-test from difference summaries",
-    "question": "When should I use Paired t-test from difference summaries?",
+    "question": "Did scores change between two measurements of the same people, from summaries of the change?",
     "what": "Tests the mean within-pair difference using the mean and standard deviation of the differences and the number of complete pairs.",
-    "use": "Use this dedicated t-tests page when its outcome type and study design match your question. Tests the mean within-pair difference using the mean and standard deviation of the differences and the number of complete pairs.",
+    "use": "Use it when you have the mean and SD of the before-after differences and the number of pairs, not the raw pairs. In Stata: ttesti 24 3.1 5.2 0",
     "data": "Use the named planning inputs; a raw dataset is not required. Summary-statistics or count input is available; paired t-tests require summaries of the within-pair differences.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the mean difference, its confidence interval and the p-value. The SD must be of the differences, not of each measurement.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "A study reports that 24 students gained 3.1 points on average (SD of the gains 5.2).",
     "route": {
       "tab": "analysis",
       "analysisId": "summary_tp",
@@ -552,23 +626,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] ttest",
+        "url": "https://www.stata.com/manuals/rttest.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "summary_tp T-tests"
+    "aliases": "summary_tp T-tests",
+    "stata": "ttesti 24 3.1 5.2 0"
   },
   {
     "id": "advanced-prop1",
     "category": "association",
     "title": "One-proportion score test",
-    "question": "When should I use One-proportion score test?",
+    "question": "Is a share different from a target share?",
     "what": "Tests one binary success proportion against a reference proportion and reports a score confidence interval.",
-    "use": "Use this dedicated proportions & categorical tests page when its outcome type and study design match your question. Tests one binary success proportion against a reference proportion and reports a score confidence interval.",
+    "use": "Use it for one yes/no variable, such as the share who voted, tested against a fixed percentage. In Stata: prtest trust == .25",
     "data": "Select y on Setup; each row must represent the observation or measurement required by this design. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the sample proportion, its confidence interval and the p-value of the test against the target.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Is the share of respondents who trust Congress different from 25 percent?",
     "route": {
       "tab": "analysis",
       "analysisId": "prop1",
@@ -576,23 +655,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] prtest",
+        "url": "https://www.stata.com/manuals/rprtest.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "prop1 Proportions & categorical tests"
+    "aliases": "prop1 Proportions & categorical tests",
+    "stata": "prtest trust == .25"
   },
   {
     "id": "advanced-prop2",
     "category": "association",
     "title": "Two-proportion score test",
-    "question": "When should I use Two-proportion score test?",
+    "question": "Do two groups have different shares of yes answers?",
     "what": "Tests the difference between two independent binary success proportions using a pooled-null score test.",
-    "use": "Use this dedicated proportions & categorical tests page when its outcome type and study design match your question. Tests the difference between two independent binary success proportions using a pooled-null score test.",
+    "use": "Use it to compare a yes/no outcome between two independent groups, such as men and women. In Stata: prtest signed, by(young)",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the difference in proportions, its confidence interval and the p-value.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Did a higher share of young people than older people sign the petition?",
     "route": {
       "tab": "analysis",
       "analysisId": "prop2",
@@ -600,23 +684,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] prtest",
+        "url": "https://www.stata.com/manuals/rprtest.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "prop2 Proportions & categorical tests"
+    "aliases": "prop2 Proportions & categorical tests",
+    "stata": "prtest signed, by(young)"
   },
   {
     "id": "advanced-binomial",
     "category": "association",
     "title": "Exact binomial test",
-    "question": "When should I use Exact binomial test?",
+    "question": "Is a share different from a target when the sample is small?",
     "what": "Computes an exact binomial test and Clopper–Pearson interval for a binary success probability.",
-    "use": "Use this dedicated proportions & categorical tests page when its outcome type and study design match your question. Computes an exact binomial test and Clopper–Pearson interval for a binary success probability.",
+    "use": "Use it instead of the one-proportion test when the sample is small or the share is close to 0 or 1, because it does not rely on a normal approximation. In Stata: bitest vote == .5",
     "data": "Select y on Setup; each row must represent the observation or measurement required by this design. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the exact p-value and the Clopper–Pearson interval, which are reliable at any sample size.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "7 of 12 committee votes went to the governor's party; is that more than half?",
     "route": {
       "tab": "analysis",
       "analysisId": "binomial",
@@ -624,23 +713,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] bitest",
+        "url": "https://www.stata.com/manuals/rbitest.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "binomial Proportions & categorical tests"
+    "aliases": "binomial Proportions & categorical tests",
+    "stata": "bitest vote == .5"
   },
   {
     "id": "advanced-gof",
     "category": "association",
     "title": "Chi-square goodness of fit",
-    "question": "When should I use Chi-square goodness of fit?",
+    "question": "Do the observed category counts match the shares I expected?",
     "what": "Compares observed category counts with specified expected probabilities using a chi-square goodness-of-fit test.",
-    "use": "Use this dedicated proportions & categorical tests page when its outcome type and study design match your question. Compares observed category counts with specified expected probabilities using a chi-square goodness-of-fit test.",
+    "use": "Use it to compare one categorical variable's counts with known or hypothesized shares, such as census shares. Stata: not built in; user-written versions exist (findit csgof)",
     "data": "Select group on Setup; each row must represent the observation or measurement required by this design. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read chi-square and its p-value; then look at which categories have the largest gaps between observed and expected counts.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does the party mix in your sample match the official vote shares?",
     "route": {
       "tab": "analysis",
       "analysisId": "gof",
@@ -652,19 +746,20 @@
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "gof Proportions & categorical tests"
+    "aliases": "gof Proportions & categorical tests",
+    "stata": "* not built in; user-written versions exist (findit csgof)"
   },
   {
     "id": "advanced-fisher",
     "category": "association",
     "title": "Fisher exact test",
-    "question": "When should I use Fisher exact test?",
+    "question": "Are two categorical variables related when some cell counts are small?",
     "what": "Tests association in a count table conditional on its margins using Fisher's exact procedure.",
-    "use": "Use this dedicated proportions & categorical tests page when its outcome type and study design match your question. Tests association in a count table conditional on its margins using Fisher's exact procedure.",
+    "use": "Use it instead of chi-square when expected counts in some cells are below 5, as in small samples. In Stata: tabulate female quota, exact",
     "data": "Select group, group2 on Setup; each row must represent the observation or measurement required by this design. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the exact p-value. It tests association only; use the row percentages to describe its direction.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "In 30 municipalities, is having a female mayor related to adopting a gender quota?",
     "route": {
       "tab": "analysis",
       "analysisId": "fisher",
@@ -672,23 +767,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] tabulatetwoway",
+        "url": "https://www.stata.com/manuals/rtabulatetwoway.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "fisher Proportions & categorical tests"
+    "aliases": "fisher Proportions & categorical tests",
+    "stata": "tabulate female quota, exact"
   },
   {
     "id": "advanced-mcnemar",
     "category": "association",
     "title": "McNemar paired binary test",
-    "question": "When should I use McNemar paired binary test?",
+    "question": "Did the share of yes answers change for the same people between two times?",
     "what": "Tests whether the two discordant probabilities are equal for paired binary measurements using McNemar's approximation.",
-    "use": "Use this dedicated proportions & categorical tests page when its outcome type and study design match your question. Tests whether the two discordant probabilities are equal for paired binary measurements using McNemar's approximation.",
+    "use": "Use it for paired yes/no data, such as the same respondents before and after a debate. In Stata: mcc support_after support_before",
     "data": "Select y, y2 on Setup; each row must represent the observation or measurement required by this design. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "It looks only at people who changed their answer. Read chi-square, its p-value and the two change counts.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Did more panel respondents switch to supporting the reform than away from it?",
     "route": {
       "tab": "analysis",
       "analysisId": "mcnemar",
@@ -696,23 +796,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] epitab",
+        "url": "https://www.stata.com/manuals/repitab.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "mcnemar Proportions & categorical tests"
+    "aliases": "mcnemar Proportions & categorical tests",
+    "stata": "mcc support_after support_before"
   },
   {
     "id": "advanced-mcnemar_exact",
     "category": "association",
     "title": "Exact McNemar test",
-    "question": "When should I use Exact McNemar test?",
+    "question": "Did paired yes/no answers change, with few people who switched?",
     "what": "Uses an exact binomial test of the discordant pairs in a paired binary table.",
-    "use": "Use this dedicated proportions & categorical tests page when its outcome type and study design match your question. Uses an exact binomial test of the discordant pairs in a paired binary table.",
+    "use": "Use it instead of McNemar's chi-square when fewer than about 25 people changed their answer. In Stata: mcc vote2 vote1   (the exact p-value is printed)",
     "data": "Select y, y2 on Setup; each row must represent the observation or measurement required by this design. Summary-statistics or count input is available where shown.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the exact p-value from the people who switched; those who answered the same twice do not count.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Only 9 of 60 legislators changed their vote between two readings.",
     "route": {
       "tab": "analysis",
       "analysisId": "mcnemar_exact",
@@ -720,23 +825,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] epitab",
+        "url": "https://www.stata.com/manuals/repitab.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "mcnemar_exact Proportions & categorical tests"
+    "aliases": "mcnemar_exact Proportions & categorical tests",
+    "stata": "mcc vote2 vote1   (the exact p-value is printed)"
   },
   {
     "id": "advanced-mannwhitney",
     "category": "means",
     "title": "Mann–Whitney / Wilcoxon rank-sum",
-    "question": "When should I use Mann–Whitney / Wilcoxon rank-sum?",
+    "question": "Do two independent groups differ when the outcome is skewed or ordinal?",
     "what": "Compares two independent outcome distributions using ranks and reports a rank-biserial effect size.",
-    "use": "Use this dedicated nonparametric tests page when its outcome type and study design match your question. Compares two independent outcome distributions using ranks and reports a rank-biserial effect size.",
+    "use": "Use it instead of a t-test when the outcome is ranked (like a 1 to 5 scale) or strongly skewed. In Stata: ranksum trust, by(urban)",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read z, its p-value and the rank-biserial effect size; it compares whole distributions, not means.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Do trust ratings (1 to 5) differ between urban and rural respondents?",
     "route": {
       "tab": "analysis",
       "analysisId": "mannwhitney",
@@ -744,23 +854,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] ranksum",
+        "url": "https://www.stata.com/manuals/rranksum.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "mannwhitney Nonparametric tests"
+    "aliases": "mannwhitney Nonparametric tests",
+    "stata": "ranksum trust, by(urban)"
   },
   {
     "id": "advanced-signedrank",
     "category": "means",
     "title": "Wilcoxon signed-rank",
-    "question": "When should I use Wilcoxon signed-rank?",
+    "question": "Did paired values change when the differences are skewed?",
     "what": "Tests a symmetric paired-difference distribution about zero using signed ranks; its location estimate is a pseudomedian.",
-    "use": "Use this dedicated nonparametric tests page when its outcome type and study design match your question. Tests a symmetric paired-difference distribution about zero using signed ranks; its location estimate is a pseudomedian.",
+    "use": "Use it instead of a paired t-test for before-after or matched data that are ranked or skewed. In Stata: signrank after = before",
     "data": "Select y, y2 on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read z and its p-value; the location estimate describes a typical change.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Did students' interest in politics (1 to 7) change after the course?",
     "route": {
       "tab": "analysis",
       "analysisId": "signedrank",
@@ -768,23 +883,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] signrank",
+        "url": "https://www.stata.com/manuals/rsignrank.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "signedrank Nonparametric tests"
+    "aliases": "signedrank Nonparametric tests",
+    "stata": "signrank after = before"
   },
   {
     "id": "advanced-kruskal",
     "category": "means",
     "title": "Kruskal–Wallis",
-    "question": "When should I use Kruskal–Wallis?",
+    "question": "Do three or more independent groups differ when the outcome is skewed or ordinal?",
     "what": "Uses outcome ranks to test distributional differences among independent groups.",
-    "use": "Use this dedicated nonparametric tests page when its outcome type and study design match your question. Uses outcome ranks to test distributional differences among independent groups.",
+    "use": "Use it instead of one-way ANOVA for ranked or skewed outcomes across several groups. In Stata: kwallis satisfaction, by(region)",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read chi-square (with ties) and its p-value; follow up with pairwise comparisons to see which groups differ.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does satisfaction with democracy (1 to 4) differ across five regions?",
     "route": {
       "tab": "analysis",
       "analysisId": "kruskal",
@@ -792,23 +912,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] kwallis",
+        "url": "https://www.stata.com/manuals/rkwallis.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "kruskal Nonparametric tests"
+    "aliases": "kruskal Nonparametric tests",
+    "stata": "kwallis satisfaction, by(region)"
   },
   {
     "id": "advanced-friedman",
     "category": "means",
     "title": "Friedman repeated-rank test",
-    "question": "When should I use Friedman repeated-rank test?",
+    "question": "Do people rate several conditions differently, using ranks?",
     "what": "Compares ranks across conditions within complete subjects or blocks.",
-    "use": "Use this dedicated nonparametric tests page when its outcome type and study design match your question. Compares ranks across conditions within complete subjects or blocks.",
+    "use": "Use it when the same people or units rate three or more conditions and the outcome is ranked or skewed. Stata: not built in; user-written versions exist (findit friedman)",
     "data": "Select y, group, subject on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the chi-square statistic and its p-value; then compare the mean ranks of the conditions.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "The same 20 experts rank four policy proposals.",
     "route": {
       "tab": "analysis",
       "analysisId": "friedman",
@@ -820,19 +945,20 @@
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "friedman Nonparametric tests"
+    "aliases": "friedman Nonparametric tests",
+    "stata": "* not built in; user-written versions exist (findit friedman)"
   },
   {
     "id": "advanced-welch_anova",
     "category": "means",
     "title": "Welch one-way ANOVA",
-    "question": "When should I use Welch one-way ANOVA?",
+    "question": "Do group means differ when the groups have different spreads?",
     "what": "Tests independent group means while allowing group variances to differ.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Tests independent group means while allowing group variances to differ.",
+    "use": "Use it instead of classic one-way ANOVA when group variances or sizes differ a lot. Stata: oneway gives Bartlett's test only; Welch's F is user-written (findit welch).  regress spend i.family, vce(robust)  then  testparm i.family  is close",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read F with its adjusted degrees of freedom and the p-value; follow up with Games–Howell comparisons.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Compare average campaign spending across party families with very different spreads.",
     "route": {
       "tab": "analysis",
       "analysisId": "welch_anova",
@@ -840,23 +966,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] oneway",
+        "url": "https://www.stata.com/manuals/roneway.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "welch_anova ANOVA & ANCOVA"
+    "aliases": "welch_anova ANOVA & ANCOVA",
+    "stata": "* oneway gives Bartlett's test only; Welch's F is user-written (findit welch).  regress spend i.family, vce(robust)  then  testparm i.family  is close"
   },
   {
     "id": "advanced-factorial",
     "category": "means",
     "title": "Factorial ANOVA",
-    "question": "When should I use Factorial ANOVA?",
+    "question": "Do two or more categorical factors, and their combination, affect a mean?",
     "what": "Tests main effects and interactions among categorical factors using a linear model with type II or III joint tests.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Tests main effects and interactions among categorical factors using a linear model with type II or III joint tests.",
+    "use": "Use it when the outcome is numeric and you have two or more grouping factors, such as treatment and gender. In Stata: anova turnout message##agegroup",
     "data": "Select y, factors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the interaction first: if it matters, describe each factor's effect within levels of the other.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does a get-out-the-vote message work differently for young and older voters?",
     "route": {
       "tab": "analysis",
       "analysisId": "factorial",
@@ -864,23 +995,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] anova",
+        "url": "https://www.stata.com/manuals/ranova.pdf"
+      },
+      {
         "label": "car package documentation",
         "url": "https://cran.r-project.org/package=car"
       }
     ],
-    "aliases": "factorial ANOVA & ANCOVA"
+    "aliases": "factorial ANOVA & ANCOVA",
+    "stata": "anova turnout message##agegroup"
   },
   {
     "id": "advanced-ancova",
     "category": "means",
     "title": "ANCOVA",
-    "question": "When should I use ANCOVA?",
+    "question": "Do groups differ after taking a numeric covariate into account?",
     "what": "Compares groups while adjusting for selected numeric covariates, with optional group-by-covariate interactions.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Compares groups while adjusting for selected numeric covariates, with optional group-by-covariate interactions.",
+    "use": "Use it to compare group means while holding a numeric covariate, such as a pretest score, constant. In Stata: anova final i.method c.pretest",
     "data": "Select y, group, covariates on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the group effect adjusted for the covariate; check whether the covariate's slope differs by group.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Do three teaching methods differ in final scores after adjusting for the pretest?",
     "route": {
       "tab": "analysis",
       "analysisId": "ancova",
@@ -888,23 +1024,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] anova",
+        "url": "https://www.stata.com/manuals/ranova.pdf"
+      },
+      {
         "label": "car package documentation",
         "url": "https://cran.r-project.org/package=car"
       }
     ],
-    "aliases": "ancova ANOVA & ANCOVA"
+    "aliases": "ancova ANOVA & ANCOVA",
+    "stata": "anova final i.method c.pretest"
   },
   {
     "id": "advanced-repeated",
     "category": "means",
     "title": "Repeated-measures ANOVA",
-    "question": "When should I use Repeated-measures ANOVA?",
+    "question": "Does a mean change across three or more measurements of the same people?",
     "what": "Tests within-subject condition effects in a complete repeated-measures design, including sphericity corrections.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Tests within-subject condition effects in a complete repeated-measures design, including sphericity corrections.",
+    "use": "Use it when each person is measured under every condition or at every wave. In Stata: anova trust id wave, repeated(wave)",
     "data": "Select y, subject, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the within-subject F test and its corrected p-value (Greenhouse–Geisser) when sphericity fails.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does trust in government change across three survey waves of the same panel?",
     "route": {
       "tab": "analysis",
       "analysisId": "repeated",
@@ -912,23 +1053,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] anova",
+        "url": "https://www.stata.com/manuals/ranova.pdf"
+      },
+      {
         "label": "car package documentation",
         "url": "https://cran.r-project.org/package=car"
       }
     ],
-    "aliases": "repeated ANOVA & ANCOVA"
+    "aliases": "repeated ANOVA & ANCOVA",
+    "stata": "anova trust id wave, repeated(wave)"
   },
   {
     "id": "advanced-tukey",
     "category": "means",
     "title": "Tukey comparisons",
-    "question": "When should I use Tukey comparisons?",
+    "question": "Which pairs of groups differ after an ANOVA?",
     "what": "Makes simultaneous pairwise mean comparisons using Tukey's studentized-range procedure.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Makes simultaneous pairwise mean comparisons using Tukey's studentized-range procedure.",
+    "use": "Use it after a significant one-way ANOVA to compare every pair of groups while controlling for testing many pairs. In Stata: pwmean income, over(region) mcompare(tukey) effects",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read each pair's difference, adjusted confidence interval and adjusted p-value.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "After finding that income differs across four regions, which regions differ from each other?",
     "route": {
       "tab": "analysis",
       "analysisId": "tukey",
@@ -936,23 +1082,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] pwmean",
+        "url": "https://www.stata.com/manuals/rpwmean.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "tukey ANOVA & ANCOVA"
+    "aliases": "tukey ANOVA & ANCOVA",
+    "stata": "pwmean income, over(region) mcompare(tukey) effects"
   },
   {
     "id": "advanced-gameshowell",
     "category": "means",
     "title": "Games–Howell comparisons",
-    "question": "When should I use Games–Howell comparisons?",
+    "question": "Which pairs of groups differ when the groups have unequal spreads?",
     "what": "Makes simultaneous pairwise mean comparisons with unequal variances and Welch degrees of freedom.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Makes simultaneous pairwise mean comparisons with unequal variances and Welch degrees of freedom.",
+    "use": "Use it instead of Tukey after a Welch ANOVA, when group variances differ. Stata: not built in; user-written versions exist (findit games-howell).  pwmean gives Tukey, Dunnett and others",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read each pair's difference, interval and adjusted p-value.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Which party families differ in spending when their spreads are very different?",
     "route": {
       "tab": "analysis",
       "analysisId": "gameshowell",
@@ -960,23 +1111,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] pwmean",
+        "url": "https://www.stata.com/manuals/rpwmean.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "gameshowell ANOVA & ANCOVA"
+    "aliases": "gameshowell ANOVA & ANCOVA",
+    "stata": "* not built in; user-written versions exist (findit games-howell).  pwmean gives Tukey, Dunnett and others"
   },
   {
     "id": "advanced-dunnett",
     "category": "means",
     "title": "Dunnett comparisons",
-    "question": "When should I use Dunnett comparisons?",
+    "question": "Does each treatment group differ from one control group?",
     "what": "Compares treatment means with one selected control group while controlling familywise error.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Compares treatment means with one selected control group while controlling familywise error.",
+    "use": "Use it when you only care about comparing each group with a single control, not every pair. In Stata: pwmean turnout, over(message) mcompare(dunnett) effects",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read each treatment-versus-control difference and its adjusted p-value.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Compare three messages with the no-message control group.",
     "route": {
       "tab": "analysis",
       "analysisId": "dunnett",
@@ -984,23 +1140,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] pwmean",
+        "url": "https://www.stata.com/manuals/rpwmean.pdf"
+      },
+      {
         "label": "multcomp package documentation",
         "url": "https://cran.r-project.org/package=multcomp"
       }
     ],
-    "aliases": "dunnett ANOVA & ANCOVA"
+    "aliases": "dunnett ANOVA & ANCOVA",
+    "stata": "pwmean turnout, over(message) mcompare(dunnett) effects"
   },
   {
     "id": "advanced-contrasts",
     "category": "means",
     "title": "Planned contrasts",
-    "question": "When should I use Planned contrasts?",
+    "question": "Does a specific planned comparison of group means hold?",
     "what": "Tests prespecified linear combinations of group means with a chosen multiplicity adjustment.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Tests prespecified linear combinations of group means with a chosen multiplicity adjustment.",
+    "use": "Use it when you decided before seeing the data which combination of groups to compare. In Stata: anova y group  then  contrast {group -2 1 1}",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read each contrast's estimate, confidence interval and adjusted p-value.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Is the average of the two treatment groups different from the control?",
     "route": {
       "tab": "analysis",
       "analysisId": "contrasts",
@@ -1008,23 +1169,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] contrast",
+        "url": "https://www.stata.com/manuals/rcontrast.pdf"
+      },
+      {
         "label": "multcomp package documentation",
         "url": "https://cran.r-project.org/package=multcomp"
       }
     ],
-    "aliases": "contrasts ANOVA & ANCOVA"
+    "aliases": "contrasts ANOVA & ANCOVA",
+    "stata": "anova y group  then  contrast {group -2 1 1}"
   },
   {
     "id": "advanced-pairwise",
     "category": "means",
     "title": "Adjusted pairwise comparisons",
-    "question": "When should I use Adjusted pairwise comparisons?",
+    "question": "Which pairs differ, with p-values adjusted for many tests?",
     "what": "Runs pairwise Welch or rank-sum comparisons and adjusts their p-values for multiple testing.",
-    "use": "Use this dedicated anova & ancova page when its outcome type and study design match your question. Runs pairwise Welch or rank-sum comparisons and adjusts their p-values for multiple testing.",
+    "use": "Use it for all pairwise comparisons with Bonferroni, Holm or a similar correction. In Stata: pwmean y, over(group) mcompare(bonferroni) effects",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the adjusted p-values; the unadjusted ones overstate how many differences are real.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Compare attitudes across six age groups, pair by pair.",
     "route": {
       "tab": "analysis",
       "analysisId": "pairwise",
@@ -1032,23 +1198,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] pwmean",
+        "url": "https://www.stata.com/manuals/rpwmean.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "pairwise ANOVA & ANCOVA"
+    "aliases": "pairwise ANOVA & ANCOVA",
+    "stata": "pwmean y, over(group) mcompare(bonferroni) effects"
   },
   {
     "id": "advanced-multinomial",
     "category": "regression",
     "title": "Multinomial logistic",
-    "question": "When should I use Multinomial logistic?",
+    "question": "What predicts a choice among three or more unordered options?",
     "what": "Models an unordered outcome with three or more categories using category-specific log odds relative to a reference.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Models an unordered outcome with three or more categories using category-specific log odds relative to a reference.",
+    "use": "Use it when the outcome is a category with no order, such as party vote choice. In Stata: mlogit vote age educ i.woman, baseoutcome(0) rrr",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read each coefficient as the change in log odds of that category relative to the base category; relative-risk ratios are easier to explain.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "What predicts voting Left, Center or Right rather than abstaining?",
     "route": {
       "tab": "analysis",
       "analysisId": "multinomial",
@@ -1056,23 +1227,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] mlogit",
+        "url": "https://www.stata.com/manuals/rmlogit.pdf"
+      },
+      {
         "label": "nnet package documentation",
         "url": "https://cran.r-project.org/package=nnet"
       }
     ],
-    "aliases": "multinomial Regression"
+    "aliases": "multinomial Regression",
+    "stata": "mlogit vote age educ i.woman, baseoutcome(0) rrr"
   },
   {
     "id": "advanced-probit",
     "category": "regression",
     "title": "Binary probit",
-    "question": "When should I use Binary probit?",
+    "question": "What predicts a yes/no outcome, with a probit link?",
     "what": "Models a binary outcome with a normal cumulative-distribution link.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Models a binary outcome with a normal cumulative-distribution link.",
+    "use": "Use it like logit for a binary outcome when your field or a model you replicate uses probit. In Stata: probit voted educ age  then  margins, dydx(*)",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Coefficients are in standard-normal units; read average marginal effects for changes in probability.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does education predict whether someone voted?",
     "route": {
       "tab": "analysis",
       "analysisId": "probit",
@@ -1080,23 +1256,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] probit",
+        "url": "https://www.stata.com/manuals/rprobit.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "probit Regression"
+    "aliases": "probit Regression",
+    "stata": "probit voted educ age  then  margins, dydx(*)"
   },
   {
     "id": "advanced-negbin",
     "category": "regression",
     "title": "Negative-binomial",
-    "question": "When should I use Negative-binomial?",
+    "question": "What predicts a count when the counts vary more than Poisson allows?",
     "what": "Models an overdispersed count outcome using a negative-binomial mean-variance relationship.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Models an overdispersed count outcome using a negative-binomial mean-variance relationship.",
+    "use": "Use it for count outcomes, such as the number of protests, when the variance is larger than the mean. In Stata: nbreg bills seniority i.party, irr",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read incidence-rate ratios; check the alpha test to see whether Poisson would have been enough.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "What predicts the number of bills a legislator sponsors?",
     "route": {
       "tab": "analysis",
       "analysisId": "negbin",
@@ -1104,23 +1285,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] nbreg",
+        "url": "https://www.stata.com/manuals/rnbreg.pdf"
+      },
+      {
         "label": "MASS package documentation",
         "url": "https://cran.r-project.org/package=MASS"
       }
     ],
-    "aliases": "negbin Regression"
+    "aliases": "negbin Regression",
+    "stata": "nbreg bills seniority i.party, irr"
   },
   {
     "id": "advanced-hurdle",
     "category": "regression",
     "title": "Hurdle count model",
-    "question": "When should I use Hurdle count model?",
+    "question": "What predicts whether a count is zero, and how large it is when it is not?",
     "what": "Separates whether a count is zero from a zero-truncated model of its positive values.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Separates whether a count is zero from a zero-truncated model of its positive values.",
+    "use": "Use it when zeros come from a separate decision, such as whether to donate at all, and positive counts from another. Stata: churdle is for continuous outcomes; for counts: ssc install hnblogit",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the binary part (any versus none) and the count part (how many, given some) separately.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "What predicts whether a citizen contacts officials at all, and how often?",
     "route": {
       "tab": "analysis",
       "analysisId": "hurdle",
@@ -1132,19 +1318,20 @@
         "url": "https://cran.r-project.org/package=pscl"
       }
     ],
-    "aliases": "hurdle Regression"
+    "aliases": "hurdle Regression",
+    "stata": "* churdle is for continuous outcomes; for counts: ssc install hnblogit"
   },
   {
     "id": "advanced-zeroinfl",
     "category": "regression",
     "title": "Zero-inflated count model",
-    "question": "When should I use Zero-inflated count model?",
+    "question": "What predicts a count with more zeros than a count model expects?",
     "what": "Combines a structural-zero process with a count process that can also generate zeros.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Combines a structural-zero process with a count process that can also generate zeros.",
+    "use": "Use it when some units can never have the event (structural zeros) and others can have zero by chance. In Stata: zinb protests pop i.region, inflate(urban) irr",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the inflation part (who is always zero) and the count part separately; compare with a plain negative binomial.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Number of protests in municipalities where many never protest.",
     "route": {
       "tab": "analysis",
       "analysisId": "zeroinfl",
@@ -1152,23 +1339,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] zinb",
+        "url": "https://www.stata.com/manuals/rzinb.pdf"
+      },
+      {
         "label": "pscl package documentation",
         "url": "https://cran.r-project.org/package=pscl"
       }
     ],
-    "aliases": "zeroinfl Regression"
+    "aliases": "zeroinfl Regression",
+    "stata": "zinb protests pop i.region, inflate(urban) irr"
   },
   {
     "id": "advanced-robustreg",
     "category": "regression",
     "title": "Robust linear regression",
-    "question": "When should I use Robust linear regression?",
+    "question": "How do the coefficients change if a few large outliers are down-weighted?",
     "what": "Fits a Huber M-estimator to reduce the influence of large response residuals; this differs from robust standard errors.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Fits a Huber M-estimator to reduce the influence of large response residuals; this differs from robust standard errors.",
+    "use": "Use it to check whether a regression depends on a few extreme cases. It changes the estimates, not only the standard errors. In Stata: rreg spending gdp",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Compare its coefficients with ordinary regression; big changes mean outliers drive the result.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Is the link between GDP and spending driven by two oil states?",
     "route": {
       "tab": "analysis",
       "analysisId": "robustreg",
@@ -1176,23 +1368,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] rreg",
+        "url": "https://www.stata.com/manuals/rrreg.pdf"
+      },
+      {
         "label": "MASS package documentation",
         "url": "https://cran.r-project.org/package=MASS"
       }
     ],
-    "aliases": "robustreg Regression"
+    "aliases": "robustreg Regression",
+    "stata": "rreg spending gdp"
   },
   {
     "id": "advanced-quantile",
     "category": "regression",
     "title": "Quantile regression",
-    "question": "When should I use Quantile regression?",
+    "question": "Does a predictor shift the median or the top of the outcome, not just its mean?",
     "what": "Models a selected conditional outcome quantile instead of the conditional mean.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Models a selected conditional outcome quantile instead of the conditional mean.",
+    "use": "Use it when the effect may differ across the outcome's distribution, such as at low and high incomes. In Stata: qreg income educ, quantile(.5)",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read each coefficient as the change in that quantile; compare several quantiles.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does education raise the 90th percentile of income more than the median?",
     "route": {
       "tab": "analysis",
       "analysisId": "quantile",
@@ -1200,23 +1397,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] qreg",
+        "url": "https://www.stata.com/manuals/rqreg.pdf"
+      },
+      {
         "label": "quantreg package documentation",
         "url": "https://cran.r-project.org/package=quantreg"
       }
     ],
-    "aliases": "quantile Regression"
+    "aliases": "quantile Regression",
+    "stata": "qreg income educ, quantile(.5)"
   },
   {
     "id": "advanced-spline",
     "category": "regression",
     "title": "Natural-spline regression",
-    "question": "When should I use Natural-spline regression?",
+    "question": "Is a predictor's effect curved rather than a straight line?",
     "what": "Fits a natural cubic spline to represent smooth nonlinear predictor effects within a linear model.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Fits a natural cubic spline to represent smooth nonlinear predictor effects within a linear model.",
+    "use": "Use it when a scatter plot shows a bend that a straight line misses, such as age effects. In Stata: mkspline agesp = age, cubic nknots(4)  then  regress turnout agesp*",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the plotted fitted curve rather than the individual spline coefficients.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does turnout rise with age and then fall after 70?",
     "route": {
       "tab": "analysis",
       "analysisId": "spline",
@@ -1224,23 +1426,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] mkspline",
+        "url": "https://www.stata.com/manuals/rmkspline.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "spline Regression"
+    "aliases": "spline Regression",
+    "stata": "mkspline agesp = age, cubic nknots(4)  then  regress turnout agesp*"
   },
   {
     "id": "advanced-gam",
     "category": "regression",
     "title": "Generalized additive model",
-    "question": "When should I use Generalized additive model?",
+    "question": "What shape does each predictor's effect take, without choosing it in advance?",
     "what": "Estimates penalized smooth predictor effects with a chosen response distribution using a generalized additive model.",
-    "use": "Use this dedicated regression page when its outcome type and study design match your question. Estimates penalized smooth predictor effects with a chosen response distribution using a generalized additive model.",
+    "use": "Use it to let the data show smooth curves for several numeric predictors at once. Stata: no built-in command (npregress kernel is the nearest)",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the smooth-term plots and their effective degrees of freedom; near 1 means close to a line.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "How do age and income each relate to political interest?",
     "route": {
       "tab": "analysis",
       "analysisId": "gam",
@@ -1252,19 +1459,20 @@
         "url": "https://cran.r-project.org/package=mgcv"
       }
     ],
-    "aliases": "gam Regression"
+    "aliases": "gam Regression",
+    "stata": "* no built-in command (npregress kernel is the nearest)"
   },
   {
     "id": "advanced-mixed",
     "category": "regression",
     "title": "Linear mixed-effects model",
-    "question": "When should I use Linear mixed-effects model?",
+    "question": "How much do outcomes vary between groups, and what predicts them, with nested data?",
     "what": "Fits a linear random-intercept model, optionally adding a random slope within groups.",
-    "use": "Use this dedicated multilevel & panel models page when its outcome type and study design match your question. Fits a linear random-intercept model, optionally adding a random slope within groups.",
+    "use": "Use it when people are nested in groups, such as students in schools or respondents in countries. In Stata: mixed score income || school:",
     "data": "Select y, predictors, subject on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the fixed effects like regression coefficients, and the variance of the random intercept for how much groups differ.",
     "caution": "Check cluster count, within-group variation, model identification and convergence. Random effects need defensible exogeneity assumptions; dynamic GMM additionally requires valid instruments and serial-correlation checks.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Do student test scores depend on family income, with schools varying?",
     "route": {
       "tab": "analysis",
       "analysisId": "mixed",
@@ -1272,23 +1480,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [ME] mixed",
+        "url": "https://www.stata.com/manuals/memixed.pdf"
+      },
+      {
         "label": "lme4 package documentation",
         "url": "https://cran.r-project.org/package=lme4"
       }
     ],
-    "aliases": "mixed Multilevel & panel models"
+    "aliases": "mixed Multilevel & panel models",
+    "stata": "mixed score income || school:"
   },
   {
     "id": "advanced-glmm",
     "category": "regression",
     "title": "Generalized mixed-effects model",
-    "question": "When should I use Generalized mixed-effects model?",
+    "question": "What predicts a yes/no or count outcome in nested data?",
     "what": "Fits binary or count regression with group-specific random intercepts and optional random slopes.",
-    "use": "Use this dedicated multilevel & panel models page when its outcome type and study design match your question. Fits binary or count regression with group-specific random intercepts and optional random slopes.",
+    "use": "Use it for binary or count outcomes when observations are grouped, such as voters within districts. In Stata: melogit voted age || district:, or",
     "data": "Select y, predictors, subject on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read odds or rate ratios for the predictors and the group variance for between-group differences.",
     "caution": "Check cluster count, within-group variation, model identification and convergence. Random effects need defensible exogeneity assumptions; dynamic GMM additionally requires valid instruments and serial-correlation checks.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does age predict voting, with districts varying in turnout?",
     "route": {
       "tab": "analysis",
       "analysisId": "glmm",
@@ -1296,23 +1509,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [ME] melogit",
+        "url": "https://www.stata.com/manuals/memelogit.pdf"
+      },
+      {
         "label": "lme4 package documentation",
         "url": "https://cran.r-project.org/package=lme4"
       }
     ],
-    "aliases": "glmm Multilevel & panel models"
+    "aliases": "glmm Multilevel & panel models",
+    "stata": "melogit voted age || district:, or"
   },
   {
     "id": "advanced-panel_fe",
     "category": "regression",
     "title": "Panel fixed effects",
-    "question": "When should I use Panel fixed effects?",
+    "question": "What changes in an outcome when a predictor changes within the same unit over time?",
     "what": "Estimates within-panel associations after removing individual, time or two-way fixed effects.",
-    "use": "Use this dedicated multilevel & panel models page when its outcome type and study design match your question. Estimates within-panel associations after removing individual, time or two-way fixed effects.",
+    "use": "Use it with panel data to remove stable differences between units, such as countries. In Stata: xtset country year  then  xtreg democracy gdp, fe vce(cluster country)",
     "data": "Select y, predictors, subject, time on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read coefficients as within-unit associations; stable traits drop out.",
     "caution": "Check cluster count, within-group variation, model identification and convergence. Random effects need defensible exogeneity assumptions; dynamic GMM additionally requires valid instruments and serial-correlation checks.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does a country's democracy score rise when its GDP rises?",
     "route": {
       "tab": "analysis",
       "analysisId": "panel_fe",
@@ -1320,23 +1538,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [XT] xtreg",
+        "url": "https://www.stata.com/manuals/xtxtreg.pdf"
+      },
+      {
         "label": "plm package documentation",
         "url": "https://cran.r-project.org/package=plm"
       }
     ],
-    "aliases": "panel_fe Multilevel & panel models"
+    "aliases": "panel_fe Multilevel & panel models",
+    "stata": "xtset country year  then  xtreg democracy gdp, fe vce(cluster country)"
   },
   {
     "id": "advanced-panel_re",
     "category": "regression",
     "title": "Panel random effects",
-    "question": "When should I use Panel random effects?",
+    "question": "What predicts a panel outcome, assuming unit effects are unrelated to the predictors?",
     "what": "Fits a panel random-effects model that assumes the random effects are uncorrelated with included predictors.",
-    "use": "Use this dedicated multilevel & panel models page when its outcome type and study design match your question. Fits a panel random-effects model that assumes the random effects are uncorrelated with included predictors.",
+    "use": "Use it with panel data when you also need effects of traits that do not change over time. In Stata: xtreg support educ i.region, re",
     "data": "Select y, predictors, subject, time on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read coefficients and the share of variance due to units (rho); a Hausman test compares it with fixed effects.",
     "caution": "Check cluster count, within-group variation, model identification and convergence. Random effects need defensible exogeneity assumptions; dynamic GMM additionally requires valid instruments and serial-correlation checks.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does region, which never changes, predict party support across waves?",
     "route": {
       "tab": "analysis",
       "analysisId": "panel_re",
@@ -1344,23 +1567,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [XT] xtreg",
+        "url": "https://www.stata.com/manuals/xtxtreg.pdf"
+      },
+      {
         "label": "plm package documentation",
         "url": "https://cran.r-project.org/package=plm"
       }
     ],
-    "aliases": "panel_re Multilevel & panel models"
+    "aliases": "panel_re Multilevel & panel models",
+    "stata": "xtreg support educ i.region, re"
   },
   {
     "id": "advanced-panel_dynamic",
     "category": "regression",
     "title": "Dynamic panel GMM",
-    "question": "When should I use Dynamic panel GMM?",
+    "question": "How does an outcome depend on its own past in a short panel?",
     "what": "Fits a collapsed-instrument, two-step difference-GMM model with a lagged outcome for panel data.",
-    "use": "Use this dedicated multilevel & panel models page when its outcome type and study design match your question. Fits a collapsed-instrument, two-step difference-GMM model with a lagged outcome for panel data.",
+    "use": "Use it when last period's outcome affects this period's, with many units and few periods. In Stata: xtabond protests gdp, lags(1)",
     "data": "Select y, predictors, subject, time on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the lagged outcome's coefficient, then check the Arellano–Bond AR(2) test and the Hansen test.",
     "caution": "Check cluster count, within-group variation, model identification and convergence. Random effects need defensible exogeneity assumptions; dynamic GMM additionally requires valid instruments and serial-correlation checks.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does last year's protest count predict this year's, across 100 cities?",
     "route": {
       "tab": "analysis",
       "analysisId": "panel_dynamic",
@@ -1368,23 +1596,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [XT] xtabond",
+        "url": "https://www.stata.com/manuals/xtxtabond.pdf"
+      },
+      {
         "label": "plm package documentation",
         "url": "https://cran.r-project.org/package=plm"
       }
     ],
-    "aliases": "panel_dynamic Multilevel & panel models"
+    "aliases": "panel_dynamic Multilevel & panel models",
+    "stata": "xtabond protests gdp, lags(1)"
   },
   {
     "id": "advanced-decompose",
     "category": "time",
     "title": "Seasonal decomposition (STL)",
-    "question": "When should I use Seasonal decomposition (STL)?",
+    "question": "What part of a series is trend, what part is season, and what is left?",
     "what": "Separates a regularly spaced seasonal series into additive trend, seasonal and remainder components using STL.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Separates a regularly spaced seasonal series into additive trend, seasonal and remainder components using STL.",
+    "use": "Use it on a regularly spaced series with a seasonal cycle, such as monthly approval ratings. Stata: Stata has no STL; tssmooth ma  gives a moving-average trend",
     "data": "Select y, time on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Look at the trend line first, then the size of the seasonal swing compared with the remainder.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Separate the seasonal pattern from the trend in monthly homicide counts.",
     "route": {
       "tab": "analysis",
       "analysisId": "decompose",
@@ -1392,23 +1625,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] tssmooth",
+        "url": "https://www.stata.com/manuals/tstssmooth.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "decompose Time series"
+    "aliases": "decompose Time series",
+    "stata": "* Stata has no STL; tssmooth ma  gives a moving-average trend"
   },
   {
     "id": "advanced-naive",
     "category": "time",
     "title": "Naïve forecast",
-    "question": "When should I use Naïve forecast?",
+    "question": "What is a simple baseline forecast for a series?",
     "what": "Forecasts every future period using the last observed value and provides prediction intervals.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Forecasts every future period using the last observed value and provides prediction intervals.",
+    "use": "Use it as a baseline: every future value equals the last observed value. Any serious model should beat it. In Stata: tsappend, add(5)  then  replace y = L.y if missing(y)",
     "data": "Select y, time on Setup; each row must represent the observation or measurement required by this design. Individual 0/1 records can instead be prepared as annual proportions, with an optional population weight and a required preview. Fourteen years provide fourteen time points, regardless of the number of individuals.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Compare other forecasts' errors with this one's.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Forecast next year's turnout as this year's turnout.",
     "route": {
       "tab": "analysis",
       "analysisId": "naive",
@@ -1416,23 +1654,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] tsappend",
+        "url": "https://www.stata.com/manuals/tstsappend.pdf"
+      },
+      {
         "label": "forecast package documentation",
         "url": "https://cran.r-project.org/package=forecast"
       }
     ],
-    "aliases": "naive Time series"
+    "aliases": "naive Time series",
+    "stata": "tsappend, add(5)  then  replace y = L.y if missing(y)"
   },
   {
     "id": "advanced-snaive",
     "category": "time",
     "title": "Seasonal naïve forecast",
-    "question": "When should I use Seasonal naïve forecast?",
+    "question": "What is a simple baseline forecast for a seasonal series?",
     "what": "Forecasts each future seasonal position using its last observed value in the preceding cycle.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Forecasts each future seasonal position using its last observed value in the preceding cycle.",
+    "use": "Use it as a seasonal baseline: each month is forecast by the same month last year. In Stata: tsappend, add(12)  then  replace y = L12.y if missing(y)",
     "data": "Select y, time on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Compare other seasonal forecasts' errors with this one's.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Forecast each month of tourism arrivals with last year's same month.",
     "route": {
       "tab": "analysis",
       "analysisId": "snaive",
@@ -1440,23 +1683,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] tsappend",
+        "url": "https://www.stata.com/manuals/tstsappend.pdf"
+      },
+      {
         "label": "forecast package documentation",
         "url": "https://cran.r-project.org/package=forecast"
       }
     ],
-    "aliases": "snaive Time series"
+    "aliases": "snaive Time series",
+    "stata": "tsappend, add(12)  then  replace y = L12.y if missing(y)"
   },
   {
     "id": "advanced-drift",
     "category": "time",
     "title": "Random walk with drift",
-    "question": "When should I use Random walk with drift?",
+    "question": "What is a baseline forecast for a series with a steady trend?",
     "what": "Extends the average observed change from the first to the last time point as a random walk with drift.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Extends the average observed change from the first to the last time point as a random walk with drift.",
+    "use": "Use it as a trend baseline: the series keeps its average past change. Stata: no built-in command: regress D.y, then add the constant to the last value",
     "data": "Select y, time on Setup; each row must represent the observation or measurement required by this design. Individual 0/1 records can instead be prepared as annual proportions, with an optional population weight and a required preview. Fourteen years provide fourteen time points, regardless of the number of individuals.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Compare other forecasts with it; a model that cannot beat it adds little.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Forecast population growth by extending its average yearly change.",
     "route": {
       "tab": "analysis",
       "analysisId": "drift",
@@ -1468,19 +1716,20 @@
         "url": "https://cran.r-project.org/package=forecast"
       }
     ],
-    "aliases": "drift Time series"
+    "aliases": "drift Time series",
+    "stata": "* no built-in command: regress D.y, then add the constant to the last value"
   },
   {
     "id": "advanced-ets",
     "category": "time",
     "title": "Exponential smoothing / ETS",
-    "question": "When should I use Exponential smoothing / ETS?",
+    "question": "How do level, trend and season combine to forecast a series?",
     "what": "Forecasts level, trend and seasonal patterns with an automatically selected exponential-smoothing state-space model.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Forecasts level, trend and seasonal patterns with an automatically selected exponential-smoothing state-space model.",
+    "use": "Use it for short-term forecasts of series with a trend or seasonal pattern. In Stata: tssmooth hwinters f = y, forecast(8)",
     "data": "Select y, time on Setup; each row must represent the observation or measurement required by this design. Individual 0/1 records can instead be prepared as annual proportions, with an optional population weight and a required preview. Fourteen years provide fourteen time points, regardless of the number of individuals.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the chosen model type and the forecast intervals, which widen with the horizon.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Forecast quarterly unemployment for the next two years.",
     "route": {
       "tab": "analysis",
       "analysisId": "ets",
@@ -1488,23 +1737,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] tssmooth",
+        "url": "https://www.stata.com/manuals/tstssmooth.pdf"
+      },
+      {
         "label": "forecast package documentation",
         "url": "https://cran.r-project.org/package=forecast"
       }
     ],
-    "aliases": "ets Time series"
+    "aliases": "ets Time series",
+    "stata": "tssmooth hwinters f = y, forecast(8)"
   },
   {
     "id": "advanced-arima",
     "category": "time",
     "title": "ARIMA",
-    "question": "When should I use ARIMA?",
+    "question": "How does a series depend on its own past values and past shocks?",
     "what": "Fits autoregression, differencing and moving-average terms to a regularly spaced series, then forecasts it.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Fits autoregression, differencing and moving-average terms to a regularly spaced series, then forecasts it.",
+    "use": "Use it to model and forecast one regularly spaced series without seasonality. In Stata: arima inflation, arima(1,1,1)",
     "data": "Select y, time on Setup; each row must represent the observation or measurement required by this design. Individual 0/1 records can instead be prepared as annual proportions, with an optional population weight and a required preview. Fourteen years provide fourteen time points, regardless of the number of individuals.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the AR and MA terms, then check that residuals look like white noise (Ljung–Box test).",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Model and forecast yearly inflation.",
     "route": {
       "tab": "analysis",
       "analysisId": "arima",
@@ -1512,23 +1766,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] arima",
+        "url": "https://www.stata.com/manuals/tsarima.pdf"
+      },
+      {
         "label": "forecast package documentation",
         "url": "https://cran.r-project.org/package=forecast"
       }
     ],
-    "aliases": "arima Time series"
+    "aliases": "arima Time series",
+    "stata": "arima inflation, arima(1,1,1)"
   },
   {
     "id": "advanced-sarima",
     "category": "time",
     "title": "Seasonal ARIMA",
-    "question": "When should I use Seasonal ARIMA?",
+    "question": "How does a series depend on its past, including the same season last year?",
     "what": "Adds seasonal autoregression, differencing and moving-average terms to ARIMA forecasting.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Adds seasonal autoregression, differencing and moving-average terms to ARIMA forecasting.",
+    "use": "Use it for seasonal series, such as monthly or quarterly data with a yearly cycle. In Stata: arima y, arima(1,1,1) sarima(1,1,1,12)",
     "data": "Select y, time on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the seasonal and non-seasonal terms, then check the residual tests.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Forecast monthly electricity demand.",
     "route": {
       "tab": "analysis",
       "analysisId": "sarima",
@@ -1536,23 +1795,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] arima",
+        "url": "https://www.stata.com/manuals/tsarima.pdf"
+      },
+      {
         "label": "forecast package documentation",
         "url": "https://cran.r-project.org/package=forecast"
       }
     ],
-    "aliases": "sarima Time series"
+    "aliases": "sarima Time series",
+    "stata": "arima y, arima(1,1,1) sarima(1,1,1,12)"
   },
   {
     "id": "advanced-tsreg",
     "category": "time",
     "title": "Time-series regression with predictors",
-    "question": "When should I use Time-series regression with predictors?",
+    "question": "What predicts a time series once its own autocorrelation is accounted for?",
     "what": "Fits regression with ARIMA errors, optional Fourier seasonality and supplied future explanatory-variable values.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Fits regression with ARIMA errors, optional Fourier seasonality and supplied future explanatory-variable values.",
+    "use": "Use it to estimate effects of predictors on a series while modelling correlated errors. In Stata: arima approval unemp, ar(1)",
     "data": "Select y, time, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read predictor coefficients as in regression; the ARMA terms handle the leftover correlation.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Does unemployment predict presidential approval month to month?",
     "route": {
       "tab": "analysis",
       "analysisId": "tsreg",
@@ -1560,23 +1824,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] arima",
+        "url": "https://www.stata.com/manuals/tsarima.pdf"
+      },
+      {
         "label": "forecast package documentation",
         "url": "https://cran.r-project.org/package=forecast"
       }
     ],
-    "aliases": "tsreg Time series"
+    "aliases": "tsreg Time series",
+    "stata": "arima approval unemp, ar(1)"
   },
   {
     "id": "advanced-ardl",
     "category": "time",
     "title": "Distributed-lag / ARDL",
-    "question": "When should I use Distributed-lag / ARDL?",
+    "question": "How do current and past values of a predictor affect an outcome over time?",
     "what": "Models a current outcome using its own lags and current and lagged explanatory variables.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Models a current outcome using its own lags and current and lagged explanatory variables.",
+    "use": "Use it when effects build up over several periods, such as policy effects that take time. Stata: user-written: ssc install ardl  then  ardl y x, lags(2 2)",
     "data": "Select y, time, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read short-run (current) and long-run (summed) effects.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "How do past interest-rate changes affect housing starts?",
     "route": {
       "tab": "analysis",
       "analysisId": "ardl",
@@ -1588,19 +1857,20 @@
         "url": "https://cran.r-project.org/package=ARDL"
       }
     ],
-    "aliases": "ardl Time series"
+    "aliases": "ardl Time series",
+    "stata": "* user-written: ssc install ardl  then  ardl y x, lags(2 2)"
   },
   {
     "id": "advanced-var",
     "category": "time",
     "title": "Vector autoregression (VAR)",
-    "question": "When should I use Vector autoregression (VAR)?",
+    "question": "How do several series affect each other over time?",
     "what": "Models several time series jointly using their lagged values, then generates multivariate forecasts.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Models several time series jointly using their lagged values, then generates multivariate forecasts.",
+    "use": "Use it when variables move together and each may influence the others, such as GDP and unemployment. In Stata: var approval sentiment, lags(1/2)",
     "data": "Select variables, time on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read impulse responses and Granger causality tests rather than the many coefficients.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Do approval and economic sentiment move each other?",
     "route": {
       "tab": "analysis",
       "analysisId": "var",
@@ -1608,23 +1878,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] var",
+        "url": "https://www.stata.com/manuals/tsvar.pdf"
+      },
+      {
         "label": "vars package documentation",
         "url": "https://cran.r-project.org/package=vars"
       }
     ],
-    "aliases": "var Time series"
+    "aliases": "var Time series",
+    "stata": "var approval sentiment, lags(1/2)"
   },
   {
     "id": "advanced-vecm",
     "category": "time",
     "title": "Cointegration / VECM",
-    "question": "When should I use Cointegration / VECM?",
+    "question": "Do several trending series share a long-run equilibrium?",
     "what": "Uses a selected cointegration rank to fit a Johansen vector error-correction representation and forecasts.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Uses a selected cointegration rank to fit a Johansen vector error-correction representation and forecasts.",
+    "use": "Use it when series are non-stationary but tend to move together over the long run (cointegrated). In Stata: vecrank wages prices  then  vec wages prices, rank(1)",
     "data": "Select variables, time on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the cointegration rank test first, then the adjustment (alpha) coefficients.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Do wages and prices share a long-run relationship?",
     "route": {
       "tab": "analysis",
       "analysisId": "vecm",
@@ -1632,23 +1907,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] vec",
+        "url": "https://www.stata.com/manuals/tsvec.pdf"
+      },
+      {
         "label": "urca package documentation",
         "url": "https://cran.r-project.org/package=urca"
       }
     ],
-    "aliases": "vecm Time series"
+    "aliases": "vecm Time series",
+    "stata": "vecrank wages prices  then  vec wages prices, rank(1)"
   },
   {
     "id": "advanced-breaks",
     "category": "time",
     "title": "Structural-break analysis",
-    "question": "When should I use Structural-break analysis?",
+    "question": "Did the relationship in a series change at some date?",
     "what": "Estimates multiple regression break dates, provides selection diagnostics and performs a sup-F stability test.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Estimates multiple regression break dates, provides selection diagnostics and performs a sup-F stability test.",
+    "use": "Use it to find dates when a regression's coefficients shifted, such as after a reform. In Stata: regress growth spending  then  estat sbsingle",
     "data": "Select y, time, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the estimated break dates and the sup-F test; check that the dates make substantive sense.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Did the link between spending and growth change after 2008?",
     "route": {
       "tab": "analysis",
       "analysisId": "breaks",
@@ -1656,23 +1936,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [TS] estatsbsingle",
+        "url": "https://www.stata.com/manuals/tsestatsbsingle.pdf"
+      },
+      {
         "label": "strucchange package documentation",
         "url": "https://cran.r-project.org/package=strucchange"
       }
     ],
-    "aliases": "breaks Time series"
+    "aliases": "breaks Time series",
+    "stata": "regress growth spending  then  estat sbsingle"
   },
   {
     "id": "advanced-countts",
     "category": "time",
     "title": "Count time-series regression",
-    "question": "When should I use Count time-series regression?",
+    "question": "What predicts counts observed over time?",
     "what": "Models counts conditionally on predictors and log(1 + lagged counts) using Poisson or negative-binomial regression.",
-    "use": "Use this dedicated time series page when its outcome type and study design match your question. Models counts conditionally on predictors and log(1 + lagged counts) using Poisson or negative-binomial regression.",
+    "use": "Use it for event counts per period, such as monthly protests, that depend on past counts. In Stata: poisson protests L.protests inflation, irr",
     "data": "Select y, time, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read rate ratios for predictors and for the lagged count term.",
     "caution": "Use unique regularly spaced numeric time points with no gaps or missing outcomes. Check stationarity, seasonality and residual dependence. Rolling-origin comparisons are one-step forecasts; future predictors must be supplied for explanatory forecasts.",
-    "example": "Forecast monthly public-service demand and compare one-step errors with simple benchmark forecasts.",
+    "example": "Do protests this month depend on last month's protests and on inflation?",
     "route": {
       "tab": "analysis",
       "analysisId": "countts",
@@ -1680,23 +1965,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] poisson",
+        "url": "https://www.stata.com/manuals/rpoisson.pdf"
+      },
+      {
         "label": "MASS package documentation",
         "url": "https://cran.r-project.org/package=MASS"
       }
     ],
-    "aliases": "countts Time series"
+    "aliases": "countts Time series",
+    "stata": "poisson protests L.protests inflation, irr"
   },
   {
     "id": "advanced-km",
     "category": "regression",
     "title": "Kaplan–Meier and log-rank",
-    "question": "When should I use Kaplan–Meier and log-rank?",
+    "question": "How long until an event happens, and do groups differ?",
     "what": "Estimates right-censored survival probabilities with Kaplan–Meier curves and optionally compares groups with a log-rank test.",
-    "use": "Use this dedicated survival analysis page when its outcome type and study design match your question. Estimates right-censored survival probabilities with Kaplan–Meier curves and optionally compares groups with a log-rank test.",
+    "use": "Use it when you follow units until an event, and some are still waiting when observation ends (censored). In Stata: stset duration, failure(ended)  then  sts graph, by(coalition)  and  sts test coalition",
     "data": "Select time, event on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the survival curves and the median time; the log-rank test compares groups.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Study time until an event while retaining respondents whose event time is right-censored.",
+    "example": "How long do cabinets survive, and do coalitions last as long as single-party cabinets?",
     "route": {
       "tab": "analysis",
       "analysisId": "km",
@@ -1704,23 +1994,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [ST] sts",
+        "url": "https://www.stata.com/manuals/ststs.pdf"
+      },
+      {
         "label": "survival package documentation",
         "url": "https://cran.r-project.org/package=survival"
       }
     ],
-    "aliases": "km Survival analysis"
+    "aliases": "km Survival analysis",
+    "stata": "stset duration, failure(ended)  then  sts graph, by(coalition)  and  sts test coalition"
   },
   {
     "id": "advanced-cox",
     "category": "regression",
     "title": "Cox proportional hazards",
-    "question": "When should I use Cox proportional hazards?",
+    "question": "What predicts how soon an event happens?",
     "what": "Models relative event hazards and checks the proportional-hazards assumption using Schoenfeld residuals.",
-    "use": "Use this dedicated survival analysis page when its outcome type and study design match your question. Models relative event hazards and checks the proportional-hazards assumption using Schoenfeld residuals.",
+    "use": "Use it to relate predictors to the timing of an event without assuming a shape for the baseline risk. In Stata: stcox minority seats  then  estat phtest",
     "data": "Select time, event, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read hazard ratios: above 1 means the event comes sooner. Check the proportional-hazards test.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Study time until an event while retaining respondents whose event time is right-censored.",
+    "example": "Do minority governments fall sooner?",
     "route": {
       "tab": "analysis",
       "analysisId": "cox",
@@ -1728,23 +2023,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [ST] stcox",
+        "url": "https://www.stata.com/manuals/ststcox.pdf"
+      },
+      {
         "label": "survival package documentation",
         "url": "https://cran.r-project.org/package=survival"
       }
     ],
-    "aliases": "cox Survival analysis"
+    "aliases": "cox Survival analysis",
+    "stata": "stcox minority seats  then  estat phtest"
   },
   {
     "id": "advanced-survreg",
     "category": "regression",
     "title": "Parametric survival regression",
-    "question": "When should I use Parametric survival regression?",
+    "question": "How do predictors stretch or shrink the time until an event?",
     "what": "Fits a parametric accelerated-failure-time survival model and predicts survival-time quantiles.",
-    "use": "Use this dedicated survival analysis page when its outcome type and study design match your question. Fits a parametric accelerated-failure-time survival model and predicts survival-time quantiles.",
+    "use": "Use it when you are willing to assume a distribution for event times, such as Weibull. In Stata: streg guarantee, distribution(weibull) time",
     "data": "Select time, event, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read time ratios: above 1 means a longer time until the event.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Study time until an event while retaining respondents whose event time is right-censored.",
+    "example": "Do peace agreements with third-party guarantees last longer?",
     "route": {
       "tab": "analysis",
       "analysisId": "survreg",
@@ -1752,23 +2052,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [ST] streg",
+        "url": "https://www.stata.com/manuals/ststreg.pdf"
+      },
+      {
         "label": "survival package documentation",
         "url": "https://cran.r-project.org/package=survival"
       }
     ],
-    "aliases": "survreg Survival analysis"
+    "aliases": "survreg Survival analysis",
+    "stata": "streg guarantee, distribution(weibull) time"
   },
   {
     "id": "advanced-pca",
     "category": "sem",
     "title": "Principal components analysis",
-    "question": "When should I use Principal components analysis?",
+    "question": "Can many related numeric variables be summarized by a few components?",
     "what": "Summarizes variation in numeric variables with orthogonal principal components and variance-explained measures.",
-    "use": "Use this dedicated scales & dimension reduction page when its outcome type and study design match your question. Summarizes variation in numeric variables with orthogonal principal components and variance-explained measures.",
+    "use": "Use it to reduce many correlated items to a few summary scores, such as an index. In Stata: pca v1-v8  then  screeplot",
     "data": "Select variables on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the variance explained by each component and which variables load on it.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Combine eight democracy indicators into one or two scores.",
     "route": {
       "tab": "analysis",
       "analysisId": "pca",
@@ -1776,23 +2081,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [MV] pca",
+        "url": "https://www.stata.com/manuals/mvpca.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "pca Scales & dimension reduction"
+    "aliases": "pca Scales & dimension reduction",
+    "stata": "pca v1-v8  then  screeplot"
   },
   {
     "id": "advanced-efa",
     "category": "sem",
     "title": "Exploratory factor analysis",
-    "question": "When should I use Exploratory factor analysis?",
+    "question": "Do my survey items reflect a few underlying factors?",
     "what": "Explores latent common factors through loadings, communalities and a selected factor-extraction and rotation method.",
-    "use": "Use this dedicated scales & dimension reduction page when its outcome type and study design match your question. Explores latent common factors through loadings, communalities and a selected factor-extraction and rotation method.",
+    "use": "Use it to see whether items group into hidden dimensions, such as types of trust. In Stata: factor t1-t10, factors(2)  then  rotate, promax",
     "data": "Select variables on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the rotated loadings: items with large loadings on the same factor belong together.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Do ten trust items split into political and social trust?",
     "route": {
       "tab": "analysis",
       "analysisId": "efa",
@@ -1800,23 +2110,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [MV] factor",
+        "url": "https://www.stata.com/manuals/mvfactor.pdf"
+      },
+      {
         "label": "psych package documentation",
         "url": "https://cran.r-project.org/package=psych"
       }
     ],
-    "aliases": "efa Scales & dimension reduction"
+    "aliases": "efa Scales & dimension reduction",
+    "stata": "factor t1-t10, factors(2)  then  rotate, promax"
   },
   {
     "id": "advanced-bootstrap",
     "category": "other",
     "title": "Bootstrap confidence interval",
-    "question": "When should I use Bootstrap confidence interval?",
+    "question": "How uncertain is a statistic when its formula is unknown or the data are skewed?",
     "what": "Approximates uncertainty in a mean, median or standard deviation by independent-row or moving-block resampling.",
-    "use": "Use this dedicated resampling & study planning page when its outcome type and study design match your question. Approximates uncertainty in a mean, median or standard deviation by independent-row or moving-block resampling.",
+    "use": "Use it to get a confidence interval by resampling rows, for medians or other statistics. In Stata: bootstrap r(p50), reps(1000): summarize income, detail",
     "data": "Select y on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the bootstrap confidence interval; more replications make it more stable.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "A confidence interval for median household income.",
     "route": {
       "tab": "analysis",
       "analysisId": "bootstrap",
@@ -1824,23 +2139,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] bootstrap",
+        "url": "https://www.stata.com/manuals/rbootstrap.pdf"
+      },
+      {
         "label": "boot package documentation",
         "url": "https://cran.r-project.org/package=boot"
       }
     ],
-    "aliases": "bootstrap Resampling & study planning"
+    "aliases": "bootstrap Resampling & study planning",
+    "stata": "bootstrap r(p50), reps(1000): summarize income, detail"
   },
   {
     "id": "advanced-permutation",
     "category": "other",
     "title": "Permutation location test",
-    "question": "When should I use Permutation location test?",
+    "question": "Is a group difference larger than shuffled labels would give?",
     "what": "Tests a two-group location statistic by permuting labels under exchangeability, optionally within strata.",
-    "use": "Use this dedicated resampling & study planning page when its outcome type and study design match your question. Tests a two-group location statistic by permuting labels under exchangeability, optionally within strata.",
+    "use": "Use it to test a two-group difference without assuming a distribution, by shuffling group labels. In Stata: permute treat diff=(r(mu_2)-r(mu_1)), reps(5000): ttest y, by(treat)",
     "data": "Select y, group on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the share of shuffles with a difference at least as large as the observed one.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Is the gender gap in a small experiment's outcome real?",
     "route": {
       "tab": "analysis",
       "analysisId": "permutation",
@@ -1848,23 +2168,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] permute",
+        "url": "https://www.stata.com/manuals/rpermute.pdf"
+      },
+      {
         "label": "coin package documentation",
         "url": "https://cran.r-project.org/package=coin"
       }
     ],
-    "aliases": "permutation Resampling & study planning"
+    "aliases": "permutation Resampling & study planning",
+    "stata": "permute treat diff=(r(mu_2)-r(mu_1)), reps(5000): ttest y, by(treat)"
   },
   {
     "id": "advanced-power_t",
     "category": "other",
     "title": "Power / sample size: means",
-    "question": "When should I use Power / sample size: means?",
+    "question": "How many people do I need to detect a difference in means?",
     "what": "Solves for sample size or achieved power for one-sample, independent-sample or paired mean comparisons.",
-    "use": "Use this dedicated resampling & study planning page when its outcome type and study design match your question. Solves for sample size or achieved power for one-sample, independent-sample or paired mean comparisons.",
+    "use": "Use it before collecting data, or to check what a finished study could detect. In Stata: power twomeans 70 75, sd(12)",
     "data": "Use the named planning inputs; a raw dataset is not required.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the required sample size, or the power for the size you have; 80 percent power is the usual target.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "How many students per group to detect a 5-point gain with SD 12?",
     "route": {
       "tab": "analysis",
       "analysisId": "power_t",
@@ -1872,23 +2197,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [PSS-2] powertwomeans",
+        "url": "https://www.stata.com/manuals/pss-2powertwomeans.pdf"
+      },
+      {
         "label": "pwr package documentation",
         "url": "https://cran.r-project.org/package=pwr"
       }
     ],
-    "aliases": "power_t Resampling & study planning"
+    "aliases": "power_t Resampling & study planning",
+    "stata": "power twomeans 70 75, sd(12)"
   },
   {
     "id": "advanced-power_prop",
     "category": "other",
     "title": "Power / sample size: proportions",
-    "question": "When should I use Power / sample size: proportions?",
+    "question": "How many people do I need to detect a difference in shares?",
     "what": "Solves for sample size or achieved power for proportion comparisons using the arcsine effect size.",
-    "use": "Use this dedicated resampling & study planning page when its outcome type and study design match your question. Solves for sample size or achieved power for proportion comparisons using the arcsine effect size.",
+    "use": "Use it to plan a survey or experiment with a yes/no outcome. In Stata: power twoproportions .45 .50",
     "data": "Use the named planning inputs; a raw dataset is not required.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the sample size per group, or the power for a given size.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "How many voters per arm to detect turnout of 45 versus 50 percent?",
     "route": {
       "tab": "analysis",
       "analysisId": "power_prop",
@@ -1896,23 +2226,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [PSS-2] powertwoproportions",
+        "url": "https://www.stata.com/manuals/pss-2powertwoproportions.pdf"
+      },
+      {
         "label": "pwr package documentation",
         "url": "https://cran.r-project.org/package=pwr"
       }
     ],
-    "aliases": "power_prop Resampling & study planning"
+    "aliases": "power_prop Resampling & study planning",
+    "stata": "power twoproportions .45 .50"
   },
   {
     "id": "advanced-power_corr",
     "category": "other",
     "title": "Power / sample size: correlation",
-    "question": "When should I use Power / sample size: correlation?",
+    "question": "How many cases do I need to detect a correlation?",
     "what": "Plans sample size or evaluates power for detecting a Pearson correlation.",
-    "use": "Use this dedicated resampling & study planning page when its outcome type and study design match your question. Plans sample size or evaluates power for detecting a Pearson correlation.",
+    "use": "Use it to plan a study of the link between two numeric variables. In Stata: power onecorrelation 0 .3",
     "data": "Use the named planning inputs; a raw dataset is not required.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the required sample size; small correlations need large samples.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "How many districts to detect a correlation of 0.3?",
     "route": {
       "tab": "analysis",
       "analysisId": "power_corr",
@@ -1920,23 +2255,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [PSS-2] poweronecorrelation",
+        "url": "https://www.stata.com/manuals/pss-2poweronecorrelation.pdf"
+      },
+      {
         "label": "pwr package documentation",
         "url": "https://cran.r-project.org/package=pwr"
       }
     ],
-    "aliases": "power_corr Resampling & study planning"
+    "aliases": "power_corr Resampling & study planning",
+    "stata": "power onecorrelation 0 .3"
   },
   {
     "id": "advanced-power_anova",
     "category": "other",
     "title": "Power / sample size: ANOVA",
-    "question": "When should I use Power / sample size: ANOVA?",
+    "question": "How many people per group do I need for a one-way ANOVA?",
     "what": "Plans a balanced one-way ANOVA using Cohen's f and a specified number of groups.",
-    "use": "Use this dedicated resampling & study planning page when its outcome type and study design match your question. Plans a balanced one-way ANOVA using Cohen's f and a specified number of groups.",
+    "use": "Use it to plan a study comparing three or more group means. In Stata: power oneway 70 72 74 76, varerror(100)",
     "data": "Use the named planning inputs; a raw dataset is not required.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the sample size per group for the effect size (Cohen's f) you expect.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "How many per group for four teaching methods with a medium effect?",
     "route": {
       "tab": "analysis",
       "analysisId": "power_anova",
@@ -1944,23 +2284,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [PSS-2] poweroneway",
+        "url": "https://www.stata.com/manuals/pss-2poweroneway.pdf"
+      },
+      {
         "label": "pwr package documentation",
         "url": "https://cran.r-project.org/package=pwr"
       }
     ],
-    "aliases": "power_anova Resampling & study planning"
+    "aliases": "power_anova Resampling & study planning",
+    "stata": "power oneway 70 72 74 76, varerror(100)"
   },
   {
     "id": "advanced-precision",
     "category": "other",
     "title": "Sample size for precision",
-    "question": "When should I use Sample size for precision?",
+    "question": "How many cases do I need for a given margin of error?",
     "what": "Plans the sample size needed for a normal-approximation margin of error for a mean or proportion.",
-    "use": "Use this dedicated resampling & study planning page when its outcome type and study design match your question. Plans the sample size needed for a normal-approximation margin of error for a mean or proportion.",
+    "use": "Use it to plan a survey that should estimate a mean or share within a chosen margin. In Stata: ciwidth onemean, sd(15) width(4)",
     "data": "Use the named planning inputs; a raw dataset is not required.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the sample size needed for that margin at your confidence level.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "How many respondents for a ±3 point margin on a vote share?",
     "route": {
       "tab": "analysis",
       "analysisId": "precision",
@@ -1968,23 +2313,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [PSS-3] ciwidth",
+        "url": "https://www.stata.com/manuals/pss-3ciwidth.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "precision Resampling & study planning"
+    "aliases": "precision Resampling & study planning",
+    "stata": "ciwidth onemean, sd(15) width(4)"
   },
   {
     "id": "advanced-survey_desc",
     "category": "other",
     "title": "Survey descriptive estimates",
-    "question": "When should I use Survey descriptive estimates?",
+    "question": "What are the population estimates from a weighted survey with strata and clusters?",
     "what": "Estimates design-based weighted means, proportions or totals with strata and primary sampling units when specified.",
-    "use": "Use this dedicated survey inference & missing data page when its outcome type and study design match your question. Estimates design-based weighted means, proportions or totals with strata and primary sampling units when specified.",
+    "use": "Use it for survey data with sampling weights, strata or primary sampling units. In Stata: svyset upm [pw=fac], strata(est)  then  svy: proportion trust",
     "data": "Select variables, weight on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the design-based estimates and standard errors; they are usually wider than simple-random-sample ones.",
     "caution": "A defensible survey design or missing-data model is required. Weights alone do not identify the sampling design, and observed missingness patterns do not establish MAR.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Estimate the national share who trust the police from ENVIPE.",
     "route": {
       "tab": "analysis",
       "analysisId": "survey_desc",
@@ -1992,23 +2342,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [SVY] svyestimation",
+        "url": "https://www.stata.com/manuals/svysvyestimation.pdf"
+      },
+      {
         "label": "survey package documentation",
         "url": "https://cran.r-project.org/package=survey"
       }
     ],
-    "aliases": "survey_desc Survey inference & missing data"
+    "aliases": "survey_desc Survey inference & missing data",
+    "stata": "svyset upm [pw=fac], strata(est)  then  svy: proportion trust"
   },
   {
     "id": "advanced-survey_test",
     "category": "other",
     "title": "Survey-adjusted comparisons",
-    "question": "When should I use Survey-adjusted comparisons?",
+    "question": "Do groups differ in a weighted survey with strata and clusters?",
     "what": "Compares two means or tests categorical association using survey-design variance estimation.",
-    "use": "Use this dedicated survey inference & missing data page when its outcome type and study design match your question. Compares two means or tests categorical association using survey-design variance estimation.",
+    "use": "Use it to compare means or test associations while respecting the survey design. In Stata: svy: tabulate victim urban",
     "data": "Select y, group, weight on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the design-adjusted F or chi-square test and its p-value.",
     "caution": "A defensible survey design or missing-data model is required. Weights alone do not identify the sampling design, and observed missingness patterns do not establish MAR.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Does victimization differ between urban and rural areas in ENVIPE?",
     "route": {
       "tab": "analysis",
       "analysisId": "survey_test",
@@ -2016,23 +2371,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [SVY] svytabulatetwoway",
+        "url": "https://www.stata.com/manuals/svysvytabulatetwoway.pdf"
+      },
+      {
         "label": "survey package documentation",
         "url": "https://cran.r-project.org/package=survey"
       }
     ],
-    "aliases": "survey_test Survey inference & missing data"
+    "aliases": "survey_test Survey inference & missing data",
+    "stata": "svy: tabulate victim urban"
   },
   {
     "id": "advanced-impute",
     "category": "other",
     "title": "Multiple imputation / pooled regression",
-    "question": "When should I use Multiple imputation / pooled regression?",
+    "question": "How do my regression results look if missing values are imputed?",
     "what": "Imputes missing analysis variables with chained equations, fits a regression in each imputation and pools estimates with Rubin's rules.",
-    "use": "Use this dedicated survey inference & missing data page when its outcome type and study design match your question. Imputes missing analysis variables with chained equations, fits a regression in each imputation and pools estimates with Rubin's rules.",
+    "use": "Use it when several variables have missing values and dropping incomplete rows would lose many cases. In Stata: mi set wide  then  mi register imputed income  then  mi impute chained (regress) income = educ, add(20)  then  mi estimate: regress income educ",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the pooled coefficients and their standard errors, which include imputation uncertainty.",
     "caution": "A defensible survey design or missing-data model is required. Weights alone do not identify the sampling design, and observed missingness patterns do not establish MAR.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "Regress income on education when a fifth of incomes are missing.",
     "route": {
       "tab": "analysis",
       "analysisId": "impute",
@@ -2040,23 +2400,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [MI] miimputechained",
+        "url": "https://www.stata.com/manuals/mimiimputechained.pdf"
+      },
+      {
         "label": "mice package documentation",
         "url": "https://cran.r-project.org/package=mice"
       }
     ],
-    "aliases": "impute Survey inference & missing data"
+    "aliases": "impute Survey inference & missing data",
+    "stata": "mi set wide  then  mi register imputed income  then  mi impute chained (regress) income = educ, add(20)  then  mi estimate: regress income educ"
   },
   {
     "id": "advanced-missing",
     "category": "other",
     "title": "Missing-data patterns",
-    "question": "When should I use Missing-data patterns?",
+    "question": "Which variables are missing, and do they go missing together?",
     "what": "Summarizes variable-level missingness and observed missing-data patterns without assuming a missingness mechanism.",
-    "use": "Use this dedicated survey inference & missing data page when its outcome type and study design match your question. Summarizes variable-level missingness and observed missing-data patterns without assuming a missingness mechanism.",
+    "use": "Use it before modelling to see how much data you would lose and which patterns are common. In Stata: misstable summarize  then  misstable patterns",
     "data": "Select variables on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read each variable's missing count and the most common patterns of missingness.",
     "caution": "A defensible survey design or missing-data model is required. Weights alone do not identify the sampling design, and observed missingness patterns do not establish MAR.",
-    "example": "Analyze a survey, experiment or observational study using variables and observation units appropriate to this method.",
+    "example": "How many respondents skipped both income and vote?",
     "route": {
       "tab": "analysis",
       "analysisId": "missing",
@@ -2064,23 +2429,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] misstable",
+        "url": "https://www.stata.com/manuals/rmisstable.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "missing Survey inference & missing data"
+    "aliases": "missing Survey inference & missing data",
+    "stata": "misstable summarize  then  misstable patterns"
   },
   {
     "id": "advanced-ridge",
     "category": "other",
     "title": "Ridge regression",
-    "question": "When should I use Ridge regression?",
+    "question": "How well can many correlated predictors predict an outcome?",
     "what": "Fits L2-penalized regression, selects the penalty within training data and evaluates a separate random holdout.",
-    "use": "Use this dedicated predictive modeling page when its outcome type and study design match your question. Fits L2-penalized regression, selects the penalty within training data and evaluates a separate random holdout.",
+    "use": "Use it for prediction when predictors are many or highly correlated; it shrinks all coefficients. In Stata: elasticnet linear turnout x1-x40, alpha(0)",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read holdout prediction error; coefficients are shrunk and are not for inference.",
     "caution": "Random train/holdout splits assume independent rows. Temporal and clustered data require design-aware validation. Clustering is exploratory and depends on scaling and the chosen number of clusters.",
-    "example": "Predict a binary survey outcome or a numeric score, evaluating predictions on independent held-out respondents.",
+    "example": "Predict turnout from 40 survey items.",
     "route": {
       "tab": "analysis",
       "analysisId": "ridge",
@@ -2088,23 +2458,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [LASSO] elasticnet",
+        "url": "https://www.stata.com/manuals/lassoelasticnet.pdf"
+      },
+      {
         "label": "glmnet package documentation",
         "url": "https://cran.r-project.org/package=glmnet"
       }
     ],
-    "aliases": "ridge Predictive modeling"
+    "aliases": "ridge Predictive modeling",
+    "stata": "elasticnet linear turnout x1-x40, alpha(0)"
   },
   {
     "id": "advanced-lasso",
     "category": "other",
     "title": "Lasso regression",
-    "question": "When should I use Lasso regression?",
+    "question": "Which predictors matter most for predicting an outcome?",
     "what": "Fits L1-penalized regression for shrinkage and variable selection with training cross-validation and holdout evaluation.",
-    "use": "Use this dedicated predictive modeling page when its outcome type and study design match your question. Fits L1-penalized regression for shrinkage and variable selection with training cross-validation and holdout evaluation.",
+    "use": "Use it to pick a small set of predictors from many, for prediction. In Stata: lasso linear y x1-x40",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read which coefficients are not zero and the holdout error; selected variables are not proof of causes.",
     "caution": "Random train/holdout splits assume independent rows. Temporal and clustered data require design-aware validation. Clustering is exploratory and depends on scaling and the chosen number of clusters.",
-    "example": "Predict a binary survey outcome or a numeric score, evaluating predictions on independent held-out respondents.",
+    "example": "Which of 40 items predict vote choice?",
     "route": {
       "tab": "analysis",
       "analysisId": "lasso",
@@ -2112,23 +2487,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [LASSO] lasso",
+        "url": "https://www.stata.com/manuals/lassolasso.pdf"
+      },
+      {
         "label": "glmnet package documentation",
         "url": "https://cran.r-project.org/package=glmnet"
       }
     ],
-    "aliases": "lasso Predictive modeling"
+    "aliases": "lasso Predictive modeling",
+    "stata": "lasso linear y x1-x40"
   },
   {
     "id": "advanced-elastic",
     "category": "other",
     "title": "Elastic net",
-    "question": "When should I use Elastic net?",
+    "question": "How can I predict an outcome from many predictors, mixing ridge and lasso?",
     "what": "Combines L1 and L2 penalties with a selectable mixing parameter and evaluates a random holdout.",
-    "use": "Use this dedicated predictive modeling page when its outcome type and study design match your question. Combines L1 and L2 penalties with a selectable mixing parameter and evaluates a random holdout.",
+    "use": "Use it when predictors are many and correlated and you still want some selection. In Stata: elasticnet linear y x1-x40",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the chosen mixing value (alpha), the holdout error and the non-zero coefficients.",
     "caution": "Random train/holdout splits assume independent rows. Temporal and clustered data require design-aware validation. Clustering is exploratory and depends on scaling and the chosen number of clusters.",
-    "example": "Predict a binary survey outcome or a numeric score, evaluating predictions on independent held-out respondents.",
+    "example": "Predict support for a reform from many attitude items.",
     "route": {
       "tab": "analysis",
       "analysisId": "elastic",
@@ -2136,23 +2516,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [LASSO] elasticnet",
+        "url": "https://www.stata.com/manuals/lassoelasticnet.pdf"
+      },
+      {
         "label": "glmnet package documentation",
         "url": "https://cran.r-project.org/package=glmnet"
       }
     ],
-    "aliases": "elastic Predictive modeling"
+    "aliases": "elastic Predictive modeling",
+    "stata": "elasticnet linear y x1-x40"
   },
   {
     "id": "advanced-tree",
     "category": "other",
     "title": "Decision tree",
-    "question": "When should I use Decision tree?",
+    "question": "Which simple splits of the predictors best sort cases by outcome?",
     "what": "Fits an interpretable regression or classification tree and reports holdout performance and training complexity diagnostics.",
-    "use": "Use this dedicated predictive modeling page when its outcome type and study design match your question. Fits an interpretable regression or classification tree and reports holdout performance and training complexity diagnostics.",
+    "use": "Use it for an easy-to-explain set of if-then rules that predict an outcome. Stata: no built-in command in Stata",
     "data": "Select y, predictors on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the tree from the top; check holdout accuracy, since deep trees overfit.",
     "caution": "Random train/holdout splits assume independent rows. Temporal and clustered data require design-aware validation. Clustering is exploratory and depends on scaling and the chosen number of clusters.",
-    "example": "Predict a binary survey outcome or a numeric score, evaluating predictions on independent held-out respondents.",
+    "example": "Which combinations of age and education best predict voting?",
     "route": {
       "tab": "analysis",
       "analysisId": "tree",
@@ -2164,19 +2549,20 @@
         "url": "https://cran.r-project.org/package=rpart"
       }
     ],
-    "aliases": "tree Predictive modeling"
+    "aliases": "tree Predictive modeling",
+    "stata": "* no built-in command in Stata"
   },
   {
     "id": "advanced-classification",
     "category": "other",
     "title": "Classification evaluation",
-    "question": "When should I use Classification evaluation?",
+    "question": "How good are predicted probabilities at sorting yes from no?",
     "what": "Evaluates supplied binary probabilities with ROC/AUC, a confusion matrix, the Brier score and grouped calibration.",
-    "use": "Use this dedicated predictive modeling page when its outcome type and study design match your question. Evaluates supplied binary probabilities with ROC/AUC, a confusion matrix, the Brier score and grouped calibration.",
+    "use": "Use it after a logit or other model to judge its predictions. In Stata: logit voted age educ  then  lroc  and  estat classification",
     "data": "Select y, probability on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read AUC (0.5 is chance, 1 is perfect), the confusion table at your cutoff, and calibration.",
     "caution": "Random train/holdout splits assume independent rows. Temporal and clustered data require design-aware validation. Clustering is exploratory and depends on scaling and the chosen number of clusters.",
-    "example": "Predict a binary survey outcome or a numeric score, evaluating predictions on independent held-out respondents.",
+    "example": "How well does a logit model predict who votes?",
     "route": {
       "tab": "analysis",
       "analysisId": "classification",
@@ -2184,23 +2570,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [R] logisticpostestimation",
+        "url": "https://www.stata.com/manuals/rlogisticpostestimation.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "classification Predictive modeling"
+    "aliases": "classification Predictive modeling",
+    "stata": "logit voted age educ  then  lroc  and  estat classification"
   },
   {
     "id": "advanced-kmeans",
     "category": "other",
     "title": "K-means clustering",
-    "question": "When should I use K-means clustering?",
+    "question": "Do cases fall into a few groups of similar values?",
     "what": "Partitions numeric observations into a chosen number of groups by minimizing within-cluster squared distances.",
-    "use": "Use this dedicated predictive modeling page when its outcome type and study design match your question. Partitions numeric observations into a chosen number of groups by minimizing within-cluster squared distances.",
+    "use": "Use it to explore whether observations form clusters on several numeric variables. In Stata: cluster kmeans gdp educ health, k(3) name(cl)",
     "data": "Select variables on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read each cluster's size and means; the number of clusters is your choice, so compare several.",
     "caution": "Random train/holdout splits assume independent rows. Temporal and clustered data require design-aware validation. Clustering is exploratory and depends on scaling and the chosen number of clusters.",
-    "example": "Predict a binary survey outcome or a numeric score, evaluating predictions on independent held-out respondents.",
+    "example": "Group countries by their economic and social indicators.",
     "route": {
       "tab": "analysis",
       "analysisId": "kmeans",
@@ -2208,23 +2599,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [MV] cluster",
+        "url": "https://www.stata.com/manuals/mvcluster.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "kmeans Predictive modeling"
+    "aliases": "kmeans Predictive modeling",
+    "stata": "cluster kmeans gdp educ health, k(3) name(cl)"
   },
   {
     "id": "advanced-hierarchical",
     "category": "other",
     "title": "Hierarchical clustering",
-    "question": "When should I use Hierarchical clustering?",
+    "question": "How do cases group together step by step?",
     "what": "Builds a distance-based cluster hierarchy and cuts it into a selected number of groups.",
-    "use": "Use this dedicated predictive modeling page when its outcome type and study design match your question. Builds a distance-based cluster hierarchy and cuts it into a selected number of groups.",
+    "use": "Use it to see a tree of nested groupings, then cut it into a chosen number of clusters. In Stata: cluster wardslinkage x1-x5  then  cluster dendrogram",
     "data": "Select variables on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the dendrogram; long vertical lines show well-separated groups.",
     "caution": "Random train/holdout splits assume independent rows. Temporal and clustered data require design-aware validation. Clustering is exploratory and depends on scaling and the chosen number of clusters.",
-    "example": "Predict a binary survey outcome or a numeric score, evaluating predictions on independent held-out respondents.",
+    "example": "Group states by their policy profiles.",
     "route": {
       "tab": "analysis",
       "analysisId": "hierarchical",
@@ -2232,23 +2628,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [MV] cluster",
+        "url": "https://www.stata.com/manuals/mvcluster.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "hierarchical Predictive modeling"
+    "aliases": "hierarchical Predictive modeling",
+    "stata": "cluster wardslinkage x1-x5  then  cluster dendrogram"
   },
   {
     "id": "advanced-merge",
     "category": "other",
     "title": "Merge / join datasets",
-    "question": "When should I use Merge / join datasets?",
+    "question": "How do I add variables from another file by a shared id?",
     "what": "Combines datasets by selected keys using left, right, inner or full joins, then previews the output.",
-    "use": "Use this dedicated data management page when its outcome type and study design match your question. Combines datasets by selected keys using left, right, inner or full joins, then previews the output.",
+    "use": "Use it to join two datasets on key variables, such as adding state data to individuals. In Stata: merge m:1 state using states.dta",
     "data": "Select keys on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read the match report: how many rows matched, and how many came from only one file.",
     "caution": "Review keys, output rows and variable types in the preview before applying it. Undo restores the previous dataset; data operations include all rows, regardless of active filters.",
-    "example": "Join respondent records to district characteristics using verified district identifiers.",
+    "example": "Add state GDP to each respondent by state code.",
     "route": {
       "tab": "analysis",
       "analysisId": "merge",
@@ -2256,23 +2657,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [D] merge",
+        "url": "https://www.stata.com/manuals/dmerge.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "merge Data management"
+    "aliases": "merge Data management",
+    "stata": "merge m:1 state using states.dta"
   },
   {
     "id": "advanced-append",
     "category": "other",
     "title": "Append datasets",
-    "question": "When should I use Append datasets?",
+    "question": "How do I stack the rows of two files with the same variables?",
     "what": "Stacks observations from datasets with matching variable names and compatible types, then previews the output.",
-    "use": "Use this dedicated data management page when its outcome type and study design match your question. Stacks observations from datasets with matching variable names and compatible types, then previews the output.",
+    "use": "Use it to combine waves or samples that have the same variables. In Stata: append using wave2024.dta",
     "data": "Use the named planning inputs; a raw dataset is not required.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Check that variables with the same name have the same type and meaning in both files.",
     "caution": "Review keys, output rows and variable types in the preview before applying it. Undo restores the previous dataset; data operations include all rows, regardless of active filters.",
-    "example": "Join respondent records to district characteristics using verified district identifiers.",
+    "example": "Stack the 2020 and 2024 survey waves.",
     "route": {
       "tab": "analysis",
       "analysisId": "append",
@@ -2280,23 +2686,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [D] append",
+        "url": "https://www.stata.com/manuals/dappend.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "append Data management"
+    "aliases": "append Data management",
+    "stata": "append using wave2024.dta"
   },
   {
     "id": "advanced-long",
     "category": "other",
     "title": "Reshape wide to long",
-    "question": "When should I use Reshape wide to long?",
+    "question": "How do I turn one row per person with several columns into one row per measurement?",
     "what": "Reshapes repeated measurement columns into a long dataset with measurement and value columns.",
-    "use": "Use this dedicated data management page when its outcome type and study design match your question. Reshapes repeated measurement columns into a long dataset with measurement and value columns.",
+    "use": "Use it when repeated measures are stored side by side (score2020, score2021) and a method needs them stacked. In Stata: reshape long vote, i(id) j(year)",
     "data": "Select subject, variables on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Check the new id, time and value columns in the preview.",
     "caution": "Review keys, output rows and variable types in the preview before applying it. Undo restores the previous dataset; data operations include all rows, regardless of active filters.",
-    "example": "Join respondent records to district characteristics using verified district identifiers.",
+    "example": "Turn vote2018, vote2021 and vote2024 into one vote column with a year column.",
     "route": {
       "tab": "analysis",
       "analysisId": "long",
@@ -2304,23 +2715,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [D] reshape",
+        "url": "https://www.stata.com/manuals/dreshape.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "long Data management"
+    "aliases": "long Data management",
+    "stata": "reshape long vote, i(id) j(year)"
   },
   {
     "id": "advanced-wide",
     "category": "other",
     "title": "Reshape long to wide",
-    "question": "When should I use Reshape long to wide?",
+    "question": "How do I turn one row per measurement into one row per person?",
     "what": "Reshapes unique subject-by-time observations into separate measurement columns.",
-    "use": "Use this dedicated data management page when its outcome type and study design match your question. Reshapes unique subject-by-time observations into separate measurement columns.",
+    "use": "Use it when each person has several rows and you need one column per time point. In Stata: reshape wide vote, i(id) j(year)",
     "data": "Select subject, time, y on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Check that each id and time combination appears only once before reshaping.",
     "caution": "Review keys, output rows and variable types in the preview before applying it. Undo restores the previous dataset; data operations include all rows, regardless of active filters.",
-    "example": "Join respondent records to district characteristics using verified district identifiers.",
+    "example": "Turn a panel with a year column into vote2018, vote2021 and vote2024.",
     "route": {
       "tab": "analysis",
       "analysisId": "wide",
@@ -2328,23 +2744,28 @@
     },
     "sources": [
       {
+        "label": "Stata manual [D] reshape",
+        "url": "https://www.stata.com/manuals/dreshape.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "wide Data management"
+    "aliases": "wide Data management",
+    "stata": "reshape wide vote, i(id) j(year)"
   },
   {
     "id": "advanced-duplicates",
     "category": "other",
     "title": "Identify duplicate keys",
-    "question": "When should I use Identify duplicate keys?",
+    "question": "Are there repeated ids or repeated rows?",
     "what": "Finds all observations belonging to duplicated combinations of selected key columns.",
-    "use": "Use this dedicated data management page when its outcome type and study design match your question. Finds all observations belonging to duplicated combinations of selected key columns.",
+    "use": "Use it before merging or reshaping, which need unique keys. In Stata: duplicates report id  then  duplicates list id",
     "data": "Select keys on Setup; each row must represent the observation or measurement required by this design.",
-    "read": "Read the analysis sample first, then estimates, uncertainty and test or evaluation statistics. Diagnostics and Predictions have separate subtabs when applicable.",
+    "read": "Read how many key combinations repeat and inspect them before dropping any.",
     "caution": "Review keys, output rows and variable types in the preview before applying it. Undo restores the previous dataset; data operations include all rows, regardless of active filters.",
-    "example": "Join respondent records to district characteristics using verified district identifiers.",
+    "example": "Check that each respondent id appears once.",
     "route": {
       "tab": "analysis",
       "analysisId": "duplicates",
@@ -2352,10 +2773,15 @@
     },
     "sources": [
       {
+        "label": "Stata manual [D] duplicates",
+        "url": "https://www.stata.com/manuals/dduplicates.pdf"
+      },
+      {
         "label": "R statistical methods documentation",
         "url": "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html"
       }
     ],
-    "aliases": "duplicates Data management"
+    "aliases": "duplicates Data management",
+    "stata": "duplicates report id  then  duplicates list id"
   }
 ]

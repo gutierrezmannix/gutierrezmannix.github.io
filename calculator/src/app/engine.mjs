@@ -156,6 +156,98 @@ function dtaDates(cols, fmts, N) {
 // ---------- Stata .dta parser (releases 105, 108, 110-115, 117-119) ----------
 // a Stata file cut short (a broken download) gets a plain reason instead of a byte-offset error or made-up rows
 const DTA_CUT = 'this Stata file is damaged or incomplete (it ends before its data does). Save it again from Stata, or download it again, and open the new copy.';
+// build .133: write a Stata .dta file (format 118, Stata 14 and later): numbers keep the narrowest type that holds them
+// exactly (byte, int, long; float for a column read as float; double otherwise), text is str# (strL past 2045 bytes),
+// variable labels, value labels (under their set's name), extended missing values .a-.z and dates read from a .dta
+// (%td, %tc, %tm) go back as Stata dates. opt: { idx (columns to write), rows (mask), label (dataset label) }.
+export function writeDTA(raw, opt = {}) {
+  const enc = new TextEncoder(), idx = opt.idx || raw.names.map((_, i) => i), mk = opt.rows || null;
+  const rows = []; for (let r = 0; r < raw.n; r++) if (!mk || mk[r]) rows.push(r);
+  const N = rows.length, K = idx.length;
+  if (K > 32767) throw new Error('a .dta file holds at most 32,767 variables');
+  // Stata names: letters, digits and _, not starting with a digit, at most 32 characters, unique
+  const used = new Set(), names = idx.map(i => { let nm = String(raw.names[i]).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_]/g, '_'); if (!/^[A-Za-z_]/.test(nm)) nm = '_' + nm; nm = nm.slice(0, 32) || 'v'; let k = 1, base = nm; while (used.has(nm)) { const sfx = '_' + (++k); nm = base.slice(0, 32 - sfx.length) + sfx; } used.add(nm); return nm; });
+  const E1960 = Date.UTC(1960, 0, 1);
+  const spec = idx.map((i, j) => {
+    const col = raw.cols[i], nm = raw.names[i], fmt0 = raw.fmts && raw.fmts[nm] ? String(raw.fmts[nm]) : '';
+    if (col.k !== 'n') {
+      // a Stata date read as text goes back as the number Stata keeps, with its format
+      const kind = /^%-?t?d/.test(fmt0) && !/^%-?t[cCwmqhy]/.test(fmt0) ? 'd' : /^%-?t[cC]/.test(fmt0) ? 'c' : /^%-?tm/.test(fmt0) ? 'm' : '';
+      if (kind) { const a = new Float64Array(N); let ok = true;
+        for (let r = 0; r < N && ok; r++) { const s = String(col.a[rows[r]] == null ? '' : col.a[rows[r]]).trim(); if (!s) { a[r] = NaN; continue; }
+          let m; if (kind === 'm') { m = s.match(/^(\d{4})-(\d{2})$/); if (!m) ok = false; else a[r] = (m[1] - 1960) * 12 + (m[2] - 1); }
+          else { m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}):(\d{2}))?$/); if (!m) ok = false; else { const ms = Date.UTC(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) - E1960; a[r] = kind === 'd' ? Math.round(ms / 86400000) : ms; } } }
+        if (ok) return { num: true, a, x: null, type: kind === 'd' || kind === 'm' ? 65528 : 65526, fmt: fmt0, raw: true };
+      }
+      const strs = rows.map(r => { const v = col.a[r]; return v == null ? '' : String(v); }), bytes = strs.map(s => enc.encode(s));
+      const w = bytes.reduce((m, b) => Math.max(m, b.length), 1);
+      return w > 2045 ? { num: false, strl: true, bytes, type: 32768, fmt: '%9s' } : { num: false, bytes, type: w, fmt: '%' + Math.min(w, 2045) + 's' };
+    }
+    const a = col.a, x = col.x || null; let allInt = true, lo = Infinity, hi = -Infinity;
+    for (const r of rows) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v !== Math.round(v)) allInt = false; if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (lo === Infinity) { lo = 0; hi = 0; }
+    const f32 = a instanceof Float32Array;
+    let type = allInt && lo >= -127 && hi <= 100 ? 65530 : allInt && lo >= -32767 && hi <= 32740 ? 65529 : allInt && lo >= -2147483647 && hi <= 2147483620 ? 65528 : f32 ? 65527 : 65526;
+    { const st = raw.stype && raw.stype[nm], fit = { byte: allInt && lo >= -127 && hi <= 100, int: allInt && lo >= -32767 && hi <= 32740, long: allInt && lo >= -2147483647 && hi <= 2147483620, float: true, double: true }, T = { byte: 65530, int: 65529, long: 65528, float: 65527, double: 65526 }; if (st && fit[st]) type = T[st]; }   // build .133: keep the type Stata had (generate makes float)
+    const fmt = /^%/.test(fmt0) ? fmt0 : type === 65526 ? '%10.0g' : type === 65528 ? '%12.0g' : type === 65527 ? '%9.0g' : '%8.0g';
+    return { num: true, a, x, type, fmt };
+  });
+  const size = s => s.type === 65526 ? 8 : s.type === 65527 || s.type === 65528 ? 4 : s.type === 65529 ? 2 : s.type === 65530 ? 1 : s.type === 32768 ? 8 : s.type;
+  const rowLen = spec.reduce((t, s) => t + size(s), 0);
+  // value labels: one set per labelled numeric variable, named as it was read (or after the variable)
+  const sets = new Map(), lblOf = idx.map((i, j) => { const nm = raw.names[i], vl = raw.vlabs && raw.vlabs[nm]; if (!vl || !spec[j].num || spec[j].raw || !(vl.size || Object.keys(vl).length)) return ''; let ln = String((raw.vlabNames && raw.vlabNames[nm]) || names[j]).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 32); if (!/^[A-Za-z_]/.test(ln)) ln = '_' + ln.slice(0, 31); if (!sets.has(ln)) sets.set(ln, vl); return ln; });
+  const parts = [], push = u => { parts.push(u); }, str = s => push(enc.encode(s));
+  const u16 = v => { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, v, true); return b; };
+  const u32 = v => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v, true); return b; };
+  const i32 = v => { const b = new Uint8Array(4); new DataView(b.buffer).setInt32(0, v, true); return b; };
+  const u64 = v => { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, BigInt(v), true); return b; };
+  const fixed = (s, w) => { const b = new Uint8Array(w), e = enc.encode(String(s || '')); let n = Math.min(e.length, w - 1); while (n > 0 && n < e.length && (e[n] & 0xC0) === 0x80) n--; b.set(e.subarray(0, n)); return b; };
+  let len = 0; const at = () => len, add = u => { parts.push(u); len += u.length; }, addS = s => add(enc.encode(s));
+  const map = new Array(14).fill(0);
+  addS('<stata_dta><header><release>118</release><byteorder>LSF</byteorder><K>'); add(u16(K)); addS('</K><N>'); add(u64(N)); addS('</N><label>');
+  const dl = fixed(opt.label || '', 81), dlen = dl.indexOf(0) < 0 ? 80 : dl.indexOf(0); add(u16(dlen)); add(dl.subarray(0, dlen));
+  const d = opt.now || new Date(), MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = v => String(v).padStart(2, '0');
+  const ts = p2(d.getDate()) + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  addS('</label><timestamp>'); add(Uint8Array.of(17)); addS(ts); addS('</timestamp></header>');
+  map[1] = at(); addS('<map>'); const mapAt = len; for (let k = 0; k < 14; k++) add(new Uint8Array(8)); addS('</map>');
+  map[2] = at(); addS('<variable_types>'); spec.forEach(s => add(u16(s.type))); addS('</variable_types>');
+  map[3] = at(); addS('<varnames>'); names.forEach(n => add(fixed(n, 129))); addS('</varnames>');
+  map[4] = at(); addS('<sortlist>'); for (let k = 0; k <= K; k++) add(u16(0)); addS('</sortlist>');
+  map[5] = at(); addS('<formats>'); spec.forEach(s => add(fixed(s.fmt, 57))); addS('</formats>');
+  map[6] = at(); addS('<value_label_names>'); lblOf.forEach(n => add(fixed(n, 129))); addS('</value_label_names>');
+  map[7] = at(); addS('<variable_labels>'); idx.forEach(i => add(fixed(raw.labels && raw.labels[i] || '', 321))); addS('</variable_labels>');
+  map[8] = at(); addS('<characteristics></characteristics>');
+  map[9] = at(); addS('<data>');
+  const DM = 8.98846567431158e307, FM = 1.7014118346046923e38, MISS = { 65530: 101, 65529: 32741, 65528: 2147483621 };
+  const body = new Uint8Array(rowLen * N), dv = new DataView(body.buffer), gso = [];
+  for (let r = 0; r < N; r++) { let q = r * rowLen; const src = rows[r];
+    for (let j = 0; j < K; j++) { const s = spec[j], t = s.type;
+      if (s.num) { const v = s.raw ? s.a[r] : s.a[src], xk = s.x ? s.x[src] : 0, ok = Number.isFinite(v);
+        if (t === 65526) dv.setFloat64(q, ok ? v : DM * (1 + (xk || 0) / 4096), true);
+        else if (t === 65527) dv.setFloat32(q, ok ? v : FM * (1 + (xk || 0) / 4096), true);
+        else if (t === 65528) dv.setInt32(q, ok ? v : MISS[t] + (xk || 0), true);
+        else if (t === 65529) dv.setInt16(q, ok ? v : MISS[t] + (xk || 0), true);
+        else dv.setInt8(q, ok ? v : MISS[t] + (xk || 0));
+      } else if (s.strl) { const b = s.bytes[r]; if (b.length) { dv.setUint16(q, j + 1, true); const o = r + 1; dv.setUint32(q + 2, o % 4294967296, true); dv.setUint16(q + 6, Math.floor(o / 4294967296), true); gso.push([j + 1, o, b]); } }
+      else body.set(s.bytes[r].subarray(0, t), q);
+      q += size(s); } }
+  add(body); addS('</data>');
+  map[10] = at(); addS('<strls>');
+  for (const [v, o, b] of gso) { addS('GSO'); add(u32(v)); add(u64(o)); add(Uint8Array.of(130)); add(u32(b.length + 1)); add(b); add(Uint8Array.of(0)); }
+  addS('</strls>');
+  map[11] = at(); addS('<value_labels>');
+  for (const [ln, vl] of sets) {
+    const ent = [...(vl instanceof Map ? vl.entries() : Object.entries(vl))].map(([k, t]) => [Number(k), enc.encode(String(t))]).filter(([k]) => Number.isInteger(k)).sort((a, b) => a[0] - b[0]);
+    const offs = [], txt = []; let tl = 0; for (const [, b] of ent) { const bb = b.subarray(0, 32000); offs.push(tl); txt.push(bb, Uint8Array.of(0)); tl += bb.length + 1; }
+    addS('<lbl>'); add(i32(8 + 8 * ent.length + tl)); add(fixed(ln, 129)); add(new Uint8Array(3));
+    add(i32(ent.length)); add(i32(tl)); offs.forEach(o => add(i32(o))); ent.forEach(([k]) => add(i32(k))); txt.forEach(add); addS('</lbl>');
+  }
+  addS('</value_labels>');
+  map[12] = at(); addS('</stata_dta>'); map[13] = at();
+  const out = new Uint8Array(len); let p = 0; for (const u of parts) { out.set(u, p); p += u.length; }
+  const mv = new DataView(out.buffer); for (let k = 0; k < 14; k++) mv.setBigUint64(mapAt + k * 8, BigInt(map[k]), true);
+  return { bytes: out, names, renamed: names.filter((n, j) => n !== raw.names[idx[j]]).length };
+}
 export async function parseDTA(buf, prog) {
   try { return await dtaRead(buf, prog); } catch (e) { if (e instanceof RangeError) throw new Error(DTA_CUT); throw e; }
 }
@@ -198,6 +290,8 @@ async function dtaRead(buf, prog) {
     const varLabels = rdFixed(skipTag(offs[7]), W.vlab, K);
     // build .125: each variable's Stata date format (%td, %tm, %tc …), by name, so a timeline can read dates kept as numbers
     const fmtList = rdFixed(skipTag(offs[5]), rel >= 118 ? 57 : 49, K), fmts = {}; names.forEach((nm, i) => { if (/^%-?(t[dcCwmqhy]|d)/.test(fmtList[i])) fmts[nm] = fmtList[i]; });
+    // build .133: each variable's own storage type and display format, so describe and codebook show what the file holds
+    const STY = { 65526: 'double', 65527: 'float', 65528: 'long', 65529: 'int', 65530: 'byte' }, stype = {}, vfmts = {}; names.forEach((nm, i) => { if (STY[types[i]]) stype[nm] = STY[types[i]]; if (/^%/.test(fmtList[i])) vfmts[nm] = fmtList[i]; });
     const size = t => t === 65526 ? 8 : t === 65527 ? 4 : t === 65528 ? 4 : t === 65529 ? 2 : t === 65530 ? 1 : t === 32768 ? 8 : t;
     const colOff = []; let rowLen = 0; for (let i = 0; i < K; i++) { colOff.push(rowLen); rowLen += size(types[i]); }
     const dAt = skipTag(offs[9]);
@@ -257,7 +351,7 @@ async function dtaRead(buf, prog) {
     // Stata dates are numbers with a display format: %td days, %tc / %tC milliseconds and %tm months since 1960. They are
     // read as dates (2019-01-02, 2019-01-02 07:30:00, 2019-01), as Excel dates are, so time charts and text over time find them.
     dtaDates(cols, rdFixed(skipTag(offs[5]), rel === 117 ? 49 : 57, K), N);
-    return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, fmts };
+    return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, fmts, stype, vfmts };
   }
   const ver = u8[0];
   if (![105, 108, 110, 111, 113, 114, 115].includes(ver)) throw new Error('unsupported .dta version (' + ver + '). Export as CSV, or save it again from a newer Stata (File → Save as).');
@@ -480,7 +574,9 @@ export function profileCol(raw, idx, screen) {
   }
   let labShare = 0;
   if (type === 'numeric' && hasVL && !overflow) { const vm = raw.vlabs[nm]; let lab = 0; for (const k of lv.keys()) { const x = Number(k); if (isFinite(x) && vm.has(x) && String(vm.get(x)).trim() !== String(x)) lab++; } labShare = distinct ? lab / distinct : 0; }
-  const idLike = type === 'numeric' && allInt && !hasVL && distinct > 15 && /^(strata|estrato|stratum|psu|upm|cluster|conglom|segment|region|regi[oó]n|prov|province|provincia|estado|state|dept|departamento|municip|municipio|district|distrito|canton|cant[oó]n|county|ccode|cow|iso_?n|country_?id|cntry_?id|pais|id|idnum|uniq_?id|hhid|pid|respid|school|schoolid|classid|parish|ward|zone|zona|area_?code|fips)(_?\d*|_?code|_?id)?$/i.test(nm);
+  // build .133: a column whose every value differs (1, 2, … 200) identifies rows; it is not a set of categories
+  const allUnique = !overflow && step === 1 && distinct === nonblank;
+  const idLike = type === 'numeric' && allInt && !hasVL && distinct > 15 && !allUnique && /^(strata|estrato|stratum|psu|upm|cluster|conglom|segment|region|regi[oó]n|prov|province|provincia|estado|state|dept|departamento|municip|municipio|district|distrito|canton|cant[oó]n|county|ccode|cow|iso_?n|country_?id|cntry_?id|pais|id|idnum|uniq_?id|hhid|pid|respid|school|schoolid|classid|parish|ward|zone|zona|area_?code|fips)(_?\d*|_?code|_?id)?$/i.test(nm);
   if (type === 'numeric') { treatAs = (((hasVL && distinct <= 12) && !scaleLike) || (hasVL && distinct > 12 && labShare >= 0.6) || idLike || (distinct <= 3 && allInt && distinct >= 2)) ? 'categorical' : 'numeric'; }
   else { treatAs = 'categorical'; }
   const canToggle = (type === 'numeric' && allInt && distinct >= 2 && distinct <= 1200) || (type === 'numeric' && distinct <= 15 && distinct >= 2) || (type === 'categorical' && numShare >= 0.9 && nonblank > 0);
@@ -1261,7 +1357,28 @@ function glmCore(ya, preds, w, family, vce) {
 
 // ---------- formula parser (generate) ----------
 // functions allowed in formulas (Stata names; round() rounds halves away from zero as Stata does)
-const FORMULA_FN = { ln: Math.log, log: Math.log, log10: Math.log10, sqrt: Math.sqrt, exp: Math.exp, abs: Math.abs, round: x => Math.sign(x) * Math.round(Math.abs(x)), floor: Math.floor, ceil: Math.ceil, int: Math.trunc, missing: x => (Number.isNaN(x) ? 1 : 0) };
+const stMax = (...a) => { const v = a.filter(x => !Number.isNaN(x)); return v.length ? Math.max(...v) : NaN; };
+const stMin = (...a) => { const v = a.filter(x => !Number.isNaN(x)); return v.length ? Math.min(...v) : NaN; };
+// build .133: functions with several arguments, as in Stata (cond, inlist, inrange, mod, max, min, autocode, round(x, y) …)
+const FORMULA_FN = { ln: Math.log, log: Math.log, log10: Math.log10, sqrt: Math.sqrt, exp: Math.exp, abs: Math.abs,
+  round: (x, y) => { if (y === undefined || y === 1) return Math.sign(x) * Math.round(Math.abs(x)); if (!(y > 0)) return NaN; const q = x / y; return +(Math.sign(q) * Math.round(Math.abs(q)) * y).toPrecision(15); },
+  floor: Math.floor, ceil: Math.ceil, int: Math.trunc, trunc: Math.trunc, sign: x => Number.isNaN(x) ? NaN : Math.sign(x),
+  missing: (...a) => (a.some(x => Number.isNaN(x)) ? 1 : 0),
+  cond: (a, b, c, d) => (d !== undefined && Number.isNaN(a)) ? d : (a !== 0 ? b : c),
+  inlist: (x, ...a) => (a.some(v => v === x || (Number.isNaN(v) && Number.isNaN(x))) ? 1 : 0),
+  inrange: (x, a, b) => { const lo = Number.isNaN(a) ? -Infinity : a, hi = Number.isNaN(b) ? Infinity : b, z = Number.isNaN(x) ? Infinity : x; return z >= lo && z <= hi ? 1 : 0; },
+  mod: (x, y) => (Number.isNaN(x) || Number.isNaN(y) || y === 0 ? NaN : x - y * Math.floor(x / y)),
+  max: stMax, min: stMin, rowmax: stMax, rowmin: stMin,
+  autocode: (x, n, lo, hi) => { if (Number.isNaN(x) || !(n >= 1)) return NaN; const w = (hi - lo) / n; if (x <= lo) return lo + w; for (let k = 1; k <= n; k++) if (x <= lo + k * w) return lo + k * w; return hi; },
+  invlogit: x => 1 / (1 + Math.exp(-x)), logit: x => Math.log(x / (1 - x)),
+  normal: x => (Number.isNaN(x) ? NaN : pzBoth(x)[0]), invnormal: x => (!(x > 0 && x < 1) ? NaN : x === 0.5 ? 0 : x > 0.5 ? critInv(2 * (1 - x), 0) : -critInv(2 * x, 0)), normalden: x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI),
+  exp1: Math.expm1, ln1p: Math.log1p, comb: (n, k) => { if (!(n >= k && k >= 0)) return NaN; let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); }, lnfactorial: n => { let r = 0; for (let i = 2; i <= n; i++) r += Math.log(i); return r; },
+  float: x => Math.fround(x) };
+// how many arguments each function takes: [fewest, most] (Infinity = any number)
+const FORMULA_ARGS = { round: [1, 2], missing: [1, Infinity], cond: [3, 4], inlist: [2, Infinity], inrange: [3, 3], mod: [2, 2], max: [1, Infinity], min: [1, Infinity], rowmax: [1, Infinity], rowmin: [1, Infinity], autocode: [4, 4], comb: [2, 2] };
+const fnArity = f => FORMULA_ARGS[f] || [1, 1];
+// the same functions for if conditions (build .133): { f, arity } or null
+export function formulaFn(name) { const k = String(name).toLowerCase(); return Object.prototype.hasOwnProperty.call(FORMULA_FN, k) ? { f: FORMULA_FN[k], arity: fnArity(k) } : null; }
 // build .123: logical operators & | ! (~), ~= and the missing literals . .a-.z, with Stata's order of evaluation (! first,
 // then ^, negation, * /, + -, comparisons, &, |). opt.r = R's rules (NA propagates, as the R code shown); otherwise Stata's:
 // a missing value is larger than any number in a comparison (x > 50 is 1 when x is missing) and counts as true in & | !
@@ -1277,8 +1394,9 @@ export function parseFormula(expr, names, opt) {
     if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(expr.slice(i)))) { toks.push({ t: 'id', v: m[0] }); i += m[0].length; }
     else if ((m = /^(\d+\.?\d*(?:e[-+]?\d+)?|\.\d+(?:e[-+]?\d+)?)/i.exec(expr.slice(i)))) { toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; }
     else if ((m = /^\.[a-z]?(?![A-Za-z0-9_])/.exec(expr.slice(i)))) { toks.push({ t: 'num', v: NaN }); i += m[0].length; }
-    else if ('+-*/()<>^&|'.includes(ch)) { toks.push({ t: 'op', v: ch }); i++; }
+    else if ('+-*/()<>^&|,'.includes(ch)) { toks.push({ t: 'op', v: ch }); i++; }
     else if (ch === '!' || ch === '~') { toks.push({ t: 'op', v: '!' }); i++; }
+    else if (ch === '"') return { error: 'text in quotes cannot go in a numeric formula; compare a labelled variable to its code, e.g. region == 2' };
     else return { error: 'unexpected character "' + ch + '"' };
   }
   if (!toks.length) return { error: 'empty formula' };
@@ -1294,11 +1412,23 @@ export function parseFormula(expr, names, opt) {
       if (nx && nx.t === 'op' && nx.v === '(') {
         const fn = tk.v.toLowerCase();
         if (!FORMULA_FN[fn]) return { error: nameSet.has(tk.v) ? 'put an operator between "' + tk.v + '" and the parenthesis, e.g. ' + tk.v + ' * (…)' : 'unknown function "' + tk.v + '()" — available: ' + Object.keys(FORMULA_FN).join(', ') };
-        ops.push({ t: 'fn', v: fn });
+        ops.push({ t: 'fn', v: fn, n: 1, empty: !!(toks[k + 2] && toks[k + 2].t === 'op' && toks[k + 2].v === ')') });
       } else { if (!nameSet.has(tk.v)) return { error: 'unknown variable "' + tk.v + '"' }; vars.add(tk.v); out.push(tk); }
     }
     else if (tk.v === '(') ops.push('(');
-    else if (tk.v === ')') { while (ops.length && ops[ops.length - 1] !== '(') pop(); if (!ops.length) return { error: 'unbalanced parentheses' }; ops.pop(); if (ops.length && typeof ops[ops.length - 1] === 'object') pop(); }
+    else if (tk.v === ',') {
+      while (ops.length && ops[ops.length - 1] !== '(') pop();
+      const f = ops[ops.length - 2];
+      if (!ops.length || !f || typeof f !== 'object') return { error: 'a comma can only separate the arguments of a function, e.g. max(a, b)' };
+      if (prev && prev.t === 'op' && (prev.v === '(' || prev.v === ',')) return { error: 'empty argument in ' + f.v + '()' };
+      f.n++;
+    }
+    else if (tk.v === ')') {
+      if (prev && prev.t === 'op' && prev.v === ',') return { error: 'empty argument at the end of a function' };
+      while (ops.length && ops[ops.length - 1] !== '(') pop(); if (!ops.length) return { error: 'unbalanced parentheses' }; ops.pop();
+      if (ops.length && typeof ops[ops.length - 1] === 'object') { const f = ops[ops.length - 1]; if (f.empty) f.n = 0; const [lo, hi] = fnArity(f.v);
+        if (f.n < lo || f.n > hi) return { error: f.v + '() takes ' + (lo === hi ? lo : hi === Infinity ? lo + ' or more' : lo + ' or ' + hi) + ' argument' + (lo === 1 && hi === 1 ? '' : 's') + ', not ' + f.n };
+        pop(); } }
     else {
       let op = tk.v;
       if (op === '-' && (prev === null || (prev.t === 'op' && prev.v !== ')'))) op = 'u-';
@@ -1310,7 +1440,7 @@ export function parseFormula(expr, names, opt) {
   while (ops.length) { if (ops[ops.length - 1] === '(') return { error: 'unbalanced parentheses' }; pop(); }
   // arity check (functions and unary minus consume and produce one value)
   let depth = 0;
-  for (const tk of out) { const un = tk.t === 'fn' || (tk.t === 'op' && (tk.v === 'u-' || tk.v === '!')); depth += un ? 0 : (tk.t === 'op' ? -1 : 1); if (depth < 1 && (un || tk.t === 'op')) return { error: 'malformed expression' }; }
+  for (const tk of out) { if (tk.t === 'fn') { if (depth < tk.n) return { error: 'malformed expression' }; depth += 1 - tk.n; continue; } const un = tk.t === 'op' && (tk.v === 'u-' || tk.v === '!'); depth += un ? 0 : (tk.t === 'op' ? -1 : 1); if (depth < 1 && (un || tk.t === 'op')) return { error: 'malformed expression' }; }
   if (depth !== 1) return { error: 'malformed expression' };
   out.r = !!(opt && opt.r);
   return { rpn: out, vars: [...vars] };
@@ -1321,7 +1451,7 @@ export function evalRPN(rpn, get) {
   for (const tk of rpn) {
     if (tk.t === 'num') st.push(tk.v);
     else if (tk.t === 'id') { const v = get(tk.v); st.push(v == null ? NaN : v); }
-    else if (tk.t === 'fn') st.push(FORMULA_FN[tk.v](st.pop()));
+    else if (tk.t === 'fn') { const n = tk.n == null ? 1 : tk.n, args = n ? st.splice(st.length - n, n) : []; st.push(FORMULA_FN[tk.v](...args)); }
     else if (tk.v === 'u-') st.push(-st.pop());
     else if (tk.v === '!') { const a = st.pop(); st.push(R && Number.isNaN(a) ? NaN : a === 0 ? 1 : 0); }
     else { const b = st.pop(), a = st.pop(), o = tk.v;

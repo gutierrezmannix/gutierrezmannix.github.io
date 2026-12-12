@@ -110,12 +110,14 @@ def integrate_component(c):
     this.snap('add ' + k + ' rows', raw.cols.map((c, i) => c.k === 's' ? i : -1).filter(i => i >= 0));
 """, 'addRows snapshot')
     # Save as CSV: hidden variables are left out only on purpose, and the save is confirmed
-    c = _one(c, """  saveCsv() {
+    # (build .133: saveCsv(withHidden, name) takes a file name from the console's export delimited; already applied then)
+    if 'saveCsv(withHidden, name) {' not in c:
+      c = _one(c, """  saveCsv() {
     this._dirty = false; this.setState({ dirty: false });
     const raw = this._raw, hid = new Set(this.state.hiddenVars || []);""", """  saveCsv(withHidden) {
     this._dirty = false; this.setState({ dirty: false });
     const raw = this._raw, hid = new Set(withHidden === true ? [] : (this.state.hiddenVars || []).filter(v => raw.names.includes(v)));""", 'saveCsv hidden')
-    c = _one(c, """    a.download = (this.state.fileName || 'my-dataset').replace(/\\.(csv|dta|tsv|txt|tab|xlsx|xlsm|xls|json)$/i, '').replace(/\\.gm26$/i, '') + '.csv'; a.click();
+      c = _one(c, """    a.download = (this.state.fileName || 'my-dataset').replace(/\\.(csv|dta|tsv|txt|tab|xlsx|xlsm|xls|json)$/i, '').replace(/\\.gm26$/i, '') + '.csv'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }""", """    a.download = (this.state.fileName || 'my-dataset').replace(/\\.(csv|dta|tsv|txt|tab|xlsx|xlsm|xls|json)$/i, '').replace(/\\.gm26$/i, '') + '.csv'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);

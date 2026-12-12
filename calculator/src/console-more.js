@@ -226,6 +226,11 @@
   // ---- commands read by the parser (console page and the command bar)
   cqRun(s) {
     const w0 = ((s.match(/^[a-z_]\w*/i) || [''])[0]).toLowerCase(), raw = this._raw;
+    if (/^(save|sav|saveold)$/.test(w0) || /^export\s+(delimited|delim|del)\b/i.test(s)) return this.cqSave(s, w0);   // build .133
+    // build .133: list prints the rows, tabi tabulates typed counts, table …, statistic() as Stata 17
+    if (/^(l|li|lis|list)$/.test(w0) && raw) return this.cqGuard(() => this.cqList(s));
+    if (w0 === 'tabi') return this.cqGuard(() => this.cqTabi(s));
+    if (w0 === 'table' && raw && /,\s*.*\bstat/i.test(s)) return this.cqGuard(() => this.cqTableStat(s));
     const known = /^(recode|recod|reco|rec|lookfor|lookf|ds|levelsof|levelso|levels|isid|label|lab|labe|table|proportion|proportio|proporti|proport|propor|propo|prop|ci|cii|spearman|spearma|spearm|spear|sdtest|swilk|egen|encode|decode|xtile|return|ereturn|preserve|restore|kdensity|kdens|graph|gr|order|sort|gsort|format|compress|notes|collapse|reshape|merge|append|qnorm|pnorm|set)$/;
     if (!known.test(w0) || /^[A-Za-z_][\w.]*\(/.test(s)) return false; // R calls (table(df$x)) are not Stata
     if (/^(label|lab|labe)$/.test(w0) && !/^\w+\s+(list|li|lis|dir)\b/i.test(s)) return false;
@@ -235,6 +240,163 @@
     const fail = msg => { this.setState({ mfCmdErr: msg, mfCmdOk: '' }); return true; };
     const ok = msg => { this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + (msg || s) }); return true; };
     try { return this.cqRunOne(s, w0, fail, ok); } catch (e) { return fail(String(e && e.message || e)); }
+  }
+  // build .133: save [filename] [, replace] downloads the data as a Stata .dta file (variable and value labels kept);
+  // export delimited [using] filename downloads a CSV. The browser saves to Downloads, so replace changes nothing.
+  cqSave(s, w0) {
+    const fail = msg => { this.setState({ mfCmdErr: msg, mfCmdOk: '' }); return true; };
+    if (!this._raw) return fail('no data in memory');
+    const ci = this.cxTopComma ? this.cxTopComma(s) : s.indexOf(','), opt = ci >= 0 ? s.slice(ci + 1).trim() : '', body = (ci >= 0 ? s.slice(0, ci) : s).trim();
+    const csv = /^export/i.test(body), name = body.replace(csv ? /^export\s+\w+\s*(using\s+)?/i : /^\w+\s*/, '').trim();
+    if (/\s/.test(name.replace(/^"[^"]*"$/, 'x'))) return fail('invalid file specification — put a file name with spaces in quotes');
+    const bad = opt.split(/\s+/).filter(Boolean).find(o => !/^(replace|replac|repla|repl|nolabel|nol|version\(\d+\)|nolab)$/i.test(o)); if (bad) return fail('option ' + bad + ' not allowed');
+    let fname;
+    if (csv) fname = this.saveCsv(false, name || '');
+    else fname = this.saveDta(false, false, name || '');
+    this.pushLog({ t: 'stata', stata: s, r: csv ? 'write.csv(df, ' + JSON.stringify(fname) + ', row.names = FALSE)' : 'haven::write_dta(df, ' + JSON.stringify(fname) + ')', tbl: 'file ' + fname + ' saved\n(your browser puts it in its Downloads folder)', res: '' });
+    this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s });
+    return true;
+  }
+  cqGuard(f) { try { const m = f(); if (typeof m === 'string') { this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
+  // build .133: list [varlist] [if] [in], Stata's boxed layout with a rule every 5 rows; at most 2,000 rows are printed
+  // build .133: a number as list prints it under a %w.0g format: w - 2 significant digits (%9.0g: .3333333, 4.666667)
+  cqListNum(x, f) { const m = /^%-?(\d+)\.0g$/.exec(f || ''); if (!m) return this.cqFmt(x, f).trim(); if (Number.isInteger(x) && Math.abs(x) < 1e9) return String(x); const p = Math.max(1, +m[1] - 2); let t = Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-5 && x !== 0) ? x.toExponential(Math.max(0, p - 4)).replace(/e([+-])(\d)$/, 'e$10$2') : String(+x.toPrecision(p)); return t.replace(/^(-?)0\./, '$1.'); }
+  cqList(s) {
+    const raw = this._raw; let body = s, m; const ci = this.cxTopComma(body), opt = ci >= 0 ? body.slice(ci + 1) : ''; if (ci >= 0) body = body.slice(0, ci);
+    const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !/^(noobs|noo|clean|cl|sepby|sep|separator|nolabel|nol|abbreviate|ab|abb|abbr|table|t|compress)$/.test(k)); if (bad) return 'list, ' + bad + ' is not available here';
+    let lo = 1, hi = raw.n; if ((m = body.match(/\s+in\s+(-?\d+|f|first)\s*(?:\/\s*(-?\d+|l|last))?\s*$/i))) { const num = x => /^f/i.test(x) ? 1 : /^l/i.test(x) ? raw.n : +x < 0 ? raw.n + 1 + +x : +x; lo = num(m[1]); hi = m[2] ? num(m[2]) : lo; body = body.slice(0, m.index); if (lo < 1 || hi > raw.n || lo > hi) return 'Obs. nos. out of range'; }
+    const im = body.match(/\s+if\s+(.+)$/); let mk = null; if (im) { const r = this.stataConds(im[1].trim()); if (r.err) return r.err; mk = this.cxMaskFor(r.conds); body = body.slice(0, im.index); }
+    const toks = body.trim().split(/\s+/).slice(1), L = toks.length ? this.cxVarlist(toks.join(' ')) : { vars: raw.names.slice(), bad: [] }; if (L.bad.length) return 'variable ' + L.bad[0] + ' not found';
+    const vars = L.vars, idx = vars.map(v => raw.names.indexOf(v)), noLab = !!(O.nolabel || O.nol), rows = [];
+    for (let i = lo - 1; i < hi; i++) { if (mk && !mk[i]) continue; rows.push(i); }
+    const cap = 2000, shown = rows.slice(0, cap);
+    const fm = vars.map(v => this.cqStorage(v)[1]);
+    const cell = (j, i) => { const col = raw.cols[idx[j]], x = col.a[i]; if (col.k !== 'n') return { t: x == null ? '' : String(x), left: true }; if (!Number.isFinite(x)) return { t: col.x && col.x[i] ? '.' + col.x[i] : '.', left: false }; const vl = !noLab && raw.vlabs && raw.vlabs[vars[j]]; if (vl && vl.has(x)) return { t: vl.get(x), left: false }; return { t: this.cqListNum(x, fm[j]), left: false }; };   // build .133: each variable's display format (%9.0g for float)
+    const C = shown.map(i => vars.map((_, j) => cell(j, i))), wd = vars.map((v, j) => Math.max(this.abbr(v, 8).length, ...C.map(r => r[j].t.length).slice(0, 4000), 1));
+    const nw = String(hi).length + 2, pad = (c, j) => c.left ? c.t.padEnd(wd[j]) : c.t.padStart(wd[j]), inner = wd.reduce((a, b) => a + b, 0) + 2 * (vars.length - 1) + 2;
+    const out = [' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+', ' '.repeat(nw) + ' | ' + vars.map((v, j) => { const h = this.abbr(v, 8); return C.length && C[0][j].left ? h.padEnd(wd[j]) : h.padStart(wd[j]); }).join('  ') + ' |', ' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'];
+    shown.forEach((i, r) => { if (r && r % 5 === 0) out.push(' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'); out.push(((i + 1) + '.').padStart(nw) + ' | ' + C[r].map(pad).join('  ') + ' |'); });
+    out.push(' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+');
+    if (rows.length > cap) out.push('', 'note: ' + this.fmtN(rows.length - cap) + ' more rows not printed here; Browse shows every row');
+    const sel = (mk ? 'with(df, ' + (im ? this.rIf ? this.rIf(im[1].trim()) : 'TRUE' : 'TRUE') + ')' : '') ;
+    this.pushLog({ t: 'stata', stata: s, r: 'df[' + (lo > 1 || hi < raw.n ? lo + ':' + hi : '') + (sel && lo === 1 && hi === raw.n ? 'which(' + sel + ')' : '') + ', ' + (toks.length ? 'c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')' : '') + ']', tbl: rows.length ? out.join('\n') : '', res: '' });
+    this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
+  }
+  // build .133: tabi #11 #12 [...] \ #21 #22 [...] [, chi2 row column cell V] — a two-way table of typed counts, as Stata
+  cqTabi(s) {
+    const ci = this.cxTopComma(s), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\s*tabi\s*/i, '');
+    const bad = Object.keys(O).find(k => !['chi2', 'chi', 'row', 'column', 'col', 'cell', 'v', 'nofreq', 'replace'].includes(k)); if (bad) return 'tabi, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.';
+    if (O.chi) O.chi2 = true;
+    const rows = body.split('\\').map(r => r.trim().split(/\s+/).filter(Boolean).map(Number)); if (rows.length < 1 || !rows[0].length) return 'tabi needs counts, e.g.  tabi 10 20 \\ 30 40';
+    if (rows.some(r => r.length !== rows[0].length)) return 'each row of tabi needs the same number of counts';
+    if (rows.flat().some(x => !(Number.isInteger(x) && x >= 0))) return 'tabi takes whole counts of 0 or more';
+    const nR = rows.length, nC = rows[0].length, n = nR * nC, rr = new Float64Array(n), cc = new Float64Array(n), ww = new Float64Array(n); let k = 0;
+    rows.forEach((r, i) => r.forEach((x, j) => { rr[k] = i + 1; cc[k] = j + 1; ww[k] = x; k++; }));
+    if (O.replace) return 'tabi, replace is not available here (it would replace the data in memory). Nothing was run.';
+    const keep = this._raw, keepCols = this.state.cols, keepMemo = this._memo, keepTreat = this.state.treat; let res;
+    try { this._raw = { names: ['row', 'col'], labels: ['', ''], cols: [{ k: 'n', a: rr }, { k: 'n', a: cc }], n, vlabs: Object.create(null) }; this._memo = {}; this.state.treat = {}; this.state.cols = [0, 1].map(i => this._E.profileCol(this._raw, i)); res = this.cxTab2('row', 'col', null, ww, O); }
+    finally { this._raw = keep; this._memo = keepMemo; this.state.cols = keepCols; this.state.treat = keepTreat; }
+    if (res.error) return res.error;
+    const tbl = res.tbl;
+    this.pushLog({ t: 'stata', stata: s, r: 'm <- matrix(c(' + rows.flat().join(', ') + '), nrow = ' + nR + ', byrow = TRUE)' + (O.chi2 ? '\nchisq.test(m, correct = FALSE)' : '\naddmargins(m)'), tbl, res: '' });
+    this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
+  }
+  // build .133: table rowvar [colvar] [if], statistic(stat varlist) … (Stata 17): frequency, mean, sd, median, min, max, count, sum, percent
+  cqTableStat(s) {
+    const raw = this._raw, ci = this.cxTopComma(s), opt = s.slice(ci + 1), P = this.cxSplit(s.slice(0, ci)), G = v => this.stataG(v), R = (x, n) => String(x).padStart(n), E = this._E;
+    const NAMES = { frequency: 'Frequency', freq: 'Frequency', mean: 'Mean', sd: 'Standard deviation', median: 'Median', p50: 'Median', min: 'Minimum value', max: 'Maximum value', count: 'Number of nonmissing observations', sum: 'Total', total: 'Total', percent: 'Percent', variance: 'Variance', var: 'Variance' };
+    const st = []; let m; const re = /\b(?:statistic|statisti|statist|statis|stati|stat)\s*\(([^)]*)\)/gi; while ((m = re.exec(opt))) { const p = m[1].trim().split(/\s+/); const k = p[0].toLowerCase(); if (!NAMES[k]) return 'statistic(' + k + ') is not available here — use frequency, mean, sd, median, min, max, count, sum, percent or variance'; const vs = p.slice(1); if (['frequency', 'freq', 'percent'].includes(k)) st.push({ k, v: null }); else { if (!vs.length) return 'statistic(' + k + ') needs a variable, e.g.  statistic(' + k + ' income)'; const L = this.cxVarlist(vs.join(' ')); if (L.bad.length) return 'variable ' + L.bad[0] + ' not found'; L.vars.forEach(v => st.push({ k, v })); } }
+    const rest = opt.replace(re, '').trim(); if (rest) return 'table, ' + rest.split(/\s+/)[0] + ' is not available here. Nothing was run.';
+    if (!st.length) return 'table: add statistic(), e.g.  table region, statistic(mean income)';
+    const L = this.cxVarlist(P.toks.join(' ')); if (L.bad.length) return 'variable ' + L.bad[0] + ' not found'; if (L.vars.length !== 1) return 'table …, statistic() takes one row variable here (table rowvar, statistic(mean y))';
+    let mk = null; if (P.ifs) { const r = this.stataConds(P.ifs); if (r.err) return r.err; mk = this.cxMaskFor(r.conds); }
+    const gv = L.vars[0], ga = this.cxLab(gv, mk), lv = this.cxOrder(gv, [...new Set(ga.filter(x => x != null && x !== ''))]);
+    const ofMask = sub => st.map(q => { let nn = 0; for (let i = 0; i < ga.length; i++) if (sub[i]) nn++; if (q.k === 'frequency' || q.k === 'freq') return String(nn); if (q.k === 'percent') { let tot = 0; for (let i = 0; i < ga.length; i++) if (ga[i] != null && ga[i] !== '') tot++; return (100 * nn / tot).toFixed(2); }
+      const a = this.cxNum(q.v, sub); if (!a) throw new Error(q.v + ' is text'); const d = E.descNum(a, null); if (!d.n && q.k !== 'count') return '.';
+      return q.k === 'count' ? String(d.n) : q.k === 'mean' ? G(d.mean) : q.k === 'sd' ? G(d.sd) : q.k === 'median' || q.k === 'p50' ? G(d.med) : q.k === 'min' ? G(d.mn) : q.k === 'max' ? G(d.mx) : q.k === 'sum' || q.k === 'total' ? G(d.mean * d.n) : G(d.sd * d.sd); });
+    const subOf = l => { const u = new Uint8Array(ga.length); for (let i = 0; i < ga.length; i++) u[i] = ga[i] === l ? 1 : 0; return u; }, all = new Uint8Array(ga.length); for (let i = 0; i < ga.length; i++) all[i] = ga[i] != null && ga[i] !== '' ? 1 : 0;
+    const body = lv.map(l => [String(l), ofMask(subOf(l))]); body.push(['Total', ofMask(all)]);
+    const multiV = new Set(st.map(q => q.v).filter(Boolean)).size > 1, heads = st.map(q => NAMES[q.k] + (multiV && q.v ? ': ' + q.v : '')), cw = heads.map((h, j) => Math.max(h.length, ...body.map(b => b[1][j].length)) + 2);
+    const lw = Math.max(10, gv.length, ...body.map(b => b[0].length + 2)), line = '-'.repeat(lw + 1 + cw.reduce((a, b) => a + b, 0) + 1);
+    const out = [line, ' '.repeat(lw) + ' |' + heads.map((h, j) => R(h, cw[j])).join(''), '-'.repeat(lw + 1) + '+' + '-'.repeat(cw.reduce((a, b) => a + b, 0)), gv.padEnd(lw) + ' |', ...body.map(b => ('  ' + b[0]).padEnd(lw) + ' |' + b[1].map((x, j) => R(x, cw[j])).join('')), line];
+    this.pushLog({ t: 'stata', stata: s, r: st.filter(q => q.v).map(q => 'aggregate(' + q.v + ' ~ ' + gv + ', data = df, FUN = ' + ({ sd: 'sd', median: 'median', p50: 'median', min: 'min', max: 'max', count: 'length', sum: 'sum', total: 'sum', variance: 'var', var: 'var' }[q.k] || 'mean') + ')').join('\n') || 'table(df$' + gv + ')', tbl: out.join('\n'), res: '' });
+    this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
+  }
+  // build .133: what Stata's tsset / xtset print (time range, delta, gaps, panel balance), for the console log
+  cqTsText(t, u) {
+    const raw = this._raw, ti = raw.names.indexOf(t), ui = u ? raw.names.indexOf(u) : -1, tc = raw.cols[ti]; if (!tc || tc.k !== 'n') return '';
+    const vis = this.cxNum(t, null) || tc.a, idv = ui >= 0 ? raw.cols[ui].a : null, by = new Map();
+    for (let i = 0; i < raw.n; i++) { const x = vis[i]; if (!Number.isFinite(x)) continue; const k = idv ? String(idv[i]) : ''; if (idv && (idv[i] == null || (typeof idv[i] === 'number' && !Number.isFinite(idv[i])))) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+    const all = [...by.values()].flat(); if (!all.length) return ''; const lo = Math.min(...all), hi = Math.max(...all);
+    let dup = false, gaps = false, d = 0; const gcd = (a, b) => b < 1e-9 ? a : gcd(b, a % b);
+    for (const a of by.values()) { a.sort((x, y) => x - y); for (let i = 1; i < a.length; i++) { const s0 = a[i] - a[i - 1]; if (s0 === 0) dup = true; else d = d ? gcd(d, s0) : s0; } }
+    d = d || 1; for (const a of by.values()) for (let i = 1; i < a.length; i++) if (a[i] - a[i - 1] > d * 1.0000001) gaps = true;
+    const G = x => this.cqNum(x), out = [];
+    if (u) { const sets = [...by.values()].map(a => a.join(',')), strong = sets.every(x => x === sets[0]), weak = [...by.values()].every(a => a.length === by.values().next().value.length); out.push('Panel variable: ' + u + ' (' + (strong ? 'strongly balanced' : weak ? 'weakly balanced' : 'unbalanced') + ')'); }
+    out.push((u ? ' ' : '') + 'Time variable: ' + t + ', ' + G(lo) + ' to ' + G(hi) + (gaps ? ', but with gaps' : ''), (u ? '         ' : '        ') + 'Delta: ' + G(d) + ' unit' + (d === 1 ? '' : 's'));
+    if (dup) out.push('', 'note: ' + t + ' repeats within ' + (u ? 'a panel' : 'the data') + '. Stata stops here with "repeated time values in sample" (r(451)); the Time series page averages the repeats instead.');
+    return out.join('\n');
+  }
+  // build .133: storage type and display format as describe and codebook show them. New variables from generate are
+  // float %9.0g, as in Stata (generate double keeps double); a .dta file's own types are kept.
+  cqStorage(name) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0) return ['', '']; const c = raw.cols[i], a = c.a, n = a.length, step = Math.max(1, Math.floor(n / 20000));
+    if (c.k === 's') { let mx = 1; for (let r = 0; r < n; r += step) { const v = a[r]; if (v != null) { const l = String(v).length; if (l > mx) mx = l; } } return mx > 2045 ? ['strL', '%9s'] : ['str' + mx, '%-' + Math.min(mx, 30) + 's']; }
+    const fmt = (raw.vfmts && raw.vfmts[name]) || (raw.fmts && raw.fmts[name] && /^%/.test(raw.fmts[name]) ? String(raw.fmts[name]) : ''), st = raw.stype && raw.stype[name];
+    const FM = { float: '%9.0g', double: '%10.0g', byte: '%8.0g', int: '%8.0g', long: '%12.0g' };
+    if (st && FM[st]) return [st, fmt || FM[st]];
+    if (a instanceof Float32Array) return ['float', fmt || '%9.0g'];
+    let allInt = true, lo = Infinity, hi = -Infinity; for (let r = 0; r < n; r += step) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v % 1) { allInt = false; break; } if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (!allInt) return ['double', fmt || '%10.0g']; if (lo >= -127 && hi <= 100) return ['byte', fmt || '%8.0g']; if (lo >= -32767 && hi <= 32740) return ['int', fmt || '%8.0g']; return ['long', fmt || '%12.0g'];
+  }
+  // build .133: auto-screen (Settings) treats survey codes such as 66, 77, 88 and 99 as missing. When it does, the console
+  // says so once for the dataset, with the Stata and R lines that do the same, so the change is never silent.
+  cqAutoNote() {
+    const S = this.state; if (!S.autoScreen || !this._raw) return; const hit = (S.cols || []).filter(c => c.autoCodes && c.autoCodes.length && c.autoCodeN > 0); if (!hit.length) return;
+    const ST = hit.map(c => 'mvdecode ' + c.name + ', mv(' + c.autoCodes.join(' ') + ')'), R = hit.map(c => 'df$' + c.name + '[df$' + c.name + ' %in% c(' + c.autoCodes.join(', ') + ')] <- NA');
+    const tbl = ['Auto-screen treats these codes as missing (Settings > auto-screen turns it off):', '', 'Variable          Codes             Rows', '-'.repeat(44), ...hit.map(c => c.name.padEnd(18).slice(0, 18) + c.autoCodes.join(' ').padEnd(18).slice(0, 18) + this.fmtN(c.autoCodeN).padStart(8))].join('\n');
+    this.pushLog({ t: 'stata', stata: ST.join('\n'), r: R.join('\n'), tbl, res: 'Auto-screen: ' + hit.length + ' variable' + (hit.length === 1 ? '' : 's') + ' had codes such as ' + hit[0].autoCodes.join(', ') + ' treated as missing', auto: true });
+  }
+  // build .133: generate's storage type. Numbers default to float, as Stata's  set type float : the values are rounded to
+  // float precision now and by every later replace; byte, int and long keep whole numbers; double keeps full precision.
+  cqSetType(name, ty) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0 || !ty || /^str/.test(ty)) return; const c = raw.cols[i]; if (c.k !== 'n') return;
+    raw.stype = raw.stype || {}; raw.stype[name] = ty;
+    if (ty === 'float') for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.fround(v); }
+    else if (/^(byte|int|long)$/.test(ty)) for (let r = 0; r < c.a.length; r++) { const v = c.a[r]; if (Number.isFinite(v)) c.a[r] = Math.trunc(v); }
+    this.reprofile && this.reprofile([i]); this.clearMemo && this.clearMemo();
+  }
+  // build .133: codebook in Stata's layout (type, label, range and units, unique values, missing, then a tabulation for
+  // up to 9 values, or mean, sd and percentiles for numbers, or examples for text)
+  cqCodebook(name) {
+    const raw = this._raw, i = raw.names.indexOf(name); if (i < 0) return ''; const c = raw.cols[i], N = raw.n, G = x => this.cqNum(x), out = [];
+    const vlab = (raw.labels[i] || '').trim(), dash = '-'.repeat(79), L = (k, v) => (k + ': ').padStart(24) + v, LR = (k, v, k2, v2) => (L(k, v)).padEnd(50) + (k2 + ':').padStart(10) + ' ' + v2;
+    out.push(dash, name + (vlab || '(unlabeled)').padStart(Math.max(1, 79 - name.length)), dash, '');
+    const [ty] = this.cqStorage(name);
+    if (c.k === 's') {
+      const cnt = new Map(); let miss = 0; for (let r = 0; r < N; r++) { const v = c.a[r] == null ? '' : String(c.a[r]); if (v === '') { miss++; continue; } cnt.set(v, (cnt.get(v) || 0) + 1); }
+      out.push(L('Type', 'String (' + ty + ')'), '', LR('Unique values', this.fmtN(cnt.size), 'Missing ""', this.fmtN(miss) + '/' + this.fmtN(N)));
+      const lv = [...cnt.keys()].sort();
+      if (cnt.size && cnt.size <= 9) { out.push('', L('Tabulation', 'Freq.  Value')); lv.forEach(v => out.push(this.fmtN(cnt.get(v)).padStart(29) + '  "' + v + '"')); if (miss) out.push(this.fmtN(miss).padStart(29) + '  ""'); }
+      else if (cnt.size) { const pick = [0, 1, 2, 3].map(k => lv[Math.min(lv.length - 1, Math.floor((k + 0.5) * lv.length / 4))]); out.push('', L('Examples', '"' + pick[0] + '"'), ...pick.slice(1).map(v => ' '.repeat(24) + '"' + v + '"')); }
+      return out.join('\n');
+    }
+    const a = c.a, xs = []; let miss = 0; for (let r = 0; r < N; r++) { const v = a[r]; if (Number.isFinite(v)) xs.push(v); else miss++; }
+    xs.sort((p, q) => p - q); const uq = []; for (const v of xs) if (!uq.length || uq[uq.length - 1] !== v) uq.push(v);
+    const vm = raw.vlabs && raw.vlabs[name] && raw.vlabs[name].size ? raw.vlabs[name] : null, lname = vm ? ((this._lblNames && this._lblNames[name]) || (raw.vlabNames && raw.vlabNames[name]) || name) : '';
+    out.push(L('Type', 'Numeric (' + ty + ')')); if (vm) out.push(L('Label', lname + (uq.some(v => !vm.has(v)) ? ', but ' + this.fmtN(uq.filter(v => !vm.has(v)).length) + ' nonmissing value' + (uq.filter(v => !vm.has(v)).length === 1 ? ' is' : 's are') + ' not labeled' : '')));
+    let unit = '.'; if (xs.length) { for (let k = 6; k >= -7; k--) { const u = Math.pow(10, k); if (xs.every(v => Math.abs(v / u - Math.round(v / u)) < 1e-6 * Math.max(1, Math.abs(v / u)))) { unit = k >= 0 ? String(u) : G(u); break; } } if (unit === '.') unit = G(1e-7); }
+    out.push('', LR('Range', xs.length ? '[' + G(xs[0]) + ',' + G(xs[xs.length - 1]) + ']' : '[.,.]', 'Units', unit), LR('Unique values', this.fmtN(uq.length), 'Missing .', this.fmtN(miss) + '/' + this.fmtN(N)));
+    if (uq.length && uq.length <= 9) {
+      const f = new Map(); xs.forEach(v => f.set(v, (f.get(v) || 0) + 1));
+      if (vm) { out.push('', L('Tabulation', 'Freq.   Numeric  Label')); uq.forEach(v => out.push(this.fmtN(f.get(v)).padStart(29) + G(v).padStart(10) + '  ' + (vm.has(v) ? vm.get(v) : ''))); if (miss) out.push(this.fmtN(miss).padStart(29) + '.'.padStart(10) + '  '); }
+      else { out.push('', L('Tabulation', 'Freq.  Value')); uq.forEach(v => out.push(this.fmtN(f.get(v)).padStart(29) + '  ' + G(v))); if (miss) out.push(this.fmtN(miss).padStart(29) + '  .'); }
+    } else if (xs.length) {
+      const n = xs.length, mean = xs.reduce((p, q) => p + q, 0) / n, sd = n > 1 ? Math.sqrt(xs.reduce((p, q) => p + (q - mean) ** 2, 0) / (n - 1)) : NaN;
+      const pct = p => { const P = n * p / 100, k = Math.floor(P); return P === k ? (k < 1 ? xs[0] : k >= n ? xs[n - 1] : (xs[k - 1] + xs[k]) / 2) : xs[Math.min(n - 1, k)]; };   // summarize's definition
+      out.push('', L('Mean', G(mean)), L('Std. dev.', Number.isFinite(sd) ? G(sd) : '.'), '', L('Percentiles', '') .replace(/\s+$/, ' ') + ['10%', '25%', '50%', '75%', '90%'].map((h, k) => h.padStart(k ? 10 : 7)).join(''), ' '.repeat(23) + [10, 25, 50, 75, 90].map((p, k) => G(pct(p)).padStart(k ? 10 : 8)).join(''));
+    }
+    return out.join('\n');
   }
   cqRunOne(s, w0, fail, ok) {
     const raw = this._raw, E = this._E, P = this.cxSplit(s), O = this.cxOpts(P.opt), T = P.toks, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v);
@@ -370,7 +532,7 @@
         const N = Number(m[1].replace(/,/g, '')), n0 = raw.n;
         if (N < n0) return fail('obs was ' + this.fmtN(n0) + ', now ' + this.fmtN(N) + ' — set obs cannot drop observations; keep the ones you want with  keep if …');
         if (N * Math.max(1, raw.cols.length) > 4e6) return fail(this.fmtN(N) + ' observations × ' + raw.cols.length + ' variables is more than the browser can hold here (4 million cells)');
-        if (N > n0) this.addRows(N - n0);
+        if (N > n0) this.addRows(N - n0, { quiet: true });   // build .133: one line, Stata's (addRows logged a second one)
         const fillNote = N > n0 && raw.names.length ? '\nnote: the ' + this.fmtN(N - n0) + ' new observations are missing (.) on every variable — fill them with, e.g.,  replace ' + raw.names[0] + ' = 0' : '';
         this.pushLog({ t: 'stata', stata: s, r: N > n0 ? 'df[(nrow(df) + 1):' + N + ', ] <- NA' : '# nrow(df) is already ' + N, tbl: 'Number of observations (_N) was ' + this.fmtN(n0) + ', now ' + this.fmtN(N) + '.' + fillNote, res: '' });
         return ok('set obs ' + N);
@@ -927,12 +1089,14 @@
   // s: the typed command; its options (bin(), percent, (mean) y …) set the chart as Stata would draw it; returns a note
   cqChartSync(s) {
     const S = this.state, k = S.plotKind, x = S.pX, y = S.pY; if (S.tab !== 'plots' || !k || !x) return '';
-    const p = ['hist', 'box', 'density', 'pie', 'donut', 'bar', 'dot'].includes(k) ? { x } : ['gbox', 'violin', 'scatter', 'line', 'area', 'stack', 'groupbar'].includes(k) ? (y ? { x, y } : { x }) : null;
+    const p = ['hist', 'box', 'density', 'pie', 'donut', 'bar', 'dot'].includes(k) ? { x } : ['gbox', 'violin', 'scatter', 'scatterplain', 'line', 'area', 'stack', 'groupbar'].includes(k) ? (y ? { x, y } : { x }) : null;
     if (!p) return ''; let note = '';
     if (s) {
       const ci = s.indexOf(','), o = ci >= 0 ? this.cxOpts(s.slice(ci + 1)) : {};
-      if (k === 'hist') { const bn = o.bin || o.bins; p.bins = bn && bn !== true ? String(bn) : ''; p.stat = o.percent ? 'percent' : 'count'; if (o.by) note = 'note: by() is not drawn as separate panels here — the histogram uses every row; for groups use  graph box ' + x + ', over(' + String(o.by).trim() + ')'; }
-      if (k === 'bar') { const m = s.match(/^gr(?:aph)?\s+h?bar\s+(?:\(\s*(\w+)\s*\)\s*)?([A-Za-z_]\w*)?/i), yv = m && m[2] ? (this.cxVarlist(m[2]).vars[0] || null) : null;
+      // build .133: a histogram's height follows its option; density is Stata's default
+      if (k === 'hist') { const bn = o.bin || o.bins, has = (...a) => Object.keys(o).some(q => a.some(([full, min]) => full.startsWith(q) && q.length >= min)); p.bins = bn && bn !== true ? String(bn) : ''; p.stat = has(['percent', 4]) ? 'percent' : has(['frequency', 4]) ? 'count' : has(['fraction', 4]) ? 'fraction' : 'density'; if (o.by) note = 'note: by() is not drawn as separate panels here — the histogram uses every row; for groups use  graph box ' + x + ', over(' + String(o.by).trim() + ')'; }
+      if (k === 'bar') { p.horizontal = /^gr(?:aph)?\s+hbar\b/i.test(s) ? 'yes' : 'no'; p.barSort = /\bsort\s*\(/i.test(s) ? (/\bdesc/i.test(s) ? 'desc' : 'asc') : 'none';   // build .133: graph bar is vertical, in code order, as typed
+        const m = s.match(/^gr(?:aph)?\s+h?bar\s+(?:\(\s*(\w+)\s*\)\s*)?([A-Za-z_]\w*)?/i), yv = m && m[2] ? (this.cxVarlist(m[2]).vars[0] || null) : null;
         if (yv) { const st = (m[1] || 'mean').toLowerCase(); p.y = yv; p.stat = st === 'sum' ? 'sum' : st === 'count' ? 'count' : st === 'percent' ? 'percent' : 'mean'; if (!['mean', 'sum', 'count', 'percent'].includes(st)) note = 'note: (' + st + ') is drawn as the mean here'; } else p.stat = 'percent'; }
     }
     const cur = (S.csPages || {})[k] || {}; if (Object.keys(p).every(q => cur[q] === p[q])) return note;
