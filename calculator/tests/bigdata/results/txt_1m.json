@@ -1,0 +1,198 @@
+{
+ "file": "txt_1m.dta",
+ "n": 1000000,
+ "k": 50,
+ "node": "v22.23.5",
+ "rows": [
+  {
+   "step": "read file into memory",
+   "sec": 0.33,
+   "rssGB": 0.38,
+   "peakGB": 0.38,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 0.29,
+   "error": ""
+  },
+  {
+   "step": "parse (dta)",
+   "sec": 5.03,
+   "rssGB": 1,
+   "peakGB": 1,
+   "heapGB": 0.4,
+   "arrayBuffersGB": 0.51,
+   "error": ""
+  },
+  {
+   "step": "check each variable (profileCol)",
+   "sec": 0.35,
+   "rssGB": 1,
+   "peakGB": 1,
+   "heapGB": 0.35,
+   "arrayBuffersGB": 0.5,
+   "error": ""
+  },
+  {
+   "step": "let the file bytes go",
+   "sec": 0.25,
+   "rssGB": 0.94,
+   "peakGB": 1,
+   "heapGB": 0.34,
+   "arrayBuffersGB": 0.22,
+   "error": ""
+  },
+  {
+   "step": "describe",
+   "sec": 0.18,
+   "rssGB": 0.72,
+   "peakGB": 0.72,
+   "heapGB": 0.35,
+   "arrayBuffersGB": 0.22,
+   "error": ""
+  },
+  {
+   "step": "summarize likes",
+   "sec": 0.39,
+   "rssGB": 0.78,
+   "peakGB": 0.78,
+   "heapGB": 0.35,
+   "arrayBuffersGB": 0.26,
+   "error": ""
+  },
+  {
+   "step": "tabulate lang",
+   "sec": 0.33,
+   "rssGB": 0.76,
+   "peakGB": 0.76,
+   "heapGB": 0.38,
+   "arrayBuffersGB": 0.22,
+   "error": ""
+  },
+  {
+   "step": "generate nchar = strlen(text)",
+   "sec": 0.13,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.36,
+   "arrayBuffersGB": 0.22,
+   "error": "unknown function \"strlen()\" \u2014 available: ln, log, log10, sqrt, exp, abs, round, floor, ceil, int, trunc, sign, missing, cond, inlist, inrange, mod, max, min, rowmax, rowmin, autocode, invlogit, logit, normal, invnormal, normalden, exp1, ln1p, comb, lnfactorial, float"
+  },
+  {
+   "step": "generate hashtag = strpos(text, \"#\") > 0",
+   "sec": 0.13,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.36,
+   "arrayBuffersGB": 0.22,
+   "error": "text in quotes cannot go in a numeric formula; compare a labelled variable to its code, e.g. region == 2"
+  },
+  {
+   "step": "tabulate hashtag",
+   "sec": 0.14,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.36,
+   "arrayBuffersGB": 0.22,
+   "error": "Not a variable: hashtag"
+  },
+  {
+   "step": "generate low = lower(text)",
+   "sec": 0.13,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.36,
+   "arrayBuffersGB": 0.22,
+   "error": "unknown function \"lower()\" \u2014 available: ln, log, log10, sqrt, exp, abs, round, floor, ceil, int, trunc, sign, missing, cond, inlist, inrange, mod, max, min, rowmax, rowmin, autocode, invlogit, logit, normal, invnormal, normalden, exp1, ln1p, comb, lnfactorial, float"
+  },
+  {
+   "step": "count if strpos(low, \"frontera\") > 0",
+   "sec": 0.14,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.36,
+   "arrayBuffersGB": 0.22,
+   "error": "\"strpos\" is not a variable"
+  },
+  {
+   "step": "generate nwords = wordcount(text)",
+   "sec": 0.13,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.36,
+   "arrayBuffersGB": 0.22,
+   "error": "unknown function \"wordcount()\" \u2014 available: ln, log, log10, sqrt, exp, abs, round, floor, ceil, int, trunc, sign, missing, cond, inlist, inrange, mod, max, min, rowmax, rowmin, autocode, invlogit, logit, normal, invnormal, normalden, exp1, ln1p, comb, lnfactorial, float"
+  },
+  {
+   "step": "summarize nwords",
+   "sec": 0.15,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.36,
+   "arrayBuffersGB": 0.22,
+   "error": "Not a variable: nwords"
+  },
+  {
+   "step": "regress likes followers verified nwords",
+   "sec": 0.14,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.36,
+   "arrayBuffersGB": 0.22,
+   "error": "\"nwords\" is not a variable in this dataset"
+  },
+  {
+   "step": "keep if lang == \"es\"",
+   "sec": 0.46,
+   "rssGB": 0.74,
+   "peakGB": 0.74,
+   "heapGB": 0.37,
+   "arrayBuffersGB": 0.23,
+   "error": ""
+  },
+  {
+   "step": "summarize likes",
+   "sec": 0.53,
+   "rssGB": 0.75,
+   "peakGB": 0.77,
+   "heapGB": 0.35,
+   "arrayBuffersGB": 0.22,
+   "error": ""
+  },
+  {
+   "step": "Text tab: split text into words",
+   "sec": 3.68,
+   "rssGB": 1.24,
+   "peakGB": 1.24,
+   "heapGB": 0.86,
+   "arrayBuffersGB": 0.22,
+   "error": ""
+  },
+  {
+   "step": "Text tab: word counts",
+   "sec": 3.13,
+   "rssGB": 1.37,
+   "peakGB": 1.37,
+   "heapGB": 0.97,
+   "arrayBuffersGB": 0.22,
+   "error": ""
+  },
+  {
+   "step": "Text tab: dictionary score per text",
+   "sec": 0.79,
+   "rssGB": 1.29,
+   "peakGB": 1.29,
+   "heapGB": 0.85,
+   "arrayBuffersGB": 0.23,
+   "error": ""
+  },
+  {
+   "step": "undo history (copies kept)",
+   "sec": 0,
+   "rssGB": 1.29,
+   "peakGB": 1.29,
+   "heapGB": 0.85,
+   "arrayBuffersGB": 0.22,
+   "error": ""
+  }
+ ],
+ "machine": "cloud Linux, 4 cores, 15 GB memory, Node 22 (V8), JS heap capped at 4 GB like Chrome"
+}

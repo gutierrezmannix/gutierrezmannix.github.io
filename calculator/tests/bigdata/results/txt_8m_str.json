@@ -1,0 +1,97 @@
+{
+ "file": "txt_8m_str.dta",
+ "node": "v22.23.5",
+ "rows": [
+  {
+   "step": "read file into memory",
+   "sec": 2.2,
+   "rssGB": 3.69,
+   "peakGB": 3.69,
+   "heapGB": 0.02,
+   "arrayBuffersGB": 3.61,
+   "error": ""
+  },
+  {
+   "step": "parse (dta)",
+   "sec": 22.67,
+   "rssGB": 8.16,
+   "peakGB": 8.16,
+   "heapGB": 2.59,
+   "arrayBuffersGB": 5.39,
+   "error": ""
+  },
+  {
+   "step": "check each variable (profileCol)",
+   "sec": 0.44,
+   "rssGB": 8.24,
+   "peakGB": 8.24,
+   "heapGB": 2.59,
+   "arrayBuffersGB": 5.33,
+   "error": ""
+  },
+  {
+   "step": "let the file bytes go",
+   "sec": 1.46,
+   "rssGB": 8.24,
+   "peakGB": 8.3,
+   "heapGB": 2.58,
+   "arrayBuffersGB": 1.73,
+   "error": ""
+  },
+  {
+   "step": "describe",
+   "sec": 0.17,
+   "rssGB": 4.69,
+   "peakGB": 4.69,
+   "heapGB": 2.59,
+   "arrayBuffersGB": 1.73,
+   "error": ""
+  },
+  {
+   "step": "summarize likes",
+   "sec": 6.42,
+   "rssGB": 4.95,
+   "peakGB": 5.22,
+   "heapGB": 2.59,
+   "arrayBuffersGB": 1.91,
+   "error": ""
+  },
+  {
+   "step": "tabulate lang",
+   "sec": 2.69,
+   "rssGB": 4.97,
+   "peakGB": 5.12,
+   "heapGB": 2.73,
+   "arrayBuffersGB": 1.79,
+   "error": ""
+  },
+  {
+   "step": "keep if lang == \"es\"",
+   "sec": 2.16,
+   "rssGB": 4.95,
+   "peakGB": 4.95,
+   "heapGB": 2.71,
+   "arrayBuffersGB": 1.8,
+   "error": ""
+  },
+  {
+   "step": "summarize likes",
+   "sec": 4.47,
+   "rssGB": 5.14,
+   "peakGB": 5.14,
+   "heapGB": 2.64,
+   "arrayBuffersGB": 2.08,
+   "error": ""
+  },
+  {
+   "step": "undo history (copies kept)",
+   "sec": 0,
+   "rssGB": 4.88,
+   "peakGB": 4.88,
+   "heapGB": 2.64,
+   "arrayBuffersGB": 1.8,
+   "error": ""
+  }
+ ],
+ "machine": "cloud Linux, 4 cores, 15 GB memory, Node 22 (V8), JS heap capped at 4 GB like Chrome"
+}
