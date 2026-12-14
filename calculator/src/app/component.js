@@ -8175,7 +8175,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-14.138') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-14.139') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9394,7 +9394,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-14.138 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-14.139 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -9639,9 +9639,12 @@ class Component extends DCLogic {
     const before = v.slice(0, pos), m = before.match(/([A-Za-z_][\w]*)$/); if (!m) return { tok: '', list: [] };
     const tok = m[1], first = !/\S\s/.test(before.replace(/^\s*[.]\s*/, '')), low = tok.toLowerCase();
     if (first) return { tok, list: this.cpVerbs().filter(c => c.startsWith(low) && c !== low).slice(0, 7).map(c => ({ name: c, sub: 'command' })) };
-    const cols = (this.state.cols || []).filter(c => !(this.state.hiddenVars || []).includes(c.name));
-    const a = cols.filter(c => c.name.toLowerCase().startsWith(low)), b = cols.filter(c => !c.name.toLowerCase().startsWith(low) && ((c.label || '').toLowerCase().includes(low) || c.name.toLowerCase().includes(low)));
-    return { tok, list: a.concat(b).slice(0, 7).filter(c => c.name !== tok).map(c => ({ name: c.name, sub: c.label || '' })) };
+    // build .139: the variable typed in full comes first (it was dropped after the list was cut to 7, so "tab interest" showed
+    // only label matches and Tab replaced interest with the first of them); then names that start with the word, names
+    // that contain it, and labels that contain it; up to 100, in a list that scrolls
+    const cols = (this.state.cols || []).filter(c => !(this.state.hiddenVars || []).includes(c.name)), nl = c => c.name.toLowerCase();
+    const exact = cols.filter(c => nl(c) === low), pre = cols.filter(c => nl(c) !== low && nl(c).startsWith(low)), inName = cols.filter(c => !nl(c).startsWith(low) && nl(c).includes(low)), inLab = cols.filter(c => !nl(c).includes(low) && (c.label || '').toLowerCase().includes(low));
+    return { tok, list: [...exact, ...pre, ...inName, ...inLab].slice(0, 100).map(c => ({ name: c.name, sub: c.label || '' })) };
   }
   cpInsert(word, replaceTok) {
     const el = this._cpIn; if (!el) return; const v = el.value, pos = el.selectionStart == null ? v.length : el.selectionStart;
@@ -9650,13 +9653,22 @@ class Component extends DCLogic {
     const ins = word + (after.startsWith(' ') ? '' : ' '); el.value = before + ins + after; const p = (before + ins).length; el.focus(); el.setSelectionRange(p, p);
     this.cpSuggest();
   }
-  cpSuggest() { clearTimeout(this._cpSugT); this._cpSugT = setTimeout(() => { const el = this._cpIn; if (!el) return; const c = this.cpCompletions(el.value, el.selectionStart == null ? el.value.length : el.selectionStart); const key = c.tok + '|' + c.list.map(x => x.name).join(','); if (key !== this._cpSugKey) { this._cpSugKey = key; this.setState({ cpSug: c }); } }, 110); }
+  cpSuggest() { clearTimeout(this._cpSugT); this._cpSugT = setTimeout(() => { const el = this._cpIn; if (!el) return; const c = this.cpCompletions(el.value, el.selectionStart == null ? el.value.length : el.selectionStart); const key = c.tok + '|' + c.list.map(x => x.name).join(','); if (key !== this._cpSugKey) { this._cpSugKey = key; this.setState({ cpSug: c, cpSugI: 0 }); } }, 110); }
   cpKey(e) {
     const el = e.target, hist = this._cpHist || [];
+    // build .139: the suggestion list works from the keyboard — Down moves into it and through it, Up moves back (from the
+    // first entry Up still recalls the previous command), Tab takes the highlighted entry, and so does Enter once you have
+    // moved into the list (otherwise Enter runs the command, as before); the highlighted entry is scrolled into view
+    const sg = this.state.cpSug, open = !!(sg && sg.list && sg.list.length), hi = open ? Math.min(this.state.cpSugI || 0, sg.list.length - 1) : 0;
+    const pick = i => { this.setState({ cpSugI: i }, () => { const b = typeof document !== 'undefined' && document.querySelector('.cp-sug button.on'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); }); };
+    if (e.key === 'Enter' && !e.shiftKey && open && hi > 0) { e.preventDefault(); this.cpInsert(sg.list[hi].name, true); return; }
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const v = el.value; el.value = ''; this._cpSugKey = ''; this.setState({ cpSug: null }); this.cpRun(v); return; }
-    if (e.key === 'Tab') { const sg = this.state.cpSug; if (sg && sg.list && sg.list.length) { e.preventDefault(); this.cpInsert(sg.list[0].name, true); } return; }
+    if (e.key === 'Tab') { if (open) { e.preventDefault(); this.cpInsert(sg.list[hi].name, true); } return; }
+    if (e.key === 'ArrowDown' && open) { e.preventDefault(); pick(Math.min(sg.list.length - 1, hi + 1)); return; }
+    if (e.key === 'ArrowUp' && open && hi > 0) { e.preventDefault(); pick(hi - 1); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       if (!hist.length) return; e.preventDefault();
+      if (open) { this._cpSugKey = ''; this.setState({ cpSug: null }); }   // a recalled command does not keep the list typed before it
       let i = this._cpHi == null ? hist.length : this._cpHi; i += e.key === 'ArrowUp' ? -1 : 1; i = Math.max(0, Math.min(hist.length, i)); this._cpHi = i;
       el.value = i === hist.length ? '' : hist[i]; const p = el.value.length; el.setSelectionRange(p, p); return;
     }
@@ -9723,7 +9735,7 @@ class Component extends DCLogic {
     const mid = h('div', { className: 'cp-mid' },
       h('div', { className: 'cp-res', ref: resRef, role: 'log', 'aria-live': 'polite', 'aria-label': 'Results' }, resRows.length ? resRows : h('div', { className: 'cp-empty big' }, h('b', null, 'Type a Stata command below and press Enter.'), h('br'), 'For example  summarize ' + ((cols.find(c => c.type === 'numeric') || {}).name || 'x') + '  or  tabulate ' + ((cols.find(c => c.type !== 'numeric') || cols[0] || {}).name || 'x') + '. Buttons on the page that run something print their command here too.')),
       doBox,
-      sg ? h('div', { className: 'cp-sug', role: 'listbox' }, sg.list.map((x, i) => h('button', { key: x.name, type: 'button', role: 'option', className: i === 0 ? 'on' : '', onMouseDown: e => { e.preventDefault(); this.cpInsert(x.name, true); } }, h('span', null, x.name), h('em', null, i === 0 ? 'Tab · ' + x.sub : x.sub)))) : null,
+      sg ? h('div', { key: 'sug-' + sg.tok, className: 'cp-sug', role: 'listbox', 'aria-label': 'Suggestions: ' + sg.list.length }, sg.list.map((x, i) => { const on = i === Math.min(S.cpSugI || 0, sg.list.length - 1); return h('button', { key: x.name, type: 'button', role: 'option', 'aria-selected': on, className: on ? 'on' : '', onMouseDown: e => { e.preventDefault(); this.cpInsert(x.name, true); } }, h('span', null, x.name), h('em', null, on ? 'Tab · ' + x.sub : x.sub)); })) : null,
       h('div', { className: 'cp-cl' }, h('span', { className: 'cp-prompt' }, S.cpLoopN ? '  ' + (S.cpLoopN + 1) + '.' : prompt.trim()),
         h('input', { ref: el => { this._cpIn = el; }, className: 'cp-in', type: 'text', autoComplete: 'off', spellCheck: false, 'aria-label': 'Command', placeholder: S.cpLoopN ? 'inside a loop: each line waits for } on a line of its own · Esc cancels the loop' : dial === 'r' ? 'Stata command (the console reads Stata and a few R calls)' : 'Stata command — e.g.  tabulate sexo  ·  ↑ ↓ earlier commands · Tab completes', onKeyDown: e => this.cpKey(e), onInput: () => this.cpSuggest(), onClick: () => this.cpSuggest(), onBlur: () => setTimeout(() => { if (this.state.cpSug) { this._cpSugKey = ''; this.setState({ cpSug: null }); } }, 150) }),
         h('div', { className: 'cp-mwrap' }, btn('Commands ▾', () => this.setState({ cpMenu: !S.cpMenu }), 'Pick a command to fill in'), menu),
@@ -17096,7 +17108,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-14.138') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-14.139') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -17507,7 +17519,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-14.138)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-14.139)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],

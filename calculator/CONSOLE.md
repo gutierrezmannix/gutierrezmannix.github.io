@@ -209,6 +209,20 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .139 — the suggestion list under the command line
+
+- A variable typed in full now shows first. Typing `tab interest` on a survey whose other questions say "We're
+  interested in …" listed six of those and not `interest` itself: the typed variable was dropped after the list had
+  been cut to 7 entries. The order is now the variable typed in full, names that start with the word, names that
+  contain it, then variable labels that contain it, up to 100 entries.
+- Tab keeps a complete name. It used to insert the first suggestion, so `tab interest` + Tab became
+  `tab news_sources_facebook` (or `tab interest_rates`), another variable.
+- The list scrolls with the mouse wheel or trackpad (7½ rows show; the cut row says there is more) and with the
+  keyboard: ↓ moves into the list and through it, ↑ moves back, Tab or Enter takes the highlighted entry (Enter only
+  once you have moved into the list; otherwise it runs the command, as before). ↑ on the first entry still recalls the
+  previous command, and closes the list.
+- tests/console-suggest.test.mjs; it fails on build .138 and passes now.
+
 ## Build .138 — summarize with frequency weights
 
 `summarize x [fw=w]` runs again (builds .136 and .137 stopped with "Cannot read properties of undefined"). Obs is

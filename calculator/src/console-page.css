@@ -45,7 +45,8 @@
 .cp-prompt{font-family:var(--fMono,'Space Mono',monospace);font-weight:700;color:var(--c6B6455,#6B6455)}
 .cp-in{flex:1;min-width:0;font-family:var(--fMono,'Space Mono',monospace);font-size:13px;color:var(--c1A1711,#1A1711);background:var(--cFFFFFF,#FFFFFF);border:2px solid var(--c194F39,#194F39);border-radius:8px;padding:8px 12px;outline:none}
 .cp-in:focus{box-shadow:0 0 0 3px rgba(46,125,88,.18)}
-.cp-sug{position:absolute;left:44px;right:180px;bottom:58px;z-index:20;background:var(--cFFFFFF,#FFFFFF);border:1px solid var(--cD2C5AF,#D2C5AF);border-radius:8px;box-shadow:0 6px 20px rgba(43,39,30,.14);overflow:hidden}
+/* build .139: the suggestions scroll (7½ rows show, so the cut row says there is more; the wheel or trackpad moves the list, not the page behind it) */
+.cp-sug{position:absolute;left:44px;right:180px;bottom:58px;z-index:20;background:var(--cFFFFFF,#FFFFFF);border:1px solid var(--cD2C5AF,#D2C5AF);border-radius:8px;box-shadow:0 6px 20px rgba(43,39,30,.14);overflow-x:hidden;overflow-y:auto;max-height:min(252px,45vh);overscroll-behavior:contain}
 .cp-sug button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;padding:6px 10px;cursor:pointer;font-family:var(--fMono,'Space Mono',monospace);font-size:12px;color:var(--c1A1711,#1A1711)}
 .cp-sug button.on,.cp-sug button:hover{background:var(--cEDF5F0,#EDF5F0)}
 .cp-sug em{font-style:normal;font-family:var(--fUI,'Hanken Grotesk',sans-serif);font-size:11px;color:var(--c6B6455,#6B6455);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
