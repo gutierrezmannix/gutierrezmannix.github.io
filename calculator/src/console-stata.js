@@ -217,7 +217,10 @@
       const nm = R(this.abbr(v, 12), 12), a = this.cxNum(v, mk);
       if (!a) { const h = this.cxTextNumberHint(v); if (h) notes.push('note: ' + h); return nm + ' |' + R(0, w && !fw ? 8 : 11); }
       const s = E.descNum(a, w, true); if (!s.n) return nm + ' |' + R(0, w && !fw ? 8 : 11); shown++; this._cpR = { N: s.n, sum_w: s.sw, mean: s.mean, Var: s.sd * s.sd, sd: s.sd, min: s.mn, max: s.mx, sum: s.mean * s.sw }; // r() for display / return list (build .106)
-      if (fw) { const N = s.sw, sd = N > 1 ? Math.sqrt(this.cxSS(s) / (N - 1)) : NaN; return nm + ' |' + R(this.fmtN(N), 11) + R(G(s.mean), 12) + R(G(sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11); }
+      // build .138: frequency weights — Obs is the sum of the weights and the sd divides by it minus one; r() as Stata's
+      // (r(N) = r(sum_w) = the sum of the weights, r(Var) and r(sd) on it). It failed in build .136 and .137 ("Cannot read
+      // properties of undefined"): the fast path stopped keeping the sorted copy cxSS read, so ss now comes with it
+      if (fw) { const N = s.sw, Vr = N > 1 ? this.cxSS(s) / (N - 1) : NaN, sd = Math.sqrt(Vr); Object.assign(this._cpR, { N, sum_w: N, Var: Vr, sd }); return nm + ' |' + R(this.fmtN(N), 11) + R(G(s.mean), 12) + R(G(sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11); }
       const swR = w && wv ? this.cxSumRawW(a, w, wv) : s.sw; if (w && wv) this._cpR.sum_w = swR;
       return w ? nm + ' |' + R(this.fmtN(s.n), 8) + R(Number.isInteger(swR) && swR < 1e11 ? String(swR) : G(swR), 12) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 10) + R(G(s.mx), 11) : nm + ' |' + R(this.fmtN(s.n), 11) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11);
     });
@@ -226,7 +229,7 @@
     const tbl = [...head, ...(sep ? this.cxRows(rows, sep) : rows).map(r => r === null ? head[1] : r), ...notes].join('\n');
     return { tbl, res: shown + ' of ' + vars.length + ' variable' + (vars.length === 1 ? '' : 's') + ' summarized' };
   }
-  cxSS(s) { let ss = 0; for (let i = 0; i < s.n; i++) ss += s.ws[i] * (s.xs[i] - s.mean) ** 2; return ss; }
+  cxSS(s) { if (!s.xs) return s.ss; let ss = 0; for (let i = 0; i < s.n; i++) ss += s.ws[i] * (s.xs[i] - s.mean) ** 2; return ss; }   // build .138: the fast path (descNum lite) brings ss itself
   cxPct(s, p) { const target = p * s.sw; let cum = 0; for (let i = 0; i < s.n; i++) { cum += s.ws[i]; if (cum >= target - 1e-9 * Math.max(1, s.sw)) { if (Math.abs(cum - target) < 1e-9 * Math.max(1, s.sw) && i + 1 < s.n) return (s.xs[i] + s.xs[i + 1]) / 2; return s.xs[i]; } } return s.xs[s.n - 1]; }
   cxSumDetail(vars, mk, w, wt, wv) {
     const R = (v, n) => String(v).padStart(n), G = v => this.stataG(v), E = this._E, blocks = [];

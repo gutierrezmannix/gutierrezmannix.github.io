@@ -209,6 +209,14 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .138 — summarize with frequency weights
+
+`summarize x [fw=w]` runs again (builds .136 and .137 stopped with "Cannot read properties of undefined"). Obs is
+the sum of the weights and the standard deviation divides by it minus one, as Stata. `return list` now gives Stata's
+values too: `r(N)` and `r(sum_w)` are the sum of the weights, and `r(Var)` and `r(sd)` use the frequency-weight
+formula (they gave the number of rows and the analytic-weight formula). Checked against Stata 19's run of
+`summarize prob [fw=pop]` (R-anova-8) and by tests/summarize-fweights.test.mjs.
+
 ## Build .135 — time-series output checked against Stata 19
 
 The part-4 run in Stata 19 (3 cases, 42 commands) showed where the console's time-series output differed. Now as Stata:

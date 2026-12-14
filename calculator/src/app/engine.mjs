@@ -866,7 +866,8 @@ export function descNum(a, w, lite) {
   if (lite) {
     for (let i = 0; i < N; i++) { const x = a[i], wi = w ? w[i] : 1; if (!isFinite(x) || !isFinite(wi)) continue; const e = (x - x0) - md, e2 = e * e; ss += wi * e2; s3 += wi * e2 * e; s4 += wi * e2 * e2; sPw += wi * wi * e2; }
     const m2 = ss / sw, sk = n > 1 && m2 > 0 ? (s3 / sw) / Math.pow(m2, 1.5) : NaN, ku = n > 1 && m2 > 0 ? (s4 / sw) / (m2 * m2) : NaN;
-    return { n, sw, missing: N - n, mean, sd: n > 1 ? Math.sqrt(ss / sw * n / (n - 1)) : NaN, mn, mx, allInt, sk, ku, sePw: n > 1 ? Math.sqrt(n / (n - 1) * sPw) / sw : NaN, lite: true };
+    // build .138: ss, the weighted sum of squared deviations, for summarize's frequency weights (sd over the sum of the weights)
+    return { n, sw, missing: N - n, mean, sd: n > 1 ? Math.sqrt(ss / sw * n / (n - 1)) : NaN, mn, mx, allInt, sk, ku, sePw: n > 1 ? Math.sqrt(n / (n - 1) * sPw) / sw : NaN, ss, lite: true };
   }
   const xs = new Float64Array(n), ws = new Float64Array(n);
   for (let i = 0; i < N; i++) { const x = a[i], wi = w ? w[i] : 1; if (!isFinite(x) || !isFinite(wi)) continue; const e = (x - x0) - md, e2 = e * e; ss += wi * e2; s3 += wi * e2 * e; s4 += wi * e2 * e2; sPw += wi * wi * e2; xs[j] = x; ws[j] = wi; j++; }

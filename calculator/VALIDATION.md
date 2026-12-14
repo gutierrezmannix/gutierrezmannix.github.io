@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .137
+# How the calculator's numbers are checked — build .138
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -11,7 +11,7 @@ breaks a result is caught before it is published.
 | 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 148 of 150 runnable examples match every printed number (4,921 numbers); 2 differ by design; 98 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
-| 6. Stata 19 itself | the same 715 commands run in a licensed Stata 19 (four runs), every printed number and every stored result kept | every validation case, the SEM examples, the robustness cases, the regression diagnostics and the time-series commands | 9,895 of 10,279 printed numbers match to Stata's last digit; the other 384 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
+| 6. Stata 19 itself | the same 715 commands run in a licensed Stata 19 (four runs), every printed number and every stored result kept | every validation case, the SEM examples, the robustness cases, the regression diagnostics and the time-series commands | 10,730 of 11,209 printed numbers match to Stata's last digit (build .138); the other 479 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
 
 Beyond these, every analysis is compared with R as it is built (tests/engine, tests/r): 510 engine cases are rerun
 against R's own output, and the post-estimation commands and the models the console fits itself are checked on a
@@ -210,6 +210,21 @@ listed in known-differences.json. The run showed layouts and two results that di
 trend (counted from 0) and header, `corrgram`'s Q digits, `var`'s columns and `dfk` note, the `newey` and `dwatson`
 labels, the `tsset`, `xtset` and panel `dwatson` messages, `format %tq`, and `arima` reaching the higher maximum that
 Stata finds on two models (CONSOLE.md, build .135).
+
+### Build .138: summarize with frequency weights
+
+- `summarize x [fw=w]` failed in builds .136 and .137 ("Cannot read properties of undefined"): build .136 stopped
+  keeping a sorted copy of each variable for plain `summarize`, and the frequency-weight branch still read it. The fast
+  path now brings the weighted sum of squared deviations itself, so the memory saving stays. The case that showed it
+  is `R-anova-8` (`summarize prob [fw=pop]` on byssin.dta, tests/stata-cert): its row matches Stata 19 again
+  (Obs 5,419, mean .0304484, sd .0567373), and so do the stored results at full precision: `r(N)` and `r(sum_w)` are
+  the sum of the weights, 5,419, and `r(Var)`, `r(sd)` divide by it minus one (r(sd) .056737305171439, Stata
+  .05673730517143897589). Before, `r(N)` gave the number of rows and `r(sd)` used the analytic-weight formula.
+- tests/summarize-fweights.test.mjs checks Stata's definition of a frequency weight: the table and r() of
+  `summarize x [fw=f]` equal those of the same data with each row repeated f times (several variables, `if`,
+  `separator(0)`, `, detail`), and that the fast path still keeps no sorted copy. It fails on build .137 and passes now.
+- With the Stata example files reachable, the whole Stata 19 check passes again on all four runs (build .137's
+  replace fix brings `ST-stcox-3` back to Stata's numbers).
 
 ### Build .137: replace keeps decimals; chained time-series operators
 
