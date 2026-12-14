@@ -6,7 +6,7 @@ GM26.1 now runs every function without an internet connection, including from a 
 ## Download the program (build .100)
 
 The entry page has a small line under the data box, **Download the program · one file, works offline**, and
-File has **Download program here**. Both save the page itself as `GM26-calculator-<build>.html` (about 6 MB),
+File has **Download program here**. Both save the page itself as `GM26-calculator-<build>.html` (about 8 MB since build .140, which embeds the theme typefaces),
 so a replication folder can keep the exact build that produced the results next to the data and the session
 file. Double-click the file to open it; it needs no internet and installs nothing. A downloaded copy hides the
 line (a browser cannot read its own file from disk); its File entry opens the website instead, and when a newer

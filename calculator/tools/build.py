@@ -38,7 +38,7 @@ ROOT = TOOLS.parent
 APP = ROOT / 'src' / 'app'
 PAGE = ROOT / 'index.html'
 ENGINE = '7f0c6180-e6c1-4faf-bd4a-6b2fddc15715'
-BUILD = '2026-12-14.139'
+BUILD = '2026-12-14.140'
 LANGS = ['es', 'en', 'pt', 'fr']
 SCRIPT = r'<script type="__bundler/{}">(.*?)</script>'
 COMPONENT = re.compile(r'(<script type="text/x-dc"[^>]*>)(.*?)(</script>)', re.S)
@@ -162,7 +162,7 @@ def load_app():
 # ---------- the build ----------
 def integrate(template, component, engine):
     """Every integrator, in order. Each one is idempotent: re-running it on its own output changes nothing."""
-    import text_lab, breakdown, net_lab, data_edit, chart_builder, analysis_suite, console_stata, map_lab, intro_page, compare_means, regression_guide, predict_lab, console_page, robustness, diagnostics
+    import text_lab, breakdown, net_lab, data_edit, chart_builder, analysis_suite, console_stata, map_lab, intro_page, compare_means, regression_guide, predict_lab, console_page, robustness, diagnostics, shell_themes
     text_lab.BUILD = BUILD
     full = join_component(template, component)
     m = COMPONENT.search(full)
@@ -196,6 +196,7 @@ def integrate(template, component, engine):
     c = console_page.integrate_component(c)
     c = robustness.integrate_component(c)
     c = diagnostics.integrate_component(c)
+    c = shell_themes.integrate_component(c)
     full = full[:m.start(2)] + c + full[m.end(2):]
     t = text_lab.integrate_template(full)
     t = breakdown.integrate_template(t)
@@ -211,6 +212,7 @@ def integrate(template, component, engine):
     t = console_page.integrate_template(t)
     t = robustness.integrate_template(t)
     t = diagnostics.integrate_template(t)
+    t = shell_themes.integrate_template(t)
     fw0, fw1 = '<!-- GM26 fluid workspace begin -->', '<!-- GM26 fluid workspace end -->'
     if fw0 in t and fw1 in t:
         css = (ROOT / 'src' / 'browse-scroll.css').read_text()

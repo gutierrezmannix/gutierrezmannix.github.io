@@ -209,6 +209,16 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .140 — no red strip over the command line
+
+The button audit of the new themes (`THEMES.md`) found the page's red error strip lying over **Commands ▾**,
+**Do-file** and **Run**. It appeared when the page changed size while the console was open (Settings ▸ Text size, a
+theme, browser zoom) and stayed there. The strip only showed a browser notice, "ResizeObserver loop completed with
+undelivered notifications": the console fits its height to the window from inside a ResizeObserver, and changing a
+size there makes the browser report a loop. It is a notice, not an error, but the page showed every report in the
+strip. Now the console fits its height in the next frame instead, so the notice no longer comes, and the page never
+shows that notice in the strip. Real errors still show there. `tests/themes-e2e.cjs` checks both.
+
 ## Build .139 — the suggestion list under the command line
 
 - A variable typed in full now shows first. Typing `tab interest` on a survey whose other questions say "We're

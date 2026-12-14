@@ -58,6 +58,9 @@ document.addEventListener('DOMContentLoaded', async function() {
         e.target.tagName, String(e.target.src || e.target.href || ''));
       return;
     }
+    // A ResizeObserver whose callback changes a size is reported as an 'error' event, but it is only a notice: the
+    // observer runs again in the next frame. It never shows the red strip, which would cover the buttons (build .140).
+    if (/^ResizeObserver loop/.test(e.message || '')) return;
     var p = document.body || document.documentElement;
     var d = document.getElementById('__bundler_err') || p.appendChild(document.createElement('div'));
     d.id = '__bundler_err';

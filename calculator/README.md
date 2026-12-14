@@ -13,7 +13,8 @@ node --test calculator/tests/validation/cases.test.mjs     # the Stata 19 manual
 node --test calculator/tests/stata-cert.test.mjs           # every command again, against what a real Stata 19 run printed and stored (see VALIDATION.md)
 Rscript calculator/tests/regression-numerics-reference.R   # regenerate the regression references (see REGRESSION.md)
 Rscript calculator/tests/descriptives-reference.R   # regenerate the descriptives references (see DESCRIPTIVES.md)
-NODE_PATH=$(npm root -g) node calculator/tests/chart-builder-e2e.cjs   # browser tests (Playwright), also *-e2e.cjs (map-lab-e2e.cjs: maps; compare-means-e2e.cjs: t-tests and the correlation matrix; regression-e2e.cjs: regression; descriptives-e2e.cjs: the descriptives tab; file-menu-e2e.cjs: the start page and File menu, see FILE-MENU.md; settings-e2e.cjs: Settings, see SETTINGS.md)
+NODE_PATH=$(npm root -g) node calculator/tests/chart-builder-e2e.cjs   # browser tests (Playwright), also *-e2e.cjs (map-lab-e2e.cjs: maps; compare-means-e2e.cjs: t-tests and the correlation matrix; regression-e2e.cjs: regression; descriptives-e2e.cjs: the descriptives tab; file-menu-e2e.cjs: the start page and File menu, see FILE-MENU.md; settings-e2e.cjs: Settings, see SETTINGS.md; themes-e2e.cjs: Settings ▸ Theme)
+node calculator/tests/themes-audit.cjs       # every button on every screen under every theme (about 10 minutes; --selftest checks the audit itself; --sweep: no tab moves at any width; see THEMES.md)
 ```
 
 ## Where the code lives
@@ -27,6 +28,7 @@ NODE_PATH=$(npm root -g) node calculator/tests/chart-builder-e2e.cjs   # browser
 | `src/*.js`, `src/*.mjs`, `src/*.css` | Feature modules. `tools/*.py` copy each one into its block marked `GM26 … begin` / `GM26 … end` in `src/app/`. |
 | `src/engine/**/*.mjs` | The Tests ▾ analysis engine, validated against R (`tools/engine/`, `tests/engine/`). |
 | `src/predict-engine.mjs`, `src/predict-lab.js` | Tests → Predictive modeling → Predict: train/test split, cross-validation, logit, lasso, trees, random forest, boosting, kNN, importance and partial dependence, all in the page and validated against R (`tests/predict-reference.R`). See `PREDICT.md`. |
+| `src/themes/`, `src/shell-themes.js`, `src/theme-fonts/` | Settings ▸ Theme (build .140): the 27 shell designs and their shared rules (`themes.mjs`, `skeleton.mjs` → `themes.css`, `picker.json` via `node calculator/tools/themes/build-themes.mjs`), the picker in Settings, the embedded typefaces and their licences. `tests/themes-audit.cjs` checks every button on every screen under every theme. See THEMES.md. |
 | `src/console-page.js` | The console page (Review, Results, Variables, command line) and the rule that it records actions, not views; typed commands that run on the Tests engine. See `CONSOLE.md`. |
 | `src/console-more.js` | Console macros, display, loops, quietly / capture / by, and the inspection and statistics commands (lookfor, levelsof, table, proportion, ci, spearman, sdtest, swilk, egen, encode, xtile …). |
 | `src/console-post.js` | Build .124: Stata's e() for every model, post-estimation (predict, test, testparm, estat ic / gof, margins with dydx(), at(), several terms) and the models the console fits itself (probit, oprobit, glm, poisson / nbreg with offsets, regress with noconstant, bn. and multiway clustering). See `CONSOLE.md`. |

@@ -110,6 +110,139 @@
   "compressed": false
  },
  {
+  "uuid": "ed61bf18-690f-5818-936d-3039b9a2614a",
+  "source": "file",
+  "file": "embedded/ed61bf18-690f-5818-936d-3039b9a2614a.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "e82a66b2-2ba0-5559-b32c-ffd8586ee0d7",
+  "source": "file",
+  "file": "embedded/e82a66b2-2ba0-5559-b32c-ffd8586ee0d7.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "6869786b-0ca1-5085-93de-c87e5317b22f",
+  "source": "file",
+  "file": "embedded/6869786b-0ca1-5085-93de-c87e5317b22f.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "38e212ad-24d6-5de7-a584-9638ecf6e0bf",
+  "source": "file",
+  "file": "embedded/38e212ad-24d6-5de7-a584-9638ecf6e0bf.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "e570e8ac-7e87-5979-b8dd-4fdbead847c2",
+  "source": "file",
+  "file": "embedded/e570e8ac-7e87-5979-b8dd-4fdbead847c2.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "9c3aeeef-bd59-5d87-ad7b-f5371aee2b23",
+  "source": "file",
+  "file": "embedded/9c3aeeef-bd59-5d87-ad7b-f5371aee2b23.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "6232d317-124b-550d-b44c-a71a9df71d91",
+  "source": "file",
+  "file": "embedded/6232d317-124b-550d-b44c-a71a9df71d91.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "3d18a134-7509-5a40-85ca-3b989c7197c9",
+  "source": "file",
+  "file": "embedded/3d18a134-7509-5a40-85ca-3b989c7197c9.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "a35b9f4b-29bf-5a45-953a-221245ce82a9",
+  "source": "file",
+  "file": "embedded/a35b9f4b-29bf-5a45-953a-221245ce82a9.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "0a5fc685-69de-5e1f-a05d-42ae3de45c32",
+  "source": "file",
+  "file": "embedded/0a5fc685-69de-5e1f-a05d-42ae3de45c32.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "d3663d13-acb5-5fa6-bd87-62cf78003fb3",
+  "source": "file",
+  "file": "embedded/d3663d13-acb5-5fa6-bd87-62cf78003fb3.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "73d4a795-8904-5ba4-9b03-0d57f855e813",
+  "source": "file",
+  "file": "embedded/73d4a795-8904-5ba4-9b03-0d57f855e813.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "4ac70613-6a07-5fcb-b84e-9a167d9a49eb",
+  "source": "file",
+  "file": "embedded/4ac70613-6a07-5fcb-b84e-9a167d9a49eb.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "6459c40c-8cb7-51ac-84eb-d5228ce3d813",
+  "source": "file",
+  "file": "embedded/6459c40c-8cb7-51ac-84eb-d5228ce3d813.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "2ef07fcc-60a6-559b-b504-6abc186ba4e0",
+  "source": "file",
+  "file": "embedded/2ef07fcc-60a6-559b-b504-6abc186ba4e0.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "8649f4a6-b538-524b-8c85-4e540a8af911",
+  "source": "file",
+  "file": "embedded/8649f4a6-b538-524b-8c85-4e540a8af911.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "9731865c-5348-5d69-9bf1-e3e41db79b36",
+  "source": "file",
+  "file": "embedded/9731865c-5348-5d69-9bf1-e3e41db79b36.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "05fa1981-da8a-556d-895e-5815b18e6f0f",
+  "source": "file",
+  "file": "embedded/05fa1981-da8a-556d-895e-5815b18e6f0f.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
+  "uuid": "9e3527f0-78a7-54a1-9fe5-2cd6690f6a6c",
+  "source": "file",
+  "file": "embedded/9e3527f0-78a7-54a1-9fe5-2cd6690f6a6c.woff2",
+  "mime": "font/woff2",
+  "compressed": false
+ },
+ {
   "uuid": "c8bca76e-dad3-5274-94ad-2db528804cd2",
   "source": "lemma",
   "lang": "es",

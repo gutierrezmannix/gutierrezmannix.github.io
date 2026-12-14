@@ -5,6 +5,21 @@ alpha, stars, font, text size, palette, the language of the commands, Close data
 them. Code: `src/app/template.html` (the panel), `src/app/component.js` (`mkPicker`, `missAdj`, `pkRefocus`, the chips,
 the key handlers), `tools/data_edit.py` (keeps the picker's blur in step).
 
+## Theme (build .140)
+
+Below Font, Text size and Palette, **Theme** offers 28 looks for the frame around the work: **Original** (the default,
+the page exactly as before), 15 **Modern** designs and 12 **In GM26's own colours**. Each card shows the design's name
+and five colours; clicking one restyles the shell at once (buttons, their shading and texture, colours, frames, tabs,
+menus, the variable panel), and the choice is kept with the other view settings when the page opens again. Results,
+tables, charts and console output are never restyled, and no tab or toolbar button moves, at any window width (the
+toolbar, the tabs, this Settings panel, the subgroup bar and the head of Edit data are painted, not resized, and no
+theme adds or removes a border anywhere). A theme's typeface (menus,
+headings, the buttons on the analysis pages) is used only while Font is the default (Sendero); a font chosen there
+always wins. Theme and Palette are alternatives: a palette
+(Resaca, Night, High contrast …) is made for the Original look, so choosing a theme sets Palette back to Sendero, and
+choosing a palette brings back the Original look; a line under the cards says so. How the themes work, how to add one,
+and the audit of every button on every screen: `THEMES.md`.
+
 ## What the audit found and what changed
 
 | Control | Before | Now |

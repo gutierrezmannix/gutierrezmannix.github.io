@@ -1,0 +1,202 @@
+[
+ {
+  "family": "Inter",
+  "uuid": "ed61bf18-690f-5818-936d-3039b9a2614a",
+  "weights": [
+   500,
+   600,
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 48260
+ },
+ {
+  "family": "Plus Jakarta Sans",
+  "uuid": "e82a66b2-2ba0-5559-b32c-ffd8586ee0d7",
+  "weights": [
+   500,
+   600,
+   700,
+   800
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 27272
+ },
+ {
+  "family": "Manrope",
+  "uuid": "6869786b-0ca1-5085-93de-c87e5317b22f",
+  "weights": [
+   500,
+   600,
+   700,
+   800
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 24436
+ },
+ {
+  "family": "Sora",
+  "uuid": "38e212ad-24d6-5de7-a584-9638ecf6e0bf",
+  "weights": [
+   500,
+   600,
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 25240
+ },
+ {
+  "family": "Space Grotesk",
+  "uuid": "e570e8ac-7e87-5979-b8dd-4fdbead847c2",
+  "weights": [
+   500,
+   600,
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 22320
+ },
+ {
+  "family": "Nunito",
+  "uuid": "9c3aeeef-bd59-5d87-ad7b-f5371aee2b23",
+  "weights": [
+   700,
+   800,
+   900
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 39152
+ },
+ {
+  "family": "Geist",
+  "uuid": "6232d317-124b-550d-b44c-a71a9df71d91",
+  "weights": [
+   500,
+   600,
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 29288
+ },
+ {
+  "family": "Archivo",
+  "uuid": "3d18a134-7509-5a40-85ca-3b989c7197c9",
+  "weights": [
+   500,
+   600,
+   700,
+   800
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 34940
+ },
+ {
+  "family": "Poppins",
+  "uuid": "a35b9f4b-29bf-5a45-953a-221245ce82a9",
+  "weights": [
+   500
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 7740
+ },
+ {
+  "family": "Poppins",
+  "uuid": "0a5fc685-69de-5e1f-a05d-42ae3de45c32",
+  "weights": [
+   600
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 7992
+ },
+ {
+  "family": "Poppins",
+  "uuid": "d3663d13-acb5-5fa6-bd87-62cf78003fb3",
+  "weights": [
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 7848
+ },
+ {
+  "family": "Roboto",
+  "uuid": "73d4a795-8904-5ba4-9b03-0d57f855e813",
+  "weights": [
+   400,
+   500,
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 37520
+ },
+ {
+  "family": "DM Sans",
+  "uuid": "4ac70613-6a07-5fcb-b84e-9a167d9a49eb",
+  "weights": [
+   500,
+   600,
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 36980
+ },
+ {
+  "family": "Outfit",
+  "uuid": "6459c40c-8cb7-51ac-84eb-d5228ce3d813",
+  "weights": [
+   500,
+   600,
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 32228
+ },
+ {
+  "family": "Figtree",
+  "uuid": "2ef07fcc-60a6-559b-b504-6abc186ba4e0",
+  "weights": [
+   500,
+   600,
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 20184
+ },
+ {
+  "family": "Lexend",
+  "uuid": "8649f4a6-b538-524b-8c85-4e540a8af911",
+  "weights": [
+   400,
+   500,
+   600
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 39692
+ },
+ {
+  "family": "Chakra Petch",
+  "uuid": "9731865c-5348-5d69-9bf1-e3e41db79b36",
+  "weights": [
+   500
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 9944
+ },
+ {
+  "family": "Chakra Petch",
+  "uuid": "05fa1981-da8a-556d-895e-5815b18e6f0f",
+  "weights": [
+   600
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 10040
+ },
+ {
+  "family": "Chakra Petch",
+  "uuid": "9e3527f0-78a7-54a1-9fe5-2cd6690f6a6c",
+  "weights": [
+   700
+  ],
+  "range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+  "bytes": 9868
+ }
+]

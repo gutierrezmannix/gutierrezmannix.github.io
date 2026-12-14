@@ -89,7 +89,9 @@ const { chromium } = require('playwright'); const path = require('path');
   // the console page (Ctrl+K) holds the command line; Ctrl+K again returns to the page
   await p.keyboard.press('Control+k'); await p.waitForTimeout(600); const box = p.locator('input.cp-in').first();
   await box.fill('generate z = 1'); await box.press('Enter'); await p.waitForTimeout(700); await p.keyboard.press('Control+k'); await p.waitForTimeout(700);
-  await settings.click(); await p.waitForTimeout(300); await panel.getByRole('button', { name: 'Close dataset' }).click(); await p.waitForTimeout(400);
+  // build .133 moved Close dataset from Settings to File
+  await p.locator('.mf-commandgroup').getByRole('button', { name: /^[^A-Za-z]*File/ }).first().click(); await p.waitForTimeout(300);
+  await p.locator('.mf-menu').getByRole('button', { name: 'Close dataset' }).click(); await p.waitForTimeout(400);
   check(dialogs.some(m => /unsaved changes/.test(m)) && await p.locator('.mf-main').count() === 1, 'Close dataset asks first; No keeps the data');
   const p2 = await ctx.newPage(); await p2.route('**/*', r => /^(file|data|blob):/.test(r.request().url()) ? r.continue() : r.abort());
   await p2.goto('file://' + path.resolve(__dirname, '../index.html')); await p2.waitForTimeout(2500); // (the first tab keeps its unsaved-changes guard)

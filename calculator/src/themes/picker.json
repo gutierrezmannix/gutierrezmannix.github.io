@@ -1,0 +1,394 @@
+[
+ {
+  "id": "original",
+  "name": "Original",
+  "group": "original",
+  "tag": "The calculator as it has always looked: cream, sendero green and burnt orange.",
+  "palette": [
+   "#F5F4EC",
+   "#1C4A3D",
+   "#E9EEE1",
+   "#A94426",
+   "#FFFEFA"
+  ],
+  "font": false
+ },
+ {
+  "id": "pill",
+  "name": "Pill & Tint",
+  "group": "modern",
+  "tag": "Phone-app calm: tinted pill buttons with no outlines, a floating toolbar, segmented tabs.",
+  "palette": [
+   "#F2F4F8",
+   "#FFFFFF",
+   "#E6EEFF",
+   "#0A6CFF",
+   "#1C1C1E"
+  ],
+  "font": true
+ },
+ {
+  "id": "indigo",
+  "name": "Indigo Workspace",
+  "group": "modern",
+  "tag": "The crisp web-app standard: white buttons with a fine grey edge, one indigo action.",
+  "palette": [
+   "#F9FAFB",
+   "#FFFFFF",
+   "#D1D5DB",
+   "#4F46E5",
+   "#111827"
+  ],
+  "font": true
+ },
+ {
+  "id": "midnight",
+  "name": "Midnight Lime",
+  "group": "modern",
+  "tag": "A modern dark workspace: graphite buttons with a hairline edge and one electric-lime action.",
+  "palette": [
+   "#0A0A0B",
+   "#18181B",
+   "#27272A",
+   "#C8F31D",
+   "#E4E4E7"
+  ],
+  "font": true
+ },
+ {
+  "id": "aurora",
+  "name": "Aurora Glass",
+  "group": "modern",
+  "tag": "Frosted glass over violet, cyan and pink light; the main actions glow.",
+  "palette": [
+   "#EEF0FF",
+   "#7F5AF0",
+   "#2CB1BC",
+   "#FF7AB6",
+   "#1E1B4B"
+  ],
+  "font": true
+ },
+ {
+  "id": "pop",
+  "name": "Pop Blocks",
+  "group": "modern",
+  "tag": "Loud and friendly: every toolbar button its own colour, thick outlines, hard shadows.",
+  "palette": [
+   "#FFD23F",
+   "#FF8FAB",
+   "#6EE7F9",
+   "#A7F3A0",
+   "#C4B5FD"
+  ],
+  "font": true
+ },
+ {
+  "id": "candy",
+  "name": "Clay Candy",
+  "group": "modern",
+  "tag": "Soft and playful: puffy buttons that look inflated, in bubble-gum pink and sky blue.",
+  "palette": [
+   "#FFF0F7",
+   "#FFFFFF",
+   "#FF5CA8",
+   "#4DB8FF",
+   "#6B1F4A"
+  ],
+  "font": true
+ },
+ {
+  "id": "mono",
+  "name": "Mono Studio",
+  "group": "modern",
+  "tag": "Black, white and nothing extra: hairline buttons, solid black for what is on.",
+  "palette": [
+   "#FAFAFA",
+   "#FFFFFF",
+   "#E5E5E5",
+   "#000000",
+   "#0070F3"
+  ],
+  "font": true
+ },
+ {
+  "id": "cobalt",
+  "name": "Cobalt",
+  "group": "modern",
+  "tag": "One bold colour: a cobalt-blue room with white panels and white pill buttons.",
+  "palette": [
+   "#2238F5",
+   "#1A2FD1",
+   "#FFFFFF",
+   "#EEF1FF",
+   "#0B1A8C"
+  ],
+  "font": true
+ },
+ {
+  "id": "sunrise",
+  "name": "Coral Sunrise",
+  "group": "modern",
+  "tag": "Warm and upbeat: white buttons with a coloured glow, a coral-to-magenta gradient for what matters.",
+  "palette": [
+   "#FFF1EC",
+   "#FF5F6D",
+   "#C44DFF",
+   "#F6D5E0",
+   "#3D1530"
+  ],
+  "font": true
+ },
+ {
+  "id": "m3",
+  "name": "Material You",
+  "group": "modern",
+  "tag": "Android’s newest style: tonal pills, a pill that becomes a rounded square when on, segmented choices with a tick.",
+  "palette": [
+   "#FEF7FF",
+   "#F3EDF7",
+   "#E8DEF8",
+   "#6750A4",
+   "#1D1B20"
+  ],
+  "font": true
+ },
+ {
+  "id": "fintech",
+  "name": "Navy & Mint",
+  "group": "modern",
+  "tag": "Finance-app clean: borderless text buttons in a white toolbar, mint for the main action.",
+  "palette": [
+   "#F4F7F9",
+   "#FFFFFF",
+   "#0E1B2C",
+   "#2DD4BF",
+   "#5B7083"
+  ],
+  "font": true
+ },
+ {
+  "id": "sunburst",
+  "name": "Sunburst",
+  "group": "modern",
+  "tag": "High-energy contrast: a black toolbar of black pill buttons, signal yellow for what is on.",
+  "palette": [
+   "#F7F7F2",
+   "#111111",
+   "#2A2A2A",
+   "#FFD60A",
+   "#FFFFFF"
+  ],
+  "font": true
+ },
+ {
+  "id": "ruby",
+  "name": "Ruby",
+  "group": "modern",
+  "tag": "Polished and confident: raised white buttons with soft shadows, ruby red for the main action.",
+  "palette": [
+   "#F6F6F7",
+   "#FFFFFF",
+   "#E4E4E8",
+   "#D7263D",
+   "#1A1A1E"
+  ],
+  "font": true
+ },
+ {
+  "id": "gradline",
+  "name": "Gradient Line",
+  "group": "modern",
+  "tag": "Light and techy: outline buttons drawn with a blue-to-pink gradient, gradient fill when on.",
+  "palette": [
+   "#F8FAFF",
+   "#FFFFFF",
+   "#3B82F6",
+   "#A855F7",
+   "#EC4899"
+  ],
+  "font": true
+ },
+ {
+  "id": "neon",
+  "name": "Neon Night",
+  "group": "modern",
+  "tag": "After dark: graphite buttons outlined in cyan-to-magenta light, a glowing main action.",
+  "palette": [
+   "#07070F",
+   "#12121F",
+   "#00F0FF",
+   "#FF2BD6",
+   "#E8E8FF"
+  ],
+  "font": true
+ },
+ {
+  "id": "letterpress",
+  "name": "Letterpress",
+  "group": "gm26",
+  "tag": "Printed-paper calm: buttons pressed into the page, ink-green type, double-rule frames.",
+  "palette": [
+   "#F2EDE1",
+   "#1F4A3A",
+   "#BDB29A",
+   "#A8864F",
+   "#A94426"
+  ],
+  "font": false
+ },
+ {
+  "id": "notebook",
+  "name": "Field Notebook",
+  "group": "gm26",
+  "tag": "A researcher’s field kit: kraft desk, index-card panels with stitched edges, rubber-stamp buttons.",
+  "palette": [
+   "#CDB58A",
+   "#FBF8F1",
+   "#8B3A1F",
+   "#C9A23A",
+   "#7E9C7A"
+  ],
+  "font": false
+ },
+ {
+  "id": "bold",
+  "name": "Bold Academic",
+  "group": "gm26",
+  "tag": "Confident and graphic: thick ink outlines, hard offset shadows, mustard and green blocks.",
+  "palette": [
+   "#FFFBF2",
+   "#141414",
+   "#F2C14E",
+   "#C2481F",
+   "#1D5C46"
+  ],
+  "font": false
+ },
+ {
+  "id": "clay",
+  "name": "Soft Clay",
+  "group": "gm26",
+  "tag": "Quiet and tactile: everything is moulded from one sage clay, raised or pressed in.",
+  "palette": [
+   "#E4E9E1",
+   "#FFFFFF",
+   "#C3CABF",
+   "#2F6B52",
+   "#9A4129"
+  ],
+  "font": false
+ },
+ {
+  "id": "glass",
+  "name": "Frosted Glass",
+  "group": "gm26",
+  "tag": "Light and modern: frosted panels floating over soft green and orange light.",
+  "palette": [
+   "#EDF2EC",
+   "#1C4A3D",
+   "#2E8C7E",
+   "#D0683F",
+   "#FFFFFF"
+  ],
+  "font": false
+ },
+ {
+  "id": "night",
+  "name": "Night Studio",
+  "group": "gm26",
+  "tag": "A dark studio around lit pages: the shell recedes, the results stay bright.",
+  "palette": [
+   "#111316",
+   "#181B1F",
+   "#E9E5DB",
+   "#E07A4F",
+   "#4FB28A"
+  ],
+  "font": false
+ },
+ {
+  "id": "varsity",
+  "name": "Varsity Orange",
+  "group": "gm26",
+  "tag": "Collegiate and crisp: a burnt-orange masthead, charcoal headers, keycap buttons.",
+  "palette": [
+   "#BF5700",
+   "#333F48",
+   "#FFFFFF",
+   "#F8F4EE",
+   "#D6D2C4"
+  ],
+  "font": false
+ },
+ {
+  "id": "desktop",
+  "name": "Desktop Classic",
+  "group": "gm26",
+  "tag": "The trusted desktop statistics package: grey chrome, bevelled buttons, square tabs.",
+  "palette": [
+   "#DEDED9",
+   "#FAFAF8",
+   "#9E9E99",
+   "#2F3133",
+   "#2E6B55"
+  ],
+  "font": false
+ },
+ {
+  "id": "swiss",
+  "name": "Swiss Grid",
+  "group": "gm26",
+  "tag": "Rational and exact: black hairlines on white, square corners, one red-orange accent.",
+  "palette": [
+   "#FFFFFF",
+   "#111111",
+   "#6B6B6B",
+   "#C23A22",
+   "#F2F2F2"
+  ],
+  "font": false
+ },
+ {
+  "id": "ledger",
+  "name": "Forest Ledger",
+  "group": "gm26",
+  "tag": "An old research library: cream ledger panels on forest-green cloth, brass buttons.",
+  "palette": [
+   "#1E3D32",
+   "#F6F1E4",
+   "#C9A252",
+   "#E7CF8E",
+   "#2B210F"
+  ],
+  "font": false
+ },
+ {
+  "id": "material",
+  "name": "Material Tonal",
+  "group": "gm26",
+  "tag": "Friendly and current: rounded tonal buttons, soft elevated cards, pill tabs.",
+  "palette": [
+   "#F3F6F2",
+   "#FFFFFF",
+   "#E3EEE7",
+   "#1F6E52",
+   "#B5532F"
+  ],
+  "font": false
+ },
+ {
+  "id": "mesa",
+  "name": "Mesa",
+  "group": "gm26",
+  "tag": "Warm South-Texas light: sand and adobe, terracotta buttons, turquoise accents.",
+  "palette": [
+   "#EFE2CE",
+   "#F8F0E3",
+   "#C2603A",
+   "#6B3A2A",
+   "#267A76"
+  ],
+  "font": false
+ }
+]

@@ -8175,7 +8175,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-14.139') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-14.140') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9394,7 +9394,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-14.139 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-14.140 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -9711,7 +9711,7 @@ class Component extends DCLogic {
     const tpl = [['summarize', 'summarize ', 'Obs, mean, sd, min, max'], ['summarize, detail', 'summarize , detail', 'percentiles and moments'], ['tabulate', 'tabulate ', 'one-way frequencies'], ['tabulate y x, row chi2', 'tabulate  , row chi2', 'two-way table with a test'], ['tabstat', 'tabstat , stat(mean sd n)', 'table of statistics'], ['mean', 'mean ', 'means with CIs'], ['pwcorr', 'pwcorr , sig obs', 'pairwise correlations'], ['ttest', 'ttest , by()', 'two-sample t-test'], ['oneway', 'oneway  , tabulate', 'one-way ANOVA'], ['regress', 'regress ', 'linear regression'], ['logit', 'logit ', 'logistic regression'], ['margins', 'margins ', 'after a model'], ['histogram', 'histogram ', 'graph'], ['scatter', 'scatter ', 'graph'], ['generate', 'generate  = ', 'new variable'], ['recode', 'recode  (1 2 = 1) (3 4 = 2), gen()', 'regroup values'], ['label define', 'label define  1 "" 2 ""', 'value labels'], ['svyset', 'svyset  [pw=], strata()', 'survey design']];
     const menu = S.cpMenu ? h('div', { className: 'cp-menu', role: 'menu' }, tpl.map(([l, t, sub]) => h('button', { key: l, type: 'button', role: 'menuitem', onClick: () => { this.setState({ cpMenu: false }); const el = this._cpIn; if (el) { el.value = t; el.focus(); const p = t.indexOf(' ') + 1 || t.length; el.setSelectionRange(p, p); } } }, h('b', null, l), h('span', null, sub)))) : null;
     const resRef = el => { if (!el) return; const n = items.length; if (n !== this._cpLastN) { this._cpLastN = n; el.scrollTop = el.scrollHeight; } };
-    const sizeRef = el => { if (!el) return; this._cpBox = el; const fit = () => { if (!this._cpBox || !this._cpBox.isConnected) return; const el = this._cpBox, r = el.getBoundingClientRect(), z = el.offsetHeight ? r.height / el.offsetHeight : 1, docTop = r.top + (window.scrollY || 0); const bar = document.querySelector('.mf-bottom'), bh = bar && bar.offsetParent && window.innerWidth < 900 ? bar.getBoundingClientRect().height + 10 : 0; const want = Math.round(Math.max(bh ? 300 : 420, (window.innerHeight - docTop - 12 - bh) / (z > 0.2 ? z : 1)));   /* build .133: on a phone the command line stays above the bottom bar */ if (Math.abs(want - (parseFloat(el.style.height) || 0)) > 1) el.style.height = want + 'px'; }; fit(); requestAnimationFrame(fit); if (!this._cpFitOn) { this._cpFitOn = true; window.addEventListener('resize', () => this._cpFit && this._cpFit()); try { new ResizeObserver(() => this._cpFit && this._cpFit()).observe(document.body); } catch (e) {} } this._cpFit = fit; };
+    const sizeRef = el => { if (!el) return; this._cpBox = el; const fit = () => { if (!this._cpBox || !this._cpBox.isConnected) return; const el = this._cpBox, r = el.getBoundingClientRect(), z = el.offsetHeight ? r.height / el.offsetHeight : 1, docTop = r.top + (window.scrollY || 0); const bar = document.querySelector('.mf-bottom'), bh = bar && bar.offsetParent && window.innerWidth < 900 ? bar.getBoundingClientRect().height + 10 : 0; const want = Math.round(Math.max(bh ? 300 : 420, (window.innerHeight - docTop - 12 - bh) / (z > 0.2 ? z : 1)));   /* build .133: on a phone the command line stays above the bottom bar */ if (Math.abs(want - (parseFloat(el.style.height) || 0)) > 1) el.style.height = want + 'px'; }; fit(); requestAnimationFrame(fit); if (!this._cpFitOn) { this._cpFitOn = true; window.addEventListener('resize', () => this._cpFit && this._cpFit()); try { new ResizeObserver(() => requestAnimationFrame(() => this._cpFit && this._cpFit())).observe(document.body); } catch (e) {} }   /* build .140: resize in the next frame, never inside the observer (no 'ResizeObserver loop' notice) */ this._cpFit = fit; };
     const btn = (label, onClick, title, cls) => h('button', { type: 'button', className: 'cp-btn' + (cls ? ' ' + cls : ''), onClick, title }, label);
     const head = h('div', { className: 'cp-head' },
       h('div', { className: 'cp-title' }, h('b', null, 'Console'), h('span', null, this.fmtN(this._raw ? this._raw.n : 0) + ' obs · ' + this.fmtN(cols.length) + ' vars')),
@@ -15882,15 +15882,434 @@ class Component extends DCLogic {
     const vs = "font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; border-radius: 999px; padding: 2px 9px; white-space: nowrap; " + (kind === 'sig' ? 'color: var(--cFFFFFF, #FFFFFF); background: var(--c1F6447, #1F6447); border: 1px solid var(--c143E2D, #143E2D);' : kind === 'ns' ? 'color: var(--c5D5648, #5D5648); background: var(--cF2ECE1, #F2ECE1); border: 1px solid var(--cD2C5AF, #D2C5AF);' : 'color: var(--c1A5061, #1A5061); background: var(--cE8F2F4, #E8F2F4); border: 1px solid var(--c95C3CE, #95C3CE);');
     return { text: text || '', hasV: !!v, v, vStyle: vs, hasTip: !!o.tip, tip: o.tip || '' };
   }
+  // GM26 shell themes begin
+  // build .140: Settings ▸ Theme. The designs are defined in src/themes/ (themes.mjs + skeleton.mjs, generated into
+  // themes.css and picker.json by tools/themes/build-themes.mjs). This block lists them in Settings and writes
+  // data-gm-theme on <html>; Original writes nothing, so the page looks exactly as before. A theme's typeface is used
+  // only while Settings ▸ Font is the default (data-gm-tfont); a font chosen there always wins.
+  gmThemeList() { return [
+ {
+  "id": "original",
+  "name": "Original",
+  "group": "original",
+  "tag": "The calculator as it has always looked: cream, sendero green and burnt orange.",
+  "palette": [
+   "#F5F4EC",
+   "#1C4A3D",
+   "#E9EEE1",
+   "#A94426",
+   "#FFFEFA"
+  ],
+  "font": false
+ },
+ {
+  "id": "pill",
+  "name": "Pill & Tint",
+  "group": "modern",
+  "tag": "Phone-app calm: tinted pill buttons with no outlines, a floating toolbar, segmented tabs.",
+  "palette": [
+   "#F2F4F8",
+   "#FFFFFF",
+   "#E6EEFF",
+   "#0A6CFF",
+   "#1C1C1E"
+  ],
+  "font": true
+ },
+ {
+  "id": "indigo",
+  "name": "Indigo Workspace",
+  "group": "modern",
+  "tag": "The crisp web-app standard: white buttons with a fine grey edge, one indigo action.",
+  "palette": [
+   "#F9FAFB",
+   "#FFFFFF",
+   "#D1D5DB",
+   "#4F46E5",
+   "#111827"
+  ],
+  "font": true
+ },
+ {
+  "id": "midnight",
+  "name": "Midnight Lime",
+  "group": "modern",
+  "tag": "A modern dark workspace: graphite buttons with a hairline edge and one electric-lime action.",
+  "palette": [
+   "#0A0A0B",
+   "#18181B",
+   "#27272A",
+   "#C8F31D",
+   "#E4E4E7"
+  ],
+  "font": true
+ },
+ {
+  "id": "aurora",
+  "name": "Aurora Glass",
+  "group": "modern",
+  "tag": "Frosted glass over violet, cyan and pink light; the main actions glow.",
+  "palette": [
+   "#EEF0FF",
+   "#7F5AF0",
+   "#2CB1BC",
+   "#FF7AB6",
+   "#1E1B4B"
+  ],
+  "font": true
+ },
+ {
+  "id": "pop",
+  "name": "Pop Blocks",
+  "group": "modern",
+  "tag": "Loud and friendly: every toolbar button its own colour, thick outlines, hard shadows.",
+  "palette": [
+   "#FFD23F",
+   "#FF8FAB",
+   "#6EE7F9",
+   "#A7F3A0",
+   "#C4B5FD"
+  ],
+  "font": true
+ },
+ {
+  "id": "candy",
+  "name": "Clay Candy",
+  "group": "modern",
+  "tag": "Soft and playful: puffy buttons that look inflated, in bubble-gum pink and sky blue.",
+  "palette": [
+   "#FFF0F7",
+   "#FFFFFF",
+   "#FF5CA8",
+   "#4DB8FF",
+   "#6B1F4A"
+  ],
+  "font": true
+ },
+ {
+  "id": "mono",
+  "name": "Mono Studio",
+  "group": "modern",
+  "tag": "Black, white and nothing extra: hairline buttons, solid black for what is on.",
+  "palette": [
+   "#FAFAFA",
+   "#FFFFFF",
+   "#E5E5E5",
+   "#000000",
+   "#0070F3"
+  ],
+  "font": true
+ },
+ {
+  "id": "cobalt",
+  "name": "Cobalt",
+  "group": "modern",
+  "tag": "One bold colour: a cobalt-blue room with white panels and white pill buttons.",
+  "palette": [
+   "#2238F5",
+   "#1A2FD1",
+   "#FFFFFF",
+   "#EEF1FF",
+   "#0B1A8C"
+  ],
+  "font": true
+ },
+ {
+  "id": "sunrise",
+  "name": "Coral Sunrise",
+  "group": "modern",
+  "tag": "Warm and upbeat: white buttons with a coloured glow, a coral-to-magenta gradient for what matters.",
+  "palette": [
+   "#FFF1EC",
+   "#FF5F6D",
+   "#C44DFF",
+   "#F6D5E0",
+   "#3D1530"
+  ],
+  "font": true
+ },
+ {
+  "id": "m3",
+  "name": "Material You",
+  "group": "modern",
+  "tag": "Android’s newest style: tonal pills, a pill that becomes a rounded square when on, segmented choices with a tick.",
+  "palette": [
+   "#FEF7FF",
+   "#F3EDF7",
+   "#E8DEF8",
+   "#6750A4",
+   "#1D1B20"
+  ],
+  "font": true
+ },
+ {
+  "id": "fintech",
+  "name": "Navy & Mint",
+  "group": "modern",
+  "tag": "Finance-app clean: borderless text buttons in a white toolbar, mint for the main action.",
+  "palette": [
+   "#F4F7F9",
+   "#FFFFFF",
+   "#0E1B2C",
+   "#2DD4BF",
+   "#5B7083"
+  ],
+  "font": true
+ },
+ {
+  "id": "sunburst",
+  "name": "Sunburst",
+  "group": "modern",
+  "tag": "High-energy contrast: a black toolbar of black pill buttons, signal yellow for what is on.",
+  "palette": [
+   "#F7F7F2",
+   "#111111",
+   "#2A2A2A",
+   "#FFD60A",
+   "#FFFFFF"
+  ],
+  "font": true
+ },
+ {
+  "id": "ruby",
+  "name": "Ruby",
+  "group": "modern",
+  "tag": "Polished and confident: raised white buttons with soft shadows, ruby red for the main action.",
+  "palette": [
+   "#F6F6F7",
+   "#FFFFFF",
+   "#E4E4E8",
+   "#D7263D",
+   "#1A1A1E"
+  ],
+  "font": true
+ },
+ {
+  "id": "gradline",
+  "name": "Gradient Line",
+  "group": "modern",
+  "tag": "Light and techy: outline buttons drawn with a blue-to-pink gradient, gradient fill when on.",
+  "palette": [
+   "#F8FAFF",
+   "#FFFFFF",
+   "#3B82F6",
+   "#A855F7",
+   "#EC4899"
+  ],
+  "font": true
+ },
+ {
+  "id": "neon",
+  "name": "Neon Night",
+  "group": "modern",
+  "tag": "After dark: graphite buttons outlined in cyan-to-magenta light, a glowing main action.",
+  "palette": [
+   "#07070F",
+   "#12121F",
+   "#00F0FF",
+   "#FF2BD6",
+   "#E8E8FF"
+  ],
+  "font": true
+ },
+ {
+  "id": "letterpress",
+  "name": "Letterpress",
+  "group": "gm26",
+  "tag": "Printed-paper calm: buttons pressed into the page, ink-green type, double-rule frames.",
+  "palette": [
+   "#F2EDE1",
+   "#1F4A3A",
+   "#BDB29A",
+   "#A8864F",
+   "#A94426"
+  ],
+  "font": false
+ },
+ {
+  "id": "notebook",
+  "name": "Field Notebook",
+  "group": "gm26",
+  "tag": "A researcher’s field kit: kraft desk, index-card panels with stitched edges, rubber-stamp buttons.",
+  "palette": [
+   "#CDB58A",
+   "#FBF8F1",
+   "#8B3A1F",
+   "#C9A23A",
+   "#7E9C7A"
+  ],
+  "font": false
+ },
+ {
+  "id": "bold",
+  "name": "Bold Academic",
+  "group": "gm26",
+  "tag": "Confident and graphic: thick ink outlines, hard offset shadows, mustard and green blocks.",
+  "palette": [
+   "#FFFBF2",
+   "#141414",
+   "#F2C14E",
+   "#C2481F",
+   "#1D5C46"
+  ],
+  "font": false
+ },
+ {
+  "id": "clay",
+  "name": "Soft Clay",
+  "group": "gm26",
+  "tag": "Quiet and tactile: everything is moulded from one sage clay, raised or pressed in.",
+  "palette": [
+   "#E4E9E1",
+   "#FFFFFF",
+   "#C3CABF",
+   "#2F6B52",
+   "#9A4129"
+  ],
+  "font": false
+ },
+ {
+  "id": "glass",
+  "name": "Frosted Glass",
+  "group": "gm26",
+  "tag": "Light and modern: frosted panels floating over soft green and orange light.",
+  "palette": [
+   "#EDF2EC",
+   "#1C4A3D",
+   "#2E8C7E",
+   "#D0683F",
+   "#FFFFFF"
+  ],
+  "font": false
+ },
+ {
+  "id": "night",
+  "name": "Night Studio",
+  "group": "gm26",
+  "tag": "A dark studio around lit pages: the shell recedes, the results stay bright.",
+  "palette": [
+   "#111316",
+   "#181B1F",
+   "#E9E5DB",
+   "#E07A4F",
+   "#4FB28A"
+  ],
+  "font": false
+ },
+ {
+  "id": "varsity",
+  "name": "Varsity Orange",
+  "group": "gm26",
+  "tag": "Collegiate and crisp: a burnt-orange masthead, charcoal headers, keycap buttons.",
+  "palette": [
+   "#BF5700",
+   "#333F48",
+   "#FFFFFF",
+   "#F8F4EE",
+   "#D6D2C4"
+  ],
+  "font": false
+ },
+ {
+  "id": "desktop",
+  "name": "Desktop Classic",
+  "group": "gm26",
+  "tag": "The trusted desktop statistics package: grey chrome, bevelled buttons, square tabs.",
+  "palette": [
+   "#DEDED9",
+   "#FAFAF8",
+   "#9E9E99",
+   "#2F3133",
+   "#2E6B55"
+  ],
+  "font": false
+ },
+ {
+  "id": "swiss",
+  "name": "Swiss Grid",
+  "group": "gm26",
+  "tag": "Rational and exact: black hairlines on white, square corners, one red-orange accent.",
+  "palette": [
+   "#FFFFFF",
+   "#111111",
+   "#6B6B6B",
+   "#C23A22",
+   "#F2F2F2"
+  ],
+  "font": false
+ },
+ {
+  "id": "ledger",
+  "name": "Forest Ledger",
+  "group": "gm26",
+  "tag": "An old research library: cream ledger panels on forest-green cloth, brass buttons.",
+  "palette": [
+   "#1E3D32",
+   "#F6F1E4",
+   "#C9A252",
+   "#E7CF8E",
+   "#2B210F"
+  ],
+  "font": false
+ },
+ {
+  "id": "material",
+  "name": "Material Tonal",
+  "group": "gm26",
+  "tag": "Friendly and current: rounded tonal buttons, soft elevated cards, pill tabs.",
+  "palette": [
+   "#F3F6F2",
+   "#FFFFFF",
+   "#E3EEE7",
+   "#1F6E52",
+   "#B5532F"
+  ],
+  "font": false
+ },
+ {
+  "id": "mesa",
+  "name": "Mesa",
+  "group": "gm26",
+  "tag": "Warm South-Texas light: sand and adobe, terracotta buttons, turquoise accents.",
+  "palette": [
+   "#EFE2CE",
+   "#F8F0E3",
+   "#C2603A",
+   "#6B3A2A",
+   "#267A76"
+  ],
+  "font": false
+ }
+]; }
+  gmThemeOn(v) { const t = this.gmThemeList().find(x => x.id === ((v || {}).theme || 'original')); return !!t && t.id !== 'original'; }
+  gmThemeApply(v, root) {
+    const t = this.gmThemeList().find(x => x.id === (v.theme || 'original'));
+    const id = t && t.id !== 'original' ? t.id : '';
+    if (id) { if (root.getAttribute('data-gm-theme') !== id) root.setAttribute('data-gm-theme', id); } else root.removeAttribute('data-gm-theme');
+    if (id && t.font && (v.font || 'sendero') === 'sendero') root.setAttribute('data-gm-tfont', ''); else root.removeAttribute('data-gm-tfont');
+  }
+  gmThemeVals(out, vw) {
+    const L = this.gmThemeList(), cur = (L.find(x => x.id === (vw.theme || 'original')) || L[0]).id;
+    const chips = p => 'background: linear-gradient(90deg, ' + p.map((c, i) => c + ' ' + (i * 20) + '% ' + ((i + 1) * 20) + '%').join(', ') + ');';
+    // a theme has its own colours, so Theme and Palette are alternatives: a theme sets Palette back to Sendero, and a
+    // palette (designed for the Original look, as Night and High contrast are) brings the Original look back
+    const card = t => ({ name: t.name, tag: t.tag, pressed: String(cur === t.id), chips: chips(t.palette), click: () => this.setView(t.id === 'original' ? { theme: 'original' } : { theme: t.id, pal: 'sendero' }) });
+    if (this._gmPalList && out.mfViewPal) out.mfViewPal = out.mfViewPal.map((b, i) => ({ ...b, pressed: cur === 'original' ? b.pressed : String(i === 0), click: () => this.setView({ pal: this._gmPalList[i][0], theme: 'original' }) }));
+    out.mfThemeNote = cur === 'original' ? 'Results, tables and charts keep their colours in every theme. Palette recolours the Original look.' : 'Results, tables and charts keep their colours in every theme. Choosing a palette returns to the Original look.';
+    out.mfThemeGroups = [['original', 'Default'], ['modern', 'Modern'], ['gm26', 'In GM26’s own colours']].map(([g, label]) => ({ label, items: L.filter(t => t.group === g).map(card) }));
+    out.mfThemeNow = (L.find(t => t.id === cur) || L[0]).name;
+  }
+  // GM26 shell themes end
   applyView() {
     const v = this.state.view || {}, root = document.documentElement;
+    this.gmThemeApply(v, root);
     const FONTS = { sendero: null, system: ['system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif', 'ui-monospace, Menlo, Consolas, monospace'], serif: ['Georgia, "Times New Roman", serif', 'Menlo, Consolas, "Courier New", monospace'], easy: ['Verdana, Tahoma, sans-serif', 'Consolas, "Lucida Console", monospace'] };
     const f = FONTS[v.font || 'sendero'];
     if (f) { root.style.setProperty('--fUI', f[0]); root.style.setProperty('--fMono', f[1]); } else { root.style.removeProperty('--fUI'); root.style.removeProperty('--fMono'); }
     const Z = { s: 1.0, m: 1.12, l: 1.25, xl: 1.4 };
     const zv = String(Z[v.size || 'm'] || 1); if (root.style.zoom !== zv) root.style.zoom = zv;
     root.style.setProperty('--gmZoom', zv); // build .90: heights tied to the window divide by it (zoom also scales vh)
-    const pal = v.pal || 'sendero';
+    const pal = this.gmThemeOn(v) ? 'sendero' : (v.pal || 'sendero');   // build .140: a theme has its own colours
     if (this._palApplied !== pal) {
       this._palApplied = pal;
       for (const hx of DL_HEX) { if (pal === 'sendero') root.style.removeProperty('--c' + hx); else root.style.setProperty('--c' + hx, this.palColor(hx, pal)); }
@@ -17108,7 +17527,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-14.139') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-14.140') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -17519,7 +17938,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-14.139)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-14.140)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],
@@ -17613,7 +18032,7 @@ class Component extends DCLogic {
       const tag = (S.genTags || {})[m.name];
       return {
         name: m.name + (tag ? ' •' : ''), sub: (tag ? '[' + tag + '] ' : '') + (m.label || (() => { const adj = this.missAdj(m); return this.fmtN(Math.max(0, m.valid - adj.n)) + ' valid · ' + (m.distinct > 1200 ? '>1200' : Math.max(0, m.distinct - adj.lv)) + ' lvls'; })()),
-        chip: eff.treatAs === 'numeric' ? 'NUM' : 'CAT', chipStyle: chipStyleOf(eff),
+        chip: eff.treatAs === 'numeric' ? 'NUM' : 'CAT', chipStyle: chipStyleOf(eff), cur: sel ? 'true' : 'false',
         title: m.label || m.name,
         rowStyle: 'display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; cursor: pointer;' + (sel ? ' background: rgba(46,125,88,0.14); box-shadow: inset 0 0 0 1px rgba(46,125,88,0.45);' : ''),
         click: () => this.setState({ tab: S.tab === 'ttest' ? 'ttest' : 'one', exploreVar: m.name, mfMobile: 'analysis' })
@@ -18827,6 +19246,7 @@ class Component extends DCLogic {
         style: 'font-family: var(--fMono, \'Space Mono\', monospace); font-size: 11px; letter-spacing: 0.08em; border-radius: 9px; padding: 7px 14px; cursor: pointer; ' + (m.treatAs === mode
           ? 'color: var(--cFFFFFF, #FFFFFF); background: var(--cC4681E, #C4681E); border: 1px solid var(--cA3540F, #A3540F);'
           : 'color: var(--c2B271E, #2B271E); background: var(--cFFFFFF, #FFFFFF); border: 1px solid var(--cD2C5AF, #D2C5AF);'),
+        pressed: String(m.treatAs === mode),
         click: () => { this.clearMemo(); this.setState({ treat: Object.assign({}, S.treat, { [name]: mode }) }); }
       }));
       out.exploreLabel = m ? (m.label || '') : '';
@@ -19504,7 +19924,7 @@ class Component extends DCLogic {
       out.mfPanePlots = dockOn && pane === 'plots'; out.mfPaneOutput = dockOn && pane === 'output'; out.mfPaneReport = dockOn && pane === 'report'; out.mfPaneHelp = dockOn && pane === 'help';
       const openPane = k => this.setState({ mfPane: k, mfDock: true, mfBrowseDock: S.tab === 'browse' ? true : S.mfBrowseDock, mfMobile: 'dock', mfDl: false, mfFile: false, mfNav: '', mfSettings: false, ntOpen: false });
       const DT = [['plots', 'Plots', nP], ['report', 'Report', nPins], ['help', 'Help', 0]];
-      out.mfDockTabs = DT.map(([k, l, n]) => ({ label: l + (n ? ' · ' + n : ''), short: l, click: () => this.setState({ mfPane: k, mfDl: false }), open: () => openPane(k), style: pane === k ? 'color: var(--c194F39, #194F39); background: var(--cFFFFFF, #FFFFFF); border-color: var(--cD2C5AF, #D2C5AF) var(--cD2C5AF, #D2C5AF) var(--cC4681E, #C4681E); border-bottom: 2px solid var(--cC4681E, #C4681E);' : '' }));
+      out.mfDockTabs = DT.map(([k, l, n]) => ({ cur: pane === k ? 'true' : 'false', label: l + (n ? ' · ' + n : ''), short: l, click: () => this.setState({ mfPane: k, mfDl: false }), open: () => openPane(k), style: pane === k ? 'color: var(--c194F39, #194F39); background: var(--cFFFFFF, #FFFFFF); border-color: var(--cD2C5AF, #D2C5AF) var(--cD2C5AF, #D2C5AF) var(--cC4681E, #C4681E); border-bottom: 2px solid var(--cC4681E, #C4681E);' : '' }));
       out.mfDockClose = () => this.setState(S.tab === 'browse' ? { mfBrowseDock: false, mfDl: false } : { mfDock: false, mfDl: false });
       out.mfDockWide = () => this.setState({ mfWide: !S.mfWide });
       out.mfWideIcon = S.mfWide ? '⇥' : '⇤'; out.mfWideTitle = S.mfWide ? 'Make the side panel narrower' : 'Make the side panel wider';
@@ -19540,7 +19960,8 @@ class Component extends DCLogic {
       const vw2 = S.view || {};
       out.mfViewFont = vrow(vw2.font || 'sendero', [['sendero', 'Sendero'], ['system', 'System'], ['serif', 'Serif'], ['easy', 'Easy-read']], 'font');
       out.mfViewSize = vrow(vw2.size || 'm', [['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Extra large']], 'size');
-      out.mfViewPal = vrow(vw2.pal || 'sendero', [['sendero', 'Sendero'], ['resaca', 'Resaca'], ['barro', 'Barro'], ['morado', 'Morado'], ['night', 'Night'], ['term', 'Terminal'], ['contrast', 'High contrast']], 'pal');
+      out.mfViewPal = vrow(vw2.pal || 'sendero', (this._gmPalList = [['sendero', 'Sendero'], ['resaca', 'Resaca'], ['barro', 'Barro'], ['morado', 'Morado'], ['night', 'Night'], ['term', 'Terminal'], ['contrast', 'High contrast']]), 'pal');
+      this.gmThemeVals(out, vw2);
       // chooser
       const navItems = label => { const sec = SECTIONS.find(x => x[0] === label); return sec ? sec[3].filter(it => it[1] && it[2] !== 'head').map(([l2, fn]) => ({ label: l2, click: () => { this.setState(closeAll); fn(); } })) : []; };
       const TABN2 = { ttest: 't-tests', corr: 'Correlation', overview: 'Overview', browse: 'Browse', data: 'Edit data', one: 'Univariate Descriptive Analysis', two: 'Correlation', reg: 'Regression', plots: 'Charts', ts: 'Time series', text: 'Text analysis', sem: 'SEM', ergm: 'Networks' };
@@ -19576,7 +19997,7 @@ class Component extends DCLogic {
       ];
       out.mfNavGroups = NAVG.map(([gl, items]) => ({ label: gl, items: items.map(([id, label, menu, tip]) => {
         const on = id === 'tests' ? NAV_TESTS.includes(S.tab) : id === 'datam' ? NAV_DATA.includes(S.tab) : S.tab === id, open = S.mfNav === id;
-        return { label: MENU_ONLY.includes(id) ? label + ' ▾' : label, key: id, title: tip, hasMenu: !!(menu && menu.length) && !MENU_ONLY.includes(id), open,
+        return { cur: on || (id === 'tests' && S.tab === 'analysis') ? 'page' : 'false', label: MENU_ONLY.includes(id) ? label + ' ▾' : label, key: id, title: tip, hasMenu: !!(menu && menu.length) && !MENU_ONLY.includes(id), open,
           style: on ? 'color: var(--c194F39, #194F39); background: var(--cFFFFFF, #FFFFFF); border-color: var(--cD9D2C4, #D9D2C4); box-shadow: inset 0 -2px 0 var(--cC4681E, #C4681E);' : '',
           caretStyle: on ? 'color: var(--c194F39, #194F39);' : '',
           click: MENU_ONLY.includes(id) ? () => this.setState({ mfNav: open ? '' : id, mfFile: false, mfDl: false, ntOpen: false, mfSettings: false }) : () => this.setState(Object.assign({}, closeAll, { tab: id, mfMobile: 'analysis' })),
