@@ -106,7 +106,8 @@
     return h('section', { className: 'tl-panel rg-head' }, h('div', { className: 'tl-ptitle' }, h('h3', null, 'Regression'), h('span', null, 'explain or predict one variable from others · every model on one page')),
       steps, h('div', { className: 'rg-sum' }, h('span', { className: 'rg-sumtxt' }, ...bits), h('span', { className: 'rg-nav' }, step > 1 ? this.tlBtn('← Back', () => this.rgGo(step - 1)) : null, step < 8 ? this.tlBtn('Next: ' + D.steps[step] + ' →', () => this.rgGo(step + 1)) : null, step >= 3 ? run : null)));
   }
-  rgPanel(n, title, sub, ...kids) { const h = React.createElement; return h('section', { className: 'tl-panel rg-step', key: 'p' + n + title }, h('div', { className: 'tl-ptitle' }, h('h3', null, n ? n + ' · ' + title : title), sub ? h('span', null, sub) : null), h('div', { className: 'rg-body' }, ...kids)); }
+  // build .141: step 7 (Predictions) is labelled, so the console's marginsplot can bring it into view while it computes
+  rgPanel(n, title, sub, ...kids) { const h = React.createElement; return h('section', { className: 'tl-panel rg-step', key: 'p' + n + title, 'data-screen-label': n === 7 ? 'Margins plot' : undefined }, h('div', { className: 'tl-ptitle' }, h('h3', null, n ? n + ' · ' + title : title), sub ? h('span', null, sub) : null), h('div', { className: 'rg-body' }, ...kids)); }
   // ---------- 1 · model & outcome (GM26 .70: as in Stata — the model by name, grouped by kind of outcome; the dependent
   // variable from a searchable box with labels; what the data look like, and the model that fits, as a hint) ----------
   rgStep1(now) {

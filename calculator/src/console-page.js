@@ -60,6 +60,14 @@
   // build .133: only a graph command opens the graph; a model or test that also draws a plot (regress, ttesti) stays here
   cpIsGraphCmd(s) { return /^\s*(?:(?:quietly|qui|noisily|noi)\s*:?\s+)?(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|sts\s+graph|rvfplot|rvpplot|avplot|avplots|lvr2plot|cprplot|qnorm|pnorm|marginsplot|coefplot|ac|pac|corrgram|lowess|stem|dotplot|spikeplot|histogram)\b/i.test(String(s || '')); }
   cpAfter(n0, inner, graphOpened) {
+    // build .141: marginsplot draws on the Regression page, step 7 (Predictions): the console closes on it as on any
+    // graph (Ctrl+K comes back); in a do-file the note in the log says where it is
+    if (/^marginsplot\b/i.test(String(this._cpRunText || '').replace(/^(?:(?:quietly|qui|noisily|noi)\s*:?\s+)/i, '')) && this.state.tab === 'reg' && this.state.rgStep === 7) {
+      if (this._cpBatch || inner || this._cpInner > 0 || !this.state.cpOpen) return;
+      this._cpSkip = Date.now();
+      this.setState({ cpOpen: false, mfNav: '', menu: '' }, () => this.scrollToLabel('Margins plot'));
+      return;
+    }
     if (!graphOpened && !this.cpIsGraphCmd(this._cpRunText)) return;
     const d = this.state.conLog.slice(n0).reverse().find(e => e.t === 'plot') || (graphOpened && this.state.tab === 'plots' && !this.state.mfCmdErr ? { t: 'plot-open' } : null); if (!d) return;
     // the Results line names the chart as drawn (its exact Stata command); Review and the do-file keep what was typed

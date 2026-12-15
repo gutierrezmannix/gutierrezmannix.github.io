@@ -209,6 +209,24 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .141 — marginsplot draws its plot
+
+`marginsplot` printed nothing and drew nothing. Since the Regression page became eight steps, its margins plot lives
+in step 7 (Predictions), but the console's `marginsplot` still looked for the old page's margins plot, which is never
+shown. The `margins` table printed, because the console computes it on its own. Now:
+
+- `marginsplot` draws the margins you ran last (`margins x`, `margins x#z`, `margins x, atmeans`), as Stata draws
+  them in its Graph window. It opens the Regression page at step 7, and the console closes on it as on any graph;
+  Ctrl+K comes back. The console notes where the plot is. The plot is also added to the dock's Plots.
+- The look is Stata's default (connected points, capped bars for the 95% intervals) unless the options say otherwise:
+  `noci`, `recastci(rarea)` (a shaded band), `recast(scatter)`, `recast(line)`, `title()`, `xtitle()`, `ytitle()`,
+  `ylabel(#(#)#)` and `legend(off)`. Any other option is refused with a message, not ignored. Colours, size and
+  the rest are set in step 7.
+- Without a `margins` first, it says, as Stata does, "previous command was not margins".
+- `margins` now also sets step 7 to the same predictor, lines and `atmeans`, so step 7 shows the margins you typed.
+
+`tests/console-more.test.mjs` checks all of this.
+
 ## Build .140 — no red strip over the command line
 
 The button audit of the new themes (`THEMES.md`) found the page's red error strip lying over **Commands ▾**,

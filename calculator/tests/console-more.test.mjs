@@ -171,3 +171,23 @@ test('build .112: _n, _N, in ranges and random numbers in generate / replace; se
   assert.ok(Math.abs(m - 50) < 0.1 && Math.abs(sd - 10) < 0.1, m + ' ' + sd);
   const po = c.cqRandom('rpoisson', [3], 100000); assert.ok(Math.abs(po.reduce((s, v) => s + v, 0) / po.length - 3) < 0.03);
 });
+
+test('marginsplot (build .141): draws the last margins on the Regression page, step 7, as typed', async () => {
+  const c = await setup(); c.scrollToLabel = () => {};
+  const go = cmd => { c.setState({ mfCmdErr: '', mfCmdOk: '' }); c.runCmdLine(cmd); clearTimeout(c._mfOkT); return c.state; };
+  c.setState({ depVar: 'y', predictors: ['x', 'g'] });
+  assert.match(go('marginsplot').mfCmdErr, /previous command was not margins/, 'Stata refuses marginsplot without margins');
+  c.setState({ mgX: 'g', mgBy: '', mgAt: 'avg', rgStep: 5, tab: 'one' });
+  let S = go('marginsplot');
+  assert.equal(S.mfCmdErr, '');
+  assert.deepEqual([S.tab, S.rgStep, S.rgMg.x, S.rgMg.by, S.rgMg.at], ['reg', 7, 'g', '', 'avg'], 'the Regression page, step 7, across g');
+  assert.deepEqual([S.rgPlot.ci, S.rgPlot.draw, S.rgPlot.title], ['bars', 'lp', ''], "Stata's look: connected points, capped bars");
+  assert.match(S.mfCmdOk, /the plot is on the Regression page, step 7/, 'the console says where the plot is');
+  S = go('marginsplot, noci recast(line) title("Mileage (mpg) by group") ylabel(0(5)30) legend(off)');
+  assert.deepEqual([S.rgPlot.ci, S.rgPlot.draw, S.rgPlot.title, S.rgPlot.ymin, S.rgPlot.ystep, S.rgPlot.ymax, S.rgPlot.legend], ['none', 'l', 'Mileage (mpg) by group', '0', '5', '30', 'none']);
+  assert.equal(go('marginsplot, recastci(rarea) recast(scatter)').rgPlot.ci, 'band');
+  assert.equal(c.state.rgPlot.draw, 'p');
+  assert.match(go('marginsplot, xlabel(1(1)5)').mfCmdErr, /marginsplot, xlabel\(1\(1\)5\) is not available here/, 'an option it cannot draw is refused, not ignored');
+  c.setState({ mgX: 'gone' });
+  assert.match(go('marginsplot').mfCmdErr, /previous command was not margins/, 'margins of a predictor no longer in the model');
+});

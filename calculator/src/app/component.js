@@ -8175,7 +8175,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-14.140') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-15.141') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -8764,7 +8764,8 @@ class Component extends DCLogic {
     return h('section', { className: 'tl-panel rg-head' }, h('div', { className: 'tl-ptitle' }, h('h3', null, 'Regression'), h('span', null, 'explain or predict one variable from others · every model on one page')),
       steps, h('div', { className: 'rg-sum' }, h('span', { className: 'rg-sumtxt' }, ...bits), h('span', { className: 'rg-nav' }, step > 1 ? this.tlBtn('← Back', () => this.rgGo(step - 1)) : null, step < 8 ? this.tlBtn('Next: ' + D.steps[step] + ' →', () => this.rgGo(step + 1)) : null, step >= 3 ? run : null)));
   }
-  rgPanel(n, title, sub, ...kids) { const h = React.createElement; return h('section', { className: 'tl-panel rg-step', key: 'p' + n + title }, h('div', { className: 'tl-ptitle' }, h('h3', null, n ? n + ' · ' + title : title), sub ? h('span', null, sub) : null), h('div', { className: 'rg-body' }, ...kids)); }
+  // build .141: step 7 (Predictions) is labelled, so the console's marginsplot can bring it into view while it computes
+  rgPanel(n, title, sub, ...kids) { const h = React.createElement; return h('section', { className: 'tl-panel rg-step', key: 'p' + n + title, 'data-screen-label': n === 7 ? 'Margins plot' : undefined }, h('div', { className: 'tl-ptitle' }, h('h3', null, n ? n + ' · ' + title : title), sub ? h('span', null, sub) : null), h('div', { className: 'rg-body' }, ...kids)); }
   // ---------- 1 · model & outcome (GM26 .70: as in Stata — the model by name, grouped by kind of outcome; the dependent
   // variable from a searchable box with labels; what the data look like, and the model that fits, as a hint) ----------
   rgStep1(now) {
@@ -9394,7 +9395,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-14.140 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-15.141 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -9570,6 +9571,14 @@ class Component extends DCLogic {
   // build .133: only a graph command opens the graph; a model or test that also draws a plot (regress, ttesti) stays here
   cpIsGraphCmd(s) { return /^\s*(?:(?:quietly|qui|noisily|noi)\s*:?\s+)?(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|sts\s+graph|rvfplot|rvpplot|avplot|avplots|lvr2plot|cprplot|qnorm|pnorm|marginsplot|coefplot|ac|pac|corrgram|lowess|stem|dotplot|spikeplot|histogram)\b/i.test(String(s || '')); }
   cpAfter(n0, inner, graphOpened) {
+    // build .141: marginsplot draws on the Regression page, step 7 (Predictions): the console closes on it as on any
+    // graph (Ctrl+K comes back); in a do-file the note in the log says where it is
+    if (/^marginsplot\b/i.test(String(this._cpRunText || '').replace(/^(?:(?:quietly|qui|noisily|noi)\s*:?\s+)/i, '')) && this.state.tab === 'reg' && this.state.rgStep === 7) {
+      if (this._cpBatch || inner || this._cpInner > 0 || !this.state.cpOpen) return;
+      this._cpSkip = Date.now();
+      this.setState({ cpOpen: false, mfNav: '', menu: '' }, () => this.scrollToLabel('Margins plot'));
+      return;
+    }
     if (!graphOpened && !this.cpIsGraphCmd(this._cpRunText)) return;
     const d = this.state.conLog.slice(n0).reverse().find(e => e.t === 'plot') || (graphOpened && this.state.tab === 'plots' && !this.state.mfCmdErr ? { t: 'plot-open' } : null); if (!d) return;
     // the Results line names the chart as drawn (its exact Stata command); Review and the do-file keep what was typed
@@ -16745,7 +16754,36 @@ class Component extends DCLogic {
     }
     if (/^margins(plot)?\b/i.test(s)) {
       if (!S.depVar || !S.predictors.length) return fail('Run a regression first, then margins.');
-      if (/^marginsplot/i.test(s)) return ok(s, { tab: 'reg', mfMobile: 'analysis' }, () => this.scrollToLabel('Margins plot'));
+      // build .141: marginsplot draws the last margins as Stata does, on the Regression page, step 7 (Predictions); the
+      // console closes on it like on any graph (cpAfter). Stata's default look (connected points, capped bars for the
+      // confidence intervals) unless options say otherwise; an option it cannot draw is refused, not ignored.
+      if (/^marginsplot\b/i.test(s)) {
+        if (!S.mgX || !S.predictors.includes(S.mgX)) return fail('previous command was not margins — run margins first (for example  margins ' + (S.predictors.find(p => (this.effMeta(p) || {}).treatAs === 'categorical') || S.predictors[0]) + '), then marginsplot. Nothing was run.');
+        // the options, read with their parentheses balanced (ylabel(0(5)30)) and quotes kept whole (title("a (b)"))
+        const ci = this.cxTopComma ? this.cxTopComma(s) : s.indexOf(','), str = ci >= 0 ? s.slice(ci + 1) : '', opts = [], q = v => String(v || '').trim().replace(/^"(.*)"$/, '$1');
+        for (let i = 0; i < str.length;) {
+          const m = str.slice(i).match(/^\s*([A-Za-z]\w*)\s*/); if (!m) { i++; continue; }
+          i += m[0].length; let v = true;
+          if (str[i] === '(') { let d = 0, j = i, inq = false; for (; j < str.length; j++) { const c = str[j]; if (c === '"') inq = !inq; else if (!inq && c === '(') d++; else if (!inq && c === ')' && !--d) break; } v = str.slice(i + 1, j); i = j + 1; }
+          opts.push([m[1].toLowerCase(), v]);
+        }
+        const pl = { ci: 'bars', draw: 'lp', title: '', xtitle: '', ytitle: '', ymin: '', ymax: '', ystep: '', legend: 'tr' };
+        for (const [k, v] of opts) {
+          const yl = k === 'ylabel' && String(v).match(/^\s*(-?[\d.]+)\s*\(\s*([\d.]+)\s*\)\s*(-?[\d.]+)\s*$/);
+          if (k === 'noci') pl.ci = 'none';
+          else if (k === 'recastci' && /^rarea$/i.test(v)) pl.ci = 'band';
+          else if (k === 'recastci' && /^(rcap|rspike|rcapsym)$/i.test(v)) pl.ci = 'bars';
+          else if (k === 'recast' && /^(scatter|sc)$/i.test(v)) pl.draw = 'p';
+          else if (k === 'recast' && /^line$/i.test(v)) pl.draw = 'l';
+          else if (k === 'recast' && /^connected$/i.test(v)) pl.draw = 'lp';
+          else if (k === 'title' || k === 'xtitle' || k === 'ytitle') pl[k] = q(v);
+          else if (yl) { pl.ymin = yl[1]; pl.ystep = yl[2]; pl.ymax = yl[3]; }
+          else if (k === 'legend' && /^off$/i.test(String(v).trim())) pl.legend = 'none';
+          else return fail('marginsplot, ' + k + (v === true ? '' : '(' + v + ')') + ' is not available here. The plot\'s other settings (colours, size, axes, legend) are on the Regression page, step 7 · Predictions. Nothing was run.');
+        }
+        const g = Object.assign({}, this.rgMg(), { x: S.mgX, by: S.mgBy || '', at: S.mgAt === 'means' ? 'means' : 'avg', levels: null, from: '', to: '', every: '', mode: 'step', byLevels: null, byMode: 'auto', byList: '' });
+        return ok('marginsplot — the plot is on the Regression page, step 7 · Predictions', { tab: 'reg', rgStep: 7, rgMg: g, rgPlot: Object.assign({}, this.rgPl(), pl), mfMobile: 'analysis' }, () => this.scrollToLabel('Margins plot'));
+      }
       const body = s.replace(/^margins\s*/i, ''), terms = body.replace(/,.*$/, '').trim(), ov = (body.match(/over\(\s*(\w+)\s*\)/i) || [])[1], at = (body.match(/at\(\s*(\w+)\s*=/i) || [])[1];
       // build .122: what margins carries out here — one term (x or x#z), over(), atmeans; anything else is refused, not ignored
       { const ci2 = this.cxTopComma ? this.cxTopComma(body) : body.indexOf(','), O2 = this.cxOpts(ci2 >= 0 ? body.slice(ci2 + 1) : ''), bad = Object.keys(O2).find(k => !['over', 'atmeans'].includes(k));
@@ -16759,7 +16797,9 @@ class Component extends DCLogic {
       // build .111: the table prints in the console when the Regression page has computed it (a background job)
       const atm = /,.*\batmeans\b/i.test(body), want = { x, by: by && by !== x ? by : '', atmeans: atm }, t0 = Date.now(); this._cpWaitUntil = Date.now() + 9000;
       const poll = () => { const cs = this._csMargins; if (cs && cs.spec === this.regSpec() && cs.x === want.x && (cs.by || '') === want.by && (cs.at || 'avg') === (atm ? 'means' : 'avg')) { this._cpWaitUntil = 0; this.pushLog({ t: 'stata', stata: s, r: 'marginaleffects::avg_predictions(m, by = ' + (want.by ? 'c(' + JSON.stringify(want.x) + ', ' + JSON.stringify(want.by) + ')' : JSON.stringify(want.x)) + ')', tbl: this.cqMarginsText ? this.cqMarginsText(cs.result, want) : '', res: '' }); return; } if (Date.now() - t0 < 9000) setTimeout(poll, 200); else { this._cpWaitUntil = 0; this.pushLog({ t: 'stata', stata: s, r: '# see the margins plot', tbl: '', res: 'the margins plot is on the Regression page' }); } };
-      return ok(s, { tab: 'reg', mgX: x, mgBy: want.by, mgAt: atm ? 'means' : 'avg', mfMobile: 'analysis' }, () => { this.scrollToLabel('Margins plot'); poll(); });
+      // build .141: step 7 of the Regression page follows the margins typed here, so marginsplot draws these margins
+      const rgMg = Object.assign({}, this.rgMg(), { x, by: want.by, at: atm ? 'means' : 'avg', levels: null, from: '', to: '', every: '', mode: 'step', byLevels: null, byMode: 'auto', byList: '' });
+      return ok(s, { tab: 'reg', mgX: x, mgBy: want.by, mgAt: atm ? 'means' : 'avg', rgMg, mfMobile: 'analysis' }, () => { this.scrollToLabel('Margins plot'); poll(); });
     }
     if (w0 === 'itsa') return fail('For interrupted time series, use the Time series tab (or  tsset year  then  itsa y, trperiod(2006)).');
     if (/^(ergm|igraph|nw)/.test(w0)) return fail('Stata has no built-in network models — use the Networks tab.');
@@ -17527,7 +17567,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-14.140') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-15.141') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -17938,7 +17978,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-14.140)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-15.141)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],
