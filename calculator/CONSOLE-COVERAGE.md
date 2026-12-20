@@ -160,8 +160,8 @@ Stata.
 
 1. **Step 2 (build .143), done:** every graph in the Plots pane, a badge for a new plot, a setting to open the pane on
    a new plot, Zoom and Go to source (`PLOTS.md`).
-2. **Step 3 (build .144):** a graph editor in the pane (colours, fonts, text, size; undo and reset), with each edit
-   written out as Stata options and R lines.
+2. **Step 3 (build .144), done:** a graph editor in the pane (text, colours, background, letters, size; Undo and
+   Reset), with each edit written out as Stata options and R lines (`PLOTS.md`).
 3. **Step 4:** the refused commands that are built into Stata: `preserve`/`collapse`/`restore` and the date
    functions (the timeline charts), `graph dot`, `twoway pcspike`, `ac`/`pac`, `qnorm`/`pnorm`, `lowess`, the normal
    curve over a histogram, and the refused Tests ▾ pages above.

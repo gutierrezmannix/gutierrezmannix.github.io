@@ -38,7 +38,7 @@ ROOT = TOOLS.parent
 APP = ROOT / 'src' / 'app'
 PAGE = ROOT / 'index.html'
 ENGINE = '7f0c6180-e6c1-4faf-bd4a-6b2fddc15715'
-BUILD = '2026-12-20.143'
+BUILD = '2026-12-20.144'
 LANGS = ['es', 'en', 'pt', 'fr']
 SCRIPT = r'<script type="__bundler/{}">(.*?)</script>'
 COMPONENT = re.compile(r'(<script type="text/x-dc"[^>]*>)(.*?)(</script>)', re.S)
@@ -170,7 +170,8 @@ def integrate(template, component, engine):
     # GM26 .70: the chart-suite and time-series method blocks follow their src files too (their full integrators live in
     # tools/build_time_series.py; only the method blocks are refreshed here)
     # GM26 .109: and the scrolling Data Editor (src/browse-scroll.js, its CSS in the fluid-workspace block)
-    for f, b0, b1 in (('chart-suite.js', '  // GM26 chart suite begin', '  // GM26 chart suite end'), ('ts-simple.js', '  // GM26 time-series setup begin', '  // GM26 time-series setup end'), ('browse-scroll.js', '  // GM26 scrolling browser begin', '  // GM26 scrolling browser end')):
+    # build .144: and the Plots pane's editor (src/plot-editor.js)
+    for f, b0, b1 in (('chart-suite.js', '  // GM26 chart suite begin', '  // GM26 chart suite end'), ('ts-simple.js', '  // GM26 time-series setup begin', '  // GM26 time-series setup end'), ('browse-scroll.js', '  // GM26 scrolling browser begin', '  // GM26 scrolling browser end'), ('plot-editor.js', '  // GM26 plot editor begin', '  // GM26 plot editor end')):
         body = (ROOT / 'src' / f).read_text().rstrip()
         if b0 in c and b1 in c:
             c = re.sub(re.escape(b0) + '.*?' + re.escape(b1), lambda _: body, c, count=1, flags=re.S)

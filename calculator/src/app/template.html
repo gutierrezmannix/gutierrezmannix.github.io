@@ -982,6 +982,46 @@ code, kbd, samp { font-family: var(--font-mono); }
 .mf-zoom-img svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 150px); margin: 0 auto; }
 .mf-zoom-img.is-zoomed svg { max-height: none; }
 .mf-zoom-cmd { margin: 0; padding: 8px 12px; border-top: 1px solid var(--cE3DCCE, #E3DCCE); font-family: var(--fMono, 'Space Mono', monospace); font-size: 11px; white-space: pre-wrap; max-height: 6.5em; overflow: auto; }
+/* build .144: the plot editor (✎ Edit in the Plots pane) */
+.pe-box { width: min(1240px, 100%); }
+.pe-title { margin: 0; outline: none; color: inherit; font-size: 14px; }
+.pe-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "prev ctl" "code ctl"; gap: 12px; align-items: start; padding: 12px; overflow: auto; min-height: 0; flex: 1 1 auto; }
+.pe-prev { grid-area: prev; min-width: 0; }
+.pe-ctl { grid-area: ctl; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pe-code { grid-area: code; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pe-preview { background: #FFFFFF; border: 1px solid var(--cE3DCCE, #E3DCCE); border-radius: 9px; padding: 8px; }
+.pe-preview svg { display: block; width: 100% !important; max-width: 100% !important; height: auto; max-height: 60vh; margin: 0 auto; }
+.pe-sec { border: 1px solid var(--cE3DCCE, #E3DCCE); border-radius: 9px; padding: 8px 10px 10px; }
+.pe-sec-h { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c6B6455, #6B6455); }
+.pe-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; flex-wrap: wrap; }
+.pe-row > label { flex: 0 0 8.2em; font-size: 12.5px; overflow-wrap: anywhere; }
+.pe-in { flex: 1 1 9em; min-width: 0; font: inherit; font-size: 13px; color: var(--c1A1711, #1A1711); background: var(--cFFFFFF, #FFFFFF); border: 1px solid var(--cD2C5AF, #D2C5AF); border-radius: 7px; padding: 5px 8px; }
+.pe-in:focus, .pe-box input[type=color]:focus-visible, .pe-box input[type=range]:focus-visible { outline: 2px solid var(--c194F39, #194F39); outline-offset: 1px; }
+.pe-in::placeholder { color: var(--c7E7563, #7E7563); }
+.pe-hex { flex: 0 0 6.6em; font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; }
+.pe-box input[type=color] { width: 40px; height: 28px; padding: 1px 2px; border: 1px solid var(--cD2C5AF, #D2C5AF); border-radius: 6px; background: #FFFFFF; cursor: pointer; flex: none; }
+.pe-box input[type=range] { flex: 1 1 8em; min-width: 6em; accent-color: var(--c194F39, #194F39); }
+.pe-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.pe-group button[aria-pressed="true"] { background: var(--c194F39, #194F39); color: #FFFFFF; border-color: var(--c194F39, #194F39); }
+.pe-sw { display: inline-flex; margin-right: 6px; vertical-align: -1px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); }
+.pe-sw i { width: 8px; height: 12px; display: inline-block; }
+.pe-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; margin-left: 4px; }
+.pe-out { font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; min-width: 3.2em; }
+.pe-hint { margin: 6px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--c6B6455, #6B6455); }
+.pe-labs summary { cursor: pointer; font-size: 12.5px; margin: 8px 0 2px; }
+.pe-codebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pe-codebar .pe-sec-h { margin: 0; flex: 1 1 auto; }
+.pe-codebar .pe-group { margin: 0; }
+.pe-pre { margin: 0; padding: 8px 10px; background: var(--cF8F5EE, #F8F5EE); color: var(--c226578, #226578); border: 1px solid var(--cE3DCCE, #E3DCCE); border-radius: 7px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; max-height: 16em; overflow: auto; }
+@media (max-width: 760px) {
+  .pe-wrap { padding: 0; }
+  .pe-box { border-radius: 0; height: 100%; }
+  .pe-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "prev" "ctl" "code"; padding: 0 10px 12px; gap: 10px; }
+  .pe-prev { position: sticky; top: 0; z-index: 2; background: var(--cFFFFFF, #FFFFFF); padding: 8px 0 6px; }
+  .pe-preview svg { max-height: 32vh; }
+  .pe-row > label { flex-basis: 100%; }
+  .pe-box .mf-btn { min-height: 36px; }
+}
 .mf-src-flash { outline: 3px solid var(--cC4681E, #C4681E); outline-offset: 4px; border-radius: 6px; }
 .mf-plot-title { font-size: 14px; line-height: 1.4; }
 .mf-plot-meta { font-size: 11px; line-height: 1.5; }
@@ -4228,7 +4268,7 @@ code, kbd, samp { font-family: var(--font-mono); }
                     <sc-if value="{{ plotOne }}" hint-placeholder-val="{{ true }}">
                       <h3 class="mf-section-heading mf-plot-preview-label">Plot preview</h3><div class="mf-plot-title">{{ plotTitle }}</div>
                       <div class="mf-plot-meta">{{ plotMeta }}</div>
-                      <div class="mf-plot-actions"><button type="button" class="mf-btn mf-btn-sm mf-plot-zoombtn" sc-camel-on-click="{{ plotZoomBtn }}" title="See this plot large (Esc closes)">⤢ Zoom</button><sc-if value="{{ plotHasSrc }}" hint-placeholder-val="{{ true }}"><button type="button" class="mf-btn mf-btn-sm" sc-camel-on-click="{{ plotGoSrc }}" title="{{ plotGoSrcTitle }}">↩ Go to source</button></sc-if></div>
+                      <div class="mf-plot-actions"><button type="button" class="mf-btn mf-btn-sm mf-plot-zoombtn" sc-camel-on-click="{{ plotZoomBtn }}" title="See this plot large (Esc closes)">⤢ Zoom</button><button type="button" class="mf-btn mf-btn-sm mf-plot-editbtn" aria-haspopup="dialog" sc-camel-on-click="{{ plotEditBtn }}" title="Change this plot's titles, colours, letters and size; its Stata and R code follow">{{ plotEditLabel }}</button><sc-if value="{{ plotHasSrc }}" hint-placeholder-val="{{ true }}"><button type="button" class="mf-btn mf-btn-sm" sc-camel-on-click="{{ plotGoSrc }}" title="{{ plotGoSrcTitle }}">↩ Go to source</button></sc-if></div>
                       <div class="mf-plot-stage mf-zoomable" sc-camel-on-click="{{ plotZoomBtn }}" title="Click to see it large">{{ plotCurEl }}</div>
                       <sc-if value="{{ plotHasCmd }}" hint-placeholder-val="{{ false }}"><div class="mf-plot-cmd" title="The command that made this plot">{{ plotCmd }}</div></sc-if>
                       <div class="mf-thumbs">
@@ -4437,6 +4477,7 @@ code, kbd, samp { font-family: var(--font-mono); }
           </div>
         </div>
       </sc-if>
+      <sc-if value="{{ peOpen }}" hint-placeholder-val="{{ false }}">{{ peDialog }}</sc-if>
       <nav class="mf-bottom" style="{{ mfBottomStyle }}" aria-label="Panes">
         <sc-for list="{{ mfBottomTabs }}" as="b" hint-placeholder-count="5"><button type="button" sc-camel-on-click="{{ b.click }}" style="{{ b.style }}" aria-current="{{ b.cur }}" aria-label="{{ b.aria }}">{{ b.label }}<sc-if value="{{ b.hasNew }}" hint-placeholder-val="{{ false }}"><span class="mf-plotnew" aria-hidden="true">{{ b.newText }}</span></sc-if></button></sc-for>
       </nav>
@@ -4444,7 +4485,7 @@ code, kbd, samp { font-family: var(--font-mono); }
   </sc-if>
 
   <footer style="border-top: 1px solid var(--cC3CAD1, #C3CAD1); padding: 10px 24px; display: flex; justify-content: center; gap: 20px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; color: var(--c6B6455, #6B6455); letter-spacing: 0.1em;">
-    <span>GM 26.11</span><span>·</span><span>BUILD 2026-12-20.143</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
+    <span>GM 26.11</span><span>·</span><span>BUILD 2026-12-20.144</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
   </footer>
 </div>
 </x-dc>

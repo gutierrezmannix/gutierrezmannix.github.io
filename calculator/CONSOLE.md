@@ -209,6 +209,22 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .144 — edit a plot; its code follows
+
+**✎ Edit** in the Plots pane changes a plot's title, subtitle, axis titles, note and other labels, its colours
+(one by one, or a colour-blind-safe, Viridis or grey palette), background, letters, text size and the size it is
+downloaded at, with Undo and Reset (`PLOTS.md`). The code under the plot follows, in Stata and in R:
+
+- a typed `histogram y` edited in the pane reads, for example,
+  `histogram y, title("Outcome") xtitle("y (made-up units)") color("0 114 178") scale(1.1) xsize(6.5) ysize(3.73)`,
+  with `graph set window fontface "Georgia"` before it and `graph export "….png", width(1950) replace` after it;
+- the R code gets `labs()`, `theme()`, the colours and `ggsave()` (ggplot2), or `main =`, `col =`, `par()` and
+  `png()` (base graphics).
+
+The pane now keeps each plot's command in both languages, so it follows Settings ▸ Show commands in (a plot showed
+the language it was made in). Fixed on the way: after `rvfplot`, `avplot x1` also left a second copy of the
+added-variable plot under `rvfplot`'s name and command.
+
 ## Build .143 — every graph in the Plots pane
 
 The side panel's **Plots** pane now receives every graph, with the command that draws it, and has Zoom, Go to
