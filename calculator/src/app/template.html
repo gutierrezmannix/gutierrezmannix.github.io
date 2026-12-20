@@ -969,6 +969,20 @@ code, kbd, samp { font-family: var(--font-mono); }
 .mf-plot-tools .mf-pane-bar { padding: 10px; gap: 6px; }
 .mf-plot-tools .mf-pane-bar .mf-btn-sm { font-size: 11px; }
 .mf-plot-stage { border: 1px solid var(--cE3DCCE, #B3BCAF); border-radius: 9px; background: var(--cFFFFFF, #FFFEFA); }
+/* build .143: new-plot badge, zoom and go to source */
+.mf-plotnew { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 9px; background: #8F3A1F; color: #FFFFFF; /* fixed: white on it is 7.5:1 in every theme */ font-size: 10px; font-weight: 700; line-height: 16px; vertical-align: 1px; white-space: nowrap; }
+.mf-plot-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.mf-plot-stage.mf-zoomable { cursor: zoom-in; }
+.mf-zoom { position: fixed; inset: 0; z-index: 1000; background: rgba(20, 18, 14, 0.62); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mf-zoom-box { background: var(--cFFFFFF, #FFFFFF); color: var(--c2B271E, #2B271E); border-radius: 12px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35); width: min(1200px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.mf-zoom-bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--cE3DCCE, #E3DCCE); flex-wrap: wrap; }
+.mf-zoom-title { font-weight: 700; font-size: 14px; flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.mf-zoom-pct { font-size: 12px; min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.mf-zoom-stage { overflow: auto; padding: 12px; background: #FFFFFF; flex: 1 1 auto; min-height: 0; }
+.mf-zoom-img svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 150px); margin: 0 auto; }
+.mf-zoom-img.is-zoomed svg { max-height: none; }
+.mf-zoom-cmd { margin: 0; padding: 8px 12px; border-top: 1px solid var(--cE3DCCE, #E3DCCE); font-family: var(--fMono, 'Space Mono', monospace); font-size: 11px; white-space: pre-wrap; max-height: 6.5em; overflow: auto; }
+.mf-src-flash { outline: 3px solid var(--cC4681E, #C4681E); outline-offset: 4px; border-radius: 6px; }
 .mf-plot-title { font-size: 14px; line-height: 1.4; }
 .mf-plot-meta { font-size: 11px; line-height: 1.5; }
 .mf-plot-cmd { border: 1px solid var(--cE3DCCE, #B3BCAF); font-size: 11px; line-height: 1.6; }
@@ -1510,6 +1524,7 @@ code, kbd, samp { font-family: var(--font-mono); }
           <div class="mf-set-col"><div class="mf-eyebrow">Font</div><div class="mf-row" role="group" aria-label="Font"><sc-for list="{{ mfViewFont }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
           <div class="mf-set-col"><div class="mf-eyebrow">Text size</div><div class="mf-row" role="group" aria-label="Text size"><sc-for list="{{ mfViewSize }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
           <div class="mf-set-col"><div class="mf-eyebrow">Palette</div><div class="mf-row" role="group" aria-label="Palette"><sc-for list="{{ mfViewPal }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
+          <div class="mf-set-col"><div class="mf-eyebrow">New plots</div><div class="mf-row" role="group" aria-label="New plots" title="When a plot is made while the Plots pane is hidden: mark the Plots tab, or open the pane (on a phone the tab is always marked)"><sc-for list="{{ mfViewPlots }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
           <div class="mf-set-col"><div class="mf-eyebrow">Show commands in</div><div class="mf-row" role="group" aria-label="Show commands in"><sc-for list="{{ dialectBtns }}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div></div>
           <div style="flex: 1;"></div>
           <button class="mf-btn mf-btn-primary" sc-camel-on-click="{{ mfSettingsToggle }}">Done</button>
@@ -4169,12 +4184,12 @@ code, kbd, samp { font-family: var(--font-mono); }
         <aside class="mf-dock" style="{{ mfDockStyle }}" data-screen-label="Dock">
           <sc-if value="{{ mfDockRail }}" hint-placeholder-val="{{ false }}">
             <div class="mf-rail">
-              <sc-for list="{{ mfDockTabs }}" as="d" hint-placeholder-count="4"><button class="mf-railbtn" sc-camel-on-click="{{ d.open }}" title="Show the {{ d.short }} panel">{{ d.label }}</button></sc-for>
+              <sc-for list="{{ mfDockTabs }}" as="d" hint-placeholder-count="4"><button class="mf-railbtn" sc-camel-on-click="{{ d.open }}" title="Show the {{ d.short }} panel" aria-label="{{ d.aria }}">{{ d.label }}<sc-if value="{{ d.hasNew }}" hint-placeholder-val="{{ false }}"><span class="mf-plotnew" aria-hidden="true">{{ d.newText }}</span></sc-if></button></sc-for>
             </div>
           </sc-if>
           <sc-if value="{{ mfDockShow }}" hint-placeholder-val="{{ false }}">
             <div class="mf-dock-tabs">
-              <sc-for list="{{ mfDockTabs }}" as="d" hint-placeholder-count="4"><button class="mf-docktab" aria-current="{{ d.cur }}" sc-camel-on-click="{{ d.click }}" style="{{ d.style }}">{{ d.label }}</button></sc-for>
+              <sc-for list="{{ mfDockTabs }}" as="d" hint-placeholder-count="4"><button class="mf-docktab" aria-current="{{ d.cur }}" aria-label="{{ d.aria }}" sc-camel-on-click="{{ d.click }}" style="{{ d.style }}">{{ d.label }}<sc-if value="{{ d.hasNew }}" hint-placeholder-val="{{ false }}"><span class="mf-plotnew" aria-hidden="true">{{ d.newText }}</span></sc-if></button></sc-for>
               <div style="flex: 1;"></div>
               <sc-if value="{{ mfNotNarrow }}" hint-placeholder-val="{{ true }}">
                 <button class="mf-icon" sc-camel-on-click="{{ mfDockWide }}" title="{{ mfWideTitle }}">{{ mfWideIcon }}</button>
@@ -4213,7 +4228,8 @@ code, kbd, samp { font-family: var(--font-mono); }
                     <sc-if value="{{ plotOne }}" hint-placeholder-val="{{ true }}">
                       <h3 class="mf-section-heading mf-plot-preview-label">Plot preview</h3><div class="mf-plot-title">{{ plotTitle }}</div>
                       <div class="mf-plot-meta">{{ plotMeta }}</div>
-                      <div class="mf-plot-stage">{{ plotCurEl }}</div>
+                      <div class="mf-plot-actions"><button type="button" class="mf-btn mf-btn-sm mf-plot-zoombtn" sc-camel-on-click="{{ plotZoomBtn }}" title="See this plot large (Esc closes)">⤢ Zoom</button><sc-if value="{{ plotHasSrc }}" hint-placeholder-val="{{ true }}"><button type="button" class="mf-btn mf-btn-sm" sc-camel-on-click="{{ plotGoSrc }}" title="{{ plotGoSrcTitle }}">↩ Go to source</button></sc-if></div>
+                      <div class="mf-plot-stage mf-zoomable" sc-camel-on-click="{{ plotZoomBtn }}" title="Click to see it large">{{ plotCurEl }}</div>
                       <sc-if value="{{ plotHasCmd }}" hint-placeholder-val="{{ false }}"><div class="mf-plot-cmd" title="The command that made this plot">{{ plotCmd }}</div></sc-if>
                       <div class="mf-thumbs">
                         <sc-for list="{{ plotThumbs }}" as="t" hint-placeholder-count="3"><div class="mf-thumb" style="{{ t.style }}" sc-camel-on-click="{{ t.click }}" title="{{ t.title }}">{{ t.el }}</div></sc-for>
@@ -4403,14 +4419,32 @@ code, kbd, samp { font-family: var(--font-mono); }
         <div style="flex: 1;"></div>
         <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46ch;">{{ sbVar }}</span>
       </div>
+      <sc-if value="{{ plotZoomOpen }}" hint-placeholder-val="{{ false }}">
+        <div class="mf-zoom" sc-camel-on-click="{{ plotZoomBackdrop }}">
+          <div class="mf-zoom-box" role="dialog" aria-modal="true" aria-label="{{ plotZoomLabel }}" sc-camel-on-key-down="{{ plotZoomKey }}">
+            <div class="mf-zoom-bar">
+              <div class="mf-zoom-title">{{ plotZoomTitle }}</div>
+              <span class="mf-pos">{{ plotPos }}</span>
+              <button type="button" class="mf-icon" sc-camel-on-click="{{ plotPrev }}" style="{{ plotPrevStyle }}" title="Previous plot (←)" aria-label="Previous plot">◀</button>
+              <button type="button" class="mf-icon" sc-camel-on-click="{{ plotNext }}" style="{{ plotNextStyle }}" title="Next plot (→)" aria-label="Next plot">▶</button>
+              <button type="button" class="mf-icon" sc-camel-on-click="{{ plotZoomOut }}" title="Smaller (−)" aria-label="Zoom out">−</button>
+              <button type="button" class="mf-btn mf-btn-sm mf-zoom-pct" sc-camel-on-click="{{ plotZoomFit }}" title="Fit the window" aria-label="{{ plotZoomPctAria }}">{{ plotZoomPct }}</button>
+              <button type="button" class="mf-icon" sc-camel-on-click="{{ plotZoomIn }}" title="Larger (+)" aria-label="Zoom in">+</button>
+              <button type="button" class="mf-btn mf-btn-sm mf-zoom-close" sc-camel-on-click="{{ plotZoomClose }}" title="Close (Esc)">✕ Close</button>
+            </div>
+            <div class="mf-zoom-stage">{{ plotZoomEl }}</div>
+            <sc-if value="{{ plotHasCmd }}" hint-placeholder-val="{{ false }}"><pre class="mf-zoom-cmd" title="The command that made this plot">{{ plotCmd }}</pre></sc-if>
+          </div>
+        </div>
+      </sc-if>
       <nav class="mf-bottom" style="{{ mfBottomStyle }}" aria-label="Panes">
-        <sc-for list="{{ mfBottomTabs }}" as="b" hint-placeholder-count="5"><button type="button" sc-camel-on-click="{{ b.click }}" style="{{ b.style }}" aria-current="{{ b.cur }}">{{ b.label }}</button></sc-for>
+        <sc-for list="{{ mfBottomTabs }}" as="b" hint-placeholder-count="5"><button type="button" sc-camel-on-click="{{ b.click }}" style="{{ b.style }}" aria-current="{{ b.cur }}" aria-label="{{ b.aria }}">{{ b.label }}<sc-if value="{{ b.hasNew }}" hint-placeholder-val="{{ false }}"><span class="mf-plotnew" aria-hidden="true">{{ b.newText }}</span></sc-if></button></sc-for>
       </nav>
     </section>
   </sc-if>
 
   <footer style="border-top: 1px solid var(--cC3CAD1, #C3CAD1); padding: 10px 24px; display: flex; justify-content: center; gap: 20px; font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; color: var(--c6B6455, #6B6455); letter-spacing: 0.1em;">
-    <span>GM 26.11</span><span>·</span><span>BUILD 2026-12-20.142</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
+    <span>GM 26.11</span><span>·</span><span>BUILD 2026-12-20.143</span><span>·</span><span>Carlos Daniel Gutierrez-Mannix, PhD</span><span>·</span><span>CSV / TSV / EXCEL XLSX · XLS / STATA DTA / SPSS SAV</span>
   </footer>
 </div>
 </x-dc>

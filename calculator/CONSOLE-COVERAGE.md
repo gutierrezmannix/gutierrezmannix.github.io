@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (build .142)
+# Console coverage: the code behind every button (builds .142–.143)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -103,29 +103,34 @@ Found by the round-trip test and the graph check, also fixed:
 
 ## 5. Graphs and the Plots pane
 
-Every graph drawn on screen is meant to be copied to the dock's **Plots** pane, with the command that draws it.
-
-"Browser" rows were seen in the browser check: the graph drew and arrived in the pane (or drew and did not). "Code"
-rows are read from the source: the graph is (or is not) passed to the pane's hook, `svgRef`; they are checked in the
-browser in step 2.
+Every graph drawn on screen is copied to the dock's **Plots** pane, with the command that draws it (`PLOTS.md`).
+"Browser" rows were seen in a real browser in build .143: the typed-graph check, `tests/plots-pane-e2e.cjs`, and the
+existing browser tests run on made-up data (Univariate, compare means, correlation matrix, Text analysis, Networks
+with a model run, Maps). "Code" rows are read from the source: the graph is passed to the pane's hook, `svgRef`.
 
 | Where the graph is made | In the Plots pane | Command shown | How we know |
 |---|---|---|---|
-| Charts page: every chart type, and the typed graphs that open it (`histogram`, `kdensity`, `graph box`, `scatter`, `twoway`, `line`, `tsline`, `xtline`, `graph bar`/`hbar`, `graph pie`, `graph matrix`) | ✅ | the chart's own code (build .142; it was `graph hbar, over(x)` under a bar chart of a mean, and empty for density, scatter and pie charts) | browser |
-| Charts page: the "left out of the score" strip under a mean score | ❌ | | code |
+| Charts page: every chart type, and the typed graphs that open it (`histogram`, `kdensity`, `graph box`, `scatter`, `twoway`, `line`, `tsline`, `xtline`, `graph bar`/`hbar`, `graph pie`, `graph matrix`) | ✅ | the chart's own code | browser |
+| Charts page: the "left out of the score" strip under a mean score | ✅ since build .143 | the chart's code | code |
+| Univariate tab: histogram, box plot, bar chart | ✅ | `histogram`, `graph box`, `tabulate` | browser |
 | Bivariate tab: box plot by group (`oneway`), stacked bars (`tabulate`) | ✅ | the command | browser |
-| Univariate tab (histogram, box plot), Bivariate tab (scatter, correlation matrix card) | ✅ | | code |
+| Bivariate tab: scatter | ✅ | | code |
+| Correlation matrix | ✅ (titled since build .143) | `pwcorr …, sig obs` | browser |
 | Regression page: coefficient plot, residual plots (Checks), margins plot (`marginsplot`), average marginal effects | ✅ | the model's command | browser |
-| Regression page, Influence panel (`avplot`, `avplots`, `lvr2plot`, `rvfplot`'s marked plot) | ❌ | | browser |
-| Tests ▾ pages: their plots (Kaplan–Meier curve, diagnostics, forecasts) | ✅ | the page's code (build .142; it was empty) | browser |
-| t-tests tab, Time series tab (series, ACF, PACF), SEM path diagram, network plots, Text analysis, Predict, Maps | ✅ | | code |
-| Compare means: the difference and its confidence interval | ❌ | | code |
-| Networks, model: goodness of fit, tie steps | ❌ | | code |
+| Regression page, Influence panel (`avplot`, `avplots`, `lvr2plot`, `rvfplot`'s marked plot) | ✅ since build .143 | the model's command, then `avplot x` etc. | browser |
+| Tests ▾ pages: their plots (Kaplan–Meier curve, diagnostics, forecasts) | ✅ | the page's code | browser |
+| t-tests page: the means with their intervals; the difference and its interval | ✅ (the second since build .143) | `ttest …` | browser |
+| SEM: path diagram | ✅ | the model's syntax (since build .143) | browser |
+| Networks: network map, groups | ✅ (titled since build .143) | — (R only) | browser |
+| Networks, model: goodness-of-fit charts | ✅ since build .143 | R: `plot(ergm::gof(fit))` | browser |
+| Text analysis: word clouds, top words, keyness, keywords by group, word network, text lengths, topics | ✅ (titled since build .143) | — (R only; the tab's View R code) | browser |
+| Maps | ✅ | `spmap` (user-written) | browser |
+| Time series tab (series, ACF, PACF), Predict | ✅ | | code |
+
+Not sent: the small odds bars inside the network model's results table, which belong to the table.
 
 Typed `pwcorr`, `correlate`, `ttest`, `ranksum`, `kwallis` and `corrgram` print their tables and draw nothing, as in
 Stata.
-
-Connecting the four ❌ rows is step 2 (build .143).
 
 **Typed graph commands refused with a message (nothing is drawn):** `graph hbox`, `graph dot`, `twoway lfitci`,
 `twoway qfit`, `twoway area`, `qnorm` and `pnorm` (the message points to `swilk` and `histogram`), `lowess`, `stem`,
@@ -153,8 +158,8 @@ Connecting the four ❌ rows is step 2 (build .143).
 
 ## 7. What comes next
 
-1. **Step 2 (build .143):** every graph in the Plots pane: the four ❌ rows above, a badge for a new plot, a setting to
-   open the pane on a new plot, zoom, and "go to source".
+1. **Step 2 (build .143), done:** every graph in the Plots pane, a badge for a new plot, a setting to open the pane on
+   a new plot, Zoom and Go to source (`PLOTS.md`).
 2. **Step 3 (build .144):** a graph editor in the pane (colours, fonts, text, size; undo and reset), with each edit
    written out as Stata options and R lines.
 3. **Step 4:** the refused commands that are built into Stata: `preserve`/`collapse`/`restore` and the date

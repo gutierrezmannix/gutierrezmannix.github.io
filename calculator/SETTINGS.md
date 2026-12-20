@@ -5,6 +5,13 @@ alpha, stars, font, text size, palette, the language of the commands, Close data
 them. Code: `src/app/template.html` (the panel), `src/app/component.js` (`mkPicker`, `missAdj`, `pkRefocus`, the chips,
 the key handlers), `tools/data_edit.py` (keeps the picker's blur in step).
 
+## New plots (build .143)
+
+Next to Show commands in, **New plots** says what happens when a plot is made while the Plots pane is hidden:
+**Show a badge** (the default) marks the Plots tab ("Plots · 12 1 new"), and **Open the Plots pane** brings the pane
+forward, as R does. On a phone the tab always shows the badge, so a plot never covers the work. The choice is kept
+with the other view settings (font, text size, palette, theme). See `PLOTS.md`.
+
 ## Theme (build .140)
 
 Below Font, Text size and Palette, **Theme** offers 28 looks for the frame around the work: **Original** (the default,

@@ -299,6 +299,7 @@
 
   // ---- charts (ggplot2-like conventions: light grid, direct labels, no chart junk)
   tlBarsSvg(key, rows, o) {
+    if (o && o.title) (this._plotName || (this._plotName = {}))[key] = String(o.title);   // build .143: the Plots pane shows the chart's title
     rows = rows.filter(r => isFinite(r.value));   // a group with no texts (e.g. outside the subgroup) has no value to draw
     const h = React.createElement, n = rows.length; if (!n) return null;
     if (o.vertical) {
@@ -327,7 +328,7 @@
     const longest = Math.max(4, ...rows.map(x => [...FT.label[x.r.f]].length));
     const W = 760, rowH = 21, Tt = 34, H = Tt + n * rowH + 30, mid = W / 2, mx = Math.max(1e-9, ...rows.map(x => Math.abs(x.r.stat))), sc = (mid - Math.min(mid - 60, Math.max(130, 14 + 7.2 * longest + 46))) / mx;
     const lab = measure === 'chi2' ? 'χ²' : measure === 'lr' ? 'G²' : measure === 'exact' ? 'log odds ratio' : 'PMI';
-    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Keyness of ' + tName + ' against ' + rName, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
+    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Keyness of ' + tName + ' against ' + rName, ref: (((this._plotName || (this._plotName = {}))[key] = 'Keyness: ' + tName + ' against ' + rName), this.svgRef(key)), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       h('text', { x: mid - 10, y: 18, fontSize: 12, fontWeight: 700, textAnchor: 'end', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#A3540F' }, '← more ' + rName), h('text', { x: mid + 10, y: 18, fontSize: 12, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#2E7D58' }, 'more ' + tName + ' →'),
       h('line', { x1: mid, x2: mid, y1: Tt - 6, y2: Tt + n * rowH, stroke: '#3D3629' }),
       top.map((r, i) => { const y = Tt + i * rowH, w = Math.max(1, r.stat * sc); return h('g', { key: 't' + i }, h('rect', { x: mid, y: y + 3, width: w, height: rowH - 6, fill: '#2E7D58', rx: 2 }), h('text', { x: mid + w + 5, y: y + rowH / 2 + 4, fontSize: 11.5, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#1A1711' }, FT.label[r.f]), h('text', { x: mid + w + 9 + 7 * FT.label[r.f].length, y: y + rowH / 2 + 4, fontSize: 9.5, fontFamily: "'Space Mono', monospace", fill: '#8A8070' }, this.fmt(r.stat, 0))); }),

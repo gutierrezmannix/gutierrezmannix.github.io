@@ -26,6 +26,7 @@
       this.setState({ semBusy: false, semFit: fit.error ? null : fit, semErr: fit.error || '' });
       if (fit.error) return noteErr(fit.error);
       // the console shows the unstandardized table, so its Stata line leaves out  standardized
+      (this._plotCmd || (this._plotCmd = {})).sem = { stata: spec.stata, r: spec.r };   // build .143: the path diagram in the Plots pane shows the model's syntax
       const stata = spec.stata.replace(/ standardized\b/, '').replace(/,\n/, '\n');
       let tblStata = '', tblR = '';
       try { tblStata = this.semStataText(fit); tblR = this.semRText(fit); } catch (e) {}

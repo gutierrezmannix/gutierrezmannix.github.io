@@ -137,7 +137,8 @@
     const N = this.cmName(D), left = N.mode === 'groups' ? '← ' + D.labels[1] + ' higher' : N.mode === 'paired' ? '← second higher' : '← below ' + this.cmFmt(r.mu), right = N.mode === 'groups' ? D.labels[0] + ' higher →' : N.mode === 'paired' ? 'first higher →' : 'above ' + this.cmFmt(r.mu) + ' →';
     kids.push(h('text', { key: 'lft', x: X0, y: 198, fontSize: 11, fill: '#6B6455' }, String(left).slice(0, 26)), h('text', { key: 'rgt', x: X1, y: 198, textAnchor: 'end', fontSize: 11, fill: '#6B6455' }, String(right).slice(0, 26)));
     if (Number.isFinite(r.d)) kids.push(h('text', { key: 'dmag', x: W / 2, y: 224, textAnchor: 'middle', fontSize: 11.5, fontWeight: 700, fill: '#2B271E' }, N.dName + ' = ' + this.fmt(r.d, 2) + ': ' + this.cmMag(r.d) + ' effect'));   // build .133: the effect's own size, not only the band
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'The difference and its confidence interval' + (Number.isFinite(r.d) ? '; ' + N.dName + ' = ' + this.fmt(r.d, 2) + ', a ' + this.cmMag(r.d) + ' effect' : ''), style: { maxWidth: W + 'px' } }, kids);
+    (this._plotName || (this._plotName = {}))['tt-diff'] = 'The difference and its confidence interval';   // build .143: also in the Plots pane
+    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'The difference and its confidence interval' + (Number.isFinite(r.d) ? '; ' + N.dName + ' = ' + this.fmt(r.d, 2) + ', a ' + this.cmMag(r.d) + ' effect' : ''), style: { maxWidth: W + 'px' }, ref: this.svgRef('tt-diff') }, kids);
   }
   // ---- checks students should make
   cmChecks(D, r) {

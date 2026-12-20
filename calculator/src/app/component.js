@@ -3630,7 +3630,7 @@ class Component extends DCLogic {
       lay.placed.map((p, i) => h('text', { key: i, x: p.x.toFixed(1), y: p.y.toFixed(1), fontSize: p.size.toFixed(1), fontFamily: fam, fontWeight: wt, fill: p.color, transform: p.rot ? 'rotate(-90 ' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ')' : undefined }, p.text)),
       LG.length ? h('g', null, LG.map((g, i) => h('g', { key: i }, h('rect', { x: g.x, y: H + 4 + g.r * 18, width: 10, height: 10, rx: 2, fill: g.c }), h('text', { x: g.x + 14, y: H + 13 + g.r * 18, fontSize: 11, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#3D3629' }, g.t)))) : null,
       h('text', { x: 6, y: H + 15 + LH, fontSize: 9.5, fontFamily: "'Space Mono', monospace", fill: '#8A8070' }, caption + (lay.dropped ? ' · ' + lay.dropped + ' words did not fit' : ''))));
-    this._plotName = this._plotName || {}; this._plotName[key] = 'wordcloud';
+    this._plotName = this._plotName || {}; this._plotName[key] = caption ? 'Word cloud: ' + String(caption).slice(0, 80) : 'Word cloud';   // build .143: it said wordcloud
     return h('figure', { key, className: 'tl-fig' + (small ? ' small' : '') }, svg, this.tlExportRow(key, key === 'tlcloud' ? 'wordcloud' : 'wordcloud-' + key.replace('tlcloud', '')));
   }
 
@@ -4013,7 +4013,7 @@ class Component extends DCLogic {
     // closest), so the very common words do not pile up in one knot; the links between the words are still drawn
     const layE = focus ? feats.slice(1).map((f, k) => [0, k + 1, 1 - 0.8 * k / Math.max(1, n - 2)]) : kept;
     const W = 760, H = 480, lay = this.memo('tlNetL|' + FT.sig + '|' + feats.join(',') + '|' + NW.context + '|' + kept.length + '|' + (focus ? q : ''), () => E.tlForceLayout(n, layE, 11, W, H));
-    const svg = this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': focus ? 'Words found together with ' + q : 'Word co-occurrence network', ref: this.svgRef('tlnet'), className: 'tl-svg' },
+    const svg = this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': focus ? 'Words found together with ' + q : 'Word co-occurrence network', ref: (((this._plotName || (this._plotName = {})).tlnet = focus ? 'Words found together with ' + q : 'Word co-occurrence network'), this.svgRef('tlnet')), className: 'tl-svg' },
       h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       // with a search: links to it in blue and on top, the links between the other words faint behind them
       kept.filter(e => !focus || (e[0] !== hub && e[1] !== hub)).map(([i, j, w], k) => h('line', { key: 'e' + k, x1: lay.x[i], y1: lay.y[i], x2: lay.x[j], y2: lay.y[j], stroke: '#2E7D58', strokeOpacity: focus ? 0.06 + 0.25 * w : 0.15 + 0.6 * w, strokeWidth: focus ? 0.5 + 1.5 * w : 0.6 + 4 * w })),
@@ -4901,6 +4901,7 @@ class Component extends DCLogic {
 
   // ---- charts (ggplot2-like conventions: light grid, direct labels, no chart junk)
   tlBarsSvg(key, rows, o) {
+    if (o && o.title) (this._plotName || (this._plotName = {}))[key] = String(o.title);   // build .143: the Plots pane shows the chart's title
     rows = rows.filter(r => isFinite(r.value));   // a group with no texts (e.g. outside the subgroup) has no value to draw
     const h = React.createElement, n = rows.length; if (!n) return null;
     if (o.vertical) {
@@ -4929,7 +4930,7 @@ class Component extends DCLogic {
     const longest = Math.max(4, ...rows.map(x => [...FT.label[x.r.f]].length));
     const W = 760, rowH = 21, Tt = 34, H = Tt + n * rowH + 30, mid = W / 2, mx = Math.max(1e-9, ...rows.map(x => Math.abs(x.r.stat))), sc = (mid - Math.min(mid - 60, Math.max(130, 14 + 7.2 * longest + 46))) / mx;
     const lab = measure === 'chi2' ? 'χ²' : measure === 'lr' ? 'G²' : measure === 'exact' ? 'log odds ratio' : 'PMI';
-    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Keyness of ' + tName + ' against ' + rName, ref: this.svgRef(key), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
+    return this.tlSvgBox(h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Keyness of ' + tName + ' against ' + rName, ref: (((this._plotName || (this._plotName = {}))[key] = 'Keyness: ' + tName + ' against ' + rName), this.svgRef(key)), className: 'tl-svg' }, h('rect', { width: W, height: H, fill: '#FFFFFF' }),
       h('text', { x: mid - 10, y: 18, fontSize: 12, fontWeight: 700, textAnchor: 'end', fontFamily: "'Hanken Grotesk', sans-serif", fill: '#A3540F' }, '← more ' + rName), h('text', { x: mid + 10, y: 18, fontSize: 12, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#2E7D58' }, 'more ' + tName + ' →'),
       h('line', { x1: mid, x2: mid, y1: Tt - 6, y2: Tt + n * rowH, stroke: '#3D3629' }),
       top.map((r, i) => { const y = Tt + i * rowH, w = Math.max(1, r.stat * sc); return h('g', { key: 't' + i }, h('rect', { x: mid, y: y + 3, width: w, height: rowH - 6, fill: '#2E7D58', rx: 2 }), h('text', { x: mid + w + 5, y: y + rowH / 2 + 4, fontSize: 11.5, fontWeight: 700, fontFamily: "'Hanken Grotesk', sans-serif", fill: '#1A1711' }, FT.label[r.f]), h('text', { x: mid + w + 9 + 7 * FT.label[r.f].length, y: y + rowH / 2 + 4, fontSize: 9.5, fontFamily: "'Space Mono', monospace", fill: '#8A8070' }, this.fmt(r.stat, 0))); }),
@@ -5516,7 +5517,7 @@ class Component extends DCLogic {
     const hard = head(L.side, (L.side ? L.side.count : 0) + ' SMALL SEPARATE GROUPS').concat(head(L.strip, (L.strip ? L.strip.count : 0) + ' WITH NO TIES (isolates)'));
     const placed = E.nlPlaceLabels(pick.map(i => ({ i, x: L.x[i], y: L.y[i], r: R[i], text: net.labels[i], must: i === sel })), obst, { fs, bounds: [2, 2, W - 2, Hh - 2], must: 6, hard });
     for (const p of placed) kids.push(h('text', { key: 'l' + p.i, x: p.x.toFixed(1), y: p.y.toFixed(1), textAnchor: p.anchor, fontSize: fs, fontWeight: 600, fill: '#1A1711', fontFamily: "'Hanken Grotesk', system-ui, sans-serif", stroke: '#FFFFFF', strokeWidth: 3.2, paintOrder: 'stroke', strokeLinejoin: 'round', pointerEvents: 'none' }, p.text));
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', role: 'img', 'aria-label': cfg.title || 'Network map', ref: this.svgRef(cfg.key || 'nlmap'), className: 'tl-svg nl-map' }, ...kids);
+    return h('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', role: 'img', 'aria-label': cfg.title || 'Network map', ref: (((this._plotName || (this._plotName = {}))[cfg.key || 'nlmap'] = cfg.title === 'Groups' ? 'Network groups' : (cfg.title || 'Network map')), this.svgRef(cfg.key || 'nlmap')), className: 'tl-svg nl-map' }, ...kids);
   }
   nlLegend(colors, M, o, net) {
     const h = React.createElement;
@@ -5766,7 +5767,9 @@ class Component extends DCLogic {
       const rows = G[k], W = 300, H = 150, Bm = 22, n = rows.length, mx = Math.max(1, ...rows.map(r => Math.max(r.obs, r.hi, r.max))), mxL = mx >= 1e4 ? this.fmt(mx / 1000, 0) + 'k' : this.fmtN(Math.round(mx)), L = Math.max(34, 8 + mxL.length * 6), x = i => L + (W - L - 8) * (n > 1 ? i / (n - 1) : 0.5), y = v => H - Bm - (H - Bm - 10) * v / mx;
       const band = rows.map((r, i) => x(i) + ',' + y(r.hi)).join(' ') + ' ' + rows.slice().reverse().map((r, i) => x(n - 1 - i) + ',' + y(r.lo)).join(' ');
       const bad = rows.filter(r => r.p < 0.05).length;
-      return h('div', { key: k, className: 'nl-gof' }, h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': names[k] + ': observed vs simulated' },
+      // build .143: each chart also goes to the Plots pane (network models are fitted with R's ergm; there is no Stata command)
+      const pk = 'nl-gof-' + k; (this._plotName || (this._plotName = {}))[pk] = 'Network model fit: ' + names[k]; (this._plotCmd || (this._plotCmd = {}))[pk] = { stata: '* network models: R only — the fit charts are plot(ergm::gof(fit))', r: 'plot(ergm::gof(fit))' };
+      return h('div', { key: k, className: 'nl-gof' }, h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': names[k] + ': observed vs simulated', ref: this.svgRef(pk) },
         h('rect', { width: W, height: H, fill: '#fff' }), h('polygon', { points: band, fill: '#D5E8DD' }), h('polyline', { points: rows.map((r, i) => x(i) + ',' + y(r.med)).join(' '), fill: 'none', stroke: '#8FBFA3', strokeWidth: 1, strokeDasharray: '3 2' }),
         h('polyline', { points: rows.map((r, i) => x(i) + ',' + y(r.obs)).join(' '), fill: 'none', stroke: '#1A1711', strokeWidth: 1.6 }), rows.map((r, i) => r.p < 0.05 ? h('circle', { key: i, cx: x(i), cy: y(r.obs), r: 2.6, fill: '#B0572F' }) : null),
         h('line', { x1: L, x2: W - 8, y1: H - Bm, y2: H - Bm, stroke: '#D2C5AF' }), rows.map((r, i) => (i % Math.ceil(n / 8) === 0 && (i === n - 1 || n - 1 - i >= Math.ceil(n / 8) / 2)) || i === n - 1 ? h('text', { key: 't' + i, x: x(i), y: H - 8, fontSize: 9, textAnchor: 'middle', fill: '#6B6455', fontFamily: "'Space Mono', monospace" }, r.label) : null),
@@ -7179,7 +7182,7 @@ class Component extends DCLogic {
         } catch (e) { errs.push(e.message); }
       });
       // GM26 .95: under a mean score, the answers left out of it, as a % each time (they are not hidden)
-      if (res.strip && figs.length) { const key = 'cb-' + id + '-strip'; try { const sc = E.cbScene(res.strip, Object.assign({}, o, { clipId: 'cbcs' + id.replace(/\W/g, ''), title: 'Left out of the score: % of those who answered', subtitle: '', source: '', xTitle: '', yTitle: '', short: true, values: 'none', ymin: undefined, ymax: undefined, zero: true, log: false, names: {}, legend: 'auto' })); figs.push(h('figure', { key, className: 'cb-fig cb-strip' }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': 'Answers left out of the score', dangerouslySetInnerHTML: { __html: sc.markup } }))); } catch (e) { errs.push(e.message); } }
+      if (res.strip && figs.length) { const key = 'cb-' + id + '-strip'; try { const sc = E.cbScene(res.strip, Object.assign({}, o, { clipId: 'cbcs' + id.replace(/\W/g, ''), title: 'Left out of the score: % of those who answered', subtitle: '', source: '', xTitle: '', yTitle: '', short: true, values: 'none', ymin: undefined, ymax: undefined, zero: true, log: false, names: {}, legend: 'auto' })); (this._plotName || (this._plotName = {}))[key] = 'Left out of the score: % of those who answered'; figs.push(h('figure', { key, className: 'cb-fig cb-strip' }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': 'Answers left out of the score', ref: this.svgRef(key), dangerouslySetInnerHTML: { __html: sc.markup } }))); /* build .143: also in the Plots pane */ } catch (e) { errs.push(e.message); } }
       const m0 = models[0] || {}, table = models.length > 1 ? models.flatMap(m => (m.table || []).map(r => [m.panel, ...r])) : (m0.table || []), headers = (models.length > 1 ? ['Panel'] : []).concat(m0.headers || []);
       const fmtCell = v => typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString('en-US') : Number(v.toPrecision(6)).toLocaleString('en-US', { maximumFractionDigits: 6 })) : v == null ? '' : String(v);
       chart = h('section', { className: 'tl-panel cb-chart' },
@@ -8202,7 +8205,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-20.142') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-20.143') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -8351,7 +8354,8 @@ class Component extends DCLogic {
     const N = this.cmName(D), left = N.mode === 'groups' ? '← ' + D.labels[1] + ' higher' : N.mode === 'paired' ? '← second higher' : '← below ' + this.cmFmt(r.mu), right = N.mode === 'groups' ? D.labels[0] + ' higher →' : N.mode === 'paired' ? 'first higher →' : 'above ' + this.cmFmt(r.mu) + ' →';
     kids.push(h('text', { key: 'lft', x: X0, y: 198, fontSize: 11, fill: '#6B6455' }, String(left).slice(0, 26)), h('text', { key: 'rgt', x: X1, y: 198, textAnchor: 'end', fontSize: 11, fill: '#6B6455' }, String(right).slice(0, 26)));
     if (Number.isFinite(r.d)) kids.push(h('text', { key: 'dmag', x: W / 2, y: 224, textAnchor: 'middle', fontSize: 11.5, fontWeight: 700, fill: '#2B271E' }, N.dName + ' = ' + this.fmt(r.d, 2) + ': ' + this.cmMag(r.d) + ' effect'));   // build .133: the effect's own size, not only the band
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'The difference and its confidence interval' + (Number.isFinite(r.d) ? '; ' + N.dName + ' = ' + this.fmt(r.d, 2) + ', a ' + this.cmMag(r.d) + ' effect' : ''), style: { maxWidth: W + 'px' } }, kids);
+    (this._plotName || (this._plotName = {}))['tt-diff'] = 'The difference and its confidence interval';   // build .143: also in the Plots pane
+    return h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'The difference and its confidence interval' + (Number.isFinite(r.d) ? '; ' + N.dName + ' = ' + this.fmt(r.d, 2) + ', a ' + this.cmMag(r.d) + ' effect' : ''), style: { maxWidth: W + 'px' }, ref: this.svgRef('tt-diff') }, kids);
   }
   // ---- checks students should make
   cmChecks(D, r) {
@@ -9422,7 +9426,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-20.142 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-20.143 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -13607,7 +13611,11 @@ class Component extends DCLogic {
     }
     K.push(h('text', { key: 'xl', x: L + (W - L - Rr) / 2, y: H - 6, textAnchor: 'middle', fontSize: 11.5, fill: '#2B271E' }, xl), h('text', { key: 'yl', x: 13, y: T + (H - T - B) / 2, textAnchor: 'middle', fontSize: 11.5, fill: '#2B271E', transform: 'rotate(-90 13 ' + (T + (H - T - B) / 2) + ')' }, yl));
     const aria = xl + ' against ' + yl + (hot.length ? '; marked: ' + hot.map(r => this.dgRowLab(G, r, col)).join(', ') : '');
-    return h('div', { className: 'dg-plot' }, h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': aria }, ...K), h('div', { className: 'rb-foot' }, note + (hot.length ? ' · marked: Cook’s distance above 4/N' : '') + (step > 1 ? ' · every ' + step + 'th row drawn' : '')));
+    // build .143: the Influence panel's plot goes to the Plots pane too, its own command after the model's
+    const kk = kind === 'av' && q >= 0 ? 'av' : kind === 'rvf' ? 'rvf' : 'lvr2', vn = kk === 'av' ? G.e.cols[G.D.js[q]].name : '', key = 'dg-' + kk + (vn ? '-' + vn : '');
+    (this._plotName || (this._plotName = {}))[key] = kk === 'av' ? 'Added-variable plot: ' + this.dgTermLab(G, q) : kk === 'rvf' ? 'Residuals against fitted values' : 'Leverage against normalized residual squared';
+    (this._plotCmd || (this._plotCmd = {}))[key] = { add: true, stata: kk === 'av' ? 'avplot ' + vn : kk === 'rvf' ? 'rvfplot' : 'lvr2plot', r: kk === 'av' ? 'car::avPlots(m' + (/^[A-Za-z_]\w*$/.test(vn) ? ', ~ ' + vn : '') + ')' : kk === 'rvf' ? 'plot(fitted(m), resid(m)); abline(h = 0)' : 'plot(resid(m)^2 / sum(resid(m)^2), hatvalues(m))' };
+    return h('div', { className: 'dg-plot' }, h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': aria, ref: this.svgRef(key) }, ...K), h('div', { className: 'rb-foot' }, note + (hot.length ? ' · marked: Cook’s distance above 4/N' : '') + (step > 1 ? ' · every ' + step + 'th row drawn' : '')));
   }
   dgTable(G, q, col) {
     const h = React.createElement, { I, n } = G, E = this._E, a = this.alpha(), f3 = v => Number.isFinite(v) ? (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(3).replace(/^(-?)0\./, '$1.')) : '—';
@@ -15839,7 +15847,7 @@ class Component extends DCLogic {
       let head = ''; for (let i = 0; i < u8.length; i++) head += String.fromCharCode(u8[i]);
       if (head.startsWith('{')) {
         let obj = null; try { obj = JSON.parse(new TextDecoder().decode(buf)); } catch (e0) {}
-        if (obj && (obj.magic === 'digimi-session' || obj.magic === 'cidigimi-session') && obj.data) { this._undo = []; this.setState({ undoN: 0 }); this._plots = (obj.plots || []).map(p => Object.assign({}, p, { thumb: this.plotThumb(p.xml) })); this._plotLast = {}; const nP = this._plots.length; return this.ingest(null, obj.fileName || name, Object.assign({}, obj.state || {}, { dirty: false, plotN: nP, plotCur: nP - 1, mfSettings: false, mfFile: false, mfNav: '', mfDl: false, mfCmd: '', mfCmdErr: '', mfCmdOk: '' }), this.sessionData(obj)); }
+        if (obj && (obj.magic === 'digimi-session' || obj.magic === 'cidigimi-session') && obj.data) { this._undo = []; this.setState({ undoN: 0 }); this._plots = (obj.plots || []).map(p => Object.assign({}, p, { thumb: this.plotThumb(p.xml) })); this._plotSeen = new Set(this._plots.map(p => p.id)); this._plotLast = {}; const nP = this._plots.length; return this.ingest(null, obj.fileName || name, Object.assign({}, obj.state || {}, { dirty: false, plotN: nP, plotCur: nP - 1, mfSettings: false, mfFile: false, mfNav: '', mfDl: false, mfCmd: '', mfCmdErr: '', mfCmdOk: '' }), this.sessionData(obj)); }
       }
       const userErr = m => Object.assign(new Error(m), { userFacing: true }); // shown on the page, not logged as a fault
       if (head.startsWith('{') && /\.json$/i.test(name)) throw userErr('"' + name + '" is a .json file but not a saved GM 26 session. Open a session saved with File → Save session, or a data file (CSV, TSV, Excel .xlsx/.xls, Stata .dta, SPSS .sav).');
@@ -16093,6 +16101,7 @@ class Component extends DCLogic {
       this.setState({ semBusy: false, semFit: fit.error ? null : fit, semErr: fit.error || '' });
       if (fit.error) return noteErr(fit.error);
       // the console shows the unstandardized table, so its Stata line leaves out  standardized
+      (this._plotCmd || (this._plotCmd = {})).sem = { stata: spec.stata, r: spec.r };   // build .143: the path diagram in the Plots pane shows the model's syntax
       const stata = spec.stata.replace(/ standardized\b/, '').replace(/,\n/, '\n');
       let tblStata = '', tblR = '';
       try { tblStata = this.semStataText(fit); tblR = this.semRText(fit); } catch (e) {}
@@ -16778,8 +16787,20 @@ class Component extends DCLogic {
     if (n === 'ttest-chart') return 'Group means with 95% CIs';
     if (n === 'tt') return 'Means with confidence intervals (t-test)';   // build .133: the ttesti plot had no name
     if (n === 'scatter-matrix') return 'Scatter matrix';
+    if (key === 'cor' && n === 'cor') return 'Correlation matrix';   // build .143: these two showed their bare keys
+    if (key === 'rgame' && n === 'rgame') return 'Average marginal effects';
     if ((m = n.match(/^(hist|bar|box|scatter|gbox|stack|line|map|matrix)-(.+)$/))) { const K = { hist: 'Histogram', bar: 'Bar chart', box: 'Box plot', scatter: 'Scatter', gbox: 'Box plots by group', stack: 'Stacked bar', line: 'Timeline', map: 'Map', matrix: 'Matrix' }; return K[m[1]] + ': ' + m[2].replace(/-/g, ' · '); }
-    return n.replace(/-/g, ' ');
+    return /\s/.test(n) ? n : n.replace(/-/g, ' ');   // build .143: a written-out name keeps its hyphens (Added-variable plot)
+  }
+  // build .143: Go to source — open the page that made a plot (an older saved plot knows only its tab's name) and show the graph
+  plotSrcTab(label) { return ({ 't-tests': 'ttest', 'Correlation matrix': 'corr', 'Univariate Descriptive Analysis': 'one', 'Correlation': 'two', 'Regression': 'reg', 'Charts': 'plots', 'SEM': 'sem', 'Networks': 'ergm', 'Text analysis': 'text', 'Predict': 'predict', 'Time series': 'ts', 'analysis': 'analysis' })[label] || ''; }
+  plotGoSource(p) {
+    if (!p) return; const src = p.src || (this.plotSrcTab(p.tab) ? { tab: this.plotSrcTab(p.tab) } : null); if (!src || !src.tab) return;
+    this.setState(Object.assign({}, src, { cpOpen: false, mfMobile: 'analysis', mfNav: '', menu: '', mfFile: false, mfDl: false, plotZoom: 0 }), () => setTimeout(() => {
+      const el = (this._svgs || {})[p.key]; if (!el || !el.isConnected) return;
+      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+      el.classList.add('mf-src-flash'); setTimeout(() => el.classList.remove('mf-src-flash'), 1600);
+    }, 300));
   }
   notePlot(key, el) {
     if (!this._plots) this._plots = [];
@@ -16795,6 +16816,8 @@ class Component extends DCLogic {
       // build .142: a Charts page plot shows the code that draws it (the page's own writer); it showed graph hbar, over(x)
       // under a bar chart of a mean, and nothing under density, scatter and pie charts
       if (/^cb-/.test(key) && this.cpCmdFor) { try { const cc = this.cpCmdFor(key); const t = cc && (S.dialect === 'r' ? cc.r : cc.stata); if (t) cmd = t; } catch (e) {} }
+      // build .143: a plot drawn from a model's results adds its own command after the model's (regress … then avplot x)
+      { const pc = (this._plotCmd || {})[key]; if (pc) { const t = S.dialect === 'r' ? pc.r : pc.stata; if (t) cmd = pc.add && cmd ? cmd + '\n' + t : t; } }
       // and a Tests-menu page's plot shows the page's own code (it showed none)
       if (/^analysis-/.test(key) && this.asCmdIf && this._asResult && this._asResult.packet && key.startsWith('analysis-' + S.analysisId + '-')) { try { const info = (this.asCatalog() || []).find(q => q.id === S.analysisId); const cc = info && this.asCmdIf(info, this._asResult.packet); const t = cc && (S.dialect === 'r' ? cc.r : cc.stata); if (t) cmd = t; } catch (e) {} }
       // build .133: the Descriptives histogram and box plot show the graph command that draws them, not summarize
@@ -16807,10 +16830,14 @@ class Component extends DCLogic {
       const vb = el.viewBox && el.viewBox.baseVal, w = (vb && vb.width) || 600, h = (vb && vb.height) || 400;
       const name = (this._plotName || {})[key] || key;
       const now = Date.now(), prev = this._plots[this._plots.length - 1];
-      const entry = { id: now + ':' + key, key, name, title: this.plotTitle(key, name), tab: TL[S.tab] || S.tab, cmd, sg, w, h, xml, thumb: this.plotThumb(xml), at: now };
-      if (prev && prev.key === key && (/^cb-/.test(key) || (prev.name === name && now - prev.at < 2500))) this._plots[this._plots.length - 1] = entry; else this._plots.push(entry);
+      // build .143: where it was made, for Go to source — the tab and only the fields that choose its page there
+      const src = { tab: S.tab }; for (const f of ({ plots: ['plotKind'], analysis: ['analysisId', 'analysisSub'], reg: ['rgStep'], two: ['twoMode'] })[S.tab] || []) if (S[f] !== undefined) src[f] = S[f];
+      const entry = { id: now + ':' + key, key, name, title: this.plotTitle(key, name), tab: TL[S.tab] || S.tab, src, cmd, sg, w, h, xml, thumb: this.plotThumb(xml), at: now };
+      let repl = false; if (prev && prev.key === key && (/^cb-/.test(key) || (prev.name === name && now - prev.at < 2500))) { repl = true; this._plots[this._plots.length - 1] = entry; } else this._plots.push(entry);
       let bytes = 0; for (let i = this._plots.length - 1; i >= 0; i--) { bytes += this._plots[i].xml.length; if (i < this._plots.length - 1 && (bytes > 40000000 || this._plots.length - i > 60)) { this._plots.splice(0, i + 1); break; } }
       this.setState({ plotN: this._plots.length, plotCur: this._plots.length - 1 });
+      // build .143: Settings ▸ New plots ▸ Open the Plots pane (on a phone the Plots tab shows a badge instead)
+      if (!repl && (S.view || {}).plotOpen === 'open' && !this._plotPaneVis && !this._mfNarrow) this.setState(st => ({ mfPane: 'plots', mfDock: true, mfBrowseDock: st.tab === 'browse' ? true : st.mfBrowseDock, mfDl: false }));
     }, 400);
   }
   plotPng(p, scale) {
@@ -17991,7 +18018,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-20.142') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-20.143') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -18402,7 +18429,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-20.142)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-20.143)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],
@@ -20385,17 +20412,21 @@ class Component extends DCLogic {
       out.mfDockShow = dockOn; out.mfDockRail = !narrow && !dockOn;
       out.mfBottomStyle = narrow ? '' : 'display: none;';
       const pane = S.mfPane || 'plots';
+      // build .143: a plot made while the Plots pane is hidden is marked new on the Plots tab until the pane shows it
+      this._plotPaneVis = dockOn && pane === 'plots'; this._mfNarrow = narrow; if (!this._plotSeen) this._plotSeen = new Set();
+      if (this._plotPaneVis) for (const q of P) this._plotSeen.add(q.id);
+      const nNew = this._plotPaneVis ? 0 : P.reduce((t, q) => t + (this._plotSeen.has(q.id) ? 0 : 1), 0), plotAria = 'Plots' + (nP ? ', ' + nP + (nP === 1 ? ' plot' : ' plots') : '') + (nNew ? ', ' + nNew + ' new' : '');
       out.mfPanePlots = dockOn && pane === 'plots'; out.mfPaneOutput = dockOn && pane === 'output'; out.mfPaneReport = dockOn && pane === 'report'; out.mfPaneHelp = dockOn && pane === 'help';
       const openPane = k => this.setState({ mfPane: k, mfDock: true, mfBrowseDock: S.tab === 'browse' ? true : S.mfBrowseDock, mfMobile: 'dock', mfDl: false, mfFile: false, mfNav: '', mfSettings: false, ntOpen: false });
       const DT = [['plots', 'Plots', nP], ['report', 'Report', nPins], ['help', 'Help', 0]];
-      out.mfDockTabs = DT.map(([k, l, n]) => ({ cur: pane === k ? 'true' : 'false', label: l + (n ? ' · ' + n : ''), short: l, click: () => this.setState({ mfPane: k, mfDl: false }), open: () => openPane(k), style: pane === k ? 'color: var(--c194F39, #194F39); background: var(--cFFFFFF, #FFFFFF); border-color: var(--cD2C5AF, #D2C5AF) var(--cD2C5AF, #D2C5AF) var(--cC4681E, #C4681E); border-bottom: 2px solid var(--cC4681E, #C4681E);' : '' }));
+      out.mfDockTabs = DT.map(([k, l, n]) => ({ cur: pane === k ? 'true' : 'false', label: l + (n ? ' · ' + n : ''), short: l, hasNew: k === 'plots' && nNew > 0, newText: nNew + ' new', aria: k === 'plots' ? plotAria : l + (n ? ', ' + n : ''), click: () => this.setState({ mfPane: k, mfDl: false }), open: () => openPane(k), style: pane === k ? 'color: var(--c194F39, #194F39); background: var(--cFFFFFF, #FFFFFF); border-color: var(--cD2C5AF, #D2C5AF) var(--cD2C5AF, #D2C5AF) var(--cC4681E, #C4681E); border-bottom: 2px solid var(--cC4681E, #C4681E);' : '' }));
       out.mfDockClose = () => this.setState(S.tab === 'browse' ? { mfBrowseDock: false, mfDl: false } : { mfDock: false, mfDl: false });
       out.mfDockWide = () => this.setState({ mfWide: !S.mfWide });
       out.mfWideIcon = S.mfWide ? '⇥' : '⇤'; out.mfWideTitle = S.mfWide ? 'Make the side panel narrower' : 'Make the side panel wider';
       // build .133: on a phone the console is its own tab — it opens the console page in the main column (above the bar) and
       // stays highlighted while open; the other tabs close it. Buttons say which one is current (aria-current).
       const cpOn = !!S.cpOpen, offCp = p => this.setState(Object.assign({ cpOpen: false }, p));
-      out.mfBottomTabs = [['data', 'Data', () => offCp({ mfMobile: 'data', mfFile: false, mfNav: '' })], ['analysis', 'Analysis', () => offCp({ mfMobile: 'analysis', mfFile: false, mfNav: '' })], ['plots', 'Plots' + (nP ? ' · ' + nP : ''), () => { this.setState({ cpOpen: false }); openPane('plots'); }], ['output', 'Console', () => { if (this.cpOpenPage) { this.cpOpenPage(); this.setState({ mfMobile: 'analysis' }); } else openPane('output'); }], ['report', 'Report' + (nPins ? ' · ' + nPins : ''), () => { this.setState({ cpOpen: false }); openPane('report'); }], ['help', 'Help', () => { this.setState({ cpOpen: false }); openPane('help'); }]].map(([k, l, fn]) => { const on = k === 'output' ? cpOn : cpOn ? false : k === 'data' ? S.mfMobile === 'data' : k === 'analysis' ? (S.mfMobile === 'analysis' || !S.mfMobile) : (S.mfMobile === 'dock' && pane === k); return { label: l, click: fn, cur: on ? 'page' : null, style: on ? 'color: var(--c194F39, #194F39); background: var(--cEDF5F0, #EDF5F0); font-weight: 700;' : '' }; });
+      out.mfBottomTabs = [['data', 'Data', () => offCp({ mfMobile: 'data', mfFile: false, mfNav: '' })], ['analysis', 'Analysis', () => offCp({ mfMobile: 'analysis', mfFile: false, mfNav: '' })], ['plots', 'Plots' + (nP ? ' · ' + nP : ''), () => { this.setState({ cpOpen: false }); openPane('plots'); }], ['output', 'Console', () => { if (this.cpOpenPage) { this.cpOpenPage(); this.setState({ mfMobile: 'analysis' }); } else openPane('output'); }], ['report', 'Report' + (nPins ? ' · ' + nPins : ''), () => { this.setState({ cpOpen: false }); openPane('report'); }], ['help', 'Help', () => { this.setState({ cpOpen: false }); openPane('help'); }]].map(([k, l, fn]) => { const on = k === 'output' ? cpOn : cpOn ? false : k === 'data' ? S.mfMobile === 'data' : k === 'analysis' ? (S.mfMobile === 'analysis' || !S.mfMobile) : (S.mfMobile === 'dock' && pane === k); return { label: l, click: fn, cur: on ? 'page' : null, hasNew: k === 'plots' && nNew > 0, newText: nNew + ' new', aria: k === 'plots' ? plotAria : l, style: on ? 'color: var(--c194F39, #194F39); background: var(--cEDF5F0, #EDF5F0); font-weight: 700;' : '' }; });
       // header
       out.mfGoOverview = () => this.setState({ tab: 'overview', mfMobile: 'analysis', menu: '', mfFile: false, mfNav: '' });
       out.mfSettingsOpen = !!S.mfSettings; out.mfSettingsToggle = () => this.setState({ mfSettings: !S.mfSettings, mfFile: false, mfNav: '', ntOpen: false, pk: null });
@@ -20424,6 +20455,7 @@ class Component extends DCLogic {
       const vw2 = S.view || {};
       out.mfViewFont = vrow(vw2.font || 'sendero', [['sendero', 'Sendero'], ['system', 'System'], ['serif', 'Serif'], ['easy', 'Easy-read']], 'font');
       out.mfViewSize = vrow(vw2.size || 'm', [['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Extra large']], 'size');
+      out.mfViewPlots = vrow(vw2.plotOpen === 'open' ? 'open' : 'badge', [['badge', 'Show a badge'], ['open', 'Open the Plots pane']], 'plotOpen');   // build .143
       out.mfViewPal = vrow(vw2.pal || 'sendero', (this._gmPalList = [['sendero', 'Sendero'], ['resaca', 'Resaca'], ['barro', 'Barro'], ['morado', 'Morado'], ['night', 'Night'], ['term', 'Terminal'], ['contrast', 'High contrast']]), 'pal');
       this.gmThemeVals(out, vw2);
       // chooser
@@ -20483,6 +20515,24 @@ class Component extends DCLogic {
       out.plotCurEl = p ? R.createElement('div', { key: p.id, style: { width: '100%' }, dangerouslySetInnerHTML: { __html: p.xml } }) : null;
       out.plotTitle = p ? p.title : ''; out.plotMeta = p ? [p.tab, new Date(p.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), p.sg ? 'subgroup: ' + p.sg : ''].filter(Boolean).join(' · ') : '';
       out.plotCmd = p ? p.cmd : ''; out.plotHasCmd = !!(p && p.cmd);
+      // build .143: Zoom (the plot large, in a dialog) and Go to source (the page that made it)
+      const zs = +S.plotZoom || 0, focusSel = sel => setTimeout(() => { const b = document.querySelector(sel); if (b) b.focus(); }, 40);
+      out.plotZoomOpen = !!(zs && p);
+      out.plotZoomBtn = () => this.setState({ plotZoom: 1, mfDl: false }, () => focusSel('.mf-zoom-close'));
+      out.plotZoomClose = () => this.setState({ plotZoom: 0 }, () => focusSel('.mf-plot-zoombtn'));
+      out.plotZoomIn = () => this.setState({ plotZoom: Math.min(4, Math.round((zs || 1) * 1.5 * 100) / 100) });
+      out.plotZoomOut = () => this.setState({ plotZoom: Math.max(1, Math.round((zs || 1) / 1.5 * 100) / 100) });
+      out.plotZoomFit = () => this.setState({ plotZoom: 1 });
+      out.plotZoomPct = zs > 1 ? Math.round(zs * 100) + '%' : 'Fit'; out.plotZoomPctAria = zs > 1 ? 'Zoomed to ' + Math.round(zs * 100) + '%; fit the window' : 'Fitted to the window';
+      out.plotZoomTitle = p ? p.title : ''; out.plotZoomLabel = p ? 'Plot ' + (cur + 1) + ' of ' + nP + ': ' + p.title : 'Plot';
+      out.plotZoomEl = zs && p ? R.createElement('div', { key: 'z' + p.id, className: 'mf-zoom-img' + (zs > 1 ? ' is-zoomed' : ''), style: zs > 1 ? { width: (zs * 100) + '%' } : null, dangerouslySetInnerHTML: { __html: p.xml } }) : null;
+      out.plotZoomBackdrop = e => { if (e.target === e.currentTarget) out.plotZoomClose(); };
+      out.plotZoomKey = e => { const k = e.key;
+        if (k === 'Escape') { e.preventDefault(); out.plotZoomClose(); } else if (k === 'ArrowLeft') { e.preventDefault(); out.plotPrev(); } else if (k === 'ArrowRight') { e.preventDefault(); out.plotNext(); }
+        else if (k === '+' || k === '=') { e.preventDefault(); out.plotZoomIn(); } else if (k === '-' || k === '_') { e.preventDefault(); out.plotZoomOut(); }
+        else if (k === 'Tab') { const f = [...e.currentTarget.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent); if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); } } };
+      const srcOf = q => q && (q.src || (this.plotSrcTab(q.tab) ? { tab: this.plotSrcTab(q.tab) } : null));
+      out.plotHasSrc = !!srcOf(p); out.plotGoSrc = () => this.plotGoSource(p); out.plotGoSrcTitle = p ? 'Open ' + (p.tab || 'the page') + ', where this plot was made' : '';
       out.plotThumbs = P.map((q, i) => ({ n: i + 1, title: q.title, click: () => this.setState({ plotCur: i, plotView: 'one', mfDl: false }), style: i === cur ? 'border-color: var(--cC4681E, #C4681E); box-shadow: 0 0 0 2px rgba(196,104,30,0.35);' : '',
         el: q.thumb ? R.createElement('img', { key: q.id, src: q.thumb, alt: q.title, style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block' } }) : R.createElement('span', { key: q.id, style: { fontSize: '10px', color: '#7E7563', textAlign: 'center' } }, q.title) }));
       out.plotDlOpenStr = String(!!S.mfDl);

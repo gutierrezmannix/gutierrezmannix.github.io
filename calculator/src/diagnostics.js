@@ -378,7 +378,11 @@
     }
     K.push(h('text', { key: 'xl', x: L + (W - L - Rr) / 2, y: H - 6, textAnchor: 'middle', fontSize: 11.5, fill: '#2B271E' }, xl), h('text', { key: 'yl', x: 13, y: T + (H - T - B) / 2, textAnchor: 'middle', fontSize: 11.5, fill: '#2B271E', transform: 'rotate(-90 13 ' + (T + (H - T - B) / 2) + ')' }, yl));
     const aria = xl + ' against ' + yl + (hot.length ? '; marked: ' + hot.map(r => this.dgRowLab(G, r, col)).join(', ') : '');
-    return h('div', { className: 'dg-plot' }, h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': aria }, ...K), h('div', { className: 'rb-foot' }, note + (hot.length ? ' · marked: Cook’s distance above 4/N' : '') + (step > 1 ? ' · every ' + step + 'th row drawn' : '')));
+    // build .143: the Influence panel's plot goes to the Plots pane too, its own command after the model's
+    const kk = kind === 'av' && q >= 0 ? 'av' : kind === 'rvf' ? 'rvf' : 'lvr2', vn = kk === 'av' ? G.e.cols[G.D.js[q]].name : '', key = 'dg-' + kk + (vn ? '-' + vn : '');
+    (this._plotName || (this._plotName = {}))[key] = kk === 'av' ? 'Added-variable plot: ' + this.dgTermLab(G, q) : kk === 'rvf' ? 'Residuals against fitted values' : 'Leverage against normalized residual squared';
+    (this._plotCmd || (this._plotCmd = {}))[key] = { add: true, stata: kk === 'av' ? 'avplot ' + vn : kk === 'rvf' ? 'rvfplot' : 'lvr2plot', r: kk === 'av' ? 'car::avPlots(m' + (/^[A-Za-z_]\w*$/.test(vn) ? ', ~ ' + vn : '') + ')' : kk === 'rvf' ? 'plot(fitted(m), resid(m)); abline(h = 0)' : 'plot(resid(m)^2 / sum(resid(m)^2), hatvalues(m))' };
+    return h('div', { className: 'dg-plot' }, h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': aria, ref: this.svgRef(key) }, ...K), h('div', { className: 'rb-foot' }, note + (hot.length ? ' · marked: Cook’s distance above 4/N' : '') + (step > 1 ? ' · every ' + step + 'th row drawn' : '')));
   }
   dgTable(G, q, col) {
     const h = React.createElement, { I, n } = G, E = this._E, a = this.alpha(), f3 = v => Number.isFinite(v) ? (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(3).replace(/^(-?)0\./, '$1.')) : '—';

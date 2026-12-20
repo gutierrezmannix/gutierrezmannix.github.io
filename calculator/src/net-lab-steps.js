@@ -67,7 +67,7 @@
     const hard = head(L.side, (L.side ? L.side.count : 0) + ' SMALL SEPARATE GROUPS').concat(head(L.strip, (L.strip ? L.strip.count : 0) + ' WITH NO TIES (isolates)'));
     const placed = E.nlPlaceLabels(pick.map(i => ({ i, x: L.x[i], y: L.y[i], r: R[i], text: net.labels[i], must: i === sel })), obst, { fs, bounds: [2, 2, W - 2, Hh - 2], must: 6, hard });
     for (const p of placed) kids.push(h('text', { key: 'l' + p.i, x: p.x.toFixed(1), y: p.y.toFixed(1), textAnchor: p.anchor, fontSize: fs, fontWeight: 600, fill: '#1A1711', fontFamily: "'Hanken Grotesk', system-ui, sans-serif", stroke: '#FFFFFF', strokeWidth: 3.2, paintOrder: 'stroke', strokeLinejoin: 'round', pointerEvents: 'none' }, p.text));
-    return h('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', role: 'img', 'aria-label': cfg.title || 'Network map', ref: this.svgRef(cfg.key || 'nlmap'), className: 'tl-svg nl-map' }, ...kids);
+    return h('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', role: 'img', 'aria-label': cfg.title || 'Network map', ref: (((this._plotName || (this._plotName = {}))[cfg.key || 'nlmap'] = cfg.title === 'Groups' ? 'Network groups' : (cfg.title || 'Network map')), this.svgRef(cfg.key || 'nlmap')), className: 'tl-svg nl-map' }, ...kids);
   }
   nlLegend(colors, M, o, net) {
     const h = React.createElement;

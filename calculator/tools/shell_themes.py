@@ -73,7 +73,7 @@ HOOKS = [
     ('NUM / CAT', '<sc-for list="{{ treatBtns }}" as="t" hint-placeholder-count="2">\n                        <button sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">',
      '<sc-for list="{{ treatBtns }}" as="t" hint-placeholder-count="2">\n                        <button type="button" class="gm-seg" aria-pressed="{{ t.pressed }}" sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">'),
     ('toolbar menus', '<button class="mf-nav" data-nav="{{ t.key }}"', '<button class="mf-nav" aria-current="{{ t.cur }}" data-nav="{{ t.key }}"'),
-    ('dock tabs', '<button class="mf-docktab" sc-camel-on-click="{{ d.click }}" style="{{ d.style }}">', '<button class="mf-docktab" aria-current="{{ d.cur }}" sc-camel-on-click="{{ d.click }}" style="{{ d.style }}">'),
+    ('dock tabs', '<button class="mf-docktab" sc-camel-on-click="{{ d.click }}" style="{{ d.style }}">', '<button class="mf-docktab" aria-current="{{ d.cur }}" aria-label="{{ d.aria }}" sc-camel-on-click="{{ d.click }}" style="{{ d.style }}">'),   # build .143: the label says how many plots are new
     ('IF bar', '<div data-screen-label="Subgroup (if)" ref="{{ stickSgRef }}" style=', '<div class="gm-ifbar" data-screen-label="Subgroup (if)" ref="{{ stickSgRef }}" style='),
     ('IF chip', '<span title="Stata\'s if qualifier: analyse only the rows you pick" style=', '<span class="gm-ifchip" title="Stata\'s if qualifier: analyse only the rows you pick" style='),
     ('Browse view switch', '<sc-for list="{{ browseModeBtns }}" as="t" hint-placeholder-count="2">\n                    <button sc-camel-on-click="{{ t.click }}" style="{{ t.style }}">',

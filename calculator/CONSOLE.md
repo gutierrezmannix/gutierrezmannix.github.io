@@ -209,6 +209,18 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .143 — every graph in the Plots pane
+
+The side panel's **Plots** pane now receives every graph, with the command that draws it, and has Zoom, Go to
+source, a badge for new plots and a setting to open it on each new plot (`PLOTS.md`). For the console:
+
+- `avplot`, `avplots`, `lvr2plot` and `rvfplot` send the Influence panel's plot to the pane, and its command reads
+  as in a do-file: the model, then the plot (`regress y x1 x2` then `avplot x1`).
+- A graph typed while the Report or Help pane is showing marks the Plots tab ("1 new") instead of going unseen;
+  with Settings ▸ New plots ▸ Open the Plots pane, the pane comes forward instead.
+- **Go to source** on a typed graph opens the page it was drawn on (Charts for `histogram`, Regression step 6 for
+  `avplot`, the Tests ▾ page for `sts graph`), so the console's graphs can be edited on their page.
+
 ## Build .142 — every button's Stata code, run end to end
 
 A new test, `tests/button-code.test.mjs`, runs every Tests ▾ page on made-up data, types the Stata code the page
