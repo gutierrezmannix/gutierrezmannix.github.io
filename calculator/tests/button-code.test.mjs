@@ -52,7 +52,7 @@ function roles(info) {
   for (const k of info.inputs) {
     const v = { y: ['prop1', 'binomial', 'prop2', 'probit', 'mcnemar', 'mcnemar_exact', 'classification', 'glmm'].includes(id) ? 'bin' : ['negbin', 'hurdle', 'zeroinfl', 'countts'].includes(id) ? 'cnt' : id === 'multinomial' ? 'grp' : 'y',
       y2: ['mcnemar', 'mcnemar_exact'].includes(id) ? 'bin2' : 'y2', group: ['mannwhitney', 'prop2', 'permutation', 'survey_test', 'fisher'].includes(id) ? 'grp2' : ['friedman', 'repeated'].includes(id) ? 'time' : 'grp',
-      group2: 'bin2', subject: 'id', time: TS.has(id) ? 't' : ['km', 'cox', 'survreg'].includes(id) ? 'dur' : 'time', event: 'event', predictors: ['x1', 'x2'], factors: ['grp', 'grp2'], covariates: ['x1'],
+      group2: 'bin2', subject: id === 'long' ? 't' : 'id', time: TS.has(id) ? 't' : ['km', 'cox', 'survreg'].includes(id) ? 'dur' : 'time', event: 'event', predictors: ['x1', 'x2'], factors: ['grp', 'grp2'], covariates: ['x1'],
       variables: TS.has(id) ? ['y', 'x1'] : ['pca', 'efa'].includes(id) ? ['item1', 'item2', 'item3', 'item4'] : id === 'survey_desc' ? ['y'] : id === 'long' ? ['item1', 'item2', 'item3'] : ['x1', 'x2', 'y'],
       weight: 'w', keys: ['id'], probability: 'prob' }[k];
     f[k] = Array.isArray(v) ? v : [v];
@@ -75,7 +75,7 @@ const EXPECT = {
   bootstrap: R, permutation: /"permute" is not a Stata command/, power_t: CM, power_prop: CM, power_corr: CM, power_anova: CM, precision: CM,
   survey_desc: R, survey_test: R, impute: /"mi" is not a Stata command/, missing: R,
   ridge: /"markout" is not a Stata command/, lasso: /"markout" is not a Stata command/, elastic: /"markout" is not a Stata command/, tree: CM, classification: CM, kmeans: R, hierarchical: /cluster: use/,
-  merge: /cannot open other files/, append: /cannot open other files/, long: /reshape: use Tests/, wide: /reshape: use Tests/, duplicates: /duplicates list is not available/,
+  merge: /cannot open other files/, append: /cannot open other files/, long: R, wide: R, duplicates: R,   // build .145
 };
 // the page's numbers the console must print too (value, significant digits compared)
 const col = (res, title, name) => { const t = (res.tables || []).find(x => x.title === title); if (!t) return []; const j = t.columns.indexOf(name); return t.rows.map(r => r[j]).filter(v => typeof v === 'number'); };
@@ -124,7 +124,7 @@ test('every chart type: its Print-in-console Stata runs in the console (or is a 
     hist: [{ x: 'y' }, R], density: [{ x: 'y' }, R], box: [{ x: 'y', y: 'y' }, R], gbox: [{ x: 'grp', y: 'y' }, R], scatterplain: [{ x: 'x1', y: 'y' }, R], scatter: [{ x: 'x1', y: 'y' }, R], smooth: [{ x: 'x1', y: 'y' }, R], matrix: [{ vars: ['y', 'x1', 'x2'] }, R],
     mean: [{ x: 'grp', y: 'y' }, R], proportion: [{ x: 'grp', y: 'bin' }, R], survival: [{ x: 'dur', y: 'event', group: 'grp2' }, R],
     dot: [{ x: 'grp' }, /"graph dot" is not a Stata command/], paired: [{ x: 'y', y: 'y2' }, /"graph dot" is not a Stata command/],
-    line: [{ x: 't', y: 'y', group: 'grp' }, /collapse would replace the data/], area: [{ x: 't', y: 'y' }, /collapse would replace the data/], panel: [{ x: 'time', y: 'y', group: 'id' }, /collapse would replace the data/],
+    line: [{ x: 't', y: 'y', group: 'grp' }, R], area: [{ x: 't', y: 'y' }, R], panel: [{ x: 'time', y: 'y', group: 'id' }, R],   // build .145: preserve, collapse, restore
     violin: [{ x: 'grp', y: 'y' }, /"vioplot" is not a Stata command/], hexbin: [{ x: 'x1', y: 'y' }, /"hexplot" is not a Stata command/], corrmap: [{ vars: ['y', 'x1', 'x2'] }, /"matrix" is not a Stata command/],
     heatmap: [{ x: 'grp', group: 'grp2', y: 'y' }, /"heatplot" is not a Stata command/],
   };

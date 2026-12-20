@@ -15,6 +15,7 @@ Rscript calculator/tests/regression-numerics-reference.R   # regenerate the regr
 Rscript calculator/tests/descriptives-reference.R   # regenerate the descriptives references (see DESCRIPTIVES.md)
 NODE_PATH=$(npm root -g) node calculator/tests/plots-pane-e2e.cjs   # the Plots pane: graphs it receives, badge, Zoom, Go to source (see PLOTS.md)
 NODE_PATH=$(npm root -g) node calculator/tests/plot-editor-e2e.cjs  # the plot editor: edits, Undo/Reset, code with the edits, downloads, phone (see PLOTS.md)
+NODE_PATH=$(npm root -g) node calculator/tests/console-data-e2e.cjs # preserve/collapse/restore timelines, collapse in Browse, Undo, reshape, duplicates (see CONSOLE.md)
 NODE_PATH=$(npm root -g) node calculator/tests/chart-builder-e2e.cjs   # browser tests (Playwright), also *-e2e.cjs (map-lab-e2e.cjs: maps; compare-means-e2e.cjs: t-tests and the correlation matrix; regression-e2e.cjs: regression; descriptives-e2e.cjs: the descriptives tab; file-menu-e2e.cjs: the start page and File menu, see FILE-MENU.md; settings-e2e.cjs: Settings, see SETTINGS.md; themes-e2e.cjs: Settings ▸ Theme)
 node calculator/tests/themes-audit.cjs       # every button on every screen under every theme (about 10 minutes; --selftest checks the audit itself; --sweep: no tab moves at any width; see THEMES.md)
 ```

@@ -162,7 +162,7 @@
       if (fk) { const a = core.a, codes = new Float64Array(a.length).fill(NaN); let n = 0;
         const dayOfWeek = w => E.tsdDayCode(1960 + Math.floor(w / 52), 1, 1) + 7 * (((w % 52) + 52) % 52);
         for (let i = 0; i < a.length; i++) { const x = a[i]; if (!isFinite(x)) continue; codes[i] = fk === 'c' ? Math.floor(x / 86400000) : fk === 'w' ? dayOfWeek(Math.round(x)) : Math.round(x); n++; }
-        return n ? { kind: { d: 'day', c: 'day', w: 'day', m: 'month', q: 'quarter', y: 'year' }[fk], codes, n, invalid: 0, bad: [], from: 'format', fmt: String(raw.fmts[v]).trim(), fk } : null; }
+        return n ? { kind: { d: 'day', c: 'day', w: 'day', m: 'month', q: 'quarter', y: 'year' }[fk], codes, n, invalid: 0, bad: [], from: 'format', fmt: String((raw.vfmts || {})[v] || (raw.fmts || {})[v] || '').trim(), fk } : null; }
       // numbers written yyyymmdd: every value a calendar day from 1800 to 2200, and more than one day
       const a = core.a, codes = new Float64Array(a.length).fill(NaN), seen = new Map(); let n = 0;
       for (let i = 0; i < a.length; i++) { const x = a[i]; if (!isFinite(x)) continue; if (!Number.isInteger(x) || x < 18000101 || x > 22001231) return null;
@@ -171,7 +171,8 @@
     });
   }
   // the kind of Stata date a number variable's display format names: d (%td, %d), c (%tc), w (%tw), m, q, y; '' for none
-  cbDateFmt(v) { const f = String(((this._raw || {}).fmts || {})[v] || '').trim().replace(/^%-?/, '%'); return /^%t[cC]/.test(f) ? 'c' : /^%t[wmqy]/.test(f) ? f[2] : /^%t?d/.test(f) ? 'd' : ''; }
+  // build .145: a format typed in the console (format x %tm) counts as much as one the file gives
+  cbDateFmt(v) { const raw = this._raw || {}, f = String((raw.vfmts || {})[v] || (raw.fmts || {})[v] || '').trim().replace(/^%-?/, '%'); return /^%t[cC]/.test(f) ? 'c' : /^%t[wmqy]/.test(f) ? f[2] : /^%t?d/.test(f) ? 'd' : ''; }
   // a quick “is it dates” for the picker: text that reads as dates, or a number with a Stata date format (no data read)
   cbIsDate(v) { const m = this.effMeta(v); return !!m && (m.type === 'numeric' || m.treatAs === 'numeric' ? !!this.cbDateFmt(v) : !!this.cbDateOf(v)); }
   // the variables a timeline can run over: numbers, and text that holds dates

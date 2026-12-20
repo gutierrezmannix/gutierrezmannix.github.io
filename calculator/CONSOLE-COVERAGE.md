@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.143)
+# Console coverage: the code behind every button (builds .142–.145)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -25,9 +25,9 @@ file tracks, for Stata first (R comes later):
 
 | Area | Buttons | Code runs, same numbers | Refused, with a message | Logs only a comment |
 |---|---|---|---|---|
-| Tests ▾ pages | 78 | 33 | 15 | 30 |
-| Chart types in the test | 27 | 18 | 9 | — |
-| Chart types not yet in the test | 11 | dumbbell runs; the 6 model charts print `margins` + `marginsplot` | slope, map, coefficient plot | — |
+| Tests ▾ pages | 78 | 36 | 12 | 30 |
+| Chart types in the test | 27 | 21 | 6 | — |
+| Chart types not yet in the test | 11 | dumbbell and multi-line run; the 6 model charts print `margins` + `marginsplot` | slope, map, coefficient plot | — |
 
 ## 2. Tests ▾ pages
 
@@ -45,7 +45,7 @@ file tracks, for Stata first (R comes later):
 | Resampling and planning | bootstrap (`bootstrap` + `estat bootstrap`) | permutation: `permute` | power for t, proportions, correlation, ANOVA; precision |
 | Survey and missing data | survey estimates and survey test (`svy:`), missing-data patterns (`misstable`) | multiple imputation: `mi` | |
 | Predictive | k-means (`cluster kmeans`) | ridge, lasso, elastic net: `markout`; hierarchical: `cluster wardslinkage` | decision tree, classification check |
-| Data management | | merge and append: a second file (by design); reshape long and wide: point to Tests ▸ Data; duplicates: `duplicates list` | |
+| Data management | reshape long and wide (`reshape`), duplicates (`duplicates list` and `tag`), since build .145 | merge and append: a second file (by design) | |
 
 **Same numbers, with a difference the log explains in a comment:**
 - one and two proportions: the page's interval is Wilson's, Stata's `prtest` prints Wald's;
@@ -92,10 +92,11 @@ Found by the round-trip test and the graph check, also fixed:
   - scatter: plain, with a fitted line, with a smoother, scatter matrix;
   - estimates: means, proportions;
   - survival curves.
-- **Refused (9 in the test):**
-  - dot and paired dots: `graph dot`;
-  - line, area and panel lines: `collapse`, which would replace the data (`preserve`/`restore` are step 4). With
-    text dates the code also uses `date()`. These are the timeline charts used with large surveys.
+- **Run since build .145:** line, area and panel lines, the timeline charts used with large surveys. Their code reads
+  text dates with `date()`, `monthly()` and the other date functions, makes the time step with `mofd()`, `qofd()` …,
+  and draws inside `preserve` … `collapse` … `restore`, which the console now carries out as Stata does.
+- **Refused (6 in the test):**
+  - dot and paired dots: `graph dot` (step 4, build .146);
   - violin, hexbin, correlation heat map and heat map: user-written commands (`vioplot`, `hexplot`, `heatplot`).
 - **Not yet in the test (11):** dumbbell (runs), multi-line, slope (`twoway pcspike`, refused), map (`spmap`,
   user-written), coefficient plot (`coefplot`, user-written), and the six model charts (prediction, interaction,
@@ -162,9 +163,12 @@ Stata.
    a new plot, Zoom and Go to source (`PLOTS.md`).
 2. **Step 3 (build .144), done:** a graph editor in the pane (text, colours, background, letters, size; Undo and
    Reset), with each edit written out as Stata options and R lines (`PLOTS.md`).
-3. **Step 4:** the refused commands that are built into Stata: `preserve`/`collapse`/`restore` and the date
-   functions (the timeline charts), `graph dot`, `twoway pcspike`, `ac`/`pac`, `qnorm`/`pnorm`, `lowess`, the normal
-   curve over a histogram, and the refused Tests ▾ pages above.
+3. **Step 4:** the refused commands that are built into Stata, in three builds:
+   - build .145, done: `preserve`/`collapse`/`restore`, the date functions and date formats (the timeline charts),
+     `reshape`, `duplicates`, `xtline`;
+   - build .146: `graph dot`, `twoway pcspike`, `ac`/`pac`, `qnorm`/`pnorm`, `lowess`, the normal curve over a
+     histogram;
+   - build .147: the refused Tests ▾ pages above.
 4. **Step 5:** real Stata code for the 30 pages that log only a comment (the time-series pages first: the console
    already runs `arima` and `var`).
 5. **Step 6:** Stata 19 check pack, part 5.

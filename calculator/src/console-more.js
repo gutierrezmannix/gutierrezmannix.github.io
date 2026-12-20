@@ -226,6 +226,7 @@
   // ---- commands read by the parser (console page and the command bar)
   cqRun(s) {
     const w0 = ((s.match(/^[a-z_]\w*/i) || [''])[0]).toLowerCase(), raw = this._raw;
+    if (this.cdRun && this.cdRun(s, w0)) return true;   // build .145: preserve, restore, collapse, reshape, xtline, twoway line (src/console-data.js)
     if (/^(save|sav|saveold)$/.test(w0) || /^export\s+(delimited|delim|del)\b/i.test(s)) return this.cqSave(s, w0);   // build .133
     // build .133: list prints the rows, tabi tabulates typed counts, table …, statistic() as Stata 17
     if (/^(l|li|lis|list)$/.test(w0) && raw) return this.cqGuard(() => this.cqList(s));
@@ -522,17 +523,6 @@
         const out = []; if (sc.length) out.push('', 'scalars:', ...sc.map(k => R('r(' + k + ')', 17) + ' =  ' + (Number.isFinite(r[k]) ? String(+r[k].toPrecision(15)) : '.'))); if (mc.length) out.push('', 'macros:', ...mc.map(k => R('r(' + k + ')', 17) + ' : "' + r[k] + '"'));
         this.cqPrint(s, out.join('\n'), '# r(): in R, keep the result object, e.g. s <- summary(x)'); return ok();
       }
-      case 'preserve': {
-        const S = this.state; this._cqKeep = { flt: S.flt, hiddenVars: (S.hiddenVars || []).slice(), subg: S.subg, names: raw.names.slice() };
-        return say('', 'preserve: keep / drop since now can be undone with restore');
-      }
-      case 'restore': {
-        const k = this._cqKeep; if (!k) return fail('nothing to restore');
-        const patch = { hiddenVars: k.hiddenVars, subg: k.subg }; if (JSON.stringify(this.state.flt) !== JSON.stringify(k.flt)) patch.flt = k.flt;
-        if (!O.preserve && !O.p) this._cqKeep = null;
-        const added = raw.names.filter(n => !k.names.includes(n)); this.clearMemo(); this.setState(patch);
-        return say(added.length ? 'note: the row filters and hidden variables are back as they were; variables created since (' + added.join(' ') + ') stay — drop them under Edit data if needed' : '', 'restored');
-      }
       case 'kdensity': case 'kdens': {
         if (T.length !== 1) return fail('kdensity takes one variable'); const v = list(T)[0]; if (raw.cols[raw.names.indexOf(v)].k !== 'n') return fail(v + ' is not numeric');
         this.cpArm('typed'); this.setState({ tab: 'plots', plotKind: 'density', pX: v, pY: '', mfMobile: 'analysis', mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
@@ -557,8 +547,6 @@
       case 'format': { const fm = T[T.length - 1] || ''; if (!/^%/.test(fm)) return fail('format: use  format varlist %fmt'); list(T.slice(0, -1)); return say('note: the console prints numbers in Stata\'s default formats; display formats are not stored'); }
       case 'compress': return say('  (0 bytes saved)');
       case 'notes': return say('');
-      case 'collapse': return fail('collapse would replace the data — use Univariate → Break down by groups for the same table, or Time series to collapse records into a series');
-      case 'reshape': return fail('reshape: use Tests ▾ → Data management → Reshape long / wide, which saves the reshaped data as a new file');
       case 'merge': case 'append': return fail(w0 + ': the console cannot open other files — use Tests ▾ → Data management → ' + (w0 === 'merge' ? 'Merge' : 'Append') + ' and pick the second file there');
     }
     return false;

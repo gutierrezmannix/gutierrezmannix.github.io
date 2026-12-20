@@ -31,6 +31,8 @@
     if (/^(cls|clear\s+results)$/i.test(s)) { this.setState({ conFrom: this.state.conLog.length }); if (then) then(); return; }
     if (/^(browse|br|edit|ed|help|h|search)\b/i.test(s)) this.setState({ cpOpen: false });
     const plotSig0 = this.cqPlotSig ? this.cqPlotSig() : ''; let graphOpened = false;
+    // build .145: a graph typed here is the command the Plots pane shows under the chart it opens (for a few seconds)
+    if (this.cpIsGraphCmd(s)) this._cpTypedGraph = { s, at: Date.now() };
     this.setState({ mfCmdErr: '', mfCmdOk: '' }, () => {
       try { this.runCmdLine(s); } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e) }); }
       setTimeout(() => {
@@ -626,7 +628,8 @@
         const k = O.k !== undefined ? numArg(O.k, 'k()') : NaN; if (!(Number.isInteger(k) && k >= 2)) return fail('cluster kmeans needs k(#), a whole number of 2 or more');
         return this.cpEngRun('kmeans', { variables: vars }, { clusters: k, standardize: false }, Object.assign(ctx, { note: 'note: the variables are used as they are (not standardized), as in Stata; starting centres differ, so cluster numbers can differ' }));
       }
-      case 'duplicates': { only(); const sub = (T[0] || '').toLowerCase(); if (!/^(r|re|rep|repo|repor|report)$/.test(sub)) return fail('duplicates ' + sub + ' is not available here — use  duplicates report [varlist]'); return this.cpDupReport(T.length > 1 ? list(T.slice(1)) : null, P.ifs, body); }
+      case 'duplicates': { if (this.cdDup && !/^(r|re|rep|repo|repor|report)$/i.test(T[0] || '')) return this.cdGuard(() => this.cdDup(body));   // build .145
+        only(); const sub = (T[0] || '').toLowerCase(); if (!/^(r|re|rep|repo|repor|report)$/.test(sub)) return fail('duplicates ' + sub + ' is not available here — use  duplicates report [varlist]'); return this.cpDupReport(T.length > 1 ? list(T.slice(1)) : null, P.ifs, body); }
       case 'lasso': case 'elasticnet': {
         only('folds', 'rseed', 'selection', 'alpha'); const fam = (T[0] || '').toLowerCase(); if (!/^(linear|logit)$/.test(fam)) return fail(v0 + ': use  ' + v0 + ' linear y x1 x2 …   or   ' + v0 + ' logit y x1 x2 …');
         if (T.length < 3) return fail(v0 + ' needs an outcome and predictors');

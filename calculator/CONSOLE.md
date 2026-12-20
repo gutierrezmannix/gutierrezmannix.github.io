@@ -209,6 +209,40 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .145 — preserve, collapse, restore, dates, reshape, duplicates
+
+The console now changes the data as Stata does, so the timeline charts' code, and any do-file like it, runs:
+
+- **`preserve` and `restore`** keep and bring back the whole dataset: every variable, its values, labels and formats,
+  and the page's filters (`restore, preserve` and `restore, not` too). A value changed after `preserve`
+  (`replace y = 0 in 1/5`) comes back with `restore`; variables made since go. Before, `preserve` only remembered
+  `keep` and `drop`.
+- **`collapse (stat) varlist [if] [in] [weight], by(varlist) cw`** replaces the data with summary statistics, as
+  [D] collapse defines them: `mean` (the default), `median`, `p1`–`p99`, `sd`, `semean`, `sebinomial`, `sepoisson`,
+  `sum`, `rawsum`, `count`, `percent`, `max`, `min`, `iqr`, `first`, `last`, `firstnm`, `lastnm`; `newname=var`;
+  aweights (the default), fweights, iweights and pweights with Stata's rules (an aweighted `count` counts rows, an
+  aweighted `sum` uses weights scaled to the group's count; pweights refuse `sd` and the standard errors). Labels read
+  `(mean) y` and `(p 50) y`, groups come in Stata's order (missing last), and the manual's college examples give its
+  numbers (`tests/console-data.test.mjs`).
+- **Dates.** `generate`, `replace` and `if` read Stata's date functions: `date()` / `daily()`, `monthly()`,
+  `quarterly()`, `halfyearly()`, `weekly()`, `yearly()` and `clock()` with masks such as `"YMD"`, `"DMY"`, `"MDY"`,
+  `"YM"`, `"YQ"` and `"DM20Y"` (month names, any separators, digits run together); `mdy()`, `ym()`, `yq()`, `yh()`,
+  `yw()`; `year()`, `month()`, `day()`, `dow()`, `doy()`, `week()`, `quarter()`, `halfyear()`; `mofd()`, `qofd()`,
+  `hofd()`, `wofd()`, `yofd()`; `dofm()`, `dofq()`, `dofh()`, `dofw()`, `dofy()`, `dofc()`, `cofd()`; `isleapyear()`,
+  `daysinmonth()`, `firstdayofmonth()`, `lastdayofmonth()`; and dates written `td(15jan2020)`, `tm(2020m1)`,
+  `tq(2020q1)`. `string(x, "%td")` writes dates (`15jan2020`, `2020m1`, `%tdCCYY-NN-DD`). A date format typed with
+  `format x %tm` makes Charts read `x` as months.
+- **`xtline y, overlay`** (after `xtset panel time`) and **`twoway line y t`**, **`twoway area y t`** and
+  **`twoway line y t, by(g)`** draw the timelines, in the date's own unit (months for `%tm`). The chart a typed command
+  opens shows that command in the Plots pane.
+- **`reshape long` and `reshape wide`** (`i()`, `j()`, `string`, `@` in stubs), with Stata's summary table, its order of
+  rows and variables, and its checks (`i()` must identify the rows; other variables must be constant within `i()`).
+- **`duplicates examples`, `list`, `tag, generate()` and `drop`** (`force` with a varlist), beside `report`.
+
+`collapse`, `reshape`, `duplicates drop` and `restore` put the data they replace on ↶ Undo. The round-trip test now runs
+the line, area and panel charts' code and the Tests ▾ pages Reshape long, Reshape wide and Duplicates; see
+`CONSOLE-COVERAGE.md`.
+
 ## Build .144 — edit a plot; its code follows
 
 **✎ Edit** in the Plots pane changes a plot's title, subtitle, axis titles, note and other labels, its colours
