@@ -288,7 +288,7 @@
     const plot = { rvfplot: 'rvf', rvpplot: 'rvf', lvr2plot: 'lvr2', avplot: 'av', avplots: 'av' }[w0], o = this.dgOpts();
     this.setState({ tab: 'reg', rgStep: 6, mfMobile: 'analysis', dg: Object.assign({}, o, { plot, x: x || o.x }) }, () => { if (this.scrollToLabel) this.scrollToLabel('Influence'); });
     const rr = { rvf: 'plot(fitted(m), resid(m)); abline(h = 0)', lvr2: 'plot(resid(m)^2 / sum(resid(m)^2), hatvalues(m))', av: 'car::avPlots(m' + (x ? ', ~ ' + x : '') + ')' }[plot];
-    return this.ceDone(s, '(the plot is on the Regression page: 6 · Checks → Influence)' + (w0 === 'rvpplot' ? '\n(residuals are drawn against the fitted values there)' : ''), rr, w0);
+    return this.ceDone(s, '(the plot is on the Regression page: 6 · Checks → Influence)' + (w0 === 'rvpplot' ? '\n(residuals are drawn against the fitted values there)' : w0 === 'avplots' ? '\n(one added-variable plot at a time there: pick the variable in the panel)' : ''), rr, w0);
   }
 
   // ---------- the Influence panel (Regression → 6 · Checks) ----------

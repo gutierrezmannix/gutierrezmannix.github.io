@@ -49,6 +49,8 @@ def integrate_engine(e):
         'const GMEngine = GMEngineFactory();',
         'export function gmRun(packet) { return GMEngine.gmRun(packet); }',
         'export const GM_ENGINE_VERSION = GMEngine.ENGINE_VERSION;',
+        '// build .142: the engine\'s distributions and fitters for the console\'s Stata commands (pwmean, qreg, factor, pca …)',
+        'export const gmLib = GMEngine.lib;',
         '// Source for a Web Worker running the same engine (keeps the page responsive; Cancel terminates it).',
         "export function gmEngineSource() { return 'const GMWorker = (' + GMEngineFactory.toString() + ')();\\n' +",
         "  'onmessage = e => { let result; try { result = GMWorker.gmRun(e.data.packet); } catch (err) { result = { id: e.data.packet && e.data.packet.id, error: String(err && err.message || err), tables: [], plots: [], notes: [], warnings: [], diagnostics: [] }; } postMessage({ token: e.data.token, result }); };'; }",

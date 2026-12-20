@@ -56,7 +56,7 @@ function smc(R, warn) {
   return s;
 }
 const topLoad = (E, nf, f = v => Math.sqrt(Math.max(v, 0))) => E.vectors.map(r => r.slice(0, nf).map((v, j) => v * f(E.values[j])));
-function faFit(S, nf, fm, ctx) {
+export function faFit(S, nf, fm, ctx) {
   const p = S.length, sm = smc(S, m => ctx.diag(m)), upper = Math.max(...sm, 1), ps = new Array(p).fill(0.01);
   if (fm === 'minres' || fm === 'uls') {
     const fn = Psi => { const S2 = S.map((r, i) => r.map((v, j) => i === j ? 1 - Psi[i] : v)), E = eig(S2); E.values = E.values.map(v => v < EPS ? 100 * EPS : v); const Ld = topLoad(E, nf, Math.sqrt), M = tcross(Ld); let e = 0; for (let i = 0; i < p; i++) for (let j = 0; j < i; j++) e += (S2[i][j] - M[i][j]) ** 2; if (fm === 'uls') { e *= 2; for (let i = 0; i < p; i++) e += (S2[i][i] - M[i][i]) ** 2; } return e; };
@@ -85,7 +85,7 @@ function faFit(S, nf, fm, ctx) {
   return { loadings: Ld };
 }
 // stats::varimax(x, normalize = TRUE, eps = 1e-5)
-function varimax(x0, normalize = true, eps = 1e-5) {
+export function varimax(x0, normalize = true, eps = 1e-5) {
   const nc = x0[0].length, p = x0.length, sc = x0.map(r => Math.sqrt(r.reduce((s, v) => s + v * v, 0))), x = normalize ? x0.map((r, i) => r.map(v => v / sc[i])) : x0;
   let TT = L.ident(nc), d = 0;
   for (let it = 1; it <= 1000; it++) {
@@ -106,7 +106,7 @@ function promaxKaiser(f, m = 4) {
   return { loadings: z.map((r, i) => r.map(v => v * Math.sqrt(h2[i]))), Phi: L.mul(ui, L.t(ui)) };
 }
 // GPArotation::GPFoblq with vgQ.oblimin (gam = 0: quartimin), eps = 1e-5, maxit = 1000
-function oblimin(A, gam = 0, eps = 1e-5, maxit = 1000) {
+export function oblimin(A, gam = 0, eps = 1e-5, maxit = 1000) {
   const k = A[0].length, p = A.length;
   const vgQ = Lm => { let X = Lm.map(r => r.map((_, j) => r.reduce((s, v, q) => s + (q === j ? 0 : v * v), 0))); if (gam !== 0) { const cm = colSums(X).map(s => s * gam / p); X = X.map(r => r.map((v, j) => v - cm[j])); } let f = 0; const Gq = Lm.map((r, i) => r.map((v, j) => { f += v * v * X[i][j]; return v * X[i][j]; })); return { Gq, f: f / 4 }; };
   const gradOf = (Lm, Gq, Ti) => L.t(L.mul(L.mul(L.t(Lm), Gq), Ti)).map(r => r.map(v => -v));
@@ -123,7 +123,7 @@ function oblimin(A, gam = 0, eps = 1e-5, maxit = 1000) {
     }
     Tmat = Tt; f = Vt.f; Lm = Lt; G = gradOf(Lt, Vt.Gq, Tti);
   }
-  return { loadings: Lm, Phi: L.mul(L.t(Tmat), Tmat), converged: conv };
+  return { loadings: Lm, Phi: L.mul(L.t(Tmat), Tmat), converged: conv, T: Tmat };
 }
 function kmo(R) {
   const Ri = L.inv(R), p = R.length; let s2 = 0, q2 = 0; const msa = [];

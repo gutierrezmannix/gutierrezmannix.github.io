@@ -125,7 +125,7 @@ register('bootstrap', ctx => {
   const B = num('repetitions', 999, { min: 99, max: 50000, integer: true }); ctx.rng.setSeed(num('seed', 1729, { integer: true }));
   const statName = opt('statistic', 'mean'), stat = Object.prototype.hasOwnProperty.call(STATS, statName) ? STATS[statName] : null;
   need(!!stat, 'Choose mean, median or sd.');
-  const scheme = opt('resample', 'iid'), fmt = new FastMT(ctx.rng); let t, t0, ci = null;
+  const scheme = opt('resample', 'iid'), fmt = new FastMT(ctx.rng); let t, t0, ci = null, ivRows = null;
   if (scheme === 'block') {
     need(ctx.time.length === 1, 'Block bootstrap requires a time variable.');
     const oo = rOrder(ctx.value('time')); z = oo.map(i => z[i]);
@@ -154,13 +154,17 @@ register('bootstrap', ctx => {
       let a = NaN; if (Lv) { let s2 = 0, s3 = 0; for (const v of Lv) { s2 += v * v; s3 += v * v * v; } a = s3 / (6 * Math.pow(s2, 1.5)); }
       need(Number.isFinite(a), "estimated adjustment 'a' is NA");
       const adj = alpha.map(al => { const za = D.qnorm(al); return D.pnorm(w + (w + za) / (1 - a * (w + za))); });
-      ctx.diag(bootciText(tf.length, t0, level, perc, normInter(ctx, tf, adj))); ci = perc;
+      const bca = normInter(ctx, tf, adj); ctx.diag(bootciText(tf.length, t0, level, perc, bca)); ci = perc;
+      // build .142: every interval Stata's estat bootstrap can show (normal, percentile, bias-corrected, BCa)
+      { const sd0 = rSd(tf), zq = D.qnorm((1 + level) / 2), bc = normInter(ctx, tf, alpha.map(al => D.pnorm(2 * w + D.qnorm(al))));
+        ivRows = [['normal', t0 - zq * sd0, t0 + zq * sd0], ['percentile', perc[0], perc[1]], ['bc', bc[0], bc[1]], ['bca', bca[0], bca[1]]]; }
     }
   }
   const tt = Array.from(t), mt = rMean(tt), sdt = rSd(tt);
   const cols = ['Estimate', 'Bootstrap.SE', 'Bias'], row = [t0, sdt, mt - t0];
   cols.push('Lower', 'Upper', 'Replicates'); row.push(ci[0], ci[1], B);
   ctx.table('Bootstrap estimate', cols, [row]);
+  if (ivRows && ctx.opt('stata', false)) ctx.table('Bootstrap intervals', ['Type', 'Lower', 'Upper'], ivRows);   // the console's estat bootstrap
   ctx.note(scheme === 'block' ? 'Lower and Upper: ' + rnum(100 * ctx.level) + '% percentile interval of the block-bootstrap replicates.' : 'Lower and Upper: ' + rnum(100 * ctx.level) + '% percentile bootstrap interval; the bias-corrected (BCa) interval is under Diagnostics.');
   let svg; try { const v = tt.filter(Number.isFinite), br = histBreaks(v), c = histCounts(v, br); svg = svgPlot({ xlab: 'Resampled statistic', ylab: 'Frequency', layers: [{ type: 'rect', x0: br.slice(0, -1), x1: br.slice(1), y0: c.map(() => 0), y1: c, fill: '#D6E8DD', stroke: '#194F39' }] }); }
   catch (e) { svg = svgPlot({ layers: [{ type: 'text', x: [0.5], y: [0.5], labels: [e.message] }], xlim: [0, 1], ylim: [0, 1] }); }

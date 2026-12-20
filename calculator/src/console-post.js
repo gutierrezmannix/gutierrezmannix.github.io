@@ -625,6 +625,7 @@
       }
     }
     if (!results.length) return this.ceFail('margins: no estimable cells (the values chosen leave no observations)');
+    this._mgNative = s; this._mgNativeL = this._ceLast;   // build .142: marginsplot draws the most recent margins, as in Stata; this one is not drawn yet
     return this.ceDone(s, this.ceMarginsText(e, { results, atSets, mterms, overVars, dvars, dlist, lvl, df, stat, outK, atmeans, legend: !OL.some(o => /^noatlegen/.test(o.k)), nObs: sample.reduce((t, i) => t + (e.wtype === 'fweight' ? e.w[i] : 1), 0) }), 'marginaleffects::' + (dvars.length ? 'avg_slopes(m' + (dvars.length ? ', variables = c(' + dvars.map(v => JSON.stringify(v)).join(', ') + ')' : '') + ')' : 'avg_predictions(m' + (mterms.length ? ', by = c(' + mterms.flatMap(t => t.vars).map(v => JSON.stringify(v)).join(', ') + ')' : '') + ')'), dvars.length ? 'Average marginal effects' : 'Predictive margins');
   }
   // the base level of a factor in the model (its b. column), else its lowest level
@@ -931,7 +932,7 @@
   }
 
   ceModel(s, w0) {
-    const W = { probit: 'probit', oprobit: 'oprobit', glm: 'glm', nbreg: 'nbreg', poisson: 'poisson', regress: 'regress', reg: 'regress', regres: 'regress', regre: 'regress', ologit: 'ologit', logit: 'logit', logistic: 'logistic' }[w0];
+    const W = { probit: 'probit', oprobit: 'oprobit', glm: 'glm', nbreg: 'nbreg', poisson: 'poisson', regress: 'regress', reg: 'regress', regres: 'regress', regre: 'regress', ologit: 'ologit', logit: 'logit', logistic: 'logistic', qreg: 'qreg' }[w0];
     if (!W) return false;
     const ci = this.cxTopComma(s), opt = ci >= 0 ? s.slice(ci + 1) : '', OL = this.ceOptList(opt), has = (full, min) => this.ceOptGet(OL, full, min) !== undefined;
     const body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, '').trim();
@@ -970,6 +971,7 @@
       if (W === 'nbreg') return this.ceFitNB(s, sp);
       if (W === 'oprobit') return this.ceFitOrd(s, sp, 'probit');
       if (W === 'glm') return this.ceFitGlm(s, sp);
+      if (W === 'qreg') return this.ceFitQreg(s, sp);
     } catch (er) { return this.ceFail(String(er && er.message || er)); }
     return false;
   }
@@ -1115,6 +1117,33 @@
     if (vc.vce !== 'robust' && vc.vce !== 'cluster') { const lr = Math.max(0, 2 * (fit.ll - s1.pois.ll)), pv = lr > 0 ? this._E.pChi2(lr, 1) / 2 : 1; e.foot = ['LR test of alpha=0: chibar2(01) = ' + lr.toFixed(2) + ' '.repeat(Math.max(1, 21 - lr.toFixed(2).length)) + 'Prob >= chibar2 = ' + pv.toFixed(3)]; }
     return this.ceFinish(s, e, 'm <- MASS::glm.nb(' + D.dep + ' ~ ' + this.ceRhs(D) + (off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '') + ', data = df)\nsummary(m)');
   }
+  // build .142: qreg as Stata 19 fits and prints it. The linear-programming solution (Barrodale–Roberts, as R's rq);
+  // standard errors under Stata's default vce(iid): V = s² τ(1 − τ)(X′X)⁻¹ with the sparsity s from the fits at
+  // τ ± h at the mean of the predictors and the Hall–Sheather bandwidth h at the confidence level ([R] qreg,
+  // Methods and formulas). It ran the Tests page (R's se = "nid") and printed R's table.
+  ceFitQreg(s, sp) {
+    this.ceCheckOpts(sp, 'qreg', [/^q(u(a(n(t(i(le?)?)?)?)?)?)?$/, 'level', 'l', 'vce', 'nolog', 'nolo', 'log', 'iterate', /^wls/]);
+    const lvl = this.ceLevelOf(sp), vo = String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim();
+    if (vo && !/^iid$/i.test(vo)) throw new Error('qreg, vce(' + vo + ') is not available here yet — the default vce(iid) is. Nothing was run.');
+    if (sp.wv) throw new Error('weights with qreg are not available here yet. Nothing was run.');
+    const qo = sp.OL.find(o => /^q(u(a(n(t(i(le?)?)?)?)?)?)?$/.test(o.k)); let q = qo ? Number(qo.v) : 0.5; if (q >= 1) q /= 100;
+    if (!(q > 0 && q < 1)) throw new Error('quantile() must be between 0 and 1 (or 1 and 99)');
+    const D = this.ceDesign(sp, { cons: true }), X = D.X.map(r => Array.from(r)), y = Array.from(D.y), n = y.length, k = X[0].length;
+    if (n <= k) throw new Error('insufficient observations');
+    const RQ = this._E.gmLib.rq, LA = this._E.gmLib.la, warn = [], fit = RQ.rqFit(X, y, q, warn);
+    let h = RQ.bandwidthRq(q, n, true, 1 - lvl / 100); while (q - h <= 0 || q + h >= 1) h /= 2;
+    const bh = RQ.rqFit(X, y, q + h).coef, bl = RQ.rqFit(X, y, q - h).coef, xbar = X[0].map((_, j) => X.reduce((t, r) => t + r[j], 0) / n);
+    const sps = xbar.reduce((t, v, j) => t + v * (bh[j] - bl[j]), 0) / (2 * h), XtXi = LA.inv(LA.crossprod(X)), V = XtXi.map(r => r.map(v => v * sps * sps * q * (1 - q)));
+    // the raw sum of deviations is about the floor(nτ)-th smallest value, as Stata reports it ("about 4187" for τ = .25
+    // in the auto data: not the value that minimizes the sum, 4195)
+    const ys = y.slice().sort((a, b) => a - b), qv = ys[Math.max(0, Math.floor(n * q + 1e-9) - 1)], raw = y.reduce((t, v) => t + (v - qv) * (q - (v < qv ? 1 : 0)), 0), f0 = { coef: [qv] };
+    const mn = fit.rho, R = (x, w) => String(x).padStart(w), G = v => this.stataG(v);
+    const e = { cmd: 'qreg', title: (q === 0.5 ? 'Median' : G(q) + ' Quantile') + ' regression', depvar: D.dep, ...this.ceMakeE(D, fit.coef, V), N: n, df_r: n - k, level: lvl, q, sample: D.sample, notes: D.notes,
+      sum_adev: mn, sum_rdev: raw, q_v: f0.coef[0], sparsity: sps, bwidth: h };
+    e.head = [e.title.padEnd(52) + 'Number of obs =' + R(this.fmtN(n), 11), '  Raw sum of deviations ' + R(G(raw), 8) + ' (about ' + G(f0.coef[0]) + ')', ('  Min sum of deviations ' + R(G(mn), 8)).padEnd(52) + 'Pseudo R2     =' + R((1 - mn / raw).toFixed(4), 11), ''];
+    if (warn.some(w => /nonunique/.test(w))) e.notes = [...(e.notes || []), 'note: alternate solutions exist.'];
+    return this.ceFinish(s, e, 'summary(quantreg::rq(' + D.dep + ' ~ ' + this.ceRhs(D) + ', tau = ' + q + ', data = df), se = "iid")  # Stata\'s sparsity estimate differs from rq\'s iid one');
+  }
   // ordered probit: Newton on (b, cutpoints), the observed information
   ceFitOrd(s, sp, link) {
     this.ceCheckOpts(sp, 'o' + link, ['nolog', 'nolo', 'log', 'level', 'l', 'vce', 'robust', 'r', 'cluster', 'cl', 'iterate', 'difficult']);
@@ -1228,6 +1257,7 @@
       if (w0 === 'test') return this.ceTest(s, false);
       if (w0 === 'testparm') return this.ceTest(s, true);
       if (w0 === 'estat' && /^estat\s+(ic|gof)\b/i.test(s)) return this.ceEstat(s);
+      if (w0 === 'estat' && /^estat\s+boot(s(t(r(ap?)?)?)?)?\b/i.test(s) && this.cqEstatBoot) return this.cqEstatBoot(s);   // build .142
       if (w0 === 'margins' && this.ceMarginsWanted(s)) return this.ceMargins(s);
       if (w0 === 'boottest' && this.rbBoottest) return this.rbBoottest(s);   // build .126: the wild cluster bootstrap (src/robustness.js)
       if (w0 === 'wildbootstrap' && this.rbWildboot) return this.rbWildboot(s);

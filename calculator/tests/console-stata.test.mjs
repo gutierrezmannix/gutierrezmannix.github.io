@@ -168,7 +168,8 @@ test('build .105: typed Stata commands fill and run their Tests page', async () 
   assert.equal(await go('anova y g##hi'), ''); assert.equal(last().id, 'factorial'); assert.deepEqual(last().page.fields.factors, ['g', 'hi']); assert.deepEqual(last().page.options, { ss: 'III', interactions: true });
   assert.equal(await go('anova y g c.x'), ''); assert.equal(last().id, 'ancova'); assert.deepEqual(last().page.fields, { y: ['y'], group: ['g'], covariates: ['x'] });
   assert.equal(await go('mlogit g x z'), ''); assert.equal(last().id, 'multinomial'); assert.deepEqual(last().page.fields.predictors, ['x', 'z']);
-  assert.equal(await go('qreg y x, quantile(25)'), ''); assert.equal(last().page.options.tau, 0.25);
+  // build .142: qreg is fitted in the console as Stata does (no Tests page)
+  { const n0 = ran.length; assert.equal(await go('qreg y x, quantile(25)'), ''); assert.equal(ran.length, n0); assert.match(c.state.conLog.at(-1).tbl, /\.25 Quantile regression/); }
   assert.equal(await go('mixed y x || g:'), ''); assert.equal(last().id, 'mixed'); assert.deepEqual(last().page.fields.subject, ['g']); assert.equal(last().page.options.reml, false);
   assert.equal(await go('tab g hi, exact'), ''); assert.equal(last().id, 'fisher');
   // build .122: prtesti prints Stata's z test in the console (it opened the Tests page's prop.test, with Wilson's interval)

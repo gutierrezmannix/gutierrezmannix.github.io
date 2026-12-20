@@ -209,6 +209,53 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .142 — every button's Stata code, run end to end
+
+A new test, `tests/button-code.test.mjs`, runs every Tests ▾ page on made-up data, types the Stata code the page
+logs into the console, and checks that the console prints the page's numbers. It does the same for each chart
+type's Print-in-console code. What runs, what is refused and what logs only a comment is listed in
+`CONSOLE-COVERAGE.md`, page by page, with the graphs that reach the Plots pane. Fixed on the way:
+
+- **`factor` with two or more factors** crashed. `factor` runs with `pf` (Stata's default), `ipf`, `pcf` and `ml`,
+  in Stata's layout: eigenvalues, loadings, uniquenesses, and for `ml` the log likelihood, AIC, BIC and the two LR
+  tests. `ipf` stops as Stata does. `rotate` gives varimax (Kaiser normalization on or off), promax and oblimin, with
+  the rotation matrix and, for oblique rotations, the factor correlations. The manual's examples match; for `ml` the
+  loadings can differ by 1 in the 4th decimal, because Stata stops its optimizer just short of the optimum.
+- **`pca`** prints Stata's two tables (components, eigenvectors with unexplained variance), with the eigenvector
+  columns wrapped six at a time and their signs as Stata sets them.
+- **`qreg`** prints Stata's table: the raw and minimum sums of deviations, and Stata's default standard errors
+  (`vce(iid)`, with the Hall–Sheather bandwidth). It printed R's table with R's standard errors.
+- **`mcc` and `mcci`** print Stata's table: the 2×2 counts, McNemar's chi2, the exact p, the proportions, their
+  difference, ratio and odds ratio with confidence intervals.
+- **`melogit` and `mepoisson`** (random intercept) fit as Stata does, by mean-variance adaptive Gauss–Hermite
+  quadrature with 7 points (`intmethod()` and `intpoints()` change it; `laplace` is one point), and print Stata's
+  table: the header with the group sizes and the Wald test, the variance of the intercept with its standard error
+  and interval, and the LR test against the model without it. On Stata's Bangladesh example the log likelihood, the
+  Wald and LR tests and the layout match Stata 19; the estimates agree to 6–7 digits.
+- **`pwmean`** prints Stata's table and runs every `mcompare()` method: `noadjust`, `bonferroni`, `sidak`, `scheffe`,
+  `tukey`, `snk`, `duncan` and `dunnett`, and `effects` and `cimeans`.
+- **`estat bootstrap`** after `bootstrap` prints the normal, percentile, bias-corrected and BCa intervals (`percentile`,
+  `bc`, `bca`, `normal`, `all`). A typed `bootstrap` prints Stata's "Bootstrap results" table.
+- **`rename (a b) (c d)`**, a group rename, works (a swap too). It said "rename is not a Stata command".
+- **`estat` with an unknown subcommand** lists the subcommands that run. It said `"estat" is not a Stata command`.
+- **The command shown above a result** is the one typed: `xtreg …, fe` or `re` no longer adds `vce(cluster id)`,
+  `stcox` no longer adds `efron`, `streg` no longer adds `time`, and `pwmean` shows itself.
+- **`sts graph`** opens the Kaplan–Meier page on the curve and logs `sts graph`. It showed the survival table and
+  logged `sts list`. The page's own code includes `sts graph` too.
+- **`graph matrix`** draws the variables typed (2 to 6). The scatter-plot matrix opened empty.
+- **`marginsplot`** draws the most recent margins, as in Stata. After `margins, dydx()`, `at()` or several terms it
+  said "previous command was not margins", or redrew an older `margins` over a factor. It now says that it cannot
+  draw those yet.
+- **`graph bar (count), over(x)`** draws counts. It drew percentages.
+- **Graph options that are not drawn** print a note instead of being dropped without a word: `normal` and
+  `kdensity` over a histogram, `normal` over a density, `by()` on a scatter, a second variable or `stack` in
+  `graph bar`. `avplots` notes that the panel shows one plot at a time.
+- **The Plots pane** shows the code that draws each Charts page plot and each Tests ▾ page plot. It showed
+  `graph hbar, over(x)` under a bar chart of a mean, and nothing under density, scatter, pie and Tests ▾ plots.
+- **Page comments**: the Mann–Whitney and signed-rank pages say that R's p-value uses a continuity correction; probit,
+  that R's standard errors use expected information; negative binomial, that R's standard errors treat θ as known;
+  Dunnett, that the critical value assumes equal group sizes.
+
 ## Build .141 — marginsplot draws its plot
 
 `marginsplot` printed nothing and drew nothing. Since the Regression page became eight steps, its margins plot lives

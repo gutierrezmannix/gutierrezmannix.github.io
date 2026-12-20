@@ -8,6 +8,7 @@
   },
   "data": "https://www.stata-press.com/data/r19/logitxmpl.dta",
   "commands": ["logit y x1 x2", "egen pattern = group(x1 x2)", "logit y x1 x2 if pattern != 1, nolog", "logit y x1, nolog", "logit y x1 if pattern != 1, nolog"],
+  "allowErrors": ["logit y x1 x2"],
   "expect": [
     {
       "after": 2,
@@ -54,5 +55,5 @@
     }
   ],
   "status": "ok",
-  "note": "The first logit y x1 x2 does not converge in Stata (r(430)); its numbers are not checked. quietly logit …, iterate(100), predict p, summarize p and tabulate pattern if p < 1e-7 are left out (they describe that non-converged fit; predict is not a console command). Calculator: the first logit prints nothing at all in the console, not even an error (the Regression page has \"did not converge\"); logit y x1 x2 if pattern != 1 also prints nothing (the page has \"not enough complete rows (4) for 3 parameters\") where Stata omits the collinear x2 and fits with N = 4."
+  "note": "The first logit y x1 x2 does not converge in Stata (r(430)); its numbers are not checked. Since build .133 the calculator stops there with Stata's message, \"convergence not achieved\" (allowErrors). quietly logit …, iterate(100), predict p, summarize p and tabulate pattern if p < 1e-7 are left out (they describe that non-converged fit). Earlier note (before build .133): the first logit printed nothing at all in the console, not even an error; logit y x1 x2 if pattern != 1 also printed nothing where Stata omits the collinear x2 and fits with N = 4."
 }

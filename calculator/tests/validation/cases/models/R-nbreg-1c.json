@@ -63,7 +63,12 @@
       "converged": {
         "rows": {
           "1960–1967": [
-            "-.2676189"
+            "-.2676188",
+            ".7237205",
+            null,
+            null,
+            "-1.686085",
+            null
           ],
           "1968–1976": [
             "-.457395",
@@ -74,12 +79,21 @@
             ".960963"
           ],
           "/lnalpha": [
-            ".5939965"
+            ".5939965",
+            null,
+            ".0876172",
+            null
+          ],
+          "alpha": [
+            "1.811213",
+            ".4679476",
+            null,
+            null
           ]
         }
       }
     }
   ],
   "status": "ok",
-  "note": "From build .124: nbreg (mean dispersion) runs in the console as Stata fits it: Newton on (b, ln alpha) with the exact observed information, /lnalpha and alpha rows and the LR test of alpha = 0. Under \"converged\": Newton steps in R to a gradient of 1e-16 give the calculator's values (−.2676189, −.457395, .5939965; SE .7236653). Earlier note: nbreg refuses offset() (\"option offset not allowed with nbreg here\"). Without the offset nbreg runs, but prints an R-style table without lnalpha/alpha or the LR test of alpha = 0, so even then the labels would need adapting. Also, the nbreg engine reports SEs conditional on alpha from the IRLS weights (as R MASS::glm.nb), not Stata's observed-information SEs from the joint (beta, lnalpha) Hessian: e.g. nbreg deaths age_mos gives age_mos SE .00338709 (= glm.nb .003387089) where the OIM value (Stata's method, checked in R) is .003512581. With the offset, R's OIM fit reproduces every number above (.511856, .7237203, .7236652, lnalpha .5939965 (.2583615))."
+  "note": "Build .142: \"converged\" holds the exact maximum with logexp stored as float, as Stata's generate stores it (and the calculator since build .133): Newton in R on (b, ln alpha), gradient 3e-15, observed information. It gives the calculator's values in every printed digit (−.2676188 (.7237205), −.457395 (.7236653), lnalpha .5939965 (.2583615), alpha 1.811213 (.4679476)). Stata's printed values differ in the 7th digit: Stata stopped iterating early. Until build .141 these values were computed with a double offset (SE .7237204). Earlier note (build .124): nbreg (mean dispersion) runs in the console as Stata fits it: Newton on (b, ln alpha) with the exact observed information, /lnalpha and alpha rows and the LR test of alpha = 0. Under \"converged\": Newton steps in R to a gradient of 1e-16 give the calculator's values (−.2676189, −.457395, .5939965; SE .7236653). Earlier note: nbreg refuses offset() (\"option offset not allowed with nbreg here\"). Without the offset nbreg runs, but prints an R-style table without lnalpha/alpha or the LR test of alpha = 0, so even then the labels would need adapting. Also, the nbreg engine reports SEs conditional on alpha from the IRLS weights (as R MASS::glm.nb), not Stata's observed-information SEs from the joint (beta, lnalpha) Hessian: e.g. nbreg deaths age_mos gives age_mos SE .00338709 (= glm.nb .003387089) where the OIM value (Stata's method, checked in R) is .003512581. With the offset, R's OIM fit reproduces every number above (.511856, .7237203, .7236652, lnalpha .5939965 (.2583615))."
 }

@@ -1,0 +1,139 @@
+// Build .142: every button's Stata code, end to end. For each Tests ▾ page (on made-up data) and each chart type:
+// the Stata command the page logs is typed into the console's do-file runner, line by line, and
+//   - a page marked 'runs' must run without an error, and the numbers listed in AGREE must appear in the console's
+//     output (the same estimates as the page; differences the logged comment explains are not checked);
+//   - a page marked with a pattern is a known gap: the console must still refuse it with that message — when a gap is
+//     closed, this test fails until the entry (and CONSOLE-COVERAGE.md) is updated;
+//   - a page marked 'comment' logs only a comment (no Stata command exists for it yet, or none at all).
+// CONSOLE-COVERAGE.md is the list this test keeps honest.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+
+const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const manifest = JSON.parse(page.match(/<script type="__bundler\/manifest">([\s\S]*?)<\/script>/)[1]);
+const E = await import('data:text/javascript;base64,' + gunzipSync(Buffer.from(manifest['7f0c6180-e6c1-4faf-bd4a-6b2fddc15715'].data, 'base64')).toString('base64'));
+const template = JSON.parse(page.match(/<script type="__bundler\/template">([\s\S]*?)<\/script>/)[1]);
+class Base { props = {}; setState(p, cb) { this.state = { ...this.state, ...(typeof p === 'function' ? p(this.state) : p) }; cb?.(); } forceUpdate() {} }
+globalThis.React = { createElement: (tag, props, ...children) => ({ tag, props, children }) }; globalThis.window = { innerWidth: 1440 }; globalThis.document = { documentElement: { style: { zoom: '' } } };
+const C = new Function('DCLogic', template.match(/<script type="text\/x-dc"[^>]*>([\s\S]*?)<\/script>/)[1] + ';return Component')(Base);
+
+// made-up data: 30 subjects × 5 periods; nothing real
+function synth() {
+  let s = 12345; const r = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648, nrm = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+  const rows = []; let t = 0;
+  for (let id = 1; id <= 30; id++) for (let time = 1; time <= 5; time++) {
+    t++; const x1 = +(nrm() * 2 + 5).toFixed(3), x2 = +(nrm() + time * 0.3).toFixed(3), grp = ['A', 'B', 'C'][id % 3], grp2 = id % 2 ? 'ctl' : 'trt', u = nrm() * 0.5 + (id % 5) * 0.2;
+    const y = +(2 + 0.8 * x1 - 0.5 * x2 + (grp === 'B' ? 1 : grp === 'C' ? 2 : 0) + u + nrm()).toFixed(3), y2 = +(y + 0.4 + nrm() * 0.7).toFixed(3), p = 1 / (1 + Math.exp(-(-3 + 0.5 * x1 - 0.3 * x2)));
+    const bin = r() < p ? 1 : 0, bin2 = r() < (bin ? 0.7 : 0.3) ? 1 : 0, lam = Math.exp(-0.5 + 0.2 * x1 - 0.1 * x2); let cnt = 0, L = Math.exp(-lam), P = r(); while (P > L) { cnt++; P *= r(); } if (r() < 0.25) cnt = 0;
+    const ord = Math.min(4, Math.max(1, Math.round(y / 3))), dur = +(-Math.log(r() + 1e-9) * Math.exp(0.5 - 0.1 * x1) * 10 + 0.1).toFixed(3), event = r() < 0.75 ? 1 : 0, w = +(0.5 + r() * 2).toFixed(3), f = nrm(), item = k => +(3 + f * (0.6 + 0.1 * k) + nrm() * 0.6).toFixed(2);
+    rows.push([id, time, t, y, y2, x1, x2, grp, grp2, bin, bin2, cnt, ord, dur, event, w, id, (id % 4) + 1, item(1), item(2), item(3), item(4), +p.toFixed(4)]);
+  }
+  return 'id,time,t,y,y2,x1,x2,grp,grp2,bin,bin2,cnt,ord,dur,event,w,psu,strata,item1,item2,item3,item4,prob\n' + rows.map(r2 => r2.join(',')).join('\n') + '\n';
+}
+const CSV = synth();
+async function fresh() {
+  const b = Buffer.from(CSV), raw = await E.parseCSV(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), () => {}), c = new C();
+  c._E = E; c._raw = raw; c.jumpArm = () => {}; c.scrollToLabel = () => {}; c.flash = () => {}; c.notePush = () => {};
+  c.state = { ...c.state, screen: 'work', nRows: raw.n, cols: raw.names.map((_, i) => E.profileCol(raw, i)), autoScreen: false, tab: 'one', conLog: [], cpErrs: [], cpOpen: true };
+  return c;
+}
+async function runDo(text) {
+  const c = await fresh(); c.cpRunMany(text); const t0 = Date.now();
+  await new Promise(res => { const tick = () => { if (!c._cpBatch || Date.now() - t0 > 120000) return res(); setTimeout(tick, 40); }; setTimeout(tick, 40); });
+  await new Promise(r => setTimeout(r, 250));
+  return { errs: (c.state.cpErrs || []).filter(e => e.kind === 'err' && e.msg && !/^end of do-file/.test(e.msg)), text: c.state.conLog.map(d => { try { return c.conTable(d, 'stata') || d.tbl || d.res || ''; } catch (e) { return d.tbl || ''; } }).join('\n') };
+}
+
+const TS = new Set(['decompose', 'naive', 'snaive', 'drift', 'ets', 'arima', 'sarima', 'tsreg', 'ardl', 'var', 'vecm', 'breaks', 'countts']);
+function roles(info) {
+  const id = info.id, f = {};
+  for (const k of info.inputs) {
+    const v = { y: ['prop1', 'binomial', 'prop2', 'probit', 'mcnemar', 'mcnemar_exact', 'classification', 'glmm'].includes(id) ? 'bin' : ['negbin', 'hurdle', 'zeroinfl', 'countts'].includes(id) ? 'cnt' : id === 'multinomial' ? 'grp' : 'y',
+      y2: ['mcnemar', 'mcnemar_exact'].includes(id) ? 'bin2' : 'y2', group: ['mannwhitney', 'prop2', 'permutation', 'survey_test', 'fisher'].includes(id) ? 'grp2' : ['friedman', 'repeated'].includes(id) ? 'time' : 'grp',
+      group2: 'bin2', subject: 'id', time: TS.has(id) ? 't' : ['km', 'cox', 'survreg'].includes(id) ? 'dur' : 'time', event: 'event', predictors: ['x1', 'x2'], factors: ['grp', 'grp2'], covariates: ['x1'],
+      variables: TS.has(id) ? ['y', 'x1'] : ['pca', 'efa'].includes(id) ? ['item1', 'item2', 'item3', 'item4'] : id === 'survey_desc' ? ['y'] : id === 'long' ? ['item1', 'item2', 'item3'] : ['x1', 'x2', 'y'],
+      weight: 'w', keys: ['id'], probability: 'prob' }[k];
+    f[k] = Array.isArray(v) ? v : [v];
+  }
+  return f;
+}
+const OPTS = { summary_t1: { n1: 25, mean1: 10.2, sd1: 3.1, null: 9 }, summary_t2: { n1: 25, mean1: 10.2, sd1: 3.1, n2: 30, mean2: 8.7, sd2: 2.5 }, summary_tp: { pairs: 20, meanDifference: 1.3, sdDifference: 2.2, null: 0 }, bootstrap: { repetitions: 200 }, permutation: { repetitions: 499 } };
+
+// what each page's logged Stata does in the console today
+const R = 'runs', CM = 'comment';
+const EXPECT = {
+  summary_t1: R, summary_t2: R, summary_tp: R,
+  prop1: R, prop2: R, binomial: R, gof: CM, fisher: R, mcnemar: R, mcnemar_exact: R,
+  mannwhitney: R, signedrank: R, kruskal: R, friedman: CM,
+  welch_anova: CM, factorial: R, ancova: R, repeated: /option repeated not allowed with anova/, tukey: R, gameshowell: CM, dunnett: R, contrasts: CM, pairwise: CM,
+  multinomial: R, probit: R, negbin: R, hurdle: CM, zeroinfl: /"zinb" is not a Stata command/, robustreg: CM, quantile: R, spline: CM, gam: CM,
+  mixed: R, glmm: R, panel_fe: R, panel_re: /xtreg, re with vce\(robust\) is not available/, panel_dynamic: /"xtabond2" is not a Stata command/,
+  decompose: CM, naive: CM, snaive: CM, drift: CM, ets: CM, arima: CM, sarima: CM, tsreg: CM, ardl: CM, var: CM, vecm: CM, breaks: CM, countts: CM,
+  km: R, cox: R, survreg: R, pca: R, efa: R,
+  bootstrap: R, permutation: /"permute" is not a Stata command/, power_t: CM, power_prop: CM, power_corr: CM, power_anova: CM, precision: CM,
+  survey_desc: R, survey_test: R, impute: /"mi" is not a Stata command/, missing: R,
+  ridge: /"markout" is not a Stata command/, lasso: /"markout" is not a Stata command/, elastic: /"markout" is not a Stata command/, tree: CM, classification: CM, kmeans: R, hierarchical: /cluster: use/,
+  merge: /cannot open other files/, append: /cannot open other files/, long: /reshape: use Tests/, wide: /reshape: use Tests/, duplicates: /duplicates list is not available/,
+};
+// the page's numbers the console must print too (value, significant digits compared)
+const col = (res, title, name) => { const t = (res.tables || []).find(x => x.title === title); if (!t) return []; const j = t.columns.indexOf(name); return t.rows.map(r => r[j]).filter(v => typeof v === 'number'); };
+const AGREE = {
+  prop1: r => col(r, 'Estimates', 'Value').map(v => [v, 4]), binomial: r => col(r, 'Estimates', 'Value').map(v => [v, 4]), prop2: r => col(r, 'Sample proportions', 'Proportion').map(v => [v, 4]),
+  fisher: r => col(r, 'Test', 'P').map(v => [v, 3]), mcnemar_exact: r => col(r, 'Exact McNemar test', 'P.exact').map(v => [v, 4]), kruskal: r => col(r, 'Test', 'Statistic').map(v => [v, 4]),
+  tukey: r => col(r, 'Tukey simultaneous comparisons', 'diff').map(v => [v, 5]), dunnett: r => col(r, 'Dunnett simultaneous intervals', 'Estimate').map(v => [v, 5]),
+  multinomial: r => col(r, 'Multinomial coefficients', 'Estimate').map(v => [v, 4]), probit: r => col(r, 'Coefficients', 'Estimate').map(v => [v, 4]), negbin: r => col(r, 'Coefficients', 'Estimate').map(v => [v, 4]),
+  quantile: r => col(r, 'Quantile coefficients', 'Value').map(v => [v, 4]), mixed: r => col(r, 'Stata mixed', 'b').map(v => [v, 4]), glmm: r => col(r, 'Coefficients', 'Estimate').map(v => [v, 3]),
+  panel_fe: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]), km: r => col(r, 'Survival table', 'Survival').slice(0, 5).map(v => [v, 4]), cox: r => col(r, 'Hazard ratios', 'exp(coef)').map(v => [v, 4]),
+  survreg: r => col(r, 'Coefficients', 'Value').map(v => [v, 4]), pca: r => col(r, 'Component loadings', 'PC1').map(v => [Math.abs(v), 4]), bootstrap: r => [...col(r, 'Bootstrap estimate', 'Estimate'), ...col(r, 'Bootstrap estimate', 'Bootstrap.SE')].map(v => [v, 4]),
+  survey_desc: r => [...col(r, 'Design-based estimates', 'Estimate'), ...col(r, 'Design-based estimates', 'SE')].map(v => [v, 4]), factorial: r => col(r, 'Joint effect tests', 'F value').map(v => [v, 2]),   // anova prints F with 2 decimals
+};
+const sig = (v, k) => Number(Number(v).toPrecision(k));
+// a printed number within 0.6 of a unit in the k-th significant digit of the page's value (so rounding at a boundary,
+// -.071015 for -0.0710151, still counts)
+const present = (text, v, k) => { const a = Math.abs(v), tol = a ? 0.6 * Math.pow(10, Math.floor(Math.log10(a)) - k + 1) : 1e-12;
+  return (String(text).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).some(x => { const n = Math.abs(Number(x)); return Number.isFinite(n) && n !== 0 && Math.abs(n - a) <= tol; }); };
+
+test('every Tests ▾ page: its logged Stata runs in the console (or is a listed gap), with the page\'s numbers', { timeout: 900000 }, async () => {
+  const c0 = await fresh(), cat = c0.asCatalog(), problems = [];
+  assert.deepEqual(cat.map(i => i.id).sort(), Object.keys(EXPECT).sort(), 'every page has an expectation');
+  // the console waits on timers between lines, so the pages run eight at a time
+  const one = async info => {
+    const c = await fresh(); c.asOpen(info.id); c.asSet({ fields: roles(info) }); if (OPTS[info.id]) c.asSet({ options: OPTS[info.id] });
+    if (info.id === 'merge' || info.id === 'append') c.asSet({ other: 'id,z\n1,5\n2,6\n' });
+    if (info.id === 'tsreg') c.asSet({ tsFuture: { x1: Array(12).fill(5), x2: Array(12).fill(1) } });   // the predictors' future values the forecast needs
+    let pk; try { pk = c.asPacket(info, c.state.analysisPages[info.id]); } catch (e) { problems.push(info.id + ': the page could not be set up (' + e.message + ')'); return; }
+    const cmd = c.asCmdIf(info, pk), stata = String(cmd.stata || ''), real = stata.split('\n').filter(l => l.trim() && !/^\s*\*/.test(l));
+    const want = EXPECT[info.id];
+    if (want === CM) { if (real.length) problems.push(info.id + ': now logs Stata code (' + real[0] + ') — update EXPECT and CONSOLE-COVERAGE.md'); return; }
+    if (!real.length) { problems.push(info.id + ': logs only a comment, expected ' + want); return; }
+    const r = await runDo(stata);
+    if (want instanceof RegExp) { if (!r.errs.some(e => want.test(e.msg))) problems.push(info.id + ': expected the console to refuse it (' + want + '), got ' + (r.errs.length ? r.errs[0].msg.slice(0, 120) : 'no error') + ' — a gap closed? update EXPECT and CONSOLE-COVERAGE.md'); return; }
+    if (r.errs.length) { problems.push(info.id + ': ' + r.errs[0].cmd + ' → ' + r.errs[0].msg.slice(0, 160)); return; }
+    if (AGREE[info.id]) { let res = null; try { res = E.gmRun(pk); } catch (e) { res = null; } if (res && !res.error) for (const [v, k] of AGREE[info.id](res)) if (!present(r.text, v, k)) problems.push(info.id + ': the page\'s ' + sig(v, k) + ' is not in the console output'); }
+  };
+  const queue = cat.slice(); await Promise.all(Array.from({ length: 8 }, async () => { while (queue.length) await one(queue.shift()); }));
+  problems.sort();
+  assert.deepEqual(problems, []);
+});
+
+test('every chart type: its Print-in-console Stata runs in the console (or is a listed gap)', { timeout: 300000 }, async () => {
+  const CH = {
+    bar: [{ x: 'grp' }, R], groupbar: [{ x: 'grp', y: 'grp2' }, R], stackcount: [{ x: 'grp', y: 'grp2' }, R], stack: [{ x: 'grp', y: 'grp2' }, R], likert: [{ y: 'ord', x: 'grp2' }, R], pie: [{ x: 'grp' }, R], donut: [{ x: 'grp' }, R],
+    hist: [{ x: 'y' }, R], density: [{ x: 'y' }, R], box: [{ x: 'y', y: 'y' }, R], gbox: [{ x: 'grp', y: 'y' }, R], scatterplain: [{ x: 'x1', y: 'y' }, R], scatter: [{ x: 'x1', y: 'y' }, R], smooth: [{ x: 'x1', y: 'y' }, R], matrix: [{ vars: ['y', 'x1', 'x2'] }, R],
+    mean: [{ x: 'grp', y: 'y' }, R], proportion: [{ x: 'grp', y: 'bin' }, R], survival: [{ x: 'dur', y: 'event', group: 'grp2' }, R],
+    dot: [{ x: 'grp' }, /"graph dot" is not a Stata command/], paired: [{ x: 'y', y: 'y2' }, /"graph dot" is not a Stata command/],
+    line: [{ x: 't', y: 'y', group: 'grp' }, /collapse would replace the data/], area: [{ x: 't', y: 'y' }, /collapse would replace the data/], panel: [{ x: 'time', y: 'y', group: 'id' }, /collapse would replace the data/],
+    violin: [{ x: 'grp', y: 'y' }, /"vioplot" is not a Stata command/], hexbin: [{ x: 'x1', y: 'y' }, /"hexplot" is not a Stata command/], corrmap: [{ vars: ['y', 'x1', 'x2'] }, /"matrix" is not a Stata command/],
+    heatmap: [{ x: 'grp', group: 'grp2', y: 'y' }, /"heatplot" is not a Stata command/],
+  };
+  const c = await fresh(), problems = [];
+  for (const [id, [cfg, want]] of Object.entries(CH)) {
+    let k; try { k = c.cpChartCmd(id, cfg); } catch (e) { problems.push(id + ': ' + e.message); continue; }
+    const r = await runDo(k.stata);
+    if (want instanceof RegExp) { if (!r.errs.some(e => want.test(e.msg))) problems.push(id + ': expected the gap ' + want + ', got ' + (r.errs[0] ? r.errs[0].msg.slice(0, 100) : 'no error') + ' — update the test and CONSOLE-COVERAGE.md'); }
+    else if (r.errs.length) problems.push(id + ': ' + r.errs[0].cmd + ' → ' + r.errs[0].msg.slice(0, 140));
+  }
+  assert.deepEqual(problems, []);
+});

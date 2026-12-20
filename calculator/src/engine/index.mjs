@@ -5,6 +5,11 @@ import { context, GMError, need } from './lib/frame.mjs';
 import { RRNG } from './lib/rng.mjs';
 import { rnum } from './lib/frame.mjs';
 import { REGISTRY } from './registry.mjs';
+import * as LibDist from './lib/dist.mjs';
+import * as LibMvt from './lib/anova-mvt.mjs';
+import * as LibRq from './lib/regression-rq.mjs';
+import * as LibLa from './lib/linalg.mjs';
+import { faFit as LibFaFit, varimax as LibVarimax, oblimin as LibOblimin } from './methods/scales.mjs';
 import './methods/basic.mjs';
 import './methods/anova.mjs';
 import './methods/regression.mjs';
@@ -58,3 +63,5 @@ export function gmRun(packet) {
   };
 }
 export { rnum };
+// build .142: the same distributions and fitters the Tests menu uses, for the console's Stata-layout commands
+export const lib = { dist: LibDist, mvt: LibMvt, rq: LibRq, la: LibLa, fa: { faFit: LibFaFit, varimax: LibVarimax, oblimin: LibOblimin } };

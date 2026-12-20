@@ -432,7 +432,7 @@
     { const ne = !svy && this.cqNoObs ? this.cqNoObs(body) : ''; if (ne) { this.setState({ mfCmdErr: ne, mfCmdOk: '' }); return true; } }
     if (this._raw && this._raw.n === 0 && /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|pwcorr|cor|corr|correlate|ttest|oneway|anova|regress|reg|logit|logistic|ologit|probit|poisson|mlogit|nbreg|qreg|ranksum|kwallis|signrank|prtest|bitest|mcc|pwmean|histogram|hist|scatter|twoway|tw|graph|gr|line|tsline|kdensity|spearman|sdtest|swilk|ci|proportion|prop|mean|tabstat|table|xtreg|mixed|melogit|mepoisson|menbreg|stcox|streg|sts|stset|pca|factor|alpha|margins|cluster|lasso|elasticnet|bootstrap|levelsof|misstable|xtile|egen)$/.test(v0)) { this.setState({ mfCmdErr: 'no observations — the dataset has 0 observations; add them with  set obs 100  or type them in the Data Editor', mfCmdOk: '' }); return true; }
     if (!svy && v0 === 'xtset') { const mm = body.match(/^xtset\s+(\w+)\s+(\w+)/i), L = mm ? this.cxVarlist(mm[1] + ' ' + mm[2]) : null; if (L && !L.bad.length && L.vars.length === 2) this._cpXt = { id: L.vars[0], t: L.vars[1] }; return false; }
-    const ENG = /^(ranksum|signrank|kwallis|prtest|prtesti|bitest|bitesti|mcc|anova|pwmean|mlogit|probit|nbreg|qreg|mixed|xtmixed|melogit|mepoisson|menbreg|xtreg|stset|sts|stcox|streg|pca|factor|rotate|misstable|cluster|duplicates|lasso|elasticnet|bootstrap)$/;
+    const ENG = /^(ranksum|signrank|kwallis|prtest|prtesti|bitest|bitesti|mcc|mcci|anova|pwmean|mlogit|probit|nbreg|qreg|mixed|xtmixed|melogit|mepoisson|menbreg|xtreg|stset|sts|stcox|streg|pca|factor|rotate|misstable|cluster|duplicates|lasso|elasticnet|bootstrap)$/;
     const TAB = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab2)$/;
     if (svy) { if (!/^(mean|total|proportion|prop|ta|tab|tabu|tabul|tabula|tabulat|tabulate)$/.test(v0)) return false; }
     else if (!ENG.test(v0) && !(TAB.test(v0) && /,.*\bexact\b/i.test(body))) return false;
@@ -449,7 +449,9 @@
       if (stat === 'median' && !/^d/i.test(b[5] || '')) return fail('r(p50) needs  summarize ' + b[3] + ', detail');
       const reps = O.reps !== undefined ? Number(O.reps) : 999, seed = O.seed !== undefined ? Number(O.seed) : 1729;
       if (!(Number.isInteger(reps) && reps >= 50)) return fail('reps() takes a whole number of 50 or more');
-      return this.cpEngRun('bootstrap', { y: [this.cpVar(b[3])] }, { statistic: stat, repetitions: reps, seed }, { ifs: b[4] || '', O });
+      // build .142: what estat bootstrap needs to name the command and the statistic
+      this._cpBoot = { cmd: 'summarize ' + this.cpVar(b[3]) + (b[5] ? ', ' + b[5] : ''), exp: 'r(' + b[1].toLowerCase() + ')' };
+      return this.cpEngRun('bootstrap', { y: [this.cpVar(b[3])] }, { statistic: stat, repetitions: reps, seed, stata: true }, { ifs: b[4] || '', O });
     }
     // mixed models: the random part after ||
     let rePart = '';
@@ -457,7 +459,7 @@
     const P = this.cxSplit(body), O = this.cxOpts(P.opt), T = P.toks, V = t => this.cpVar(t), one = t => (t ? V(t) : null);
     let reOpts = {}; if (rePart) { const ci = rePart.indexOf(','); if (ci >= 0) { reOpts = this.cxOpts(rePart.slice(ci + 1)); rePart = rePart.slice(0, ci).trim(); } Object.assign(O, reOpts); }
     const ctx = { ifs: P.ifs, O };
-    if (P.wt && !svy) return fail(v0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']  (for survey weights: svyset, then svy: …)');
+    if (P.wt && !svy && v0 !== 'mcc') return fail(v0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']  (for survey weights: svyset, then svy: …)');
     if (/\sin\s+-?\d/.test(body)) return fail('in ranges are not available with ' + v0 + ' here — use if');
     // build .111: these five are computed and printed as Stata does (src/console-more.js)
     if (!svy && this.cqTests && /^(ranksum|kwallis|signrank|prtest|bitest)$/.test(v0)) return this.cqTests(body, v0, fail);
@@ -515,7 +517,9 @@
         if (x.length === 4) { const n1 = N(x[0], '1'), n2 = N(x[2], '2'); return this.cpEngRun('prop2', {}, { trials1: n1, successes1: cnt(n1, x[1], '1'), trials2: n2, successes2: cnt(n2, x[3], '2') }, Object.assign(ctx, { mode: 'summary' })); }
         return fail('prtesti: use  prtesti #obs #p #p0   (one sample)   or   prtesti #obs1 #p1 #obs2 #p2   (two samples); add , count for counts');
       }
-      case 'mcc': { only(); if (T.length !== 2) return fail('mcc: use  mcc exposed_case exposed_control'); return this.cpEngRun('mcnemar_exact', { y: [V(T[1])], y2: [V(T[0])] }, {}, ctx); }
+      // build .142: computed and printed as Stata does (src/console-more.js)
+      case 'mcc': return this.cqMcc(body, fail, false);
+      case 'mcci': return this.cqMcc(body, fail, true);
       case 'anova': {
         only('partial', 'sequential'); if (O.sequential) return fail('sequential sums of squares are not available here — anova reports partial (type III) sums of squares, as Stata does by default');
         if (T.length < 2) return fail('anova: use  anova y a b   or   anova y a##b   or   anova y a c.x');
@@ -526,14 +530,8 @@
         if (hash && facs.length > 2 && !T.slice(1).some(t => (t.match(/##/g) || []).length === facs.length - 1)) return fail('with three or more factors only the full factorial is available here:  anova y a##b##c');
         return this.cpEngRun('factorial', { y: [y], factors: facs }, { ss: 'III', interactions: hash }, ctx);
       }
-      case 'pwmean': {
-        only('over', 'mcompare', 'effects', 'cimeans', 'pveffects', 'cieffects'); const y = T.length === 1 ? V(T[0]) : null, g = one(O.over); if (!y || !g) return fail('pwmean: use  pwmean y, over(group) mcompare(tukey)');
-        const mc = String(O.mcompare || 'noadjust').toLowerCase();
-        if (/^tuk/.test(mc)) return this.cpEngRun('tukey', { y: [y], group: [g] }, {}, ctx);
-        if (/^dun/.test(mc)) return this.cpEngRun('dunnett', { y: [y], group: [g] }, {}, ctx);
-        if (/^(bon|noadj)/.test(mc)) return this.cpEngRun('pairwise', { y: [y], group: [g] }, { adjust: /^bon/.test(mc) ? 'bonferroni' : 'none', rank: false }, ctx);
-        return fail('mcompare(' + mc + ') is not available here — use tukey, dunnett, bonferroni or noadjust');
-      }
+      // build .142: computed in the console as Stata does (pooled variance, Stata's layout); see cqPwmean
+      case 'pwmean': return this.cqPwmean(body, fail);
       case 'mlogit': case 'probit': case 'nbreg': case 'qreg': {
         if (v0 === 'qreg') only('quantile'); else if (v0 === 'mlogit') only('baseoutcome', 'rrr'); else only();
         // build .123: mlogit replay (mlogit, rrr) shows the last fit again with the display options
@@ -552,7 +550,7 @@
         return this.cpEngRun({ mlogit: 'multinomial', probit: 'probit', nbreg: 'negbin', qreg: 'quantile' }[v0], { y: [y], predictors: X.vars.filter(v => v !== y) }, opts, Object.assign(ctx, { treat: X.treat }));
       }
       case 'mixed': case 'xtmixed': case 'melogit': case 'mepoisson': case 'menbreg': {
-        only('reml', 'mle', 'ml', 'covariance', 'intmethod', 'stddeviations', 'variance');
+        only('reml', 'mle', 'ml', 'covariance', 'intmethod', 'intpoints', 'stddeviations', 'variance');
         const re = rePart.match(/^(\w+)\s*:\s*(.*)$/); if (!re) return fail(v0 + ': write the group as  || id:   (e.g.  ' + v0 + ' y x || id:)');
         const id = V(re[1]), sl = re[2].trim().split(/\s+/).filter(Boolean); if (sl.length > 1) return fail('one random slope at most here:  || id: x');
         if (T.length < 2) return fail(v0 + ' needs an outcome and at least one predictor');
@@ -563,9 +561,17 @@
         const cov = !slope ? '' : !O.covariance || /^ind/i.test(O.covariance) ? 'independent' : /^un/i.test(O.covariance) ? 'unstructured' : '';
         if (slope && !cov) return fail('covariance(' + O.covariance + ') is not available here — use covariance(independent) (Stata\'s default) or covariance(unstructured). Nothing was run.');
         if (slope && cov === 'independent' && !/mixed$/.test(v0)) return fail(v0 + ' with a random slope fits covariance(unstructured) only here; Stata\'s default is independent. Add  , covariance(unstructured)  to run it. Nothing was run.');
-        if (O.intmethod && !/^(lap|laplace)/i.test(String(O.intmethod))) return fail('intmethod(' + O.intmethod + ') is not available here — the model is fitted by the Laplace approximation; type  , intmethod(laplace). Nothing was run.');
+        // build .142: melogit / mepoisson with a random intercept are fitted as Stata does: adaptive Gauss–Hermite quadrature
+        // (mvaghermite, 7 points, by default; mcaghermite, ghermite, laplace and intpoints() as typed), Stata's layout
+        const native = (v0 === 'melogit' || v0 === 'mepoisson') && !slope, im = String(O.intmethod || '').toLowerCase().trim();
+        const IM = !im ? 'mvaghermite' : /^mv/.test(im) ? 'mvaghermite' : /^mc/.test(im) ? 'mcaghermite' : /^gh/.test(im) ? 'ghermite' : /^lap/.test(im) ? 'laplace' : '';
+        if (!IM) return fail('intmethod(' + O.intmethod + ') is not one of mvaghermite, mcaghermite, ghermite or laplace');
+        if (!native && O.intmethod && IM !== 'laplace') return fail('intmethod(' + O.intmethod + ') is not available here with a random slope — the model is fitted by the Laplace approximation; type  , intmethod(laplace). Nothing was run.');
+        let ipts = 7; if (O.intpoints !== undefined) { ipts = Number(O.intpoints); if (!(Number.isInteger(ipts) && ipts >= 1 && ipts <= 128)) return fail('intpoints() takes a whole number from 1 to 128'); if (!native) return fail('intpoints() is not available here with a random slope. Nothing was run.'); if (IM === 'laplace' && ipts !== 1) return fail('intpoints() must be 1 with intmethod(laplace)'); }
         const opts = { randomSlope: slope, covariance: cov || 'unstructured' }; let note = '';
-        if (/mixed$/.test(v0)) { opts.reml = !!O.reml; opts.tight = true; } else { opts.family = { melogit: 'binomial', mepoisson: 'poisson', menbreg: 'negbin' }[v0]; if (!O.intmethod) note = 'note: fitted by the Laplace approximation, as  , intmethod(laplace); Stata\'s default (mvaghermite, 7 points) differs slightly'; }
+        if (/mixed$/.test(v0)) { opts.reml = !!O.reml; opts.tight = true; } else { opts.family = { melogit: 'binomial', mepoisson: 'poisson', menbreg: 'negbin' }[v0];
+          if (native) Object.assign(opts, { stata: true, intmethod: IM, intpoints: IM === 'laplace' ? 1 : ipts, intmethodTyped: !!O.intmethod, intpointsTyped: O.intpoints !== undefined });
+          else if (!O.intmethod) note = 'note: fitted by the Laplace approximation, as  , intmethod(laplace); Stata\'s default (mvaghermite, 7 points) differs slightly'; }
         return this.cpEngRun(/mixed$/.test(v0) ? 'mixed' : 'glmm', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [id] }, opts, Object.assign(ctx, { treat: X.treat, note }));
       }
       case 'xtreg': {
@@ -579,7 +585,9 @@
         if (vc && !robust && !/^(conventional|oim|ols)$/i.test(vc)) return fail('vce(' + vc + ') is not available with xtreg here — use vce(robust) or vce(cluster ' + xt.id + '). Nothing was run.');
         if (clv && V(clv) !== xt.id) return fail('xtreg clusters by the panel variable here: vce(cluster ' + xt.id + '). Nothing was run.');
         if (robust && !fe) return fail('xtreg, re with vce(robust) is not available here yet (xtreg, fe vce(robust) is). Nothing was run.');
-        return this.cpEngRun(fe ? 'panel_fe' : 'panel_re', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [xt.id], time: [xt.t] }, { stata: true, robust }, Object.assign(ctx, { treat: X.treat, note: '' }));
+        // build .142: the logged command carries the vce() that was typed (it always said vce(cluster id))
+        const vceText = vc || (O.robust ? 'robust' : clv ? 'cluster ' + clv : '');
+        return this.cpEngRun(fe ? 'panel_fe' : 'panel_re', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [xt.id], time: [xt.t] }, { stata: true, robust, vceText }, Object.assign(ctx, { treat: X.treat, note: '' }));
       }
       case 'stset': return this.cpStset(body, P, O, fail);
       case 'sts': case 'stcox': case 'streg': {
@@ -587,7 +595,7 @@
         const base = { time: [st.t], event: [st.d] };
         if (v0 === 'sts') {
           const sub = (T[0] || '').toLowerCase();
-          if (/^(l|li|lis|list|g|gr|gra|grap|graph)$/.test(sub)) { only('by', 'at', 'compare'); if (T.length > 1) return fail('sts ' + sub + ' takes no variables; groups go in by()'); const g = one(O.by); return this.cpEngRun('km', g ? Object.assign(base, { group: [g] }) : base, /^l/.test(sub) ? { stata: 'list' } : {}, ctx); }
+          if (/^(l|li|lis|list|g|gr|gra|grap|graph)$/.test(sub)) { only('by', 'at', 'compare'); if (T.length > 1) return fail('sts ' + sub + ' takes no variables; groups go in by()'); const g = one(O.by); return this.cpEngRun('km', g ? Object.assign(base, { group: [g] }) : base, /^l/.test(sub) ? { stata: 'list' } : { stata: 'graph' }, ctx); }
           if (/^(t|te|tes|test)$/.test(sub)) { only('logrank'); if (T.length !== 2) return fail('sts test: use  sts test group'); return this.cpEngRun('km', Object.assign(base, { group: [V(T[1])] }), { stata: 'test' }, ctx); }
           return fail('sts: use  sts list, sts graph, by(group)  or  sts test group');
         }
@@ -598,7 +606,7 @@
         this._cpStLast = { v0, st, T: T.slice(), O: Object.assign({}, O) };
         const X = terms(T);
         // build .122: ties by Breslow's method, Stata's default (efron on request); it used Efron only, R's default
-        if (v0 === 'stcox') { only('efron', 'breslow', 'nohr'); return this.cpEngRun('cox', Object.assign(base, { predictors: X.vars }), { ties: O.efron ? 'efron' : 'breslow', stata: true, hr: !O.nohr }, Object.assign(ctx, { treat: X.treat, note: '' })); }
+        if (v0 === 'stcox') { only('efron', 'breslow', 'nohr'); return this.cpEngRun('cox', Object.assign(base, { predictors: X.vars }), { ties: O.efron ? 'efron' : 'breslow', tiesTyped: !!(O.efron || O.breslow), stata: true, hr: !O.nohr }, Object.assign(ctx, { treat: X.treat, note: '' })); }
         only('distribution', 'time', 'nohr');
         const dm = String(O.distribution || 'exponential').toLowerCase(), dist = /^e/.test(dm) ? 'exponential' : /^w/.test(dm) ? 'weibull' : /^(logn|ln)/.test(dm) ? 'lognormal' : /^(logl|ll)/.test(dm) ? 'loglogistic' : '';
         if (!dist) return fail('distribution() takes exponential, weibull, lognormal or loglogistic here');
@@ -607,24 +615,10 @@
         if (O.nohr && (O.time || /^log/.test(dist))) return fail('nohr goes with the hazard metric (weibull or exponential without time)');
         return this.cpEngRun('survreg', Object.assign(base, { predictors: X.vars }), { distribution: dist, stata: true, metric: O.time || /^log/.test(dist) ? 'aft' : 'ph', hr: !O.nohr }, Object.assign(ctx, { treat: X.treat, note: '' }));
       }
-      case 'pca': { only('covariance', 'components', 'mineigen'); const vars = list(T); if (vars.length < 2) return fail('pca needs two or more variables'); return this.cpEngRun('pca', { variables: vars }, { standardize: !O.covariance }, ctx); }
-      case 'factor': {
-        only('factors', 'ml', 'pf', 'ipf', 'pcf', 'mineigen'); const vars = list(T); if (vars.length < 3) return fail('factor needs three or more variables');
-        if (O.pcf) return fail('principal-component factoring (pcf) is not available here — use pf, ipf or ml');
-        let kmax = 1; while ((vars.length - kmax - 1) ** 2 >= vars.length + kmax + 1) kmax++;
-        const nf = O.factors !== undefined ? numArg(O.factors, 'factors()') : Math.min(2, kmax); if (!(Number.isInteger(nf) && nf >= 1 && nf < vars.length)) return fail('factors() takes a whole number from 1 to ' + (vars.length - 1));
-        const opts = { nfactors: nf, rotation: 'none', factorMethod: O.ml ? 'ml' : 'pa' };
-        this._cpFa = { variables: vars, options: opts, ifs: P.ifs };
-        const note = O.ml || O.ipf ? '' : 'note: principal factors are iterated, as  factor …, ipf';
-        return this.cpEngRun('efa', { variables: vars }, opts, Object.assign(ctx, { note }));
-      }
-      case 'rotate': {
-        only('varimax', 'promax', 'oblimin', 'quartimin', 'oblique', 'orthogonal');
-        const fa = this._cpFa; if (!fa) return fail('run factor first, e.g.  factor x1-x6, factors(2)');
-        if (O.oblimin && !O.oblique) return fail('rotate, oblimin is orthogonal in Stata; the calculator fits the oblique version — type  rotate, oblimin oblique');
-        const rot = O.promax ? 'promax' : O.oblimin ? 'oblimin' : O.quartimin ? 'quartimin' : 'varimax';
-        return this.cpEngRun('efa', { variables: fa.variables }, Object.assign({}, fa.options, { rotation: rot }), { ifs: fa.ifs, O: {} });
-      }
+      // build .142: pca, factor and rotate are computed and printed as Stata does (src/console-more.js)
+      case 'pca': return this.cqPca(body, fail);
+      case 'factor': return this.cqFactor(body, fail);
+      case 'rotate': return this.cqRotate(body, fail);
       case 'misstable': { only('all', 'showzeros'); const sub = (T[0] || '').toLowerCase(); if (!/^(sum|summ|summa|summar|summari|summariz|summarize|pat|patt|patte|patter|pattern|patterns)$/.test(sub)) return fail('misstable: use  misstable summarize [varlist]'); const vars = T.length > 1 ? list(T.slice(1)) : raw.names.slice(); return this.cpEngRun('missing', { variables: vars }, {}, ctx); }
       case 'cluster': {
         const sub = (T[0] || '').toLowerCase(); if (!/^(k|km|kmeans)$/.test(sub)) return fail('cluster: use  cluster kmeans x1 x2 x3, k(3)');

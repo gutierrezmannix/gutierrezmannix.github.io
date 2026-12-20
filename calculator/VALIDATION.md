@@ -139,7 +139,8 @@ command the calculator refuses in a case it supports.
 - **The 74 printed differences**, in 12 steps, are all in the 6th to 8th significant digit, and each was checked in R:
   - *Float storage* (7 steps: `regress gp100m`, `regress gpmw`, and `poisson`/`nbreg` with `offset(logexp)`).
     Stata stores a generated variable as float. R gives Stata's numbers when the variable is rounded to float, and the
-    calculator's when it is not.
+    calculator's when it is not. Since build .133 the calculator also stores `generate` as float; in build .142 the
+    manual cases with `offset(logexp)` were checked again (R-nbreg-1a, R-nbreg-1c, below).
   - *Convergence tolerance* (5 steps: `logit foreign mpg weight gear_ratio`, the `logistic` model with
     `c.age#c.age` and its `margins`, the `glm` cloglog Pearson statistic). Stata stops iterating at its default
     tolerance; the calculator goes further. A fit in R at a tolerance of 10⁻¹⁵ equals the calculator to every digit
@@ -307,9 +308,13 @@ new ones were added from [R] test, [R] estat ic, [R] margins and [R] logit poste
 large (a square of weight, in the millions): the generalized inverse dropped directions of the information matrix. It
 is now taken on the information scaled to a unit diagonal; the standard errors match R (nnet, rescaled data).
 
-**Where Stata stopped iterating early:** in R-nbreg-1a/1c (poisson and nbreg with an offset), R-glm-3 (IRLS) and
+**Where Stata stopped iterating early:** in R-nbreg-1c (nbreg with an offset), R-glm-3 (IRLS) and
 R-margins-17 (logistic), Stata's printed values differ from the exact maximum by 1–3 in the 7th digit. The case files
-keep both; Newton steps in R to a gradient of 10⁻¹⁶ give the calculator's values.
+keep both; Newton steps in R to a gradient of 10⁻¹⁶ give the calculator's values. Build .142 corrected two cases. In
+R-nbreg-1a (poisson with an offset) Stata did not stop early: the difference came from float storage. With `logexp`
+rounded to float, as Stata's `generate` and the calculator (since build .133) store it, the exact maximum is what
+Stata printed, and so is the calculator's output. R-nbreg-1c's exact values are now computed with the float offset;
+the 1960–1967 standard error is .7237205 (Stata .7237203; .7237204 with a double offset).
 
 ### What the check found, and what was fixed (builds .122 and .123)
 
