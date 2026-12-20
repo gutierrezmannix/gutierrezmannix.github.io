@@ -6675,7 +6675,7 @@ class Component extends DCLogic {
   }
   // the control in the data sentence: shown for a category variable with more than 12 values
   cbCatKeys(id, c) {
-    if (['coefficient', 'modelcompare', 'prediction', 'marginal', 'interaction', 'event', 'conjoint', 'hist', 'box', 'scatter', 'matrix', 'corrmap', 'paired', 'hexbin'].includes(id)) return ['facet'];
+    if (['coefficient', 'modelcompare', 'prediction', 'marginal', 'interaction', 'event', 'conjoint', 'hist', 'box', 'scatter', 'matrix', 'corrmap', 'paired', 'hexbin', 'qnorm', 'pnorm', 'ac', 'pac'].includes(id)) return ['facet'];
     return { pie: ['x', 'facet'], donut: ['x', 'facet'], bar: ['x'], dot: ['x'], groupbar: ['x', 'y'], stackcount: ['x', 'y'], stack: ['x', 'y'], likert: ['x'], gbox: ['x'], violin: ['x', 'facet'], line: ['group'], area: ['group'], panel: ['group'], multiline: ['group'], mean: ['x', 'facet'], proportion: ['x', 'facet'], dumbbell: ['x', 'facet'], slope: ['x', 'facet'], heatmap: ['x', 'group', 'facet'], density: ['group', 'facet'], scatterplain: ['group', 'facet'], smooth: ['group', 'facet'], survival: ['group', 'facet'] }[id] || [];
   }
   cbCatControl(id, k) {
@@ -6886,12 +6886,15 @@ class Component extends DCLogic {
     else if (id === 'groupbar' || id === 'stackcount') f.push(this.cbVarSel('x', 'For each category of', 'any'), this.cbVarSel('y', 'Split by', 'any'), this.cbChoice('stat', 'Show', [['count', 'Counts'], ['percent', '% within each category']], id === 'stackcount' ? 'count' : 'count'));
     else if (id === 'stack') f.push(this.cbVarSel('x', 'For each category of', 'any'), this.cbVarSel('y', 'Show the % of each', 'any'));
     else if (id === 'likert') { f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', 'Responses', 'any')); const lv = this.cbLevels(c.y, 9); f.push(this.cbText('order', 'Response order (low → high, separated by |)', lv.join('|'), 320), this.cbText('neutral', 'Neutral response (centered)', 'optional', 160)); }
-    else if (id === 'hist') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbText('bins', 'Number of bars (blank = automatic)', 'auto', 120), this.cbChoice('stat', 'Height', [['density', 'Density (Stata default)'], ['count', 'Count'], ['percent', 'Percent'], ['fraction', 'Fraction']], 'count'));
+    // build .146: Stata's bars (discrete, width(), start()) and the curves histogram, normal / kdensity draws over them
+    else if (id === 'hist') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbChoice('discrete', 'Bars', [['', 'Automatic'], ['yes', 'One bar per value (discrete)'], ['no', 'Equal-width bars']], ''), this.cbText('bins', 'Number of bars (blank = automatic)', 'auto', 120), this.cbText('width', 'Bar width (blank = automatic)', 'auto', 120), this.cbText('start', 'First bar starts at (blank = the smallest value)', 'min', 120), this.cbChoice('stat', 'Height', [['density', 'Density (Stata default)'], ['count', 'Count'], ['percent', 'Percent'], ['fraction', 'Fraction']], 'count'), this.cbChoice('curve', 'Curve over the bars', [['', 'None'], ['normal', 'Normal density (normal)'], ['kdensity', 'Kernel density (kdensity)'], ['both', 'Both']], ''));
+    else if (id === 'qnorm' || id === 'pnorm') f.push(this.cbVarSel('x', 'Numeric variable', 'num'));
+    else if (id === 'ac' || id === 'pac') { f.push(this.cbVarSel('x', 'Time series (tsset the data first)', 'num'), this.cbText('lags', 'Lags (blank = min(n/2 − 2, 40))', 'auto', 120), this.cbText('level', 'Confidence level (%)', String(+(100 * (1 - this.alpha())).toFixed(4)), 90)); if (id === 'pac') f.push(this.cbCheck('yw', 'Yule–Walker estimates (yw)')); }
     else if (id === 'box') f.push(this.cbVarSel('x', 'Numeric variable', 'num'));
     else if (id === 'gbox' || id === 'violin') { f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', 'Numeric variable', 'num')); if (id === 'violin') f.push(this.cbCheck('points', 'Show individual points')); }
-    else if (id === 'density') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbVarSel('group', 'Compare groups', 'any', true));
+    else if (id === 'density') { f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbVarSel('group', 'Compare groups', 'any', true), this.cbChoice('kernel', 'Kernel', [['', 'Epanechnikov (Stata’s default)'], ['gaussian', 'Gaussian (R’s default)'], ['biweight', 'Biweight'], ['triangle', 'Triangle'], ['rectangle', 'Rectangle'], ['cosine', 'Cosine'], ['parzen', 'Parzen'], ['epan2', 'Epanechnikov, other form (epan2)']], ''), this.cbText('bw', 'Half-width (blank = Stata’s rule)', 'auto', 120)); if (!c.group) f.push(this.cbCheck('normal', 'Add the normal density (normal)')); }
     else if (['line', 'area', 'panel', 'multiline'].includes(id)) f.push(...this.cbTlFields(id, c));
-    else if (['scatterplain', 'smooth', 'hexbin', 'scatter'].includes(id)) { f.push(this.cbVarSel('x', 'Across (X)', 'num'), this.cbVarSel('y', 'Up (Y)', 'num')); if (id !== 'hexbin' && id !== 'scatter') f.push(this.cbVarSel('group', 'Color by', 'any', true)); if (id === 'scatter') f.push(this.cbCheck('labels', 'Label points with')); if (id === 'scatter' && c.labels) f.push(this.cbVarSel('labVar', 'Label variable', 'any')); }
+    else if (['scatterplain', 'smooth', 'hexbin', 'scatter'].includes(id)) { f.push(this.cbVarSel('x', 'Across (X)', 'num'), this.cbVarSel('y', 'Up (Y)', 'num')); if (id !== 'hexbin' && id !== 'scatter') f.push(this.cbVarSel('group', 'Color by', 'any', true)); if (id === 'scatter') f.push(this.cbCheck('labels', 'Label points with')); if (id === 'scatter' && c.labels) f.push(this.cbVarSel('labVar', 'Label variable', 'any')); if (id === 'smooth') f.push(this.cbText('lbw', 'Bandwidth: share of the data in each window (blank = 0.8)', '0.8', 120), this.cbCheck('lmean', 'Running mean instead of a line (mean)')); }
     else if (id === 'matrix' || id === 'corrmap') { const vars = c.vars || [], max = id === 'matrix' ? 6 : 12; f.push(this.tlField('Numeric variables (' + (id === 'matrix' ? '2–6' : '2–12') + ')', this.tlSelect('', [['', vars.length >= max ? 'Maximum reached' : '+ add a variable']].concat(this.cbNumeric().filter(v => !vars.includes(v.name)).map(v => [v.name, v.name])), val => { if (val && vars.length < max) this.cbSet({ vars: [...vars, val] }); }, 'Add a variable'), vars.length ? h('div', { className: 'tl-row' }, vars.map(v => this.tlChip(v + ' ×', true, () => this.cbSet({ vars: vars.filter(x => x !== v) }), { key: v }))) : null)); }
     else if (id === 'heatmap') f.push(this.cbVarSel('x', 'Columns', 'any'), this.cbVarSel('group', 'Rows', 'any'), this.cbVarSel('y', 'Mean of', 'num'));
     else if (id === 'mean' || id === 'proportion') f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', id === 'mean' ? 'Mean of' : 'Share equal to 1 of (0/1 variable)', 'num'));
@@ -6903,7 +6906,7 @@ class Component extends DCLogic {
       f.push(this.cbChoice('source', 'Results from', sources, 'columns'));
       if ((c.source || 'columns') === 'columns') { const catE = ['coefficient', 'modelcompare', 'marginal', 'conjoint'].includes(id); f.push(this.cbVarSel('x', catE ? 'Term or level' : 'X value', catE ? 'any' : 'num'), this.cbVarSel('y', 'Estimate', 'num'), this.cbVarSel('lo', 'Lower bound', 'num', id === 'conjoint'), this.cbVarSel('hi', 'Upper bound', 'num', id === 'conjoint'), this.cbVarSel('group', id === 'modelcompare' ? 'Model' : 'Group', 'any', true)); if (id === 'conjoint') f.push(this.cbVarSel('attr', 'Attribute (feature)', 'any', true), this.cbChoice('refLine', 'Reference line at', [['0', '0 (AMCE)'], ['0.5', '0.5 (marginal means)']], '0')); }
     }
-    const canFacet = !['corrmap', 'matrix', 'paired', 'panel', 'hist', 'box', 'bar', 'dot', 'stack', 'gbox', 'line', 'area', 'multiline', 'scatter', 'pie', 'donut'].includes(id) && !(est && c.source && c.source !== 'columns');
+    const canFacet = !['corrmap', 'matrix', 'paired', 'panel', 'hist', 'box', 'bar', 'dot', 'stack', 'gbox', 'line', 'area', 'multiline', 'scatter', 'pie', 'donut', 'qnorm', 'pnorm', 'ac', 'pac'].includes(id) && !(est && c.source && c.source !== 'columns');
     if (canFacet) f.push(this.cbVarSel('facet', 'One chart per (optional)', 'any', true));
     for (const k of this.cbCatKeys(id, c)) { const el = this.cbCatControl(id, k); if (el) f.push(el); }
     return f;
@@ -6991,7 +6994,7 @@ class Component extends DCLogic {
   // compute the chart model(s) — memoized on everything that changes the numbers, so restyling is instant
   cbBuild(id) {
     const S = this.state, E = this._E, c = this.cbC(), w = this.wRawArr(), mask = this.mask();   // build .117: weighted counts and sums in the weights' units
-    const dataKey = JSON.stringify([id, ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'tstep', 'ci', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'order', 'neutral', 'sort', 'other', 'missing', 'bins', 'points', 'source', 'attr', 'refLine', 'labVar', 'labels', 'grp'].map(k => c[k]), S.weightVar, this.filterSig(), S.dver || 0, this.alpha()]);
+    const dataKey = JSON.stringify([id, ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'tstep', 'ci', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'order', 'neutral', 'sort', 'other', 'missing', 'bins', 'points', 'source', 'attr', 'refLine', 'labVar', 'labels', 'grp', 'discrete', 'width', 'start', 'curve', 'kernel', 'bw', 'normal', 'npts', 'tw', 'lbw', 'lmean', 'noweight', 'lags', 'level', 'yw'].map(k => c[k]), S.weightVar, this.filterSig(), S.dver || 0, this.alpha()]);
     return this.memo('cb|' + dataKey, () => {
       // build .117: labelled codes keep their code order in bars, stacks and Likert charts
       const vl = this._raw.vlabs || {}, rank = new Map(); ['x', 'group', 'y', 'facet'].forEach(k => { const v = c[k], L = v && vl[v]; if (L) for (const [code, lab] of (L instanceof Map ? L.entries() : L)) { const n = Number(code); if (isFinite(n) && !rank.has(String(lab))) rank.set(String(lab), n); } });
@@ -7014,10 +7017,29 @@ class Component extends DCLogic {
     if (id === 'hist' || id === 'box') { need('x'); const d = E.descNum(this.nvA(c.x), w); if (!(d.n >= 2)) throw Error('Not enough valid values.'); roles.series = null;
       if (id === 'box') return { models: [{ type: 'box', groups: [E.cbBoxStats(c.x, d)], seriesKeys: [c.x], xTitle: c.x, n: d.n, excluded: d.missing, table: [[c.x, d.n, d.mn, d.q1, d.med, d.q3, d.mx, d.mean]], headers: ['Variable', 'n', 'Min', 'Q1', 'Median', 'Q3', 'Max', 'Mean'], note: 'Box = middle half of the values (Q1 to Q3); line = median; diamond = mean; whiskers reach 1.5 × the box length.' }], data: d, roles };
       // build .133: Stata's histogram heights: density (its default), fraction, percent or frequency
-      const bins = E.cbHistBins(d, +c.bins || 0), st = c.stat || 'count', pct = st === 'percent', tot = bins.reduce((t, b) => t + b.c, 0);
+      // build .146: Stata's bars (its default number, discrete, width(), start()), and histogram, normal / kdensity: the
+      // normal density (the data's mean and sd) and the kernel density (twoway kdensity: Epanechnikov, 300 points over the
+      // data's range), each scaled to the bars' heights (× width for fractions, × 100 × width for percents, × N × width for counts)
+      const bins = E.cbHistBins(d, +c.bins || 0, { discrete: c.discrete === 'yes' ? true : c.discrete === 'no' ? false : undefined, width: c.width, start: c.start }), spec = bins.spec, st = c.stat || 'count', pct = st === 'percent', tot = bins.reduce((t, b) => t + b.c, 0);
       bins.forEach(b => { b.c = st === 'percent' ? 100 * b.c / tot : st === 'fraction' ? b.c / tot : st === 'density' ? b.c / (tot * ((b.b - b.a) || 1)) : b.c; });
-      const yT = { percent: 'Percent', fraction: 'Fraction', density: 'Density' }[st] || (w ? 'Weighted count' : 'Count');
-      return { models: [{ type: 'xy', bins, series: [], seriesKeys: ['All'], zero: true, pct, xTitle: c.x, yTitle: yT, n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', yT], note: bins.length + ' bars of equal width' + (+c.bins ? '' : ' (Freedman–Diaconis rule)') + '.' }], data: d, roles }; }
+      const yT = { percent: 'Percent', fraction: 'Fraction', density: 'Density' }[st] || (w ? 'Weighted count' : 'Frequency');
+      const scale = st === 'density' ? 1 : st === 'fraction' ? spec.width : st === 'percent' ? 100 * spec.width : tot * spec.width, series = [], cv = c.curve || '';
+      if (cv === 'normal' || cv === 'both') series.push({ key: 'Normal density', pts: E.cbNormalPts(d.mean, d.sd, E.cbGrid(bins[0].a, bins[bins.length - 1].b, 300), scale), style: 'line', markers: false });
+      let kdeH = null; if (cv === 'kdensity' || cv === 'both') { const k = E.cbKdeStata(E.cbWStats(d.xs, w ? d.ws : null), { n: 300 }); kdeH = k.h; series.push({ key: 'Kernel density', pts: k.pts.map(q => ({ x: q.x, y: q.y * scale })), style: 'line', markers: false }); }
+      const f6 = v => String(+(+v).toPrecision(8)), how = spec.discrete ? 'One bar per value (discrete), ' + f6(spec.width) + ' wide, from ' + f6(spec.start) : spec.k + ' bars ' + f6(spec.width) + ' wide from ' + f6(spec.start) + (spec.rule ? ' (Stata’s rule: min(√N, 10·log₁₀N) bars)' : '');
+      return { models: [{ type: 'xy', bins, series, seriesKeys: ['All', ...series.map(q => q.key)], binSpec: spec, kdeH, zero: true, pct, xTitle: c.x, yTitle: yT, n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', yT], note: how + '. A value on an edge counts in the bar to its right.' + (series.length ? ' The curve' + (series.length > 1 ? 's are' : ' is') + ' scaled to the bars, as Stata’s histogram, ' + (cv === 'both' ? 'normal kdensity' : cv) + ' draws ' + (series.length > 1 ? 'them' : 'it') + '.' : '') }], data: d, roles }; }
+    // build .146: qnorm and pnorm ([R] Diagnostic plots), with the 45-degree line
+    if (id === 'qnorm' || id === 'pnorm') { need('x'); const D = E.gmLib.dist, q = E.cbQnormPts(this.nvA(c.x), p => D.qnorm(p), z => D.pnorm(z), id); roles.series = null;
+      const stride = Math.max(1, Math.ceil(q.pts.length / 4000)), pts = q.pts.filter((p, i) => i % stride === 0 || i === q.pts.length - 1).map(p => ({ x: p.x, y: p.y, k: 'All', t: (id === 'qnorm' ? 'Inverse Normal ' : 'P[i] ') + E.cbFmt(p.x) + ' · ' + E.cbFmt(p.y) }));
+      const lo = id === 'qnorm' ? Math.min(pts[0].x, pts[0].y) : 0, hi = id === 'qnorm' ? Math.max(pts[pts.length - 1].x, pts[pts.length - 1].y) : 1;
+      return { models: [{ type: 'xy', points: pts, series: [{ key: '45-degree line', pts: [{ x: lo, y: lo }, { x: hi, y: hi }], style: 'fit' }], seriesKeys: ['All'], xTitle: id === 'qnorm' ? 'Inverse Normal' : 'Empirical P[i] = i/(N+1)', yTitle: id === 'qnorm' ? c.x : 'Normal F[(' + c.x + '-m)/s]', n: q.n, excluded: 0, table: q.pts.map((p, i) => [i + 1, p.x, p.y]), headers: ['i', id === 'qnorm' ? 'Inverse Normal' : 'P[i] = i/(N+1)', id === 'qnorm' ? c.x : 'Normal F'], note: id === 'qnorm' ? 'Each value, sorted, against the normal quantile with the same mean (' + E.cbFmt(q.mean) + ') and SD (' + E.cbFmt(q.sd) + '): Φ⁻¹(i/(N+1)). On the line = normal; bends at the ends = heavier or lighter tails.' : 'The normal probability of each value, Φ((x − mean)/SD), against i/(N+1). It is most sensitive in the middle of the distribution; qnorm shows the tails.' }], data: q, roles }; }
+    // build .146: ac and pac ([TS] corrgram): spikes with Bartlett's MA(q) bands (ac) or ±z/√n (pac), on the tsset order
+    if (id === 'ac' || id === 'pac') { need('x'); const x = this.cbTsValues(c.x), n = x.length; roles.series = null;
+      let K = +c.lags > 0 ? Math.round(+c.lags) : Math.min(Math.floor(n / 2) - 2, 40); if (K > n - 1) K = n - 1; if (!(K >= 1)) throw Error('Too few observations (' + n + ') for autocorrelations.');
+      const r = this.ctAcf(x, K, id === 'pac' && !!c.yw), lvl = +c.level > 0 && +c.level < 100 ? +c.level : +(100 * (1 - this.alpha())).toFixed(4), z = E.gmLib.dist.qnorm(1 - (1 - lvl / 100) / 2);
+      const vals = id === 'ac' ? r.ac : r.pac; let cum = 0; const se = vals.map((_, i) => { if (id === 'pac') return 1 / Math.sqrt(n); const v = Math.sqrt((1 + 2 * cum) / n); cum += r.ac[i] ** 2; return v; });
+      const series = [{ key: 'band', band: true, pts: vals.map((_, i) => ({ x: i + 1, y: 0, lo: -z * se[i], hi: z * se[i] })) }, { key: c.x, pts: vals.map((v, i) => ({ x: i + 1, y: v, lo: 0, hi: v })).filter(p => Number.isFinite(p.y)), ciBars: true }];
+      return { models: [{ type: 'xy', series, seriesKeys: [c.x], xr: [0, K], xTitle: 'Lag', yTitle: (id === 'ac' ? 'Autocorrelations of ' : 'Partial autocorrelations of ') + c.x, subtitle: id === 'ac' ? 'Bartlett’s formula for MA(q) ' + lvl + '% confidence bands' : lvl + '% Confidence bands [se = 1/sqrt(n)]', n, excluded: 0, table: vals.map((v, i) => [i + 1, v, -z * se[i], z * se[i]]), headers: ['Lag', id === 'ac' ? 'AC' : 'PAC', 'Band from', 'Band to'], note: id === 'ac' ? 'Autocorrelation at each lag (R(v)/R(0)); the band is ± z × √((1 + 2·Σ earlier AC²)/n), Bartlett’s formula.' : (c.yw ? 'Yule–Walker' : 'Regression-based (Stata’s default)') + ' partial autocorrelations; the band is ± z/√n.' }], data: null, roles }; }
     if (id === 'gbox') { need('x', 'y'); const G = E.groupsOf(lab(c.x), this.nvA(c.y), w, 40), L = G.levels.filter(g => g.n >= 2 && isFinite(g.sd)).sort((a, b) => E.cbNatural(a.label, b.label)); if (L.length < 1) throw Error('Need at least one group with 2 or more values.'); roles.series = c.x;
       return { models: [{ type: 'box', groups: L.map(g => E.cbBoxStats(String(g.label), g)), seriesKeys: L.map(g => String(g.label)), showN: true, yTitle: c.y, xTitle: c.x, n: L.reduce((t, g) => t + g.n, 0), excluded: 0, table: L.map(g => [g.label, g.n, g.q1, g.med, g.q3, g.mean]), headers: ['Group', 'n', 'Q1', 'Median', 'Q3', 'Mean'], note: [G.capped ? 'Showing the 40 largest of ' + G.totalLevels + ' groups.' : '', (() => { const dr = G.levels.filter(g => !(g.n >= 2 && isFinite(g.sd))); return dr.length ? (dr.length === 1 ? 'Not drawn: "' + dr[0].label + '" has a single value.' : 'Not drawn: ' + dr.length + ' groups with a single value (' + dr.slice(0, 4).map(g => g.label).join(', ') + (dr.length > 4 ? '…' : '') + ').') : ''; })()].filter(Boolean).join(' ') }], data: G, roles }; }   /* build .117: dropped groups are named */
     if (['line', 'area', 'panel', 'multiline'].includes(id)) return this.cbTlCompute(id, c, w, mask, need, num, lab, roles);
@@ -7057,9 +7079,18 @@ class Component extends DCLogic {
     if (['density', 'scatterplain', 'smooth', 'survival'].includes(id)) roles.series = c.group || null;
     if (id === 'violin') roles.series = c.x; if (id === 'slope') roles.series = c.x; if (id === 'heatmap') { roles.cats = c.x; roles.series = c.group; roles.rows = c.group; }
     if (['mean', 'proportion', 'dumbbell'].includes(id)) roles.cats = c.x;
-    const models = this.cbPanels(d, rr => E.cbModel(id, rr, { critical: crit, points: !!c.points, lo: c.lo, y: c.y, x: c.x, firstLabel: c.lo, secondLabel: c.y }));
+    const models = this.cbPanels(d, rr => E.cbModel(id, rr, { critical: crit, points: !!c.points, lo: c.lo, y: c.y, x: c.x, firstLabel: c.lo, secondLabel: c.y, grouped: !!c.group, tw: !!c.tw, kernel: c.kernel, bw: c.bw, normal: !!c.normal && !c.group, npts: c.npts, nobs: this._raw ? this._raw.n : 0, lbw: c.lbw, lmean: !!c.lmean, noweight: !!c.noweight }));
     if (id === 'heatmap') models.forEach(m => { m.xTitle = c.x; m.yTitle = c.group; m.valueTitle = 'Mean of ' + c.y; });
     return { models, data: d, roles };
+  }
+  // build .146: the series ac and pac draw: the tsset time order, the page's rows, no gaps (as corrgram here)
+  cbTsValues(v) {
+    const I = this.ctIndex(); if (I.ts.u) throw Error('ac and pac draw one time series; the data are tsset with a panel variable.');
+    if (I.rep) throw Error('repeated time values in sample');
+    const a = this.nvA(v), rows = []; for (let i = 0; i < I.N; i++) if (Number.isFinite(I.ta[i]) && Number.isFinite(a[i])) rows.push(i);
+    rows.sort((p, q) => I.ta[p] - I.ta[q]); if (rows.length < 4) throw Error('Not enough observations.');
+    for (let k = 1; k < rows.length; k++) if (I.ta[rows[k]] - I.ta[rows[k - 1]] > I.ts.d * 1.0000001) throw Error('The series has gaps in time (missing periods or rows left out); ac and pac need it without gaps here.');
+    return Float64Array.from(rows, i => a[i]);
   }
   cbPanels(d, fn) {
     if (!d.panels || d.panels.size <= 1) return [fn(d)];
@@ -7145,6 +7176,8 @@ class Component extends DCLogic {
       if (this.cbTlCoded(s2)) return (s2 === 'score' ? 'Mean score: ' : s2 === 'eachn' ? 'Number giving each answer: ' : s2 === 'one' ? '% answering ' + this.cbOneName(c) + ': ' : '') + q + ', by ' + xw + (c.group ? ' and ' + c.group : '');
       return ({ mean: 'Mean of ', sum: 'Sum of ', pct: '% equal to 1 of ', count: 'Number of rows' }[s2]) + (s2 === 'count' ? '' : y || '…') + ' by ' + xw + (c.group ? ' and ' + c.group : ''); }
     if (id === 'hist' || id === 'box') return 'Distribution of ' + (c.x || '…');
+    if (id === 'qnorm') return 'Normal quantile plot of ' + (c.x || '…'); if (id === 'pnorm') return 'Normal probability plot of ' + (c.x || '…');
+    if (id === 'ac') return 'Autocorrelations of ' + (c.x || '…'); if (id === 'pac') return 'Partial autocorrelations of ' + (c.x || '…');
     if (['gbox', 'violin', 'mean', 'proportion'].includes(id)) return (id === 'proportion' ? '% equal to 1 of ' : id === 'mean' ? 'Mean of ' : '') + (c.y || '…') + ' by ' + (c.x || '…');
     if (['scatter', 'scatterplain', 'smooth', 'hexbin'].includes(id)) return (c.y || '…') + ' and ' + (c.x || '…');
     if (id === 'density') return 'Distribution of ' + (c.x || '…') + (c.group ? ' by ' + c.group : '');
@@ -7297,6 +7330,7 @@ class Component extends DCLogic {
     const R = (x, y, w, hh, f) => kids.push(h('rect', { key: 'r' + kids.length, x, y, width: w, height: hh, fill: f || G }));
     if (k === 'bars') [[6, 18, 10, 18], [20, 8, 10, 28], [34, 24, 10, 12], [48, 14, 10, 22]].forEach(r => R(...r));
     else if (k === 'hist') [[6, 28, 9, 8], [15, 16, 9, 20], [24, 6, 9, 30], [33, 14, 9, 22], [42, 26, 9, 10]].forEach(r => R(...r));
+    else if (k === 'acf') { R(2, 14, 60, 12, '#C9D6CE'); kids.push(h('line', { key: 'z', x1: 2, x2: 62, y1: 20, y2: 20, stroke: '#9A917F' })); [[8, 3], [18, 9], [28, 15], [38, 25], [48, 17], [58, 23]].forEach((q, i) => kids.push(h('line', { key: 'l' + i, x1: q[0], x2: q[0], y1: 20, y2: q[1], stroke: D, strokeWidth: 2 }), h('circle', { key: 'c' + i, cx: q[0], cy: q[1], r: 2.6, fill: D }))); }
     else if (k === 'pie') kids.push(h('circle', { key: 'a', cx: 32, cy: 20, r: 16, fill: '#C9D6CE' }), h('path', { key: 'b', d: 'M32,20 L32,4 A16,16 0 0 1 47.2,25 Z', fill: D }));
     else if (k === 'line') kids.push(h('polyline', { key: 'a', points: '4,30 16,27 28,28 40,16 52,12 60,8', fill: 'none', stroke: G, strokeWidth: 3 }), h('polyline', { key: 'b', points: '4,34 16,33 28,33 40,26 52,24 60,20', fill: 'none', stroke: O, strokeWidth: 3 }));
     else if (k === 'scatter') { [[8, 30], [16, 26], [22, 28], [30, 20], [38, 18], [46, 12], [54, 10]].forEach((q, i) => kids.push(h('circle', { key: i, cx: q[0], cy: q[1], r: 2.6, fill: G }))); kids.push(h('line', { key: 'l', x1: 4, y1: 32, x2: 60, y2: 8, stroke: O, strokeWidth: 2 })); }
@@ -8206,7 +8240,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-20.145') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-20.146') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9427,7 +9461,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-20.145 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-20.146 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -9579,7 +9613,7 @@ class Component extends DCLogic {
     this.setState({ mfCmdErr: '', mfCmdOk: '' }, () => {
       try { this.runCmdLine(s); } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e) }); }
       setTimeout(() => {
-        if (this.cqChartSync && (this.cqPlotSig() !== plotSig0 || (this.state.tab === 'plots' && !this.state.mfCmdErr && /^(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr)\b/i.test(s)))) { const note = this.cqChartSync(s); graphOpened = this.state.tab === 'plots'; if (note) this._cpGraphNote = note; }
+        if (this.cqChartSync && (this.cqPlotSig() !== plotSig0 || (this.state.tab === 'plots' && !this.state.mfCmdErr && /^(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|qnorm|pnorm|ac|pac|lowess)\b/i.test(s)))) { const note = this.cqChartSync(s); graphOpened = this.state.tab === 'plots'; if (note) this._cpGraphNote = note; }
         const S = this.state;
         if (S.mfCmdErr) { this.cpNote(s, S.mfCmdErr, 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
         const settle = () => {
@@ -9890,6 +9924,8 @@ class Component extends DCLogic {
     }
     return { stata: ST, r: R };
   }
+  // build .146: the chart the page drew (memoized), so the code names its bars and half-widths
+  cpModelOf(id, c) { try { const r = !this.cbBuild ? null : !c || c === this.cbC() ? this.cbBuild(id) : this.cbCompute(id, c, this.wRawArr(), this.mask()); return r && r.models ? r.models[0] : null; } catch (e) { return null; } }
   // Stata (and R) commands that draw what each chart-builder chart draws; charts with no official Stata command name
   // the user-written one (ssc install …)
   cpChartCmd(id, c) {
@@ -9898,15 +9934,48 @@ class Component extends DCLogic {
     const o = (...a) => { const l = a.filter(Boolean); return l.length ? ', ' + l.join(' ') : ''; }, ttl = c.title ? 'title(' + q(c.title) + ')' : '', byf = f ? 'by(' + f + ')' : '';
     const need = (...v) => { if (v.some(z => !z)) throw new Error('pick the variables first'); };
     const vars = (c.vars || []).join(' '), R = [], ST = [];
-    if (id === 'bar' || id === 'dot') { need(x); const st = c.stat || 'count'; const gr = id === 'dot' ? 'graph dot' : c.horizontal === 'no' ? 'graph bar' : 'graph hbar', ov = 'over(' + x + (c.barSort === 'desc' ? ', sort(1) descending' : c.barSort === 'asc' ? ', sort(1)' : '') + ')'; ST.push(st === 'mean' || st === 'sum' ? (need(y), gr + ' (' + st + ') ' + y + aw + ifs + o(ov, ttl)) : gr + ' (' + (st === 'percent' ? 'percent' : 'count') + ')' + (st === 'percent' ? aw : '') + ifs + o(ov, ttl)); R.push('library(ggplot2)', st === 'mean' || st === 'sum' ? 'ggplot(df, aes(' + x + ', ' + y + ')) + stat_summary(fun = ' + st + ', geom = "col")' : 'ggplot(df, aes(' + x + ')) + geom_bar(' + (st === 'percent' ? 'aes(y = after_stat(100 * prop), group = 1)' : '') + ') + coord_flip()'); }
+    if (id === 'bar' || id === 'dot') { need(x); const st = c.stat || 'count'; const gr = id === 'dot' ? 'graph dot' : c.horizontal === 'no' ? 'graph bar' : 'graph hbar', ov = 'over(' + x + (c.barSort === 'desc' ? ', sort(1) descending' : c.barSort === 'asc' ? ', sort(1)' : '') + ')'; ST.push(st === 'mean' || st === 'sum' ? (need(y), gr + ' (' + st + ') ' + y + aw + ifs + o(ov, ttl)) : gr + ' (' + (st === 'percent' ? 'percent' : 'count') + ')' + (st === 'percent' ? aw : '') + ifs + o(ov, ttl)); R.push('library(ggplot2)', st === 'mean' || st === 'sum' ? 'ggplot(df, aes(' + x + ', ' + y + ')) + stat_summary(fun = ' + st + ', geom = "' + (id === 'dot' ? 'point' : 'col') + '")' + (id === 'dot' ? ' + coord_flip()' : '') : id === 'dot' ? 'ggplot(df, aes(' + x + ')) + geom_point(aes(y = after_stat(' + (st === 'percent' ? '100 * count / sum(count)' : 'count') + ')), stat = "count") + coord_flip()' : 'ggplot(df, aes(' + x + ')) + geom_bar(' + (st === 'percent' ? 'aes(y = after_stat(100 * prop), group = 1)' : '') + ') + coord_flip()'); }
     else if (id === 'groupbar' || id === 'stackcount') { need(x, y); ST.push('graph hbar (' + (c.stat === 'percent' ? 'percent' : 'count') + ')' + ifs + o('over(' + y + ') over(' + x + ')', 'asyvars', id === 'stackcount' ? 'stack' : '', c.stat === 'percent' ? 'percentages' : '', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', fill = ' + y + ')) + geom_bar(position = "' + (id === 'stackcount' ? 'stack' : 'dodge') + '")'); }
     else if (id === 'stack') { need(x, y); ST.push('graph hbar' + aw + ifs + o('over(' + y + ') over(' + x + ')', 'asyvars stack percentages', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', fill = ' + y + ')) + geom_bar(position = "fill") + coord_flip()'); }
     else if (id === 'likert') { need(y); ST.push('* Likert chart: ssc install likert (or the same bars below)', 'graph hbar (percent)' + aw + ifs + o('over(' + y + ')', x ? 'over(' + x + ')' : '', 'asyvars stack percentages', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + (x || '""') + ', fill = ' + y + ')) + geom_bar(position = "fill") + coord_flip()'); }
     else if (id === 'pie' || id === 'donut') { need(x); ST.push((id === 'donut' ? '* donut: a pie with a hole is not built in; the pie\n' : '') + 'graph pie' + aw + ifs + o('over(' + x + ')', 'plabel(_all percent, format(%4.1f))', byf, ttl)); R.push('library(ggplot2)', 'ggplot(df, aes("", fill = ' + x + ')) + geom_bar(width = 1) + coord_polar("y")'); }
-    else if (id === 'hist') { need(x); ST.push((w ? '* histogram takes frequency weights only; the weight is left out\n' : '') + 'histogram ' + x + ifs + o(({ percent: 'percent', fraction: 'fraction', density: '', count: 'frequency' })[c.stat || 'count'], c.bins && c.bins !== 'auto' ? 'bin(' + c.bins + ')' : '', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ')) + geom_histogram(' + (c.bins && c.bins !== 'auto' ? 'bins = ' + c.bins : '') + ')'); }
-    else if (id === 'density') { need(x); ST.push(g ? 'twoway kdensity ' + x + aw + ifs + o('by(' + g + ', note(""))', ttl) : 'kdensity ' + x + aw + ifs + o(ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + (g ? ', colour = ' + g : '') + ')) + geom_density()'); }
+    // build .146: the bars the page drew (Stata's default rule, discrete, bin(), width(), start()) and its curves; R draws the
+    // same breaks, heights and curves (the kernel density with Stata's half-width for these data)
+    else if (id === 'hist') { need(x); const m0 = this.cpModelOf(id, c), sp = m0 && m0.binSpec, st = c.stat || 'count', f8 = v => String(+(+v).toPrecision(10)), cv = c.curve || '';
+      const binO = (sp ? sp.discrete : c.discrete === 'yes') ? ['discrete', c.width ? 'width(' + c.width + ')' : '', c.start ? 'start(' + c.start + ')' : ''] : [c.bins && c.bins !== 'auto' ? 'bin(' + c.bins + ')' : '', c.width ? 'width(' + c.width + ')' : '', c.start ? 'start(' + c.start + ')' : ''];
+      ST.push((w ? '* histogram takes frequency weights only; the weight is left out\n' : '') + 'histogram ' + x + ifs + o(({ percent: 'percent', fraction: 'fraction', density: '', count: 'frequency' })[st], ...binO, cv === 'both' ? 'normal kdensity' : cv, ttl));
+      const yA = { density: 'after_stat(density)', fraction: 'after_stat(count / sum(count))', percent: 'after_stat(100 * count / sum(count))' }[st];
+      if (!sp) R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ')) + geom_histogram(' + (c.bins && c.bins !== 'auto' ? 'bins = ' + c.bins : '') + ')');
+      else { const b0 = sp.discrete ? sp.start - sp.width / 2 : sp.start, b1 = b0 + sp.k * sp.width, sc = st === 'density' ? 1 : st === 'fraction' ? sp.width : st === 'percent' ? 100 * sp.width : (m0.n || 0) * sp.width, more = cv ? ' +' : '';
+        R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ')) +', '  geom_histogram(' + (yA ? 'aes(y = ' + yA + '), ' : '') + 'breaks = seq(' + f8(b0) + ', ' + f8(b1) + ', length.out = ' + (sp.k + 1) + '), closed = "left", colour = "white")' + more);
+        if (cv === 'normal' || cv === 'both') R.push('  stat_function(fun = function(z) dnorm(z, mean(df$' + x + ', na.rm = TRUE), sd(df$' + x + ', na.rm = TRUE)) * ' + f8(sc) + ', xlim = c(' + f8(b0) + ', ' + f8(b1) + '), n = 300)' + (cv === 'both' ? ' +' : ''));
+        if ((cv === 'kdensity' || cv === 'both') && m0.kdeH) R.push('  geom_density(aes(y = after_stat(density) * ' + f8(sc) + '), kernel = "epanechnikov", bw = ' + f8(m0.kdeH) + ')   # bw: Stata\'s half-width for these data'); } }
+    // build .146: kdensity's kernel, half-width, points and normal; R's density() with the same kernel and half-width
+    // (R's kernels are scaled by their standard deviation: epan2, biweight, triangle, rectangle and cosine are rescaled)
+    else if (id === 'density') { need(x); const m0 = this.cpModelOf(id, c), kd = m0 && m0.kde, kn = c.kernel || 'epanechnikov', f8 = v => String(+(+v).toPrecision(8));
+      const kO = kn !== 'epanechnikov' ? 'kernel(' + kn + ')' : '', bwO = c.bw ? 'bwidth(' + c.bw + ')' : '', nO = c.npts ? 'n(' + c.npts + ')' : '', twc = !!c.tw && !c.normal;
+      ST.push(g ? 'twoway kdensity ' + x + aw + ifs + o('by(' + g + ', note(""))', kO, bwO, nO, ttl) : (twc ? 'twoway kdensity ' : 'kdensity ') + x + aw + ifs + o(kO, bwO, nO, c.normal ? 'normal' : '', ttl));
+      const RK = { epanechnikov: ['epanechnikov', 1], gaussian: ['gaussian', 1], epan2: ['epanechnikov', 1 / Math.sqrt(5)], biweight: ['biweight', 1 / Math.sqrt(7)], triangle: ['triangular', 1 / Math.sqrt(6)], rectangle: ['rectangular', 1 / Math.sqrt(3)], cosine: ['cosine', Math.sqrt(1 / 3 - 2 / (Math.PI * Math.PI)) / 2] }[kn];
+      const rk = RK || ['biweight', 1 / Math.sqrt(7)], h = c.bw ? +c.bw : kd && kd.h && kd.h.length === 1 ? kd.h[0] : null;
+      R.push('library(ggplot2)', ...(RK ? [] : ['# R\'s density() has no Parzen kernel; the biweight is the nearest']), 'ggplot(df, aes(' + x + (g ? ', colour = ' + g : '') + ')) + geom_density(kernel = "' + rk[0] + '", bw = ' + (h != null ? f8(h * rk[1]) : '"nrd0"') + ')' + (c.normal && !g ? ' +\n  stat_function(fun = dnorm, args = list(mean = mean(df$' + x + ', na.rm = TRUE), sd = sd(df$' + x + ', na.rm = TRUE)), linetype = "dashed")' : '') + (h != null ? '   # bw: Stata\'s half-width' + (c.bw ? '' : ' for these data') + (rk[1] !== 1 ? ', in R\'s scale for this kernel' : '') : '   # bw "nrd0": R\'s rule for each group, close to Stata\'s')); }
+    // build .146: qnorm, pnorm, ac and pac; in R the same points and bands
+    else if (id === 'qnorm' || id === 'pnorm') { need(x); ST.push(id + ' ' + x + ifs + o(ttl)); R.push('library(ggplot2)', 'v <- sort(na.omit(df$' + x + ')); n <- length(v)', id === 'qnorm' ? 'd <- data.frame(q = mean(v) + sd(v) * qnorm(seq_len(n) / (n + 1)), v = v)   # Stata: i/(N+1)' : 'd <- data.frame(p = seq_len(n) / (n + 1), f = pnorm((v - mean(v)) / sd(v)))', id === 'qnorm' ? 'ggplot(d, aes(q, v)) + geom_point() + geom_abline(intercept = 0, slope = 1) + labs(x = "Inverse Normal", y = "' + x + '")' : 'ggplot(d, aes(p, f)) + geom_point() + geom_abline(intercept = 0, slope = 1) + labs(x = "Empirical P[i] = i/(N+1)", y = "Normal F[(' + x + '-m)/s]")'); }
+    else if (id === 'ac' || id === 'pac') { need(x); const t = S.tsT || '', m0 = this.cpModelOf(id, c), K = m0 && m0.table ? m0.table.length : (c.lags || 20), lvl = c.level ? +c.level : +(100 * (1 - this.alpha())).toFixed(4);
+      if (t) ST.push('tsset ' + t); ST.push(id + ' ' + x + ifs + o(c.lags ? 'lags(' + c.lags + ')' : '', lvl !== 95 ? 'level(' + lvl + ')' : '', id === 'pac' && c.yw ? 'yw' : '', ttl));   // the page's level (Settings) unless it is Stata's 95
+      R.push('library(ggplot2)', 'x <- ' + (t ? 'df$' + x + '[order(df$' + t + ')]' : 'df$' + x) + '; n <- length(x); K <- ' + K + '; z <- qnorm(' + String(+(1 - (1 - lvl / 100) / 2).toFixed(6)) + ')',
+        id === 'ac' ? 'r <- acf(x, lag.max = K, plot = FALSE)$acf[-1]; se <- sqrt(c(1, 1 + 2 * cumsum(r^2))[1:K] / n)   # Bartlett\'s formula' : c.yw ? 'r <- pacf(x, lag.max = K, plot = FALSE)$acf[, 1, 1]; se <- rep(1 / sqrt(n), K)   # Yule-Walker' : 'r <- sapply(1:K, function(k) { e <- embed(x, k + 1); coef(lm(e[, 1] ~ e[, -1]))[k + 1] }); se <- rep(1 / sqrt(n), K)   # Stata\'s regression-based PAC',
+        'ggplot(data.frame(lag = 1:K, r = r), aes(lag, r)) + geom_ribbon(aes(ymin = -z * se, ymax = z * se), alpha = 0.2) + geom_segment(aes(xend = lag, yend = 0)) + geom_point() + labs(x = "Lag", y = "' + (id === 'ac' ? 'Autocorrelations' : 'Partial autocorrelations') + ' of ' + x + '")'); }
     else if (id === 'box') { need(x); ST.push('graph box ' + x + aw + ifs + o(ttl)); R.push('boxplot(df$' + x + ')'); }
     else if (id === 'gbox' || id === 'violin') { need(x, y); ST.push((id === 'violin' ? '* violin plot: ssc install vioplot\nvioplot ' + y + ifs + ', over(' + x + ')\n* or the box plot:\n' : '') + 'graph box ' + y + aw + ifs + o('over(' + x + ')', ttl)); R.push('library(ggplot2)', 'ggplot(df, aes(' + x + ', ' + y + ')) + geom_' + (id === 'violin' ? 'violin' : 'boxplot') + '()'); }
+    // build .146: Stata's lowess (bandwidth, mean, noweight), by group in panels; in R the same smoother, written out
+    else if (id === 'smooth') { need(x, y); const lo = [c.lbw ? 'bwidth(' + c.lbw + ')' : '', c.lmean ? 'mean' : '', c.noweight ? 'noweight' : ''].filter(Boolean).join(' ');
+      ST.push('twoway (scatter ' + y + ' ' + x + ') (lowess ' + y + ' ' + x + (lo ? ', ' + lo : '') + ')' + ifs + o(g ? 'by(' + g + ')' : '', ttl));
+      R.push('library(ggplot2)', '# Stata\'s lowess: running-line least squares, tricube weights, no robustness steps',
+        'stata_lowess <- function(x, y, bw = 0.8, mean = FALSE, noweight = FALSE) {', '  ok <- !is.na(x) & !is.na(y); o <- order(x[ok]); x <- x[ok][o]; y <- y[ok][o]; n <- length(x); k <- floor((n * bw - 0.5) / 2)',
+        '  s <- sapply(seq_len(n), function(i) { j <- max(1, i - k):min(n, i + k); d <- 1.0001 * max(x[max(j)] - x[i], x[i] - x[min(j)])', '    w <- if (noweight || d == 0) rep(1, length(j)) else (1 - (abs(x[j] - x[i]) / d)^3)^3',
+        '    if (mean) return(weighted.mean(y[j], w)); b <- coef(lm(y[j] ~ x[j], weights = w)); if (is.na(b[2])) weighted.mean(y[j], w) else b[1] + b[2] * x[i] })', '  data.frame(x = x, y = s)', '}',
+        g ? 'sm <- do.call(rbind, lapply(split(df, df$' + g + '), function(d) cbind(stata_lowess(d$' + x + ', d$' + y + (c.lbw ? ', bw = ' + c.lbw : '') + (c.lmean ? ', mean = TRUE' : '') + (c.noweight ? ', noweight = TRUE' : '') + '), ' + g + ' = d$' + g + '[1])))' : 'sm <- stata_lowess(df$' + x + ', df$' + y + (c.lbw ? ', bw = ' + c.lbw : '') + (c.lmean ? ', mean = TRUE' : '') + (c.noweight ? ', noweight = TRUE' : '') + ')',
+        'ggplot(df, aes(' + x + ', ' + y + (g ? ', colour = ' + g : '') + ')) + geom_point() + geom_line(data = sm, aes(x, y' + (g ? ', colour = ' + g : '') + '))'); }
     else if (['scatterplain', 'scatter', 'smooth', 'hexbin'].includes(id)) { need(x, y);
       if (id === 'hexbin') ST.push('* hexbin: ssc install hexplot', 'hexplot ' + y + ' ' + x + ifs);
       else if (id === 'scatterplain' && g) ST.push('separate ' + y + ', by(' + g + ') veryshortlabel', 'scatter ' + y + '?* ' + x + ifs + o(ttl));
@@ -9916,8 +9985,13 @@ class Component extends DCLogic {
     else if (id === 'corrmap') { need(vars); ST.push('* heat map: ssc install heatplot', 'correlate ' + vars + aw + ifs, 'matrix C = r(C)', 'heatplot C, values(format(%4.2f)) lower'); R.push('cor(df[c(' + (c.vars || []).map(q).join(', ') + ')], use = "pairwise.complete.obs")'); }
     else if (id === 'heatmap') { need(x, g, y); ST.push('* heat map: ssc install heatplot', 'heatplot ' + y + ' i.' + g + ' i.' + x + aw + ifs + ', statistic(mean) values(format(%9.2f))'); R.push('aggregate(' + y + ' ~ ' + g + ' + ' + x + ', df, mean)'); }
     else if (id === 'mean' || id === 'proportion') { need(x, y); ST.push((id === 'proportion' ? 'proportion ' + y + pw + ifs + ', over(' + x + ')\n' : 'mean ' + y + pw + ifs + ', over(' + x + ')\n') + 'regress ' + y + ' i.' + x + pw + ifs, 'margins ' + x, 'marginsplot, recast(scatter)' + (c.title ? ' title(' + q(c.title) + ')' : '')); R.push('aggregate(' + y + ' ~ ' + x + ', df, function(v) c(mean = mean(v), lo = t.test(v)$conf.int[1], hi = t.test(v)$conf.int[2]))'); }
-    else if (id === 'dumbbell' || id === 'slope') { need(x, c.lo, y); ST.push('encode ' + x + ', generate(' + x + '_c)   // skip if ' + x + ' is already numeric', id === 'dumbbell' ? 'twoway (rspike ' + c.lo + ' ' + y + ' ' + x + '_c, horizontal) (scatter ' + x + '_c ' + c.lo + ') (scatter ' + x + '_c ' + y + ')' + ifs : 'twoway (pcspike ' + c.lo + ' ' + x + '_c ' + y + ' ' + x + '_c)' + ifs); R.push('library(ggplot2)', 'ggplot(df) + geom_segment(aes(x = ' + c.lo + ', xend = ' + y + ', y = ' + x + ', yend = ' + x + '))'); }
-    else if (id === 'paired') { need(x, y); ST.push('graph dot (mean) ' + x + ' ' + y + aw + ifs, 'ttest ' + y + ' == ' + x + ifs); R.push('t.test(df$' + y + ', df$' + x + ', paired = TRUE)'); }
+    // build .146: what the page draws, the means within each category: the dumbbell as graph dot's two markers, the
+    // slope chart as pcspike lines on the collapsed means (it ran in no Stata as written: rows, not means)
+    else if (id === 'dumbbell' || id === 'slope') { need(x, c.lo, y);
+      if (id === 'dumbbell') ST.push('graph dot (mean) ' + c.lo + ' ' + y + aw + ifs + o('over(' + x + ')', 'marker(1, msymbol(O)) marker(2, msymbol(O))', ttl));
+      else ST.push('preserve', 'collapse (mean) ' + c.lo + ' ' + y + aw + ifs + ', by(' + x + ')', 'generate _first = 0', 'generate _second = 1', 'twoway (pcspike ' + c.lo + ' _first ' + y + ' _second) (scatter ' + c.lo + ' _first, mlabel(' + x + ') mlabposition(9)) (scatter ' + y + ' _second, mlabel(' + x + ') mlabposition(3))' + o('xlabel(0 ' + q(c.lo) + ' 1 ' + q(y) + ')', 'xscale(range(-0.6 1.6))', 'legend(off)', ttl), 'restore');
+      R.push('library(dplyr); library(ggplot2)', 'm <- df %>% group_by(' + x + ') %>% summarise(first = mean(' + c.lo + ', na.rm = TRUE), second = mean(' + y + ', na.rm = TRUE))', id === 'dumbbell' ? 'ggplot(m) + geom_segment(aes(x = first, xend = second, y = ' + x + ', yend = ' + x + ')) + geom_point(aes(first, ' + x + ')) + geom_point(aes(second, ' + x + '))' : 'ggplot(m) + geom_segment(aes(x = 0, xend = 1, y = first, yend = second, colour = ' + x + '))'); }
+    else if (id === 'paired') { need(x, y); ST.push('generate _before = 0', 'generate _after = 1', 'twoway (pcspike ' + x + ' _before ' + y + ' _after) (scatter ' + x + ' _before) (scatter ' + y + ' _after)' + ifs + o('xlabel(0 ' + q(x) + ' 1 ' + q(y) + ')', 'xscale(range(-0.5 1.5))', 'legend(off)', ttl), 'drop _before _after', 'ttest ' + y + ' == ' + x + ifs); R.push('library(ggplot2)', 'ggplot(df) + geom_segment(aes(x = 0, xend = 1, y = ' + x + ', yend = ' + y + '))', 't.test(df$' + y + ', df$' + x + ', paired = TRUE)'); }
     else if (id === 'survival') { need(x, y); ST.push('stset ' + x + ', failure(' + y + ')', 'sts graph' + (g ? ', by(' + g + ')' : '')); R.push('library(survival)', 'plot(survfit(Surv(' + x + ', ' + y + ') ~ ' + (g || '1') + ', data = df))'); }
     else if (['coefficient', 'prediction', 'interaction', 'marginal', 'event', 'modelcompare', 'conjoint'].includes(id)) {
       if ((c.source || 'columns') === 'current' && this.descFor && (this.descFor() || {}).t === 'reg') { const reg = this.cmdText(this.tagSg(this.descFor()), 'stata'); ST.push(reg, id === 'coefficient' ? '* coefficient plot: ssc install coefplot\ncoefplot, drop(_cons) xline(0)' : id === 'interaction' ? 'margins ' + ((S.regIx || [])[0] ? (S.regIx[0].a + '#' + S.regIx[0].b) : (S.mgX || '')) + '\nmarginsplot' : 'margins ' + (S.mgX || '') + '\nmarginsplot'); }
@@ -10267,7 +10341,7 @@ class Component extends DCLogic {
     if (w0 === 'reshape') return this.cdGuard(() => this.cdReshape(s));
     if (w0 === 'xtline') return this.cdGuard(() => this.cdXtline(s));
     if ((w0 === 'twoway' || w0 === 'tw') && this.cdTwMatch(s)) return this.cdGuard(() => this.cdTwLine(s));
-    return false;
+    return this.cdGraphRun(s, w0);   // build .146: qnorm, pnorm, ac, pac, lowess, kdensity, graph dot, twoway lowess / kdensity / pcspike / rspike
   }
   cdGuard(f) { try { const m = f(); if (typeof m === 'string') this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
   cdOk(s) { this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }); }
@@ -10704,12 +10778,181 @@ class Component extends DCLogic {
   }
   cdLineChart(s, kind, t, y, g, ifs, note) {
     const raw = this._raw, ty = raw.cols[raw.names.indexOf(y)]; if (!ty || ty.k !== 'n') return y + ' is not numeric';
-    if (ifs) { const r = this.stataCond(ifs); if (r.error) return r.error; }
+    // build .146: the typed if applies to the chart, for this command only (it was checked, then left out)
+    const patch = {}; if (ifs) { const e = this.cdScope({ ifs }, patch); if (e) return e; }
     // a date variable is drawn in its own unit, as Stata draws it (months for %tm, days for %td …)
     const cfg = { x: t, y }, fk = this.cbDateFmt ? this.cbDateFmt(t) : ''; if (g) cfg.group = g; if (fk) cfg.tstep = { d: 'day', c: 'day', w: 'week', m: 'month', q: 'quarter', y: 'year' }[fk];
     this.cpArm && this.cpArm('typed');
-    this.setState(st => ({ tab: 'plots', plotKind: kind, pX: t, pY: y, mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
+    this.setState(st => ({ ...patch, tab: 'plots', plotKind: kind, pX: t, pY: y, mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
     if (note) this.pushLog({ t: 'stata', stata: s, r: '# see the chart', tbl: note, res: '' });
+  }
+  // ---------- build .146: graphs that open a Charts page, drawn as Stata draws them (src/chart-builder.js)
+  cdGraphRun(s, w0) {
+    if (w0 === 'qnorm' || w0 === 'pnorm') return this.cdGuard(() => this.cdQnorm(s, w0));
+    if (w0 === 'ac' || w0 === 'pac') return this.cdGuard(() => this.cdAcPlot(s, w0));
+    if (w0 === 'lowess') return this.cdGuard(() => this.cdLowess(s));
+    if (/^(kdensity|kdensit|kdensi|kdens)$/.test(w0)) return this.cdGuard(() => this.cdKdens(s, null));
+    if ((w0 === 'graph' || w0 === 'gr') && /^\w+\s+dot\b/i.test(s)) return this.cdGuard(() => this.cdGraphDot(s));
+    if (w0 === 'twoway' || w0 === 'tw') { const T = this.cdTwPlots(s), kind = T && this.cdTwKind(T); if (kind) return this.cdGuard(() => this.cdTwDraw(s, T, kind)); }
+    return false;
+  }
+  // an option typed as Stata allows it: the full name or an abbreviation of at least min letters
+  cdHas(O, full, min) { return Object.keys(O).find(k => full.startsWith(k) && k.length >= (min || full.length)) || ''; }
+  // the one value a numeric variable takes in every row that has one (NaN if it varies or has none)
+  cdConst(v) { const raw = this._raw, c = raw.cols[raw.names.indexOf(v)]; if (!c || c.k !== 'n') return NaN; let k = NaN; for (let i = 0; i < raw.n; i++) { const x = c.a[i]; if (!Number.isFinite(x)) continue; if (Number.isNaN(k)) k = x; else if (x !== k) return NaN; } return k; }
+  cdNum(v) { const raw = this._raw, i = raw.names.indexOf(v); return i >= 0 && raw.cols[i].k === 'n'; }
+  cdVar(t) { const v = this.cxVarFind(t); if (!v) throw new Error('variable ' + t + ' not found'); if (!this.cdNum(v)) throw new Error('string variables not allowed in varlist; ' + v + ' is a string variable'); return v; }
+  cdUnq(v) { return String(v == null || v === true ? '' : v).trim().replace(/^"(.*)"$/, '$1').replace(/^`"(.*)"'$/, '$1'); }
+  // an if (and a weight) typed on a graph applies to that command only, as the main reading does it: a scoped subgroup
+  // (and weight), put back by the next command
+  cdScope(P, patch) {
+    const S = this.state, E = this._E;
+    if (P.ifs) {
+      const r = this.stataConds(P.ifs); if (r.err) return r.err;
+      let all = [...((S.subg && S.subg.all) || [])];
+      for (const c of r.conds) { const isNum = !c.cat, val = c.val, numV = /^-?\d+(\.\d+)?$/.test(String(val).trim());
+        all = [...all, c.t === 'expr' || c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? { v: c.v, t: 'in', vals: [numV ? (isNum ? E.numLab(parseFloat(val)) : String(this.vlabel(c.v, parseFloat(val)))) : val] } : { v: c.v, t: 'op', op: c.op, val, cat: c.cat }]; }
+      patch.subg = Object.assign({}, S.subg, { all }); this._cxIf = { prev: S.subg, sig: JSON.stringify(all) };
+    }
+    if (P.wv) { const wv = this.cxVarFind(P.wv); if (!wv) return 'variable ' + P.wv + ' not found'; if (!this.cdNum(wv)) return 'weight ' + wv + ' is not numeric'; if (wv !== S.weightVar) this._cxW = { prev: S.weightVar, prevAuto: S.weightAuto, val: wv }; patch.weightVar = wv; patch.weightAuto = false; }
+    if (patch.subg || patch.weightVar) this.clearMemo();
+    return '';
+  }
+  // title(), subtitle(), xtitle(), ytitle() and note() go to the page's titles; other look options are named as not drawn
+  cdLook(O, cfg, known) {
+    const map = [['title', 'ti', 'title'], ['subtitle', 'sub', 'subtitle'], ['xtitle', 'xti', 'xlabel'], ['ytitle', 'yti', 'ylabel'], ['note', 'note', 'source2']], rest = [];
+    for (const k of Object.keys(O)) {
+      const m = map.find(([full, min]) => full.startsWith(k) && k.length >= min.length);
+      if (m) { cfg[m[2]] = this.cdUnq(O[k]); continue; }
+      if (!(known || []).some(([full, min]) => full.startsWith(k) && k.length >= min)) rest.push(k + (O[k] === true ? '' : '()'));
+    }
+    return rest.length ? 'note: ' + rest.join(' ') + (rest.length > 1 ? ' are' : ' is') + ' not drawn here — the chart\'s look is set on the Charts page' : '';
+  }
+  cdOpen(s, kind, cfg, P, note, pX, pY) {
+    const patch = {}, e = this.cdScope(P, patch); if (e) return e;
+    this.cpArm && this.cpArm('typed');
+    this.setState(st => ({ ...patch, tab: 'plots', plotKind: kind, pX: pX || cfg.x || '', pY: pY || cfg.y || '', mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
+    if (note) this.pushLog({ t: 'stata', stata: s, r: '# see the chart', tbl: note, res: '' });
+  }
+  cdOneVar(P, cmd) { const toks = P.body.split(/\s+/).slice(1); if (toks.length !== 1) throw new Error(toks.length ? 'too many variables specified' : 'varlist required'); if (/[.]/.test(toks[0])) throw new Error('time-series operators (' + toks[0] + ') are not drawn here — generate a new variable first, e.g.  generate d_y = D.y'); return this.cdVar(toks[0]); }
+  // qnorm / pnorm varname [if] [in] [, grid …]
+  cdQnorm(s, kind) {
+    const P = this.cdSplit(s); if (P.wv) return 'weights not allowed'; const v = this.cdOneVar(P, kind), cfg = { x: v };
+    return this.cdOpen(s, kind, cfg, P, this.cdLook(P.O, cfg, [['grid', 4], ['rlopts', 3], ['addplot', 7]]));
+  }
+  // ac / pac varname [if] [in] [, lags(#) level(#) yw fft]
+  cdAcPlot(s, kind) {
+    const P = this.cdSplit(s); if (P.wv) return 'weights not allowed';
+    if (this.ctSet && !this.ctSet()) return 'time variable not set, use tsset varname ...';
+    const v = this.cdOneVar(P, kind), O = P.O, lk = this.cdHas(O, 'lags', 1), lv = this.cdHas(O, 'level', 3), cfg = { x: v, lags: '', level: '', yw: false };
+    if (lk) { const k = Number(O[lk]); if (!(Number.isInteger(k) && k >= 1)) return 'lags() must be a positive integer'; cfg.lags = String(k); }
+    if (lv) { const l = Number(O[lv]); if (!(l >= 10 && l <= 99.99)) return 'level() must be between 10 and 99.99 inclusive'; cfg.level = String(l); }
+    if (this.cdHas(O, 'generate', 3) || this.cdHas(O, 'nograph', 4)) return kind + ', generate() is not available here — corrgram ' + v + ' lists the values. Nothing was drawn.';
+    if (kind === 'pac') { if (this.cdHas(O, 'yw', 2)) cfg.yw = true; if (this.cdHas(O, 'srv', 3)) return 'pac, srv is not available here. Nothing was drawn.'; }
+    else if (this.cdHas(O, 'yw', 2)) return 'option yw not allowed';
+    return this.cdOpen(s, kind, cfg, P, this.cdLook(O, cfg, [['lags', 1], ['level', 3], ['yw', 2], ['fft', 3], ['ciopts', 3], ['addplot', 7]]));
+  }
+  // lowess yvar xvar [if] [in] [, bwidth(#) mean noweight]: the scatter and Stata's lowess line
+  cdLowess(s, P0, extraNote) {
+    const P = P0 || this.cdSplit(s); if (P.wv) return 'weights not allowed';
+    const toks = P.body.split(/\s+/).slice(1); if (toks.length !== 2) return toks.length < 2 ? 'lowess needs two variables:  lowess yvar xvar' : 'too many variables specified';
+    const y = this.cdVar(toks[0]), x = this.cdVar(toks[1]), O = P.O, bk = this.cdHas(O, 'bwidth', 2), cfg = { x, y, group: '', lbw: '', lmean: !!this.cdHas(O, 'mean', 4), noweight: !!this.cdHas(O, 'noweight', 3) };
+    if (bk) { const b = Number(O[bk]); if (!(b > 0 && b <= 1)) return 'bwidth() must be greater than 0 and at most 1'; cfg.lbw = String(b); }
+    for (const [o, m] of [['logit', 3], ['adjust', 3], ['generate', 3], ['nograph', 4]]) if (this.cdHas(O, o, m)) return 'lowess, ' + o + (o === 'generate' ? '()' : '') + ' is not available here. Nothing was drawn.';
+    // by(group): a smoother within each group (the page colours the groups; Stata draws a panel for each)
+    const byk = this.cdHas(O, 'by', 2); if (byk) { const gv = this.cxVarFind(String(O[byk]).split(/[\s,]/)[0]); if (!gv) return 'variable ' + String(O[byk]).split(/[\s,]/)[0] + ' not found'; cfg.group = gv; }
+    const note = [extraNote, this.cdLook(O, cfg, [['bwidth', 2], ['mean', 4], ['noweight', 3], ['by', 2], ['lineopts', 5], ['addplot', 7]])].filter(Boolean).join('\n');
+    return this.cdOpen(s, 'smooth', cfg, P, note);
+  }
+  // kdensity varname [if] [in] [weight] [, kernel() bwidth() n() normal]; twoway kdensity … [, by()] (tw: the plot's own parts)
+  cdKdens(s, tw) {
+    const P = tw ? tw.P : this.cdSplit(s); if (P.wt === 'pw') return 'pweights not allowed';
+    const toks = P.body.split(/\s+/).slice(1); if (toks.length !== 1) return toks.length ? 'too many variables specified' : 'varlist required';
+    const v = this.cdVar(toks[0]), O = Object.assign({}, P.O, tw ? tw.gO : {}), E = this._E, cfg = { x: v, group: '', kernel: '', bw: '', npts: '', normal: false, tw: !!tw };
+    const kk = this.cdHas(O, 'kernel', 1); let kn = kk ? E.cbKernelName(O[kk]) : '';
+    if (kk && !kn) return 'kernel(' + O[kk] + ') invalid — use epanechnikov, epan2, biweight, cosine, gaussian, parzen, rectangle or triangle';
+    // the older form names the kernel as an option of its own (kdensity x, gauss)
+    if (!kk) for (const k of Object.keys(O)) { const n = k.length >= 3 ? E.cbKernelName(k) : ''; if (n) { kn = n; delete O[k]; break; } }
+    cfg.kernel = kn && kn !== 'epanechnikov' ? kn : '';
+    const bk = this.cdHas(O, 'bwidth', 1) || this.cdHas(O, 'width', 1); if (bk) { const b = Number(O[bk]); if (!(b > 0)) return 'bwidth() must be greater than 0'; cfg.bw = String(b); }
+    const nk = Object.keys(O).find(k => k === 'n'); if (nk) { const n = Number(O[nk]); if (!(Number.isInteger(n) && n >= 2)) return 'n() must be an integer of 2 or more'; cfg.npts = String(n); }
+    if (this.cdHas(O, 'normal', 3)) { if (tw) return 'option normal not allowed with twoway kdensity'; cfg.normal = true; }
+    const byk = this.cdHas(O, 'by', 2); if (byk) { if (!tw) return 'option by() not allowed'; const g = this.cxVarFind(String(O[byk]).split(/[\s,]/)[0]); if (!g) return 'variable ' + O[byk] + ' not found'; cfg.group = g; }
+    for (const [o, m] of [['generate', 3], ['nograph', 4], ['at', 2], ['student', 3]]) if (this.cdHas(O, o, m)) return (tw ? 'twoway kdensity' : 'kdensity') + ', ' + o + (o === 'nograph' ? '' : '()') + ' is not available here. Nothing was drawn.';
+    const note = this.cdLook(O, cfg, [['kernel', 1], ['bwidth', 1], ['width', 1], ['n', 1], ['normal', 3], ['by', 2], ['normopts', 5], ['range', 1], ['boundary', 3], ['area', 2], ['horizontal', 3], ['addplot', 7]]);
+    const extra = [['range', 1, '()'], ['boundary', 3, ''], ['area', 2, '()'], ['horizontal', 3, '']].filter(([o, m]) => this.cdHas(O, o, m)).map(([o, , p]) => o + p);
+    return this.cdOpen(s, 'density', cfg, P, [note, extra.length ? 'note: ' + extra.join(' ') + ' not drawn here — the density is drawn over ' + (tw ? 'the data\'s range, at 300 points' : 'its default points') : ''].filter(Boolean).join('\n'));
+  }
+  // graph dot [(stat)] [varname] [if] [weight], over(group [, sort(1) descending])
+  cdGraphDot(s) {
+    const P = this.cdSplit(s), m = P.body.match(/^\w+\s+dot\s*(?:\(\s*(\w+)\s*\))?\s*(.*)$/i); if (!m) return 'graph dot: use  graph dot (mean) y, over(group)';
+    const vl = (m[2] || '').trim().split(/\s+/).filter(Boolean), O = P.O, ok = this.cdHas(O, 'over', 2);
+    if (!ok) return 'graph dot is drawn here with over():  graph dot (mean) y, over(group)  — without over() it is not drawn';
+    if (vl.length > 2) return 'graph dot draws one or two variables here (' + vl.join(' ') + ' given) — use  graph dot (mean) y, over(group)';
+    const ov = String(O[ok]), g = this.cxVarFind(ov.split(/[\s,]/)[0]); if (!g) return 'variable ' + ov.split(/[\s,]/)[0] + ' not found';
+    // two variables: a marker for the mean of each within every group, the dumbbell chart (with a line between them)
+    if (vl.length === 2) { const st2 = (m[1] || 'mean').toLowerCase(); if (st2 !== 'mean') return 'graph dot (' + st2 + ') of two variables is not drawn here — the dumbbell chart shows (mean)'; const cfg2 = { x: g, lo: this.cdVar(vl[0]), y: this.cdVar(vl[1]) }; return this.cdOpen(s, 'dumbbell', cfg2, P, this.cdLook(O, cfg2, [['over', 2], ['marker', 3], ['ascategory', 5], ['linetype', 5], ['ndots', 3], ['dots', 4], ['exclude0', 5]]), g, cfg2.y); }
+    let st = (m[1] || (vl.length ? 'mean' : 'percent')).toLowerCase(), note = '';
+    const cfg = { x: g, stat: 'count', barSort: /\bsort\s*\(/i.test(s) ? (/\bdesc/i.test(s) ? 'desc' : 'asc') : 'none' };
+    if (vl.length) { cfg.y = this.cdVar(vl[0]); cfg.stat = st === 'sum' ? 'sum' : st === 'count' ? 'count' : st === 'percent' ? 'percent' : 'mean'; if (!['mean', 'sum', 'count', 'percent'].includes(st)) note = 'note: (' + st + ') is drawn as the mean here'; }
+    else cfg.stat = st === 'count' ? 'count' : 'percent';
+    const look = this.cdLook(O, cfg, [['over', 2], ['ascategory', 5], ['marker', 3], ['linetype', 5], ['ndots', 3], ['dots', 4], ['exclude0', 5]]);
+    return this.cdOpen(s, 'dot', cfg, P, [note, look].filter(Boolean).join('\n'));
+  }
+  // twoway: (plot) (plot) … [if] [, options] or plot || plot; each plot: type varlist [if] [, options]
+  cdTwPlots(s) {
+    const rest = s.replace(/^\s*(twoway|tw)\s+/i, ''); let pieces = [], tail = '';
+    if (rest.startsWith('(')) {
+      let i = 0;
+      for (;;) { while (rest[i] === ' ') i++; if (rest[i] !== '(') break; let dep = 0, q = false, j = i; for (; j < rest.length; j++) { const ch = rest[j]; if (ch === '"') q = !q; else if (q) continue; else if (ch === '(') dep++; else if (ch === ')') { dep--; if (!dep) break; } } if (dep) return null; pieces.push(rest.slice(i + 1, j).trim()); i = j + 1; }
+      tail = rest.slice(i).trim();
+    } else pieces = rest.split('||').map(x => x.trim()).filter(Boolean);
+    if (!pieces.length) return null;
+    const plots = pieces.map(p => { const P = this.cdSplit(p); return { type: (P.body.match(/^\w+/) || [''])[0].toLowerCase(), P }; });
+    let gO = {}, gifs = '';
+    if (tail) { const T = this.cdSplit('x ' + tail); gO = T.O; gifs = T.ifs; if (T.body.trim() !== 'x') return null; }
+    return { plots, gO, gifs };
+  }
+  cdTwKind(T) {
+    const ty = T.plots.map(p => p.type === 'sc' ? 'scatter' : p.type), has = t => ty.includes(t);
+    // a plot type the console does not draw is named (twoway (scatter y x) (qfit y x) drew the scatter alone, without a word)
+    if (ty.some(t => !['scatter', 'lfit', 'line', 'connected', 'area', 'lowess', 'kdensity', 'kdens', 'pcspike', 'rspike'].includes(t))) return 'refuse';
+    if (has('lowess') && ty.every(t => t === 'lowess' || t === 'scatter') && ty.filter(t => t === 'lowess').length === 1) return 'smooth';
+    if (ty.length === 1 && (ty[0] === 'kdensity' || ty[0] === 'kdens')) return 'density';
+    if (has('pcspike') && ty.every(t => t === 'pcspike' || t === 'scatter')) return 'pcspike';
+    if (has('rspike') && ty.every(t => t === 'rspike' || t === 'scatter')) return 'rspike';
+    return '';
+  }
+  cdTwDraw(s, T, kind) {
+    const ifs = [...new Set(T.plots.map(p => p.P.ifs).filter(Boolean))]; if (ifs.length > 1 || (ifs.length && T.gifs && ifs[0] !== T.gifs)) return 'twoway with a different if on each plot is not drawn here — put one if after the plots';
+    const cond = T.gifs || ifs[0] || '', wts = T.plots.map(p => p.P.wv).filter(Boolean);
+    if (kind === 'refuse') { const bad = [...new Set(T.plots.map(p => p.type).filter(t => !['scatter', 'sc', 'lfit', 'line', 'connected', 'area', 'lowess', 'kdensity', 'kdens', 'pcspike', 'rspike'].includes(t)))]; return 'twoway ' + bad.join(', ') + ' is not drawn here — the console draws twoway scatter, line, connected, area, lfit, lowess, kdensity, pcspike and rspike. Nothing was drawn.'; }
+    if (kind === 'smooth') {
+      const lo = T.plots.find(p => p.type === 'lowess'), sc = T.plots.find(p => p.type === 'scatter' || p.type === 'sc');
+      if (sc && sc.P.body.split(/\s+/).slice(1).join(' ') !== lo.P.body.split(/\s+/).slice(1).join(' ')) return 'twoway: the scatter and the lowess line are drawn here for the same y and x';
+      const P = Object.assign({}, lo.P, { ifs: cond, O: Object.assign({}, T.gO, lo.P.O) });
+      return this.cdLowess(s, P, sc ? '' : 'note: the points are drawn too (the Charts page draws the scatter with its lowess line)');
+    }
+    if (kind === 'density') { const p = T.plots[0]; return this.cdKdens(s, { P: Object.assign({}, p.P, { ifs: cond }), gO: T.gO }); }
+    if (kind === 'pcspike') {
+      // the slope chart (a mlabel() variable names the categories: the means of the first and second values within each) or,
+      // without mlabel(), the paired chart (one line per row from the first value to the second)
+      const pc = T.plots.filter(p => p.type === 'pcspike'); if (pc.length > 1) return 'twoway with more than one pcspike is not drawn here';
+      const v = pc[0].P.body.split(/\s+/).slice(1); if (v.length !== 4) return 'pcspike needs four variables:  pcspike y1 x1 y2 x2';
+      const [a, x1, b, x2] = v.map(t => this.cdVar(t)), lab = T.plots.map(p => p.P.O.mlabel || p.P.O.mlab).find(Boolean), P = { ifs: cond, wv: wts[0] || '' };
+      // the page's forms: the first and second values at two fixed x positions (0 and 1); a spike at each row's own x is not drawn here
+      const k1 = this.cdConst(x1), k2 = this.cdConst(x2);
+      if (x1 === x2 || !Number.isFinite(k1) || !Number.isFinite(k2) || k1 === k2) return 'twoway pcspike is drawn here as the Charts page writes it: the first value at one fixed x and the second at another, e.g.  generate _first = 0,  generate _second = 1,  twoway (pcspike ' + a + ' _first ' + b + ' _second)  (add a scatter with mlabel(group) for the slope chart of group means). A spike at each row\'s own x is not drawn.';
+      if (lab) { const g = this.cxVarFind(String(lab).trim()); if (!g) return 'variable ' + lab + ' not found'; return this.cdOpen(s, 'slope', { x: g, lo: a, y: b }, P, 'note: drawn as the slope chart: one line per ' + g + ' from the mean of ' + a + ' to the mean of ' + b + ' (the rows themselves after collapse)', g, b); }
+      return this.cdOpen(s, 'paired', { x: a, y: b }, P, 'note: drawn as the paired chart: one line per row from ' + a + ' to ' + b, a, b);
+    }
+    if (kind === 'rspike') {
+      const rs = T.plots.filter(p => p.type === 'rspike'); if (rs.length > 1) return 'twoway with more than one rspike is not drawn here';
+      const v = rs[0].P.body.split(/\s+/).slice(1); if (v.length !== 3) return 'rspike needs three variables:  rspike y1 y2 x';
+      const a = this.cdVar(v[0]), b = this.cdVar(v[1]), g = this.cxVarFind(v[2]); if (!g) return 'variable ' + v[2] + ' not found';
+      return this.cdOpen(s, 'dumbbell', { x: g, lo: a, y: b }, { ifs: cond, wv: wts[0] || '' }, 'note: drawn as the dumbbell chart: the mean of ' + a + ' and of ' + b + ' within each ' + g + ' (the rows themselves after collapse)', g, b);
+    }
+    return 'twoway: not drawn here';
   }
   // GM26 console data end
   // GM26 console more begin
@@ -12149,7 +12392,11 @@ class Component extends DCLogic {
     if (s) {
       const ci = s.indexOf(','), o = ci >= 0 ? this.cxOpts(s.slice(ci + 1)) : {};
       // build .133: a histogram's height follows its option; density is Stata's default
-      if (k === 'hist') { const bn = o.bin || o.bins, has = (...a) => Object.keys(o).some(q => a.some(([full, min]) => full.startsWith(q) && q.length >= min)); p.bins = bn && bn !== true ? String(bn) : ''; p.stat = has(['percent', 4]) ? 'percent' : has(['frequency', 4]) ? 'count' : has(['fraction', 4]) ? 'fraction' : 'density'; if (o.by) note = 'note: by() is not drawn as separate panels here — the histogram uses every row; for groups use  graph box ' + x + ', over(' + String(o.by).trim() + ')'; }
+      if (k === 'hist') { const bn = o.bin || o.bins, has = (...a) => Object.keys(o).some(q => a.some(([full, min]) => full.startsWith(q) && q.length >= min)), key = (full, min) => Object.keys(o).find(q => full.startsWith(q) && q.length >= min); p.bins = bn && bn !== true ? String(bn) : ''; p.stat = has(['percent', 4]) ? 'percent' : has(['frequency', 4]) ? 'count' : has(['fraction', 4]) ? 'fraction' : 'density'; if (o.by) note = 'note: by() is not drawn as separate panels here — the histogram uses every row; for groups use  graph box ' + x + ', over(' + String(o.by).trim() + ')';
+        // build .146: Stata's bars: continuous unless discrete (its default number of bars, or bin() / width() from start()),
+        // and the normal and kernel density curves over them (normal, kdensity)
+        const wk = key('width', 1), sk = key('start', 2); p.width = wk && o[wk] !== true ? String(o[wk]).trim() : ''; p.start = sk && o[sk] !== true ? String(o[sk]).trim() : ''; p.discrete = has(['discrete', 4]) ? 'yes' : 'no';
+        const nrm = has(['normal', 4]), kd = has(['kdensity', 5]); p.curve = nrm && kd ? 'both' : nrm ? 'normal' : kd ? 'kdensity' : ''; }
       if (k === 'bar') { p.horizontal = /^gr(?:aph)?\s+hbar\b/i.test(s) ? 'yes' : 'no'; p.barSort = /\bsort\s*\(/i.test(s) ? (/\bdesc/i.test(s) ? 'desc' : 'asc') : 'none';   // build .133: graph bar is vertical, in code order, as typed
         const m = s.match(/^gr(?:aph)?\s+h?bar\s+(?:\(\s*(\w+)\s*\)\s*)?([A-Za-z_]\w*)?/i), yv = m && m[2] ? (this.cxVarlist(m[2]).vars[0] || null) : null;
         if (yv) { const st = (m[1] || 'mean').toLowerCase(); p.y = yv; p.stat = st === 'sum' ? 'sum' : st === 'count' ? 'count' : st === 'percent' ? 'percent' : 'mean'; if (!['mean', 'sum', 'count', 'percent'].includes(st)) note = 'note: (' + st + ') is drawn as the mean here'; } else p.stat = m && m[1] && m[1].toLowerCase() === 'count' ? 'count' : 'percent';   // build .142: (count) with no variable drew percentages
@@ -12158,8 +12405,6 @@ class Component extends DCLogic {
           if (vl.length > 1) note = (note ? note + '\n' : '') + 'note: one variable is drawn here (' + vl[0] + '); ' + vl.slice(1).join(' ') + (stk ? ' and stack' : '') + (vl.length > 2 || stk ? ' are' : ' is') + ' left out'; } }
       // build .142: options these charts cannot draw say so (they were accepted without a word)
       { const hasO = (full, min) => Object.keys(o).some(q => full.startsWith(q) && q.length >= min), add = t => { note = note ? note + '\n' + t : t; };
-        if ((k === 'hist' || k === 'density') && hasO('normal', 4)) add('note: normal is not drawn here — there is no normal curve over the ' + (k === 'hist' ? 'histogram' : 'density') + ' yet; swilk ' + x + ' tests normality');
-        if (k === 'hist' && hasO('kdensity', 5)) add('note: kdensity is not drawn over the histogram here —  kdensity ' + x + '  draws the density on its own');
         if ((k === 'scatter' || k === 'scatterplain') && o.by) add('note: by() is not drawn as separate panels here — the scatter uses every row'); }
     }
     const cur = (S.csPages || {})[k] || {}; if (Object.keys(p).every(q => cur[q] === p[q])) return note;
@@ -14507,24 +14752,32 @@ class Component extends DCLogic {
   }
 
   // ---------- corrgram ----------
+  // build .146: autocorrelations R(v)/R(0) (the full-sample mean), partial autocorrelations (the coefficient on lag v in the
+  // OLS regression of x on its v lags and a constant, Stata's default; with yw the Yule–Walker / Durbin–Levinson
+  // recursion) and the Ljung–Box Q, for corrgram, ac and pac ([TS] corrgram, Methods and formulas)
+  ctAcf(x, K, yw) {
+    const n = x.length; let mx = 0; x.forEach(v => { mx += v / n; });
+    let c0 = 0; x.forEach(v => { c0 += (v - mx) ** 2; });
+    const ac = [], pac = [], Q = []; let q = 0;
+    for (let k = 1; k <= K; k++) {
+      let ck = 0; for (let t = k; t < n; t++) ck += (x[t] - mx) * (x[t - k] - mx); ac.push(ck / c0); q += ac[k - 1] ** 2 / (n - k); Q.push(n * (n + 2) * q);
+      if (yw) continue;
+      if (n - k > k + 1) { const yy = [], XX = []; for (let t = k; t < n; t++) { yy.push(x[t]); const r = [1]; for (let j = 1; j <= k; j++) r.push(x[t - j]); XX.push(Float64Array.from(r)); } try { pac.push(this.ctOls(yy, XX).b[k]); } catch (er) { pac.push(NaN); } } else pac.push(NaN);
+    }
+    if (yw) { let phi = []; for (let v = 1; v <= K; v++) { let num = ac[v - 1], den = 1; for (let j = 1; j < v; j++) { num -= phi[j - 1] * ac[v - j - 1]; den -= phi[j - 1] * ac[j - 1]; } const pvv = num / den; phi = phi.map((p, j0) => p - pvv * phi[v - j0 - 2]).concat([pvv]); pac.push(pvv); } }
+    return { ac, pac, Q, n };
+  }
   ctCorrgram(s) {
     const sp = this.ceSpecOf(s);
     this.ceCheckOpts(sp, 'corrgram', [/^lag/, /^noplot/, /^yw/]);
     if (sp.toks.length !== 1) throw new Error(sp.toks.length ? 'too many variables specified' : 'varlist required');
-    if (sp.OL.some(o => /^yw/.test(o.k))) throw new Error('corrgram, yw is not available here (the regression-based PAC, Stata\'s default, is). Nothing was run.');
     const v = this.ctRef(sp.toks[0]) || this.cxVarFind(sp.toks[0]); if (!v) throw new Error('variable ' + sp.toks[0] + ' not found');
     const a = this.ceNumA(v), S = this.ctSeries(sp, [a], 'corrgram');
     if (S.gaps) throw new Error('corrgram: the series has gaps. Nothing was run.');
-    const x = Float64Array.from(S.rows, i => a[i]), n = x.length; let mx = 0; x.forEach(v2 => { mx += v2 / n; });
+    const x = Float64Array.from(S.rows, i => a[i]), n = x.length;
     let K = this.ceOptGet(sp.OL, 'lags', 3); K = K === undefined ? Math.min(Math.floor(n / 2) - 2, 40) : Number(K);
     if (!(K >= 1)) throw new Error('lags() must be at least 1'); if (K > n - 1) K = n - 1;
-    let c0 = 0; x.forEach(v2 => { c0 += (v2 - mx) ** 2; });
-    const ac = [], pac = [], Q = []; let q = 0;
-    for (let k = 1; k <= K; k++) {
-      let ck = 0; for (let t = k; t < n; t++) ck += (x[t] - mx) * (x[t - k] - mx); ac.push(ck / c0); q += ac[k - 1] ** 2 / (n - k); Q.push(n * (n + 2) * q);
-      // PAC: the coefficient on lag k in the regression of x on its k lags and a constant
-      if (n - k > k + 1) { const yy = [], XX = []; for (let t = k; t < n; t++) { yy.push(x[t]); const r = [1]; for (let j = 1; j <= k; j++) r.push(x[t - j]); XX.push(Float64Array.from(r)); } try { pac.push(this.ctOls(yy, XX).b[k]); } catch (er) { pac.push(NaN); } } else pac.push(NaN);
-    }
+    const { ac, pac, Q } = this.ctAcf(x, K, sp.OL.some(o => /^yw/.test(o.k)));
     const bar = r => { const f = new Array(17).fill(' '); f[8] = '|'; if (Number.isFinite(r)) { const m = Math.min(8, Math.trunc(Math.abs(r) * 8)); for (let j = 1; j <= m; j++) f[8 + (r < 0 ? -j : j)] = '-'; } return f.join(''); };
     const R = (x2, w) => String(x2).padStart(w), noplot = sp.OL.some(o => /^noplot/.test(o.k));
     const out = noplot ? ['', ' LAG       AC       PAC      Q     Prob>Q', '-----------------------------------------'] : ['', ' '.repeat(42) + '-1       0       1 -1       0       1', ' LAG       AC       PAC      Q     Prob>Q  [Autocorrelation]  [Partial autocor]', '-'.repeat(79)];
@@ -17289,7 +17542,10 @@ class Component extends DCLogic {
       // and a Tests-menu page's plot shows the page's own code (it showed none)
       if (/^analysis-/.test(key) && this.asCmdIf && this._asResult && this._asResult.packet && key.startsWith('analysis-' + S.analysisId + '-')) { try { const info = (this.asCatalog() || []).find(q => q.id === S.analysisId); const cc = info && this.asCmdIf(info, this._asResult.packet); const t = cc && (dl === 'r' ? cc.r : cc.stata); if (t) cmd = t; } catch (e) {} }
       // build .133: the Descriptives histogram and box plot show the graph command that draws them, not summarize
-      if (S.tab === 'one' && (key === 'hist' || key === 'box') && S.exploreVar && !S.oneCt) { try { const v = S.exploreVar, cs = this.conds(), ifs = cs.length ? ' if ' + cs.map(c => this.condExpr(c, dl === 'r' ? 'r' : 'stata')).filter(Boolean).join(' & ') : '', wt = S.weightVar ? (key === 'hist' ? ' [fw=' + S.weightVar + ']' : ' [aw=' + S.weightVar + ']') : ''; cmd = dl === 'r' ? (key === 'hist' ? 'hist(df$' + v + ')' : 'boxplot(df$' + v + ')') : (key === 'hist' ? 'histogram ' + v + wt + ifs + ', frequency' : 'graph box ' + v + wt + ifs); } catch (e) {} }
+      if (S.tab === 'one' && (key === 'hist' || key === 'box') && S.exploreVar && !S.oneCt) { try { const v = S.exploreVar, cs = this.conds(), ifs = cs.length ? ' if ' + cs.map(c => this.condExpr(c, dl === 'r' ? 'r' : 'stata')).filter(Boolean).join(' & ') : '', wt = S.weightVar ? (key === 'hist' ? ' [fw=' + S.weightVar + ']' : ' [aw=' + S.weightVar + ']') : '';
+        // build .146: whole numbers spanning 30 or fewer are drawn a bar per value, as histogram, discrete draws them
+        const hm = key === 'hist' && dl !== 'r' && this.cpModelOf ? this.memo('onehist|' + v + '|' + this.filterSig() + '|' + (S.dver || 0) + '|' + (S.weightVar || ''), () => this.cpModelOf('hist', { x: v })) : null, disc = hm && hm.binSpec && hm.binSpec.discrete ? ' discrete' : '';
+        cmd = dl === 'r' ? (key === 'hist' ? 'hist(df$' + v + ')' : 'boxplot(df$' + v + ')') : (key === 'hist' ? 'histogram ' + v + wt + ifs + ', frequency' + disc : 'graph box ' + v + wt + ifs); } catch (e) {} }
       return cmd; };
       const cmdS = cmdOf('stata'), cmdR = cmdOf('r'), cmd = S.dialect === 'r' ? cmdR : cmdS;
       let sg = ''; try { const cs = this.conds(); sg = cs.length ? cs.map(c => this.condLabel(c)).join(' & ') : ''; } catch (e) {}
@@ -18966,7 +19222,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-20.145') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-20.146') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -19377,7 +19633,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-20.145)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-20.146)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],

@@ -72,7 +72,7 @@
   }
   // the control in the data sentence: shown for a category variable with more than 12 values
   cbCatKeys(id, c) {
-    if (['coefficient', 'modelcompare', 'prediction', 'marginal', 'interaction', 'event', 'conjoint', 'hist', 'box', 'scatter', 'matrix', 'corrmap', 'paired', 'hexbin'].includes(id)) return ['facet'];
+    if (['coefficient', 'modelcompare', 'prediction', 'marginal', 'interaction', 'event', 'conjoint', 'hist', 'box', 'scatter', 'matrix', 'corrmap', 'paired', 'hexbin', 'qnorm', 'pnorm', 'ac', 'pac'].includes(id)) return ['facet'];
     return { pie: ['x', 'facet'], donut: ['x', 'facet'], bar: ['x'], dot: ['x'], groupbar: ['x', 'y'], stackcount: ['x', 'y'], stack: ['x', 'y'], likert: ['x'], gbox: ['x'], violin: ['x', 'facet'], line: ['group'], area: ['group'], panel: ['group'], multiline: ['group'], mean: ['x', 'facet'], proportion: ['x', 'facet'], dumbbell: ['x', 'facet'], slope: ['x', 'facet'], heatmap: ['x', 'group', 'facet'], density: ['group', 'facet'], scatterplain: ['group', 'facet'], smooth: ['group', 'facet'], survival: ['group', 'facet'] }[id] || [];
   }
   cbCatControl(id, k) {
@@ -283,12 +283,15 @@
     else if (id === 'groupbar' || id === 'stackcount') f.push(this.cbVarSel('x', 'For each category of', 'any'), this.cbVarSel('y', 'Split by', 'any'), this.cbChoice('stat', 'Show', [['count', 'Counts'], ['percent', '% within each category']], id === 'stackcount' ? 'count' : 'count'));
     else if (id === 'stack') f.push(this.cbVarSel('x', 'For each category of', 'any'), this.cbVarSel('y', 'Show the % of each', 'any'));
     else if (id === 'likert') { f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', 'Responses', 'any')); const lv = this.cbLevels(c.y, 9); f.push(this.cbText('order', 'Response order (low → high, separated by |)', lv.join('|'), 320), this.cbText('neutral', 'Neutral response (centered)', 'optional', 160)); }
-    else if (id === 'hist') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbText('bins', 'Number of bars (blank = automatic)', 'auto', 120), this.cbChoice('stat', 'Height', [['density', 'Density (Stata default)'], ['count', 'Count'], ['percent', 'Percent'], ['fraction', 'Fraction']], 'count'));
+    // build .146: Stata's bars (discrete, width(), start()) and the curves histogram, normal / kdensity draws over them
+    else if (id === 'hist') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbChoice('discrete', 'Bars', [['', 'Automatic'], ['yes', 'One bar per value (discrete)'], ['no', 'Equal-width bars']], ''), this.cbText('bins', 'Number of bars (blank = automatic)', 'auto', 120), this.cbText('width', 'Bar width (blank = automatic)', 'auto', 120), this.cbText('start', 'First bar starts at (blank = the smallest value)', 'min', 120), this.cbChoice('stat', 'Height', [['density', 'Density (Stata default)'], ['count', 'Count'], ['percent', 'Percent'], ['fraction', 'Fraction']], 'count'), this.cbChoice('curve', 'Curve over the bars', [['', 'None'], ['normal', 'Normal density (normal)'], ['kdensity', 'Kernel density (kdensity)'], ['both', 'Both']], ''));
+    else if (id === 'qnorm' || id === 'pnorm') f.push(this.cbVarSel('x', 'Numeric variable', 'num'));
+    else if (id === 'ac' || id === 'pac') { f.push(this.cbVarSel('x', 'Time series (tsset the data first)', 'num'), this.cbText('lags', 'Lags (blank = min(n/2 − 2, 40))', 'auto', 120), this.cbText('level', 'Confidence level (%)', String(+(100 * (1 - this.alpha())).toFixed(4)), 90)); if (id === 'pac') f.push(this.cbCheck('yw', 'Yule–Walker estimates (yw)')); }
     else if (id === 'box') f.push(this.cbVarSel('x', 'Numeric variable', 'num'));
     else if (id === 'gbox' || id === 'violin') { f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', 'Numeric variable', 'num')); if (id === 'violin') f.push(this.cbCheck('points', 'Show individual points')); }
-    else if (id === 'density') f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbVarSel('group', 'Compare groups', 'any', true));
+    else if (id === 'density') { f.push(this.cbVarSel('x', 'Numeric variable', 'num'), this.cbVarSel('group', 'Compare groups', 'any', true), this.cbChoice('kernel', 'Kernel', [['', 'Epanechnikov (Stata’s default)'], ['gaussian', 'Gaussian (R’s default)'], ['biweight', 'Biweight'], ['triangle', 'Triangle'], ['rectangle', 'Rectangle'], ['cosine', 'Cosine'], ['parzen', 'Parzen'], ['epan2', 'Epanechnikov, other form (epan2)']], ''), this.cbText('bw', 'Half-width (blank = Stata’s rule)', 'auto', 120)); if (!c.group) f.push(this.cbCheck('normal', 'Add the normal density (normal)')); }
     else if (['line', 'area', 'panel', 'multiline'].includes(id)) f.push(...this.cbTlFields(id, c));
-    else if (['scatterplain', 'smooth', 'hexbin', 'scatter'].includes(id)) { f.push(this.cbVarSel('x', 'Across (X)', 'num'), this.cbVarSel('y', 'Up (Y)', 'num')); if (id !== 'hexbin' && id !== 'scatter') f.push(this.cbVarSel('group', 'Color by', 'any', true)); if (id === 'scatter') f.push(this.cbCheck('labels', 'Label points with')); if (id === 'scatter' && c.labels) f.push(this.cbVarSel('labVar', 'Label variable', 'any')); }
+    else if (['scatterplain', 'smooth', 'hexbin', 'scatter'].includes(id)) { f.push(this.cbVarSel('x', 'Across (X)', 'num'), this.cbVarSel('y', 'Up (Y)', 'num')); if (id !== 'hexbin' && id !== 'scatter') f.push(this.cbVarSel('group', 'Color by', 'any', true)); if (id === 'scatter') f.push(this.cbCheck('labels', 'Label points with')); if (id === 'scatter' && c.labels) f.push(this.cbVarSel('labVar', 'Label variable', 'any')); if (id === 'smooth') f.push(this.cbText('lbw', 'Bandwidth: share of the data in each window (blank = 0.8)', '0.8', 120), this.cbCheck('lmean', 'Running mean instead of a line (mean)')); }
     else if (id === 'matrix' || id === 'corrmap') { const vars = c.vars || [], max = id === 'matrix' ? 6 : 12; f.push(this.tlField('Numeric variables (' + (id === 'matrix' ? '2–6' : '2–12') + ')', this.tlSelect('', [['', vars.length >= max ? 'Maximum reached' : '+ add a variable']].concat(this.cbNumeric().filter(v => !vars.includes(v.name)).map(v => [v.name, v.name])), val => { if (val && vars.length < max) this.cbSet({ vars: [...vars, val] }); }, 'Add a variable'), vars.length ? h('div', { className: 'tl-row' }, vars.map(v => this.tlChip(v + ' ×', true, () => this.cbSet({ vars: vars.filter(x => x !== v) }), { key: v }))) : null)); }
     else if (id === 'heatmap') f.push(this.cbVarSel('x', 'Columns', 'any'), this.cbVarSel('group', 'Rows', 'any'), this.cbVarSel('y', 'Mean of', 'num'));
     else if (id === 'mean' || id === 'proportion') f.push(this.cbVarSel('x', 'Groups', 'any'), this.cbVarSel('y', id === 'mean' ? 'Mean of' : 'Share equal to 1 of (0/1 variable)', 'num'));
@@ -300,7 +303,7 @@
       f.push(this.cbChoice('source', 'Results from', sources, 'columns'));
       if ((c.source || 'columns') === 'columns') { const catE = ['coefficient', 'modelcompare', 'marginal', 'conjoint'].includes(id); f.push(this.cbVarSel('x', catE ? 'Term or level' : 'X value', catE ? 'any' : 'num'), this.cbVarSel('y', 'Estimate', 'num'), this.cbVarSel('lo', 'Lower bound', 'num', id === 'conjoint'), this.cbVarSel('hi', 'Upper bound', 'num', id === 'conjoint'), this.cbVarSel('group', id === 'modelcompare' ? 'Model' : 'Group', 'any', true)); if (id === 'conjoint') f.push(this.cbVarSel('attr', 'Attribute (feature)', 'any', true), this.cbChoice('refLine', 'Reference line at', [['0', '0 (AMCE)'], ['0.5', '0.5 (marginal means)']], '0')); }
     }
-    const canFacet = !['corrmap', 'matrix', 'paired', 'panel', 'hist', 'box', 'bar', 'dot', 'stack', 'gbox', 'line', 'area', 'multiline', 'scatter', 'pie', 'donut'].includes(id) && !(est && c.source && c.source !== 'columns');
+    const canFacet = !['corrmap', 'matrix', 'paired', 'panel', 'hist', 'box', 'bar', 'dot', 'stack', 'gbox', 'line', 'area', 'multiline', 'scatter', 'pie', 'donut', 'qnorm', 'pnorm', 'ac', 'pac'].includes(id) && !(est && c.source && c.source !== 'columns');
     if (canFacet) f.push(this.cbVarSel('facet', 'One chart per (optional)', 'any', true));
     for (const k of this.cbCatKeys(id, c)) { const el = this.cbCatControl(id, k); if (el) f.push(el); }
     return f;
@@ -388,7 +391,7 @@
   // compute the chart model(s) — memoized on everything that changes the numbers, so restyling is instant
   cbBuild(id) {
     const S = this.state, E = this._E, c = this.cbC(), w = this.wRawArr(), mask = this.mask();   // build .117: weighted counts and sums in the weights' units
-    const dataKey = JSON.stringify([id, ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'tstep', 'ci', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'order', 'neutral', 'sort', 'other', 'missing', 'bins', 'points', 'source', 'attr', 'refLine', 'labVar', 'labels', 'grp'].map(k => c[k]), S.weightVar, this.filterSig(), S.dver || 0, this.alpha()]);
+    const dataKey = JSON.stringify([id, ['x', 'y', 'group', 'facet', 'lo', 'hi', 'vars', 'stat', 'sel', 'ys', 't0', 't1', 'tstep', 'ci', 'ans', 'drop', 'smooth', 'raw', 'rev', 'axis', 'order', 'neutral', 'sort', 'other', 'missing', 'bins', 'points', 'source', 'attr', 'refLine', 'labVar', 'labels', 'grp', 'discrete', 'width', 'start', 'curve', 'kernel', 'bw', 'normal', 'npts', 'tw', 'lbw', 'lmean', 'noweight', 'lags', 'level', 'yw'].map(k => c[k]), S.weightVar, this.filterSig(), S.dver || 0, this.alpha()]);
     return this.memo('cb|' + dataKey, () => {
       // build .117: labelled codes keep their code order in bars, stacks and Likert charts
       const vl = this._raw.vlabs || {}, rank = new Map(); ['x', 'group', 'y', 'facet'].forEach(k => { const v = c[k], L = v && vl[v]; if (L) for (const [code, lab] of (L instanceof Map ? L.entries() : L)) { const n = Number(code); if (isFinite(n) && !rank.has(String(lab))) rank.set(String(lab), n); } });
@@ -411,10 +414,29 @@
     if (id === 'hist' || id === 'box') { need('x'); const d = E.descNum(this.nvA(c.x), w); if (!(d.n >= 2)) throw Error('Not enough valid values.'); roles.series = null;
       if (id === 'box') return { models: [{ type: 'box', groups: [E.cbBoxStats(c.x, d)], seriesKeys: [c.x], xTitle: c.x, n: d.n, excluded: d.missing, table: [[c.x, d.n, d.mn, d.q1, d.med, d.q3, d.mx, d.mean]], headers: ['Variable', 'n', 'Min', 'Q1', 'Median', 'Q3', 'Max', 'Mean'], note: 'Box = middle half of the values (Q1 to Q3); line = median; diamond = mean; whiskers reach 1.5 × the box length.' }], data: d, roles };
       // build .133: Stata's histogram heights: density (its default), fraction, percent or frequency
-      const bins = E.cbHistBins(d, +c.bins || 0), st = c.stat || 'count', pct = st === 'percent', tot = bins.reduce((t, b) => t + b.c, 0);
+      // build .146: Stata's bars (its default number, discrete, width(), start()), and histogram, normal / kdensity: the
+      // normal density (the data's mean and sd) and the kernel density (twoway kdensity: Epanechnikov, 300 points over the
+      // data's range), each scaled to the bars' heights (× width for fractions, × 100 × width for percents, × N × width for counts)
+      const bins = E.cbHistBins(d, +c.bins || 0, { discrete: c.discrete === 'yes' ? true : c.discrete === 'no' ? false : undefined, width: c.width, start: c.start }), spec = bins.spec, st = c.stat || 'count', pct = st === 'percent', tot = bins.reduce((t, b) => t + b.c, 0);
       bins.forEach(b => { b.c = st === 'percent' ? 100 * b.c / tot : st === 'fraction' ? b.c / tot : st === 'density' ? b.c / (tot * ((b.b - b.a) || 1)) : b.c; });
-      const yT = { percent: 'Percent', fraction: 'Fraction', density: 'Density' }[st] || (w ? 'Weighted count' : 'Count');
-      return { models: [{ type: 'xy', bins, series: [], seriesKeys: ['All'], zero: true, pct, xTitle: c.x, yTitle: yT, n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', yT], note: bins.length + ' bars of equal width' + (+c.bins ? '' : ' (Freedman–Diaconis rule)') + '.' }], data: d, roles }; }
+      const yT = { percent: 'Percent', fraction: 'Fraction', density: 'Density' }[st] || (w ? 'Weighted count' : 'Frequency');
+      const scale = st === 'density' ? 1 : st === 'fraction' ? spec.width : st === 'percent' ? 100 * spec.width : tot * spec.width, series = [], cv = c.curve || '';
+      if (cv === 'normal' || cv === 'both') series.push({ key: 'Normal density', pts: E.cbNormalPts(d.mean, d.sd, E.cbGrid(bins[0].a, bins[bins.length - 1].b, 300), scale), style: 'line', markers: false });
+      let kdeH = null; if (cv === 'kdensity' || cv === 'both') { const k = E.cbKdeStata(E.cbWStats(d.xs, w ? d.ws : null), { n: 300 }); kdeH = k.h; series.push({ key: 'Kernel density', pts: k.pts.map(q => ({ x: q.x, y: q.y * scale })), style: 'line', markers: false }); }
+      const f6 = v => String(+(+v).toPrecision(8)), how = spec.discrete ? 'One bar per value (discrete), ' + f6(spec.width) + ' wide, from ' + f6(spec.start) : spec.k + ' bars ' + f6(spec.width) + ' wide from ' + f6(spec.start) + (spec.rule ? ' (Stata’s rule: min(√N, 10·log₁₀N) bars)' : '');
+      return { models: [{ type: 'xy', bins, series, seriesKeys: ['All', ...series.map(q => q.key)], binSpec: spec, kdeH, zero: true, pct, xTitle: c.x, yTitle: yT, n: d.n, excluded: d.missing, table: bins.map(b => [b.a, b.b, b.c]), headers: ['From', 'To', yT], note: how + '. A value on an edge counts in the bar to its right.' + (series.length ? ' The curve' + (series.length > 1 ? 's are' : ' is') + ' scaled to the bars, as Stata’s histogram, ' + (cv === 'both' ? 'normal kdensity' : cv) + ' draws ' + (series.length > 1 ? 'them' : 'it') + '.' : '') }], data: d, roles }; }
+    // build .146: qnorm and pnorm ([R] Diagnostic plots), with the 45-degree line
+    if (id === 'qnorm' || id === 'pnorm') { need('x'); const D = E.gmLib.dist, q = E.cbQnormPts(this.nvA(c.x), p => D.qnorm(p), z => D.pnorm(z), id); roles.series = null;
+      const stride = Math.max(1, Math.ceil(q.pts.length / 4000)), pts = q.pts.filter((p, i) => i % stride === 0 || i === q.pts.length - 1).map(p => ({ x: p.x, y: p.y, k: 'All', t: (id === 'qnorm' ? 'Inverse Normal ' : 'P[i] ') + E.cbFmt(p.x) + ' · ' + E.cbFmt(p.y) }));
+      const lo = id === 'qnorm' ? Math.min(pts[0].x, pts[0].y) : 0, hi = id === 'qnorm' ? Math.max(pts[pts.length - 1].x, pts[pts.length - 1].y) : 1;
+      return { models: [{ type: 'xy', points: pts, series: [{ key: '45-degree line', pts: [{ x: lo, y: lo }, { x: hi, y: hi }], style: 'fit' }], seriesKeys: ['All'], xTitle: id === 'qnorm' ? 'Inverse Normal' : 'Empirical P[i] = i/(N+1)', yTitle: id === 'qnorm' ? c.x : 'Normal F[(' + c.x + '-m)/s]', n: q.n, excluded: 0, table: q.pts.map((p, i) => [i + 1, p.x, p.y]), headers: ['i', id === 'qnorm' ? 'Inverse Normal' : 'P[i] = i/(N+1)', id === 'qnorm' ? c.x : 'Normal F'], note: id === 'qnorm' ? 'Each value, sorted, against the normal quantile with the same mean (' + E.cbFmt(q.mean) + ') and SD (' + E.cbFmt(q.sd) + '): Φ⁻¹(i/(N+1)). On the line = normal; bends at the ends = heavier or lighter tails.' : 'The normal probability of each value, Φ((x − mean)/SD), against i/(N+1). It is most sensitive in the middle of the distribution; qnorm shows the tails.' }], data: q, roles }; }
+    // build .146: ac and pac ([TS] corrgram): spikes with Bartlett's MA(q) bands (ac) or ±z/√n (pac), on the tsset order
+    if (id === 'ac' || id === 'pac') { need('x'); const x = this.cbTsValues(c.x), n = x.length; roles.series = null;
+      let K = +c.lags > 0 ? Math.round(+c.lags) : Math.min(Math.floor(n / 2) - 2, 40); if (K > n - 1) K = n - 1; if (!(K >= 1)) throw Error('Too few observations (' + n + ') for autocorrelations.');
+      const r = this.ctAcf(x, K, id === 'pac' && !!c.yw), lvl = +c.level > 0 && +c.level < 100 ? +c.level : +(100 * (1 - this.alpha())).toFixed(4), z = E.gmLib.dist.qnorm(1 - (1 - lvl / 100) / 2);
+      const vals = id === 'ac' ? r.ac : r.pac; let cum = 0; const se = vals.map((_, i) => { if (id === 'pac') return 1 / Math.sqrt(n); const v = Math.sqrt((1 + 2 * cum) / n); cum += r.ac[i] ** 2; return v; });
+      const series = [{ key: 'band', band: true, pts: vals.map((_, i) => ({ x: i + 1, y: 0, lo: -z * se[i], hi: z * se[i] })) }, { key: c.x, pts: vals.map((v, i) => ({ x: i + 1, y: v, lo: 0, hi: v })).filter(p => Number.isFinite(p.y)), ciBars: true }];
+      return { models: [{ type: 'xy', series, seriesKeys: [c.x], xr: [0, K], xTitle: 'Lag', yTitle: (id === 'ac' ? 'Autocorrelations of ' : 'Partial autocorrelations of ') + c.x, subtitle: id === 'ac' ? 'Bartlett’s formula for MA(q) ' + lvl + '% confidence bands' : lvl + '% Confidence bands [se = 1/sqrt(n)]', n, excluded: 0, table: vals.map((v, i) => [i + 1, v, -z * se[i], z * se[i]]), headers: ['Lag', id === 'ac' ? 'AC' : 'PAC', 'Band from', 'Band to'], note: id === 'ac' ? 'Autocorrelation at each lag (R(v)/R(0)); the band is ± z × √((1 + 2·Σ earlier AC²)/n), Bartlett’s formula.' : (c.yw ? 'Yule–Walker' : 'Regression-based (Stata’s default)') + ' partial autocorrelations; the band is ± z/√n.' }], data: null, roles }; }
     if (id === 'gbox') { need('x', 'y'); const G = E.groupsOf(lab(c.x), this.nvA(c.y), w, 40), L = G.levels.filter(g => g.n >= 2 && isFinite(g.sd)).sort((a, b) => E.cbNatural(a.label, b.label)); if (L.length < 1) throw Error('Need at least one group with 2 or more values.'); roles.series = c.x;
       return { models: [{ type: 'box', groups: L.map(g => E.cbBoxStats(String(g.label), g)), seriesKeys: L.map(g => String(g.label)), showN: true, yTitle: c.y, xTitle: c.x, n: L.reduce((t, g) => t + g.n, 0), excluded: 0, table: L.map(g => [g.label, g.n, g.q1, g.med, g.q3, g.mean]), headers: ['Group', 'n', 'Q1', 'Median', 'Q3', 'Mean'], note: [G.capped ? 'Showing the 40 largest of ' + G.totalLevels + ' groups.' : '', (() => { const dr = G.levels.filter(g => !(g.n >= 2 && isFinite(g.sd))); return dr.length ? (dr.length === 1 ? 'Not drawn: "' + dr[0].label + '" has a single value.' : 'Not drawn: ' + dr.length + ' groups with a single value (' + dr.slice(0, 4).map(g => g.label).join(', ') + (dr.length > 4 ? '…' : '') + ').') : ''; })()].filter(Boolean).join(' ') }], data: G, roles }; }   /* build .117: dropped groups are named */
     if (['line', 'area', 'panel', 'multiline'].includes(id)) return this.cbTlCompute(id, c, w, mask, need, num, lab, roles);
@@ -454,9 +476,18 @@
     if (['density', 'scatterplain', 'smooth', 'survival'].includes(id)) roles.series = c.group || null;
     if (id === 'violin') roles.series = c.x; if (id === 'slope') roles.series = c.x; if (id === 'heatmap') { roles.cats = c.x; roles.series = c.group; roles.rows = c.group; }
     if (['mean', 'proportion', 'dumbbell'].includes(id)) roles.cats = c.x;
-    const models = this.cbPanels(d, rr => E.cbModel(id, rr, { critical: crit, points: !!c.points, lo: c.lo, y: c.y, x: c.x, firstLabel: c.lo, secondLabel: c.y }));
+    const models = this.cbPanels(d, rr => E.cbModel(id, rr, { critical: crit, points: !!c.points, lo: c.lo, y: c.y, x: c.x, firstLabel: c.lo, secondLabel: c.y, grouped: !!c.group, tw: !!c.tw, kernel: c.kernel, bw: c.bw, normal: !!c.normal && !c.group, npts: c.npts, nobs: this._raw ? this._raw.n : 0, lbw: c.lbw, lmean: !!c.lmean, noweight: !!c.noweight }));
     if (id === 'heatmap') models.forEach(m => { m.xTitle = c.x; m.yTitle = c.group; m.valueTitle = 'Mean of ' + c.y; });
     return { models, data: d, roles };
+  }
+  // build .146: the series ac and pac draw: the tsset time order, the page's rows, no gaps (as corrgram here)
+  cbTsValues(v) {
+    const I = this.ctIndex(); if (I.ts.u) throw Error('ac and pac draw one time series; the data are tsset with a panel variable.');
+    if (I.rep) throw Error('repeated time values in sample');
+    const a = this.nvA(v), rows = []; for (let i = 0; i < I.N; i++) if (Number.isFinite(I.ta[i]) && Number.isFinite(a[i])) rows.push(i);
+    rows.sort((p, q) => I.ta[p] - I.ta[q]); if (rows.length < 4) throw Error('Not enough observations.');
+    for (let k = 1; k < rows.length; k++) if (I.ta[rows[k]] - I.ta[rows[k - 1]] > I.ts.d * 1.0000001) throw Error('The series has gaps in time (missing periods or rows left out); ac and pac need it without gaps here.');
+    return Float64Array.from(rows, i => a[i]);
   }
   cbPanels(d, fn) {
     if (!d.panels || d.panels.size <= 1) return [fn(d)];
@@ -542,6 +573,8 @@
       if (this.cbTlCoded(s2)) return (s2 === 'score' ? 'Mean score: ' : s2 === 'eachn' ? 'Number giving each answer: ' : s2 === 'one' ? '% answering ' + this.cbOneName(c) + ': ' : '') + q + ', by ' + xw + (c.group ? ' and ' + c.group : '');
       return ({ mean: 'Mean of ', sum: 'Sum of ', pct: '% equal to 1 of ', count: 'Number of rows' }[s2]) + (s2 === 'count' ? '' : y || '…') + ' by ' + xw + (c.group ? ' and ' + c.group : ''); }
     if (id === 'hist' || id === 'box') return 'Distribution of ' + (c.x || '…');
+    if (id === 'qnorm') return 'Normal quantile plot of ' + (c.x || '…'); if (id === 'pnorm') return 'Normal probability plot of ' + (c.x || '…');
+    if (id === 'ac') return 'Autocorrelations of ' + (c.x || '…'); if (id === 'pac') return 'Partial autocorrelations of ' + (c.x || '…');
     if (['gbox', 'violin', 'mean', 'proportion'].includes(id)) return (id === 'proportion' ? '% equal to 1 of ' : id === 'mean' ? 'Mean of ' : '') + (c.y || '…') + ' by ' + (c.x || '…');
     if (['scatter', 'scatterplain', 'smooth', 'hexbin'].includes(id)) return (c.y || '…') + ' and ' + (c.x || '…');
     if (id === 'density') return 'Distribution of ' + (c.x || '…') + (c.group ? ' by ' + c.group : '');
@@ -694,6 +727,7 @@
     const R = (x, y, w, hh, f) => kids.push(h('rect', { key: 'r' + kids.length, x, y, width: w, height: hh, fill: f || G }));
     if (k === 'bars') [[6, 18, 10, 18], [20, 8, 10, 28], [34, 24, 10, 12], [48, 14, 10, 22]].forEach(r => R(...r));
     else if (k === 'hist') [[6, 28, 9, 8], [15, 16, 9, 20], [24, 6, 9, 30], [33, 14, 9, 22], [42, 26, 9, 10]].forEach(r => R(...r));
+    else if (k === 'acf') { R(2, 14, 60, 12, '#C9D6CE'); kids.push(h('line', { key: 'z', x1: 2, x2: 62, y1: 20, y2: 20, stroke: '#9A917F' })); [[8, 3], [18, 9], [28, 15], [38, 25], [48, 17], [58, 23]].forEach((q, i) => kids.push(h('line', { key: 'l' + i, x1: q[0], x2: q[0], y1: 20, y2: q[1], stroke: D, strokeWidth: 2 }), h('circle', { key: 'c' + i, cx: q[0], cy: q[1], r: 2.6, fill: D }))); }
     else if (k === 'pie') kids.push(h('circle', { key: 'a', cx: 32, cy: 20, r: 16, fill: '#C9D6CE' }), h('path', { key: 'b', d: 'M32,20 L32,4 A16,16 0 0 1 47.2,25 Z', fill: D }));
     else if (k === 'line') kids.push(h('polyline', { key: 'a', points: '4,30 16,27 28,28 40,16 52,12 60,8', fill: 'none', stroke: G, strokeWidth: 3 }), h('polyline', { key: 'b', points: '4,34 16,33 28,33 40,26 52,24 60,20', fill: 'none', stroke: O, strokeWidth: 3 }));
     else if (k === 'scatter') { [[8, 30], [16, 26], [22, 28], [30, 20], [38, 18], [46, 12], [54, 10]].forEach((q, i) => kids.push(h('circle', { key: i, cx: q[0], cy: q[1], r: 2.6, fill: G }))); kids.push(h('line', { key: 'l', x1: 4, y1: 32, x2: 60, y2: 8, stroke: O, strokeWidth: 2 })); }

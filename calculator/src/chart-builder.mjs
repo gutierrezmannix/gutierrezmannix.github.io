@@ -11,7 +11,9 @@ export const CB_PALETTES = {
 export const CB_FAMILIES = [
   { id: 'amounts', q: 'Bar charts', d: 'Counts, percentages, means or sums for each category.', icon: 'bars', kinds: [['bar', 'Bar chart'], ['groupbar', 'Grouped bars'], ['stackcount', 'Stacked bars'], ['stack', '100% stacked bars'], ['dot', 'Dot plot']] },
   { id: 'time', q: 'Timelines (line charts)', d: 'The % giving each answer, a mean score, a mean or a total over time — smoothed if you like, one line per group.', icon: 'line', kinds: [['line', 'Timeline'], ['area', 'Area chart'], ['panel', 'One panel per group']] },
-  { id: 'spread', q: 'Histograms & box plots', d: 'How the values of a number are spread.', icon: 'hist', kinds: [['hist', 'Histogram'], ['density', 'Density curve'], ['box', 'Box plot'], ['gbox', 'Box plots by group'], ['violin', 'Violin plot']] },
+  // build .146: autocorrelation plots of a tsset series (Stata's ac and pac)
+  { id: 'tscheck', q: 'Autocorrelations (time series)', d: 'How a tsset series relates to its own past: ac and pac, with confidence bands.', icon: 'acf', kinds: [['ac', 'Autocorrelations (ac)'], ['pac', 'Partial autocorrelations (pac)']] },
+  { id: 'spread', q: 'Histograms & box plots', d: 'How the values of a number are spread.', icon: 'hist', kinds: [['hist', 'Histogram'], ['density', 'Density curve'], ['box', 'Box plot'], ['gbox', 'Box plots by group'], ['violin', 'Violin plot'], ['qnorm', 'Normal quantile plot (qnorm)'], ['pnorm', 'Normal probability plot (pnorm)']] },
   { id: 'xy', q: 'Scatter plots', d: 'Two numbers together, with a fitted line or a smoother.', icon: 'scatter', kinds: [['scatterplain', 'Scatter plot'], ['scatter', 'Scatter + fitted line'], ['smooth', 'Scatter + smoother'], ['hexbin', 'Hexbin (many points)'], ['matrix', 'Scatter-plot matrix']] },
   { id: 'ci', q: 'Error bars: means & proportions', d: 'Group means or shares with their confidence intervals.', icon: 'ci', kinds: [['mean', 'Means with CIs'], ['proportion', 'Proportions with CIs']] },
   { id: 'parts', q: 'Pie & donut charts', d: 'Each category as a share of the whole.', icon: 'pie', kinds: [['pie', 'Pie chart'], ['donut', 'Donut chart']] },

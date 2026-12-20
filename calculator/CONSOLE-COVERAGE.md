@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.145)
+# Console coverage: the code behind every button (builds .142–.146)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -26,8 +26,8 @@ file tracks, for Stata first (R comes later):
 | Area | Buttons | Code runs, same numbers | Refused, with a message | Logs only a comment |
 |---|---|---|---|---|
 | Tests ▾ pages | 78 | 36 | 12 | 30 |
-| Chart types in the test | 27 | 21 | 6 | — |
-| Chart types not yet in the test | 11 | dumbbell and multi-line run; the 6 model charts print `margins` + `marginsplot` | slope, map, coefficient plot | — |
+| Chart types in the test | 33 | 29 | 4 | — |
+| Chart types not yet in the test | 9 | multi-line runs; the 6 model charts print `margins` + `marginsplot` | map, coefficient plot | — |
 
 ## 2. Tests ▾ pages
 
@@ -85,22 +85,33 @@ Found by the round-trip test and the graph check, also fixed:
 
 ## 4. Charts (Print in console)
 
-- **Runs in the console (18 in the test):**
-  - bars: bar, grouped, stacked count, stacked %, Likert;
+- **Runs in the console (29 in the test):**
+  - bars: bar, grouped, stacked count, stacked %, Likert, dot (`graph dot`, since build .146);
   - pie and donut (drawn as a pie);
-  - distributions: histogram, density, box, box by group;
-  - scatter: plain, with a fitted line, with a smoother, scatter matrix;
+  - distributions: histogram, density, box, box by group, and since build .146 the normal quantile and probability
+    plots (`qnorm`, `pnorm`);
+  - scatter: plain, with a fitted line, with a smoother (`lowess`), scatter matrix;
+  - before and after (build .146): dumbbell (`graph dot (mean) y1 y2, over()`), slope (`collapse` then
+    `twoway pcspike`), paired (`twoway pcspike`);
+  - time series (build .146): autocorrelations and partial autocorrelations (`ac`, `pac`, after `tsset`);
   - estimates: means, proportions;
   - survival curves.
+- **Build .146 also made the code draw the page's chart in Stata** where it did not: the histogram's bars and curves
+  (`discrete`, `bin()`, `width()`, `start()`, `normal`, `kdensity`), the density's kernel and half-width, the
+  smoother (Stata's `lowess`; the page joined bin means), the slope chart (group means; the code drew a spike per
+  row), the dumbbell (`graph dot`; the code drew rows) and the paired chart. Each chart's code, run back in the
+  console, opens the same chart with the same numbers (`tests/console-graphs.test.mjs`), and its R code runs in R
+  4.3.3 without an error or a warning. Checked in R on made-up data: the kernel densities (all eight kernels) match
+  the formula computed in R to rounding and R's `density()` to within its binning (3 in 100,000); lowess, the Q–Q
+  points, the bar counts, the AC, the PAC (both kinds) and Ljung–Box Q match R to rounding.
 - **Run since build .145:** line, area and panel lines, the timeline charts used with large surveys. Their code reads
   text dates with `date()`, `monthly()` and the other date functions, makes the time step with `mofd()`, `qofd()` …,
   and draws inside `preserve` … `collapse` … `restore`, which the console now carries out as Stata does.
-- **Refused (6 in the test):**
-  - dot and paired dots: `graph dot` (step 4, build .146);
-  - violin, hexbin, correlation heat map and heat map: user-written commands (`vioplot`, `hexplot`, `heatplot`).
-- **Not yet in the test (11):** dumbbell (runs), multi-line, slope (`twoway pcspike`, refused), map (`spmap`,
-  user-written), coefficient plot (`coefplot`, user-written), and the six model charts (prediction, interaction,
-  marginal effects, event study, model comparison, conjoint), which print `margins` and `marginsplot`.
+- **Refused (4 in the test):** violin, hexbin, correlation heat map and heat map: user-written commands (`vioplot`,
+  `hexplot`, `heatplot`).
+- **Not yet in the test (9):** multi-line, map (`spmap`, user-written), coefficient plot (`coefplot`, user-written),
+  and the six model charts (prediction, interaction, marginal effects, event study, model comparison, conjoint),
+  which print `margins` and `marginsplot`.
 
 ## 5. Graphs and the Plots pane
 
@@ -111,7 +122,7 @@ with a model run, Maps). "Code" rows are read from the source: the graph is pass
 
 | Where the graph is made | In the Plots pane | Command shown | How we know |
 |---|---|---|---|
-| Charts page: every chart type, and the typed graphs that open it (`histogram`, `kdensity`, `graph box`, `scatter`, `twoway`, `line`, `tsline`, `xtline`, `graph bar`/`hbar`, `graph pie`, `graph matrix`) | ✅ | the chart's own code | browser |
+| Charts page: every chart type, and the typed graphs that open it (`histogram`, `kdensity`, `graph box`, `scatter`, `twoway`, `line`, `tsline`, `xtline`, `graph bar`/`hbar`, `graph pie`, `graph matrix`; since build .146 `graph dot`, `lowess`, `qnorm`, `pnorm`, `ac`, `pac`, `twoway lowess`/`kdensity`/`pcspike`/`rspike`) | ✅ | the typed command, or the chart's own code | browser (`tests/console-graphs-e2e.cjs` for build .146) |
 | Charts page: the "left out of the score" strip under a mean score | ✅ since build .143 | the chart's code | code |
 | Univariate tab: histogram, box plot, bar chart | ✅ | `histogram`, `graph box`, `tabulate` | browser |
 | Bivariate tab: box plot by group (`oneway`), stacked bars (`tabulate`) | ✅ | the command | browser |
@@ -133,13 +144,20 @@ Not sent: the small odds bars inside the network model's results table, which be
 Typed `pwcorr`, `correlate`, `ttest`, `ranksum`, `kwallis` and `corrgram` print their tables and draw nothing, as in
 Stata.
 
-**Typed graph commands refused with a message (nothing is drawn):** `graph hbox`, `graph dot`, `twoway lfitci`,
-`twoway qfit`, `twoway area`, `qnorm` and `pnorm` (the message points to `swilk` and `histogram`), `lowess`, `stem`,
-`dotplot`, `spikeplot`, `cprplot`, `coefplot`, `ac`, `pac`.
+**Typed graph commands refused with a message (nothing is drawn):** `graph hbox`, `twoway lfitci`, `twoway qfit` and
+the other twoway plot types the console does not draw (named in the message; before build .146,
+`twoway (scatter y x) (qfit y x)` drew the scatter alone without a word), `graph dot` without `over()`, `twoway
+pcspike` with a spike at each row's own x, `stem`, `dotplot`, `spikeplot`, `cprplot`, `coefplot`; and the options
+that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`student()`, `ac, generate()`,
+`pac, srv`.
 
 **Drawn differently from Stata, and the console says so:**
 - `histogram …, by()`: one histogram of every row;
-- `histogram …, normal` / `kdensity` and `kdensity …, normal`: no curve over it;
+- `twoway kdensity …, by()` and `lowess …, by()`: one chart with a curve per group (Stata draws a panel for each);
+- `twoway lowess y x` alone: the points are drawn too;
+- `graph dot (mean) y1 y2, over(g)`: the dumbbell chart (the two markers joined by a line);
+- the look options (colours, markers, `scheme()` …) are named as not drawn; `title()`, `subtitle()`, `xtitle()`,
+  `ytitle()` and `note()` go to the chart's titles;
 - `scatter …, by()`: one scatter of every row;
 - `graph bar y1 y2 …` or `, stack`: the first variable only;
 - `rvpplot x`: residuals against the fitted values;
@@ -166,10 +184,12 @@ Stata.
 3. **Step 4:** the refused commands that are built into Stata, in three builds:
    - build .145, done: `preserve`/`collapse`/`restore`, the date functions and date formats (the timeline charts),
      `reshape`, `duplicates`, `xtline`;
-   - build .146: `graph dot`, `twoway pcspike`, `ac`/`pac`, `qnorm`/`pnorm`, `lowess`, the normal curve over a
-     histogram;
+   - build .146, done: `graph dot`, `twoway pcspike`, `ac`/`pac`, `qnorm`/`pnorm`, `lowess`, the normal and kernel
+     density curves over a histogram, Stata's `kdensity` and Stata's histogram bars;
    - build .147: the refused Tests ▾ pages above.
 4. **Step 5:** real Stata code for the 30 pages that log only a comment (the time-series pages first: the console
    already runs `arima` and `var`).
-5. **Step 6:** Stata 19 check pack, part 5.
+5. **Step 6:** Stata 19 check pack, part 5 — with two checks from build .146: a value on a histogram bar's edge
+   (`twoway__histogram_gen mpg, width(5) start(10) gen(h x) freq`, listed) and kdensity's points
+   (`kdensity weight, generate(x d)`, the first and last x).
 6. **Step 7:** the same coverage for R.

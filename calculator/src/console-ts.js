@@ -396,24 +396,32 @@
   }
 
   // ---------- corrgram ----------
+  // build .146: autocorrelations R(v)/R(0) (the full-sample mean), partial autocorrelations (the coefficient on lag v in the
+  // OLS regression of x on its v lags and a constant, Stata's default; with yw the Yule–Walker / Durbin–Levinson
+  // recursion) and the Ljung–Box Q, for corrgram, ac and pac ([TS] corrgram, Methods and formulas)
+  ctAcf(x, K, yw) {
+    const n = x.length; let mx = 0; x.forEach(v => { mx += v / n; });
+    let c0 = 0; x.forEach(v => { c0 += (v - mx) ** 2; });
+    const ac = [], pac = [], Q = []; let q = 0;
+    for (let k = 1; k <= K; k++) {
+      let ck = 0; for (let t = k; t < n; t++) ck += (x[t] - mx) * (x[t - k] - mx); ac.push(ck / c0); q += ac[k - 1] ** 2 / (n - k); Q.push(n * (n + 2) * q);
+      if (yw) continue;
+      if (n - k > k + 1) { const yy = [], XX = []; for (let t = k; t < n; t++) { yy.push(x[t]); const r = [1]; for (let j = 1; j <= k; j++) r.push(x[t - j]); XX.push(Float64Array.from(r)); } try { pac.push(this.ctOls(yy, XX).b[k]); } catch (er) { pac.push(NaN); } } else pac.push(NaN);
+    }
+    if (yw) { let phi = []; for (let v = 1; v <= K; v++) { let num = ac[v - 1], den = 1; for (let j = 1; j < v; j++) { num -= phi[j - 1] * ac[v - j - 1]; den -= phi[j - 1] * ac[j - 1]; } const pvv = num / den; phi = phi.map((p, j0) => p - pvv * phi[v - j0 - 2]).concat([pvv]); pac.push(pvv); } }
+    return { ac, pac, Q, n };
+  }
   ctCorrgram(s) {
     const sp = this.ceSpecOf(s);
     this.ceCheckOpts(sp, 'corrgram', [/^lag/, /^noplot/, /^yw/]);
     if (sp.toks.length !== 1) throw new Error(sp.toks.length ? 'too many variables specified' : 'varlist required');
-    if (sp.OL.some(o => /^yw/.test(o.k))) throw new Error('corrgram, yw is not available here (the regression-based PAC, Stata\'s default, is). Nothing was run.');
     const v = this.ctRef(sp.toks[0]) || this.cxVarFind(sp.toks[0]); if (!v) throw new Error('variable ' + sp.toks[0] + ' not found');
     const a = this.ceNumA(v), S = this.ctSeries(sp, [a], 'corrgram');
     if (S.gaps) throw new Error('corrgram: the series has gaps. Nothing was run.');
-    const x = Float64Array.from(S.rows, i => a[i]), n = x.length; let mx = 0; x.forEach(v2 => { mx += v2 / n; });
+    const x = Float64Array.from(S.rows, i => a[i]), n = x.length;
     let K = this.ceOptGet(sp.OL, 'lags', 3); K = K === undefined ? Math.min(Math.floor(n / 2) - 2, 40) : Number(K);
     if (!(K >= 1)) throw new Error('lags() must be at least 1'); if (K > n - 1) K = n - 1;
-    let c0 = 0; x.forEach(v2 => { c0 += (v2 - mx) ** 2; });
-    const ac = [], pac = [], Q = []; let q = 0;
-    for (let k = 1; k <= K; k++) {
-      let ck = 0; for (let t = k; t < n; t++) ck += (x[t] - mx) * (x[t - k] - mx); ac.push(ck / c0); q += ac[k - 1] ** 2 / (n - k); Q.push(n * (n + 2) * q);
-      // PAC: the coefficient on lag k in the regression of x on its k lags and a constant
-      if (n - k > k + 1) { const yy = [], XX = []; for (let t = k; t < n; t++) { yy.push(x[t]); const r = [1]; for (let j = 1; j <= k; j++) r.push(x[t - j]); XX.push(Float64Array.from(r)); } try { pac.push(this.ctOls(yy, XX).b[k]); } catch (er) { pac.push(NaN); } } else pac.push(NaN);
-    }
+    const { ac, pac, Q } = this.ctAcf(x, K, sp.OL.some(o => /^yw/.test(o.k)));
     const bar = r => { const f = new Array(17).fill(' '); f[8] = '|'; if (Number.isFinite(r)) { const m = Math.min(8, Math.trunc(Math.abs(r) * 8)); for (let j = 1; j <= m; j++) f[8 + (r < 0 ? -j : j)] = '-'; } return f.join(''); };
     const R = (x2, w) => String(x2).padStart(w), noplot = sp.OL.some(o => /^noplot/.test(o.k));
     const out = noplot ? ['', ' LAG       AC       PAC      Q     Prob>Q', '-----------------------------------------'] : ['', ' '.repeat(42) + '-1       0       1 -1       0       1', ' LAG       AC       PAC      Q     Prob>Q  [Autocorrelation]  [Partial autocor]', '-'.repeat(79)];

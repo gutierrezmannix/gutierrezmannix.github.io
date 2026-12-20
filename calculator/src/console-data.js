@@ -17,7 +17,7 @@
     if (w0 === 'reshape') return this.cdGuard(() => this.cdReshape(s));
     if (w0 === 'xtline') return this.cdGuard(() => this.cdXtline(s));
     if ((w0 === 'twoway' || w0 === 'tw') && this.cdTwMatch(s)) return this.cdGuard(() => this.cdTwLine(s));
-    return false;
+    return this.cdGraphRun(s, w0);   // build .146: qnorm, pnorm, ac, pac, lowess, kdensity, graph dot, twoway lowess / kdensity / pcspike / rspike
   }
   cdGuard(f) { try { const m = f(); if (typeof m === 'string') this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
   cdOk(s) { this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }); }
@@ -454,11 +454,180 @@
   }
   cdLineChart(s, kind, t, y, g, ifs, note) {
     const raw = this._raw, ty = raw.cols[raw.names.indexOf(y)]; if (!ty || ty.k !== 'n') return y + ' is not numeric';
-    if (ifs) { const r = this.stataCond(ifs); if (r.error) return r.error; }
+    // build .146: the typed if applies to the chart, for this command only (it was checked, then left out)
+    const patch = {}; if (ifs) { const e = this.cdScope({ ifs }, patch); if (e) return e; }
     // a date variable is drawn in its own unit, as Stata draws it (months for %tm, days for %td …)
     const cfg = { x: t, y }, fk = this.cbDateFmt ? this.cbDateFmt(t) : ''; if (g) cfg.group = g; if (fk) cfg.tstep = { d: 'day', c: 'day', w: 'week', m: 'month', q: 'quarter', y: 'year' }[fk];
     this.cpArm && this.cpArm('typed');
-    this.setState(st => ({ tab: 'plots', plotKind: kind, pX: t, pY: y, mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
+    this.setState(st => ({ ...patch, tab: 'plots', plotKind: kind, pX: t, pY: y, mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
     if (note) this.pushLog({ t: 'stata', stata: s, r: '# see the chart', tbl: note, res: '' });
+  }
+  // ---------- build .146: graphs that open a Charts page, drawn as Stata draws them (src/chart-builder.js)
+  cdGraphRun(s, w0) {
+    if (w0 === 'qnorm' || w0 === 'pnorm') return this.cdGuard(() => this.cdQnorm(s, w0));
+    if (w0 === 'ac' || w0 === 'pac') return this.cdGuard(() => this.cdAcPlot(s, w0));
+    if (w0 === 'lowess') return this.cdGuard(() => this.cdLowess(s));
+    if (/^(kdensity|kdensit|kdensi|kdens)$/.test(w0)) return this.cdGuard(() => this.cdKdens(s, null));
+    if ((w0 === 'graph' || w0 === 'gr') && /^\w+\s+dot\b/i.test(s)) return this.cdGuard(() => this.cdGraphDot(s));
+    if (w0 === 'twoway' || w0 === 'tw') { const T = this.cdTwPlots(s), kind = T && this.cdTwKind(T); if (kind) return this.cdGuard(() => this.cdTwDraw(s, T, kind)); }
+    return false;
+  }
+  // an option typed as Stata allows it: the full name or an abbreviation of at least min letters
+  cdHas(O, full, min) { return Object.keys(O).find(k => full.startsWith(k) && k.length >= (min || full.length)) || ''; }
+  // the one value a numeric variable takes in every row that has one (NaN if it varies or has none)
+  cdConst(v) { const raw = this._raw, c = raw.cols[raw.names.indexOf(v)]; if (!c || c.k !== 'n') return NaN; let k = NaN; for (let i = 0; i < raw.n; i++) { const x = c.a[i]; if (!Number.isFinite(x)) continue; if (Number.isNaN(k)) k = x; else if (x !== k) return NaN; } return k; }
+  cdNum(v) { const raw = this._raw, i = raw.names.indexOf(v); return i >= 0 && raw.cols[i].k === 'n'; }
+  cdVar(t) { const v = this.cxVarFind(t); if (!v) throw new Error('variable ' + t + ' not found'); if (!this.cdNum(v)) throw new Error('string variables not allowed in varlist; ' + v + ' is a string variable'); return v; }
+  cdUnq(v) { return String(v == null || v === true ? '' : v).trim().replace(/^"(.*)"$/, '$1').replace(/^`"(.*)"'$/, '$1'); }
+  // an if (and a weight) typed on a graph applies to that command only, as the main reading does it: a scoped subgroup
+  // (and weight), put back by the next command
+  cdScope(P, patch) {
+    const S = this.state, E = this._E;
+    if (P.ifs) {
+      const r = this.stataConds(P.ifs); if (r.err) return r.err;
+      let all = [...((S.subg && S.subg.all) || [])];
+      for (const c of r.conds) { const isNum = !c.cat, val = c.val, numV = /^-?\d+(\.\d+)?$/.test(String(val).trim());
+        all = [...all, c.t === 'expr' || c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? { v: c.v, t: 'in', vals: [numV ? (isNum ? E.numLab(parseFloat(val)) : String(this.vlabel(c.v, parseFloat(val)))) : val] } : { v: c.v, t: 'op', op: c.op, val, cat: c.cat }]; }
+      patch.subg = Object.assign({}, S.subg, { all }); this._cxIf = { prev: S.subg, sig: JSON.stringify(all) };
+    }
+    if (P.wv) { const wv = this.cxVarFind(P.wv); if (!wv) return 'variable ' + P.wv + ' not found'; if (!this.cdNum(wv)) return 'weight ' + wv + ' is not numeric'; if (wv !== S.weightVar) this._cxW = { prev: S.weightVar, prevAuto: S.weightAuto, val: wv }; patch.weightVar = wv; patch.weightAuto = false; }
+    if (patch.subg || patch.weightVar) this.clearMemo();
+    return '';
+  }
+  // title(), subtitle(), xtitle(), ytitle() and note() go to the page's titles; other look options are named as not drawn
+  cdLook(O, cfg, known) {
+    const map = [['title', 'ti', 'title'], ['subtitle', 'sub', 'subtitle'], ['xtitle', 'xti', 'xlabel'], ['ytitle', 'yti', 'ylabel'], ['note', 'note', 'source2']], rest = [];
+    for (const k of Object.keys(O)) {
+      const m = map.find(([full, min]) => full.startsWith(k) && k.length >= min.length);
+      if (m) { cfg[m[2]] = this.cdUnq(O[k]); continue; }
+      if (!(known || []).some(([full, min]) => full.startsWith(k) && k.length >= min)) rest.push(k + (O[k] === true ? '' : '()'));
+    }
+    return rest.length ? 'note: ' + rest.join(' ') + (rest.length > 1 ? ' are' : ' is') + ' not drawn here — the chart\'s look is set on the Charts page' : '';
+  }
+  cdOpen(s, kind, cfg, P, note, pX, pY) {
+    const patch = {}, e = this.cdScope(P, patch); if (e) return e;
+    this.cpArm && this.cpArm('typed');
+    this.setState(st => ({ ...patch, tab: 'plots', plotKind: kind, pX: pX || cfg.x || '', pY: pY || cfg.y || '', mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
+    if (note) this.pushLog({ t: 'stata', stata: s, r: '# see the chart', tbl: note, res: '' });
+  }
+  cdOneVar(P, cmd) { const toks = P.body.split(/\s+/).slice(1); if (toks.length !== 1) throw new Error(toks.length ? 'too many variables specified' : 'varlist required'); if (/[.]/.test(toks[0])) throw new Error('time-series operators (' + toks[0] + ') are not drawn here — generate a new variable first, e.g.  generate d_y = D.y'); return this.cdVar(toks[0]); }
+  // qnorm / pnorm varname [if] [in] [, grid …]
+  cdQnorm(s, kind) {
+    const P = this.cdSplit(s); if (P.wv) return 'weights not allowed'; const v = this.cdOneVar(P, kind), cfg = { x: v };
+    return this.cdOpen(s, kind, cfg, P, this.cdLook(P.O, cfg, [['grid', 4], ['rlopts', 3], ['addplot', 7]]));
+  }
+  // ac / pac varname [if] [in] [, lags(#) level(#) yw fft]
+  cdAcPlot(s, kind) {
+    const P = this.cdSplit(s); if (P.wv) return 'weights not allowed';
+    if (this.ctSet && !this.ctSet()) return 'time variable not set, use tsset varname ...';
+    const v = this.cdOneVar(P, kind), O = P.O, lk = this.cdHas(O, 'lags', 1), lv = this.cdHas(O, 'level', 3), cfg = { x: v, lags: '', level: '', yw: false };
+    if (lk) { const k = Number(O[lk]); if (!(Number.isInteger(k) && k >= 1)) return 'lags() must be a positive integer'; cfg.lags = String(k); }
+    if (lv) { const l = Number(O[lv]); if (!(l >= 10 && l <= 99.99)) return 'level() must be between 10 and 99.99 inclusive'; cfg.level = String(l); }
+    if (this.cdHas(O, 'generate', 3) || this.cdHas(O, 'nograph', 4)) return kind + ', generate() is not available here — corrgram ' + v + ' lists the values. Nothing was drawn.';
+    if (kind === 'pac') { if (this.cdHas(O, 'yw', 2)) cfg.yw = true; if (this.cdHas(O, 'srv', 3)) return 'pac, srv is not available here. Nothing was drawn.'; }
+    else if (this.cdHas(O, 'yw', 2)) return 'option yw not allowed';
+    return this.cdOpen(s, kind, cfg, P, this.cdLook(O, cfg, [['lags', 1], ['level', 3], ['yw', 2], ['fft', 3], ['ciopts', 3], ['addplot', 7]]));
+  }
+  // lowess yvar xvar [if] [in] [, bwidth(#) mean noweight]: the scatter and Stata's lowess line
+  cdLowess(s, P0, extraNote) {
+    const P = P0 || this.cdSplit(s); if (P.wv) return 'weights not allowed';
+    const toks = P.body.split(/\s+/).slice(1); if (toks.length !== 2) return toks.length < 2 ? 'lowess needs two variables:  lowess yvar xvar' : 'too many variables specified';
+    const y = this.cdVar(toks[0]), x = this.cdVar(toks[1]), O = P.O, bk = this.cdHas(O, 'bwidth', 2), cfg = { x, y, group: '', lbw: '', lmean: !!this.cdHas(O, 'mean', 4), noweight: !!this.cdHas(O, 'noweight', 3) };
+    if (bk) { const b = Number(O[bk]); if (!(b > 0 && b <= 1)) return 'bwidth() must be greater than 0 and at most 1'; cfg.lbw = String(b); }
+    for (const [o, m] of [['logit', 3], ['adjust', 3], ['generate', 3], ['nograph', 4]]) if (this.cdHas(O, o, m)) return 'lowess, ' + o + (o === 'generate' ? '()' : '') + ' is not available here. Nothing was drawn.';
+    // by(group): a smoother within each group (the page colours the groups; Stata draws a panel for each)
+    const byk = this.cdHas(O, 'by', 2); if (byk) { const gv = this.cxVarFind(String(O[byk]).split(/[\s,]/)[0]); if (!gv) return 'variable ' + String(O[byk]).split(/[\s,]/)[0] + ' not found'; cfg.group = gv; }
+    const note = [extraNote, this.cdLook(O, cfg, [['bwidth', 2], ['mean', 4], ['noweight', 3], ['by', 2], ['lineopts', 5], ['addplot', 7]])].filter(Boolean).join('\n');
+    return this.cdOpen(s, 'smooth', cfg, P, note);
+  }
+  // kdensity varname [if] [in] [weight] [, kernel() bwidth() n() normal]; twoway kdensity … [, by()] (tw: the plot's own parts)
+  cdKdens(s, tw) {
+    const P = tw ? tw.P : this.cdSplit(s); if (P.wt === 'pw') return 'pweights not allowed';
+    const toks = P.body.split(/\s+/).slice(1); if (toks.length !== 1) return toks.length ? 'too many variables specified' : 'varlist required';
+    const v = this.cdVar(toks[0]), O = Object.assign({}, P.O, tw ? tw.gO : {}), E = this._E, cfg = { x: v, group: '', kernel: '', bw: '', npts: '', normal: false, tw: !!tw };
+    const kk = this.cdHas(O, 'kernel', 1); let kn = kk ? E.cbKernelName(O[kk]) : '';
+    if (kk && !kn) return 'kernel(' + O[kk] + ') invalid — use epanechnikov, epan2, biweight, cosine, gaussian, parzen, rectangle or triangle';
+    // the older form names the kernel as an option of its own (kdensity x, gauss)
+    if (!kk) for (const k of Object.keys(O)) { const n = k.length >= 3 ? E.cbKernelName(k) : ''; if (n) { kn = n; delete O[k]; break; } }
+    cfg.kernel = kn && kn !== 'epanechnikov' ? kn : '';
+    const bk = this.cdHas(O, 'bwidth', 1) || this.cdHas(O, 'width', 1); if (bk) { const b = Number(O[bk]); if (!(b > 0)) return 'bwidth() must be greater than 0'; cfg.bw = String(b); }
+    const nk = Object.keys(O).find(k => k === 'n'); if (nk) { const n = Number(O[nk]); if (!(Number.isInteger(n) && n >= 2)) return 'n() must be an integer of 2 or more'; cfg.npts = String(n); }
+    if (this.cdHas(O, 'normal', 3)) { if (tw) return 'option normal not allowed with twoway kdensity'; cfg.normal = true; }
+    const byk = this.cdHas(O, 'by', 2); if (byk) { if (!tw) return 'option by() not allowed'; const g = this.cxVarFind(String(O[byk]).split(/[\s,]/)[0]); if (!g) return 'variable ' + O[byk] + ' not found'; cfg.group = g; }
+    for (const [o, m] of [['generate', 3], ['nograph', 4], ['at', 2], ['student', 3]]) if (this.cdHas(O, o, m)) return (tw ? 'twoway kdensity' : 'kdensity') + ', ' + o + (o === 'nograph' ? '' : '()') + ' is not available here. Nothing was drawn.';
+    const note = this.cdLook(O, cfg, [['kernel', 1], ['bwidth', 1], ['width', 1], ['n', 1], ['normal', 3], ['by', 2], ['normopts', 5], ['range', 1], ['boundary', 3], ['area', 2], ['horizontal', 3], ['addplot', 7]]);
+    const extra = [['range', 1, '()'], ['boundary', 3, ''], ['area', 2, '()'], ['horizontal', 3, '']].filter(([o, m]) => this.cdHas(O, o, m)).map(([o, , p]) => o + p);
+    return this.cdOpen(s, 'density', cfg, P, [note, extra.length ? 'note: ' + extra.join(' ') + ' not drawn here — the density is drawn over ' + (tw ? 'the data\'s range, at 300 points' : 'its default points') : ''].filter(Boolean).join('\n'));
+  }
+  // graph dot [(stat)] [varname] [if] [weight], over(group [, sort(1) descending])
+  cdGraphDot(s) {
+    const P = this.cdSplit(s), m = P.body.match(/^\w+\s+dot\s*(?:\(\s*(\w+)\s*\))?\s*(.*)$/i); if (!m) return 'graph dot: use  graph dot (mean) y, over(group)';
+    const vl = (m[2] || '').trim().split(/\s+/).filter(Boolean), O = P.O, ok = this.cdHas(O, 'over', 2);
+    if (!ok) return 'graph dot is drawn here with over():  graph dot (mean) y, over(group)  — without over() it is not drawn';
+    if (vl.length > 2) return 'graph dot draws one or two variables here (' + vl.join(' ') + ' given) — use  graph dot (mean) y, over(group)';
+    const ov = String(O[ok]), g = this.cxVarFind(ov.split(/[\s,]/)[0]); if (!g) return 'variable ' + ov.split(/[\s,]/)[0] + ' not found';
+    // two variables: a marker for the mean of each within every group, the dumbbell chart (with a line between them)
+    if (vl.length === 2) { const st2 = (m[1] || 'mean').toLowerCase(); if (st2 !== 'mean') return 'graph dot (' + st2 + ') of two variables is not drawn here — the dumbbell chart shows (mean)'; const cfg2 = { x: g, lo: this.cdVar(vl[0]), y: this.cdVar(vl[1]) }; return this.cdOpen(s, 'dumbbell', cfg2, P, this.cdLook(O, cfg2, [['over', 2], ['marker', 3], ['ascategory', 5], ['linetype', 5], ['ndots', 3], ['dots', 4], ['exclude0', 5]]), g, cfg2.y); }
+    let st = (m[1] || (vl.length ? 'mean' : 'percent')).toLowerCase(), note = '';
+    const cfg = { x: g, stat: 'count', barSort: /\bsort\s*\(/i.test(s) ? (/\bdesc/i.test(s) ? 'desc' : 'asc') : 'none' };
+    if (vl.length) { cfg.y = this.cdVar(vl[0]); cfg.stat = st === 'sum' ? 'sum' : st === 'count' ? 'count' : st === 'percent' ? 'percent' : 'mean'; if (!['mean', 'sum', 'count', 'percent'].includes(st)) note = 'note: (' + st + ') is drawn as the mean here'; }
+    else cfg.stat = st === 'count' ? 'count' : 'percent';
+    const look = this.cdLook(O, cfg, [['over', 2], ['ascategory', 5], ['marker', 3], ['linetype', 5], ['ndots', 3], ['dots', 4], ['exclude0', 5]]);
+    return this.cdOpen(s, 'dot', cfg, P, [note, look].filter(Boolean).join('\n'));
+  }
+  // twoway: (plot) (plot) … [if] [, options] or plot || plot; each plot: type varlist [if] [, options]
+  cdTwPlots(s) {
+    const rest = s.replace(/^\s*(twoway|tw)\s+/i, ''); let pieces = [], tail = '';
+    if (rest.startsWith('(')) {
+      let i = 0;
+      for (;;) { while (rest[i] === ' ') i++; if (rest[i] !== '(') break; let dep = 0, q = false, j = i; for (; j < rest.length; j++) { const ch = rest[j]; if (ch === '"') q = !q; else if (q) continue; else if (ch === '(') dep++; else if (ch === ')') { dep--; if (!dep) break; } } if (dep) return null; pieces.push(rest.slice(i + 1, j).trim()); i = j + 1; }
+      tail = rest.slice(i).trim();
+    } else pieces = rest.split('||').map(x => x.trim()).filter(Boolean);
+    if (!pieces.length) return null;
+    const plots = pieces.map(p => { const P = this.cdSplit(p); return { type: (P.body.match(/^\w+/) || [''])[0].toLowerCase(), P }; });
+    let gO = {}, gifs = '';
+    if (tail) { const T = this.cdSplit('x ' + tail); gO = T.O; gifs = T.ifs; if (T.body.trim() !== 'x') return null; }
+    return { plots, gO, gifs };
+  }
+  cdTwKind(T) {
+    const ty = T.plots.map(p => p.type === 'sc' ? 'scatter' : p.type), has = t => ty.includes(t);
+    // a plot type the console does not draw is named (twoway (scatter y x) (qfit y x) drew the scatter alone, without a word)
+    if (ty.some(t => !['scatter', 'lfit', 'line', 'connected', 'area', 'lowess', 'kdensity', 'kdens', 'pcspike', 'rspike'].includes(t))) return 'refuse';
+    if (has('lowess') && ty.every(t => t === 'lowess' || t === 'scatter') && ty.filter(t => t === 'lowess').length === 1) return 'smooth';
+    if (ty.length === 1 && (ty[0] === 'kdensity' || ty[0] === 'kdens')) return 'density';
+    if (has('pcspike') && ty.every(t => t === 'pcspike' || t === 'scatter')) return 'pcspike';
+    if (has('rspike') && ty.every(t => t === 'rspike' || t === 'scatter')) return 'rspike';
+    return '';
+  }
+  cdTwDraw(s, T, kind) {
+    const ifs = [...new Set(T.plots.map(p => p.P.ifs).filter(Boolean))]; if (ifs.length > 1 || (ifs.length && T.gifs && ifs[0] !== T.gifs)) return 'twoway with a different if on each plot is not drawn here — put one if after the plots';
+    const cond = T.gifs || ifs[0] || '', wts = T.plots.map(p => p.P.wv).filter(Boolean);
+    if (kind === 'refuse') { const bad = [...new Set(T.plots.map(p => p.type).filter(t => !['scatter', 'sc', 'lfit', 'line', 'connected', 'area', 'lowess', 'kdensity', 'kdens', 'pcspike', 'rspike'].includes(t)))]; return 'twoway ' + bad.join(', ') + ' is not drawn here — the console draws twoway scatter, line, connected, area, lfit, lowess, kdensity, pcspike and rspike. Nothing was drawn.'; }
+    if (kind === 'smooth') {
+      const lo = T.plots.find(p => p.type === 'lowess'), sc = T.plots.find(p => p.type === 'scatter' || p.type === 'sc');
+      if (sc && sc.P.body.split(/\s+/).slice(1).join(' ') !== lo.P.body.split(/\s+/).slice(1).join(' ')) return 'twoway: the scatter and the lowess line are drawn here for the same y and x';
+      const P = Object.assign({}, lo.P, { ifs: cond, O: Object.assign({}, T.gO, lo.P.O) });
+      return this.cdLowess(s, P, sc ? '' : 'note: the points are drawn too (the Charts page draws the scatter with its lowess line)');
+    }
+    if (kind === 'density') { const p = T.plots[0]; return this.cdKdens(s, { P: Object.assign({}, p.P, { ifs: cond }), gO: T.gO }); }
+    if (kind === 'pcspike') {
+      // the slope chart (a mlabel() variable names the categories: the means of the first and second values within each) or,
+      // without mlabel(), the paired chart (one line per row from the first value to the second)
+      const pc = T.plots.filter(p => p.type === 'pcspike'); if (pc.length > 1) return 'twoway with more than one pcspike is not drawn here';
+      const v = pc[0].P.body.split(/\s+/).slice(1); if (v.length !== 4) return 'pcspike needs four variables:  pcspike y1 x1 y2 x2';
+      const [a, x1, b, x2] = v.map(t => this.cdVar(t)), lab = T.plots.map(p => p.P.O.mlabel || p.P.O.mlab).find(Boolean), P = { ifs: cond, wv: wts[0] || '' };
+      // the page's forms: the first and second values at two fixed x positions (0 and 1); a spike at each row's own x is not drawn here
+      const k1 = this.cdConst(x1), k2 = this.cdConst(x2);
+      if (x1 === x2 || !Number.isFinite(k1) || !Number.isFinite(k2) || k1 === k2) return 'twoway pcspike is drawn here as the Charts page writes it: the first value at one fixed x and the second at another, e.g.  generate _first = 0,  generate _second = 1,  twoway (pcspike ' + a + ' _first ' + b + ' _second)  (add a scatter with mlabel(group) for the slope chart of group means). A spike at each row\'s own x is not drawn.';
+      if (lab) { const g = this.cxVarFind(String(lab).trim()); if (!g) return 'variable ' + lab + ' not found'; return this.cdOpen(s, 'slope', { x: g, lo: a, y: b }, P, 'note: drawn as the slope chart: one line per ' + g + ' from the mean of ' + a + ' to the mean of ' + b + ' (the rows themselves after collapse)', g, b); }
+      return this.cdOpen(s, 'paired', { x: a, y: b }, P, 'note: drawn as the paired chart: one line per row from ' + a + ' to ' + b, a, b);
+    }
+    if (kind === 'rspike') {
+      const rs = T.plots.filter(p => p.type === 'rspike'); if (rs.length > 1) return 'twoway with more than one rspike is not drawn here';
+      const v = rs[0].P.body.split(/\s+/).slice(1); if (v.length !== 3) return 'rspike needs three variables:  rspike y1 y2 x';
+      const a = this.cdVar(v[0]), b = this.cdVar(v[1]), g = this.cxVarFind(v[2]); if (!g) return 'variable ' + v[2] + ' not found';
+      return this.cdOpen(s, 'dumbbell', { x: g, lo: a, y: b }, { ifs: cond, wv: wts[0] || '' }, 'note: drawn as the dumbbell chart: the mean of ' + a + ' and of ' + b + ' within each ' + g + ' (the rows themselves after collapse)', g, b);
+    }
+    return 'twoway: not drawn here';
   }
   // GM26 console data end

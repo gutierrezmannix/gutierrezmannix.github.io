@@ -123,12 +123,13 @@ test('every chart type: its Print-in-console Stata runs in the console (or is a 
     bar: [{ x: 'grp' }, R], groupbar: [{ x: 'grp', y: 'grp2' }, R], stackcount: [{ x: 'grp', y: 'grp2' }, R], stack: [{ x: 'grp', y: 'grp2' }, R], likert: [{ y: 'ord', x: 'grp2' }, R], pie: [{ x: 'grp' }, R], donut: [{ x: 'grp' }, R],
     hist: [{ x: 'y' }, R], density: [{ x: 'y' }, R], box: [{ x: 'y', y: 'y' }, R], gbox: [{ x: 'grp', y: 'y' }, R], scatterplain: [{ x: 'x1', y: 'y' }, R], scatter: [{ x: 'x1', y: 'y' }, R], smooth: [{ x: 'x1', y: 'y' }, R], matrix: [{ vars: ['y', 'x1', 'x2'] }, R],
     mean: [{ x: 'grp', y: 'y' }, R], proportion: [{ x: 'grp', y: 'bin' }, R], survival: [{ x: 'dur', y: 'event', group: 'grp2' }, R],
-    dot: [{ x: 'grp' }, /"graph dot" is not a Stata command/], paired: [{ x: 'y', y: 'y2' }, /"graph dot" is not a Stata command/],
+    dot: [{ x: 'grp' }, R], paired: [{ x: 'y', y: 'y2' }, R], slope: [{ x: 'grp', lo: 'y', y: 'y2' }, R], dumbbell: [{ x: 'grp', lo: 'y', y: 'y2' }, R],   // build .146: graph dot, pcspike
+    qnorm: [{ x: 'y' }, R], pnorm: [{ x: 'y' }, R], ac: [{ x: 'y' }, R], pac: [{ x: 'y', yw: true }, R],   // build .146 (ac and pac on the data tsset by t)
     line: [{ x: 't', y: 'y', group: 'grp' }, R], area: [{ x: 't', y: 'y' }, R], panel: [{ x: 'time', y: 'y', group: 'id' }, R],   // build .145: preserve, collapse, restore
     violin: [{ x: 'grp', y: 'y' }, /"vioplot" is not a Stata command/], hexbin: [{ x: 'x1', y: 'y' }, /"hexplot" is not a Stata command/], corrmap: [{ vars: ['y', 'x1', 'x2'] }, /"matrix" is not a Stata command/],
     heatmap: [{ x: 'grp', group: 'grp2', y: 'y' }, /"heatplot" is not a Stata command/],
   };
-  const c = await fresh(), problems = [];
+  const c = await fresh(), problems = []; c.state = { ...c.state, tsT: 't', tsU: '' };
   for (const [id, [cfg, want]] of Object.entries(CH)) {
     let k; try { k = c.cpChartCmd(id, cfg); } catch (e) { problems.push(id + ': ' + e.message); continue; }
     const r = await runDo(k.stata);

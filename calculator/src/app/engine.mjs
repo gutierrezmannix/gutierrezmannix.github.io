@@ -3740,7 +3740,9 @@ export const CB_PALETTES = {
 export const CB_FAMILIES = [
   { id: 'amounts', q: 'Bar charts', d: 'Counts, percentages, means or sums for each category.', icon: 'bars', kinds: [['bar', 'Bar chart'], ['groupbar', 'Grouped bars'], ['stackcount', 'Stacked bars'], ['stack', '100% stacked bars'], ['dot', 'Dot plot']] },
   { id: 'time', q: 'Timelines (line charts)', d: 'The % giving each answer, a mean score, a mean or a total over time — smoothed if you like, one line per group.', icon: 'line', kinds: [['line', 'Timeline'], ['area', 'Area chart'], ['panel', 'One panel per group']] },
-  { id: 'spread', q: 'Histograms & box plots', d: 'How the values of a number are spread.', icon: 'hist', kinds: [['hist', 'Histogram'], ['density', 'Density curve'], ['box', 'Box plot'], ['gbox', 'Box plots by group'], ['violin', 'Violin plot']] },
+  // build .146: autocorrelation plots of a tsset series (Stata's ac and pac)
+  { id: 'tscheck', q: 'Autocorrelations (time series)', d: 'How a tsset series relates to its own past: ac and pac, with confidence bands.', icon: 'acf', kinds: [['ac', 'Autocorrelations (ac)'], ['pac', 'Partial autocorrelations (pac)']] },
+  { id: 'spread', q: 'Histograms & box plots', d: 'How the values of a number are spread.', icon: 'hist', kinds: [['hist', 'Histogram'], ['density', 'Density curve'], ['box', 'Box plot'], ['gbox', 'Box plots by group'], ['violin', 'Violin plot'], ['qnorm', 'Normal quantile plot (qnorm)'], ['pnorm', 'Normal probability plot (pnorm)']] },
   { id: 'xy', q: 'Scatter plots', d: 'Two numbers together, with a fitted line or a smoother.', icon: 'scatter', kinds: [['scatterplain', 'Scatter plot'], ['scatter', 'Scatter + fitted line'], ['smooth', 'Scatter + smoother'], ['hexbin', 'Hexbin (many points)'], ['matrix', 'Scatter-plot matrix']] },
   { id: 'ci', q: 'Error bars: means & proportions', d: 'Group means or shares with their confidence intervals.', icon: 'ci', kinds: [['mean', 'Means with CIs'], ['proportion', 'Proportions with CIs']] },
   { id: 'parts', q: 'Pie & donut charts', d: 'Each category as a share of the whole.', icon: 'pie', kinds: [['pie', 'Pie chart'], ['donut', 'Donut chart']] },
@@ -4399,18 +4401,106 @@ export function cbStackSeries(series) {
 }
 
 // histogram bins as in the legacy chart (Freedman–Diaconis, one bin per value for short integer ranges)
-export function cbHistBins(d, nb) {
-  let x0 = d.mn, x1 = d.mx, bins;
-  if (!nb && d.allInt && (d.mx - d.mn) <= 30 && (d.mx - d.mn) >= 1) {
-    const k = Math.round(d.mx - d.mn) + 1; bins = Array.from({ length: k }, (_, i) => ({ a: d.mn + i - 0.5, b: d.mn + i + 0.5, c: 0 }));
-    for (let i = 0; i < d.n; i++) bins[Math.round(d.xs[i] - d.mn)].c += d.ws[i];
-  } else {
-    let k; if (nb) k = Math.max(2, Math.min(200, Math.round(nb))); else { const iqr = d.q3 - d.q1, bw = iqr > 0 ? 2 * iqr / Math.cbrt(d.n) : (d.mx - d.mn) / 12; k = bw > 0 ? Math.ceil((d.mx - d.mn) / bw) : 12; k = Math.max(5, Math.min(40, k || 12)); }
-    if (!(x1 > x0)) { x0 -= 0.5; x1 += 0.5; }
-    bins = Array.from({ length: k }, (_, i) => ({ a: x0 + (x1 - x0) * i / k, b: x0 + (x1 - x0) * (i + 1) / k, c: 0 }));
-    const span = x1 - x0 || 1; for (let i = 0; i < d.n; i++) { let bi = Math.floor(k * (d.xs[i] - x0) / span); if (bi >= k) bi = k - 1; if (bi < 0) bi = 0; bins[bi].c += d.ws[i]; }
+// build .146: Stata's histogram ([R] histogram): bin(#) or width(#) bars from start(#) (the smallest value unless given);
+// with neither, k = min(√N, 10·log₁₀N) bars, truncated; discrete: a bar centred on each value, as wide as the smallest gap
+// between two values (or width()). o.discrete: true | false | undefined = the page's choice (a bar per value for whole
+// numbers spanning 30 or fewer, else Stata's equal-width rule). A value on an edge goes to the bar on its right; the
+// largest value stays in the last bar. bins.spec says what was drawn, for the Stata and R code.
+export function cbHistBins(d, nb, o = {}) {
+  const x0 = d.mn, x1 = d.mx, has = v => v != null && v !== '' && isFinite(+v), wd0 = has(o.width) && +o.width > 0 ? +o.width : 0;
+  const s = has(o.start) ? +o.start : x0;
+  if (has(o.start) && s > x0 + 1e-9 * Math.max(1, Math.abs(x0))) throw Error('start() must be less than or equal to the smallest value (' + x0 + ').');
+  const disc = o.discrete === true || (o.discrete == null && !nb && !wd0 && d.allInt && (x1 - x0) <= 30 && (x1 - x0) >= 1);
+  if (nb && wd0) throw Error('bin() and width() may not be combined: give the number of bars or their width.');
+  if (nb && o.discrete === true) throw Error('bin() may not be combined with discrete (a bar per value).');
+  let bins;
+  if (disc) {
+    let gap = wd0 || Infinity; if (!wd0) for (let i = 1; i < d.n; i++) { const g = d.xs[i] - d.xs[i - 1]; if (g > 1e-9 * Math.max(1, Math.abs(d.xs[i])) && g < gap) gap = g; }
+    if (!isFinite(gap)) gap = 1;
+    const k = Math.round((x1 - s) / gap) + 1; if (k > 2000) throw Error('That makes ' + k + ' bars: give a larger width().');
+    bins = Array.from({ length: k }, (_, i) => ({ a: s + (i - 0.5) * gap, b: s + (i + 0.5) * gap, c: 0 }));
+    for (let i = 0; i < d.n; i++) { const bi = Math.max(0, Math.min(k - 1, Math.round((d.xs[i] - s) / gap))); bins[bi].c += d.ws[i]; }
+    bins.spec = { discrete: true, start: s, width: gap, k, auto: o.discrete == null };
+    return bins;
   }
+  let k, wd;
+  if (wd0) { wd = wd0; k = Math.max(1, Math.ceil((x1 - s) / wd - 1e-9)); }
+  else { k = nb ? Math.max(1, Math.round(nb)) : Math.max(1, Math.floor(Math.min(Math.sqrt(d.n), 10 * Math.log10(d.n)))); wd = (x1 - s) / k; }
+  if (!(wd > 0)) { wd = 1; k = 1; }
+  if (k > 2000) throw Error('That makes ' + k + ' bars: give a larger width().');
+  bins = Array.from({ length: k }, (_, i) => ({ a: s + wd * i, b: s + wd * (i + 1), c: 0 }));
+  for (let i = 0; i < d.n; i++) { let bi = Math.floor((d.xs[i] - s) / wd + 1e-9); if (bi >= k) bi = k - 1; if (bi < 0) bi = 0; bins[bi].c += d.ws[i]; }
+  bins.spec = { discrete: false, start: s, width: wd, k, rule: !nb && !wd0 };
   return bins;
+}
+// build .146: Stata's kernels ([R] kdensity, Methods and formulas) and the half-width of each one's support (in units of h)
+const CB_KERNELS = {
+  epanechnikov: [z => Math.abs(z) < 2.23606797749979 ? 0.75 * (1 - z * z / 5) / 2.23606797749979 : 0, 2.23606797749979],
+  epan2: [z => Math.abs(z) < 1 ? 0.75 * (1 - z * z) : 0, 1],
+  biweight: [z => Math.abs(z) < 1 ? 0.9375 * (1 - z * z) ** 2 : 0, 1],
+  cosine: [z => Math.abs(z) < 0.5 ? 1 + Math.cos(2 * Math.PI * z) : 0, 0.5],
+  gaussian: [z => Math.exp(-z * z / 2) / 2.5066282746310002, 9],
+  parzen: [z => { const a = Math.abs(z); return a <= 0.5 ? 4 / 3 - 8 * z * z + 8 * a * a * a : a <= 1 ? 8 * (1 - a) ** 3 / 3 : 0; }, 1],
+  rectangle: [z => Math.abs(z) < 1 - 1e-12 ? 0.5 : 0, 1],   // a value exactly one half-width away (kdensity's end points) is outside, whatever the rounding
+  triangle: [z => Math.abs(z) < 1 ? 1 - Math.abs(z) : 0, 1]
+};
+// kernel(name) as Stata reads it (abbreviations: epan, gauss, biw …); '' for a name it does not know
+export function cbKernelName(k) {
+  const s = String(k || '').trim().toLowerCase(); if (!s) return 'epanechnikov';
+  if (s === 'epan2') return 'epan2';
+  for (const [full, min] of [['epanechnikov', 2], ['biweight', 2], ['cosine', 3], ['gaussian', 3], ['parzen', 3], ['rectangle', 3], ['triangle', 3]]) if (full.startsWith(s) && s.length >= min) return full;
+  return '';
+}
+// Stata's weighted moments and quartiles (summarize, detail; aweights rescaled to n) of values with weights
+export function cbWStats(xs, ws) {
+  const ord = Array.from(xs.keys()).sort((a, b) => xs[a] - xs[b]), n = ord.length, sx = Float64Array.from(ord, i => xs[i]), sw = ws ? Float64Array.from(ord, i => ws[i]) : null;
+  let W = 0, m = 0; for (let i = 0; i < n; i++) { const w = sw ? sw[i] : 1; W += w; m += w * sx[i]; } m /= W || 1;
+  let ss = 0; for (let i = 0; i < n; i++) { const w = sw ? sw[i] : 1; ss += w * (sx[i] - m) ** 2; }
+  const sd = n > 1 ? Math.sqrt(ss / W * n / (n - 1)) : NaN;
+  return { n, W, mean: m, sd, xs: sx, ws: sw, q1: wQuantile(sx, sw, W, 0.25), q3: wQuantile(sx, sw, W, 0.75), mn: sx[0], mx: sx[n - 1] };
+}
+// build .146: Stata's kernel density. st: cbWStats output; o.kernel, o.h (blank = Stata's half-width h = 0.9·m/n^(1/5),
+// m = min(sd, IQR/1.349), the sd when that is 0), o.n points, o.range [lo, hi]; o.pad: from min − h to max + h (kdensity's
+// default; twoway kdensity and histogram, kdensity use min … max and 300 points). The density is Σ w K((x − Xᵢ)/h) / (Σw · h).
+export function cbKdeStata(st, o = {}) {
+  const n = st.n; if (!n) return null; const kn = cbKernelName(o.kernel) || 'epanechnikov', [K, sup] = CB_KERNELS[kn];
+  let h = +o.h; if (!(h > 0)) { const m0 = Math.min(st.sd, (st.q3 - st.q1) / 1.349), m = m0 > 0 ? m0 : st.sd; h = 0.9 * m / Math.pow(n, 0.2); }
+  if (!(h > 0)) throw Error('The values do not vary, so there is no density to draw.');
+  const xs = st.xs, ws = st.ws, W = st.W, lo = o.range ? o.range[0] : st.mn - (o.pad ? h : 0), hi = o.range ? o.range[1] : st.mx + (o.pad ? h : 0);
+  const G = Math.max(2, Math.round(o.n || 300)), cut = sup * h, pts = []; let a = 0;
+  for (let g = 0; g < G; g++) {
+    const x = lo + g * (hi - lo) / (G - 1); while (a < n && xs[a] <= x - cut) a++;
+    let s = 0; for (let i = a; i < n && xs[i] < x + cut; i++) s += (ws ? ws[i] : 1) * K((x - xs[i]) / h);
+    pts.push({ x, y: s / (W * h) });
+  }
+  return { h, kernel: kn, pts };
+}
+// G evenly spaced points from lo to hi; the normal density with mean and sd at the points xs, times scale
+export const cbGrid = (lo, hi, G) => Array.from({ length: G }, (_, i) => lo + i * (hi - lo) / (G - 1));
+export function cbNormalPts(mean, sd, xs, scale = 1) { return xs.map(x => ({ x, y: scale * Math.exp(-0.5 * ((x - mean) / sd) ** 2) / (sd * 2.5066282746310002) })); }
+// build .146: Stata's lowess ([R] lowess, Methods and formulas): for each xᵢ (sorted), the rows i−k … i+k, k = ⌊(N·bwidth −
+// 0.5)/2⌋, tricube weights (1 − (|xⱼ − xᵢ|/Δ)³)³ with Δ = 1.0001·max(x(i+) − xᵢ, xᵢ − x(i−)) (or 1 each with noweight), and the
+// weighted regression line (or the weighted mean) at xᵢ. No robustness steps. Above 3,000 points the smooth is worked out
+// exactly at 400 evenly spaced ranks (the line joins them).
+export function cbLowessStata(px, py, o = {}) {
+  const ord = Array.from(px.keys()).sort((a, b) => px[a] - px[b] || a - b), N = ord.length; if (N < 2) return [];
+  const x = Float64Array.from(ord, i => px[i]), y = Float64Array.from(ord, i => py[i]), bw = +o.bw > 0 ? Math.min(1, +o.bw) : 0.8;
+  const k = Math.max(0, Math.floor((N * bw - 0.5) / 2)), at = N <= 3000 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: 400 }, (_, j) => Math.round(j * (N - 1) / 399));
+  return at.map(i => {
+    const lo = Math.max(0, i - k), hi = Math.min(N - 1, i + k), D = 1.0001 * Math.max(x[hi] - x[i], x[i] - x[lo]);
+    let sw = 0, sx = 0, sy = 0; const wj = new Float64Array(hi - lo + 1);
+    for (let j = lo; j <= hi; j++) { const w = o.noweight || !(D > 0) ? 1 : (1 - (Math.abs(x[j] - x[i]) / D) ** 3) ** 3; wj[j - lo] = w; sw += w; sx += w * x[j]; sy += w * y[j]; }
+    const mx = sx / sw, my = sy / sw; if (o.mean) return { x: x[i], y: my };
+    let sxx = 0, sxy = 0; for (let j = lo; j <= hi; j++) { const w = wj[j - lo], dx = x[j] - mx; sxx += w * dx * dx; sxy += w * dx * (y[j] - my); }
+    return { x: x[i], y: sxx > 1e-12 * Math.max(1, mx * mx) * sw ? my + sxy / sxx * (x[i] - mx) : my };
+  });
+}
+// build .146: qnorm and pnorm ([R] Diagnostic plots): x₍ᵢ₎ against μ + σ·Φ⁻¹(i/(N+1)), and Φ((x₍ᵢ₎ − μ)/σ) against i/(N+1)
+export function cbQnormPts(vals, invPhi, phi, kind) {
+  const v = Array.from(vals).filter(Number.isFinite).sort((a, b) => a - b), n = v.length; if (n < 2) throw Error('Not enough valid values.');
+  let m = 0; v.forEach(z => { m += z; }); m /= n; let ss = 0; v.forEach(z => { ss += (z - m) ** 2; }); const sd = Math.sqrt(ss / (n - 1));
+  if (!(sd > 0)) throw Error('The values do not vary.');
+  return { n, mean: m, sd, pts: v.map((z, i) => kind === 'pnorm' ? { x: (i + 1) / (n + 1), y: phi((z - m) / sd) } : { x: m + sd * invPhi((i + 1) / (n + 1)), y: z }) };
 }
 // box statistics from descNum output (whiskers as the legacy chart: 1.5 × IQR, clipped to the data)
 export function cbBoxStats(key, d) {
@@ -4450,6 +4540,24 @@ export function cbModel(kind, data, o = {}) {
     const vals = cells.map((row, j) => row.map(v => ({ v: percent ? 100 * v / totals[j] : v, n: v })));
     const table = []; cats.forEach((c, j) => order.forEach((v, i) => table.push([c, v, cells[j][i], 100 * cells[j][i] / totals[j]])));
     return Object.assign(base, { type: 'cat', mode: kind === 'groupbar' ? 'group' : kind === 'likert' ? 'diverge' : percent ? 'stack100' : 'stack', cats, series: order, seriesKeys: order, vals, pct: percent, neutral: kind === 'likert' ? (order.indexOf(o.neutral) >= 0 ? order.indexOf(o.neutral) : order.length % 2 ? Math.floor(order.length / 2) : order.length / 2 - 0.5) : 0, table, headers: ['Group', 'Response', 'Count / weighted count', 'Percent'], note: (percent ? 'Percentages use the total within each group. ' : '') + 'Response order: ' + order.join(' → ') + '.' });
+  }
+  // build .146: kdensity as Stata draws it: its kernel (Epanechnikov unless kernel()) and half-width (Stata's rule unless
+  // bwidth()). One variable: n(#) points, min(N in memory, 50) by default, from min − h to max + h, as kdensity, and with
+  // normal the normal density (the data's mean and sd) at the same points. By group: 300 points over each group's own
+  // range, each with its own half-width, as twoway kdensity, by()
+  if (kind === 'density' && !o.legacyKde) {
+    const byG = cbBy(rows, r => r.g), parts = groups.map(k => ({ key: k, rows: byG.get(k) || [] })); cbCap(parts.map(p => p.key), 'groups');
+    const one = !o.grouped, series = [], table = [], hs = [];
+    parts.forEach(p => {
+      if (p.rows.length < 2) return; const st = cbWStats(p.rows.map(r => r.y), data.weighted ? p.rows.map(r => r.w) : null);
+      const kd = one && (!o.tw || o.normal), k = cbKdeStata(st, { kernel: o.kernel, h: o.bw, n: +o.npts > 0 ? +o.npts : kd ? Math.min(o.nobs || st.n, 50) : 300, pad: kd });
+      hs.push(k.h); series.push({ key: one ? 'Kernel density estimate' : p.key, pts: k.pts, style: 'line', markers: false });
+      if (one && o.normal) series.push({ key: 'Normal density', pts: cbNormalPts(st.mean, st.sd, k.pts.map(q => q.x)), style: 'line', markers: false });
+      table.push([one ? 'All' : p.key, st.n, st.mean, st.sd, k.h]);
+    });
+    if (!series.length) throw Error('Not enough valid values.');
+    const kn = cbKernelName(o.kernel) || 'epanechnikov', fmtH = h => String(+h.toPrecision(7));
+    return Object.assign(base, { type: 'xy', series, seriesKeys: series.map(s => s.key), zero: true, yTitle: 'Density', subtitle: 'kernel = ' + kn + (hs.length === 1 ? ', bandwidth = ' + fmtH(hs[0]) : ''), table, headers: ['Group', 'N', 'Mean', 'SD', 'Half-width'], note: (kn === 'epanechnikov' ? 'Epanechnikov kernel (Stata’s default)' : kn[0].toUpperCase() + kn.slice(1) + ' kernel') + '; half-width ' + (+o.bw > 0 ? 'as given' : '0.9 × min(SD, IQR/1.349) × n^(−1/5), Stata’s rule') + (one && (!o.tw || o.normal) ? '; evaluated at ' + series[0].pts.length + ' points from the minimum − h to the maximum + h, as kdensity.' : '; ' + series[0].pts.length + ' points over ' + (one ? 'the data’s' : 'each group’s') + ' range, as twoway kdensity.'), kde: { h: hs, kernel: kn, one } });
   }
   if (kind === 'density' || kind === 'violin') {
     const byG = cbBy(rows, r => r.g); let parts = groups.map(k => ({ key: k, rows: byG.get(k) || [] })); if (kind === 'violin') { const byX = cbBy(rows, r => r.x); parts = cbU(rows, 'x').map(k => ({ key: k, rows: byX.get(k) || [] })); }
@@ -4503,8 +4611,8 @@ export function cbModel(kind, data, o = {}) {
     if (kind === 'hexbin') return Object.assign(base, { type: 'xy', series: [], points: [], hex: { pts: rows, weighted: data.weighted }, seriesKeys: ['All'], table: [], headers: [], note: 'Hexagon shade = ' + (data.weighted ? 'weighted count' : 'number of observations') + ' in that area.' });
     const pts = [], series = [], table = [];
     groups.forEach(g => { const rr = rows.filter(r => r.g === g).sort((a, b) => a.x - b.x), stride = Math.max(1, Math.ceil(rr.length / 4000)); rr.forEach((r, i) => { if (i % stride === 0) pts.push({ x: r.x, y: r.y, k: g }); });
-      if (kind === 'smooth') { const xr = csRange(rr.map(r => r.x)), bins = Array.from({ length: Math.min(40, Math.max(3, Math.floor(Math.sqrt(rr.length)))) }, () => []); rr.forEach(r => { const i = Math.min(bins.length - 1, Math.floor((r.x - xr[0]) / (xr[1] - xr[0] || 1) * bins.length)); if (i >= 0) bins[i].push(r); }); const sp = bins.filter(v => v.length).map(v => ({ x: sum(v.map(r => r.x * r.w)) / sum(v.map(r => r.w)), y: csSummary(v).mean })); series.push({ key: g, pts: sp, style: 'smooth', markers: false }); table.push(...sp.map(p => [g, p.x, p.y])); } });
-    return Object.assign(base, { type: 'xy', points: pts, series, seriesKeys: groups, table, headers: kind === 'smooth' ? ['Group', 'X (bin mean)', 'Y (bin mean)'] : [], note: kind === 'smooth' ? 'The smoother joins weighted means within equal-width X bins (descriptive, not LOESS). Points are capped at 4,000 per group.' : 'Points are capped at 4,000 per group; the axes use all observations.' });
+      if (kind === 'smooth') { const sp = cbLowessStata(rr.map(r => r.x), rr.map(r => r.y), { bw: o.lbw, mean: o.lmean, noweight: o.noweight }); series.push({ key: g, pts: sp, style: 'smooth', markers: false }); table.push(...sp.map(p => [g, p.x, p.y])); } });
+    return Object.assign(base, { type: 'xy', points: pts, series, seriesKeys: groups, table, headers: kind === 'smooth' ? ['Group', 'X', 'Smoothed Y'] : [], subtitle: kind === 'smooth' ? 'lowess, bandwidth = ' + (+o.lbw > 0 ? Math.min(1, +o.lbw) : 0.8) + (o.lmean ? ', running mean' : '') + (o.noweight ? ', no weights' : '') : undefined, note: kind === 'smooth' ? 'The line is Stata’s lowess: for each point, a least-squares line through the nearest share of the data (bandwidth 0.8 unless set), tricube-weighted, with no robustness steps' + (data.weighted ? '; the weight is not used' : '') + '. Points are capped at 4,000 per group.' : 'Points are capped at 4,000 per group; the axes use all observations.' });
   }
   if (kind === 'multiline' || kind === 'panel' || kind === 'line' || kind === 'area') {
     // csPrepare rows → mean per group and time (the chart suite's own rule)

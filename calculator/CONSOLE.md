@@ -209,6 +209,53 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .146 — histograms and densities as Stata draws them; lowess, qnorm, pnorm, ac, pac, graph dot, pcspike
+
+Graph commands that were refused, or drawn without their options, now open the Charts page with the chart Stata would
+draw. Each one lands in the Plots pane with the typed command under it, and the page's Print in console writes code
+that, run again, opens the same chart with the same numbers (in Stata, and in R). The checks are in
+`tests/console-graphs.test.mjs`.
+
+- **`histogram`** draws Stata's bars. With no option it makes min(√N, 10·log₁₀N) bars from the smallest value, as
+  Stata does: on the auto data `histogram mpg` gives the manual's 8 bars from 12, 3.625 wide. `bin(#)`, `width(#)`,
+  `start(#)` and `discrete` (a bar centred on each value, as wide as the smallest gap) work, and so do the errors
+  Stata gives (`bin()` with `width()`, `start()` above the smallest value). Before, a typed `histogram` used the
+  Charts page's own rule (Freedman–Diaconis) and ignored `width()`, `start()` and `discrete`.
+- **`histogram …, normal` / `kdensity`** draw the normal density (the data's mean and SD) and the kernel density over
+  the bars, scaled to the bars as Stata scales them (× bar width for `fraction`, × 100 × width for `percent`,
+  × N × width for `frequency`). The Charts page has the same choice: Curve over the bars.
+- **`kdensity`** is Stata's: the Epanechnikov kernel and Stata's half-width, 0.9 × min(SD, IQR/1.349) × n^(−1/5),
+  evaluated at min(N, 50) points from the minimum − h to the maximum + h. On the auto data `kdensity weight` gives the
+  manual's bandwidth, 295.7504. `kernel()` (all eight of Stata's kernels, and the older `kdensity x, gauss` form),
+  `bwidth()`, `n()` and `normal` work; `if` and weights apply to that command only. `twoway kdensity x, by(g)`
+  draws a curve for each group (300 points over each group's range, as twoway kdensity does). Before, the density
+  curve used a Gaussian kernel with another half-width, so its shape differed from Stata's.
+- **`lowess y x`** and **`twoway (scatter y x) (lowess y x)`**: Stata's lowess (a running least-squares line,
+  tricube weights, `bwidth(0.8)` by default, no robustness steps), with `bwidth()`, `mean`, `noweight` and `by()`.
+  The Charts page's "Scatter + smoother" draws it too; it joined bin means before, while its code said `lowess`.
+- **`qnorm` and `pnorm`**: the sorted values against the normal quantiles μ + σ·Φ⁻¹(i/(N+1)), and Φ((x − μ)/σ) against
+  i/(N+1), with the 45-degree line, as [R] Diagnostic plots defines them. New chart types on the Charts page.
+- **`ac` and `pac`** (after `tsset`): the autocorrelations with Bartlett's MA(q) bands, and the partial
+  autocorrelations (the regression-based ones, Stata's default, or `yw`) with ±z/√n bands; `lags()` and `level()`.
+  The numbers are `corrgram`'s, and `corrgram …, yw` now runs too. New chart types on the Charts page
+  (Autocorrelations).
+- **`graph dot (mean) y, over(g)`**, `(count)` and `(percent)` draw the dot chart; **`graph dot (mean) y1 y2, over(g)`**
+  draws the dumbbell (the two means of each group).
+- **`twoway (pcspike y1 _first y2 _second) …`** draws the slope chart of group means (with `mlabel(group)` on a
+  scatter) or, without it, the paired chart (a line for each row).
+
+The code the pages print changed where it did not draw the page's chart in Stata: the slope chart's code now
+collapses to the group means first (`preserve`, `collapse (mean) …, by()`, `twoway (pcspike …)`, `restore`); the
+dumbbell's is `graph dot (mean) y1 y2, over(g)`; the paired chart's draws its lines with `pcspike`; the smoother's
+R code writes out Stata's lowess (R's `loess()` is another smoother); the density's R code uses Stata's kernel and
+half-width. Also fixed: an `if` typed on `xtline` (build .145) was checked but not applied, and a twoway plot type the
+console does not draw (`twoway (scatter y x) (qfit y x)`) was dropped without a word; it is now named, and nothing is
+drawn.
+
+Two points of the above come from Stata's documentation and a reading of its code rather than from a Stata run, and
+go in the next Stata 19 check pack: which bar a value exactly on a bar's edge counts in (here, the bar to its right),
+and kdensity's points running from the minimum − h to the maximum + h.
+
 ## Build .145 — preserve, collapse, restore, dates, reshape, duplicates
 
 The console now changes the data as Stata does, so the timeline charts' code, and any do-file like it, runs:

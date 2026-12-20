@@ -1435,7 +1435,11 @@
     if (s) {
       const ci = s.indexOf(','), o = ci >= 0 ? this.cxOpts(s.slice(ci + 1)) : {};
       // build .133: a histogram's height follows its option; density is Stata's default
-      if (k === 'hist') { const bn = o.bin || o.bins, has = (...a) => Object.keys(o).some(q => a.some(([full, min]) => full.startsWith(q) && q.length >= min)); p.bins = bn && bn !== true ? String(bn) : ''; p.stat = has(['percent', 4]) ? 'percent' : has(['frequency', 4]) ? 'count' : has(['fraction', 4]) ? 'fraction' : 'density'; if (o.by) note = 'note: by() is not drawn as separate panels here — the histogram uses every row; for groups use  graph box ' + x + ', over(' + String(o.by).trim() + ')'; }
+      if (k === 'hist') { const bn = o.bin || o.bins, has = (...a) => Object.keys(o).some(q => a.some(([full, min]) => full.startsWith(q) && q.length >= min)), key = (full, min) => Object.keys(o).find(q => full.startsWith(q) && q.length >= min); p.bins = bn && bn !== true ? String(bn) : ''; p.stat = has(['percent', 4]) ? 'percent' : has(['frequency', 4]) ? 'count' : has(['fraction', 4]) ? 'fraction' : 'density'; if (o.by) note = 'note: by() is not drawn as separate panels here — the histogram uses every row; for groups use  graph box ' + x + ', over(' + String(o.by).trim() + ')';
+        // build .146: Stata's bars: continuous unless discrete (its default number of bars, or bin() / width() from start()),
+        // and the normal and kernel density curves over them (normal, kdensity)
+        const wk = key('width', 1), sk = key('start', 2); p.width = wk && o[wk] !== true ? String(o[wk]).trim() : ''; p.start = sk && o[sk] !== true ? String(o[sk]).trim() : ''; p.discrete = has(['discrete', 4]) ? 'yes' : 'no';
+        const nrm = has(['normal', 4]), kd = has(['kdensity', 5]); p.curve = nrm && kd ? 'both' : nrm ? 'normal' : kd ? 'kdensity' : ''; }
       if (k === 'bar') { p.horizontal = /^gr(?:aph)?\s+hbar\b/i.test(s) ? 'yes' : 'no'; p.barSort = /\bsort\s*\(/i.test(s) ? (/\bdesc/i.test(s) ? 'desc' : 'asc') : 'none';   // build .133: graph bar is vertical, in code order, as typed
         const m = s.match(/^gr(?:aph)?\s+h?bar\s+(?:\(\s*(\w+)\s*\)\s*)?([A-Za-z_]\w*)?/i), yv = m && m[2] ? (this.cxVarlist(m[2]).vars[0] || null) : null;
         if (yv) { const st = (m[1] || 'mean').toLowerCase(); p.y = yv; p.stat = st === 'sum' ? 'sum' : st === 'count' ? 'count' : st === 'percent' ? 'percent' : 'mean'; if (!['mean', 'sum', 'count', 'percent'].includes(st)) note = 'note: (' + st + ') is drawn as the mean here'; } else p.stat = m && m[1] && m[1].toLowerCase() === 'count' ? 'count' : 'percent';   // build .142: (count) with no variable drew percentages
@@ -1444,8 +1448,6 @@
           if (vl.length > 1) note = (note ? note + '\n' : '') + 'note: one variable is drawn here (' + vl[0] + '); ' + vl.slice(1).join(' ') + (stk ? ' and stack' : '') + (vl.length > 2 || stk ? ' are' : ' is') + ' left out'; } }
       // build .142: options these charts cannot draw say so (they were accepted without a word)
       { const hasO = (full, min) => Object.keys(o).some(q => full.startsWith(q) && q.length >= min), add = t => { note = note ? note + '\n' + t : t; };
-        if ((k === 'hist' || k === 'density') && hasO('normal', 4)) add('note: normal is not drawn here — there is no normal curve over the ' + (k === 'hist' ? 'histogram' : 'density') + ' yet; swilk ' + x + ' tests normality');
-        if (k === 'hist' && hasO('kdensity', 5)) add('note: kdensity is not drawn over the histogram here —  kdensity ' + x + '  draws the density on its own');
         if ((k === 'scatter' || k === 'scatterplain') && o.by) add('note: by() is not drawn as separate panels here — the scatter uses every row'); }
     }
     const cur = (S.csPages || {})[k] || {}; if (Object.keys(p).every(q => cur[q] === p[q])) return note;

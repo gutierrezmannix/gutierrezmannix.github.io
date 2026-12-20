@@ -96,7 +96,8 @@ now name the chart, as Stata's `graph` menu or Excel do:
 | --- | --- |
 | Bar charts | Bar chart, Grouped bars, Stacked bars, 100% stacked bars, Dot plot |
 | Timelines (line charts) | Timeline, Area chart, One panel per group |
-| Histograms & box plots | Histogram, Density curve, Box plot, Box plots by group, Violin plot |
+| Histograms & box plots | Histogram, Density curve, Box plot, Box plots by group, Violin plot, Normal quantile plot (qnorm), Normal probability plot (pnorm) |
+| Autocorrelations (time series) | Autocorrelations (ac), Partial autocorrelations (pac) — build .146, on a tsset series |
 | Scatter plots | Scatter plot, Scatter + fitted line, Scatter + smoother, Hexbin (many points), Scatter-plot matrix |
 | Error bars: means & proportions | Means with CIs, Proportions with CIs |
 | Pie & donut charts | Pie chart, Donut chart |

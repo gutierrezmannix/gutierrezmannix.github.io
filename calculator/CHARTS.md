@@ -30,12 +30,23 @@ exports. Per-page configuration, including uploaded boundaries, is saved in sess
   Other combines slices below a percentage threshold. Response-stack percentages use
   the total within each X category. Likert response order is explicit and validated;
   an optional neutral category is centered on zero.
-- Density uses a Gaussian kernel and bandwidth 1.06 × SD × effective N^(-1/5).
-  Over 20,000 rows per group use a 2,048-bin weighted approximation. Density display
-  ends at the observed limits; the Gaussian tails beyond those limits are not shown.
+- Density (build .146) is Stata's kdensity: the Epanechnikov kernel unless another of
+  Stata's eight is chosen, and Stata's half-width 0.9 × min(SD, IQR/1.349) × n^(-1/5)
+  unless one is typed. One variable: min(N, 50) points from the minimum − h to the
+  maximum + h, with an optional normal density at the same points; by group: 300 points
+  over each group's range, as twoway kdensity. The violin plot keeps a Gaussian kernel
+  with bandwidth 1.06 × SD × effective N^(-1/5) (over 20,000 rows per group, a 2,048-bin
+  weighted approximation), drawn within the observed limits.
 - Scatter points are capped at 4,000 per group, violin points at 400 per group and
   paired lines at 2,000. Ranges and summaries still use all complete observations.
-  The smoother joins weighted means in equal-width X bins, explicitly not LOESS.
+  The smoother (build .146) is Stata's lowess: a running least-squares line with
+  tricube weights, bandwidth 0.8 unless set, no robustness steps; weights are not used.
+- Histogram bars (build .146) follow Stata's histogram: min(√N, 10·log10 N) bars from
+  the smallest value, a bar per value for whole numbers spanning 30 or fewer (discrete),
+  or the number, width and start given; a value on an edge counts in the bar to its
+  right. The normal and kernel density curves over the bars are scaled to the bars.
+- Normal quantile and probability plots (qnorm, pnorm) use i/(N+1); the autocorrelation
+  plots (ac, pac) use corrgram's numbers with Bartlett's and ±z/√n bands (build .146).
 - Timeline values are group/time means. Connecting observed times is a visual guide,
   not an estimate of values in missing periods. Additional outcomes retain separate
   denominators; included observation-series pairs are labeled accordingly.
