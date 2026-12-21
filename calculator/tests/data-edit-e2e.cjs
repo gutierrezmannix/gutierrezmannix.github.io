@@ -108,7 +108,9 @@ const { chromium } = require('playwright'); const { pickBy } = require('./e2e-pi
   check(new RegExp('Analyses and charts use ' + nSen + ' of 80 rows').test(await de.innerText()), 'rows in use');
   check(new RegExp(nSen + ' of 80 rows').test(await de.getByRole('tab', { name: /Choose what to use/ }).innerText()), 'the tab shows the rows in use');
   check(new RegExp('ROWS: senator = 1').test(await p.locator('body').innerText()), 'status bar shows the rows in use');
-  await de.getByRole('button', { name: /Save data as CSV/ }).click(); await p.waitForTimeout(200);
+  // with rows set aside or variables hidden, the header button is Save data ▾ (Save data as CSV ▾ until build .133 added .dta): it opens the save choices
+  const saveMenu = de.getByRole('button', { name: 'Save data ▾', exact: true });
+  await saveMenu.click(); await p.waitForTimeout(200);
   await de.getByLabel(new RegExp('Only the ' + nSen + ' rows in use')).check(); await p.waitForTimeout(150);
   await shot('5-use');
   let [dl] = await Promise.all([p.waitForEvent('download'), de.getByRole('button', { name: 'Download CSV' }).click()]);
@@ -121,12 +123,12 @@ const { chromium } = require('playwright'); const { pickBy } = require('./e2e-pi
   check(/1 of \d+ hidden/.test(await de.innerText()), 'empty variable hidden');
   await shot('6-use-vars');
   // save: hidden left out by default, included when ticked
-  await de.getByRole('button', { name: /Save data as CSV/ }).click(); await p.waitForTimeout(200);
+  await saveMenu.click(); await p.waitForTimeout(200);
   [dl] = await Promise.all([p.waitForEvent('download'), de.getByRole('button', { name: 'Download CSV' }).click()]);
   csv = fs.readFileSync(await dl.path(), 'utf8').split('\n'); const head = csv[0].split(',');
   check(!head.includes('blank') && ['party', 'ideology_q4', 'dem_sen', 'ideo10', 'q1_r', 'trust'].every(v => head.includes(v)) && csv.length === 91, 'CSV has the new variables, 90 rows, hidden left out');
   check(/1 hidden left out/.test(await p.locator('body').innerText()), 'save is confirmed');
-  await de.getByRole('button', { name: /Save data as CSV/ }).click(); await p.waitForTimeout(200);
+  await saveMenu.click(); await p.waitForTimeout(200);
   await de.getByLabel(/Include the 1 hidden/).check();
   [dl] = await Promise.all([p.waitForEvent('download'), de.getByRole('button', { name: 'Download CSV' }).click()]);
   csv = fs.readFileSync(await dl.path(), 'utf8').split('\n'); check(csv[0].split(',').includes('blank'), 'hidden variable included when ticked');
