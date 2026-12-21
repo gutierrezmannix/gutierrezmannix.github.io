@@ -179,7 +179,7 @@
     }
     // housekeeping that changes nothing here
     if (/^set\s+(more|linesize|varabbrev|type|rmsg|trace|tracedepth|matsize|maxvar|scheme|graphics|output|showbaselevels|showemptycells|cformat|pformat|sformat|emptycells|fvlabel|dp|autotabgraphs|niceness|max_memory|segmentsize|charset|locale_ui)\b/i.test(s) || /^(version|vers)\s+[\d.]+\s*$/i.test(s) || /^(pause|discard|exit|timer\s+(clear|on|off)\b.*|program\s+drop\b.*|macro\s+shift|creturn\s+list|query\b.*)\s*$/i.test(s)) { this.cpNote(s, '', 'note'); fin(); return true; }
-    if ((m = s.match(/^set\s+seed\s+(\d+)\s*$/i))) { this._cqSeed = +m[1]; this._cqRng = +m[1] >>> 0; this.cpNote(s, '', 'note'); fin(); return true; }
+    if ((m = s.match(/^set\s+seed\s+(\d+)\s*$/i))) { this._cqSeed = +m[1]; this._cqRng = +m[1] >>> 0; this._ckR = null; this.cpNote(s, '', 'note'); fin(); return true; }
     if (/^(log|cmdlog)\s+(using|close|off|on|query)\b/i.test(s)) { this.cpNote(s, /close|off|query/i.test(s) ? '' : 'note: the console keeps the whole session — Save log (.log) and Save do-file (.do) above save it', 'note'); fin(); return true; }
     if (/^clear(\s+all)?\s*$/i.test(s)) return this.cqErr(s, 'clear would remove the data from the calculator — open another file with File ▸ Open, or use Clear above to clear the console', then);
     return s;
@@ -227,6 +227,7 @@
   cqRun(s) {
     const w0 = ((s.match(/^[a-z_]\w*/i) || [''])[0]).toLowerCase(), raw = this._raw;
     if (this.cdRun && this.cdRun(s, w0)) return true;   // build .145: preserve, restore, collapse, reshape, xtline, twoway line (src/console-data.js)
+    if (this.ckRun && this.ckRun(s, w0)) return true;   // build .147: the refused Tests ▾ pages' commands (src/console-tests.js)
     if (/^(save|sav|saveold)$/.test(w0) || /^export\s+(delimited|delim|del)\b/i.test(s)) return this.cqSave(s, w0);   // build .133
     // build .133: list prints the rows, tabi tabulates typed counts, table …, statistic() as Stata 17
     if (/^(l|li|lis|list)$/.test(w0) && raw) return this.cqGuard(() => this.cqList(s));
@@ -1141,7 +1142,7 @@
   // the calculator's random numbers, so the values differ from Stata's run with the same seed.
   cqEstatBoot(s) {
     const fail = msg => { this.setState({ mfCmdErr: msg, mfCmdOk: '' }); return true; }, A = this._asResult, R = (x, n) => String(x).padStart(n);
-    if (!A || !A.packet || A.packet.id !== 'bootstrap' || !A.result) return fail('estat bootstrap works after bootstrap here — e.g.  bootstrap r(mean), reps(999) seed(1729): summarize y');
+    if (!A || !A.packet || A.packet.id !== 'bootstrap' || !A.result) return fail('estat bootstrap works after bootstrap here — e.g.  bootstrap r(mean), reps(999) rseed(1729): summarize y');
     const ci = s.indexOf(','), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), bad = Object.keys(O).find(k => !['bc', 'bca', 'normal', 'percentile', 'all', 'noheader', 'nolegend'].includes(k));
     if (bad) return fail('estat bootstrap, ' + bad + ' is not available here');
     const T = (A.result.tables || []).find(t => t.title === 'Bootstrap estimate'), IV = (A.result.tables || []).find(t => t.title === 'Bootstrap intervals'); if (!T) return fail('the last bootstrap has no estimate');

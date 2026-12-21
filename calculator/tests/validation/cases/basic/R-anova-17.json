@@ -17,5 +17,5 @@
               "Residual": ["127.11111", "16", "7.9444444"],
               "Total": ["9924.8333", "53", "187.26101"] } }],
   "status": "gap",
-  "note": "Console gap: nested error terms and repeated() are not available. The manual's two continuation lines are joined; only the main ANOVA table is held here."
+  "note": "Console gap: nested error terms (/ and |) are not available; repeated() runs only for the one-way within-subject design (build .147, R-anova-15). The manual's two continuation lines are joined; only the main ANOVA table is held here."
 }

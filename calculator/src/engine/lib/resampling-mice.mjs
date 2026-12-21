@@ -189,6 +189,16 @@ function imputeCat(rng, y, ry, X0, wy, meth) {
 
 // ---------- the R engine's impute branch ----------
 const listAnd = v => v.length < 2 ? v.join('') : v.slice(0, -1).join(', ') + ' and ' + v[v.length - 1];
+// glm(formula(), data = complete(imp, i), family): imputation i's completed data, the rows complete on every column
+// (build .147: the console's mi estimate fits its model with the same function; keep, if given, limits the rows)
+export function miceFit(cols, mi, i, y, xs, fam, keep = null) {
+  const n = cols[0].vals.length, cc = {};
+  cols.forEach((c, j) => { const v = c.vals.slice(); if (mi.imp[j]) mi.misIdx[j].forEach((row, q) => { v[row] = mi.imp[j][i][q]; }); cc[c.name] = c.type === 'num' ? v : new Factor(v.map(code => code === null ? null : c.levels[code]), c.levels); });
+  let fr = new Frame(cc, n); fr = fr.rows(fr.complete(cols.map(c => c.name)).filter(r => !keep || keep[r]));
+  const des = design(fr, null, xs.map(v => ({ vars: [v] }))), yc = fr.get(y);
+  des.y = isFactor(yc) ? yc.codes.map(c => c === 0 ? 0 : 1) : Array.from(yc);
+  return glmFit(des, typeof fam === 'string' ? (fam === 'binomial' ? families.binomial('logit') : fam === 'poisson' ? families.poisson() : families.gaussian()) : fam);
+}
 export function imputeHandler(ctx) {
   const { num, opt } = ctx; need(ctx.y.length === 1 && ctx.x.length > 0, 'Choose outcome and predictors.');
   const aux = [...new Set(ctx.fields('auxiliary'))].filter(v => v !== ctx.y[0] && !ctx.x.includes(v));
@@ -211,13 +221,7 @@ export function imputeHandler(ctx) {
   const mi = mice(ctx.rng, cols, m, maxit, seed);
   const fam = famName === 'binomial' ? families.binomial('logit') : famName === 'poisson' ? families.poisson() : families.gaussian();
   const fits = [];
-  for (let i = 0; i < m; i++) { // glm(formula(), data = complete(imp, i), family)
-    const cc = {}; cols.forEach((c, j) => { const v = c.vals.slice(); if (mi.imp[j]) mi.misIdx[j].forEach((row, q) => { v[row] = mi.imp[j][i][q]; }); cc[c.name] = c.type === 'num' ? v : new Factor(v.map(code => code === null ? null : c.levels[code]), c.levels); });
-    let fr = new Frame(cc, d.n); fr = fr.rows(fr.complete(vars));
-    const des = design(fr, null, ctx.x.map(v => ({ vars: [v] }))), yc = fr.get(ctx.y[0]);
-    des.y = isFactor(yc) ? yc.codes.map(c => c === 0 ? 0 : 1) : Array.from(yc);
-    const g = glmFit(des, fam); g.warnings.forEach(wm => ctx.warn(wm)); fits.push(g);
-  }
+  for (let i = 0; i < m; i++) { const g = miceFit(cols, mi, i, ctx.y[0], ctx.x, fam); g.warnings.forEach(wm => ctx.warn(wm)); fits.push(g); }
   // the missing data: counts per variable, its role, and the imputation method mice used
   const n = cols[0].vals.length, nmis = cols.map(c => c.vals.filter(v => isMiss(c, v)).length);
   const roles = vars.map((_, j) => j === 0 ? 'outcome' : j <= ctx.x.length ? 'predictor' : 'auxiliary');

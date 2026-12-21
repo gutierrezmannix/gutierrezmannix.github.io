@@ -9,7 +9,9 @@
               "person": ["680.8", "4", "170.2", "18.11", "0.0001"],
               "drug": ["698.2", "3", "232.73333", "24.76", "0.0000"],
               "Residual": ["112.8", "12", "9.4"],
-              "Total": ["1491.8", "19", "78.515789"] } }],
-  "status": "gap",
-  "note": "Console gap: the repeated() option is refused (\"option repeated not allowed with anova here\"), so the epsilon corrections and the adjusted p-values (Regular 0.0000, H-F 0.0000, G-G 0.0006, Box 0.0076) are not available. The later margins drug is not included."
+              "Total": ["1491.8", "19", "78.515789"],
+              "drug @2": ["3", "24.76", "0.0000", "0.0000", "0.0006", "0.0076"],
+              "Residual @2": ["12"] } }],
+  "status": "ok",
+  "note": "Build .147: repeated() runs for the one-way within-subject design — the main table, then the epsilon table (Huynh-Feldt reset to 1, Greenhouse-Geisser, Box) and the four p-values, in the same log entry. The later margins drug is not included."
 }

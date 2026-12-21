@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.146)
+# Console coverage: the code behind every button (builds .142–.147)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -16,6 +16,8 @@ file tracks, for Stata first (R comes later):
   - Each chart type's **Print in console** code is run the same way.
   - A page whose code is refused must be refused with the message listed in the test, and a page that logs only a
     comment must still do so. Any change, better or worse, fails the test, so this file and the test move together.
+- **`tests/console-tests.test.mjs`** (build .147): the nine pages that ran on the Tests engine only, against the page
+  and against R (glmnet, mice, plm, hclust) on the same rows; the manuals' examples are validation cases.
 - **A browser check of the graphs** (build .142, run by hand): each graph command typed in the console, and each
   graph-drawing page, checked for its plot in the Plots pane and the command shown under it (section 5).
 - **Stata 19 itself**: the Stata-manual examples (`tests/validation`, `VALIDATION.md`) and the four check packs run
@@ -25,7 +27,7 @@ file tracks, for Stata first (R comes later):
 
 | Area | Buttons | Code runs, same numbers | Refused, with a message | Logs only a comment |
 |---|---|---|---|---|
-| Tests ▾ pages | 78 | 36 | 12 | 30 |
+| Tests ▾ pages | 78 | 45 | 3 | 30 |
 | Chart types in the test | 33 | 29 | 4 | — |
 | Chart types not yet in the test | 9 | multi-line runs; the 6 model charts print `margins` + `marginsplot` | map, coefficient plot | — |
 
@@ -36,15 +38,15 @@ file tracks, for Stata first (R comes later):
 | t-tests from summaries | one-sample, two-sample, paired (`ttesti`) | | |
 | Proportions and categorical | one and two proportions (`prtest`), exact binomial (`bitest`), Fisher (`tabulate, exact`), McNemar and exact McNemar (`mcci`) | | goodness of fit |
 | Nonparametric | Mann–Whitney (`ranksum`), signed-rank (`signrank`), Kruskal–Wallis (`kwallis`) | | Friedman |
-| ANOVA | factorial and ANCOVA (`anova`), Tukey and Dunnett (`pwmean`) | repeated measures: `anova …, repeated()` | Welch, Games–Howell, planned contrasts, pairwise (Holm) |
-| Regression | multinomial (`mlogit`), probit, negative binomial (`nbreg`), quantile (`qreg`) | zero-inflated: `zinb` | hurdle, robust, natural spline, GAM |
-| Multilevel and panel | linear mixed (`mixed`), GLMM (`melogit`), panel FE (`xtreg, fe`) | panel RE: `xtreg, re vce(robust)`; dynamic panel: `xtabond2` (SSC) | |
+| ANOVA | factorial and ANCOVA (`anova`), Tukey and Dunnett (`pwmean`), repeated measures (`anova …, repeated()`, build .147) | | Welch, Games–Howell, planned contrasts, pairwise (Holm) |
+| Regression | multinomial (`mlogit`), probit, negative binomial (`nbreg`), quantile (`qreg`), zero-inflated (`zinb`, build .147) | | hurdle, robust, natural spline, GAM |
+| Multilevel and panel | linear mixed (`mixed`), GLMM (`melogit`), panel FE (`xtreg, fe`), panel RE (`xtreg, re vce(cluster id)`, build .147) | dynamic panel: `xtabond2` (SSC) | |
 | Time series (13 pages) | | | all 13 (the console does run `arima` and `var` when typed) |
 | Survival | Kaplan–Meier (`sts list`, `sts graph`, `sts test`), Cox (`stcox`), parametric (`streg`) | | |
 | Scales | PCA (`pca`), factor analysis (`factor` + `rotate`) | | |
-| Resampling and planning | bootstrap (`bootstrap` + `estat bootstrap`) | permutation: `permute` | power for t, proportions, correlation, ANOVA; precision |
-| Survey and missing data | survey estimates and survey test (`svy:`), missing-data patterns (`misstable`) | multiple imputation: `mi` | |
-| Predictive | k-means (`cluster kmeans`) | ridge, lasso, elastic net: `markout`; hierarchical: `cluster wardslinkage` | decision tree, classification check |
+| Resampling and planning | bootstrap (`bootstrap` + `estat bootstrap`), permutation (`permute`, build .147) | | power for t, proportions, correlation, ANOVA; precision |
+| Survey and missing data | survey estimates and survey test (`svy:`), missing-data patterns (`misstable`), multiple imputation (`mi set`, `mi register`, `mi impute chained`, `mi estimate`, build .147) | | |
+| Predictive | k-means (`cluster kmeans`); ridge, lasso, elastic net (`markout`, `splitsample`, `lasso`/`elasticnet`, `lassocoef`, `lassogof`) and hierarchical (`cluster wardslinkage`, `cluster generate`), build .147 | | decision tree, classification check |
 | Data management | reshape long and wide (`reshape`), duplicates (`duplicates list` and `tag`), since build .145 | merge and append: a second file (by design) | |
 
 **Same numbers, with a difference the log explains in a comment:**
@@ -55,7 +57,15 @@ file tracks, for Stata first (R comes later):
 - probit: the page's standard errors use expected information, Stata's observed (comment added in build .142);
 - negative binomial: R reports θ, Stata α, and R's standard errors treat θ as known (comment extended in build .142);
 - Dunnett: the critical value assumes equal group sizes (comment added in build .142);
-- panel FE: the page clusters by subject; Stata's conventional standard errors differ.
+- panel FE: the page clusters by subject; Stata's conventional standard errors differ;
+- panel RE (build .147): the page's clustered standard errors are plm's HC1 with G − 1 df; the console prints Stata's
+  (the GLS regression's sandwich, clustered by panel); the coefficients agree;
+- permutation (build .147): the page uses coin's independence test; the console prints `permute`'s T(obs) and Monte
+  Carlo p-values, which agree up to random variation;
+- zero-inflated (build .147): the console polishes pscl's fit to the exact maximum (Stata's); the page keeps pscl's,
+  which agrees to 5–6 digits;
+- lasso, ridge, elastic net and multiple imputation (build .147): the console draws the page's split, folds and
+  imputations (R's random numbers), so the numbers are the page's; Stata draws its own, as the comments say.
 
 ## 3. Fixed in build .142
 
@@ -186,10 +196,16 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
      `reshape`, `duplicates`, `xtline`;
    - build .146, done: `graph dot`, `twoway pcspike`, `ac`/`pac`, `qnorm`/`pnorm`, `lowess`, the normal and kernel
      density curves over a histogram, Stata's `kdensity` and Stata's histogram bars;
-   - build .147: the refused Tests ▾ pages above.
+   - build .147, done: the refused Tests ▾ pages — repeated-measures `anova`, `zinb`/`zip`, `xtreg, re vce(robust)`,
+     `permute`, `cluster …linkage` with `cluster generate`, `markout`, `splitsample`, `lasso`/`elasticnet` with
+     `lassocoef` and `lassogof`, and `mi set`/`register`/`impute chained`/`estimate` (`CONSOLE.md`). Still refused:
+     `xtabond2` (SSC) and `merge`/`append` (a second file).
 4. **Step 5:** real Stata code for the 30 pages that log only a comment (the time-series pages first: the console
    already runs `arima` and `var`).
 5. **Step 6:** Stata 19 check pack, part 5 — with two checks from build .146: a value on a histogram bar's edge
    (`twoway__histogram_gen mpg, width(5) start(10) gen(h x) freq`, listed) and kdensity's points
-   (`kdensity weight, generate(x d)`, the first and last x).
+   (`kdensity weight, generate(x d)`, the first and last x); and from build .147: the layouts of `lasso`, `lassocoef`,
+   `lassogof`, the `mi impute chained` summary and `splitsample …, show`, `zinb` when alpha goes to 0, `anova …,
+   repeated()` when a subject misses a level, and whether
+   Stata 19 still takes `seed()` in `bootstrap` and `permute`.
 6. **Step 7:** the same coverage for R.

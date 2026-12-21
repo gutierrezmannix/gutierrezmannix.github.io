@@ -154,7 +154,15 @@ export function xtregStata(ctx) {
     used = [0, ...slopesAll]; Xuse = rowsOf(used.map(j => cols[j].map((v, i) => v - th[gi[i]] * xbars[j][gi[i]])));
     const ys = y.map((v, i) => v - th[gi[i]] * ybar[gi[i]]), f = L.lsfit(Xuse, ys); b = f.coef; need(b.every(Number.isFinite), 'Coefficient estimates are not identified (collinear predictors).');
     const ssrG = f.resid.reduce((t, v) => t + v * v, 0);   // Stata scales by the GLS residuals' variance, SSR*/(N − k)
-    V = L.scale(L.inv(L.crossprod(Xuse)), ssrG / (n - used.length)); df = Infinity; statT = false;
+    // build .147: vce(robust) = vce(cluster panelvar): the sandwich on this transformed regression, clustered by panel, with
+    // _robust's factor G/(G − 1) · (N − 1)/(N − k) ([XT] xtreg, Methods and formulas; [P] robust)
+    if (ctx.opt('robust', false)) {
+      const kk = used.length, XtXi = L.inv(L.crossprod(Xuse)), meat = L.zeros(kk, kk), sg = Array.from({ length: G }, () => new Array(kk).fill(0));
+      Xuse.forEach((r, i) => { for (let a = 0; a < kk; a++) sg[gi[i]][a] += r[a] * f.resid[i]; });
+      for (const sv of sg) for (let a = 0; a < kk; a++) for (let c = 0; c < kk; c++) meat[a][c] += sv[a] * sv[c];
+      V = L.scale(L.mul(L.mul(XtXi, meat), XtXi), (G / (G - 1)) * ((n - 1) / (n - kk))); out.clusters = G;
+    } else V = L.scale(L.inv(L.crossprod(Xuse)), ssrG / (n - used.length));
+    df = Infinity; statT = false;
     out.sigma_u = Math.sqrt(s2u); out.thetaMin = Math.min(...th); out.thetaMax = Math.max(...th);
     const xb = Array.from({ length: n }, (_, i) => slopesAll.reduce((t, j, a) => t + cols[j][i] * b[a + 1], 0));
     out.r2w = corr2(within(y, ybar, 0), within(xb, gm(xb), 0)); out.r2b = corr2(ybar, gm(xb)); out.r2o = corr2(y, xb);

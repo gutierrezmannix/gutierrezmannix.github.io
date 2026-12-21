@@ -1,0 +1,94 @@
+{
+  "id": "R-zinb-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] zinb",
+    "where": "Remarks and examples, example 1 (fitting a ZINB model)",
+    "url": "https://www.stata.com/manuals/rzinb.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/fish.dta",
+  "commands": [
+    "zinb count persons livebait, inflate(child camper)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "250",
+        "Nonzero obs": "108",
+        "LR chi2(2)": "82.23",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-401.5478"
+      },
+      "rows": {
+        "Zero obs": [
+          "142"
+        ],
+        "persons": [
+          ".9742984",
+          ".1034938",
+          "9.41",
+          "0.000",
+          ".7714543",
+          "1.177142"
+        ],
+        "livebait": [
+          "1.557523",
+          ".4124424",
+          "3.78",
+          "0.000",
+          ".7491503",
+          "2.365895"
+        ],
+        "_cons": [
+          "-2.730064",
+          ".476953",
+          "-5.72",
+          "0.000",
+          "-3.664874",
+          "-1.795253"
+        ],
+        "child": [
+          "3.185999",
+          ".7468551",
+          "4.27",
+          "0.000",
+          "1.72219",
+          "4.649808"
+        ],
+        "camper": [
+          "-2.020951",
+          ".872054",
+          "-2.32",
+          "0.020",
+          "-3.730146",
+          "-.3117567"
+        ],
+        "_cons @2": [
+          "-2.695385",
+          ".8929071",
+          "-3.02",
+          "0.003",
+          "-4.44545",
+          "-.9453189"
+        ],
+        "/lnalpha": [
+          ".5110429",
+          ".1816816",
+          "2.81",
+          "0.005",
+          ".1549535",
+          ".8671323"
+        ],
+        "alpha": [
+          "1.667029",
+          ".3028685",
+          "1.167604",
+          "2.380076"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Build .147: zinb runs in the console with R's pscl::zeroinfl (the Zero-inflated count model page's fitter), then Newton steps to the maximum Stata reports (pscl's BFGS stops a few units in the 6th digit away); the LR test is against the model with a constant alone in the count equation."
+}

@@ -1,0 +1,101 @@
+{
+  "id": "MV-clustergenerate-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Multivariate Statistics Reference Manual, [MV] cluster generate",
+    "where": "Remarks and examples, example 1 (complete linkage on the labtech data, two groups)",
+    "url": "https://www.stata.com/manuals/mvclustergenerate.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/labtech.dta",
+  "commands": [
+    "cluster completelinkage x1 x2 x3 x4, name(L2clnk)",
+    "cluster generate g2 = group(2), name(L2clnk)",
+    "by g2, sort: summarize x*",
+    "cluster generate g2cut = cut(200)",
+    "by g2cut, sort: summarize x1"
+  ],
+  "expect": [
+    {
+      "after": 2,
+      "rows": {
+        "x1": [
+          "26",
+          "91.5",
+          "37.29432",
+          "17.4",
+          "143"
+        ],
+        "x2": [
+          "26",
+          "74.58077",
+          "41.19319",
+          "4.8",
+          "142.1"
+        ],
+        "x3": [
+          "26",
+          "101.0077",
+          "36.95704",
+          "16.3",
+          "147.9"
+        ],
+        "x4": [
+          "26",
+          "71.77308",
+          "43.04107",
+          "6.6",
+          "146.1"
+        ],
+        "x1 @2": [
+          "24",
+          "18.8",
+          "23.21742",
+          "0",
+          "77"
+        ],
+        "x2 @2": [
+          "24",
+          "30.05833",
+          "37.66979",
+          "0",
+          "143.6"
+        ],
+        "x3 @2": [
+          "24",
+          "18.54583",
+          "21.68215",
+          ".2",
+          "69.7"
+        ],
+        "x4 @2": [
+          "24",
+          "41.89167",
+          "43.62025",
+          ".1",
+          "130.9"
+        ]
+      }
+    },
+    {
+      "after": 4,
+      "rows": {
+        "x1": [
+          "26",
+          "91.5",
+          "37.29432",
+          "17.4",
+          "143"
+        ],
+        "x1 @2": [
+          "24",
+          "18.8",
+          "23.21742",
+          "0",
+          "77"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Build .147: cluster completelinkage keeps the tree (Lance\u2013Williams updates, L2 distances) and cluster generate cuts it, by groups(2) or cut(200). The groups are numbered by the order their first observation appears in the data; Stata numbers them left to right in its dendrogram \u2014 here the two agree (the manual's codebook shows 26 and 24). The cut(200) grouping is the same, as the manual's table shows; it is checked here with by g2cut: summarize."
+}

@@ -209,6 +209,106 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .147 — the refused Tests ▾ pages run in the console
+
+Nine Tests ▾ pages logged Stata code that the console refused. Their code now runs, in Stata's layout, and gives the
+page's numbers. The new commands are in `src/console-tests.js` and the checks in `tests/console-tests.test.mjs`. The
+round-trip test (`tests/button-code.test.mjs`) now runs these nine pages and compares their numbers too. Still refused:
+`xtabond2` (a user-written SSC command) and `merge`/`append` (a second file).
+
+- **`anova y subject time, repeated(time)`** (Repeated-measures ANOVA). The main table, then Stata's second table:
+  - the between-subjects error term;
+  - the Huynh–Feldt epsilon (reset to 1 when above 1), the Greenhouse–Geisser epsilon and Box's conservative epsilon;
+  - the four p-values (regular, H-F, G-G, Box).
+
+  The manual's example (`anova score person drug, repeated(drug)`) matches every printed number (validation case
+  R-anova-15). Designs with two repeated variables, between-subject factors or nested terms are refused. When a
+  subject misses a level, the corrections are refused, with the commands that keep the complete subjects (as the page
+  does).
+- **`xtreg …, re vce(robust)`** and **`vce(cluster panelvar)`**. Stata's robust variance of the random-effects (GLS)
+  regression, clustered by panel, with Stata's G/(G − 1) · (N − 1)/(N − k) factor. It equals R's
+  `plm::vcovHC(m, type = "sss", cluster = "group")`. The page's clustered errors are `plm`'s HC1 with G − 1 df, as its
+  comment says; the coefficients agree. `vce(cluster othervar)` is refused.
+- **`zinb` and `zip`** (Zero-inflated count model). `inflate()` (variables or `_cons`), `level()` and `nolog` work.
+  - The fit is R's `pscl::zeroinfl` (the page's fitter), followed by Newton steps to the exact maximum. pscl stops a
+    few units in the 6th digit away; Stata reports the exact maximum.
+  - The manual's fish examples match every printed digit: `/lnalpha` .5110429, alpha 1.667029, LR chi2(2) = 82.23
+    (R-zinb-1, R-zip-1).
+  - The LR test compares against the model with only a constant in the count equation, as Stata does.
+  - When alpha goes to 0 (a boundary), the Newton steps are not used and pscl's answer is kept.
+  - `irr`, `vce()`, `exposure()`, `offset()` and `probit` are refused.
+- **`permute g stat = (exp), reps(#) rseed(#): ttest y, by(g)`**, and the same with `ranksum`. Stata's table:
+  - T(obs);
+  - for each side, the count c, n, p, and its standard error and interval (exact binomial for the one-sided tests,
+    normal for the two-sided one);
+  - the notes, the running line, the warning (unless `nowarning`) and the dots.
+
+  `left`/`right`, `nodots`, `dots(#)`, `rseed(#)` and the older `seed(#)` work. The permutations use the console's own
+  random numbers, so p differs from Stata's by simulation error. T(obs) and the counts of observations and permutations
+  match the manual (R-permute-1). `strata()` and `saving()` are refused.
+- **`cluster wardslinkage | completelinkage | averagelinkage | singlelinkage | waveragelinkage | centroidlinkage |
+  medianlinkage varlist`**, then **`cluster generate g = groups(#) | cut(#)`** (Hierarchical clustering).
+  - The tree uses the Lance–Williams updates on L2 distances (L2squared for Ward's, centroid and median, as Stata
+    defaults). `measure(L2 | L2squared | L1 | Linfinity)` and `name()` work. Up to 3,000 observations.
+  - `ties(error)` (the default), `ties(fewer)` and `ties(more)` work.
+  - Groups are numbered by the order their first observation appears in the data. That is what R's `cutree` does;
+    Stata numbers groups left to right in its dendrogram. The groups are the same.
+  - All seven linkages give R `hclust`'s groups. The manual's labtech example matches (MV-clustergenerate-1).
+  - Stata's `_id`, `_ord` and `_hgt` variables are not created.
+- **`markout`, `splitsample`, `lasso`, `elasticnet`, `lassocoef`, `lassogof`** (the Lasso, Ridge and Elastic net
+  pages):
+  - `markout marker varlist [, strok sysmissok]` follows Stata's rules. A string variable in the list marks out every
+    row unless `strok` is given.
+  - `splitsample [varlist] [if] [in], generate(v[, replace]) [split() | nsplit()] values() rseed() show` uses Stata's
+    sample sizes: the cumulative sizes are round(N·s): 101 rows give 51 and 50, or 34, 33 and 34. The rows are drawn
+    with R's random numbers, by `sample.int()`, so the page's split comes out the same. `cluster()`, `balance()` and
+    `rround` are refused.
+  - `lasso linear|logit` and `elasticnet linear|logit …, alpha(#)` fit glmnet's path and cross-validation
+    (`cv.glmnet`, the page's fitter). They print Stata's table: first lambda, lambda before, selected lambda, lambda
+    after, last lambda, with the nonzero count, out-of-sample R² (deviance ratio for logit) and CV mean error.
+    `selection(cv, folds(#) serule)` picks lambda.1se; without `serule`, lambda.min.
+  - On splitsample's first sample with the same `rseed()`, the folds continue the split's random numbers, as the
+    page's R code does, so the page's code gives the page's lambda and coefficients.
+  - A factor `i.x` enters as R's `model.matrix` makes it (first level left out). Stata's lasso keeps every level.
+  - `lassocoef, display(x | coef[, standardized penalized postselection eform])` lists the selected variables.
+  - `lassogof [, over(v) postselection]` prints MSE and R² (deviance and deviance ratio for logit). Over the page's
+    holdout, the MSE is the square of the page's RMSE.
+  - Refused: more than one `alpha()` value (Stata's default grid is 0.5 0.75 1), `selection()` other than cv,
+    variables in parentheses, interactions, probit/poisson.
+- **`mi set`, `mi register imputed|regular`, `mi impute chained`, `mi estimate:`** (Multiple imputation):
+  - `mi impute chained (pmm, knn(5)) y x1 (logit) b (mlogit) g = z, add(#) burnin(#) rseed(#)` checks the
+    specification and prints Stata's summary (conditional models, methods, observations per m).
+  - The imputations are drawn by R's `mice` (the page's engine) when `mi estimate` first uses them. The model's
+    variables come first in mice's column order, as the page orders them, so the page's code gives the page's pooled
+    estimates.
+  - The methods are mice's defaults: `(pmm, knn(5))` for numbers, `(logit)` for two categories, `(mlogit)` for more.
+    `(regress)` and `(pmm)` with Stata's default `knn(1)` are refused.
+  - `mi estimate: regress | logit | poisson` pools with Rubin's rules and the Barnard–Rubin df, using n − k
+    complete-data df for every model, as `mice::pool()` does. Stata's logit and poisson use large-sample df; a note
+    says so.
+  - The header follows Stata's formulas: average RVI, largest FMI, DF min/avg/max, and the equal-FMI model F test with
+    Reiter's (2007) df. They were checked against the manual's two examples (Average RVI .0312 and .0685, Largest FMI
+    .1355 and .2075, F(7, 103.9) = 67.50) and against R on made-up data.
+  - A later `mi estimate` reuses the same imputations. `mi unset` clears the settings.
+
+What the pages now log:
+- The Bootstrap and Permutation pages log `rseed(#)`, the name Stata 19's manuals give; the console still takes
+  `seed(#)`.
+- The Lasso, Ridge and Elastic net pages add `lassogof, over(gm_split)`. When R's floor of 80% and Stata's rounding
+  give different training sizes, the split is logged as counts (`split(77 20)`), with a comment.
+- The Hierarchical clustering page adds `tabulate gm_cluster`, the group sizes R's `table(cutree())` prints.
+- The Multiple imputation page lists the imputed variables in the page's order, repeating a method where needed. With
+  nothing missing, it logs a comment instead of an empty `mi register`.
+
+For the next Stata 19 check pack (step 6), points taken from the manuals' text rather than from a Stata run:
+- the borders of the lasso, lassocoef and lassogof tables, and the footnote "lambda selected by the
+  one-standard-error rule";
+- the `mi impute chained` summary's spacing and the `splitsample …, show` table;
+- what `zinb` prints when alpha goes to 0;
+- what `anova …, repeated()` does when a subject misses a level (the console refuses the corrections and says how to
+  keep the complete subjects, as the page uses them);
+- whether Stata 19 still accepts `seed()` in `bootstrap` and `permute`.
+
 ## Build .146 — histograms and densities as Stata draws them; lowess, qnorm, pnorm, ac, pac, graph dot, pcspike
 
 Graph commands that were refused, or drawn without their options, now open the Charts page with the chart Stata would

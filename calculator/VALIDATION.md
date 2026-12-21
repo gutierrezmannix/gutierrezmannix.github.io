@@ -85,13 +85,13 @@ in the calculator's console, as a student would, and compares every number print
 
 | Area | Manual | Cases | Match every number | Known difference | Not available yet | Numbers checked |
 |---|---|---|---|---|---|---|
-| Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion | 101 | 53 | – | 48 | 1,073 |
-| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, glm, margins, test, estat ic, regression diagnostics | 73 | 65 | 2 | 6 | 2,661 |
+| Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion, permute | 102 | 55 | – | 47 | 1,112 |
+| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, zip, zinb, glm, margins, test, estat ic, regression diagnostics; [MV] cluster generate | 76 | 68 | 2 | 6 | 2,805 |
 | Mixed models | [ME] mixed, melogit | 20 | 5 | – | 15 | 71 |
 | Panel data | [XT] xtreg | 12 | 5 | – | 7 | 348 |
 | Survival | [ST] stset, sts, stcox, streg | 31 | 13 | – | 18 | 491 |
 | Survey | [SVY] svyset, svy estimation | 11 | 7 | – | 4 | 277 |
-| **Total** | | **248** | **148** | **2** | **98** | **4,921** |
+| **Total** | | **252** | **153** | **2** | **97** | **5,104** |
 
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
@@ -211,6 +211,21 @@ listed in known-differences.json. The run showed layouts and two results that di
 trend (counted from 0) and header, `corrgram`'s Q digits, `var`'s columns and `dfk` note, the `newey` and `dwatson`
 labels, the `tsset`, `xtset` and panel `dwatson` messages, `format %tq`, and `arima` reaching the higher maximum that
 Stata finds on two models (CONSOLE.md, build .135).
+
+### Build .147: the commands behind the refused Tests ▾ pages
+
+Five cases come from the manuals for the commands added in build .147, and all match every number checked:
+- R-anova-15 (repeated measures, before a gap): the epsilons and the four p-values;
+- R-zinb-1 and R-zip-1 (the fish data): every coefficient, interval, `/lnalpha` and alpha, the LR test and the log
+  likelihood. The fit is R's pscl, then Newton steps to the exact maximum, because pscl's BFGS stops a few units in the
+  6th digit short of it;
+- MV-clustergenerate-1 (the labtech data): complete linkage, `groups(2)` and `cut(200)`, with each group's summaries;
+- R-permute-1: T(obs) and the counts. Its p-values depend on the random numbers: .0224 for Stata's .0223.
+
+Where no manual example fits (lasso, elastic net, `mi`, `xtreg, re vce(robust)`), `tests/console-tests.test.mjs`
+checks the numbers against R on made-up rows. For the `mi estimate` header, the same formulas give the manual's
+example values (Average RVI .0312 and .0685, Largest FMI .1355 and .2075, F(7, 103.9) = 67.50), worked out in R from
+the manual's imputed data.
 
 ### Build .138: summarize with frequency weights
 
@@ -372,7 +387,8 @@ collinear in the estimation sample is left out, as Stata does.
 
 These commands are refused with a message; the cases keep Stata's numbers for when they are added.
 - Tests: exact p-values of `ranksum` and `signrank`; `ci variances`; `oneway` comparison tables; `median`,
-  `signtest`, `tabi`, `table` with `statistic()`; nested and repeated-measures `anova`.
+  `signtest`, `tabi`, `table` with `statistic()`; nested `anova` (repeated measures run for the one-way within-subject
+  design since build .147).
 - Models: `gnbreg`, `xtprobit`; `glm` with HAC standard errors; `constraint`; `test`, `estimates store` and `lrtest`
   after `mlogit`; `estat esize`; the regression diagnostics after a weighted or survey regression; margins' `vce(unconditional)`, `contrast` and
   `expression()`.

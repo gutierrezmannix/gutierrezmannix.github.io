@@ -1,0 +1,32 @@
+{
+  "id": "R-permute-1",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] permute",
+    "where": "Remarks and examples, example 1 (Wilcoxon rank-sum statistic, permute2 data)",
+    "url": "https://www.stata.com/manuals/rpermute.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/permute2.dta",
+  "commands": [
+    "set seed 1234",
+    "permute group r(sum_obs), reps(10000) dots(100): ranksum y, by(group)"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of observations": "17",
+        "Number of permutations": "10,000"
+      },
+      "rows": {
+        "_pm_1": [
+          "79",
+          null,
+          "10000"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Build .147: permute runs ttest and ranksum in the console. T(obs) and the numbers of observations and permutations are checked; the counts c and the p-values depend on the random numbers, which differ from Stata's (with 10,000 permutations the console gives lower p .0224 and two-sided .0448 for Stata's .0223 and .0446)."
+}

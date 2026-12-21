@@ -33,14 +33,16 @@ function synth() {
   return 'id,time,t,y,y2,x1,x2,grp,grp2,bin,bin2,cnt,ord,dur,event,w,psu,strata,item1,item2,item3,item4,prob\n' + rows.map(r2 => r2.join(',')).join('\n') + '\n';
 }
 const CSV = synth();
-async function fresh() {
-  const b = Buffer.from(CSV), raw = await E.parseCSV(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), () => {}), c = new C();
+// build .147: the Multiple imputation page needs missing values — the same made-up rows with some y and x1 cells blank
+const CSV_MI = (() => { const L0 = CSV.trim().split('\n'), H = L0[0].split(','), bl = (r, nm) => { r[H.indexOf(nm)] = ''; }; return [L0[0], ...L0.slice(1).map((l, i) => { const r = l.split(','); if (i % 13 === 4) bl(r, 'y'); if (i % 11 === 2) bl(r, 'x1'); return r.join(','); })].join('\n') + '\n'; })();
+async function fresh(csv = CSV) {
+  const b = Buffer.from(csv), raw = await E.parseCSV(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), () => {}), c = new C();
   c._E = E; c._raw = raw; c.jumpArm = () => {}; c.scrollToLabel = () => {}; c.flash = () => {}; c.notePush = () => {};
   c.state = { ...c.state, screen: 'work', nRows: raw.n, cols: raw.names.map((_, i) => E.profileCol(raw, i)), autoScreen: false, tab: 'one', conLog: [], cpErrs: [], cpOpen: true };
   return c;
 }
-async function runDo(text) {
-  const c = await fresh(); c.cpRunMany(text); const t0 = Date.now();
+async function runDo(text, csv) {
+  const c = await fresh(csv); c.cpRunMany(text); const t0 = Date.now();
   await new Promise(res => { const tick = () => { if (!c._cpBatch || Date.now() - t0 > 120000) return res(); setTimeout(tick, 40); }; setTimeout(tick, 40); });
   await new Promise(r => setTimeout(r, 250));
   return { errs: (c.state.cpErrs || []).filter(e => e.kind === 'err' && e.msg && !/^end of do-file/.test(e.msg)), text: c.state.conLog.map(d => { try { return c.conTable(d, 'stata') || d.tbl || d.res || ''; } catch (e) { return d.tbl || ''; } }).join('\n') };
@@ -67,14 +69,14 @@ const EXPECT = {
   summary_t1: R, summary_t2: R, summary_tp: R,
   prop1: R, prop2: R, binomial: R, gof: CM, fisher: R, mcnemar: R, mcnemar_exact: R,
   mannwhitney: R, signedrank: R, kruskal: R, friedman: CM,
-  welch_anova: CM, factorial: R, ancova: R, repeated: /option repeated not allowed with anova/, tukey: R, gameshowell: CM, dunnett: R, contrasts: CM, pairwise: CM,
-  multinomial: R, probit: R, negbin: R, hurdle: CM, zeroinfl: /"zinb" is not a Stata command/, robustreg: CM, quantile: R, spline: CM, gam: CM,
-  mixed: R, glmm: R, panel_fe: R, panel_re: /xtreg, re with vce\(robust\) is not available/, panel_dynamic: /"xtabond2" is not a Stata command/,
+  welch_anova: CM, factorial: R, ancova: R, repeated: R, tukey: R, gameshowell: CM, dunnett: R, contrasts: CM, pairwise: CM,
+  multinomial: R, probit: R, negbin: R, hurdle: CM, zeroinfl: R, robustreg: CM, quantile: R, spline: CM, gam: CM,
+  mixed: R, glmm: R, panel_fe: R, panel_re: R, panel_dynamic: /"xtabond2" is not a Stata command/,
   decompose: CM, naive: CM, snaive: CM, drift: CM, ets: CM, arima: CM, sarima: CM, tsreg: CM, ardl: CM, var: CM, vecm: CM, breaks: CM, countts: CM,
   km: R, cox: R, survreg: R, pca: R, efa: R,
-  bootstrap: R, permutation: /"permute" is not a Stata command/, power_t: CM, power_prop: CM, power_corr: CM, power_anova: CM, precision: CM,
-  survey_desc: R, survey_test: R, impute: /"mi" is not a Stata command/, missing: R,
-  ridge: /"markout" is not a Stata command/, lasso: /"markout" is not a Stata command/, elastic: /"markout" is not a Stata command/, tree: CM, classification: CM, kmeans: R, hierarchical: /cluster: use/,
+  bootstrap: R, permutation: R, power_t: CM, power_prop: CM, power_corr: CM, power_anova: CM, precision: CM,
+  survey_desc: R, survey_test: R, impute: R, missing: R,
+  ridge: R, lasso: R, elastic: R, tree: CM, classification: CM, kmeans: R, hierarchical: R,
   merge: /cannot open other files/, append: /cannot open other files/, long: R, wide: R, duplicates: R,   // build .145
 };
 // the page's numbers the console must print too (value, significant digits compared)
@@ -88,6 +90,12 @@ const AGREE = {
   panel_fe: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]), km: r => col(r, 'Survival table', 'Survival').slice(0, 5).map(v => [v, 4]), cox: r => col(r, 'Hazard ratios', 'exp(coef)').map(v => [v, 4]),
   survreg: r => col(r, 'Coefficients', 'Value').map(v => [v, 4]), pca: r => col(r, 'Component loadings', 'PC1').map(v => [Math.abs(v), 4]), bootstrap: r => [...col(r, 'Bootstrap estimate', 'Estimate'), ...col(r, 'Bootstrap estimate', 'Bootstrap.SE')].map(v => [v, 4]),
   survey_desc: r => [...col(r, 'Design-based estimates', 'Estimate'), ...col(r, 'Design-based estimates', 'SE')].map(v => [v, 4]), factorial: r => col(r, 'Joint effect tests', 'F value').map(v => [v, 2]),   // anova prints F with 2 decimals
+  // build .147: the pages that ran on the Tests engine only
+  repeated: r => [...col(r, 'Repeated-measures ANOVA', 'F value').map(v => [v, 2]), ...['GG eps', 'HF eps', 'Pr(>F)', 'Pr(>F[GG])'].flatMap(k => col(r, 'Repeated-measures ANOVA', k)).map(v => [v, 3])],
+  zeroinfl: r => [...col(r, 'count component', 'Estimate'), ...col(r, 'zero component', 'Estimate')].map(v => [v, 4]), panel_re: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]),
+  impute: r => [...col(r, 'Rubin-pooled estimates', 'estimate'), ...col(r, 'Rubin-pooled estimates', 'std.error')].map(v => [v, 4]),   // each coefficient's df only with dftable in Stata
+  hierarchical: r => { const k = col(r, 'Cluster membership', 'Cluster'), n = new Map(); k.forEach(v => n.set(v, (n.get(v) || 0) + 1)); return [...n.values()].map(v => [v, 3]); },
+  ...Object.fromEntries(['ridge', 'lasso', 'elastic'].map(id => [id, r => [...col(r, 'Penalty selection', 'Lambda.1se'), ...col(r, 'Penalized coefficients at lambda.1se', 's1').filter(v => v !== 0), ...col(r, 'Holdout evaluation', 'RMSE').map(v => v * v)].map(v => [v, 4])])),
 };
 const sig = (v, k) => Number(Number(v).toPrecision(k));
 // a printed number within 0.6 of a unit in the k-th significant digit of the page's value (so rounding at a boundary,
@@ -100,7 +108,7 @@ test('every Tests ▾ page: its logged Stata runs in the console (or is a listed
   assert.deepEqual(cat.map(i => i.id).sort(), Object.keys(EXPECT).sort(), 'every page has an expectation');
   // the console waits on timers between lines, so the pages run eight at a time
   const one = async info => {
-    const c = await fresh(); c.asOpen(info.id); c.asSet({ fields: roles(info) }); if (OPTS[info.id]) c.asSet({ options: OPTS[info.id] });
+    const csv = info.id === 'impute' ? CSV_MI : CSV, c = await fresh(csv); c.asOpen(info.id); c.asSet({ fields: roles(info) }); if (OPTS[info.id]) c.asSet({ options: OPTS[info.id] });
     if (info.id === 'merge' || info.id === 'append') c.asSet({ other: 'id,z\n1,5\n2,6\n' });
     if (info.id === 'tsreg') c.asSet({ tsFuture: { x1: Array(12).fill(5), x2: Array(12).fill(1) } });   // the predictors' future values the forecast needs
     let pk; try { pk = c.asPacket(info, c.state.analysisPages[info.id]); } catch (e) { problems.push(info.id + ': the page could not be set up (' + e.message + ')'); return; }
@@ -108,7 +116,7 @@ test('every Tests ▾ page: its logged Stata runs in the console (or is a listed
     const want = EXPECT[info.id];
     if (want === CM) { if (real.length) problems.push(info.id + ': now logs Stata code (' + real[0] + ') — update EXPECT and CONSOLE-COVERAGE.md'); return; }
     if (!real.length) { problems.push(info.id + ': logs only a comment, expected ' + want); return; }
-    const r = await runDo(stata);
+    const r = await runDo(stata, csv);
     if (want instanceof RegExp) { if (!r.errs.some(e => want.test(e.msg))) problems.push(info.id + ': expected the console to refuse it (' + want + '), got ' + (r.errs.length ? r.errs[0].msg.slice(0, 120) : 'no error') + ' — a gap closed? update EXPECT and CONSOLE-COVERAGE.md'); return; }
     if (r.errs.length) { problems.push(info.id + ': ' + r.errs[0].cmd + ' → ' + r.errs[0].msg.slice(0, 160)); return; }
     if (AGREE[info.id]) { let res = null; try { res = E.gmRun(pk); } catch (e) { res = null; } if (res && !res.error) for (const [v, k] of AGREE[info.id](res)) if (!present(r.text, v, k)) problems.push(info.id + ': the page\'s ' + sig(v, k) + ' is not in the console output'); }

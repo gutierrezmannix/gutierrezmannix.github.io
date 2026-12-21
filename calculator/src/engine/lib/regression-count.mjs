@@ -98,7 +98,7 @@ export function hurdle(X, Z, Y, offx, offz, dist) {
 }
 
 // pscl::zeroinfl(y ~ x, dist) with a logit zero-inflation model, EM = FALSE
-export function zeroinfl(X, Z, Y, offx, offz, dist) {
+export function zeroinfl(X, Z, Y, offx, offz, dist, opts = {}) {
   const n = Y.length, kx = X[0].length, kz = Z[0].length, Y1 = [], Y0 = []; Y.forEach((v, i) => (v > 0 ? Y1 : Y0).push(i));
   const nb = dist === 'negbin', ctl = { fnscale: -1, reltol: Math.pow(EPS, 1 / 1.6), maxit: 10000 }, all = Y.map((_, i) => i);
   const ll = (p, trunc = false) => {
@@ -138,6 +138,22 @@ export function zeroinfl(X, Z, Y, offx, offz, dist) {
   else start = [...(tfit ? tfit.par.slice(0, kx) : lmstart), ...sz, ...(nb ? [tfit && tfit.par.length > kx ? tfit.par[kx] : 0] : [])];
   const fit = optimBFGS(start, p => ll(p), grad, { ...ctl, hessian: true }), warnings = [];
   if (fit.convergence > 0) warnings.push('optimization failed to converge');
+  // build .147: opts.polish (the console's zinb / zip, in Stata's layout) — Newton steps from pscl's optimum on the analytic
+  // gradient, to the maximum Stata's ml reports (pscl's BFGS stops within reltol, a few units in the 6th digit away)
+  if (opts.polish && fit.convergence === 0) {
+    const hess = p => { const k = p.length, H = Array.from({ length: k }, () => new Array(k).fill(0));
+      for (let j = 0; j < k; j++) { const h = 1e-5 * Math.max(1, Math.abs(p[j])), a = p.slice(), b = p.slice(); a[j] += h; b[j] -= h; const ga = grad(a), gb = grad(b); for (let i = 0; i < k; i++) H[i][j] = (ga[i] - gb[i]) / (2 * h); }
+      for (let i = 0; i < k; i++) for (let j = 0; j < i; j++) { const v = (H[i][j] + H[j][i]) / 2; H[i][j] = H[j][i] = v; } return H; };
+    let p = fit.par.slice(), f = ll(p);
+    for (let it = 0; it < 25; it++) { const g = grad(p); if (Math.max(...g.map(Math.abs)) < 1e-10) break; const V = solveNeg(hess(p)); if (!V) break;
+      const step = V.map(r => r.reduce((t, v, j) => t + v * g[j], 0)); let t = 1, q, fq;
+      for (let h = 0; h < 30; h++) { q = p.map((v, j) => v + t * step[j]); fq = ll(q); if (Number.isFinite(fq) && fq >= f - 1e-12 * Math.abs(f)) break; t /= 2; }
+      if (!(Number.isFinite(fq) && fq >= f - 1e-12 * Math.abs(f))) break; p = q; f = fq; }
+    // kept only when it is a small correction (an interior maximum): within 5% of a standard error of pscl's estimates and
+    // with a usable Hessian; at a boundary (alpha → 0) Newton steps drift and pscl's answer is kept
+    const H1 = hess(p), V1 = solveNeg(H1), V0 = solveNeg(fit.hessian), se0 = V0 ? V0.map((r, i) => Math.sqrt(r[i])) : null;
+    if (V1 && se0 && V1.every((r, i) => Number.isFinite(r[i]) && r[i] > 0) && p.every((v, j) => Number.isFinite(se0[j]) && Math.abs(v - fit.par[j]) <= 0.05 * se0[j])) { fit.par = p; fit.value = f; fit.hessian = H1; }
+  }
   const vc = solveNeg(fit.hessian); if (!vc) warnings.push('Lapack routine dgesv: system is exactly singular');
   const se = vc ? vc.map((r, i) => Math.sqrt(r[i])) : new Array(start.length).fill(NaN);
   const coefc = fit.par.slice(0, kx), coefz = fit.par.slice(kx, kx + kz), theta = nb ? Math.exp(fit.par[kx + kz]) : null;

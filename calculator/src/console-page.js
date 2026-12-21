@@ -450,8 +450,8 @@
   // ---- build .105: typed commands that run on the Tests ▾ engine (the built-in engine, validated against R)
   // ranksum, signrank, kwallis, prtest / prtesti, bitest / bitesti, mcc, tab a b, exact, anova, pwmean, mlogit,
   // probit, nbreg, qreg, mixed, melogit / mepoisson / menbreg, xtreg (after xtset), stset, sts, stcox, streg, pca,
-  // factor, rotate, misstable, cluster kmeans, duplicates report, lasso, elasticnet, bootstrap, and svy: mean /
-  // total / proportion / tabulate. Each fills its Tests page and runs it; the console prints the result once, under
+  // factor, rotate, misstable, cluster kmeans, duplicates report, bootstrap, and svy: mean / total / proportion /
+  // tabulate (build .147: lasso and elasticnet moved to console-tests.js, in Stata's layout). Each fills its Tests page and runs it; the console prints the result once, under
   // the Stata command that reproduces it (which can carry options the engine always uses, e.g. vce(cluster id)).
   // an if typed on the command becomes the page's subgroup until the next command, as for regress
   cpIfPatch(ifs) {
@@ -474,7 +474,7 @@
     { const ne = !svy && this.cqNoObs ? this.cqNoObs(body) : ''; if (ne) { this.setState({ mfCmdErr: ne, mfCmdOk: '' }); return true; } }
     if (this._raw && this._raw.n === 0 && /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|pwcorr|cor|corr|correlate|ttest|oneway|anova|regress|reg|logit|logistic|ologit|probit|poisson|mlogit|nbreg|qreg|ranksum|kwallis|signrank|prtest|bitest|mcc|pwmean|histogram|hist|scatter|twoway|tw|graph|gr|line|tsline|kdensity|spearman|sdtest|swilk|ci|proportion|prop|mean|tabstat|table|xtreg|mixed|melogit|mepoisson|menbreg|stcox|streg|sts|stset|pca|factor|alpha|margins|cluster|lasso|elasticnet|bootstrap|levelsof|misstable|xtile|egen)$/.test(v0)) { this.setState({ mfCmdErr: 'no observations — the dataset has 0 observations; add them with  set obs 100  or type them in the Data Editor', mfCmdOk: '' }); return true; }
     if (!svy && v0 === 'xtset') { const mm = body.match(/^xtset\s+(\w+)\s+(\w+)/i), L = mm ? this.cxVarlist(mm[1] + ' ' + mm[2]) : null; if (L && !L.bad.length && L.vars.length === 2) this._cpXt = { id: L.vars[0], t: L.vars[1] }; return false; }
-    const ENG = /^(ranksum|signrank|kwallis|prtest|prtesti|bitest|bitesti|mcc|mcci|anova|pwmean|mlogit|probit|nbreg|qreg|mixed|xtmixed|melogit|mepoisson|menbreg|xtreg|stset|sts|stcox|streg|pca|factor|rotate|misstable|cluster|duplicates|lasso|elasticnet|bootstrap)$/;
+    const ENG = /^(ranksum|signrank|kwallis|prtest|prtesti|bitest|bitesti|mcc|mcci|anova|pwmean|mlogit|probit|nbreg|qreg|mixed|xtmixed|melogit|mepoisson|menbreg|xtreg|stset|sts|stcox|streg|pca|factor|rotate|misstable|cluster|duplicates|bootstrap)$/;   // build .147: lasso and elasticnet run in console-tests.js (Stata's layout)
     const TAB = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab2)$/;
     if (svy) { if (!/^(mean|total|proportion|prop|ta|tab|tabu|tabul|tabula|tabulat|tabulate)$/.test(v0)) return false; }
     else if (!ENG.test(v0) && !(TAB.test(v0) && /,.*\bexact\b/i.test(body))) return false;
@@ -486,10 +486,10 @@
     const S = this.state, raw = this._raw;
     if (v0 === 'bootstrap') {
       const b = body.match(/^bootstrap\s+(?:\w+\s*=\s*)?r\(\s*(mean|p50|sd)\s*\)\s*(?:,([^:]*))?:\s*su(?:m|mm|mma|mmar|mmari|mmariz|mmarize)?\s+(\S+)(?:\s+if\s+([^,]+?))?\s*(?:,\s*(\w+))?\s*$/i);
-      if (!b) return fail('bootstrap: use  bootstrap r(mean), reps(999) seed(1729): summarize y   (r(mean), r(p50) with , detail, or r(sd))');
+      if (!b) return fail('bootstrap: use  bootstrap r(mean), reps(999) rseed(1729): summarize y   (r(mean), r(p50) with , detail, or r(sd))');
       const O = this.cxOpts(b[2] || ''), stat = { mean: 'mean', p50: 'median', sd: 'sd' }[b[1].toLowerCase()];
       if (stat === 'median' && !/^d/i.test(b[5] || '')) return fail('r(p50) needs  summarize ' + b[3] + ', detail');
-      const reps = O.reps !== undefined ? Number(O.reps) : 999, seed = O.seed !== undefined ? Number(O.seed) : 1729;
+      const sv = O.rseed !== undefined ? O.rseed : O.seed, reps = O.reps !== undefined ? Number(O.reps) : 999, seed = sv !== undefined ? Number(sv) : 1729;   // build .147: rseed() is Stata 19's name; seed() the older one
       if (!(Number.isInteger(reps) && reps >= 50)) return fail('reps() takes a whole number of 50 or more');
       // build .142: what estat bootstrap needs to name the command and the statistic
       this._cpBoot = { cmd: 'summarize ' + this.cpVar(b[3]) + (b[5] ? ', ' + b[5] : ''), exp: 'r(' + b[1].toLowerCase() + ')' };
@@ -563,8 +563,11 @@
       case 'mcc': return this.cqMcc(body, fail, false);
       case 'mcci': return this.cqMcc(body, fail, true);
       case 'anova': {
-        only('partial', 'sequential'); if (O.sequential) return fail('sequential sums of squares are not available here — anova reports partial (type III) sums of squares, as Stata does by default');
+        only('partial', 'sequential', 'repeated'); if (O.sequential) return fail('sequential sums of squares are not available here — anova reports partial (type III) sums of squares, as Stata does by default');
         if (T.length < 2) return fail('anova: use  anova y a b   or   anova y a##b   or   anova y a c.x');
+        // build .147: repeated(rvar) for the one-way within-subjects design: anova y subject rvar, repeated(rvar)
+        if (O.repeated !== undefined) { const d = this.ckRepeatedSpec ? this.ckRepeatedSpec(T, O) : { err: 'repeated() is not available here' }; if (d.err) return fail(d.err);
+          return this.cpEngRun('factorial', { y: [d.y], factors: d.facs }, { ss: 'III', interactions: false }, Object.assign({}, ctx, { after: () => this.ckRepeatedLog(d) })); }
         const y = V(T[0]), facs = [], cov = []; let hash = false;
         for (const t of T.slice(1)) { if (/#/.test(t)) hash = true; for (const part of t.split(/##|#/)) { const mm = part.match(/^(?:(i|ib\w*|c)\.)?(.+)$/i), isC = (mm[1] || '').toLowerCase() === 'c'; for (const v of list([mm[2]])) { if (isC) { if (!cov.includes(v)) cov.push(v); } else if (!facs.includes(v)) facs.push(v); } } }
         if (!facs.length) return fail('anova needs at least one categorical factor');
@@ -626,7 +629,7 @@
         const vc = String(O.vce || '').trim(), clv = O.cluster || (/^cl\w*\s+(\S+)/i.exec(vc) || [])[1], robust = !!(O.robust || /^r(o(b(u(st?)?)?)?)?$/i.test(vc) || clv);
         if (vc && !robust && !/^(conventional|oim|ols)$/i.test(vc)) return fail('vce(' + vc + ') is not available with xtreg here — use vce(robust) or vce(cluster ' + xt.id + '). Nothing was run.');
         if (clv && V(clv) !== xt.id) return fail('xtreg clusters by the panel variable here: vce(cluster ' + xt.id + '). Nothing was run.');
-        if (robust && !fe) return fail('xtreg, re with vce(robust) is not available here yet (xtreg, fe vce(robust) is). Nothing was run.');
+        // build .147: xtreg, re vce(robust) / vce(cluster panelvar) runs (the sandwich on the GLS-transformed regression)
         // build .142: the logged command carries the vce() that was typed (it always said vce(cluster id))
         const vceText = vc || (O.robust ? 'robust' : clv ? 'cluster ' + clv : '');
         return this.cpEngRun(fe ? 'panel_fe' : 'panel_re', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [xt.id], time: [xt.t] }, { stata: true, robust, vceText }, Object.assign(ctx, { treat: X.treat, note: '' }));
@@ -663,22 +666,16 @@
       case 'rotate': return this.cqRotate(body, fail);
       case 'misstable': { only('all', 'showzeros'); const sub = (T[0] || '').toLowerCase(); if (!/^(sum|summ|summa|summar|summari|summariz|summarize|pat|patt|patte|patter|pattern|patterns)$/.test(sub)) return fail('misstable: use  misstable summarize [varlist]'); const vars = T.length > 1 ? list(T.slice(1)) : raw.names.slice(); return this.cpEngRun('missing', { variables: vars }, {}, ctx); }
       case 'cluster': {
-        const sub = (T[0] || '').toLowerCase(); if (!/^(k|km|kmeans)$/.test(sub)) return fail('cluster: use  cluster kmeans x1 x2 x3, k(3)');
+        const sub = (T[0] || '').toLowerCase();
+        // build .147: hierarchical linkage and cluster generate (src/console-tests.js)
+        if (!/^(k|km|kmeans)$/.test(sub) && this.ckRun && this.ckRun('cluster ' + body.replace(/^\w+\s*/, ''), 'cluster')) return true;
+        if (!/^(k|km|kmeans)$/.test(sub)) return fail('cluster: use  cluster kmeans x1 x2 x3, k(3), a linkage (cluster wardslinkage x1 x2, name(h)) or  cluster generate g = groups(3)');
         only('k', 'name', 'generate', 'start', 'measure'); const vars = list(T.slice(1)); if (!vars.length) return fail('cluster kmeans needs variables');
         const k = O.k !== undefined ? numArg(O.k, 'k()') : NaN; if (!(Number.isInteger(k) && k >= 2)) return fail('cluster kmeans needs k(#), a whole number of 2 or more');
         return this.cpEngRun('kmeans', { variables: vars }, { clusters: k, standardize: false }, Object.assign(ctx, { note: 'note: the variables are used as they are (not standardized), as in Stata; starting centres differ, so cluster numbers can differ' }));
       }
       case 'duplicates': { if (this.cdDup && !/^(r|re|rep|repo|repor|report)$/i.test(T[0] || '')) return this.cdGuard(() => this.cdDup(body));   // build .145
         only(); const sub = (T[0] || '').toLowerCase(); if (!/^(r|re|rep|repo|repor|report)$/.test(sub)) return fail('duplicates ' + sub + ' is not available here — use  duplicates report [varlist]'); return this.cpDupReport(T.length > 1 ? list(T.slice(1)) : null, P.ifs, body); }
-      case 'lasso': case 'elasticnet': {
-        only('folds', 'rseed', 'selection', 'alpha'); const fam = (T[0] || '').toLowerCase(); if (!/^(linear|logit)$/.test(fam)) return fail(v0 + ': use  ' + v0 + ' linear y x1 x2 …   or   ' + v0 + ' logit y x1 x2 …');
-        if (T.length < 3) return fail(v0 + ' needs an outcome and predictors');
-        const y = V(T[1]), X = terms(T.slice(2)), opts = { family: fam === 'logit' ? 'binomial' : 'gaussian' };
-        if (O.folds !== undefined) { const k = numArg(O.folds, 'folds()'); if (!(Number.isInteger(k) && k >= 3 && k <= 20)) return fail('folds() takes a whole number from 3 to 20'); opts.folds = k; }
-        if (O.rseed !== undefined) opts.seed = numArg(O.rseed, 'rseed()');
-        let id = 'lasso'; if (v0 === 'elasticnet') { const a = O.alpha !== undefined ? numArg(O.alpha, 'alpha()') : 0.5; if (!(a >= 0 && a <= 1)) return fail('alpha() takes one number from 0 to 1'); if (a === 0) id = 'ridge'; else if (a === 1) id = 'lasso'; else { id = 'elastic'; opts.penalty = a; } }
-        return this.cpEngRun(id, { y: [y], predictors: X.vars.filter(v => v !== y) }, opts, Object.assign(ctx, { treat: X.treat, note: 'note: 80% of the rows train the model and 20% test it (the Stata command shows the same split)' }));
-      }
     }
     return false;
   }
@@ -709,7 +706,8 @@
     const pages = Object.assign({}, S.analysisPages || {}); pages[id] = { fields, options: options || {}, inputMode: x.mode || 'raw' };
     this._cpEngBusy = true; this._cpEngErr = ''; this._cpEngNote = [x.note, wNote].filter(Boolean).join('\n');
     this.setState(Object.assign(patch, { tab: 'analysis', analysisId: id, analysisSub: 'Setup', analysisPages: pages, analysisError: '', mfMobile: 'analysis', mfNav: '', menu: '', mfCmdErr: '' }), () => {
-      Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; this._cpEngBusy = false; });
+      // build .147: x.after runs once the page has logged its result (anova, repeated() adds its table under it)
+      Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; if (!this._cpEngErr && x.after) { try { x.after(); } catch (e) { this._cpEngErr = String(e && e.message || e); } } this._cpEngBusy = false; });
     });
     return true;
   }
