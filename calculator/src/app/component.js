@@ -2757,7 +2757,8 @@ class Component extends DCLogic {
     if(setup.textDates){const ds=E.tsDateScript(tv,setup.textDates,t);st.push(...ds.stata);rr.push(...ds.r.map(l=>l.replace(/\bd\$/g,'df$')));}
     else if(setup.mode==='parts'){const n=setup.frequency==='quarterly'?4:12;st.push('gen double '+t+' = '+(n===4?'yq':'ym')+'('+tv+', '+setup.part+')');rr.push('df$'+t+' <- ('+col(tv)+' - 1960) * '+n+' + '+col(setup.part)+' - 1');}
     else{st.push('gen double '+t+' = '+tv);rr.push('df$'+t+' <- '+col(tv));
-      if(setup.frequency==='trading'){st.push('replace '+t+' = cond(mod('+t+' - 3, 7) < 5, 5*floor(('+t+' - 3)/7) + mod('+t+' - 3, 7), .)   // trading days (Monday to Friday)');rr.push('df$'+t+' <- ifelse((df$'+t+' - 3) %% 7 < 5, 5 * floor((df$'+t+' - 3) / 7) + (df$'+t+' - 3) %% 7, NA)   # trading days (Monday to Friday)');}}
+      if(setup.dayConv){const cv=E.tsDayConvLines(t,setup.dayConv,'df$');st.push(...cv.stata);rr.push(...cv.r);}
+      else if(setup.frequency==='trading'){st.push('replace '+t+' = cond(mod('+t+' - 3, 7) < 5, 5*floor(('+t+' - 3)/7) + mod('+t+' - 3, 7), .)   // trading days (Monday to Friday)');rr.push('df$'+t+' <- ifelse((df$'+t+' - 3) %% 7 < 5, 5 * floor((df$'+t+' - 3) / 7) + (df$'+t+' - 3) %% 7, NA)   # trading days (Monday to Friday)');}}
     if(keep&&keep.stata){st.push('replace '+t+' = . if !('+keep.stata+')   // rows outside the analysis stay missing');rr.push('df$'+t+'[!(with(df, '+keep.r+') %in% TRUE)] <- NA   # rows outside the analysis stay missing');}
     if(needEv){
       if(evv&&okU){st.push('bysort '+uv+': egen double '+ev+' = max(cond(!missing('+t+'), '+evv+', .))   // each unit’s date from '+evv);rr.push('df$'+ev+' <- ave(ifelse(is.na(df$'+t+'), NA_real_, '+col(evv)+'), as.character('+col(uv)+'), FUN = function(x) if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE))   # each unit’s date from '+evv);}
@@ -2789,10 +2790,14 @@ class Component extends DCLogic {
     this.addDerivedCol(name,{k:'n',a:Float64Array.from({length:raw.n},(_,i)=>i+1)},'observation identifier (row number)','id');
     this.setState({tsId:name});this.pushLog({t:'tsvars',stata:'generate long '+name+' = _n',r:'df$'+name+' <- seq_len(nrow(df))',res:'Each record now has its own key: '+name+' = 1 … '+raw.n.toLocaleString('en-US')+'.'});
   }
+  // build .148: the tab's "Treat 999 as missing in y" runs the console's mvdecode on that variable only, so the command
+  // is logged with its R line and ↶ Undo brings the codes back
+  tsMarkMissing(v,codes){if(!v||!codes||!codes.length||!this.cpRun)return;this.cpRun('mvdecode '+v+', mv('+codes.join(' ')+')');}
   tsCollapseText(prep,setup){
     const S=this.state,n=prep.cellN.filter(x=>x>0).sort((a,b)=>a-b),med=n.length?n[Math.floor(n.length/2)]:0,stat={mean:'mean',median:'median',sum:'sum',min:'minimum',max:'maximum',range:'range'}[prep.collapse]||prep.collapse;
-    const per=setup.effective==='yearly'?'year':setup.effective==='quarterly'?'quarter':setup.effective==='monthly'?'month':setup.effective==='daily'?'day':'period';
-    return prep.inputRows.toLocaleString('en-US')+' records → '+(prep.valid||0)+' '+(prep.nUnits>1?'unit–'+per+'s':per+'s')+' ('+stat+' of '+(S.tsY||'the outcome')+(S.tsW?', weighted by '+S.tsW:'')+'). Records per '+(prep.nUnits>1?'unit–'+per:per)+': '+(n.length?n[0]+' to '+n[n.length-1]+' (median '+med+')':'—')+'.'
+    const per=setup.effective==='yearly'?'year':setup.effective==='quarterly'?'quarter':setup.effective==='monthly'?'month':setup.effective==='weekly'?'week':setup.effective==='trading'?'trading day':setup.effective==='daily'?'day':'period';
+    const what=prep.collapse==='share'?'share with '+(S.tsY||'the outcome')+' = '+(setup.shareVals||[]).map(v=>String(this.vlabel(S.tsY,v))).join(' or '):stat+' of '+(S.tsY||'the outcome');   // build .148: the share statistic
+    return prep.inputRows.toLocaleString('en-US')+' records → '+(prep.valid||0)+' '+(prep.nUnits>1?'unit–'+per+'s':per+'s')+' ('+what+(S.tsW?', weighted by '+S.tsW:'')+'). Records per '+(prep.nUnits>1?'unit–'+per:per)+': '+(n.length?n[0]+' to '+n[n.length-1]+' (median '+med+')':'—')+'.'
       +(prep.missingOutcome?' '+prep.missingOutcome+(prep.missingOutcome===1?' record with a missing outcome is':' records with a missing outcome are')+' left out.':'')+(prep.badWeight?' '+prep.badWeight+(prep.badWeight===1?' record with a missing or non-positive weight is':' records with a missing or non-positive weight are')+' left out.':'')
       +(S.tsId?(prep.repeatedIds?' Warning: '+prep.repeatedIds+' records repeat an '+S.tsId+' already seen in the same unit and period.':' Every '+S.tsId+' is unique within each unit and period.')+(prep.missingId?' '+prep.missingId+' records have no '+S.tsId+'.':''):'')
       +' The model is then fitted to these values.';
@@ -8245,7 +8250,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-20.147') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-21.148') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9466,7 +9471,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-20.147 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-21.148 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -10983,6 +10988,9 @@ class Component extends DCLogic {
     if (w0 === 'reshape') return this.cdGuard(() => this.cdReshape(s));
     if (w0 === 'xtline') return this.cdGuard(() => this.cdXtline(s));
     if ((w0 === 'twoway' || w0 === 'tw') && this.cdTwMatch(s)) return this.cdGuard(() => this.cdTwLine(s));
+    if (w0 === 'mvdecode') return this.cdMvdecode(s);   // build .148: false for _all, which keeps the every-variable setting
+    if (w0 === 'assert') return this.cdGuard(() => this.cdAssert(s));
+    if (w0 === 'isid') return this.cdGuard(() => this.cdIsid(s));
     return this.cdGraphRun(s, w0);   // build .146: qnorm, pnorm, ac, pac, lowess, kdensity, graph dot, twoway lowess / kdensity / pcspike / rspike
   }
   cdGuard(f) { try { const m = f(); if (typeof m === 'string') this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
@@ -11167,13 +11175,78 @@ class Component extends DCLogic {
     this.setState({ cols, treat: obj(S.treat), genTags: obj(S.genTags), hiddenVars: arr(S.hiddenVars), weightVar: one(S.weightVar), exploreVar: one(S.exploreVar), xVar: one(S.xVar), yVar: one(S.yVar), depVar: one(S.depVar), predictors: arr(S.predictors), regCl: one(S.regCl), svyStrata: one(S.svyStrata), svyPsu: one(S.svyPsu), tsT: one(S.tsT), tsU: one(S.tsU), flt: null, subg: { all: [] }, nRows: raw.n, dver: (S.dver || 0) + 1 });
   }
   // rows a command uses: the page's filters, if and in
-  cdRows(ifs, inr) {
-    const raw = this._raw; let mk = this.mask() ? Uint8Array.from(this.mask()) : null;
+  cdRows(ifs, inr, allRows) {
+    const raw = this._raw; let mk = !allRows && this.mask() ? Uint8Array.from(this.mask()) : null;
     if (ifs) { const r = this.stataCond(ifs); if (r.error) throw new Error(r.error); if (!mk) mk = r.mask; else for (let i = 0; i < raw.n; i++) mk[i] &= r.mask[i]; }
     if (inr) { const m = inr.match(/^\s*(-?\d+|f|first)\s*(?:\/\s*(-?\d+|l|last))?\s*$/i); if (!m) throw new Error('in: use  in 1/100');
       const num = x => /^f/i.test(x) ? 1 : /^l/i.test(x) ? raw.n : +x < 0 ? raw.n + 1 + +x : +x, lo = num(m[1]), hi = m[2] ? num(m[2]) : lo;
       if (!(lo >= 1 && hi <= raw.n && lo <= hi)) throw new Error('Obs. nos. out of range'); if (!mk) mk = new Uint8Array(raw.n).fill(1); for (let i = 0; i < raw.n; i++) if (i < lo - 1 || i > hi - 1) mk[i] = 0; }
     return mk;
+  }
+  // build .148: mvdecode varlist, mv(numlist [= .a …]) [if] [in] turns the codes into missing values in those variables
+  // only, as Stata does, and says so as Stata does ("       rep78: 5 missing values", "make: string variable ignored";
+  // nothing for a variable with no such code). A data change: ↶ Undo and restore bring the codes back. mvdecode _all
+  // (or *) keeps the earlier every-variable setting (Settings ▸ missing codes), handled by the main parser.
+  cdMvdecode(s) {
+    const P = this.cdSplit(s), body = P.body.replace(/^\S+\s*/, '').trim();
+    if (!body || /^(_all|\*)$/.test(body)) return false;
+    return this.cdGuard(() => {
+      const m = P.opt.match(/(?:^|[\s,])mv\(\s*([^)]*?)\s*\)/i); if (!m) return 'option mv() required, e.g.  mvdecode ' + body + ', mv(999)';
+      const codes = m[1].replace(/=\s*\.[a-z]?/gi, ' ').split(/[\s\\]+/).filter(x => x !== '').map(Number);
+      if (!codes.length || codes.some(x => !Number.isFinite(x))) return 'mv() takes numbers, e.g. mv(98 99) or mv(999=.a)';
+      const L = this.cxVarlist(body); if (L.bad.length) return 'variable ' + L.bad[0] + ' not found'; if (!L.vars.length) return 'varlist required';
+      const raw = this._raw, set = new Set(codes), mk = P.ifs || P.inr ? this.cdRows(P.ifs, P.inr, true) : null, lines = [], num = L.vars.filter(v => this.cdNum(v)), idxs = num.map(v => raw.names.indexOf(v));
+      if (idxs.length) this.snap('mvdecode ' + body, idxs);
+      const changed = [];
+      for (const v of L.vars) {
+        const pad = this.abbr(v, 12).padStart(12) + ': ';
+        if (!this.cdNum(v)) { lines.push(pad + 'string variable ignored'); continue; }
+        const a = raw.cols[raw.names.indexOf(v)].a; let n = 0;
+        for (let i = 0; i < raw.n; i++) { if (mk && !mk[i]) continue; if (set.has(a[i])) { a[i] = NaN; n++; } }
+        if (n) { lines.push(pad + this.fmtN(n) + ' missing value' + (n === 1 ? '' : 's')); changed.push(raw.names.indexOf(v)); }
+      }
+      if (changed.length) this.reprofile(changed);
+      const cr = 'c(' + codes.join(', ') + ')', ri = P.ifs && this.rIf ? ' & with(df, ' + this.rIf(P.ifs) + ')' : '';
+      this.pushLog({ t: 'stata', stata: s, r: num.map(v => 'df$' + v + '[df$' + v + ' %in% ' + cr + ri + '] <- NA').join('\n') || '# string variables are ignored', tbl: lines.join('\n'), res: '' });
+      this.cdOk(s);
+    });
+  }
+  // build .148: assert exp [if] [in] [, rc0 null fast] — silent when true; otherwise Stata's "# contradictions in #
+  // observations" and "assertion is false" (r(9)), which stops a do-file. The rows are those in use (keep / drop and
+  // the page's filters), as in Stata after keep. rc0 prints the message without the error.
+  cdAssert(s) {
+    const P = this.cdSplit(s), ex = P.body.replace(/^\S+\s*/, '').trim();
+    if (!ex) return 'invalid syntax';
+    const bad = Object.keys(P.O).find(k => !['rc0', 'null', 'fast'].includes(k)); if (bad) return 'option ' + bad + ' not allowed';
+    if (/[\w)\]]\s*\[/.test(ex)) return 'assert with subscripts (x[1], x[_n-1]) is not available here yet; compare whole variables instead';
+    const raw = this._raw, mk = this.cdRows(P.ifs, P.inr), r = this.stataCond(ex); if (r.error) return r.error;
+    let N = 0, no = 0; for (let i = 0; i < raw.n; i++) { if (mk && !mk[i]) continue; N++; if (!r.mask[i]) no++; }
+    const R = 'stopifnot(with(df, all(' + (this.rIf ? this.rIf(ex) : ex) + ')))';
+    if (!N && P.O.null) return 'assertion is null: no observations to check (null)';
+    if (!no) { this.pushLog({ t: 'stata', stata: s, r: R, tbl: '', res: '' }); this.cdOk(s); return; }
+    const msg = (P.O.fast ? '' : this.fmtN(no) + ' contradiction' + (no === 1 ? '' : 's') + ' in ' + this.fmtN(N) + ' observation' + (N === 1 ? '' : 's') + '\n') + 'assertion is false';
+    if (P.O.rc0) { this.pushLog({ t: 'stata', stata: s, r: R, tbl: msg, res: '' }); this.cdOk(s); return; }
+    return msg;
+  }
+  // build .148: isid varlist [, sort missok] — silent when the variables identify the rows in use, else Stata's
+  // "variable(s) … do(es) not uniquely identify the observations" (r(459)); missing values need missok
+  cdIsid(s) {
+    const P = this.cdSplit(s), body = P.body.replace(/^\S+\s*/, '').trim();
+    if (/(^|\s)using(\s|$)/i.test(body)) return 'isid … using is not available here: open that file and run isid on it';
+    const bad = Object.keys(P.O).find(k => !['sort', 'missok'].includes(k)); if (bad) return 'option ' + bad + ' not allowed';
+    const L = this.cxVarlist(body); if (L.bad.length) return 'variable ' + L.bad[0] + ' not found'; if (!L.vars.length) return 'varlist required';
+    const raw = this._raw, mk = this.cdRows('', ''), cols = L.vars.map(v => raw.cols[raw.names.indexOf(v)]);
+    const miss = (c, i) => c.k === 'n' ? !Number.isFinite(c.a[i]) : c.a[i] == null || String(c.a[i]) === '';
+    if (!P.O.missok) for (let j = 0; j < cols.length; j++) for (let i = 0; i < raw.n; i++) { if (mk && !mk[i]) continue; if (miss(cols[j], i)) return 'variable ' + L.vars[j] + ' should never be missing'; }
+    const seen = new Set();
+    for (let i = 0; i < raw.n; i++) {
+      if (mk && !mk[i]) continue;
+      const k = cols.map(c => c.k === 'n' ? (Number.isFinite(c.a[i]) ? String(c.a[i]) : '.' + (c.x && c.x[i] || '')) : String(c.a[i] == null ? '' : c.a[i])).join('\u0001');
+      if (seen.has(k)) return (L.vars.length === 1 ? 'variable ' + L.vars[0] + ' does not' : 'variables ' + L.vars.join(' ') + ' do not') + ' uniquely identify the observations';
+      seen.add(k);
+    }
+    this.pushLog({ t: 'stata', stata: s, r: 'stopifnot(!anyDuplicated(df[c(' + L.vars.map(v => JSON.stringify(v)).join(', ') + ')]))', tbl: '', res: '' });
+    this.cdOk(s);
   }
   // a command's parts: body, if, in, weight and options
   cdSplit(s) {
@@ -11764,6 +11837,8 @@ class Component extends DCLogic {
       const vs = m[2].replace(/\([^)]*\)/g, ' ').replace(/,\s*(sort|stable|rc0)\s*$/i, '').trim(), inner = m[3].trim();
       const L = this.cxVarlist(vs); if (L.bad.length) return this.cqErr(s, 'variable ' + L.bad[0] + ' not found', then); if (!L.vars.length) return this.cqErr(s, 'varlist required', then);
       if (/^egen\s/i.test(inner)) return inner + (/,/.test(inner) ? ' by(' + L.vars.join(' ') + ')' : ', by(' + L.vars.join(' ') + ')');
+      // build .148: by …: assert without _n, _N or subscripts checks every row the same way, groups or not, silently
+      if (/^assert\s/i.test(inner)) return /\b_[nN]\b|[\w)\]]\s*\[/.test(inner) ? this.cqErr(s, 'by …: assert with _n, _N or subscripts is not available here yet (Stata evaluates them within each group)', then) : inner;
       if (/^(g|ge|gen|gene|gener|genera|generat|generate|replace)\s/i.test(inner)) return this.cqErr(s, 'by …: generate is not available here (it needs _n / _N within groups) — for group statistics use  egen newvar = mean(x), by(' + L.vars.join(' ') + ')', then);
       if (/^(by|bys|bysort|quietly|qui|capture|cap)\b/i.test(inner)) return this.cqErr(s, 'by … : ' + inner.split(/\s/)[0] + ' cannot be nested here', then);
       const groups = this.cqGroups(L.vars, this.mask()); if (groups.length > 60) return this.cqErr(s, 'by … : ' + groups.length + ' groups — too many to print one by one here (60 at most); use tabstat …, by() or table', then);
@@ -11861,7 +11936,8 @@ class Component extends DCLogic {
   cqGuard(f) { try { const m = f(); if (typeof m === 'string') { this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
   // build .133: list [varlist] [if] [in], Stata's boxed layout with a rule every 5 rows; at most 2,000 rows are printed
   // build .133: a number as list prints it under a %w.0g format: w - 2 significant digits (%9.0g: .3333333, 4.666667)
-  cqListNum(x, f) { const m = /^%-?(\d+)\.0g$/.exec(f || ''); if (!m) return this.cqFmt(x, f).trim(); if (Number.isInteger(x) && Math.abs(x) < 1e9) return String(x); const p = Math.max(1, +m[1] - 2); let t = Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-5 && x !== 0) ? x.toExponential(Math.max(0, p - 4)).replace(/e([+-])(\d)$/, 'e$10$2') : String(+x.toPrecision(p)); return t.replace(/^(-?)0\./, '$1.'); }
+  cqListNum(x, f) { if (this.cdIsDateFmt && this.cdIsDateFmt(f)) return this.cdFmtDate(x, f);   // build .148: dates as their format shows them (19jul2019, 2019m7 …)
+    const m = /^%-?(\d+)\.0g$/.exec(f || ''); if (!m) return this.cqFmt(x, f).trim(); if (Number.isInteger(x) && Math.abs(x) < 1e9) return String(x); const p = Math.max(1, +m[1] - 2); let t = Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-5 && x !== 0) ? x.toExponential(Math.max(0, p - 4)).replace(/e([+-])(\d)$/, 'e$10$2') : String(+x.toPrecision(p)); return t.replace(/^(-?)0\./, '$1.'); }
   cqList(s) {
     const raw = this._raw; let body = s, m; const ci = this.cxTopComma(body), opt = ci >= 0 ? body.slice(ci + 1) : ''; if (ci >= 0) body = body.slice(0, ci);
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !/^(noobs|noo|clean|cl|sepby|sep|separator|nolabel|nol|abbreviate|ab|abb|abbr|table|t|compress)$/.test(k)); if (bad) return 'list, ' + bad + ' is not available here';
@@ -15022,6 +15098,8 @@ class Component extends DCLogic {
       return { ts, ta, ua, map, K, rep, N };
     });
   }
+  // build .148: Stata's words when a time repeats (r(451)): "within panel" once a panel variable is set
+  ctRepMsg(I) { return 'repeated time values ' + (I && I.ts && I.ts.u ? 'within panel' : 'in sample'); }
   ctShift(a, k) {
     const I = this.ctIndex(), out = new Float64Array(I.N); out.fill(NaN); if (!k) { for (let i = 0; i < I.N; i++) out[i] = Number.isFinite(I.ta[i]) ? a[i] : NaN; return out; }
     for (let i = 0; i < I.N; i++) { const x = I.ta[i]; if (!Number.isFinite(x)) continue; const j = I.map.get(I.K(I.ua ? I.ua[i] : null, x - k * I.ts.d)); if (j !== undefined) out[i] = a[j]; }
@@ -15050,6 +15128,7 @@ class Component extends DCLogic {
   }
   ctArr(o, v) {
     const ts = this.ctNeed();
+    { const I = this.ctIndex(); if (I.rep) throw new Error(this.ctRepMsg(I)); }   // build .148: no lag across repeated times, as in Stata
     return this.memo('ctarr|' + ts.t + '|' + ts.u + '|' + ts.d + '|' + o.canon + '|' + v, () => {
       const base = this.ceNumA(v); let a = Float64Array.from(base);
       for (let k = 0; k < o.D; k++) { const l = this.ctShift(a, 1); a = Float64Array.from(a, (x, i) => x - l[i]); }
@@ -15134,16 +15213,22 @@ class Component extends DCLogic {
     }
     if (!toks.length) {   // replay
       const ts = this.ctSet(); if (!ts) return this.ceFail('time variable not set, use tsset varname ...');
-      return this.ceDone(s, this.ctTsText(ts.t, ts.u, ts.d, ts.fmt), '', '');
+      const tx = this.ctTsText(ts.t, ts.u, ts.d, ts.fmt); if (this._ctTsDup) return this.ceFail('repeated time values ' + (ts.u ? 'within panel' : 'in sample') + this.ctDupHint(ts.t, ts.u, ts.fmt));
+      return this.ceDone(s, tx, '', '');
     }
     if (toks.length > 2) return this.ceFail('too many variables specified');
     const V = toks.map(t => this.cxVarFind(t)); const bad = toks.find((t, k) => !V[k]); if (bad) return this.ceFail('variable ' + bad + ' not found');
     const [u, t] = V.length === 2 ? V : ['', V[0]];
+    // build .148: a string time or panel variable stops here, as in Stata (r(109)), with the lines that make a numeric one
+    for (const v of [u, t]) if (v && this.cdNum && !this.cdNum(v)) return this.ceFail('string variables not allowed in varlist;\n' + v + ' is a string variable' + this.ctStrHint(v, v === u ? t : ''));
     const tc = this.numCore(t); if (!tc) return this.ceFail('time variable must contain only integer values');
     if (!fmt) fmt = this.ctFmtOf(t) || ''; if (fmt === '%tg') fmt = '';
     const text = this.ctTsText(t, u, d, fmt);
+    // build .148: repeated times stop tsset and xtset, as in Stata (r(451)); the hint says how to make one row per period
+    if (this._ctTsDup) return this.ceFail('repeated time values ' + (u ? 'within panel' : 'in sample') + this.ctDupHint(t, u, fmt));
     if (this._ctTsClose) return this.ceFail('time values with period less than delta() found');
-    const patch = { tsInputMode: 'existing', tsFreq: 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
+    // build .148: the Time series tab reads the dates in their format (%td days, %tm months …), not as integer periods
+    const patch = { tsInputMode: 'existing', tsFreq: ({ '%td': 'daily', '%tm': 'monthly', '%tq': 'quarterly', '%ty': 'yearly' })[fmt] || 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
     this._cpXt = u ? { id: u, t } : null;
     this.pushLog({ t: 'stata', stata: s, r: u ? 'pdata.frame(df, index = c("' + u + '", "' + t + '"))' : 'ts(df, start = min(df$' + t + '))', tbl: text, res: '' });
     this.setState(Object.assign({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s, tab: 'ts', mfMobile: 'analysis' }, patch));
@@ -15160,9 +15245,51 @@ class Component extends DCLogic {
     const F = x => this.ctFmtTime(x, fmt), out = [];
     if (u) { const sets = [...by.values()].map(a => a.join(',')), strong = sets.every(x => x === sets[0]), first = by.values().next().value.length, weak = [...by.values()].every(a => a.length === first); out.push('Panel variable: ' + u + ' (' + (strong ? 'strongly balanced' : weak ? 'weakly balanced' : 'unbalanced') + ')'); }
     out.push((u ? ' ' : '') + 'Time variable: ' + t + ', ' + F(lo) + ' to ' + F(hi) + (gaps ? (gaps === 1 ? ', but with a gap' : ', but with gaps') : ''), (u ? '         ' : '        ') + 'Delta: ' + this.ctUnit(fmt, d));
-    if (dup) out.push('', 'note: ' + t + ' repeats within ' + (u ? 'a panel' : 'the data') + '. Stata stops here with "repeated time values ' + (u ? 'within panel' : 'in sample') + '" (r(451)); time-series operators and models need one row per time' + (u ? ' in each panel' : '') + '. The Time series page averages the repeats instead.');
+    // build .148: repeated times are no longer a note: tsset stops (ctTsset), as Stata does
+    this._ctTsDup = dup ? { rows: all.length, keys: [...by.values()].reduce((n, a) => n + new Set(a).size, 0) } : null;
     this._ctTsClose = close && !dup;   // build .135: Stata stops here (r(451)), so tsset does too
     return out.join('\n');
+  }
+  // build .148: after "repeated time values": how many rows share each time, and the collapse that makes one row per
+  // period (or per panel and period) — survey responses, one row per person, are the usual cause
+  ctDupHint(t, u, fmt) {
+    const D = this._ctTsDup || { rows: 0, keys: 0 }, per = ({ '%td': 'day', '%tw': 'week', '%tm': 'month', '%tq': 'quarter', '%th': 'half-year', '%ty': 'year' })[fmt] || 'period';
+    const w = this.state.weightVar && this._raw.names.includes(this.state.weightVar) ? this.state.weightVar : '', n = x => Number(x).toLocaleString('en-US');
+    const each = D.keys ? Math.round(D.rows / D.keys) : 0;
+    return '\n  ' + n(D.rows) + ' rows share ' + n(D.keys) + (u ? ' ' + u + '–' + t + ' pairs' : ' values of ' + t) + (each > 1 ? ' (about ' + n(each) + ' rows per ' + (u ? u + ' and ' + per : per) + ')' : '') + ': ' + (u ? 'xtset' : 'tsset') + ' needs one row per ' + per + (u ? ' in each panel' : '') + '.'
+      + '\n  For survey responses, make one row per ' + per + ' first (y = the variable to follow):\n    collapse (mean) y' + (w ? ' [pw=' + w + ']' : '') + ', by(' + (u ? u + ' ' : '') + t + ')'
+      + '\n  or use the Time series tab with EACH ROW IS: One person / record (survey) → collapse.';
+  }
+  // build .148: after "string variables not allowed": the lines that make a numeric date from the text, read the way
+  // the Time series tab reads text dates (ISO dates with a clock time, yyyymmdd inside a wave name such as ns20190718,
+  // 07/18/2019, 2019m7, 2019q3, years); for a panel variable, encode. When the dates repeat (one row per respondent),
+  // the collapse that makes one row per period follows.
+  ctStrHint(v, tvar) {
+    const raw = this._raw, col = raw.cols[raw.names.indexOf(v)], vals = col ? col.a : [], E = this._E || {}, N = x => Number(x).toLocaleString('en-US');
+    const free = base => { let k = 2, nm = base.slice(0, 32); while (raw.names.includes(nm)) nm = base.slice(0, 29) + k++; return nm; };
+    if (tvar) { const id = free(v + '_id'); return '\n  ' + v + ' is text: make a numeric panel id first, then xtset it:\n    encode ' + v + ', generate(' + id + ')\n    xtset ' + id + ' ' + tvar; }
+    let ex = ''; for (let i = 0; i < vals.length && !ex; i++) { const x = vals[i]; if (x != null && String(x).trim() !== '') ex = String(x).trim(); }
+    const sample = Array.from(vals).slice(0, 20000), r = E.tsdReadText ? E.tsdReadText(sample) : null, q = JSON.stringify(ex.length > 40 ? ex.slice(0, 40) + '…' : ex);
+    const nm = free(v + '_d'), L = [];
+    let fmt = '', step = 1, per = 'date';
+    if (r && r.freq === 'daily') {
+      const cmp = ex.match(/^([A-Za-z_]{0,12})(\d{8})(?!\d)/), isoPad = /^\d{4}-\d{2}-\d{2}/.test(ex), iso = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(ex), clock = /\d[ T]\d{1,2}:\d{2}/.test(ex);
+      const src = cmp && cmp[1] ? 'substr(' + v + ', ' + (cmp[1].length + 1) + ', 8)' : isoPad && ex.length > 10 ? 'substr(' + v + ', 1, 10)' : clock ? 'word(' + v + ', 1)' : v;
+      const mask = cmp || iso ? 'YMD' : /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}/.test(ex) ? (r.order === 'dmy' ? 'DMY' : 'MDY') : /^[A-Za-z]/.test(ex) ? 'MDY' : 'DMY';
+      L.push('gen ' + nm + ' = date(' + src + ', "' + mask + '")'); fmt = '%td'; per = 'day';
+      const kind = E.tsdDailyKind ? E.tsdDailyKind(r.codes, null, null) : 'daily'; if (kind === 'weekly') { step = 7; per = 'week'; }
+    } else if (r && r.freq === 'monthly') { L.push('gen ' + nm + ' = monthly(' + v + ', "' + (/^\d{4}/.test(ex) ? 'YM' : 'MY') + '")'); fmt = '%tm'; per = 'month'; }
+    else if (r && r.freq === 'quarterly') { L.push('gen ' + nm + ' = quarterly(' + v + ', "' + (/^\d{4}/.test(ex) ? 'YQ' : 'QY') + '")'); fmt = '%tq'; per = 'quarter'; }
+    else if (r && r.freq === 'yearly') { L.push('gen ' + nm + ' = real(' + v + ')'); per = 'year'; }
+    else return '\n  ' + v + ' holds text that is not a date (e.g. ' + q + '). If it labels periods in time order, number them first:\n    encode ' + v + ', generate(' + free(v + '_n') + ')\n  (encode numbers the labels alphabetically; check that this is their time order).';
+    if (fmt) L.push('format ' + nm + ' ' + fmt);
+    let rep = 0; if (r && r.codes) { const seen = new Set(); let n = 0; for (const c of r.codes) { if (!Number.isFinite(c)) continue; n++; seen.add(c); } rep = seen.size && n > seen.size ? n / seen.size : 0; }
+    const ts = 'tsset ' + nm + (step > 1 ? ', delta(' + step + ')' : '');
+    let out = '\n  ' + v + ' holds dates as text (e.g. ' + q + '). Make a numeric date first:\n    ' + L.join('\n    ');
+    if (rep > 1) { const w = this.state.weightVar && raw.names.includes(this.state.weightVar) ? this.state.weightVar : '';
+      out += '\n  It has about ' + N(Math.round(rep)) + ' rows per ' + (step > 1 ? 'date (' + step + ' days apart: weekly)' : per) + ' — survey responses? — so make one row per ' + (step > 1 ? 'week' : per) + ' before tsset\n  (y = the variable to follow):\n    collapse (mean) y' + (w ? ' [pw=' + w + ']' : '') + ', by(' + nm + ')\n    ' + ts; }
+    else out += '\n    ' + ts;
+    return out;
   }
 
   // ---------- generate / replace: operators become their values ----------
@@ -15200,7 +15327,7 @@ class Component extends DCLogic {
   // the rows of a single series in time order (if / in, the sample of every array given); a panel is refused
   ctSeries(sp, arrs, cmd) {
     const I = this.ctIndex(); if (I.ts.u) throw new Error(cmd + ' is not allowed with panel data (tsset with a panel variable)');
-    if (I.rep) throw new Error('repeated time values in sample');
+    if (I.rep) throw new Error(this.ctRepMsg(I));
     const mk = this.ceIfMask(sp.ifs, null); if (sp.inm) for (let i = 0; i < mk.length; i++) mk[i] &= sp.inm.mk[i];
     const rows = []; for (let i = 0; i < I.N; i++) if (mk[i] && Number.isFinite(I.ta[i]) && arrs.every(a => Number.isFinite(a[i]))) rows.push(i);
     rows.sort((a, b) => I.ta[a] - I.ta[b]); if (!rows.length) throw new Error('no observations');
@@ -15263,7 +15390,7 @@ class Component extends DCLogic {
     const e = this.ceE(m => { throw new Error(m); });
     if (!e || !/^(regress|newey)$/.test(e.cmd || 'regress') || e.minimal) throw new Error('estat dwatson is only allowed after regress');
     const I = this.ctIndex(); if (I.ts.u) throw new Error('sample may not include multiple panels');
-    if (I.rep) throw new Error('repeated time values in sample');
+    if (I.rep) throw new Error(this.ctRepMsg(I));
     if (e.wtype) throw new Error('estat dwatson is not allowed after a weighted regression');
     const N = this._raw.n, r = new Float64Array(N); r.fill(NaN);
     const y = this.ceNumA(e.depvar);
@@ -15282,7 +15409,7 @@ class Component extends DCLogic {
     if (sp.wv) throw new Error('weights are not available with newey here. Nothing was run.');
     const lagO = this.ceOptGet(sp.OL, 'lag', 3); if (lagO === undefined || lagO === true) throw new Error('option lag() required');
     const m = Number(lagO); if (!(m >= 0 && m === Math.round(m))) throw new Error('lag() must be a nonnegative integer');
-    const I = this.ctIndex(); if (I.rep) throw new Error('repeated time values in sample');
+    const I = this.ctIndex(); if (I.rep) throw new Error(this.ctRepMsg(I));
     const nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, force = sp.OL.some(o => o.k === 'force'), lvl = this.ceLevelOf(sp);
     const D = this.ceDesign(sp, { cons: !nocons });
     const n = D.y.length, k = D.est.length, f = this.ctOls(D.y, D.X), e = f.e;
@@ -15316,7 +15443,7 @@ class Component extends DCLogic {
     const corc = sp.OL.some(o => o.k === 'corc'), two = sp.OL.some(o => /^two/.test(o.k)), nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, lvl = this.ceLevelOf(sp), nolog = sp.OL.some(o => /^nolo/.test(o.k));
     const rt = String(this.ceOptGet(sp.OL, 'rhotype', 4) || 'regress').toLowerCase(); if (!/^reg/.test(rt)) throw new Error('rhotype(' + rt + ') is not available here (rhotype(regress), Stata\'s default, is). Nothing was run.');
     const maxit = Number(this.ceOptGet(sp.OL, 'iterate', 4) || 100), tol = Number(this.ceOptGet(sp.OL, 'tolerance', 3) || 1e-6);
-    const I = this.ctIndex(); if (I.ts.u) throw new Error('prais is not allowed with panel data here. Nothing was run.'); if (I.rep) throw new Error('repeated time values in sample');
+    const I = this.ctIndex(); if (I.ts.u) throw new Error('prais is not allowed with panel data here. Nothing was run.'); if (I.rep) throw new Error(this.ctRepMsg(I));
     const D = this.ceDesign(sp, { cons: !nocons }); const ord = D.rows.map((i, q) => q).sort((a, b) => I.ta[D.rows[a]] - I.ta[D.rows[b]]);
     for (let z = 1; z < ord.length; z++) if (I.ta[D.rows[ord[z]]] - I.ta[D.rows[ord[z - 1]]] > I.ts.d * 1.0000001) throw new Error('prais: the sample has gaps in ' + I.ts.t + '. Nothing was run (the transformation needs consecutive times).');
     const y = ord.map(q => D.y[q]), X = ord.map(q => D.X[q]), n = y.length, k = X[0].length;
@@ -17095,6 +17222,9 @@ class Component extends DCLogic {
     const d = new Set(deep || []), S = this.state;
     const st = {}; ['cols', 'treat', 'hiddenVars', 'genTags', 'weightVar', 'exploreVar', 'xVar', 'yVar', 'depVar', 'predictors', 'nvCur', 'flt', 'regCl', 'svyStrata', 'svyPsu'].forEach(k => { st[k] = S[k]; });
     const s = { logLen: (S.conLog || []).length, label, n: raw.n, names: raw.names.slice(), labels: raw.labels.slice(), vlabs: raw.vlabs ? Object.assign({}, raw.vlabs) : raw.vlabs, stype: raw.stype ? Object.assign({}, raw.stype) : raw.stype, cols: raw.cols.map((c, i) => d.has(i) ? Object.assign({}, c, { a: c.a.slice() }) : Object.assign({}, c)), st };
+    // build .148: a column changed in place (replace, mvdecode …) may also sit, shared, in older snapshots; they get the
+    // copy taken here, so ↶ Undo past this step gives back its values as they were then, not as this command leaves them
+    for (const i of d) { const live = raw.cols[i] && raw.cols[i].a, copy = s.cols[i] && s.cols[i].a; if (!live || !copy || live === copy) continue; for (const old of this._undo || []) for (const oc of old.cols || []) if (oc && oc.a === live) oc.a = copy; }
     this._undo = (this._undo || []).slice(-24).concat([s]);
     this._dirty = true;
     this.setState({ undoN: this._undo.length, undoLabel: label, dirty: true });
@@ -19865,7 +19995,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-20.147') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-21.148') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -20276,7 +20406,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-20.147)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-21.148)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],
@@ -20504,7 +20634,7 @@ class Component extends DCLogic {
       out.tsHasOverrides = !!(okU && sel.length > 1 && !avg && !all && !S.tsEvVar);
       out.tsOverrides = out.tsHasOverrides ? sel.map(u => ({ u: this.vlabel(uv, u), v: ovr[u] || '', ph: S.tsEv || 'year', set: e2 => { const v = e2.target.value.slice(0, 32); this.setState(s => ({ tsEvU: Object.assign({}, s.tsEvU || {}, { [u]: v }) })); } })) : [];
       out.tsHasErr = false; out.tsHasRes = false; out.tsEmpty = true; out.tsRun = () => this.tsRunNow(); this._tsWhy = ''; out.tsRunStatus = /^Not run/.test(S.tsRunMsg || '') && S.tsRunMsgSig === this._tsSig ? S.tsRunMsg : okT && okY && okU && !(S.tsSel || []).filter(Boolean).length && !S.tsAll ? 'Pick units above (or ALL UNITS), then press Run.' : 'Choose the time variable and outcome, then press Run.';
-      out.tsEmptyText = !okT ? (tv && this.effMeta(tv) ? '"' + tv + '" is not numeric \u2014 pick a time variable such as year.' : 'Pick the TIME variable (e.g. year).') : !okY ? (yv && this.effMeta(yv) ? '"' + yv + '" is not numeric \u2014 pick a numeric outcome.' : 'Pick the OUTCOME you want to follow over time.') : (okU && !sel.length && !all) ? 'Pick one or more units (e.g. countries) above, or click ALL UNITS.' : '';
+      out.tsEmptyText = !okT ? (setup.timeWhy ? setup.timeWhy : tv && this.effMeta(tv) ? (this.effMeta(tv).type === 'numeric' ? (setup.mode === 'parts' ? 'Pick the ' + (setup.frequency === 'quarterly' ? 'quarter' : 'month') + ' column.' : '"' + tv + '" cannot be read as a time variable here.') : '"' + tv + '" is text \u2014 pick a time variable such as year, or dates such as 2019-07-18.') : 'Pick the TIME variable (e.g. year).') : !okY ? (setup.yWhy ? setup.yWhy : yv && this.effMeta(yv) ? '"' + yv + '" is not numeric \u2014 pick a numeric outcome.' : 'Pick the OUTCOME you want to follow over time.') : (okU && !sel.length && !all) ? 'Pick one or more units (e.g. countries) above, or click ALL UNITS.' : '';
       if (okT && okY && (!okU || sel.length || all)) {
         const common = E.tsPeriod(S.tsEv, setup.effective), events = {}; if (!avg && !all) Object.entries(ovr).forEach(([u, v]) => { const x2 = E.tsPeriod(v, setup.effective); if (isFinite(x2) && sel.includes(u)) events[u] = x2; });
         const evv = S.tsEvVar && this.numVals(S.tsEvVar) ? S.tsEvVar : '';
@@ -20515,7 +20645,7 @@ class Component extends DCLogic {
         }
         const uLab = setup.config.unit;
         const t0 = E.tsPeriod(S.tsT0, setup.effective), t1 = E.tsPeriod(S.tsT1, setup.effective);
-        const prepKey = JSON.stringify([S.tsStep, (S.tsFill || {})[this.tsFillSig()], S.tsRows, S.tsStat, S.tsW, S.tsId, S.dver, setup.mode, setup.frequency, setup.part, setup.source, S.tsSourceValue, setup.effective, S.tsAggregate, S.tsCount, S.tsPop, S.tsScale, tv, uv, yv, all, sel, avg, t0, t1]);
+        const prepKey = JSON.stringify([S.tsStep, (S.tsFill || {})[this.tsFillSig()], S.tsRows, S.tsStat, S.tsW, S.tsId, S.dver, setup.mode, setup.frequency, setup.part, setup.source, S.tsSourceValue, setup.effective, S.tsAggregate, S.tsCount, S.tsPop, S.tsScale, tv, uv, yv, all, sel, avg, t0, t1, setup.shareVals || [], S.missingCodes, S.autoScreen]);   // build .148: the share's answers and the missing codes
         const prep = this.memo('tsprep|' + prepKey, () => E.tsPrepare(Object.assign({}, setup.config, { selected: okU && !all ? new Set(sel) : null, start: t0, end: t1, average: avg, step: S.tsStep, fills: this.tsFillMap() })));
         out.tsHasPreparation = true;
         const sourceText = setup.source ? setup.source + ' = ' + this.vlabel(setup.source, S.tsSourceValue) : 'all sources';
@@ -20528,7 +20658,7 @@ class Component extends DCLogic {
         // build .117: an outcome holding a typical missing-value code (-99, 98 …) that Settings does not treat as missing
         { const mc = new Set(String(S.missingCodes || '').split(/[\s,;]+/).filter(Boolean).map(Number)), sus = [-9, -99, -999, -9999, -8, -88, -888, -7, -77, 96, 97, 98, 99, 999, 9999], ys = prep.y.filter(Number.isFinite);
           if (ys.length > 4) { const srt = ys.slice().sort((a2, b2) => a2 - b2), q = f => srt[Math.floor(f * (srt.length - 1))], iqr = q(0.75) - q(0.25) || Math.abs(q(0.5)) || 1, found = sus.filter(c2 => !mc.has(c2) && ys.includes(c2) && (c2 < q(0.25) - 3 * iqr || c2 > q(0.75) + 3 * iqr));
-            out.tsMissWarn = found.length ? yv + ' holds ' + found.join(', ') + ' in ' + this.fmtN(ys.filter(v => found.includes(v)).length) + ' period(s), far from its other values. If ' + (found.length === 1 ? 'that is a missing-value code' : 'those are missing-value codes') + ', set ' + (found.length === 1 ? 'it' : 'them') + ' in Settings → Missing codes; now ' + (found.length === 1 ? 'it is' : 'they are') + ' used as data.' : ''; } }
+            out.tsMissWarn = found.length && !out.tsHasCodeWarn ? yv + ' holds ' + found.join(', ') + ' in ' + this.fmtN(ys.filter(v => found.includes(v)).length) + ' period(s), far from its other values. If ' + (found.length === 1 ? 'that is a missing-value code' : 'those are missing-value codes') + ', set ' + (found.length === 1 ? 'it' : 'them') + ' in Settings → Missing codes; now ' + (found.length === 1 ? 'it is' : 'they are') + ' used as data.' : ''; } }
         out.tsGapEl = this.tsGapPanel(prep, setup);
         const badDate = (S.tsEv && !isFinite(common)) || (S.tsT0 && !isFinite(t0)) || (S.tsT1 && !isFinite(t1)) || Object.entries(ovr).some(([u,v]) => v && sel.includes(u) && !isFinite(E.tsPeriod(v, setup.effective)));
         // build .117: each unit's event is its own date or the common one; different dates are a staggered design (allowed, and

@@ -23,6 +23,8 @@
       return { ts, ta, ua, map, K, rep, N };
     });
   }
+  // build .148: Stata's words when a time repeats (r(451)): "within panel" once a panel variable is set
+  ctRepMsg(I) { return 'repeated time values ' + (I && I.ts && I.ts.u ? 'within panel' : 'in sample'); }
   ctShift(a, k) {
     const I = this.ctIndex(), out = new Float64Array(I.N); out.fill(NaN); if (!k) { for (let i = 0; i < I.N; i++) out[i] = Number.isFinite(I.ta[i]) ? a[i] : NaN; return out; }
     for (let i = 0; i < I.N; i++) { const x = I.ta[i]; if (!Number.isFinite(x)) continue; const j = I.map.get(I.K(I.ua ? I.ua[i] : null, x - k * I.ts.d)); if (j !== undefined) out[i] = a[j]; }
@@ -51,6 +53,7 @@
   }
   ctArr(o, v) {
     const ts = this.ctNeed();
+    { const I = this.ctIndex(); if (I.rep) throw new Error(this.ctRepMsg(I)); }   // build .148: no lag across repeated times, as in Stata
     return this.memo('ctarr|' + ts.t + '|' + ts.u + '|' + ts.d + '|' + o.canon + '|' + v, () => {
       const base = this.ceNumA(v); let a = Float64Array.from(base);
       for (let k = 0; k < o.D; k++) { const l = this.ctShift(a, 1); a = Float64Array.from(a, (x, i) => x - l[i]); }
@@ -135,16 +138,22 @@
     }
     if (!toks.length) {   // replay
       const ts = this.ctSet(); if (!ts) return this.ceFail('time variable not set, use tsset varname ...');
-      return this.ceDone(s, this.ctTsText(ts.t, ts.u, ts.d, ts.fmt), '', '');
+      const tx = this.ctTsText(ts.t, ts.u, ts.d, ts.fmt); if (this._ctTsDup) return this.ceFail('repeated time values ' + (ts.u ? 'within panel' : 'in sample') + this.ctDupHint(ts.t, ts.u, ts.fmt));
+      return this.ceDone(s, tx, '', '');
     }
     if (toks.length > 2) return this.ceFail('too many variables specified');
     const V = toks.map(t => this.cxVarFind(t)); const bad = toks.find((t, k) => !V[k]); if (bad) return this.ceFail('variable ' + bad + ' not found');
     const [u, t] = V.length === 2 ? V : ['', V[0]];
+    // build .148: a string time or panel variable stops here, as in Stata (r(109)), with the lines that make a numeric one
+    for (const v of [u, t]) if (v && this.cdNum && !this.cdNum(v)) return this.ceFail('string variables not allowed in varlist;\n' + v + ' is a string variable' + this.ctStrHint(v, v === u ? t : ''));
     const tc = this.numCore(t); if (!tc) return this.ceFail('time variable must contain only integer values');
     if (!fmt) fmt = this.ctFmtOf(t) || ''; if (fmt === '%tg') fmt = '';
     const text = this.ctTsText(t, u, d, fmt);
+    // build .148: repeated times stop tsset and xtset, as in Stata (r(451)); the hint says how to make one row per period
+    if (this._ctTsDup) return this.ceFail('repeated time values ' + (u ? 'within panel' : 'in sample') + this.ctDupHint(t, u, fmt));
     if (this._ctTsClose) return this.ceFail('time values with period less than delta() found');
-    const patch = { tsInputMode: 'existing', tsFreq: 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
+    // build .148: the Time series tab reads the dates in their format (%td days, %tm months …), not as integer periods
+    const patch = { tsInputMode: 'existing', tsFreq: ({ '%td': 'daily', '%tm': 'monthly', '%tq': 'quarterly', '%ty': 'yearly' })[fmt] || 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
     this._cpXt = u ? { id: u, t } : null;
     this.pushLog({ t: 'stata', stata: s, r: u ? 'pdata.frame(df, index = c("' + u + '", "' + t + '"))' : 'ts(df, start = min(df$' + t + '))', tbl: text, res: '' });
     this.setState(Object.assign({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s, tab: 'ts', mfMobile: 'analysis' }, patch));
@@ -161,9 +170,51 @@
     const F = x => this.ctFmtTime(x, fmt), out = [];
     if (u) { const sets = [...by.values()].map(a => a.join(',')), strong = sets.every(x => x === sets[0]), first = by.values().next().value.length, weak = [...by.values()].every(a => a.length === first); out.push('Panel variable: ' + u + ' (' + (strong ? 'strongly balanced' : weak ? 'weakly balanced' : 'unbalanced') + ')'); }
     out.push((u ? ' ' : '') + 'Time variable: ' + t + ', ' + F(lo) + ' to ' + F(hi) + (gaps ? (gaps === 1 ? ', but with a gap' : ', but with gaps') : ''), (u ? '         ' : '        ') + 'Delta: ' + this.ctUnit(fmt, d));
-    if (dup) out.push('', 'note: ' + t + ' repeats within ' + (u ? 'a panel' : 'the data') + '. Stata stops here with "repeated time values ' + (u ? 'within panel' : 'in sample') + '" (r(451)); time-series operators and models need one row per time' + (u ? ' in each panel' : '') + '. The Time series page averages the repeats instead.');
+    // build .148: repeated times are no longer a note: tsset stops (ctTsset), as Stata does
+    this._ctTsDup = dup ? { rows: all.length, keys: [...by.values()].reduce((n, a) => n + new Set(a).size, 0) } : null;
     this._ctTsClose = close && !dup;   // build .135: Stata stops here (r(451)), so tsset does too
     return out.join('\n');
+  }
+  // build .148: after "repeated time values": how many rows share each time, and the collapse that makes one row per
+  // period (or per panel and period) — survey responses, one row per person, are the usual cause
+  ctDupHint(t, u, fmt) {
+    const D = this._ctTsDup || { rows: 0, keys: 0 }, per = ({ '%td': 'day', '%tw': 'week', '%tm': 'month', '%tq': 'quarter', '%th': 'half-year', '%ty': 'year' })[fmt] || 'period';
+    const w = this.state.weightVar && this._raw.names.includes(this.state.weightVar) ? this.state.weightVar : '', n = x => Number(x).toLocaleString('en-US');
+    const each = D.keys ? Math.round(D.rows / D.keys) : 0;
+    return '\n  ' + n(D.rows) + ' rows share ' + n(D.keys) + (u ? ' ' + u + '–' + t + ' pairs' : ' values of ' + t) + (each > 1 ? ' (about ' + n(each) + ' rows per ' + (u ? u + ' and ' + per : per) + ')' : '') + ': ' + (u ? 'xtset' : 'tsset') + ' needs one row per ' + per + (u ? ' in each panel' : '') + '.'
+      + '\n  For survey responses, make one row per ' + per + ' first (y = the variable to follow):\n    collapse (mean) y' + (w ? ' [pw=' + w + ']' : '') + ', by(' + (u ? u + ' ' : '') + t + ')'
+      + '\n  or use the Time series tab with EACH ROW IS: One person / record (survey) → collapse.';
+  }
+  // build .148: after "string variables not allowed": the lines that make a numeric date from the text, read the way
+  // the Time series tab reads text dates (ISO dates with a clock time, yyyymmdd inside a wave name such as ns20190718,
+  // 07/18/2019, 2019m7, 2019q3, years); for a panel variable, encode. When the dates repeat (one row per respondent),
+  // the collapse that makes one row per period follows.
+  ctStrHint(v, tvar) {
+    const raw = this._raw, col = raw.cols[raw.names.indexOf(v)], vals = col ? col.a : [], E = this._E || {}, N = x => Number(x).toLocaleString('en-US');
+    const free = base => { let k = 2, nm = base.slice(0, 32); while (raw.names.includes(nm)) nm = base.slice(0, 29) + k++; return nm; };
+    if (tvar) { const id = free(v + '_id'); return '\n  ' + v + ' is text: make a numeric panel id first, then xtset it:\n    encode ' + v + ', generate(' + id + ')\n    xtset ' + id + ' ' + tvar; }
+    let ex = ''; for (let i = 0; i < vals.length && !ex; i++) { const x = vals[i]; if (x != null && String(x).trim() !== '') ex = String(x).trim(); }
+    const sample = Array.from(vals).slice(0, 20000), r = E.tsdReadText ? E.tsdReadText(sample) : null, q = JSON.stringify(ex.length > 40 ? ex.slice(0, 40) + '…' : ex);
+    const nm = free(v + '_d'), L = [];
+    let fmt = '', step = 1, per = 'date';
+    if (r && r.freq === 'daily') {
+      const cmp = ex.match(/^([A-Za-z_]{0,12})(\d{8})(?!\d)/), isoPad = /^\d{4}-\d{2}-\d{2}/.test(ex), iso = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(ex), clock = /\d[ T]\d{1,2}:\d{2}/.test(ex);
+      const src = cmp && cmp[1] ? 'substr(' + v + ', ' + (cmp[1].length + 1) + ', 8)' : isoPad && ex.length > 10 ? 'substr(' + v + ', 1, 10)' : clock ? 'word(' + v + ', 1)' : v;
+      const mask = cmp || iso ? 'YMD' : /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}/.test(ex) ? (r.order === 'dmy' ? 'DMY' : 'MDY') : /^[A-Za-z]/.test(ex) ? 'MDY' : 'DMY';
+      L.push('gen ' + nm + ' = date(' + src + ', "' + mask + '")'); fmt = '%td'; per = 'day';
+      const kind = E.tsdDailyKind ? E.tsdDailyKind(r.codes, null, null) : 'daily'; if (kind === 'weekly') { step = 7; per = 'week'; }
+    } else if (r && r.freq === 'monthly') { L.push('gen ' + nm + ' = monthly(' + v + ', "' + (/^\d{4}/.test(ex) ? 'YM' : 'MY') + '")'); fmt = '%tm'; per = 'month'; }
+    else if (r && r.freq === 'quarterly') { L.push('gen ' + nm + ' = quarterly(' + v + ', "' + (/^\d{4}/.test(ex) ? 'YQ' : 'QY') + '")'); fmt = '%tq'; per = 'quarter'; }
+    else if (r && r.freq === 'yearly') { L.push('gen ' + nm + ' = real(' + v + ')'); per = 'year'; }
+    else return '\n  ' + v + ' holds text that is not a date (e.g. ' + q + '). If it labels periods in time order, number them first:\n    encode ' + v + ', generate(' + free(v + '_n') + ')\n  (encode numbers the labels alphabetically; check that this is their time order).';
+    if (fmt) L.push('format ' + nm + ' ' + fmt);
+    let rep = 0; if (r && r.codes) { const seen = new Set(); let n = 0; for (const c of r.codes) { if (!Number.isFinite(c)) continue; n++; seen.add(c); } rep = seen.size && n > seen.size ? n / seen.size : 0; }
+    const ts = 'tsset ' + nm + (step > 1 ? ', delta(' + step + ')' : '');
+    let out = '\n  ' + v + ' holds dates as text (e.g. ' + q + '). Make a numeric date first:\n    ' + L.join('\n    ');
+    if (rep > 1) { const w = this.state.weightVar && raw.names.includes(this.state.weightVar) ? this.state.weightVar : '';
+      out += '\n  It has about ' + N(Math.round(rep)) + ' rows per ' + (step > 1 ? 'date (' + step + ' days apart: weekly)' : per) + ' — survey responses? — so make one row per ' + (step > 1 ? 'week' : per) + ' before tsset\n  (y = the variable to follow):\n    collapse (mean) y' + (w ? ' [pw=' + w + ']' : '') + ', by(' + nm + ')\n    ' + ts; }
+    else out += '\n    ' + ts;
+    return out;
   }
 
   // ---------- generate / replace: operators become their values ----------
@@ -201,7 +252,7 @@
   // the rows of a single series in time order (if / in, the sample of every array given); a panel is refused
   ctSeries(sp, arrs, cmd) {
     const I = this.ctIndex(); if (I.ts.u) throw new Error(cmd + ' is not allowed with panel data (tsset with a panel variable)');
-    if (I.rep) throw new Error('repeated time values in sample');
+    if (I.rep) throw new Error(this.ctRepMsg(I));
     const mk = this.ceIfMask(sp.ifs, null); if (sp.inm) for (let i = 0; i < mk.length; i++) mk[i] &= sp.inm.mk[i];
     const rows = []; for (let i = 0; i < I.N; i++) if (mk[i] && Number.isFinite(I.ta[i]) && arrs.every(a => Number.isFinite(a[i]))) rows.push(i);
     rows.sort((a, b) => I.ta[a] - I.ta[b]); if (!rows.length) throw new Error('no observations');
@@ -264,7 +315,7 @@
     const e = this.ceE(m => { throw new Error(m); });
     if (!e || !/^(regress|newey)$/.test(e.cmd || 'regress') || e.minimal) throw new Error('estat dwatson is only allowed after regress');
     const I = this.ctIndex(); if (I.ts.u) throw new Error('sample may not include multiple panels');
-    if (I.rep) throw new Error('repeated time values in sample');
+    if (I.rep) throw new Error(this.ctRepMsg(I));
     if (e.wtype) throw new Error('estat dwatson is not allowed after a weighted regression');
     const N = this._raw.n, r = new Float64Array(N); r.fill(NaN);
     const y = this.ceNumA(e.depvar);
@@ -283,7 +334,7 @@
     if (sp.wv) throw new Error('weights are not available with newey here. Nothing was run.');
     const lagO = this.ceOptGet(sp.OL, 'lag', 3); if (lagO === undefined || lagO === true) throw new Error('option lag() required');
     const m = Number(lagO); if (!(m >= 0 && m === Math.round(m))) throw new Error('lag() must be a nonnegative integer');
-    const I = this.ctIndex(); if (I.rep) throw new Error('repeated time values in sample');
+    const I = this.ctIndex(); if (I.rep) throw new Error(this.ctRepMsg(I));
     const nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, force = sp.OL.some(o => o.k === 'force'), lvl = this.ceLevelOf(sp);
     const D = this.ceDesign(sp, { cons: !nocons });
     const n = D.y.length, k = D.est.length, f = this.ctOls(D.y, D.X), e = f.e;
@@ -317,7 +368,7 @@
     const corc = sp.OL.some(o => o.k === 'corc'), two = sp.OL.some(o => /^two/.test(o.k)), nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, lvl = this.ceLevelOf(sp), nolog = sp.OL.some(o => /^nolo/.test(o.k));
     const rt = String(this.ceOptGet(sp.OL, 'rhotype', 4) || 'regress').toLowerCase(); if (!/^reg/.test(rt)) throw new Error('rhotype(' + rt + ') is not available here (rhotype(regress), Stata\'s default, is). Nothing was run.');
     const maxit = Number(this.ceOptGet(sp.OL, 'iterate', 4) || 100), tol = Number(this.ceOptGet(sp.OL, 'tolerance', 3) || 1e-6);
-    const I = this.ctIndex(); if (I.ts.u) throw new Error('prais is not allowed with panel data here. Nothing was run.'); if (I.rep) throw new Error('repeated time values in sample');
+    const I = this.ctIndex(); if (I.ts.u) throw new Error('prais is not allowed with panel data here. Nothing was run.'); if (I.rep) throw new Error(this.ctRepMsg(I));
     const D = this.ceDesign(sp, { cons: !nocons }); const ord = D.rows.map((i, q) => q).sort((a, b) => I.ta[D.rows[a]] - I.ta[D.rows[b]]);
     for (let z = 1; z < ord.length; z++) if (I.ta[D.rows[ord[z]]] - I.ta[D.rows[ord[z - 1]]] > I.ts.d * 1.0000001) throw new Error('prais: the sample has gaps in ' + I.ts.t + '. Nothing was run (the transformation needs consecutive times).');
     const y = ord.map(q => D.y[q]), X = ord.map(q => D.X[q]), n = y.length, k = X[0].length;

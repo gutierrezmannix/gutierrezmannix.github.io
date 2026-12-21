@@ -209,6 +209,45 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .148 — survey responses into a time series
+
+A survey with one row per respondent (a weekly tracking poll, say) cannot be `tsset` as it is. Its date is often text,
+and each date holds many respondents. The console now stops where Stata stops, and says what to type instead. The
+checks are in `tests/survey-series.test.mjs` and `tests/survey-series-e2e.cjs`, on a made-up survey.
+
+- **`tsset` and `xtset` on a text variable** stop with Stata's message (r(109)): `string variables not allowed in
+  varlist; start_date is a string variable`. The note under it gives the lines that make a numeric date, read the way
+  the Time series tab reads text dates:
+  - `gen start_date_d = date(substr(start_date, 1, 10), "YMD")` for `2019-07-18 08:11:41`;
+  - `date(substr(ns_source_wave, 3, 8), "YMD")` for a wave name such as `ns20190718`;
+  - `monthly()`, `quarterly()` or `real()` for months, quarters and years;
+  - `encode` for a text panel variable, followed by the `xtset` line.
+
+  When the dates repeat, the note adds the `collapse` that makes one row per period, and `tsset …, delta(7)` when
+  the dates are 7 days apart.
+- **Repeated times stop `tsset` and `xtset`** (`repeated time values in sample` / `within panel`, r(451)), as in Stata.
+  Before, the console set them with a note, and `L.x` then gave lags Stata would refuse. The note says how many rows
+  share each period and gives the `collapse` line. The operators `L.`, `F.`, `D.`, `S.` refuse repeated times too.
+- **`tsset` on a date-formatted variable** (`%td`, `%tm`, `%tq`, `%ty`) opens the Time series tab at that frequency,
+  so the tab shows dates, not integer periods.
+- **`mvdecode varlist, mv(…)`** changes the codes to missing in the variables listed only. Before, any `mvdecode`
+  made the codes missing in every numeric variable.
+  - It prints Stata's lines: `wall: 97 missing values` (the name right-aligned in 12 columns) and
+    `state: string variable ignored`; a variable with no such code prints nothing.
+  - `if` and `in` work; `mv(999=.a)` gives a plain missing value.
+  - ↶ Undo and `restore` bring the codes back. The R line is `df$wall[df$wall %in% c(999)] <- NA`.
+  - `mvdecode _all` (or `*`) keeps the setting that treats the codes as missing in every numeric variable.
+- **`list`** shows dates in their format: `19jul2019`, `19jul2019 11:08:52`, `2019w29`, `2019m7`, `2019q3`.
+- **`assert exp [if] [in] [, rc0 null fast]`**. It is silent when true. When false it prints Stata's `625
+  contradictions in 1,200 observations` and `assertion is false`, and a do-file stops there. With `rc0` the message is
+  printed without the error; `fast` prints only the second line. `by g: assert` runs when the expression has no `_n`,
+  `_N` or subscripts; with them it is refused.
+- **`isid varlist [, sort missok]`**. Silent when the variables identify the rows. Otherwise Stata's `variable state
+  does not uniquely identify the observations` (`variables … do not` for several); a missing value needs `missok`
+  (`variable wall should never be missing`). Like the other commands, it uses the rows kept by `keep`/`drop`.
+- **↶ Undo fix.** Two `replace` (or `mvdecode`) commands on different variables, undone twice, left the second
+  variable changed. Each Undo now gives back its own step.
+
 ## Build .147 — the refused Tests ▾ pages run in the console
 
 Nine Tests ▾ pages logged Stata code that the console refused. Their code now runs, in Stata's layout, and gives the

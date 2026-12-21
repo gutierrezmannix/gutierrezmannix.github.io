@@ -167,7 +167,8 @@
     if(setup.textDates){const ds=E.tsDateScript(tv,setup.textDates,t);st.push(...ds.stata);rr.push(...ds.r.map(l=>l.replace(/\bd\$/g,'df$')));}
     else if(setup.mode==='parts'){const n=setup.frequency==='quarterly'?4:12;st.push('gen double '+t+' = '+(n===4?'yq':'ym')+'('+tv+', '+setup.part+')');rr.push('df$'+t+' <- ('+col(tv)+' - 1960) * '+n+' + '+col(setup.part)+' - 1');}
     else{st.push('gen double '+t+' = '+tv);rr.push('df$'+t+' <- '+col(tv));
-      if(setup.frequency==='trading'){st.push('replace '+t+' = cond(mod('+t+' - 3, 7) < 5, 5*floor(('+t+' - 3)/7) + mod('+t+' - 3, 7), .)   // trading days (Monday to Friday)');rr.push('df$'+t+' <- ifelse((df$'+t+' - 3) %% 7 < 5, 5 * floor((df$'+t+' - 3) / 7) + (df$'+t+' - 3) %% 7, NA)   # trading days (Monday to Friday)');}}
+      if(setup.dayConv){const cv=E.tsDayConvLines(t,setup.dayConv,'df$');st.push(...cv.stata);rr.push(...cv.r);}
+      else if(setup.frequency==='trading'){st.push('replace '+t+' = cond(mod('+t+' - 3, 7) < 5, 5*floor(('+t+' - 3)/7) + mod('+t+' - 3, 7), .)   // trading days (Monday to Friday)');rr.push('df$'+t+' <- ifelse((df$'+t+' - 3) %% 7 < 5, 5 * floor((df$'+t+' - 3) / 7) + (df$'+t+' - 3) %% 7, NA)   # trading days (Monday to Friday)');}}
     if(keep&&keep.stata){st.push('replace '+t+' = . if !('+keep.stata+')   // rows outside the analysis stay missing');rr.push('df$'+t+'[!(with(df, '+keep.r+') %in% TRUE)] <- NA   # rows outside the analysis stay missing');}
     if(needEv){
       if(evv&&okU){st.push('bysort '+uv+': egen double '+ev+' = max(cond(!missing('+t+'), '+evv+', .))   // each unit’s date from '+evv);rr.push('df$'+ev+' <- ave(ifelse(is.na(df$'+t+'), NA_real_, '+col(evv)+'), as.character('+col(uv)+'), FUN = function(x) if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE))   # each unit’s date from '+evv);}
@@ -199,10 +200,14 @@
     this.addDerivedCol(name,{k:'n',a:Float64Array.from({length:raw.n},(_,i)=>i+1)},'observation identifier (row number)','id');
     this.setState({tsId:name});this.pushLog({t:'tsvars',stata:'generate long '+name+' = _n',r:'df$'+name+' <- seq_len(nrow(df))',res:'Each record now has its own key: '+name+' = 1 … '+raw.n.toLocaleString('en-US')+'.'});
   }
+  // build .148: the tab's "Treat 999 as missing in y" runs the console's mvdecode on that variable only, so the command
+  // is logged with its R line and ↶ Undo brings the codes back
+  tsMarkMissing(v,codes){if(!v||!codes||!codes.length||!this.cpRun)return;this.cpRun('mvdecode '+v+', mv('+codes.join(' ')+')');}
   tsCollapseText(prep,setup){
     const S=this.state,n=prep.cellN.filter(x=>x>0).sort((a,b)=>a-b),med=n.length?n[Math.floor(n.length/2)]:0,stat={mean:'mean',median:'median',sum:'sum',min:'minimum',max:'maximum',range:'range'}[prep.collapse]||prep.collapse;
-    const per=setup.effective==='yearly'?'year':setup.effective==='quarterly'?'quarter':setup.effective==='monthly'?'month':setup.effective==='daily'?'day':'period';
-    return prep.inputRows.toLocaleString('en-US')+' records → '+(prep.valid||0)+' '+(prep.nUnits>1?'unit–'+per+'s':per+'s')+' ('+stat+' of '+(S.tsY||'the outcome')+(S.tsW?', weighted by '+S.tsW:'')+'). Records per '+(prep.nUnits>1?'unit–'+per:per)+': '+(n.length?n[0]+' to '+n[n.length-1]+' (median '+med+')':'—')+'.'
+    const per=setup.effective==='yearly'?'year':setup.effective==='quarterly'?'quarter':setup.effective==='monthly'?'month':setup.effective==='weekly'?'week':setup.effective==='trading'?'trading day':setup.effective==='daily'?'day':'period';
+    const what=prep.collapse==='share'?'share with '+(S.tsY||'the outcome')+' = '+(setup.shareVals||[]).map(v=>String(this.vlabel(S.tsY,v))).join(' or '):stat+' of '+(S.tsY||'the outcome');   // build .148: the share statistic
+    return prep.inputRows.toLocaleString('en-US')+' records → '+(prep.valid||0)+' '+(prep.nUnits>1?'unit–'+per+'s':per+'s')+' ('+what+(S.tsW?', weighted by '+S.tsW:'')+'). Records per '+(prep.nUnits>1?'unit–'+per:per)+': '+(n.length?n[0]+' to '+n[n.length-1]+' (median '+med+')':'—')+'.'
       +(prep.missingOutcome?' '+prep.missingOutcome+(prep.missingOutcome===1?' record with a missing outcome is':' records with a missing outcome are')+' left out.':'')+(prep.badWeight?' '+prep.badWeight+(prep.badWeight===1?' record with a missing or non-positive weight is':' records with a missing or non-positive weight are')+' left out.':'')
       +(S.tsId?(prep.repeatedIds?' Warning: '+prep.repeatedIds+' records repeat an '+S.tsId+' already seen in the same unit and period.':' Every '+S.tsId+' is unique within each unit and period.')+(prep.missingId?' '+prep.missingId+' records have no '+S.tsId+'.':''):'')
       +' The model is then fitted to these values.';

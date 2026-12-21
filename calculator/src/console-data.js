@@ -17,6 +17,9 @@
     if (w0 === 'reshape') return this.cdGuard(() => this.cdReshape(s));
     if (w0 === 'xtline') return this.cdGuard(() => this.cdXtline(s));
     if ((w0 === 'twoway' || w0 === 'tw') && this.cdTwMatch(s)) return this.cdGuard(() => this.cdTwLine(s));
+    if (w0 === 'mvdecode') return this.cdMvdecode(s);   // build .148: false for _all, which keeps the every-variable setting
+    if (w0 === 'assert') return this.cdGuard(() => this.cdAssert(s));
+    if (w0 === 'isid') return this.cdGuard(() => this.cdIsid(s));
     return this.cdGraphRun(s, w0);   // build .146: qnorm, pnorm, ac, pac, lowess, kdensity, graph dot, twoway lowess / kdensity / pcspike / rspike
   }
   cdGuard(f) { try { const m = f(); if (typeof m === 'string') this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
@@ -201,13 +204,78 @@
     this.setState({ cols, treat: obj(S.treat), genTags: obj(S.genTags), hiddenVars: arr(S.hiddenVars), weightVar: one(S.weightVar), exploreVar: one(S.exploreVar), xVar: one(S.xVar), yVar: one(S.yVar), depVar: one(S.depVar), predictors: arr(S.predictors), regCl: one(S.regCl), svyStrata: one(S.svyStrata), svyPsu: one(S.svyPsu), tsT: one(S.tsT), tsU: one(S.tsU), flt: null, subg: { all: [] }, nRows: raw.n, dver: (S.dver || 0) + 1 });
   }
   // rows a command uses: the page's filters, if and in
-  cdRows(ifs, inr) {
-    const raw = this._raw; let mk = this.mask() ? Uint8Array.from(this.mask()) : null;
+  cdRows(ifs, inr, allRows) {
+    const raw = this._raw; let mk = !allRows && this.mask() ? Uint8Array.from(this.mask()) : null;
     if (ifs) { const r = this.stataCond(ifs); if (r.error) throw new Error(r.error); if (!mk) mk = r.mask; else for (let i = 0; i < raw.n; i++) mk[i] &= r.mask[i]; }
     if (inr) { const m = inr.match(/^\s*(-?\d+|f|first)\s*(?:\/\s*(-?\d+|l|last))?\s*$/i); if (!m) throw new Error('in: use  in 1/100');
       const num = x => /^f/i.test(x) ? 1 : /^l/i.test(x) ? raw.n : +x < 0 ? raw.n + 1 + +x : +x, lo = num(m[1]), hi = m[2] ? num(m[2]) : lo;
       if (!(lo >= 1 && hi <= raw.n && lo <= hi)) throw new Error('Obs. nos. out of range'); if (!mk) mk = new Uint8Array(raw.n).fill(1); for (let i = 0; i < raw.n; i++) if (i < lo - 1 || i > hi - 1) mk[i] = 0; }
     return mk;
+  }
+  // build .148: mvdecode varlist, mv(numlist [= .a …]) [if] [in] turns the codes into missing values in those variables
+  // only, as Stata does, and says so as Stata does ("       rep78: 5 missing values", "make: string variable ignored";
+  // nothing for a variable with no such code). A data change: ↶ Undo and restore bring the codes back. mvdecode _all
+  // (or *) keeps the earlier every-variable setting (Settings ▸ missing codes), handled by the main parser.
+  cdMvdecode(s) {
+    const P = this.cdSplit(s), body = P.body.replace(/^\S+\s*/, '').trim();
+    if (!body || /^(_all|\*)$/.test(body)) return false;
+    return this.cdGuard(() => {
+      const m = P.opt.match(/(?:^|[\s,])mv\(\s*([^)]*?)\s*\)/i); if (!m) return 'option mv() required, e.g.  mvdecode ' + body + ', mv(999)';
+      const codes = m[1].replace(/=\s*\.[a-z]?/gi, ' ').split(/[\s\\]+/).filter(x => x !== '').map(Number);
+      if (!codes.length || codes.some(x => !Number.isFinite(x))) return 'mv() takes numbers, e.g. mv(98 99) or mv(999=.a)';
+      const L = this.cxVarlist(body); if (L.bad.length) return 'variable ' + L.bad[0] + ' not found'; if (!L.vars.length) return 'varlist required';
+      const raw = this._raw, set = new Set(codes), mk = P.ifs || P.inr ? this.cdRows(P.ifs, P.inr, true) : null, lines = [], num = L.vars.filter(v => this.cdNum(v)), idxs = num.map(v => raw.names.indexOf(v));
+      if (idxs.length) this.snap('mvdecode ' + body, idxs);
+      const changed = [];
+      for (const v of L.vars) {
+        const pad = this.abbr(v, 12).padStart(12) + ': ';
+        if (!this.cdNum(v)) { lines.push(pad + 'string variable ignored'); continue; }
+        const a = raw.cols[raw.names.indexOf(v)].a; let n = 0;
+        for (let i = 0; i < raw.n; i++) { if (mk && !mk[i]) continue; if (set.has(a[i])) { a[i] = NaN; n++; } }
+        if (n) { lines.push(pad + this.fmtN(n) + ' missing value' + (n === 1 ? '' : 's')); changed.push(raw.names.indexOf(v)); }
+      }
+      if (changed.length) this.reprofile(changed);
+      const cr = 'c(' + codes.join(', ') + ')', ri = P.ifs && this.rIf ? ' & with(df, ' + this.rIf(P.ifs) + ')' : '';
+      this.pushLog({ t: 'stata', stata: s, r: num.map(v => 'df$' + v + '[df$' + v + ' %in% ' + cr + ri + '] <- NA').join('\n') || '# string variables are ignored', tbl: lines.join('\n'), res: '' });
+      this.cdOk(s);
+    });
+  }
+  // build .148: assert exp [if] [in] [, rc0 null fast] — silent when true; otherwise Stata's "# contradictions in #
+  // observations" and "assertion is false" (r(9)), which stops a do-file. The rows are those in use (keep / drop and
+  // the page's filters), as in Stata after keep. rc0 prints the message without the error.
+  cdAssert(s) {
+    const P = this.cdSplit(s), ex = P.body.replace(/^\S+\s*/, '').trim();
+    if (!ex) return 'invalid syntax';
+    const bad = Object.keys(P.O).find(k => !['rc0', 'null', 'fast'].includes(k)); if (bad) return 'option ' + bad + ' not allowed';
+    if (/[\w)\]]\s*\[/.test(ex)) return 'assert with subscripts (x[1], x[_n-1]) is not available here yet; compare whole variables instead';
+    const raw = this._raw, mk = this.cdRows(P.ifs, P.inr), r = this.stataCond(ex); if (r.error) return r.error;
+    let N = 0, no = 0; for (let i = 0; i < raw.n; i++) { if (mk && !mk[i]) continue; N++; if (!r.mask[i]) no++; }
+    const R = 'stopifnot(with(df, all(' + (this.rIf ? this.rIf(ex) : ex) + ')))';
+    if (!N && P.O.null) return 'assertion is null: no observations to check (null)';
+    if (!no) { this.pushLog({ t: 'stata', stata: s, r: R, tbl: '', res: '' }); this.cdOk(s); return; }
+    const msg = (P.O.fast ? '' : this.fmtN(no) + ' contradiction' + (no === 1 ? '' : 's') + ' in ' + this.fmtN(N) + ' observation' + (N === 1 ? '' : 's') + '\n') + 'assertion is false';
+    if (P.O.rc0) { this.pushLog({ t: 'stata', stata: s, r: R, tbl: msg, res: '' }); this.cdOk(s); return; }
+    return msg;
+  }
+  // build .148: isid varlist [, sort missok] — silent when the variables identify the rows in use, else Stata's
+  // "variable(s) … do(es) not uniquely identify the observations" (r(459)); missing values need missok
+  cdIsid(s) {
+    const P = this.cdSplit(s), body = P.body.replace(/^\S+\s*/, '').trim();
+    if (/(^|\s)using(\s|$)/i.test(body)) return 'isid … using is not available here: open that file and run isid on it';
+    const bad = Object.keys(P.O).find(k => !['sort', 'missok'].includes(k)); if (bad) return 'option ' + bad + ' not allowed';
+    const L = this.cxVarlist(body); if (L.bad.length) return 'variable ' + L.bad[0] + ' not found'; if (!L.vars.length) return 'varlist required';
+    const raw = this._raw, mk = this.cdRows('', ''), cols = L.vars.map(v => raw.cols[raw.names.indexOf(v)]);
+    const miss = (c, i) => c.k === 'n' ? !Number.isFinite(c.a[i]) : c.a[i] == null || String(c.a[i]) === '';
+    if (!P.O.missok) for (let j = 0; j < cols.length; j++) for (let i = 0; i < raw.n; i++) { if (mk && !mk[i]) continue; if (miss(cols[j], i)) return 'variable ' + L.vars[j] + ' should never be missing'; }
+    const seen = new Set();
+    for (let i = 0; i < raw.n; i++) {
+      if (mk && !mk[i]) continue;
+      const k = cols.map(c => c.k === 'n' ? (Number.isFinite(c.a[i]) ? String(c.a[i]) : '.' + (c.x && c.x[i] || '')) : String(c.a[i] == null ? '' : c.a[i])).join('\u0001');
+      if (seen.has(k)) return (L.vars.length === 1 ? 'variable ' + L.vars[0] + ' does not' : 'variables ' + L.vars.join(' ') + ' do not') + ' uniquely identify the observations';
+      seen.add(k);
+    }
+    this.pushLog({ t: 'stata', stata: s, r: 'stopifnot(!anyDuplicated(df[c(' + L.vars.map(v => JSON.stringify(v)).join(', ') + ')]))', tbl: '', res: '' });
+    this.cdOk(s);
   }
   // a command's parts: body, if, in, weight and options
   cdSplit(s) {

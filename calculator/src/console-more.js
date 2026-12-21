@@ -165,6 +165,8 @@
       const vs = m[2].replace(/\([^)]*\)/g, ' ').replace(/,\s*(sort|stable|rc0)\s*$/i, '').trim(), inner = m[3].trim();
       const L = this.cxVarlist(vs); if (L.bad.length) return this.cqErr(s, 'variable ' + L.bad[0] + ' not found', then); if (!L.vars.length) return this.cqErr(s, 'varlist required', then);
       if (/^egen\s/i.test(inner)) return inner + (/,/.test(inner) ? ' by(' + L.vars.join(' ') + ')' : ', by(' + L.vars.join(' ') + ')');
+      // build .148: by …: assert without _n, _N or subscripts checks every row the same way, groups or not, silently
+      if (/^assert\s/i.test(inner)) return /\b_[nN]\b|[\w)\]]\s*\[/.test(inner) ? this.cqErr(s, 'by …: assert with _n, _N or subscripts is not available here yet (Stata evaluates them within each group)', then) : inner;
       if (/^(g|ge|gen|gene|gener|genera|generat|generate|replace)\s/i.test(inner)) return this.cqErr(s, 'by …: generate is not available here (it needs _n / _N within groups) — for group statistics use  egen newvar = mean(x), by(' + L.vars.join(' ') + ')', then);
       if (/^(by|bys|bysort|quietly|qui|capture|cap)\b/i.test(inner)) return this.cqErr(s, 'by … : ' + inner.split(/\s/)[0] + ' cannot be nested here', then);
       const groups = this.cqGroups(L.vars, this.mask()); if (groups.length > 60) return this.cqErr(s, 'by … : ' + groups.length + ' groups — too many to print one by one here (60 at most); use tabstat …, by() or table', then);
@@ -262,7 +264,8 @@
   cqGuard(f) { try { const m = f(); if (typeof m === 'string') { this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
   // build .133: list [varlist] [if] [in], Stata's boxed layout with a rule every 5 rows; at most 2,000 rows are printed
   // build .133: a number as list prints it under a %w.0g format: w - 2 significant digits (%9.0g: .3333333, 4.666667)
-  cqListNum(x, f) { const m = /^%-?(\d+)\.0g$/.exec(f || ''); if (!m) return this.cqFmt(x, f).trim(); if (Number.isInteger(x) && Math.abs(x) < 1e9) return String(x); const p = Math.max(1, +m[1] - 2); let t = Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-5 && x !== 0) ? x.toExponential(Math.max(0, p - 4)).replace(/e([+-])(\d)$/, 'e$10$2') : String(+x.toPrecision(p)); return t.replace(/^(-?)0\./, '$1.'); }
+  cqListNum(x, f) { if (this.cdIsDateFmt && this.cdIsDateFmt(f)) return this.cdFmtDate(x, f);   // build .148: dates as their format shows them (19jul2019, 2019m7 …)
+    const m = /^%-?(\d+)\.0g$/.exec(f || ''); if (!m) return this.cqFmt(x, f).trim(); if (Number.isInteger(x) && Math.abs(x) < 1e9) return String(x); const p = Math.max(1, +m[1] - 2); let t = Math.abs(x) >= 1e9 || (Math.abs(x) < 1e-5 && x !== 0) ? x.toExponential(Math.max(0, p - 4)).replace(/e([+-])(\d)$/, 'e$10$2') : String(+x.toPrecision(p)); return t.replace(/^(-?)0\./, '$1.'); }
   cqList(s) {
     const raw = this._raw; let body = s, m; const ci = this.cxTopComma(body), opt = ci >= 0 ? body.slice(ci + 1) : ''; if (ci >= 0) body = body.slice(0, ci);
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !/^(noobs|noo|clean|cl|sepby|sep|separator|nolabel|nol|abbreviate|ab|abb|abbr|table|t|compress)$/.test(k)); if (bad) return 'list, ' + bad + ' is not available here';

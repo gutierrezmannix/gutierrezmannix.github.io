@@ -200,19 +200,29 @@ export function tsdPanelCandidates(time, columns, mask) {
 export function tsdDailyKind(codes, unit, mask) {
   const by = new Map();
   for (let i = 0; i < codes.length; i++) { if (mask && !mask[i]) continue; const t = codes[i]; if (!Number.isFinite(t)) continue; const u = unit ? String(unit[i]) : ''; let s = by.get(u); if (!s) by.set(u, s = new Set()); s.add(t); }
-  let d7 = 0, d1 = 0, other = 0, weekend = 0, n = 0;
+  // build .148: a gap of 14 or 21 days between weekly dates is a skipped week (survey waves), not a sign of trading days
+  let d7 = 0, d7k = 0, d1 = 0, other = 0, weekend = 0, n = 0;
   for (const s of by.values()) {
     const ts = [...s].sort((a, b) => a - b);
     for (const t of ts) { const w = new Date(DAY0 + t * 86400000).getUTCDay(); if (w === 0 || w === 6) weekend++; n++; }
-    for (let j = 1; j < ts.length; j++) { const d = ts[j] - ts[j - 1]; if (d === 7) d7++; else if (d === 1) d1++; else other++; }
+    for (let j = 1; j < ts.length; j++) { const d = ts[j] - ts[j - 1]; if (d === 7) d7++; else if (d > 7 && d % 7 === 0) d7k++; else if (d === 1) d1++; else other++; }
   }
   // first (or last) day of each month: really monthly, quarterly or annual data stored as dates
   let firsts = 0, lasts = 0, jan = 0, qtr = 0, total = 0;
   for (const s of by.values()) for (const t of s) { const d = new Date(DAY0 + t * 86400000), m = d.getUTCMonth(), dd = d.getUTCDate(), next = new Date(DAY0 + (t + 1) * 86400000).getUTCDate(); total++; if (dd === 1) firsts++; if (next === 1) lasts++; if (m === (dd === 1 ? 0 : 11)) jan++; if ((dd === 1 ? m : m + 1) % 3 === 0) qtr++; }
   if (total > 1 && (firsts === total || lasts === total) && !d1 && !d7) return jan === total ? 'yearly' : qtr === total ? 'quarterly' : 'monthly';
-  if (d7 && !d1 && other <= Math.max(1, d7 * 0.02)) return 'weekly';
-  if (!weekend && n > 5 && other) return 'trading';
+  if (d7 && d7 >= d7k && !d1 && other <= Math.max(1, (d7 + d7k) * 0.02)) return 'weekly';
+  // trading days need consecutive weekdays (Monday → Tuesday …); weekly dates that skip weeks have none
+  if (!weekend && n > 5 && d1 && other) return 'trading';
   return 'daily';
+}
+
+// build .148: the weekday that every date falls on (0 = Sunday … 6 = Saturday), or -1 when they differ — weekly waves
+// that all start on a Thursday are read as weeks from Thursday, so each wave keeps its own date
+export function tsdCommonWeekday(codes) {
+  let w = -1;
+  for (const t of codes) { if (!Number.isFinite(t)) continue; const d = new Date(DAY0 + t * 86400000).getUTCDay(); if (w < 0) w = d; else if (d !== w) return -1; }
+  return w;
 }
 
 // Day codes → month / quarter / year codes (used when every date is the first or last day of its period).

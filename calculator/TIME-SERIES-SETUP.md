@@ -128,3 +128,54 @@ day/month order). Every coefficient and SE agrees with R to 1e-13.
 - **Page**: a warning when the outcome holds a typical missing-value code; plurals; the period word ("month",
   "trading day") in the hints; `aria-pressed` on the option buttons and labels on the pickers. On phones, the
   charts scroll sideways in their box and the coefficient table is narrower.
+
+## Build .148 — survey responses (one row per respondent)
+
+A weekly tracking poll has one row per respondent. Its dates are often text: an interview time such as
+`2019-07-18 08:11:41`, or a wave name such as `ns20190718`. These setups now work in the tab, and the code it logs
+does the same in Stata and R. The checks are in `tests/survey-series.test.mjs` and `tests/survey-series-e2e.cjs`,
+on a made-up survey.
+
+- **Weeks.**
+  - Weekly dates that skip a week or two (waves not fielded) are read as weekly, not as trading days. A gap of 14 or
+    21 days is a missing week. Trading days now need consecutive weekdays (Monday → Tuesday).
+  - When every date falls on the same weekday, weeks start on that day. Thursday waves are weeks from Thursday, so
+    `ns20190718` is the week of 2019-07-18, not of Monday 2019-07-15. Otherwise weeks start on Monday, as before.
+- **Daily dates in any frequency.** Text dates, and numeric dates formatted `%td` (as `gen d = date(…)` and
+  `format d %td` make them), can be read as weeks, months, quarters or years. Each date goes to its period; when
+  several dates share a period, the hint says to collapse survey records, or to keep Daily and change the frequency
+  for daily values.
+  - Before, Monthly on daily dates gave two messages that contradicted each other ("Choose Daily above" and "is not
+    numeric — pick a time variable such as year"). Now it reads the months.
+  - When a frequency really cannot be read, the message says which ones can.
+- **Missing-value codes.** The tab checks the outcome's raw values for codes far outside the other values (999 next
+  to 1 and 2; 98 and 99 next to 0–10; -9 next to positive values). Values inside the range, such as a 9 on a 0–10
+  scale, are never flagged. The warning's button runs `mvdecode wall, mv(999)` in the console, for that variable
+  only; ↶ Undo brings the codes back. With the automatic screening of missing codes on (the default), such codes are
+  usually already missing, and there is no warning.
+- **Share answering a category.** A new collapse statistic, **Share answering…**. Choose the answers that count (1 =
+  Agree, or 1 and 2 of a scale) from chips showing each answer and its count. Each period's value is the share, among
+  respondents with an answer, giving one of them (weighted with a weight). No 0/1 variable needs to be made first.
+- **Survey rows before Run.** When most periods (or unit–periods) hold two or more rows, a note says so ("About 60
+  rows per week (median): this looks like survey responses"). Its button picks EACH ROW IS: One person / record →
+  collapse.
+- **The logged code.**
+  - Wave names (`ns20190718`, `ns20200402_parallel`) are read in Stata and R as in the app. Before, the Stata script
+    left them missing and stopped at its `assert`.
+  - Weeks are written as the date of their first day (`%td`) with `tsset …, delta(7)`. The trend and the
+    time-since-event are divided by 7, so they stay per week. Stata's `%tw` weeks are not 7-day weeks (week 52 has 8
+    or 9 days), so the app's weeks are no longer labelled with `%tw`. Before, July–December 2019 showed as
+    2019w39–2020w7.
+  - Weekly, Monthly, Quarterly or Annual on daily dates converts the dates in the script (`floor((t - 6)/7)`,
+    `mofd()`, `qofd()`, `year()`). Before, Weekly on daily text dates logged a script that collapsed by day, while
+    the app used weeks.
+  - Missing codes shared by every numeric variable are one line, `mvdecode _all, mv(999)`; other codes are
+    `mvdecode var, mv(…)`. Before, there was one `replace` for each numeric variable in the file.
+  - The share is `gen double gmts_outcome = (wall == 1) if !missing(wall)` before `collapse (mean) … [pw=weight]`.
+- **Checked.**
+  - The logged Stata runs in the console and gives the tab's coefficients and standard errors to every printed
+    digit. Setups: weekly share by wave, with and without an event; a weekly share by state (pooled, clustered by
+    state); a monthly mean of interview dates; weekly interview dates; and a `%td` wave date made in the console.
+  - The R scripts give the same numbers in R (`lm` with `sandwich::NeweyWest`, and `vcovCL` for the state panel).
+- **Not changed.** A week with no survey still stops the run ("missing period inside the analysis range"). Fill it
+  under Missing periods, or choose a range without it.
