@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.150)
+# Console coverage: the code behind every button (builds .142–.152)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -33,7 +33,7 @@ file tracks, for Stata first (R comes later):
 
 | Area | Buttons | Code runs, same numbers | Refused, with a message | Logs only a comment |
 |---|---|---|---|---|
-| Tests ▾ pages | 78 | 55 | 3 | 20 |
+| Tests ▾ pages | 78 | 60 | 3 | 15 |
 | Chart types in the test | 33 | 29 | 4 | — |
 | Chart types not yet in the test | 9 | multi-line runs; the 6 model charts print `margins` + `marginsplot` | map, coefficient plot | — |
 
@@ -44,15 +44,15 @@ file tracks, for Stata first (R comes later):
 | t-tests from summaries | one-sample, two-sample, paired (`ttesti`) | | |
 | Proportions and categorical | one and two proportions (`prtest`), exact binomial (`bitest`), Fisher (`tabulate, exact`), McNemar and exact McNemar (`mcci`), goodness of fit (`collapse` + `chi2tail()`, build .151) | | |
 | Nonparametric | Mann–Whitney (`ranksum`), signed-rank (`signrank`), Kruskal–Wallis (`kwallis`), Friedman (`egen rank()` + `collapse`, build .151) | | |
-| ANOVA | factorial and ANCOVA (`anova`), Tukey and Dunnett (`pwmean`), repeated measures (`anova …, repeated()`, build .147); Welch's ANOVA (`collapse` + `Ftail()`), Games–Howell (`ttest, unequal` + `tukeyprob()`) and pairwise comparisons with every adjustment (`ttest` or `ranksum`), build .151 | | planned contrasts |
-| Regression | multinomial (`mlogit`), probit, negative binomial (`nbreg`), quantile (`qreg`), zero-inflated (`zinb`, build .147) | | hurdle, robust, natural spline, GAM |
+| ANOVA | factorial and ANCOVA (`anova`), Tukey and Dunnett (`pwmean`), repeated measures (`anova …, repeated()`, build .147); Welch's ANOVA (`collapse` + `Ftail()`), Games–Howell (`ttest, unequal` + `tukeyprob()`) and pairwise comparisons with every adjustment (`ttest` or `ranksum`), build .151; planned contrasts (`regress ibn.group, noconstant` + `lincom`), build .152 | | |
+| Regression | multinomial (`mlogit`), probit, negative binomial (`nbreg`), quantile (`qreg`), zero-inflated (`zinb`, build .147); hurdle (`logit` + `tnbreg` or `tpoisson`), natural spline (`mkspline` + `regress` + `test`), robust (Huber's weights, `regress [aw=]` repeated), build .152 | | GAM (no Stata command) |
 | Multilevel and panel | linear mixed (`mixed`), GLMM (`melogit`), panel FE (`xtreg, fe`), panel RE (`xtreg, re vce(cluster id)`, build .147) | dynamic panel: `xtabond2` (SSC) | |
 | Time series (13 pages) | | | all 13 (the console does run `arima` and `var` when typed) |
 | Survival | Kaplan–Meier (`sts list`, `sts graph`, `sts test`), Cox (`stcox`), parametric (`streg`) | | |
 | Scales | PCA (`pca`), factor analysis (`factor` + `rotate`) | | |
 | Resampling and planning | bootstrap (`bootstrap` + `estat bootstrap`), permutation (`permute`, build .147); power and sample size for means (`power twomeans`, `onemean`, `pairedmeans`), proportions (`power twoproportions`, `oneproportion`), correlation (`power onecorrelation`) and ANOVA (`power oneway`), and precision (`display`, `ciwidth onemean`), build .150 | | |
 | Survey and missing data | survey estimates and survey test (`svy:`), missing-data patterns (`misstable`), multiple imputation (`mi set`, `mi register`, `mi impute chained`, `mi estimate`, build .147) | | |
-| Predictive | k-means (`cluster kmeans`); ridge, lasso, elastic net (`markout`, `splitsample`, `lasso`/`elasticnet`, `lassocoef`, `lassogof`) and hierarchical (`cluster wardslinkage`, `cluster generate`), build .147 | | decision tree, classification check |
+| Predictive | k-means (`cluster kmeans`); ridge, lasso, elastic net (`markout`, `splitsample`, `lasso`/`elasticnet`, `lassocoef`, `lassogof`) and hierarchical (`cluster wardslinkage`, `cluster generate`), build .147; classification check (`roctab`, `brier`, `tabulate`), build .152 | | decision tree (no Stata command) |
 | Data management | reshape long and wide (`reshape`), duplicates (`duplicates list` and `tag`), since build .145 | merge and append: a second file (by design) | |
 
 **Same numbers, with a difference the log explains in a comment:**
@@ -77,6 +77,13 @@ file tracks, for Stata first (R comes later):
   same fraction). For proportions and correlations, Stata's tests (Pearson's chi-squared, the score test, Fisher's z)
   are not pwr's approximations (Cohen's arcsine h, `pwr.r.test`), so n can differ slightly; the logged `display` line
   reproduces the page's power in Stata.
+- natural spline (build .152): the fit and the predictions are the same, but each basis has its own coefficients. `test`
+  compares each predictor with all the others in the model, while the page's table (R's `anova`) adds them in order, so
+  with two or more predictors only the last F is the same;
+- robust regression (build .152): the code repeats Huber's weights to full convergence and R's `rlm` stops at 10⁻⁴, so
+  the coefficients agree to 4–5 digits. Stata's own `rreg` (Huber's weights, then biweights) is another estimator;
+- hurdle (build .152): R reports log(θ), Stata `/lnalpha`, which is minus log(θ);
+- classification check (build .152): `xtile` can put a value that sits on a cut into the neighbouring tenth.
 
 ## 3. Fixed in build .142
 
@@ -219,8 +226,8 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    `TIME-SERIES-SETUP.md`).
    **Build .149, done:** "Fit with the gaps" in the Time series tab (`newey …, force`); time-series operators after any
    operator and in `if` conditions in the console (`TIME-SERIES-SETUP.md`, `CONSOLE.md`).
-5. **Step 5:** real Stata code for the pages that log only a comment. The 13 time-series pages are retired (not in
-   the menus), so this starts with the 17 live ones. Still refused in the console: `by …: generate` and `by …: assert`
+5. **Step 5, done:** real Stata code for the pages that log only a comment. The 13 time-series pages are retired (not in
+   the menus), so this was about the 17 live ones: 15 now log code that runs, and two (GAM, decision tree) have no Stata command. Still refused in the console: `by …: generate` and `by …: assert`
    with `_n`, `_N` or subscripts. These are the Time series tab's "add the event variables" lags and its population-rate
    check.
    - build .150, done: the five planning pages log `power twomeans`/`onemean`/`pairedmeans`/`twoproportions`/
@@ -230,8 +237,9 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
      command of their own, are worked out from Stata's building blocks; for them the console learned `r()`, `e()`,
      `_b[]`, scalars and `x[3]` inside `generate`, `replace`, `egen` and `if`, `r()` after `ttest`, `tukeyprob()`, and to
      number the rows after `keep`/`drop` as Stata does (`CONSOLE.md`);
-   - build .152: planned contrasts, the classification check, hurdle, natural spline and robust regression; the GAM
-     and the decision tree, which have no Stata command, keep an explained comment.
+   - build .152, done: planned contrasts, the classification check, hurdle, natural spline and robust regression; for
+     them the console learned `lincom`, `tnbreg`, `tpoisson`, `roctab`, `brier` and `mkspline` (`CONSOLE.md`). The GAM and
+     the decision tree, which have no Stata command, keep an explained comment that names what comes closest.
 6. **Step 6:** Stata 19 check pack, part 5 — with two checks from build .146: a value on a histogram bar's edge
    (`twoway__histogram_gen mpg, width(5) start(10) gen(h x) freq`, listed) and kdensity's points
    (`kdensity weight, generate(x d)`, the first and last x); and from build .147: the layouts of `lasso`, `lassocoef`,
@@ -246,5 +254,8 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    `knownsd`/`knownsds` ("z test", "Paired z test") and of `twoproportions`' `ratio()`, `rrisk()` and `rdiff()`
    rows, and Stata's message for a fractional n() without `nfractional`; and from build .151: the five pages' code run as
    it is logged (Welch, Friedman, Games–Howell, pairwise with Holm, goodness of fit), `invtukeyprob()`'s last digits,
-   and the spacing of `return list` and `ereturn list`.
+   and the spacing of `return list` and `ereturn list`; and from build .152: `mkspline …, cubic nknots(4) displayknots` on
+   auto.dta (the knots with fewer than 100 observations, and the table's layout), `tpoisson`'s LR chi2 with `exposure()`,
+   the message of `tnbreg` for a count at the truncation point, `roctab …, table`, `lincom` with a constant added, and
+   the five pages' code run as it is logged (contrasts, classification, hurdle, spline, robust).
 7. **Step 7:** the same coverage for R.

@@ -1,0 +1,35 @@
+{
+  "id": "R-brier-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] brier",
+    "where": "Remarks and examples, example 1",
+    "url": "https://www.stata.com/manuals/rbrier.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/bball.dta",
+  "commands": ["brier win for, group(5)"],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "Mean probability of outcome": ["0.6500"],
+        "of forecast": ["0.4785"],
+        "Correlation": ["0.5907"],
+        "ROC area": ["0.8791", "0.0030"],
+        "Brier score": ["0.1828"],
+        "Spiegelhalter's z-statistic": ["-0.6339", "0.7369"],
+        "Sanders-modified Brier score": ["0.1861"],
+        "Sanders resolution": ["0.1400"],
+        "Outcome index variance": ["0.2275"],
+        "Murphy resolution": ["0.0875"],
+        "Reliability-in-the-small": ["0.0461"],
+        "Forecast variance": ["0.0438"],
+        "Excess forecast variance": ["0.0285"],
+        "Minimum forecast variance": ["0.0153"],
+        "Reliability-in-the-large": ["0.0294"],
+        "2*Forecast-Outcome-Covar": ["0.1179"]
+      }
+    }
+  ],
+  "status": "ok"
+}

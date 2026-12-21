@@ -299,8 +299,11 @@
     return out;
   }
   ceShowName(e, j) { const c = e.cols[j]; return c.eq ? '[' + c.eq + ']' + c.name : c.name; }
-  ceShowCon(e, g, r) {
-    const parts = []; g.forEach((c, j) => { if (!c) return; const a = Math.abs(c), nm = this.ceShowName(e, j), t = (a === 1 ? '' : String(+a.toPrecision(8)) + '*') + nm; parts.push(parts.length ? (c < 0 ? '- ' : '+ ') + t : (c < 0 ? '- ' : '') + t); });
+  // build .152: st = as Stata prints it, where a model with a named equation (logit, poisson …) shows [depvar]x
+  ceShowCon(e, g, r, st) {
+    const fo = n => { const q = n.split('#'), c = z => /^co?\./.test(z); return [...q.filter(z => !c(z)), ...q.filter(c)].join('#'); };   // Stata names the factors of an interaction first: 1.lwd#c.age
+    const eq = st && e.depvar && !/^(regress|qreg)$/.test(e.cmd) ? '[' + e.depvar + ']' : '';
+    const parts = []; g.forEach((c, j) => { if (!c) return; const a = Math.abs(c), nm = (eq && !e.cols[j].eq && e.cols[j].parts ? eq : '') + (st ? fo(this.ceShowName(e, j)) : this.ceShowName(e, j)), t = (a === 1 ? '' : String(+a.toPrecision(8)) + '*') + nm; parts.push(parts.length ? (c < 0 ? '- ' : '+ ') + t : (c < 0 ? '- ' : '') + t); });
     return (parts.join(' ') || '0') + ' = ' + String(+(+r).toPrecision(8));
   }
   // the coefficients of a varlist in factor-variable notation (testparm): every estimated column of each term
@@ -352,7 +355,7 @@
     const R = cons.map(c => c.g.map((v, j) => e.cols[j].omit ? 0 : v)), d = cons.map((c, q) => R[q].reduce((t, v, j) => t + v * e.b[j], 0) - c.r);
     const Q = R.map(a => R.map(b2 => { let t = 0; for (let r = 0; r < P; r++) { if (!a[r]) continue; for (let c2 = 0; c2 < P; c2++) if (b2[c2]) t += a[r] * e.V[r][c2] * b2[c2]; } return t; }));
     const iv = this.ceInvsym(Q, 1e-10), q = iv.rank; let W = 0; for (let a = 0; a < d.length; a++) for (let b2 = 0; b2 < d.length; b2++) W += d[a] * iv.inv[a][b2] * d[b2];
-    const lines = cons.map((c, k) => ' (' + String(k + 1).padStart(2) + ')  ' + this.ceShowCon(e, c.g, c.r)), drop = cons.map((c, k) => iv.on[k] ? '' : '       Constraint ' + (k + 1) + ' dropped').filter(Boolean);
+    const lines = cons.map((c, k) => ' (' + String(k + 1).padStart(2) + ')  ' + this.ceShowCon(e, c.g, c.r, true)), drop = cons.map((c, k) => iv.on[k] ? '' : '       Constraint ' + (k + 1) + ' dropped').filter(Boolean);
     const R2 = (v, w) => String(v).padStart(w), out = ['', ...lines, ...(drop.length ? ['', ...drop] : []), ''];
     if (notest) { out.pop(); return this.ceDone(s, out.join('\n'), '# test, notest: the constraints are kept for the next test, accumulate', 'test · ' + cons.length + (cons.length === 1 ? ' constraint' : ' constraints') + ' (not tested yet)'); }
     if (!q) out.push('       (no constraints left to test)');
@@ -410,13 +413,13 @@
     const inm = this.ceInMask(body); if (inm) body = body.replace(inm.text, ' ');
     let ifs = ''; { const m = body.match(/\s+if\s+(.+)$/); if (m) { ifs = m[1]; body = body.slice(0, m.index); } }
     let toks = body.trim().split(/\s+/).filter(Boolean); if (/^(double|float|long|int|byte)$/i.test(toks[0] || '')) toks.shift();
-    const O = this.cxOpts(opt), SK = ['xb', 'pr', 'p', 'n', 'ir', 'mu', 'residuals', 'residual', 'resid', 'res', 'r', 'stdp', 'stdf', 'eta', 'pearson', 'deviance', 'response'];
+    const O = this.cxOpts(opt), SK = ['xb', 'pr', 'p', 'n', 'ir', 'cm', 'mu', 'residuals', 'residual', 'resid', 'res', 'r', 'stdp', 'stdf', 'eta', 'pearson', 'deviance', 'response'];
     const bad = Object.keys(O).find(k => !SK.includes(k) && !['outcome', 'nooffset', 'nooff', 'rules', 'asif'].includes(k)); if (bad) return this.ceFail('predict, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here' + (bad === 'scores' || bad === 'score' ? ' (scores)' : '') + '. Nothing was run.');
     const stats = Object.keys(O).filter(k => SK.includes(k)); if (stats.length > 1) return this.ceFail('only one statistic may be specified (' + stats.join(', ') + ')');
-    const fam = e.family, ord = fam === 'ordinal', bin = fam === 'binomial', cnt = fam === 'poisson' || fam === 'nbinomial';
+    const fam = e.family, ord = fam === 'ordinal', bin = fam === 'binomial', cnt = fam === 'poisson' || fam === 'nbinomial' || fam === 'truncated';
     const def = e.cmd === 'glm' ? 'mu' : e.cmd === 'regress' ? 'xb' : ord || bin ? 'pr' : cnt ? 'n' : 'xb';
     let st = stats[0] || def; st = { p: 'pr', residual: 'residuals', resid: 'residuals', res: 'residuals', r: 'residuals', eta: 'xb' }[st] || st;
-    const okSt = { regress: ['xb', 'residuals', 'stdp', 'stdf'], logit: ['pr', 'xb', 'stdp'], logistic: ['pr', 'xb', 'stdp'], probit: ['pr', 'xb', 'stdp'], ologit: ['pr', 'xb', 'stdp'], oprobit: ['pr', 'xb', 'stdp'], poisson: ['n', 'ir', 'xb', 'stdp'], nbreg: ['n', 'ir', 'xb', 'stdp'], glm: ['mu', 'xb', 'stdp', 'response', 'pearson', 'deviance'] }[e.cmd] || ['xb', 'stdp'];
+    const okSt = { regress: ['xb', 'residuals', 'stdp', 'stdf'], logit: ['pr', 'xb', 'stdp'], logistic: ['pr', 'xb', 'stdp'], probit: ['pr', 'xb', 'stdp'], ologit: ['pr', 'xb', 'stdp'], oprobit: ['pr', 'xb', 'stdp'], poisson: ['n', 'ir', 'xb', 'stdp'], nbreg: ['n', 'ir', 'xb', 'stdp'], tpoisson: ['n', 'ir', 'cm', 'xb', 'stdp'], tnbreg: ['n', 'ir', 'cm', 'xb', 'stdp'], glm: ['mu', 'xb', 'stdp', 'response', 'pearson', 'deviance'] }[e.cmd] || ['xb', 'stdp'];
     if (!okSt.includes(st)) return this.ceFail('predict, ' + st + ' is not available after ' + e.cmd + ' here (available: ' + okSt.join(', ') + '). Nothing was run.');
     const nOut = ord && st === 'pr' && !O.outcome ? (toks.length === 1 && /\*$/.test(toks[0]) ? e.J : toks.length) : 1;
     if (!toks.length) return this.ceFail('predict needs a new variable name, e.g.  predict yhat');
@@ -444,13 +447,14 @@
       if (st === 'residuals') { const y = yA[i]; if (Number.isFinite(y)) outs[0][i] = y - etaO; continue; }
       const nt = e.nTrials ? e.nTrials[i] : 1, mu = lf(st === 'ir' ? eta : etaO)[0] * (bin && e.cmd === 'glm' ? nt : 1);
       if (st === 'pr' || st === 'n' || st === 'ir' || st === 'mu') { outs[0][i] = mu; continue; }
+      if (st === 'cm') { outs[0][i] = e.condMean(mu, i); continue; }   // build .152: E(y | y > ll) of tpoisson and tnbreg
       const y = yA[i]; if (!Number.isFinite(y)) continue;
       if (st === 'response') outs[0][i] = y - mu;
       else if (st === 'pearson') outs[0][i] = (y - mu) / Math.sqrt(this.ceVarF(e, mu, nt));
       else if (st === 'deviance') { const dv = this.ceDevI(e, y, mu, nt); outs[0][i] = Math.sign(y - mu) * Math.sqrt(Math.max(0, dv)); }
     }
     const dep = e.depvar, yl = e.yOne != null ? dep : dep;
-    const lab = { xb: e.cmd === 'regress' && !stats.length ? 'Fitted values' : 'Linear prediction', residuals: 'Residuals', stdp: 'S.E. of the prediction', stdf: 'S.E. of the forecast', pr: 'Pr(' + yl + ')', n: 'Predicted number of events', ir: 'Predicted incidence rate', mu: 'Predicted mean ' + dep, response: 'Response residuals', pearson: 'Pearson residuals', deviance: 'Deviance residuals' }[st];
+    const lab = { xb: e.cmd === 'regress' && !stats.length ? 'Fitted values' : 'Linear prediction', residuals: 'Residuals', stdp: 'S.E. of the prediction', stdf: 'S.E. of the forecast', pr: 'Pr(' + yl + ')', n: 'Predicted number of events', ir: 'Predicted incidence rate', cm: 'Conditional mean of n > ll(' + (e.trunc !== undefined ? e.trunc : 0) + ')', mu: 'Predicted mean ' + dep, response: 'Response residuals', pearson: 'Pearson residuals', deviance: 'Deviance residuals' }[st];
     const notes = []; if (!stats.length) notes.push('(option ' + st + ' assumed; ' + (ord ? 'predicted probabilities' : st === 'xb' ? 'fitted values' : st === 'pr' ? 'Pr(' + yl + ')' : st === 'n' ? 'predicted number of events' : st === 'mu' ? 'predicted mean ' + dep : lab.toLowerCase()) + ')');
     names.forEach((nm, k) => {
       let miss = 0; for (let i = 0; i < N; i++) if (!Number.isFinite(outs[k][i])) miss++;
@@ -525,7 +529,7 @@
     const mvars = new Map(); e.cols.forEach(c => (c.parts || []).forEach(p => { if (!mvars.has(p.v)) mvars.set(p.v, p.f ? 'f' : 'c'); else if (p.f && mvars.get(p.v) === 'c') mvars.set(p.v, 'fc'); }));
     const levCache = e._lev || (e._lev = {}), levelsOf = v => levCache[v] || (levCache[v] = (() => { const a = this.ceFac(v).a, st = new Set(); for (let i = 0; i < N0; i++) if (e.sample[i] && this.ceOk(a[i])) st.add(a[i]); return [...st].sort((x, y) => x - y); })());   // per model: its own estimation sample
     // predict(): the statistic
-    const prO = OL.find(o => o.k === 'predict'); let stat = e.cmd === 'regress' ? 'xb' : ord || e.family === 'binomial' && e.cmd !== 'glm' ? 'pr' : e.cmd === 'glm' ? 'mu' : e.family === 'poisson' || e.family === 'nbinomial' ? 'n' : 'xb', outK = -1;
+    const prO = OL.find(o => o.k === 'predict'); let stat = e.cmd === 'regress' ? 'xb' : ord || e.family === 'binomial' && e.cmd !== 'glm' ? 'pr' : e.cmd === 'glm' ? 'mu' : /^(poisson|nbinomial|truncated)$/.test(e.family) ? 'n' : 'xb', outK = -1;
     if (prO) { const t = String(prO.v).trim(), om = t.match(/outcome\(\s*([^)]*)\)/i), rest = t.replace(/outcome\([^)]*\)/i, '').trim().toLowerCase();
       if (rest) { const k = { xb: 'xb', pr: 'pr', p: 'pr', n: 'n', mu: 'mu', ir: 'ir' }[rest]; if (!k) return this.ceFail('margins, predict(' + t + ') is not available here (xb, pr, n, mu, ir, outcome(#))'); stat = k; }
       if (om) { if (!ord) return this.ceFail('outcome() goes with ologit and oprobit'); const o = om[1].trim(); outK = /^#\d+$/.test(o) ? Number(o.slice(1)) - 1 : e.ylev.findIndex(v => String(v) === o); if (!(outK >= 0 && outK < e.J)) return this.ceFail('outcome(' + o + ') not found: ' + e.depvar + ' takes ' + e.ylev.join(', ')); } }
@@ -753,7 +757,8 @@
     for (let a = 0; a < k; a++) for (let b2 = 0; b2 < a; b2++) { const m = (H[a][b2] + H[b2][a]) / 2; H[a][b2] = m; H[b2][a] = m; }
     return H;
   }
-  ceNewton(f, th0, maxit) {
+  // flat(th): build .152 — where the maximum lies at the edge (alpha going to 0), each step gains next to nothing without end; the caller says where that may count as the end
+  ceNewton(f, th0, maxit, flat) {
     let th = Float64Array.from(th0), cur = f(th, true), conv = false, it = 0;
     if (!Number.isFinite(cur.ll)) throw new Error('the starting values give a log likelihood that is not finite');
     for (; it < (maxit || 300); it++) {
@@ -765,7 +770,7 @@
       if (!nxt) { conv = Math.max(...cur.g.map(Math.abs)) < 1e-6 * (1 + Math.abs(cur.ll)); break; }
       const big = Math.max(0, ...step.map((d, j) => Math.abs(lam * d) / (1 + Math.abs(t2[j])))), dll = nxt.ll - cur.ll;
       th = t2; cur = nxt;
-      if (big < 1e-11 || (dll >= 0 && dll < 1e-15 * (1 + Math.abs(cur.ll)) && big < 1e-7)) { conv = true; break; }
+      if (big < 1e-11 || (dll >= 0 && dll < 1e-15 * (1 + Math.abs(cur.ll)) && big < 1e-7) || (flat && Math.abs(dll) < 1e-9 * (1 + Math.abs(cur.ll)) && flat(th))) { conv = true; break; }
     }
     const H = cur.H || this.ceNumHess(f, th);
     return { th, ll: cur.ll, g: cur.g, H, conv, it };
@@ -936,6 +941,8 @@
     if (!W) return false;
     const ci = this.cxTopComma(s), opt = ci >= 0 ? s.slice(ci + 1) : '', OL = this.ceOptList(opt), has = (full, min) => this.ceOptGet(OL, full, min) !== undefined;
     const body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, '').trim();
+    // build .152: under quietly the model is fitted here, so a do-file or a loop does not open the Regression page each time
+    if (this._cqQuiet > 0 && /^(regress|logit|logistic|poisson)$/.test(W) && !/^\s*svy\b/i.test(s) && body.replace(/\s+if\s.*$/, '').trim()) { const vq = String(this.ceOptGet(OL, 'vce', 3) || '').trim(); if (!/^(hc2|hc3|bootstrap|boot|jackknife|jack)\b/i.test(vq)) { try { const sp = this.ceSpecOf(s); this._ceSp = sp; return W === 'regress' ? this.ceFitLS(s, sp) : this.ceFitML(s, sp, W); } catch (er) { return this.ceFail(String(er && er.message || er)); } } }
     // what the Regression page does not fit comes here: base levels other than the lowest (ib2., ibn., bn.), single
     // levels (2.race), noconstant, offsets, multiway clustering
     const fvBase = /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(body), vo0 = String(this.ceOptGet(OL, 'vce', 3) || '').trim(), clO0 = this.ceOptGet(OL, 'cluster', 2), multi = /^cl\w*\s+\S+\s+\S/i.test(vo0) || (clO0 && clO0 !== true && /\s/.test(String(clO0).trim()));
@@ -1053,6 +1060,7 @@
     if (vc.vce === 'ols') vc.V = sol.inv.map(r => Float64Array.from(r, v => v * s2));
     const M = this.ceMakeE(D, b, vc.V), rob = vc.vce !== 'ols';
     const e = { cmd: 'regress', title: 'Linear regression', depvar: D.dep, ...M, N, df_r: vc.G ? Math.min(...vc.G) - 1 : dfR, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: w ? (() => { const a = new Float64Array(this._raw.n); D.rows.forEach((i, q) => { a[i] = w[q]; }); return a; })() : null, wtype: wt === 'fw' ? 'fweight' : wt === 'pw' ? 'pweight' : wt ? 'aweight' : '', vce: vc.vce, vcetype: rob ? 'Robust' : '', G: vc.G, clv: vc.clv, level: lvl, notes: D.notes, rmse: Math.sqrt(s2) };
+    e.rss = rss; e.mss = mss; e.rmse = Math.sqrt(s2);   // build .152: e(rss), e(mss), e(rmse), e(r2), e(F) of a model fitted here
     e.ll = -0.5 * N * (Math.log(2 * Math.PI) + Math.log(rss / N) + 1); e.ll0 = c ? -0.5 * N * (Math.log(2 * Math.PI) + Math.log(tss / N) + 1) : NaN;
     const R = (x, w2) => String(x).padStart(w2), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', ss = v => { for (let k = 9; k >= 1; k--) { const t = String(Number(v.toPrecision(k))).replace(/^(-?)0\./, '$1.'); if (!t.includes('e') && t.length <= 10) return t; } return this.stataG(v); }   // build .132: %10.0g, no trailing zeros;
     const head = [];
@@ -1102,8 +1110,8 @@
         if (H) for (let a = 0; a <= k; a++) for (let b2 = 0; b2 < a; b2++) H[b2][a] = H[a][b2];
         return { ll, g, H }; }; };
     const start = (Dx) => { const pf = this.ceGlmFit(Dx, 'poisson', 'log', null, null, offR, 0); let a = 0, d = 0; Dx.X.forEach((x, i) => { const mu = Math.exp(x.reduce((t, v, j) => t + v * pf.b[j], offR ? offR[i] : 0)); a += (Dx.y[i] - mu) * (Dx.y[i] - mu) - Dx.y[i]; d += mu * mu; }); return { th: [...pf.b, Math.log(Math.max(0.05, a / d))], pois: pf }; };
-    const s1 = start(D), fit = this.ceNewton(nbF(D), s1.th, 300); if (!fit.conv) throw new Error('convergence not achieved');
-    const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w }, s0 = start(D0), fit0 = nocons ? null : this.ceNewton(nbF(D0), s0.th, 300);
+    const s1 = start(D), edge = th => th[th.length - 1] < -14, fit = this.ceNewton(nbF(D), s1.th, 300, edge); if (!fit.conv) throw new Error('convergence not achieved');
+    const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w }, s0 = start(D0), fit0 = nocons ? null : this.ceNewton(nbF(D0), s0.th, 300, edge);
     const k = D.est.length, N = D.w && sp.wt === 'fw' ? D.w.reduce((t, v) => t + v, 0) : D.y.length;
     const f = nbF(D), eps = 1e-6, scores = D.X.map((x, i) => { const one = { X: [x], y: [D.y[i]], w: D.w ? [D.w[i]] : null }; const gi = (th => { const al = Math.exp(th[k]), m = 1 / al; let eta = offR ? offR[i] : 0; for (let j = 0; j < k; j++) eta += x[j] * th[j]; const mu = Math.exp(eta), yi = D.y[i], wi = D.w ? D.w[i] : 1, lmm = Math.log(m + mu), out = new Float64Array(k + 1); const sb = wi * (yi - mu) / (1 + al * mu); for (let j = 0; j < k; j++) out[j] = sb * x[j]; out[k] = -m * wi * (this.ceDigam(yi + m) - this.ceDigam(m) + Math.log(m) - lmm + (mu - yi) / (m + mu)); return out; })(fit.th); return gi; });
     const vc = this.ceVce({ info: fit.H.map(r => Array.from(r, v => -v)), scores, sp, D, kind: 'oim', n: N, robFactor: N / (N - 1), clFactor: Gs => Gs / (Gs - 1) });
@@ -1253,6 +1261,7 @@
     try {
       if (this.ctRun) { const r = this.ctRun(s, w0); if (r !== false) return r; }   // build .134: time series (src/console-ts.js)
       if (this.dgRun) { const r = this.dgRun(s, w0); if (r !== false) return r; }   // build .130: regression diagnostics (src/diagnostics.js)
+      if (this.czRun) { const r = this.czRun(s, w0); if (r !== false) return r; }   // build .152: lincom, tnbreg, roctab … (src/console-models.js)
       if (w0 === 'predict') return this.cePredict(s);
       if (w0 === 'test') return this.ceTest(s, false);
       if (w0 === 'testparm') return this.ceTest(s, true);

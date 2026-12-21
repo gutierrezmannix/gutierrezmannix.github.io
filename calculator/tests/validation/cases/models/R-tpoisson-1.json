@@ -1,0 +1,39 @@
+{
+  "id": "R-tpoisson-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] tpoisson",
+    "where": "Remarks and examples, example 1",
+    "url": "https://www.stata.com/manuals/rtpoisson.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/runshoes.dta",
+  "commands": ["tpoisson shoes rpweek mpweek male age married"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "60",
+        "LR chi2(5)": "22.75",
+        "Prob > chi2": "0.0004",
+        "Log likelihood": "-86.257994",
+        "Pseudo R2": "0.1165",
+        "lower": "0"
+      },
+      "rows": {
+        "rpweek": [".1575811", ".1097893", "1.44", "0.151", "-.057602", ".3727641"],
+        "mpweek": [".0210673", ".0091113", "2.31", "0.021", ".0032094", ".0389252"],
+        "male": [".0446134", ".2444626", "0.18", "0.855", "-.4345246", ".5237513"],
+        "age": [".0185565", ".0137786", "1.35", "0.178", "-.008449", ".045562"],
+        "married": ["-.1283912", ".2785044", "-0.46", "0.645", "-.6742498", ".4174674"],
+        "_cons": ["-1.205844", ".6619774", "-1.82", "0.069", "-2.503296", ".0916078"]
+      },
+      "converged": {
+        "rows": {
+          "_cons": [null, null, null, null, null, ".09160736"]
+        }
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Stata stops iterating at its default tolerance: the fully converged upper bound of _cons is .09160736 (R, with the exact Hessian), as the calculator prints. The header's LR chi2 and Pseudo R2 compare with the truncated likelihood at the ordinary Poisson mean of the outcome, which is what Stata reports in both examples of this entry; the constant-only truncated model's own maximum would give LR chi2(5) = 21.11."
+}

@@ -1,0 +1,45 @@
+{
+  "id": "R-lincom-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] lincom",
+    "where": "Remarks and examples, example 1",
+    "url": "https://www.stata.com/manuals/rlincom.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/regress.dta",
+  "commands": ["regress y x1 x2 x3", "lincom x2 - x1", "lincom 3*x1 + 500*x3", "lincom 3*_b[x1] + 500*_b[x3]"],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "x1": ["1.457113", "1.07461", "1.36", "0.177", "-.666934", "3.581161"],
+        "_cons": ["36.10135", "4.382693", "8.24", "0.000", "27.43863", "44.76407"]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "- x1 + x2": "0"
+      },
+      "rows": {
+        "(1)": [".7645682", ".9950282", "0.77", "0.444", "-1.20218", "2.731316"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "3*x1 + 500*x3": "0"
+      },
+      "rows": {
+        "(1)": ["1.301825", "3.396624", "0.38", "0.702", "-5.411858", "8.015507"]
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "(1)": ["1.301825", "3.396624", "0.38", "0.702", "-5.411858", "8.015507"]
+      }
+    }
+  ],
+  "status": "ok"
+}

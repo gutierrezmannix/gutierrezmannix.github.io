@@ -16,7 +16,7 @@ const manifest = JSON.parse(page.match(/<script type="__bundler\/manifest">([\s\
 const E = await import('data:text/javascript;base64,' + gunzipSync(Buffer.from(manifest['7f0c6180-e6c1-4faf-bd4a-6b2fddc15715'].data, 'base64')).toString('base64'));
 const template = JSON.parse(page.match(/<script type="__bundler\/template">([\s\S]*?)<\/script>/)[1]);
 class Base { props = {}; setState(p, cb) { this.state = { ...this.state, ...(typeof p === 'function' ? p(this.state) : p) }; cb?.(); } forceUpdate() {} }
-globalThis.React = { createElement: (tag, props, ...children) => ({ tag, props, children }) }; globalThis.window = { innerWidth: 1440 }; globalThis.document = { documentElement: { style: { zoom: '' } } };
+globalThis.React = { createElement: (tag, props, ...children) => ({ tag, props, children }) }; globalThis.window = { innerWidth: 1440, addEventListener() {}, removeEventListener() {} }; globalThis.requestAnimationFrame = f => setTimeout(f, 0); globalThis.document = { documentElement: { style: { zoom: '' } }, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, removeEventListener() {} };
 const C = new Function('DCLogic', template.match(/<script type="text\/x-dc"[^>]*>([\s\S]*?)<\/script>/)[1] + ';return Component')(Base);
 
 // made-up data: 30 subjects × 5 periods; nothing real
@@ -43,8 +43,11 @@ async function fresh(csv = CSV) {
 }
 async function runDo(text, csv) {
   const c = await fresh(csv); c.cpRunMany(text); const t0 = Date.now();
-  await new Promise(res => { const tick = () => { if (!c._cpBatch || Date.now() - t0 > 120000) return res(); setTimeout(tick, 40); }; setTimeout(tick, 40); });
-  await new Promise(r => setTimeout(r, 250));
+  // build .152: regress, logit and tabulate typed in the console are worked out by their page, which prints when it is drawn
+  for (const k of ['afterUpdateUI', 'autoSchedule', 'noteWatch', 'cpWatchSettings']) c[k] = () => {};
+  const draw = () => { if (['reg', 'two', 'one'].includes(c.state.tab)) { c.renderVals(); c.componentDidUpdate(); } };
+  await new Promise(res => { const tick = () => { draw(); if (!c._cpBatch || Date.now() - t0 > 120000) return res(); setTimeout(tick, 40); }; setTimeout(tick, 40); });
+  await new Promise(r => setTimeout(r, 250)); draw();
   return { errs: (c.state.cpErrs || []).filter(e => e.kind === 'err' && e.msg && !/^end of do-file/.test(e.msg)), text: c.state.conLog.map(d => { try { return c.conTable(d, 'stata') || d.tbl || d.res || ''; } catch (e) { return d.tbl || ''; } }).join('\n') };
 }
 
@@ -63,7 +66,7 @@ function roles(info) {
 }
 const OPTS = { summary_t1: { n1: 25, mean1: 10.2, sd1: 3.1, null: 9 }, summary_t2: { n1: 25, mean1: 10.2, sd1: 3.1, n2: 30, mean2: 8.7, sd2: 2.5 }, summary_tp: { pairs: 20, meanDifference: 1.3, sdDifference: 2.2, null: 0 }, bootstrap: { repetitions: 200 }, permutation: { repetitions: 499 },
   // build .150: the planning pages at a given n (the power), except the means page (the sample size)
-  power_prop: { sample: 100 }, power_corr: { sample: 50 }, power_anova: { sample: 30 }, precision: { population: 10000, designEffect: 1.5, responseRate: 0.6 }, gof: { expected: '0.2, 0.3, 0.5' } };
+  power_prop: { sample: 100 }, power_corr: { sample: 50 }, power_anova: { sample: 30 }, precision: { population: 10000, designEffect: 1.5, responseRate: 0.6 }, gof: { expected: '0.2, 0.3, 0.5' }, contrasts: { contrasts: '1 -0.5 -0.5\n0 1 -1' } };
 
 // what each page's logged Stata does in the console today
 const R = 'runs', CM = 'comment';
@@ -71,14 +74,14 @@ const EXPECT = {
   summary_t1: R, summary_t2: R, summary_tp: R,
   prop1: R, prop2: R, binomial: R, gof: R, fisher: R, mcnemar: R, mcnemar_exact: R,
   mannwhitney: R, signedrank: R, kruskal: R, friedman: R,   // build .151: gof, friedman, welch_anova, gameshowell, pairwise
-  welch_anova: R, factorial: R, ancova: R, repeated: R, tukey: R, gameshowell: R, dunnett: R, contrasts: CM, pairwise: R,
-  multinomial: R, probit: R, negbin: R, hurdle: CM, zeroinfl: R, robustreg: CM, quantile: R, spline: CM, gam: CM,
+  welch_anova: R, factorial: R, ancova: R, repeated: R, tukey: R, gameshowell: R, dunnett: R, contrasts: R, pairwise: R,
+  multinomial: R, probit: R, negbin: R, hurdle: R, zeroinfl: R, robustreg: R, quantile: R, spline: R, gam: CM,   // build .152: contrasts, hurdle, robustreg, spline, classification; gam and tree have no Stata command
   mixed: R, glmm: R, panel_fe: R, panel_re: R, panel_dynamic: /"xtabond2" is not a Stata command/,
   decompose: CM, naive: CM, snaive: CM, drift: CM, ets: CM, arima: CM, sarima: CM, tsreg: CM, ardl: CM, var: CM, vecm: CM, breaks: CM, countts: CM,
   km: R, cox: R, survreg: R, pca: R, efa: R,
   bootstrap: R, permutation: R, power_t: R, power_prop: R, power_corr: R, power_anova: R, precision: R,   // build .150: power, ciwidth
   survey_desc: R, survey_test: R, impute: R, missing: R,
-  ridge: R, lasso: R, elastic: R, tree: CM, classification: CM, kmeans: R, hierarchical: R,
+  ridge: R, lasso: R, elastic: R, tree: CM, classification: R, kmeans: R, hierarchical: R,
   merge: /cannot open other files/, append: /cannot open other files/, long: R, wide: R, duplicates: R,   // build .145
 };
 // the page's numbers the console must print too (value, significant digits compared)
@@ -98,6 +101,12 @@ const AGREE = {
   welch_anova: r => [...col(r, 'Test', 'Statistic').map(v => [v, 5]), ...col(r, 'Test', 'P').map(v => [v, 2]), ...r.tables.find(t => t.title === 'Test').rows.map(q => [Number(String(q[1]).split(',')[1]), 5])],
   gameshowell: r => ['Difference', 'DF', 'P.adjusted', 'Lower', 'Upper'].flatMap(k => col(r, 'Games–Howell simultaneous comparisons', k).map(v => [v, k === 'P.adjusted' ? 2 : 4])),
   pairwise: r => r.tables.find(t => t.title === 'Adjusted pairwise p-values').rows.flat().filter(v => typeof v === 'number').map(v => [v, 7]),
+  // build .152: lincom, tnbreg, mkspline, roctab, brier, and Huber's weights by repeated regress
+  contrasts: r => ['Estimate', 'SE', 'P.adjusted'].flatMap(k => col(r, 'Planned contrasts', k).map(v => [v, 5])),
+  classification: r => [...col(r, 'Classification performance', 'Value').map(v => [v, 4]), ...r.tables.find(t => t.title === 'Confusion matrix').rows.flat().filter(v => typeof v === 'number').map(v => [v, 3])],
+  hurdle: r => [...col(r, 'count component', 'Estimate').slice(0, 3), ...col(r, 'count component', 'Std. Error').slice(0, 3), ...col(r, 'zero component', 'Estimate'), ...col(r, 'zero component', 'Std. Error')].map(v => [v, 4]),
+  spline: r => [[col(r, 'Analysis of variance', 'F value').at(-1), 3], [r.tables.find(t => t.title === 'Analysis of variance').rows.at(-1)[2], 6]],   // the page's table is sequential, so the last F only
+  robustreg: r => [...col(r, 'Coefficients', 'Value').map(v => [v, 4]), ...col(r, 'Coefficients', 'Std. Error').map(v => [v, 3])],   // R's rlm stops a little earlier (accuracy 1e-4)
   // build .147: the pages that ran on the Tests engine only
   repeated: r => [...col(r, 'Repeated-measures ANOVA', 'F value').map(v => [v, 2]), ...['GG eps', 'HF eps', 'Pr(>F)', 'Pr(>F[GG])'].flatMap(k => col(r, 'Repeated-measures ANOVA', k)).map(v => [v, 3])],
   zeroinfl: r => [...col(r, 'count component', 'Estimate'), ...col(r, 'zero component', 'Estimate')].map(v => [v, 4]), panel_re: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]),
@@ -150,11 +159,13 @@ test('every chart type: its Print-in-console Stata runs in the console (or is a 
     heatmap: [{ x: 'grp', group: 'grp2', y: 'y' }, /"heatplot" is not a Stata command/],
   };
   const c = await fresh(), problems = []; c.state = { ...c.state, tsT: 't', tsU: '' };
-  for (const [id, [cfg, want]] of Object.entries(CH)) {
-    let k; try { k = c.cpChartCmd(id, cfg); } catch (e) { problems.push(id + ': ' + e.message); continue; }
+  const one = async ([id, [cfg, want]]) => {
+    let k; try { k = c.cpChartCmd(id, cfg); } catch (e) { problems.push(id + ': ' + e.message); return; }
     const r = await runDo(k.stata);
     if (want instanceof RegExp) { if (!r.errs.some(e => want.test(e.msg))) problems.push(id + ': expected the gap ' + want + ', got ' + (r.errs[0] ? r.errs[0].msg.slice(0, 100) : 'no error') + ' — update the test and CONSOLE-COVERAGE.md'); }
     else if (r.errs.length) problems.push(id + ': ' + r.errs[0].cmd + ' → ' + r.errs[0].msg.slice(0, 140));
-  }
+  };
+  const queue = Object.entries(CH); await Promise.all(Array.from({ length: 8 }, async () => { while (queue.length) await one(queue.shift()); }));
+  problems.sort();
   assert.deepEqual(problems, []);
 });

@@ -20,10 +20,18 @@
     let t = Math.abs(v) >= 1e15 || (Math.abs(v) < 1e-5 && v !== 0) ? v.toExponential(7).replace(/\.?0+e/, 'e').replace(/e([+-])(\d)$/, 'e$10$2') : String(+v.toPrecision(8));
     return t.replace(/^(-?)0\./, '$1.');
   }
+  // build .152: %w.0g shows as many digits as the width holds: w - 2 significant ones, at most 16 (%9.0g: .6666667,
+  // %21.0g: 3333333333.333333), and an exponent when the number is too large or too small for that
+  cqG0(v, w) {
+    if (v === 0) return '0'; const a = Math.abs(v), cap = Math.max(1, w - 2), p = Math.min(16, cap), ex = () => v.toExponential(Math.max(0, Math.min(15, w - 7))).replace(/e([+-])(\d)$/, 'e$10$2');
+    if (Number(a.toPrecision(p)) >= Math.pow(10, cap)) return ex(); let t;
+    if (a >= 1) t = String(Number(v.toPrecision(p))); else { const lead = -Math.floor(Math.log10(a)) - 1, dec = Math.min(cap, lead + p); if (cap - lead < Math.max(1, w - 6)) return ex(); t = v.toFixed(Math.min(100, dec)).replace(/\.?0+$/, ''); }
+    return t.replace(/^(-?)0\./, '$1.');
+  }
   cqFmt(v, f) {
     const m = String(f || '').match(/^%(-)?(\d+)\.(\d+)([fgec])(c)?$/); if (!m || typeof v !== 'number') return this.cqNum(v);
     if (!Number.isFinite(v)) return '.'.padStart(+m[2]);
-    const d = +m[3]; let t = m[4] === 'f' ? v.toFixed(d) : m[4] === 'e' ? v.toExponential(d) : this.cqNum(+v.toPrecision(Math.max(1, d || 8)));
+    const d = +m[3]; let t = m[4] === 'f' ? v.toFixed(d) : m[4] === 'e' ? v.toExponential(d) : d ? this.cqNum(+v.toPrecision(d)) : this.cqG0(v, +m[2]);
     if (m[5]) t = t.replace(/^(-?\d+)/, x => Number(x).toLocaleString('en-US'));
     return m[1] ? t.padEnd(+m[2]) : t.padStart(+m[2]);
   }

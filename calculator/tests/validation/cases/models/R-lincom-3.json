@@ -1,0 +1,30 @@
+{
+  "id": "R-lincom-3",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] lincom",
+    "where": "Remarks and examples, example 3: after mlogit",
+    "url": "https://www.stata.com/manuals/rlincom.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/sysdsn1.dta",
+  "commands": ["mlogit insure age male nonwhite i.site, nolog", "lincom [Prepaid]male + [Prepaid]nonwhite", "lincom [Prepaid]male + [Prepaid]nonwhite, rrr"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "[Prepaid]male + [Prepaid]nonwhite": "0"
+      },
+      "rows": {
+        "(1)": ["1.53647", ".3272489", "4.70", "0.000", ".8950741", "2.177866"]
+      }
+    },
+    {
+      "after": 2,
+      "rows": {
+        "(1)": ["4.648154", "1.521103", "4.70", "0.000", "2.447517", "8.827451"]
+      }
+    }
+  ],
+  "status": "gap",
+  "note": "mlogit's coefficients are not kept for lincom and test yet: the calculator says \"last estimates not found\". lincom runs after regress, logit, logistic, probit, ologit, oprobit, poisson, nbreg, glm, tnbreg and tpoisson."
+}

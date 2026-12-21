@@ -1,0 +1,40 @@
+{
+  "id": "R-tnbreg-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] tnbreg",
+    "where": "Remarks and examples, example 2: a truncation point for each observation",
+    "url": "https://www.stata.com/manuals/rtnbreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/medproviders.dta",
+  "commands": ["tnbreg los died hmo type2-type3, ll(minstay) vce(cluster hospital) nolog"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "2,144",
+        "Wald chi2(4)": "15.22",
+        "Prob > chi2": "0.0043",
+        "Log pseudolikelihood": "-7864.0928",
+        "Pseudo R2": "0.0007"
+      },
+      "rows": {
+        "died": [".078104", ".0303598", "2.57", "0.010", ".0185998", ".1376081"],
+        "hmo": ["-.0731132", ".0368897", "-1.98", "0.047", "-.1454158", "-.0008107"],
+        "type2": [".0294132", ".0390166", "0.75", "0.451", "-.047058", ".1058845"],
+        "type3": [".0626348", ".0540123", "1.16", "0.246", "-.0432273", ".168497"],
+        "_cons": ["3.014964", ".0290895", "103.64", "0.000", "2.95795", "3.071978"],
+        "/lnalpha": ["-.996512", ".0828691", "-1.158932", "-.8340916"],
+        "alpha": [".3691649", ".0305923", ".313821", ".4342688"]
+      },
+      "converged": {
+        "rows": {
+          "/lnalpha": [null, ".08286838"],
+          "alpha": [".36916521", ".03059212", ".31382177", ".43426863"]
+        }
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Stata stops iterating at its default tolerance, so its printed ln(alpha), alpha and their standard errors differ in the 7th digit from the fully converged fit. A Newton fit in R (score from dnbinom and pnbinom, steps below 1e-12) gives se(ln alpha) = .082868381, alpha = .369165211 (.030592123) [.313821775, .434268633], as the calculator does."
+}

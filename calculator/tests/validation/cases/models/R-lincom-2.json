@@ -1,0 +1,67 @@
+{
+  "id": "R-lincom-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] lincom",
+    "where": "Remarks and examples, example 2: odds ratios",
+    "url": "https://www.stata.com/manuals/rlincom.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw3.dta",
+  "commands": ["logit low age lwd i.race smoke ptd ht ui", "lincom 2.race + smoke, or", "lincom smoke - 2.race, or", "logistic low i.race ht ui ptd c.age##lwd smoke##lwd", "lincom 1.smoke + 1.smoke#1.lwd", "lincom 1.lwd + 30*1.lwd#c.age", "lincom _b[1.lwd] + 30*_b[1.lwd#c.age]"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "LR chi2(8)": "37.12",
+        "Log likelihood": "-98.777998"
+      },
+      "rows": {
+        "Black": ["1.073456", ".5150753"],
+        "_cons": ["-1.216781", ".9556797"]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "[low]2.race + [low]smoke": "0"
+      },
+      "rows": {
+        "(1)": ["6.557805", "4.744692", "2.60", "0.009", "1.588176", "27.07811"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "- [low]2.race + [low]smoke": "0"
+      },
+      "rows": {
+        "(1)": [".7662425", ".4430176", "-0.46", "0.645", ".2467334", "2.379603"]
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "[low]1.smoke + [low]1.smoke#1.lwd": "0"
+      },
+      "rows": {
+        "(1)": [".7755022", ".574951", "-0.34", "0.732", ".1813465", "3.316323"]
+      }
+    },
+    {
+      "after": 5,
+      "values": {
+        "[low]1.lwd + 30*[low]1.lwd#c.age": "0"
+      },
+      "rows": {
+        "(1)": ["14.7669", "13.5669", "2.93", "0.003", "2.439264", "89.39633"]
+      }
+    },
+    {
+      "after": 6,
+      "rows": {
+        "(1)": ["14.7669", "13.5669", "2.93", "0.003", "2.439264", "89.39633"]
+      }
+    }
+  ],
+  "status": "ok"
+}

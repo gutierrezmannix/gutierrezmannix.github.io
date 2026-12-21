@@ -209,6 +209,49 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .152 — `lincom`, `tnbreg`, `tpoisson`, `roctab`, `brier`, `mkspline`; the last pages log Stata code
+
+The last five Tests ▾ pages that can have Stata code now log it, and the console runs it (`src/console-models.js`):
+
+| Page | What it logs |
+|---|---|
+| Planned contrasts | `regress y ibn.group, noconstant`, one `lincom` per contrast, and the adjusted p-values |
+| Hurdle | `logit` for any count at all, then `tnbreg …, ll(0)` (or `tpoisson`) for the counts above 0 |
+| Natural spline | `mkspline …, cubic knots()` with the page's own knots, `regress`, and `test` for each curve |
+| Robust regression | least squares repeated with Huber's weights (`regress … [aweight = w]`), and R's standard errors |
+| Classification check | `roctab`, `brier`, the table at the cutoff, accuracy, sensitivity, specificity, and the tenths |
+
+The GAM and the decision tree have no Stata command. Their comment says so and names what comes closest.
+
+**The new commands**
+
+- **`lincom exp [, or irr rrr hr eform coef level(#)]`** after `regress`, `logit`, `logistic`, `probit`, `ologit`,
+  `oprobit`, `poisson`, `nbreg`, `glm`, `tnbreg` and `tpoisson`. It leaves `r(estimate)`, `r(se)`, `r(p)`, `r(lb)`,
+  `r(ub)`. Not after `mlogit` yet.
+- **`tnbreg` and `tpoisson y x… [, ll(#|var) exposure() offset() vce() irr noconstant]`**: count models for values above a
+  truncation point. `predict` gives `n` (the default), `ir`, `cm` (the mean of the counts above the point), `xb` and
+  `stdp`; `margins`, `test`, `lincom` and `estat ic` work after them. Not available: `ul()`, `dispersion(constant)`.
+- **`roctab outcome rating [, detail table hanley bamber binomial level(#)]`**, **`brier outcome forecast [, group(#)]`**.
+- **`mkspline`**: restricted cubic splines (`cubic`, `nknots()`, `knots()`), and linear ones at given knots or in equal
+  pieces (`pctile`, `marginal`, `displayknots`).
+
+**Closer to Stata**
+
+- `test` and `lincom` name the equation after a model that has one: `[low]smoke = 0` after `logit`, `poisson` and the
+  like. An interaction is named with its factors first, `1.lwd#c.age`.
+- `quietly regress`, `quietly logit` and `quietly poisson` fit the model without opening the Regression page.
+- `e(rmse)`, `e(r2)`, `e(rss)` and `e(mss)` were missing after a `regress` that the console fits itself (`noconstant`, `ibn.`, analytic weights).
+- `display %9.0g x` and the other `%w.0g` formats show as many digits as the width holds: `%9.0g` gives .6666667 (it gave
+  .66666667), and `%21.0g` up to 16 digits (it stopped at 8, and rounded large numbers).
+- The Classification check page's calibration table has ten groups. The smallest prediction used to be a group of its own.
+
+**Checked against the Stata 19 manual.** The worked examples of `[R] lincom`, `tnbreg`, `tpoisson`, `roctab` and `brier` are
+validation cases, and every number matches. Writing them down corrected three first drafts before this build was published:
+Hanley's and Bamber's standard errors in `roctab`, and `brier`'s minimum and excess forecast variance. The manual's text
+defines that pair the other way round from what `brier` prints; the calculator prints what `brier` prints. In 2 examples
+Stata stops iterating a step early, and the calculator prints the fully converged 7th digit. `tests/console-models.test.mjs`
+has the comparison with R (`lm`, `glm`, `splines::ns`, `pROC`, `pscl::hurdle`).
+
 ## Build .151 — results inside expressions; rows numbered as Stata numbers them; five more pages
 
 **Results in expressions.** What a command leaves behind can be used in the next one, as in a do-file:

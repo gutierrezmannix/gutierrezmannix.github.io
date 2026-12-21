@@ -1,0 +1,33 @@
+{
+  "id": "R-tpoisson-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] tpoisson",
+    "where": "Remarks and examples, example 2: truncated at 10",
+    "url": "https://www.stata.com/manuals/rtpoisson.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/probe.dta",
+  "commands": ["tpoisson failures i.probe depth width, ll(10) nolog"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "88",
+        "LR chi2(5)": "73.70",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-239.35746",
+        "Pseudo R2": "0.1334",
+        "lower": "10"
+      },
+      "rows": {
+        "2": ["-.1113037", ".1019786", "-1.09", "0.275", "-.3111781", ".0885707"],
+        "3": [".0114339", ".1036032", "0.11", "0.912", "-.1916245", ".2144924"],
+        "4": [".4254115", ".0841277", "5.06", "0.000", ".2605242", ".5902989"],
+        "depth": ["-.0005034", ".0033375", "-0.15", "0.880", "-.0070447", ".006038"],
+        "width": [".0330225", ".015573", "2.12", "0.034", ".0025001", ".063545"],
+        "_cons": ["2.714025", ".0752617", "36.06", "0.000", "2.566515", "2.861536"]
+      }
+    }
+  ],
+  "status": "ok"
+}

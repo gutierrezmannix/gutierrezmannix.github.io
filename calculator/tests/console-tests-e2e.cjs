@@ -3,7 +3,8 @@
 // The Lasso and Multiple imputation pages' logged code runs as a do-file and prints Stata's tables in the console;
 // splitsample's and cluster generate's variables reach the Variables list and Browse, and ↶ Undo removes them;
 // repeated-measures anova adds its epsilon table under the anova table. Build .150: the means planning page's power
-// twomeans, and power onecorrelation typed in the console's box, print Stata's sample sizes. Made-up data only (some
+// twomeans, and power onecorrelation typed in the console's box, print Stata's sample sizes. Build .152: the hurdle and
+// natural spline pages' code fits logit and regress on the Regression page and carries on. Made-up data only (some
 // cells blank).
 // GM26_SHOTS=dir saves screenshots. Fails on any console error.
 const { chromium } = require('playwright'); const path = require('path'), os = require('os'), fs = require('fs');
@@ -75,6 +76,16 @@ const { chromium } = require('playwright'); const path = require('path'), os = r
   e = await runDo('encode grp, generate(gnum)\nregress y x1 x2 i.gnum\nquietly generate double e151 = y - (_b[_cons] + _b[x1]*x1 + _b[x2]*x2 + _b[2.gnum]*(gnum == 2) + _b[3.gnum]*(gnum == 3)) if !missing(x1)\nquietly summarize e151\ndisplay "check " %12.8f r(sd)*sqrt((r(N) - 1)/e(df_r)) - e(rmse) " " %9.4f 1 - e(rss)/(e(rss) + e(mss)) - e(r2)\nereturn list');
   const L151 = await p.evaluate(k => window.__c.state.conLog.slice(k).map(d => d.tbl || '').join('\n'), n0);
   check(!e.length && /check\s+-?0?\.?0{0,8}\s*-?0?\.0000/.test(L151.replace(/-0\./g, '0.')) && /e\(r2\) =/.test(L151), 'after regress, residuals built from _b[] give e(rmse), and ereturn list prints e(r2)' + (e.length ? ': ' + e.join(' | ') : ' ' + (L151.match(/check.*/) || [''])[0]));
+  // build .152: pages whose code fits a model with the Regression page (regress, logit) and goes on from it
+  const tables = id => p.evaluate(i => { const c = window.__c, info = c.asCatalog().find(x => x.id === i), r = c._E.gmRun(c.asPacket(info, c.state.analysisPages[i])); return r.tables.map(t => ({ title: t.title, columns: t.columns, rows: t.rows.slice(0, 12) })); }, id);
+  const logged = k => p.evaluate(j => { const c = window.__c; return c.state.conLog.slice(j).map(d => { try { return c.conTable(d, 'stata') || d.tbl || ''; } catch (x) { return d.tbl || ''; } }).join('\n'); }, k), nLog = () => p.evaluate(() => window.__c.state.conLog.length);
+  const has = (t, v, k) => { const a = Math.abs(v), tol = 0.6 * Math.pow(10, Math.floor(Math.log10(a)) - k + 1); return (t.match(/\d*\.\d+(?:e[-+]?\d+)?/g) || []).some(x => Math.abs(Number(x) - a) <= tol); };
+  await runDo('generate k = floor(abs(x2)*1.6)'); code = await pageCode('hurdle', { y: ['k'], predictors: ['x1', 'y'] }); let T = await tables('hurdle'), n1 = await nLog(); e = await runDo(code); let out = await logged(n1);
+  const z = T.find(t => /zero component/.test(t.title)).rows, ct = T.find(t => /count component/.test(t.title)).rows.slice(0, 3);
+  check(!e.length && /logit any_k x1 y/.test(code) && z.every(r => has(out, r[1], 5) && has(out, r[2], 4)), 'hurdle: logit prints the page\'s zero part (' + z.map(r => r[1].toFixed(4)).join(', ') + ')' + (e.length ? ': ' + e.join(' | ') : ''));
+  check(ct.every(r => has(out, r[1], 3)) && /Truncated negative binomial regression/.test(out), 'and tnbreg its count part (' + ct.map(r => r[1].toFixed(4)).join(', ') + ')');
+  code = await pageCode('spline', { y: ['y'], predictors: ['x1', 'x2'] }); T = await tables('spline'); n1 = await nLog(); e = await runDo(code); out = await logged(n1); const av = T.find(t => t.title === 'Analysis of variance').rows; if (shots) { await consoleText(); await p.screenshot({ path: path.join(shots, 'spline-console.png') }); }
+  check(!e.length && has(out, av[av.length - 1][2], 6) && out.includes(av[av.length - 2][4].toFixed(2)), 'natural spline: mkspline, regress and test give the page\'s residual sum of squares and last F (' + av[av.length - 2][4].toFixed(2) + ')' + (e.length ? ': ' + e.join(' | ') : ''));
   check(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails.length ? fails.length + ' FAIL' : 'all ok');

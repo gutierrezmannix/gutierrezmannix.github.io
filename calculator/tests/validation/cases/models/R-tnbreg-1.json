@@ -1,0 +1,34 @@
+{
+  "id": "R-tnbreg-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] tnbreg",
+    "where": "Remarks and examples, example 1",
+    "url": "https://www.stata.com/manuals/rtnbreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/medpar.dta",
+  "commands": ["tnbreg los died hmo type2-type3, vce(cluster provnum) nolog"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "1,495",
+        "Wald chi2(4)": "36.01",
+        "Prob > chi2": "0.0000",
+        "Log pseudolikelihood": "-4737.535",
+        "Pseudo R2": "0.0139",
+        "Truncation point": "0"
+      },
+      "rows": {
+        "died": ["-.2521884", ".061533", "-4.10", "0.000", "-.3727908", "-.1315859"],
+        "hmo": ["-.0754173", ".0533132", "-1.41", "0.157", "-.1799091", ".0290746"],
+        "type2": [".2685095", ".0666474", "4.03", "0.000", ".137883", ".3991359"],
+        "type3": [".7668101", ".2183505", "3.51", "0.000", ".338851", "1.194769"],
+        "_cons": ["2.224028", ".034727", "64.04", "0.000", "2.155964", "2.292091"],
+        "/lnalpha": ["-.630108", ".0764019", "-.779853", "-.480363"],
+        "alpha": [".5325343", ".0406866", ".4584734", ".6185588"]
+      }
+    }
+  ],
+  "status": "ok"
+}
