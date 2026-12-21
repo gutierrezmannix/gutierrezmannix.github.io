@@ -161,7 +161,7 @@
   }
 
   // ---------- preserve / restore: the whole dataset, and what the page shows of it
-  cdState() { const S = this.state, st = {}; ['cols', 'treat', 'hiddenVars', 'genTags', 'weightVar', 'exploreVar', 'xVar', 'yVar', 'depVar', 'predictors', 'nvCur', 'flt', 'regCl', 'svyStrata', 'svyPsu', 'subg', 'tsT', 'tsU', 'tsDelta', 'tsFmt', 'tsFmtVar'].forEach(k => { st[k] = S[k]; }); return st; }
+  cdState() { const S = this.state, st = {}; ['cols', 'treat', 'hiddenVars', 'genTags', 'weightVar', 'exploreVar', 'xVar', 'yVar', 'depVar', 'predictors', 'nvCur', 'flt', 'regCl', 'svyStrata', 'svyPsu', 'subg', 'tsT', 'tsU', 'tsDelta', 'tsFmt', 'tsFmtVar', 'tsFreq', 'tsInputMode', 'tsTarget', 'tsAggregate'].forEach(k => { st[k] = S[k]; }); return st; }   // build .149: and the tab's reading of the dates, which tsset sets
   cdCopyRaw() {
     const raw = this._raw, vl = {}; if (raw.vlabs) for (const k of Object.keys(raw.vlabs)) { const m = raw.vlabs[k]; vl[k] = m instanceof Map ? new Map(m) : m; }
     return { n: raw.n, names: raw.names.slice(), labels: raw.labels.slice(), vlabs: vl, stype: Object.assign({}, raw.stype || {}), fmts: Object.assign({}, raw.fmts || {}), vfmts: Object.assign({}, raw.vfmts || {}), cols: raw.cols.map(c => Object.assign({}, c)), st: this.cdState() };

@@ -59,8 +59,8 @@ async function run(c, text) {
   return { errs: (c.state.cpErrs || []).slice(e0).filter(e => e.kind === 'err' && e.msg && !/^end of do-file/.test(e.msg)).map(e => e.msg), text: c.state.conLog.slice(l0).map(d => { try { return c.conTable(d, 'stata') || d.tbl || d.res || ''; } catch (e) { return d.tbl || ''; } }).join('\n') };
 }
 // the Time series tab with these settings, after Run: what it shows, its logged code and its fitted coefficients
-async function tab(st, pre) {
-  const c = await fresh(); if (pre) await run(c, pre);
+async function tab(st, pre, csv = CSV) {
+  const c = await fresh(csv); if (pre) await run(c, pre);
   c.state = { ...c.state, tab: 'ts', cpOpen: false, ...st }; c._memo = {}; c.renderVals(); c.tsRunNow(); const v = c.renderVals();
   const fit = Object.entries(c._memo || {}).find(([k]) => k.startsWith('ts|' + c._tsSig))?.[1];   // the fit of the current settings
   return { c, v, L: c._tsLast, coefs: fit && fit.coefs };
@@ -186,3 +186,51 @@ test('Time series tab: its logged Stata runs in the console and gives the tab\'s
   const R = [[0.4426514, 0.025523], [0.0074915, 0.0037281], [-0.0428698, 0.029368], [0.0116159, 0.0050124]];
   coefs.forEach((k, i) => { assert.ok(Math.abs(k.b - R[i][0]) < 1e-7, k.term + ' vs R'); assert.ok(Math.abs(k.se - R[i][1]) < 1e-6, k.term + ' SE vs R'); });
 });
+
+// build .149: weeks with no survey stop the run until they are filled, or the user chooses "Fit with the gaps": the
+// observed weeks are fitted, the trend still counts the missing ones, a lag or change right after a gap is missing
+// (Stata's L. and D.), and newey takes force, whose Newey–West sums run over the observed weeks in time order. R
+// reference (the tab's R script run in R; lm + sandwich::NeweyWest on the rows), two weeks not fielded:
+//   level: (Intercept) .4268882 (.0247701), trend .0090017 (.0021003)
+//   AR1 + event 2019-10-03: (Intercept) .6439657 (.1201416), trend .0065587 (.0068528), post -.0207681 (.0787281),
+//   since .0133105 (.0074192), lag -.4130316 (.2894989)
+test('Time series tab: weeks with no survey — fit with the gaps, as Stata\'s newey …, force, and R', async () => {
+  const GAP = survey([5, 12]);
+  let { c, L, coefs } = await tab(SHARE, '', GAP);
+  assert.match(c.state.tsRunMsg, /^Not run: 2 missing period\(s\) inside the analysis range[\s\S]*choose “Fit with the gaps” there/);
+  const cases = [
+    [{ ...SHARE, tsGapFit: true }, [[0.4268882, 0.0247701], [0.0090017, 0.0021003]]],
+    [{ ...SHARE, tsGapFit: true, tsAr1: true, tsEv: '2019-10-03' }, [[0.6439657, 0.1201416], [0.0065587, 0.0068528], [-0.0207681, 0.0787281], [0.0133105, 0.0074192], [-0.4130316, 0.2894989]]],
+    [{ ...SHARE, tsGapFit: true, tsTr: 'diff' }, null],
+    [{ ...SHARE, tsGapFit: true, tsTr: 'pct', tsAr1: true }, null],
+    [{ ...SHARE, tsGapFit: true, tsU: 'state', tsAll: true }, null]
+  ];
+  for (const [st, R] of cases) {
+    ({ c, L, coefs } = await tab(st, '', GAP));
+    assert.ok(coefs && coefs.length >= 2, 'the tab fits with the gaps: ' + JSON.stringify(st));
+    const fit = Object.entries(c._memo || {}).find(([k]) => k.startsWith('ts|' + c._tsSig))[1];
+    assert.ok(fit.gaps && fit.lb === null && fit.acf === null && Number.isNaN(fit.dw) && fit.adf.every(a => a.error), 'the tests that need consecutive periods are left out');
+    if (st.tsU) assert.match(L.stata, /\nregress gmts_outcome c\.gmts_trend i\.gmts_unit, vce\(cluster gmts_unit\)\n/);
+    else assert.match(L.stata, /\* missing periods stay missing; force: [^\n]*\nnewey gmts_outcome [^\n]*, lag\(\d+\) force\n/);
+    const c2 = await fresh(GAP), r = await run(c2, L.stata);
+    assert.deepEqual(r.errs, [], 'the logged Stata runs: ' + JSON.stringify(st));
+    assert.match(r.text, /Time variable: gmts_time, 18jul2019 to 12dec2019, but with gaps/);
+    if (!st.tsU) for (const k of coefs) assert.ok(r.text.includes(g(k.b)) && r.text.includes(g(k.se)), k.term + ' ' + g(k.b) + ' (' + g(k.se) + ') in the console: ' + JSON.stringify(st));
+    if (R) coefs.forEach((k, i) => { assert.ok(Math.abs(k.b - R[i][0]) < 1e-7 && Math.abs(k.se - R[i][1]) < 1e-6, k.term + ' vs R: ' + k.b + ' (' + k.se + ')'); });
+  }
+  // with AR1 a lag right after a gap is missing: 20 weeks, 1 lost at the start and 2 after the gaps → 17 rows; R's lag
+  // is looked up by time, as Stata's L.
+  ({ c, L } = await tab({ ...SHARE, tsGapFit: true, tsAr1: true }, '', GAP));
+  assert.match(L.r, /d\[\["gmts_lag"\]\] <- d\[\["gmts_outcome"\]\]\[match\(paste\(d\[\["gmts_unit"\]\], d\[\["gmts_time"\]\] - 1\), paste\(d\[\["gmts_unit"\]\], d\[\["gmts_time"\]\]\)\)\]/);
+  assert.equal(Object.entries(c._memo || {}).find(([k]) => k.startsWith('ts|' + c._tsSig))[1].n, 17);
+});
+
+test('console: time-series operators after any operator and in if conditions; quoted text is left alone', async () => {
+  const c = await fresh();
+  const r = await run(c, 'gen wave_day = date(substr(ns_source_wave, 3, 8), "YMD")\ncollapse (mean) weight, by(wave_day)\ntsset wave_day, delta(7)\ngen double a = weight - L.weight\ngen double b = weight-L.weight\ngen double p = 100*(weight/L.weight-1)\ngen double q = weight if L.weight != 0\nreplace q = . if L.weight == 0\ngen s = "Washington D.C."\nassert a == b if !missing(a)\ncount if D.weight > 0');
+  assert.deepEqual(r.errs, []);
+  const col = v => Array.from(c._raw.cols[c._raw.names.indexOf(v)].a);
+  assert.equal(col('b').filter(Number.isFinite).length, 19); assert.equal(col('p').filter(Number.isFinite).length, 19);
+  assert.deepEqual(c._raw.cols[c._raw.names.indexOf('s')].a.slice(0, 1), ['Washington D.C.']);
+});
+

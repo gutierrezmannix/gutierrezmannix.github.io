@@ -4,7 +4,8 @@
 // mvdecode wall, mv(999)  (logged in the console); it says
 // the rows look like survey responses and its button picks the collapse; Share answering… shows the answers as chips;
 // Run fits the weekly share by state; the logged Stata, run in the console, prints the same estimates (regress with
-// clustered SEs). In the console, tsset on the text date stops with Stata's message and the lines that work.
+// clustered SEs). In the console, tsset on the text date stops with Stata's message and the lines that work. With two
+// weeks set aside, the run stops until "Fit with the gaps" is chosen; then newey …, force gives the same numbers.
 // Made-up data only, written to a temporary folder. GM26_SHOTS=dir saves screenshots. Fails on any console error.
 const { chromium } = require('playwright'); const path = require('path'), os = require('os'), fs = require('fs');
 (async () => {
@@ -67,6 +68,25 @@ const { chromium } = require('playwright'); const path = require('path'), os = r
   txt = await body(); if (shots) await p.screenshot({ path: path.join(shots, 'survey-console.png'), fullPage: false });
   const g = v => { const a = Math.abs(v), d = a >= 1 ? Math.max(0, 7 - (Math.floor(Math.log10(a)) + 1)) : 7; return v.toFixed(Math.min(7, d)).replace(/0+$/, '').replace(/\.$/, '').replace(/^(-?)0\./, '$1.'); };
   check(!!coefs && coefs.every(([, bb, se]) => txt.includes(g(bb)) && txt.includes(g(se))), 'the console prints the tab\'s estimates and SEs (' + (coefs || []).map(([t, bb, se]) => t + ' ' + g(bb) + ' (' + g(se) + ')').join('; ') + ')');
+  // build .149: two weeks with no survey (set aside with drop if): the run stops until they are filled or fitted
+  e = await runDo('drop if inlist(ns_source_wave, "ns20190822", "ns20191010")'); check(!e.length, 'two waves set aside' + (e.length ? ': ' + e.join(' | ') : ''));
+  await p.evaluate(() => window.__c.setState({ tab: 'ts', cpOpen: false, mfMobile: 'analysis', tsU: '', tsAll: false, tsSel: [], tsGapFit: false })); await p.waitForTimeout(1200);
+  await p.locator('[data-testid=time-series-run]').scrollIntoViewIfNeeded();
+  await p.locator('[data-testid=time-series-run]').click(); await p.waitForTimeout(1500); txt = await body();
+  check(/2 missing period\(s\) inside the analysis range[\s\S]*Fit with the gaps/.test(txt), 'with two weeks missing, the run stops and points to “Fit with the gaps”');
+  await p.locator('[data-testid=ts-gap-fit]').click(); await p.waitForTimeout(700);
+  check(/Unfilled periods stay missing\. The trend still counts them/.test(await body()), 'the panel says what fitting with the gaps does');
+  await p.locator('[data-testid=time-series-run]').click(); await p.waitForTimeout(2500); txt = await body();
+  if (shots) await p.screenshot({ path: path.join(shots, 'survey-gaps.png'), fullPage: false });
+  check(/fitted with 2 missing periods \(Newey–West as Stata’s newey …, force\)/.test(txt), 'the series is fitted with the gaps, and the result says how');
+  check(await p.evaluate(() => /ACF \/ PACF NEED CONSECUTIVE PERIODS/.test(document.body.textContent)), 'ACF / PACF say why they are not drawn');
+  check(await p.evaluate(() => [...document.querySelectorAll('path[stroke-opacity="0.55"]')].some(el => ((el.getAttribute('d') || '').match(/M/g) || []).length === 3)), 'the data line breaks at the two missing weeks');
+  const coefs2 = await p.evaluate(() => { const c = window.__c, m = (Object.entries(c._memo || {}).find(([k]) => k.startsWith('ts|' + c._tsSig)) || [])[1]; return m && m.coefs ? m.coefs.map(k => [k.term, k.b, k.se]) : null; });
+  const stata2 = await p.evaluate(() => window.__c._tsLast && window.__c._tsLast.stata);
+  check(/\nnewey gmts_outcome c\.gmts_trend, lag\(\d+\) force\n/.test(stata2), 'its Stata has newey …, force');
+  e = await runDo(stata2); check(!e.length, 'and runs in the console' + (e.length ? ': ' + e.join(' | ') : ''));
+  await p.evaluate(() => window.__c.setState({ cpOpen: true, tab: 'console' })); await p.waitForTimeout(2000); txt = await body();
+  check(!!coefs2 && coefs2.every(([, bb, se]) => txt.includes(g(bb)) && txt.includes(g(se))), 'the console prints the same estimates and SEs (' + (coefs2 || []).map(([t, bb, se]) => t + ' ' + g(bb) + ' (' + g(se) + ')').join('; ') + ')');
   check(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fails.length ? fails.length + ' FAIL' : 'all ok');

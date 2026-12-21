@@ -2881,6 +2881,9 @@ class Component extends DCLogic {
     const unit=setup.uv?this.vlabel(setup.uv,m.u)+' · ':'';
     return h('section',{className:'ts-gap',role:'group','aria-label':'Time step and missing periods'},
       h('div',{className:'ts-gap-title'},'MISSING PERIODS · '+miss.length+' inside the observed range · '+filled+' filled'),stepRow,stepNote,
+      // build .149: fit the observed periods and leave the others missing, as Stata's newey …, force (or fill them below)
+      h('div',{className:'ts-gap-row'},h('span',{className:'ts-gap-k'},'UNFILLED'),btn('Stop the run until they are filled',()=>this.setState({tsGapFit:false}),!S.tsGapFit),btn('Fit with the gaps (as Stata\u2019s newey \u2026, force)',()=>this.setState({tsGapFit:true}),!!S.tsGapFit,{'data-testid':'ts-gap-fit'})),
+      S.tsGapFit?h('p',{className:'ts-gap-note'},'Unfilled periods stay missing. The trend still counts them (a skipped '+per+' is still a '+per+'); a lag or change right after a gap is missing, as with Stata\u2019s L. and D.; the Newey\u2013West standard errors treat the observed periods as consecutive across a gap, as Stata\u2019s newey \u2026, force and R\u2019s NeweyWest() on the rows do. Durbin\u2013Watson, Ljung\u2013Box, ACF and ADF need consecutive periods and are not shown.'):null,
       h('div',{className:'ts-gap-row'},btn('◀ Previous',()=>go(ix-1),false,{'aria-label':'Previous missing period'}),h('span',{className:'ts-gap-pos',role:'status'},'Missing '+(ix+1)+' of '+miss.length),btn('Next ▶',()=>go(ix+1),false,{'aria-label':'Next missing period'}),btn('Next unfilled ▶▶',()=>go(nextOpen(ix)),false,{disabled:!open.length})),
       h('div',{className:'ts-gap-card'},
         h('div',{className:'ts-gap-what'},unit+lab(m.t)+(m.fill!==null?'  ·  filled with '+num(m.fill):'  ·  missing')),
@@ -8250,7 +8253,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-21.148') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-21.149') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9471,7 +9474,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-21.148 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-21.149 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -11132,7 +11135,7 @@ class Component extends DCLogic {
   }
 
   // ---------- preserve / restore: the whole dataset, and what the page shows of it
-  cdState() { const S = this.state, st = {}; ['cols', 'treat', 'hiddenVars', 'genTags', 'weightVar', 'exploreVar', 'xVar', 'yVar', 'depVar', 'predictors', 'nvCur', 'flt', 'regCl', 'svyStrata', 'svyPsu', 'subg', 'tsT', 'tsU', 'tsDelta', 'tsFmt', 'tsFmtVar'].forEach(k => { st[k] = S[k]; }); return st; }
+  cdState() { const S = this.state, st = {}; ['cols', 'treat', 'hiddenVars', 'genTags', 'weightVar', 'exploreVar', 'xVar', 'yVar', 'depVar', 'predictors', 'nvCur', 'flt', 'regCl', 'svyStrata', 'svyPsu', 'subg', 'tsT', 'tsU', 'tsDelta', 'tsFmt', 'tsFmtVar', 'tsFreq', 'tsInputMode', 'tsTarget', 'tsAggregate'].forEach(k => { st[k] = S[k]; }); return st; }   // build .149: and the tab's reading of the dates, which tsset sets
   cdCopyRaw() {
     const raw = this._raw, vl = {}; if (raw.vlabs) for (const k of Object.keys(raw.vlabs)) { const m = raw.vlabs[k]; vl[k] = m instanceof Map ? new Map(m) : m; }
     return { n: raw.n, names: raw.names.slice(), labels: raw.labels.slice(), vlabs: vl, stype: Object.assign({}, raw.stype || {}), fmts: Object.assign({}, raw.fmts || {}), vfmts: Object.assign({}, raw.vfmts || {}), cols: raw.cols.map(c => Object.assign({}, c)), st: this.cdState() };
@@ -15173,7 +15176,8 @@ class Component extends DCLogic {
     });
     return s;
   }
-  ctHasOps(s) { return /(^|[\s(#])(?:[LFDS]\d*)+(\([\d\s/]+\))?(?:[LFDS]\d*)*\.[A-Za-z_(]/i.test(String(s)); }   // build .137: also L(1/2)D.x
+  // build .137: also L(1/2)D.x; build .148 (.149): after any operator or bracket (y-L.y, 100*(y/L.y-1)), never inside "text"
+  ctHasOps(s) { return /(^|[^\w.])(?:[LFDS]\d*)+(\([\d\s/]+\))?(?:[LFDS]\d*)*\.[A-Za-z_(]/i.test(String(s).replace(/"[^"]*"/g, '""')); }
   // a variable's Stata date format (from the file, or tsset's daily … yearly)
   ctFmtOf(t) {
     const S = this.state; if (S.tsFmtVar === t && S.tsFmt) return S.tsFmt;
@@ -15297,11 +15301,12 @@ class Component extends DCLogic {
   ctExprOps(ex, extra) {
     if (!this.ctHasOps(ex)) return { ex };
     ex = this.ctChain(ex); let err = '';
-    const out = String(ex).replace(/(^|[^\w.])((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)/gi, (m0, a, op, v) => {
+    const swap = seg => seg.replace(/(^|[^\w.])((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)/gi, (m0, a, op, v) => {
       if (err) return m0;
       try { const nm = this.ctRef(op + '.' + v); if (!nm) return m0; const k = '__ts' + Object.keys(extra).filter(x => /^__ts/.test(x)).length; extra[k] = this._ctV[nm]; return a + k; }
       catch (er) { err = String(er.message || er); return m0; }
     });
+    const out = String(ex).split(/("[^"]*")/).map((seg, i) => i % 2 ? seg : swap(seg)).join('');   // build .149: text in quotes is left alone
     return err ? { error: err } : { ex: out };
   }
 
@@ -16539,7 +16544,10 @@ class Component extends DCLogic {
   stataStrUse(x) { if (!this._strRe) this._strRe = new RegExp('\\b(' + Object.keys(this.stataStrFns()).join('|') + ')\\s*\\(', 'i'); return this._strRe.test(String(x || '').replace(/"[^"]*"/g, '""')); }
   stataCond(expr, opt) {
     opt = opt || {};
-    const raw = this._raw, n = raw.n, src = (this.cdLiterals ? this.cdLiterals(String(expr)) : String(expr)).replace(/[“”]/g, '"').replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=').replace(/~=/g, '!=');
+    const raw = this._raw, n = raw.n, opsX = {};
+    let src = (this.cdLiterals ? this.cdLiterals(String(expr)) : String(expr)).replace(/[“”]/g, '"').replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=').replace(/~=/g, '!=');
+    // build .149: time-series operators in a condition (if L.x != 0, as the Time series tab's % change logs), after tsset
+    if (this.ctHasOps && this.ctExprOps && this.ctHasOps(src)) { const tt = this.ctExprOps(src, opsX); if (tt.error) return { error: tt.error }; src = tt.ex; }
     const toks = []; let i = 0;
     while (i < src.length) {
       const ch = src[i], rest = src.slice(i); if (/\s/.test(ch)) { i++; continue; }
@@ -16557,6 +16565,7 @@ class Component extends DCLogic {
     const SF = this.stataStrFns(), rx = opt.rx || (/regexs\s*\(/i.test(src) ? [] : null), ORD = ['first', 'second', 'third', 'fourth'];
     const isStrE = e => e.k === 'str' || (e.k === 'var' && !e.num) || (e.k === 'sfn' && e.F.out === 's') || (e.k === 'ar' && e.op === '+' && (isStrE(e.a) || isStrE(e.b)));
     const findVar = id => {
+      if (opsX[id]) return id;
       if (raw.names.includes(id)) return id;
       const ci = raw.names.filter(nm => nm.toLowerCase() === id.toLowerCase()); if (ci.length === 1) return ci[0];
       const ab = raw.names.filter(nm => nm.startsWith(id)); if (ab.length === 1) return ab[0];
@@ -16596,6 +16605,7 @@ class Component extends DCLogic {
           return { k: 'gfn', f, args, fn: F.f };
         }
         if (isOp(peek(), '(') && !raw.names.includes(t.v)) err('unknown function ' + t.v + '()');
+        if (opsX[t.v]) return { k: 'var', name: t.v, num: true, a: opsX[t.v] };   // an L.x / D.x column (opsX)
         const name = findVar(t.v), ci = raw.names.indexOf(name), num = raw.cols[ci].k === 'n', core = num ? this.numCore(name) || this.valsCore(name) : this.valsCore(name);
         return { k: 'var', name, num, a: core && (!num || core.kind === 'num') ? core.a : raw.cols[ci].a };
       }
@@ -19995,7 +20005,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-21.148') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-21.149') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -20406,7 +20416,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-21.148)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-21.149)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],
@@ -20645,8 +20655,8 @@ class Component extends DCLogic {
         }
         const uLab = setup.config.unit;
         const t0 = E.tsPeriod(S.tsT0, setup.effective), t1 = E.tsPeriod(S.tsT1, setup.effective);
-        const prepKey = JSON.stringify([S.tsStep, (S.tsFill || {})[this.tsFillSig()], S.tsRows, S.tsStat, S.tsW, S.tsId, S.dver, setup.mode, setup.frequency, setup.part, setup.source, S.tsSourceValue, setup.effective, S.tsAggregate, S.tsCount, S.tsPop, S.tsScale, tv, uv, yv, all, sel, avg, t0, t1, setup.shareVals || [], S.missingCodes, S.autoScreen]);   // build .148: the share's answers and the missing codes
-        const prep = this.memo('tsprep|' + prepKey, () => E.tsPrepare(Object.assign({}, setup.config, { selected: okU && !all ? new Set(sel) : null, start: t0, end: t1, average: avg, step: S.tsStep, fills: this.tsFillMap() })));
+        const prepKey = JSON.stringify([S.tsStep, (S.tsFill || {})[this.tsFillSig()], S.tsRows, S.tsStat, S.tsW, S.tsId, S.dver, setup.mode, setup.frequency, setup.part, setup.source, S.tsSourceValue, setup.effective, S.tsAggregate, S.tsCount, S.tsPop, S.tsScale, tv, uv, yv, all, sel, avg, t0, t1, setup.shareVals || [], S.missingCodes, S.autoScreen, !!S.tsGapFit]);   // build .148: the share's answers and the missing codes
+        const prep = this.memo('tsprep|' + prepKey, () => E.tsPrepare(Object.assign({}, setup.config, { selected: okU && !all ? new Set(sel) : null, start: t0, end: t1, average: avg, step: S.tsStep, fills: this.tsFillMap(), allowGaps: !!S.tsGapFit })));
         out.tsHasPreparation = true;
         const sourceText = setup.source ? setup.source + ' = ' + this.vlabel(setup.source, S.tsSourceValue) : 'all sources';
         const ruleText = ({ none: 'observations retained', sum: 'sum of original counts', mean: 'mean of original values (original measure units retained)', rate: 'sum of counts / one period-level population × ' + (S.tsScale || 100000) })[S.tsAggregate || 'none'];
@@ -20671,7 +20681,7 @@ class Component extends DCLogic {
           rangeErr = late.length ? 'The event (' + L(late[0]) + ') is after the last period with data (' + L(hi) + '), so nothing comes after it. Pick an event inside ' + L(lo) + '–' + L(hi) + '.' : early.length ? (early[0] === lo ? 'The event (' + L(lo) + ') is the first period with data, so there is no period before it to compare with. Pick a later event.' : 'The event (' + L(early[0]) + ') is before the first period with data (' + L(lo) + '), so nothing comes before it. Pick an event inside ' + L(lo) + '–' + L(hi) + '.') : ''; }
         const eventError = eventConflict ? 'The event variable changes within a unit. Supply one consistent encoded intervention date per unit.' : avg && evv ? 'For an average series, enter its common intervention date directly rather than selecting a unit event variable.' : evv && (!okU || prep.unit.some(u => !isFinite(events[String(u)]))) ? 'Each selected unit needs an observed encoded event date. Missing dates are not interpreted as untreated controls.' : '';
         const invalid = eventError || (badDate ? 'Enter dates as ' + out.tsPeriodFormat + '.' : (isFinite(t0) && isFinite(t1) && t0 > t1) ? 'The start period must not be after the end period.' : eventsVary ? 'An average series has one event: enter its date in step 2 instead of different dates per unit.' : prep.error || rangeErr);
-        const res = invalid ? { error: invalid } : this.memo('ts|' + prepKey + JSON.stringify([tr,common,events,ty,!!S.tsAr1]), () => E.tsAnalyze({ t: prep.t, y: prep.y, unit: okU ? prep.unit : null, sel: null, step: prep.step || 1, events, common: evv ? NaN : common, type: ty, ar1: !!S.tsAr1, transform: tr, avg, t0, t1, tname: ({ yearly: 'year', quarterly: 'quarter', monthly: 'month', weekly: 'week', daily: 'day', trading: 'trading day' })[setup.effective] || 'period' }));
+        const res = invalid ? { error: invalid } : this.memo('ts|' + prepKey + JSON.stringify([tr,common,events,ty,!!S.tsAr1]), () => E.tsAnalyze({ t: prep.t, y: prep.y, unit: okU ? prep.unit : null, sel: null, step: prep.step || 1, allowGaps: !!S.tsGapFit, events, common: evv ? NaN : common, type: ty, ar1: !!S.tsAr1, transform: tr, avg, t0, t1, tname: ({ yearly: 'year', quarterly: 'quarter', monthly: 'month', weekly: 'week', daily: 'day', trading: 'trading day' })[setup.effective] || 'period' }));
         this._tsSig = prepKey + JSON.stringify([tr, common, events, ty, !!S.tsAr1]);
         out.tsHasMissWarn = !!out.tsMissWarn;
         out.tsValidation = res.error ? '' : prep.collapse ? '' : 'Validated: one observation per unit and original period; no automatic duplicate averaging. ' + (prep.filled ? this.fmtN(prep.filled) + (prep.filled === 1 ? ' gap is' : ' gaps are') + ' filled with your values; any other gap would stop the run.' : 'Calendar gaps are never filled silently.'); out.tsHasValidation = !!out.tsValidation;
@@ -20685,10 +20695,11 @@ class Component extends DCLogic {
           out.tsChartEl = E.tsChart(R, res, { key: 'tsc|' + res.n + '|' + ty + '|' + (S.chartColor || ''), xlab: ({ yearly: 'Year', quarterly: 'Quarter', monthly: 'Month', weekly: 'Week', daily: 'Day', trading: 'Trading day' })[setup.effective] || 'Period', frequency: setup.effective, ylab, evlab: evl, color: S.chartColor || '#2E7D58', refCb: this.svgRef('ts'), ax: this.axUI('ts', [yv, tv], { x: true, y: true, zero: 'y', zeroDefault: true, xName: tv, yName: yv }) });
           out.dlTs = this.dl('ts', 'timeseries-' + yv);
           out.tsResSub = (res.fe ? 'fixed-effects model across ' + res.nUnits + ' units (chart shows their average)' : res.pooled ? 'pooled model with unit fixed effects' : 'single series') + ' · ' + (res.pooled ? 'standard errors clustered by unit' : res.seType + ' standard errors') + (stagger ? ' · event dates differ by unit' : '');
+          if (res.gaps) out.tsResSub += ' · fitted with ' + prep.gaps + ' missing period' + (prep.gaps === 1 ? '' : 's') + (res.pooled ? '' : ' (Newey–West as Stata’s newey …, force)');   // build .149
           // build .117: estimates keep 3 significant digits (a rate per 1,000 is not 0.000)
           const fx = v => { if (!isFinite(v)) return this.fmt(v, 3); const a2 = Math.abs(v), d = a2 === 0 || a2 >= 0.1 ? 3 : Math.min(10, 2 - Math.floor(Math.log10(a2))); return this.fmt(v, d); };
           const dw = res.dw;
-          out.tsCells = [{ k: 'OBSERVATIONS', v: this.fmtN(res.n), hasNote: false, note: '' }, { k: 'SERIES', v: String(res.series.length), hasNote: false, note: '' }, { k: 'R\u00b2', v: this.fmt(res.r2, 3), hasNote: !!res.fe, note: res.fe ? 'with the unit means, as regress … i.unit; within units ' + this.fmt(res.r2w, 3) : '' }, { k: 'DURBIN\u2013WATSON', v: this.fmt(dw, 2), hasNote: true, note: S.tsAr1 ? 'biased when a lag is in the model — use Ljung\u2013Box' : dw < 1.5 ? 'positive autocorrelation (\u03c1 \u2248 ' + this.fmt(1 - dw / 2, 2) + ') — try AR1' : dw > 2.5 ? 'negative autocorrelation (\u03c1 \u2248 ' + this.fmt(1 - dw / 2, 2) + ')' : 'about 2 = little first-order autocorrelation' }];
+          out.tsCells = [{ k: 'OBSERVATIONS', v: this.fmtN(res.n), hasNote: false, note: '' }, { k: 'SERIES', v: String(res.series.length), hasNote: false, note: '' }, { k: 'R\u00b2', v: this.fmt(res.r2, 3), hasNote: !!res.fe, note: res.fe ? 'with the unit means, as regress … i.unit; within units ' + this.fmt(res.r2w, 3) : '' }, { k: 'DURBIN\u2013WATSON', v: this.fmt(dw, 2), hasNote: true, note: res.gaps ? 'not computed: needs consecutive periods' : S.tsAr1 ? 'biased when a lag is in the model — use Ljung\u2013Box' : dw < 1.5 ? 'positive autocorrelation (\u03c1 \u2248 ' + this.fmt(1 - dw / 2, 2) + ') — try AR1' : dw > 2.5 ? 'negative autocorrelation (\u03c1 \u2248 ' + this.fmt(1 - dw / 2, 2) + ')' : 'about 2 = little first-order autocorrelation' }];
           if (res.lb) out.tsCells.push({ k: 'LJUNG\u2013BOX Q(' + res.lb.h + ')', v: this.fmt(res.lb.Q, 2), hasNote: true, note: 'p ' + (res.lb.p < 0.001 ? '< .001' : '= ' + this.fmtP(res.lb.p)) + (res.lb.p < a ? ' — autocorrelation left in residuals' : ' — no significant autocorrelation up to lag ' + res.lb.h) });
           if (S.tsAr1 && isFinite(res.rho)) out.tsCells.push({ k: 'AR(1) \u03c1', v: this.fmt(res.rho, 3), hasNote: true, note: Math.abs(res.rho) >= 1 ? 'explosive — model unreliable' : 'persistence from one period to the next' });
           const uRows = res.coefs.filter(c2 => /^unit = /.test(c2.term));
@@ -20703,7 +20714,7 @@ class Component extends DCLogic {
           out.tsHasAcf = acfOk; out.tsAcfEl = acfOk ? E.acfChart(R, res.acf, { key: 'acf|' + res.n + '|' + yv, label: 'ACF', refCb: this.svgRef('acf') }) : null;
           out.dlAcf = this.dl('acf', 'acf-' + (S.tsY || 'series')); out.dlPacf = this.dl('pacf', 'pacf-' + (S.tsY || 'series'));
           out.tsPacfEl = acfOk && res.pacf ? E.acfChart(R, res.pacf, { key: 'pacf|' + res.n + '|' + yv, label: 'PACF', refCb: this.svgRef('pacf') }) : null;
-          out.tsHasAcfNote = !acfOk; out.tsAcfNote = res.pooled ? 'ACF / PACF ARE DRAWN FOR ONE SERIES — PICK A SINGLE UNIT (OR AVERAGE OF SELECTED) TO SEE THEM.' : 'TOO FEW PERIODS FOR ACF / PACF.';
+          out.tsHasAcfNote = !acfOk; out.tsAcfNote = res.gaps && !res.pooled ? 'ACF / PACF NEED CONSECUTIVE PERIODS: NOT DRAWN WHILE PERIODS ARE MISSING (FILL THEM, OR CHOOSE A RANGE WITHOUT GAPS).' : res.pooled ? 'ACF / PACF ARE DRAWN FOR ONE SERIES — PICK A SINGLE UNIT (OR AVERAGE OF SELECTED) TO SEE THEM.' : 'TOO FEW PERIODS FOR ACF / PACF.';
           const sgn = v => isFinite(v) ? (v >= 0 ? '+' : '') + this.fmt(v, 4) : '—';
           out.tsSum = res.summary.map((s2, i) => ({ u: res.series[i] ? res.series[i].u : '', T: s2.T, span: E.tsDateLabel(s2.t0, setup.effective) + '–' + E.tsDateLabel(s2.t1, setup.effective), mean: this.fmt(s2.mean, 3), sd: this.fmt(s2.sd, 3), fl: this.fmt(s2.first, 3) + ' → ' + this.fmt(s2.last, 3), sl: sgn(s2.slope) }));
           const pill = ok => "font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; " + (ok === 1 ? 'color: var(--cFFFFFF, #FFFFFF); background: var(--c1F6447, #1F6447);' : ok === 0 ? 'color: var(--cFFFFFF, #FFFFFF); background: var(--cC4681E, #C4681E);' : 'color: var(--c5D5648, #5D5648); background: var(--cF2ECE1, #F2ECE1);');
@@ -20725,6 +20736,7 @@ class Component extends DCLogic {
           { const nonSt = res.adf.map((a2, i) => ({ a2, u: res.series[i] && res.series[i].u })).filter(o2 => !o2.a2.error && !(o2.a2.tau < o2.a2.cv5)); const tested = res.adf.filter(a2 => !a2.error).length;
             if (tested && nonSt.length && tr === 'level') txt += 'Stationarity: the ADF test cannot rule out a unit root for ' + (nonSt.length === tested ? (tested === 1 ? 'this series' : 'any of the series') : nonSt.slice(0, 4).map(o2 => o2.u).join(', ') + (nonSt.length > 4 ? ' and ' + (nonSt.length - 4) + ' more' : '')) + '. Evaluate trend specification and residual dependence before choosing a transformation. ';
             else if (tested && !nonSt.length) txt += 'Stationarity: the ADF test finds ' + (tested === 1 ? 'the series' : 'every series') + ' inconsistent with a unit root under this test specification; this alone does not validate the model. '; }
+          if (res.gaps) txt += 'The series has ' + prep.gaps + ' missing period' + (prep.gaps === 1 ? '' : 's') + ', fitted as they are: the trend still counts ' + (prep.gaps === 1 ? 'it' : 'them') + (S.tsAr1 || tr !== 'level' ? ', a lag or change right after a gap is missing (as Stata\u2019s L. and D.)' : '') + (res.pooled ? '' : ', and the Newey\u2013West standard errors treat the observed periods as consecutive across a gap (Stata\u2019s newey \u2026, force)') + '. Autocorrelation checks (Durbin\u2013Watson, Ljung\u2013Box, ACF, ADF) need consecutive periods and are not shown. ';   // build .149
           if (res.lb && res.lb.p < a) txt += 'Ljung\u2013Box finds autocorrelation left in the residuals (' + this.apaP(res.lb.p) + ')' + (S.tsAr1 ? '' : ' — the robust SEs partly correct for it, but try AR1') + '. ';
           if (S.tsAr1 && isFinite(res.rho) && Math.abs(res.rho) < 1 && cS) txt += 'With AR1, the ' + this.fmt(cS.b, 3) + ' shift is the short-run effect; the long-run effect is about ' + this.fmt(cS.b / (1 - res.rho), 3) + ' (shift \u00f7 (1 ' + (res.rho < 0 ? '+ ' + this.fmt(-res.rho, 2) : '\u2212 ' + this.fmt(res.rho, 2)) + ')). ';
           if (dw < 1.5 && !S.tsAr1) txt += 'The Durbin\u2013Watson of ' + this.fmt(dw, 2) + ' points to positive autocorrelation (\u03c1 \u2248 ' + this.fmt(1 - dw / 2, 2) + ') — consider switching on AR1. ';
@@ -20737,7 +20749,7 @@ class Component extends DCLogic {
             const codes = [...this.toks().nums, ...(S.autoScreen ? (col.autoCodes || []) : [])].filter(Number.isFinite);
             if (codes.length) missing[col.name] = [...new Set(codes)];
           }
-          const scripts = E.tsScripts({ setup, state: S, conditions: this.conds(), names: this._raw.names, numeric: S.cols.filter(c => c.type === 'numeric').map(c => c.name), valueLabels: Object.fromEntries(Object.entries(this._raw.vlabs || {}).map(([k,v]) => [k, v instanceof Map ? [...v.entries()] : Array.isArray(v) ? v : []])), missing, common, events, summary: out.tsPrepared }, prep, res);
+          const scripts = E.tsScripts({ setup, state: S, conditions: this.conds(), rIf: e2 => this.rIf(e2), names: this._raw.names, numeric: S.cols.filter(c => c.type === 'numeric').map(c => c.name), valueLabels: Object.fromEntries(Object.entries(this._raw.vlabs || {}).map(([k,v]) => [k, v instanceof Map ? [...v.entries()] : Array.isArray(v) ? v : []])), missing, common, events, summary: out.tsPrepared }, prep, res);
           const stata = scripts.stata, rCode = scripts.r;
           out.tsCmd = S.dialect === 'r' ? rCode : stata;
           const pfx = ((S.tsEvName || 'event').trim().replace(/[^A-Za-z0-9_]/g, '_') || 'event').replace(/^([^A-Za-z])/, 'e$1');

@@ -3206,10 +3206,13 @@ export function tsAnalyze(o) {
   let series = [...G.entries()].map(([u, m]) => ({ u, pts: [...m.entries()].map(([t, c]) => ({ t, y: c[0] / c[1] })).sort((a, b) => a.t - b.t) }));
   { const numU = !uA || Array.prototype.every.call(uA, v => v == null || v === '' || typeof v === 'number'); series.sort((a, b) => numU ? Number(a.u) - Number(b.u) : (a.u < b.u ? -1 : a.u > b.u ? 1 : 0)); }
   if (!series.length) return { error: 'no rows with both a time value and an outcome value' };
-  if (series.some(s => s.pts.some((p,i) => i > 0 && p.t - s.pts[i-1].t !== (o.step || 1)))) return { error: 'Missing calendar periods: this estimator requires a contiguous observed range. Gaps are never treated as adjacent periods.' };
+  // build .149: with o.allowGaps (the tab's "Fit with the gaps", Stata's newey …, force) missing periods stay missing:
+  // the trend still counts them, lags and changes across a gap are missing (Stata's L. and D.), the Newey–West sums
+  // run over the observed periods in time order, and the tests that need consecutive periods are left out
+  if (!o.allowGaps && series.some(s => s.pts.some((p,i) => i > 0 && p.t - s.pts[i-1].t !== (o.step || 1)))) return { error: 'Missing calendar periods: this estimator requires a contiguous observed range. Gaps are never treated as adjacent periods.' };
   if (o.avg && series.length > 1) { const m = new Map(); series.forEach(s => s.pts.forEach(p => { const c = m.get(p.t) || [0, 0]; c[0] += p.y; c[1]++; m.set(p.t, c); })); series = [{ u: 'average of ' + series.length, pts: [...m.entries()].map(([t, c]) => ({ t, y: c[0] / c[1] })).sort((a, b) => a.t - b.t), avg: true }]; }
-  series.forEach(s => { if (o.transform === 'diff' || o.transform === 'pct') { const out = []; for (let k = 1; k < s.pts.length; k++) { const a = s.pts[k - 1], b = s.pts[k]; const v = o.transform === 'diff' ? b.y - a.y : (a.y !== 0 ? 100 * (b.y / a.y - 1) : NaN); if (isFinite(v)) out.push({ t: b.t, y: v }); } s.pts = out; } });
-  if (series.some(s => s.pts.some((p,i) => i > 0 && p.t - s.pts[i-1].t !== (o.step || 1)))) return { error: 'The transformation creates interior missing periods (for example, percentage changes after zero). Select a suitable contiguous range or a different transformation.' };
+  series.forEach(s => { if (o.transform === 'diff' || o.transform === 'pct') { const out = []; for (let k = 1; k < s.pts.length; k++) { const a = s.pts[k - 1], b = s.pts[k]; if (b.t - a.t !== (o.step || 1)) continue; const v = o.transform === 'diff' ? b.y - a.y : (a.y !== 0 ? 100 * (b.y / a.y - 1) : NaN); if (isFinite(v)) out.push({ t: b.t, y: v }); } s.pts = out; } });
+  if (!o.allowGaps && series.some(s => s.pts.some((p,i) => i > 0 && p.t - s.pts[i-1].t !== (o.step || 1)))) return { error: 'The transformation creates interior missing periods (for example, percentage changes after zero). Select a suitable contiguous range or a different transformation.' };
   series = series.filter(s => s.pts.length >= (o.ar1 ? 2 : 1));
   if (!series.length) return { error: 'no unit has enough time points for this model' };
   const evOf = u => { const v = o.events && o.events[u]; return isFinite(v) ? v : o.common; };
@@ -3223,7 +3226,7 @@ export function tsAnalyze(o) {
   if (pooled && !fe) series.slice(1).forEach(s => names.push('unit = ' + s.u));
   const X = [], Y = [], meta = [];
   series.forEach((s, si) => { const E = evOf(s.u); s.pts.forEach((p, k) => {
-    if (o.ar1 && k === 0) return;
+    if (o.ar1 && (k === 0 || p.t - s.pts[k - 1].t !== (o.step || 1))) return;   // build .149: no lag across a gap (Stata's L.)
     const post = isFinite(E) && p.t >= E ? 1 : 0, since = isFinite(E) ? Math.max(0, p.t - E) : 0, pulse = isFinite(E) && p.t === E ? 1 : 0;
     const x = fe ? [p.t - tmin] : [1, p.t - tmin]; if (useStep) x.push(post); if (useTrend) x.push(since); if (usePulse) x.push(pulse); if (o.ar1) x.push(s.pts[k - 1].y);
     if (pooled && !fe) for (let j = 1; j < series.length; j++) x.push(si === j ? 1 : 0);
@@ -3260,26 +3263,28 @@ export function tsAnalyze(o) {
   const Vc = Ai.map((row, r) => Ai[0].map((_, c) => { let s2 = 0; for (let k = 0; k < P; k++) for (let j = 0; j < P; j++) s2 += Ai[r][k] * meat[k][j] * Ai[j][c]; return s2; }));
   const df = pooled ? Math.max(1, series.length - 1) : n - P;
   const coefs = names.map((nm, j) => { const se = Math.sqrt(Math.max(0, Vc[j][j])), tv = b[j] / se; return { term: nm, b: b[j], se, t: tv, p: pT(Math.abs(tv), df) }; });
+  const gappy = series.some(s => s.pts.some((p, i) => i > 0 && p.t - s.pts[i - 1].t !== (o.step || 1)));
   let dwN = 0, dwD = 0; for (let i = 0; i < n; i++) { dwD += res[i] ** 2; if (i > 0 && meta[i].si === meta[i - 1].si) dwN += (res[i] - res[i - 1]) ** 2; }
+  if (gappy) dwN = NaN;   // build .149: Durbin–Watson, Ljung–Box, ACF and ADF need consecutive periods
   const ix = nm => names.indexOf(nm);
   const iS = names.findIndex(x => /level shift/.test(x)), iT = names.findIndex(x => /change in trend/.test(x)), iP = names.findIndex(x => /spike/.test(x));
   const out = series.map((s, si) => ({ u: s.u, E: evOf(s.u), pts: [] }));
   for (let i = 0; i < n; i++) { const m = meta[i]; let cf = fit[i]; if (iS >= 0) cf -= b[iS] * m.post; if (iT >= 0) cf -= b[iT] * m.since; if (iP >= 0) cf -= b[iP] * m.pulse; const ad = fe ? uMY[m.si] : 0; out[m.si].pts.push({ t: m.t, y: Y[i] + ad, fit: fit[i] + ad, cf: (m.post || m.since || m.pulse) ? cf + ad : null }); }
   series.forEach((s, si) => { if (o.ar1) out[si].first = s.pts[0]; const E = evOf(s.u); if (isFinite(E)) { let a = 0, na = 0, c = 0, nc = 0; s.pts.forEach(p => { if (p.t < E) { a += p.y; na++; } else { c += p.y; nc++; } }); out[si].before = na ? a / na : NaN; out[si].after = nc ? c / nc : NaN; out[si].nb = na; out[si].na = nc; } });
   let acf = null;
-  if (!pooled) { const ys = series[0].pts.map(p => p.y), T = ys.length, y0 = ys[0], mu = y0 + ys.reduce((s2, v) => s2 + (v - y0), 0) / T; let c0 = 0; ys.forEach(v => { c0 += (v - mu) ** 2; }); acf = []; for (let k = 1; k <= Math.min(12, Math.floor(T / 4)); k++) { let ck = 0; for (let i = k; i < T; i++) ck += (ys[i] - mu) * (ys[i - k] - mu); acf.push({ k, r: c0 ? ck / c0 : 0 }); } acf.T = T; }   // build .121: the mean from offsets to the first value, so a large level (1e7) keeps the autocorrelation's digits (NIST NumAcc)
+  if (!pooled && !gappy) { const ys = series[0].pts.map(p => p.y), T = ys.length, y0 = ys[0], mu = y0 + ys.reduce((s2, v) => s2 + (v - y0), 0) / T; let c0 = 0; ys.forEach(v => { c0 += (v - mu) ** 2; }); acf = []; for (let k = 1; k <= Math.min(12, Math.floor(T / 4)); k++) { let ck = 0; for (let i = k; i < T; i++) ck += (ys[i] - mu) * (ys[i - k] - mu); acf.push({ k, r: c0 ? ck / c0 : 0 }); } acf.T = T; }   // build .121: the mean from offsets to the first value, so a large level (1e7) keeps the autocorrelation's digits (NIST NumAcc)
   let chartSeries = null;
   if (fe) { const m = new Map(); out.forEach(s => s.pts.forEach(p => { const c = m.get(p.t) || { y: 0, f: 0, n: 0, cf: 0, nc: 0 }; c.y += p.y; c.f += p.fit; c.n++; if (p.cf != null) { c.cf += p.cf; c.nc++; } m.set(p.t, c); })); const Es = [...new Set(out.map(s => s.E).filter(isFinite))]; chartSeries = [{ u: 'average of ' + out.length + ' units', E: Es.length === 1 ? Es[0] : NaN, pts: [...m.entries()].sort((p, q) => p[0] - q[0]).map(([t, c]) => ({ t, y: c.y / c.n, fit: c.f / c.n, cf: c.nc ? c.cf / c.nc : null })) }]; }
   const adfMode = (o.transform === 'diff' || o.transform === 'pct') ? 'c' : 'ct';
-  const adf = series.slice(0, 30).map(s => adfTest(s.pts.map(p => p.y), adfMode));
+  const adf = series.slice(0, 30).map(s => gappy ? { error: 'needs consecutive periods' } : adfTest(s.pts.map(p => p.y), adfMode));
   const summary = series.slice(0, 30).map(s => { const ys = s.pts.map(p => p.y), T = ys.length; const mu = ys.reduce((a2, v) => a2 + v, 0) / T; let v2 = 0; ys.forEach(v => { v2 += (v - mu) ** 2; }); const t0 = s.pts[0].t, t1 = s.pts[T - 1].t; return { T, t0, t1, mean: mu, sd: T > 1 ? Math.sqrt(v2 / (T - 1)) : NaN, first: ys[0], last: ys[T - 1], slope: t1 > t0 ? (ys[T - 1] - ys[0]) / (t1 - t0) : NaN }; });
   const bySer = series.map(() => []); for (let i = 0; i < n; i++) bySer[meta[i].si].push(res[i]);
   const h = Math.max(1, Math.min(10, Math.floor(Math.min(...bySer.map(r => r.length)) / 5)));
   let Q = 0, dfQ = 0;
   bySer.forEach(r => { const T = r.length; if (T <= h + 1) return; let den = 0; r.forEach(v => { den += v * v; }); if (!den) return; let q = 0; for (let k = 1; k <= h; k++) { let num = 0; for (let t = k; t < T; t++) num += r[t] * r[t - k]; q += (num / den) ** 2 / (T - k); } Q += T * (T + 2) * q; dfQ += Math.max(1, h - (o.ar1 ? 1 : 0)); });
-  const lb = dfQ > 0 ? { Q, df: dfQ, h, p: pChi2(Q, dfQ) } : null;
+  const lb = dfQ > 0 && !gappy ? { Q, df: dfQ, h, p: pChi2(Q, dfQ) } : null;
   const lagIx = names.findIndex(x => /lag\)$/.test(x)), rho = lagIx >= 0 ? b[lagIx] : NaN;
-  return { coefs, V: Vc, sse, df, units: series.map(s => s.u), n, P, r2: fe ? (sstAll ? 1 - sse / sstAll : NaN) : sst ? 1 - sse / sst : NaN, r2w: fe && sst ? 1 - sse / sst : NaN, dw: dwD ? dwN / dwD : NaN, seType, series: out, chartSeries, fe, nUnits: series.length, pooled, hasEv, type: ty, acf, pacf: acf ? pacfFrom(acf) : null, adf, adfMode, summary, lb, rho, tmin, ar1: !!o.ar1 };
+  return { coefs, V: Vc, sse, df, units: series.map(s => s.u), n, P, r2: fe ? (sstAll ? 1 - sse / sstAll : NaN) : sst ? 1 - sse / sst : NaN, r2w: fe && sst ? 1 - sse / sst : NaN, dw: dwD ? dwN / dwD : NaN, seType, series: out, chartSeries, fe, nUnits: series.length, pooled, hasEv, type: ty, acf, pacf: acf ? pacfFrom(acf) : null, adf, adfMode, summary, lb, rho, tmin, ar1: !!o.ar1, gaps: gappy, step: o.step || 1 };
 }
 export function tsChart(R, res0, o) {
   const res = res0.chartSeries ? Object.assign({}, res0, { series: res0.chartSeries }) : res0;
@@ -3301,8 +3306,8 @@ export function tsChart(R, res0, o) {
   evs.forEach((E, k) => { if (E < t0 || E > t1) return; kids.push(R.createElement('line', { key: 'ev' + k, x1: sx(E), x2: sx(E), y1: m.t, y2: H - m.b, stroke: '#934425', strokeWidth: 1.4, strokeDasharray: '5 4' })); kids.push(R.createElement('text', { key: 'evt' + k, x: sx(E) + 4, y: m.t + 12 + 12 * k, fontSize: 10.5, fontWeight: 700, fontFamily: 'Space Mono, monospace', fill: '#934425' }, (o.evlab || 'event') + ' ' + tsDateLabel(E, o.frequency))); });
   res.series.forEach((s, si) => {
     const c = COLS[si % COLS.length];
-    const path = (sel, pts) => pts.length ? 'M' + pts.map(p => sx(p.t).toFixed(1) + ',' + sy(sel(p)).toFixed(1)).join('L') : '';
-    kids.push(R.createElement('path', { key: 'y' + si, d: path(p => p.y, s.pts), fill: 'none', stroke: c, strokeWidth: 1.6, strokeOpacity: 0.55 }));
+    const path = (sel, pts, brk) => pts.length ? pts.map((p, i) => (i && !(brk && res.step && p.t - pts[i - 1].t > res.step) ? 'L' : 'M') + sx(p.t).toFixed(1) + ',' + sy(sel(p)).toFixed(1)).join('') : '';   // build .149: brk starts a new line after a missing period
+    kids.push(R.createElement('path', { key: 'y' + si, d: path(p => p.y, s.pts, true), fill: 'none', stroke: c, strokeWidth: 1.6, strokeOpacity: 0.55 }));
     s.pts.forEach((p, k) => kids.push(R.createElement('circle', { key: 'p' + si + '_' + k, cx: sx(p.t), cy: sy(p.y), r: 2, fill: c, fillOpacity: 0.7 })));
     if (o.showFit !== false) {
       const segs = []; let cur = []; s.pts.forEach(p => { const pre = isFinite(s.E) && res.type !== 'pulse' ? p.t < s.E : true;   /* build .117: a one-period spike is one line with its spike, not a break */ if (cur.length && cur.pre !== pre) { segs.push(cur); cur = []; } cur.pre = pre; cur.push(p); }); if (cur.length) segs.push(cur);
@@ -5857,7 +5862,8 @@ export function tsPrepare(o) {
   out.nUnits = perUnit.size; out.valid = out.y.filter(Number.isFinite).length;
   if (!out.valid) out.error = 'No complete periods with an observed outcome remain.';
   else if (out.offGrid) out.error = 'Some observed periods are not a multiple of the time step (' + step + ') apart. Choose a time step of 1 under More data preparation.';
-  else if (out.gaps) out.error = out.gaps + ' missing period(s) inside the analysis range. Gaps remain missing, never zero. Fill them with values you choose under “Missing periods” below, choose a contiguous range using the period limits, or use a method that explicitly supports gaps.';
+  // build .149: o.allowGaps (the "Fit with the gaps" choice) fits the observed periods and leaves the others missing
+  else if (out.gaps && !o.allowGaps) out.error = out.gaps + ' missing period(s) inside the analysis range. Gaps remain missing, never zero. Fill them with values you choose under “Missing periods” below, choose a contiguous range using the period limits, or choose “Fit with the gaps” there (as Stata’s newey …, force: Newey–West then treats the observed periods as consecutive).';
   if (o.average && perUnit.size > 1) { const spans = [...perUnit.values()].map(a => a.join(',')); if (spans.some(a => a !== spans[0])) out.error = 'Averaging units requires matching observed periods. Choose a common complete date range first.'; }
   return out;
 }
@@ -6098,6 +6104,8 @@ export function tsScripts(c, prep, res) {
     return String(code);
   };
   const condition = (x, r) => {
+    // build .149: a typed keep if / drop if expression (the console's filters) is written as typed, negated for drop
+    if (x.t === 'expr') return (x.keep === false ? '!' : '') + '(' + (r ? (c.rIf ? c.rIf(x.expr) : x.expr) : x.expr) + ')';
     const v = r ? '`' + x.v + '`' : x.v, val = z => numeric(x.v) && z === '.' ? (r ? 'NA' : '.') : literal(x.v,z,r);
     if (x.t === 'in') return r ? v + ' %in% c(' + x.vals.map(val).join(',') + ')' : '(' + x.vals.map(z => v + ' == ' + val(z)).join(' | ') + ')';
     if (x.t === 'rng') return [x.lo !== '' ? v + ' >= ' + x.lo : '', x.hi !== '' ? v + ' <= ' + x.hi : '', !r && x.lo !== '' && x.hi === '' ? '!missing(' + v + ')' : ''].filter(Boolean).join(' & ');
@@ -6192,7 +6200,11 @@ export function tsScripts(c, prep, res) {
   st.push('drop if missing(' + y + ')', (res.pooled ? 'xtset ' + u + ' ' : 'tsset ') + t + (dl > 1 ? ', delta(' + dl + ')' : ''));
   rr.push('d <- d[is.finite(d$' + y + '),,drop=FALSE]', 'd <- d[order(d$' + u + ',d$' + t + '),,drop=FALSE]');
   const tr = S.tsTr || 'level', orig = p + 'original';
-  if (tr !== 'level') { st.push('gen double ' + orig + ' = ' + y, 'replace ' + y + ' = ' + (tr === 'diff' ? orig + '-L.' + orig : '100*(' + orig + '/L.' + orig + '-1)') + (tr === 'pct' ? ' if L.' + orig + ' != 0' : ''), ...(tr === 'pct' ? ['replace ' + y + ' = . if L.' + orig + ' == 0'] : [])); rr.push('d$' + y + ' <- ave(d$' + y + ', d$' + u + ', FUN=function(x) c(NA_real_, ' + (tr === 'diff' ? 'diff(x)' : 'ifelse(head(x,-1)==0,NA_real_,100*(tail(x,-1)/head(x,-1)-1))') + '))'); }
+  // build .149: with missing periods, the previous period is looked up by time (Stata's L.), not taken from the row above
+  const gapFit = !!res.gaps, stp = prep.step || 1, prevR = v => 'd$' + v + '[match(paste(d$' + u + ', d$' + t + ' - ' + stp + '), paste(d$' + u + ', d$' + t + '))]';
+  if (tr !== 'level') { st.push('gen double ' + orig + ' = ' + y, 'replace ' + y + ' = ' + (tr === 'diff' ? orig + '-L.' + orig : '100*(' + orig + '/L.' + orig + '-1)') + (tr === 'pct' ? ' if L.' + orig + ' != 0' : ''), ...(tr === 'pct' ? ['replace ' + y + ' = . if L.' + orig + ' == 0'] : []));
+    if (gapFit) rr.push('gmts_prev <- ' + prevR(y) + '   # the previous period; missing after a gap, as Stata\'s L.', 'd$' + y + ' <- ' + (tr === 'diff' ? 'd$' + y + ' - gmts_prev' : 'ifelse(gmts_prev == 0, NA_real_, 100*(d$' + y + '/gmts_prev - 1))'), 'rm(gmts_prev)');
+    else rr.push('d$' + y + ' <- ave(d$' + y + ', d$' + u + ', FUN=function(x) c(NA_real_, ' + (tr === 'diff' ? 'diff(x)' : 'ifelse(head(x,-1)==0,NA_real_,100*(tail(x,-1)/head(x,-1)-1))') + '))'); }
   st.push('gen double ' + trend + ' = ' + (wk ? '(' + t + ' - ' + D(res.tmin) + ')/7' : t + ' - ' + res.tmin)); rr.push('d$' + trend + ' <- d$' + t + ' - ' + res.tmin);
   const terms = [trend];
   if (res.hasEv) {
@@ -6202,9 +6214,12 @@ export function tsScripts(c, prep, res) {
     rr.push('d$' + post + ' <- as.numeric(d$' + t + ' >= d$' + ev + ')', 'd$' + since + ' <- pmax(0,d$' + t + '-d$' + ev + ')', 'd$' + pulse + ' <- as.numeric(d$' + t + ' == d$' + ev + ')');
     if (['step','both'].includes(S.tsType || 'both')) terms.push(post); if (['trend','both'].includes(S.tsType || 'both')) terms.push(since); if (S.tsType === 'pulse') terms.push(pulse);
   }
-  if (S.tsAr1) { st.push('gen double ' + lag + ' = L.' + y); rr.push('d$' + lag + ' <- ave(d$' + y + ',d$' + u + ',FUN=function(x)c(NA_real_,head(x,-1)))'); terms.push(lag); }
+  if (S.tsAr1) { st.push('gen double ' + lag + ' = L.' + y); rr.push(gapFit ? 'd$' + lag + ' <- ' + prevR(y) + '   # missing after a gap, as Stata\'s L.' : 'd$' + lag + ' <- ave(d$' + y + ',d$' + u + ',FUN=function(x)c(NA_real_,head(x,-1)))'); terms.push(lag); }
   const L = Number((res.seType.match(/lag (\d+)/) || [0,1])[1]);
-  st.push((res.pooled ? 'regress ' : 'newey ') + y + ' ' + terms.map(x => 'c.' + x).join(' ') + (res.pooled ? ' i.' + u + ', vce(cluster ' + u + ')' : ', lag(' + L + ')'), 'restore');
+  // build .149: with missing periods newey needs force (Stata: "… is not regularly spaced -- use the force option"); its
+  // Newey–West sums then run over the observed periods in time order, as the tab's and R's NeweyWest() on the rows do
+  if (gapFit && !res.pooled) { st.push('* missing periods stay missing; force: the Newey–West sums treat the observed periods as consecutive'); rr.push('# missing periods stay missing; NeweyWest() runs over the observed periods in order, as Stata\'s newey …, force'); }
+  st.push((res.pooled ? 'regress ' : 'newey ') + y + ' ' + terms.map(x => 'c.' + x).join(' ') + (res.pooled ? ' i.' + u + ', vce(cluster ' + u + ')' : ', lag(' + L + ')' + (gapFit ? ' force' : '')), 'restore');
   rr.push('library(sandwich); library(lmtest)', 'm <- lm(' + y + ' ~ ' + terms.join(' + ') + (res.pooled ? ' + factor(' + u + ')' : '') + ',data=d,na.action=na.omit)', 'coeftest(m, vcov. = ' + (res.pooled ? 'vcovCL(m,cluster=~' + u + ',type="HC1",cadjust=TRUE), df=' + (res.nUnits-1) : 'NeweyWest(m,lag=' + L + ',prewhite=FALSE,adjust=TRUE)') + ')', '})');
   const rx = x => x.replace(/\b([dgb])\$([A-Za-z_][A-Za-z0-9_]*)/g,(_,obj,key)=>obj+'[['+q(key)+']]');
   // The console shows the key lines only; the full script goes to the .do / .R download and "Stata / R script".

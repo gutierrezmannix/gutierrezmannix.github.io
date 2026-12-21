@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.148)
+# Console coverage: the code behind every button (builds .142–.149)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -210,6 +210,8 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    dates, missing-code warning, **Share answering…**, the survey-rows note. The tab's logged Stata now runs in the
    console with the tab's numbers (it stopped at `assert` before), and its R runs in R (`CONSOLE.md`,
    `TIME-SERIES-SETUP.md`).
+   **Build .149, done:** "Fit with the gaps" in the Time series tab (`newey …, force`); time-series operators after any
+   operator and in `if` conditions in the console (`TIME-SERIES-SETUP.md`, `CONSOLE.md`).
 5. **Step 5:** real Stata code for the pages that log only a comment. The 13 time-series pages are retired (not in
    the menus), so this starts with the 17 live ones. Still refused in the console: `by …: generate` and `by …: assert`
    with `_n`, `_N` or subscripts. These are the Time series tab's "add the event variables" lags and its population-rate
@@ -221,5 +223,6 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    repeated()` when a subject misses a level, and whether
    Stata 19 still takes `seed()` in `bootstrap` and `permute`; and from build .148: the wording of `tsset` on a string
    variable (r(109)), `isid` with a missing value, `assert …, null` with no observations, and `mvdecode`'s lines for a
-   name longer than 12 characters.
+   name longer than 12 characters; and from build .149: `newey` on a series with a gap, without and with `force` (the
+   message, and the standard errors on a small example), since Stata 19's manual no longer documents `force`.
 7. **Step 7:** the same coverage for R.

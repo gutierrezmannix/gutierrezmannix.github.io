@@ -179,3 +179,38 @@ on a made-up survey.
   - The R scripts give the same numbers in R (`lm` with `sandwich::NeweyWest`, and `vcovCL` for the state panel).
 - **Not changed.** A week with no survey still stops the run ("missing period inside the analysis range"). Fill it
   under Missing periods, or choose a range without it.
+
+## Build .149 — fitting a series with missing periods (Stata's `newey …, force`)
+
+A weekly tracking poll often skips a week. Before this build a missing period stopped the run, and the only ways on
+were to fill it with a value or choose a range without it. The Missing periods panel now has a third choice:
+**Fit with the gaps (as Stata's newey …, force)**. It is off by default, and the run's message points to it. The checks
+are in `tests/survey-series.test.mjs` and `tests/survey-series-e2e.cjs`, on a made-up survey with two weeks not
+fielded.
+
+- **What it does.**
+  - The observed periods are fitted, and the missing ones stay missing (never zero, never filled).
+  - The trend still counts the missing periods: a skipped week is still a week.
+  - A lag (AR1) or a change from last period right after a gap is missing, as with Stata's `L.` and `D.`, so that
+    period drops out of the model. Before, the AR1 lag and the changes were taken from the row above, which a gap
+    would have made wrong; with no gaps they are the same.
+  - The Newey–West standard errors treat the observed periods as consecutive across a gap. That is what Stata's
+    `newey …, force` and R's `NeweyWest()` on the rows do. Pooled units (clustered by unit) need no such choice.
+  - Durbin–Watson, Ljung–Box, ACF/PACF and ADF need consecutive periods. They are not shown, and each place says why.
+  - The chart's data line breaks at a missing period; the model line continues.
+  - The results line and the interpretation say how many periods are missing and how they were handled.
+- **The logged code.**
+  - Stata: `newey …, lag(#) force`, after a comment saying what `force` does. Without `force`, Stata (and the console)
+    stops: "gmts_time is not regularly spaced -- use the force option to override". Stata 19's manual no longer lists
+    `force`, but the option still exists.
+  - R: the lag and the changes are looked up by time (`match()` on unit and period), so they are missing after a gap;
+    `NeweyWest()` runs on the rows.
+  - Checked on five setups: the level, AR1 with an event, the change from last period, the % change with AR1, and a
+    pooled state panel. In each, the console gives the tab's estimates and standard errors to every printed digit, and
+    R gives them too.
+- **Also fixed** (found while checking this):
+  - With a typed `keep if` / `drop if` expression active (the console's filters), the tab's script wrote
+    `keep if (_expr undefined "undefined")`. It now writes the condition, negated for `drop`.
+  - `restore` now also restores the tab's reading of the dates (frequency, input mode), which a `tsset` inside
+    `preserve … restore` had changed. Before, running the tab's own script in the console could leave the tab
+    reading weekly waves as days.

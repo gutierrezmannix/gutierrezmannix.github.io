@@ -98,7 +98,8 @@
     });
     return s;
   }
-  ctHasOps(s) { return /(^|[\s(#])(?:[LFDS]\d*)+(\([\d\s/]+\))?(?:[LFDS]\d*)*\.[A-Za-z_(]/i.test(String(s)); }   // build .137: also L(1/2)D.x
+  // build .137: also L(1/2)D.x; build .148 (.149): after any operator or bracket (y-L.y, 100*(y/L.y-1)), never inside "text"
+  ctHasOps(s) { return /(^|[^\w.])(?:[LFDS]\d*)+(\([\d\s/]+\))?(?:[LFDS]\d*)*\.[A-Za-z_(]/i.test(String(s).replace(/"[^"]*"/g, '""')); }
   // a variable's Stata date format (from the file, or tsset's daily … yearly)
   ctFmtOf(t) {
     const S = this.state; if (S.tsFmtVar === t && S.tsFmt) return S.tsFmt;
@@ -222,11 +223,12 @@
   ctExprOps(ex, extra) {
     if (!this.ctHasOps(ex)) return { ex };
     ex = this.ctChain(ex); let err = '';
-    const out = String(ex).replace(/(^|[^\w.])((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)/gi, (m0, a, op, v) => {
+    const swap = seg => seg.replace(/(^|[^\w.])((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)/gi, (m0, a, op, v) => {
       if (err) return m0;
       try { const nm = this.ctRef(op + '.' + v); if (!nm) return m0; const k = '__ts' + Object.keys(extra).filter(x => /^__ts/.test(x)).length; extra[k] = this._ctV[nm]; return a + k; }
       catch (er) { err = String(er.message || er); return m0; }
     });
+    const out = String(ex).split(/("[^"]*")/).map((seg, i) => i % 2 ? seg : swap(seg)).join('');   // build .149: text in quotes is left alone
     return err ? { error: err } : { ex: out };
   }
 

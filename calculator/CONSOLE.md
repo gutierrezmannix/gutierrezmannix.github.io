@@ -209,6 +209,21 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .149 — time-series operators anywhere in an expression; `newey …, force`
+
+- **`L.`, `F.`, `D.`, `S.` after any operator or bracket.** `gen d = y-L.y`, `gen p = 100*(y/L.y-1)` and
+  `gen m = x*L.x` failed with `unexpected character "."`; only `y - L.y` (with spaces) worked. Text in quotes is left
+  alone (`"Washington D.C."`).
+- **Operators in `if` conditions.** `replace p = . if L.y == 0`, `gen q = y if L.y != 0` and `count if D.y > 0` failed
+  with `could not read ".y …" in the condition`. They now work, with Stata's rules for missing values. The Time series
+  tab's % change script uses them.
+- **`newey …, force`** (already in the console since build .134): with a gap in the time variable, `newey` stops with
+  Stata's `… is not regularly spaced -- use the force option to override`. With `force`, the Newey–West sums run over
+  the observations in time order, treating them as consecutive across a gap. The Time series tab's "Fit with the gaps"
+  logs this (`TIME-SERIES-SETUP.md`).
+- **`restore`** brings back the Time series tab's reading of the dates (frequency and input mode) along with `tsset`'s
+  settings.
+
 ## Build .148 — survey responses into a time series
 
 A survey with one row per respondent (a weekly tracking poll, say) cannot be `tsset` as it is. Its date is often text,
