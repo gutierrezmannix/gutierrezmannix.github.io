@@ -33,7 +33,7 @@ file tracks, for Stata first (R comes later):
 
 | Area | Buttons | Code runs, same numbers | Refused, with a message | Logs only a comment |
 |---|---|---|---|---|
-| Tests ▾ pages | 78 | 50 | 3 | 25 |
+| Tests ▾ pages | 78 | 55 | 3 | 20 |
 | Chart types in the test | 33 | 29 | 4 | — |
 | Chart types not yet in the test | 9 | multi-line runs; the 6 model charts print `margins` + `marginsplot` | map, coefficient plot | — |
 
@@ -42,9 +42,9 @@ file tracks, for Stata first (R comes later):
 | Group | Code runs, same numbers | Refused (what the console says) | Logs only a comment |
 |---|---|---|---|
 | t-tests from summaries | one-sample, two-sample, paired (`ttesti`) | | |
-| Proportions and categorical | one and two proportions (`prtest`), exact binomial (`bitest`), Fisher (`tabulate, exact`), McNemar and exact McNemar (`mcci`) | | goodness of fit |
-| Nonparametric | Mann–Whitney (`ranksum`), signed-rank (`signrank`), Kruskal–Wallis (`kwallis`) | | Friedman |
-| ANOVA | factorial and ANCOVA (`anova`), Tukey and Dunnett (`pwmean`), repeated measures (`anova …, repeated()`, build .147) | | Welch, Games–Howell, planned contrasts, pairwise (Holm) |
+| Proportions and categorical | one and two proportions (`prtest`), exact binomial (`bitest`), Fisher (`tabulate, exact`), McNemar and exact McNemar (`mcci`), goodness of fit (`collapse` + `chi2tail()`, build .151) | | |
+| Nonparametric | Mann–Whitney (`ranksum`), signed-rank (`signrank`), Kruskal–Wallis (`kwallis`), Friedman (`egen rank()` + `collapse`, build .151) | | |
+| ANOVA | factorial and ANCOVA (`anova`), Tukey and Dunnett (`pwmean`), repeated measures (`anova …, repeated()`, build .147); Welch's ANOVA (`collapse` + `Ftail()`), Games–Howell (`ttest, unequal` + `tukeyprob()`) and pairwise comparisons with every adjustment (`ttest` or `ranksum`), build .151 | | planned contrasts |
 | Regression | multinomial (`mlogit`), probit, negative binomial (`nbreg`), quantile (`qreg`), zero-inflated (`zinb`, build .147) | | hurdle, robust, natural spline, GAM |
 | Multilevel and panel | linear mixed (`mixed`), GLMM (`melogit`), panel FE (`xtreg, fe`), panel RE (`xtreg, re vce(cluster id)`, build .147) | dynamic panel: `xtabond2` (SSC) | |
 | Time series (13 pages) | | | all 13 (the console does run `arima` and `var` when typed) |
@@ -226,7 +226,10 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    - build .150, done: the five planning pages log `power twomeans`/`onemean`/`pairedmeans`/`twoproportions`/
      `oneproportion`/`onecorrelation`/`oneway` and, for precision, `display` lines (and `ciwidth onemean, knownsd` for
      a mean); the console runs them with Stata's formulas, rounding and layout (`CONSOLE.md`);
-   - build .151: goodness of fit, Friedman, Welch's ANOVA, Games–Howell and pairwise comparisons;
+   - build .151, done: goodness of fit, Friedman, Welch's ANOVA, Games–Howell and pairwise comparisons, which have no
+     command of their own, are worked out from Stata's building blocks; for them the console learned `r()`, `e()`,
+     `_b[]`, scalars and `x[3]` inside `generate`, `replace`, `egen` and `if`, `r()` after `ttest`, `tukeyprob()`, and to
+     number the rows after `keep`/`drop` as Stata does (`CONSOLE.md`);
    - build .152: planned contrasts, the classification check, hurdle, natural spline and robust regression; the GAM
      and the decision tree, which have no Stata command, keep an explained comment.
 6. **Step 6:** Stata 19 check pack, part 5 — with two checks from build .146: a value on a histogram bar's edge
@@ -241,5 +244,7 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    from build .150: the spacing of `power`'s output (the width of the labels, the two columns of `pairedmeans`, the
    spaces around "versus", the "Actual sample sizes" block when n() does not split evenly), the labels with
    `knownsd`/`knownsds` ("z test", "Paired z test") and of `twoproportions`' `ratio()`, `rrisk()` and `rdiff()`
-   rows, and Stata's message for a fractional n() without `nfractional`.
+   rows, and Stata's message for a fractional n() without `nfractional`; and from build .151: the five pages' code run as
+   it is logged (Welch, Friedman, Games–Howell, pairwise with Holm, goodness of fit), `invtukeyprob()`'s last digits,
+   and the spacing of `return list` and `ereturn list`.
 7. **Step 7:** the same coverage for R.

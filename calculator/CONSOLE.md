@@ -209,6 +209,53 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .151 — results inside expressions; rows numbered as Stata numbers them; five more pages
+
+**Results in expressions.** What a command leaves behind can be used in the next one, as in a do-file:
+
+```
+summarize income
+generate double z = (income - r(mean))/r(sd)
+keep if visits == r(max)
+scalar cut = 20
+count if y > cut
+display y[1] " " y[_N]
+```
+
+- `r()`, `e()`, `_b[x]`, `_se[x]` and scalars (by name or as `scalar(cut)`) work in `generate`, `replace`, `egen` and in
+  any `if`, not only in `display`. A variable wins over a scalar with the same name, as in Stata. The log keeps the
+  command as it was typed.
+- `x[3]` and `x[_N]` are the value of `x` in one observation. `x[_n-1]` inside `generate` still needs the Time series
+  operators (`L.x`) or the Time series tab.
+- `ttest` leaves `r(t)`, `r(df_t)`, `r(p)`, `r(p_l)`, `r(p_u)`, `r(se)`, `r(mu_1)`, `r(mu_2)`, `r(sd_1)`, `r(sd_2)`,
+  `r(N_1)`, `r(N_2)` (one-sample, paired and two-sample, with `unequal` and `welch`). Under `quietly` nothing is printed
+  and the page does not change.
+- `ereturn list` lists `e(N)`, `e(df_m)`, `e(df_r)`, `e(F)`, `e(r2)`, `e(r2_a)`, `e(rmse)`, `e(mss)`, `e(rss)`, `e(ll)` …
+  after a model.
+- `tukeyprob(k, df, x)` and `invtukeyprob(k, df, p)`, Tukey's studentized range (R's `ptukey` and `qtukey`).
+- `list …, noobs` leaves the row numbers out (they were printed all the same).
+
+**Rows after `keep` and `drop`.** The console sets rows aside instead of deleting them, so that nothing is lost. Until now
+they were still counted: after `keep if y > 20`, `_N` was the size of the whole file, `list in 1/5` printed rows that had
+been dropped, and changing `y` afterwards could bring rows back. Now, as in Stata:
+
+- `_n`, `_N`, `in 1/5`, `x[3]`, `set obs` and `describe` count only the rows in use;
+- which rows a `keep` or `drop` leaves is decided when it is typed, and later changes to the data do not alter it;
+- a typed `replace` changes, and counts, only the rows in use.
+
+**`in` for more commands.** `in 1/20`, `in f/10` and `in -5/l` work after `summarize`, `tabulate`, `count`, `keep`, `drop`,
+`ttest`, `regress` and the other commands that read `if`, together with an `if`, weights and options.
+
+**Five pages log Stata code that runs.** Goodness of fit, Friedman's test, Welch's ANOVA, Games–Howell and pairwise
+comparisons logged only a comment. Each now logs the lines that work the test out from `ttest`, `ranksum`, ranks,
+`collapse` and the distribution functions, on a copy of the data (`preserve` … `restore`); a subgroup goes into the `keep`
+line. Pairwise comparisons cover Holm, Hochberg, Bonferroni, Benjamini–Hochberg and Benjamini–Yekutieli, on Welch t tests
+or rank-sum tests; for Hommel's method the code gives the unadjusted p-values and says so.
+
+Checked in `tests/console-results.test.mjs` against R 4 (`oneway.test`, `pairwise.t.test`, `pairwise.wilcox.test`,
+`t.test` with `ptukey`, `friedman.test`, `chisq.test`) on six made-up groups of different size and spread, with ties and
+a missing value, and in the round trip of `tests/button-code.test.mjs`.
+
 ## Build .150 — power and sample size: `power` and `ciwidth onemean`
 
 The planning pages of the Tests ▾ menu (power for means, proportions, a correlation and ANOVA; sample size for

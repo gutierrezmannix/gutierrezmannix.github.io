@@ -34,6 +34,18 @@ const THEMES = PICKER.filter(t => t.id !== 'original' && (!PICK || PICK.includes
 const SKIP = /^(Open another dataset|Create a new dataset|Save data as|Save session|Open a saved session|Copy session log|Print lab report|Get the program|Close dataset)/;
 
 // ---- runs in the page ----
+// a theme as Settings applies it: its attribute, its typeface and, for the Colour & comfort themes, the page's palette
+// (build .151). The view in the program's state is put back right after, so nothing is saved
+function setTheme() {
+  window.__gmTheme = (id, font) => {
+    const h = document.documentElement; if (id) h.setAttribute('data-gm-theme', id); else h.removeAttribute('data-gm-theme');
+    if (font) h.setAttribute('data-gm-tfont', ''); else h.removeAttribute('data-gm-tfont');
+    let c = window.__gmC;
+    if (!c) { const el = document.querySelector('.gm-root') || document.querySelector('#dc-root > *'), k = el && Object.keys(el).find(x => x.startsWith('__reactFiber$')); let f = k && el[k]; while (f) { const n = f.stateNode; if (n && !(n instanceof Node) && n.logic && n.logic.applyView) { c = window.__gmC = n.logic; break; } f = f.return; } }
+    if (!c) throw new Error('the program was not found on the page: the palette of ' + id + ' cannot be applied');
+    const keep = c.state.view; c.state.view = Object.assign({}, keep, { theme: id || 'original', pal: 'sendero' }); try { c.applyView(); } finally { c.state.view = keep; }
+  };
+}
 function pageAudit() {
   const parse = c => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
@@ -160,7 +172,7 @@ function pageAudit() {
 async function main() {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: WIDTH, height: 900 } }), errs = [], report = { width: WIDTH, themes: THEMES.map(t => t.id), screens: {}, errors: errs };
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto('file://' + path.join(ROOT, 'index.html')); await page.waitForTimeout(1500);
+  await page.goto('file://' + path.join(ROOT, 'index.html')); await page.waitForTimeout(1500); await page.evaluate(setTheme);
   const auditHere = async name => {
     await page.mouse.move(WIDTH - 4, 896); await page.waitForTimeout(150);
     const pre = await page.evaluate(() => { const d = document.getElementById('__bundler_err'); if (!d) return null; const t = d.textContent.slice(0, 160); d.remove(); return t; });
@@ -169,13 +181,13 @@ async function main() {
       .catch(e => { errs.push(name + ': ' + e.message); return { buttons: 0, originalLow: [], themes: {} }; });
     for (const t of THEMES) {
       const r = await page.evaluate(async ([id, font]) => {
-        const h = document.documentElement; h.setAttribute('data-gm-theme', id); if (font) h.setAttribute('data-gm-tfont', ''); else h.removeAttribute('data-gm-tfont');
+        const h = document.documentElement; window.__gmTheme(id, font);
         void document.body.offsetHeight; await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const out = window.__gmA.check(); out.kept = h.getAttribute('data-gm-theme') === id; return out;
       }, [t.id, t.font]);
       res.themes[t.id] = r;
     }
-    await page.evaluate(() => { document.documentElement.removeAttribute('data-gm-theme'); document.documentElement.removeAttribute('data-gm-tfont'); });
+    await page.evaluate(() => window.__gmTheme('', false));
     report.screens[name] = res;
     process.stdout.write('.');
   };
@@ -246,7 +258,7 @@ async function main() {
 async function selftest() {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1440, height: 900 } }), fails = [];
   page.on('pageerror', e => fails.push('page error: ' + e.message));
-  await page.goto('file://' + path.join(ROOT, 'index.html')); await page.waitForTimeout(1500);
+  await page.goto('file://' + path.join(ROOT, 'index.html')); await page.waitForTimeout(1500); await page.evaluate(setTheme);
   await (await page.$('input[type=file]')).setInputFiles(DATA); await page.waitForTimeout(3000);
   await page.mouse.move(1436, 896); await page.waitForTimeout(150);
   await page.evaluate(`window.__gmA = (${pageAudit})();`);
@@ -301,7 +313,7 @@ async function selftest() {
 async function sweep() {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1440, height: 860 } }), bad = new Map();
   const widths = []; for (let w = 800; w <= 1500; w += 10) widths.push(w);
-  await page.goto('file://' + path.join(ROOT, 'index.html')); await page.waitForTimeout(1300);
+  await page.goto('file://' + path.join(ROOT, 'index.html')); await page.waitForTimeout(1300); await page.evaluate(setTheme);
   await (await page.$('input[type=file]')).setInputFiles(DATA); await page.waitForTimeout(2800);
   const measure = () => page.evaluate(() => {
     const kids = [...document.querySelectorAll('.mf-commandgroup > *')].filter(e => e.offsetParent);
@@ -321,12 +333,12 @@ async function sweep() {
     }
     for (const W of widths) {
       await page.setViewportSize({ width: W, height: 860 }); await page.mouse.move(W - 4, 856);
-      await page.evaluate(() => { document.documentElement.removeAttribute('data-gm-theme'); document.documentElement.removeAttribute('data-gm-tfont'); });
+      await page.evaluate(() => window.__gmTheme('', false));
       // the page opens or closes the dock at some widths with a short animation: wait until the layout holds still
       let base = await measure();
       for (let i = 0; i < 12; i++) { await page.waitForTimeout(250); const again = await measure(); if (near(again, base)) break; base = again; }
       for (const t of THEMES) {
-        await page.evaluate(async ([id, f]) => { const h = document.documentElement; h.setAttribute('data-gm-theme', id); if (f) h.setAttribute('data-gm-tfont', ''); else h.removeAttribute('data-gm-tfont'); await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, [t.id, t.font]);
+        await page.evaluate(async ([id, f]) => { window.__gmTheme(id, f); await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, [t.id, t.font]);
         const r = await measure(), why = Object.keys(base).filter(k => !near(r[k], base[k]));
         if (why.length) { const key = `${screen} · ${t.id}: ${why.join(', ')}`; bad.set(key, [...(bad.get(key) || []), W]); }
       }

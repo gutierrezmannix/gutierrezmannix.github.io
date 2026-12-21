@@ -52,7 +52,7 @@ def integrate_component(c):
     c = _one(c, "    out.isPredict = S.tab === 'predict'; if (out.isPredict) out.prEl = this.prRender();",
              "    out.isPredict = S.tab === 'predict'; if (out.isPredict) out.prEl = this.prRender();\n"
              "    out.cpShow = !!S.cpOpen && S.screen === 'work'; if (out.cpShow) out.cpEl = this.cpRender(); else this._cpWasOpen = false;\n"
-             "    out.cpGridHide = out.cpShow ? 'display: none;' : ''; out.cpBtnStyle = S.cpOpen ? 'background: var(--c194F39, #194F39); color: #FFFFFF; border-color: var(--c194F39, #194F39);' : '';\n"
+             "    out.cpGridHide = out.cpShow ? 'display: none;' : ''; out.cpBtnStyle = S.cpOpen ? 'background: var(--c194F39, #194F39); color: var(--cFFFFFF, #FFFFFF); border-color: var(--c194F39, #194F39);' : '';\n"
              "    out.cpToggle = () => (this.state.cpOpen ? this.cpClose() : this.cpOpenPage()); out.cpPrintView = () => this.cpPrintView();\n"
              "    out.cpCanPrint = !S.cpOpen && S.screen === 'work' && !!this._raw && (() => { try { return !!this.descFor(); } catch (e) { return false; } })();",
              'render values')
@@ -130,8 +130,9 @@ def integrate_template(t):
     else:
         t = _one(t, grid_old, block + '\n' + grid_old, 'console page block')
     t = _one(t, grid_old, grid_new, 'grid hidden while the console is open')
-    t = _one(t, '</sc-for>        <button class="mf-btn" sc-camel-on-click="{{ mfSettingsToggle }}"',
-             '</sc-for>        <button class="mf-btn mf-cpbtn" sc-camel-on-click="{{ cpToggle }}" style="{{ cpBtnStyle }}" title="The console: type Stata commands and see every command the page ran (Ctrl+K)">›_ Console<kbd>Ctrl K</kbd></button>\n        <button class="mf-btn" sc-camel-on-click="{{ mfSettingsToggle }}"', 'Console button')
+    # build .151: the Settings button sits in its menu's wrapper; the Console button stays in front of it
+    if 'class="mf-btn mf-cpbtn"' not in t:
+        raise RuntimeError('console_page: the Console button is missing from src/app/template.html')
     t = _one(t, '<div class="mf-exportbar">            <sc-if value="{{ exportInBar }}"',
              '<div class="mf-exportbar"><sc-if value="{{ cpCanPrint }}" hint-placeholder-val="{{ false }}"><button class="mf-btn mf-btn-sm" sc-camel-on-click="{{ cpPrintView }}" title="Print this page\'s Stata command and output in the console, once">›_ Print in console</button></sc-if>            <sc-if value="{{ exportInBar }}"', 'Print in console')
     return t

@@ -278,7 +278,7 @@
     const vl = name => raw.vlabs && raw.vlabs[name] && raw.vlabs[name].size ? name : '';
     let o = '';
     if (d.simple) return cols.map(c => c.name).join('  ');   // build .133: describe, simple lists the names
-    const head = 'Contains data' + (S.fileName && /\.dta$/i.test(S.fileName) ? ' from ' + S.fileName : '') + '\n Observations: ' + this.fmtN(raw.n).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n';
+    const head = 'Contains data' + (S.fileName && /\.dta$/i.test(S.fileName) ? ' from ' + S.fileName : '') + '\n Observations: ' + this.fmtN(this.obsN()).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n';
     if (d.short) return head + 'Sorted by: ';   // build .133: describe, short — the header alone, as Stata
     if (!d.vars) o += head + '-'.repeat(79) + '\n';
     o += 'Variable      Storage   Display    Value\n    name         type    format    label      Variable label\n' + '-'.repeat(79) + '\n';

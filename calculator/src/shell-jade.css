@@ -75,7 +75,7 @@
   outline: 3px solid var(--c194F39, #1D5443) !important; outline-offset: 3px; position: relative;
 }
 .mf-col-data { gap: 12px; }
-.mf-col-data > aside, .mf-dock:not(:has(.mf-rail)), .mf-settings, .mf-data-information {
+.mf-col-data > aside, .mf-dock:not(:has(.mf-rail)), .mf-data-information {
   border: 1px solid var(--cD9D2C4, #A6B1A2) !important; border-radius: 12px !important;
   background: var(--cFFFFFF, #FFFEFA); box-shadow: 0 2px 5px rgba(26,53,41,.035) !important;
 }
@@ -126,8 +126,6 @@
 .mf-plot-meta { font-size: 11px; line-height: 1.5; }
 .mf-plot-cmd { border: 1px solid var(--cE3DCCE, #B3BCAF); font-size: 11px; line-height: 1.6; }
 .mf-thumb, .mf-gridtile { border-color: var(--c5D5648, #626D63) !important; border-radius: 7px; }
-.mf-settings-grid { gap: 18px 24px; padding: 15px 18px; }
-.mf-settings-view { padding-bottom: 15px; gap: 14px 20px; }
 .mf-commandbar .mf-control-icon { pointer-events: none; }
 @media (max-width: 900px) {
   .mf-top-row { padding: 11px 12px; gap: 10px; }

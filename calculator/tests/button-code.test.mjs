@@ -63,15 +63,15 @@ function roles(info) {
 }
 const OPTS = { summary_t1: { n1: 25, mean1: 10.2, sd1: 3.1, null: 9 }, summary_t2: { n1: 25, mean1: 10.2, sd1: 3.1, n2: 30, mean2: 8.7, sd2: 2.5 }, summary_tp: { pairs: 20, meanDifference: 1.3, sdDifference: 2.2, null: 0 }, bootstrap: { repetitions: 200 }, permutation: { repetitions: 499 },
   // build .150: the planning pages at a given n (the power), except the means page (the sample size)
-  power_prop: { sample: 100 }, power_corr: { sample: 50 }, power_anova: { sample: 30 }, precision: { population: 10000, designEffect: 1.5, responseRate: 0.6 } };
+  power_prop: { sample: 100 }, power_corr: { sample: 50 }, power_anova: { sample: 30 }, precision: { population: 10000, designEffect: 1.5, responseRate: 0.6 }, gof: { expected: '0.2, 0.3, 0.5' } };
 
 // what each page's logged Stata does in the console today
 const R = 'runs', CM = 'comment';
 const EXPECT = {
   summary_t1: R, summary_t2: R, summary_tp: R,
-  prop1: R, prop2: R, binomial: R, gof: CM, fisher: R, mcnemar: R, mcnemar_exact: R,
-  mannwhitney: R, signedrank: R, kruskal: R, friedman: CM,
-  welch_anova: CM, factorial: R, ancova: R, repeated: R, tukey: R, gameshowell: CM, dunnett: R, contrasts: CM, pairwise: CM,
+  prop1: R, prop2: R, binomial: R, gof: R, fisher: R, mcnemar: R, mcnemar_exact: R,
+  mannwhitney: R, signedrank: R, kruskal: R, friedman: R,   // build .151: gof, friedman, welch_anova, gameshowell, pairwise
+  welch_anova: R, factorial: R, ancova: R, repeated: R, tukey: R, gameshowell: R, dunnett: R, contrasts: CM, pairwise: R,
   multinomial: R, probit: R, negbin: R, hurdle: CM, zeroinfl: R, robustreg: CM, quantile: R, spline: CM, gam: CM,
   mixed: R, glmm: R, panel_fe: R, panel_re: R, panel_dynamic: /"xtabond2" is not a Stata command/,
   decompose: CM, naive: CM, snaive: CM, drift: CM, ets: CM, arima: CM, sarima: CM, tsreg: CM, ardl: CM, var: CM, vecm: CM, breaks: CM, countts: CM,
@@ -93,6 +93,11 @@ const AGREE = {
   panel_fe: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]), km: r => col(r, 'Survival table', 'Survival').slice(0, 5).map(v => [v, 4]), cox: r => col(r, 'Hazard ratios', 'exp(coef)').map(v => [v, 4]),
   survreg: r => col(r, 'Coefficients', 'Value').map(v => [v, 4]), pca: r => col(r, 'Component loadings', 'PC1').map(v => [Math.abs(v), 4]), bootstrap: r => [...col(r, 'Bootstrap estimate', 'Estimate'), ...col(r, 'Bootstrap estimate', 'Bootstrap.SE')].map(v => [v, 4]),
   survey_desc: r => [...col(r, 'Design-based estimates', 'Estimate'), ...col(r, 'Design-based estimates', 'SE')].map(v => [v, 4]), factorial: r => col(r, 'Joint effect tests', 'F value').map(v => [v, 2]),   // anova prints F with 2 decimals
+  // build .151: worked out from ttest, ranks, collapse and the distribution functions
+  gof: r => [...col(r, 'Test', 'Statistic').map(v => [v, 6]), ...col(r, 'Counts', 'Expected').map(v => [v, 3])], friedman: r => [...col(r, 'Test', 'Statistic').map(v => [v, 4]), ...col(r, 'Test', 'P').map(v => [v, 4])],
+  welch_anova: r => [...col(r, 'Test', 'Statistic').map(v => [v, 5]), ...col(r, 'Test', 'P').map(v => [v, 2]), ...r.tables.find(t => t.title === 'Test').rows.map(q => [Number(String(q[1]).split(',')[1]), 5])],
+  gameshowell: r => ['Difference', 'DF', 'P.adjusted', 'Lower', 'Upper'].flatMap(k => col(r, 'Games–Howell simultaneous comparisons', k).map(v => [v, k === 'P.adjusted' ? 2 : 4])),
+  pairwise: r => r.tables.find(t => t.title === 'Adjusted pairwise p-values').rows.flat().filter(v => typeof v === 'number').map(v => [v, 7]),
   // build .147: the pages that ran on the Tests engine only
   repeated: r => [...col(r, 'Repeated-measures ANOVA', 'F value').map(v => [v, 2]), ...['GG eps', 'HF eps', 'Pr(>F)', 'Pr(>F[GG])'].flatMap(k => col(r, 'Repeated-measures ANOVA', k)).map(v => [v, 3])],
   zeroinfl: r => [...col(r, 'count component', 'Estimate'), ...col(r, 'zero component', 'Estimate')].map(v => [v, 4]), panel_re: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]),

@@ -4,6 +4,54 @@
 // Results, tables, charts and console output are never selected. "lit" themes keep a light work area inside a dark
 // or coloured frame. Run  node calculator/tools/themes/build-themes.mjs  after editing; tests/shell-themes.test.mjs
 // checks that the generated files (src/themes/themes.css, src/themes/picker.json) match this file.
+
+// ---- build .151: Settings ▸ Colour & comfort. Eight designs for colour vision and light sensitivity, one plain layout
+// (flat buttons with a visible edge, a line under the open tab) in eight sets of colours. What is on differs by its
+// border or a line as well as by its colour. Unlike the others they reach the results too, through the page's own
+// palette (pal, see palColor in component.js), and four of them set Chart colours (charts) unless that was chosen.
+// page, panel, text, border, action, text on the action, second colour, text on it, site bar, its text
+const comfort = (id, name, tag, palette, pal, charts, c, more = {}) => {
+  const [pg, pn, tx, bd, ac, on, two, on2, top, topfg] = c.split(' ');
+  return {
+    id, name, group: 'comfort', font: null, tag, palette, pal, charts,
+    spec: { Colours: palette.join(' '), Buttons: 'flat, with a visible edge; what is on has a darker edge or a line too' },
+    vars: {
+      'canvas-solid': pg, 'canvas': pg, 'top-bg': top, 'top-fg': topfg, 'top-bd': '1px solid ' + bd, 'row-bg': pg, 'row-bd': '1px solid ' + bd,
+      'brand-fg': tx, 'brand-accent': more.brand || ac, 'bar-bg': pn, 'bar-bd': '1px solid ' + bd, 'bar-rad': '8px', 'bar-sh': 'none',
+      'btn-bg': pn, 'btn-fg': tx, 'btn-bd': '1px solid ' + bd, 'btn-rad': '7px', 'btn-sh': 'none',
+      'on-bg': two, 'on-fg': on2, 'on-bd': '1px solid ' + tx, 'on-sh': 'inset 0 0 0 1px ' + tx,
+      'pri-bg': ac, 'pri-fg': on, 'pri-bd': '1px solid ' + ac, 'pri-sh': 'none',
+      'sel-bg': ac, 'sel-fg': on, 'sel-bd': '1px solid ' + ac, 'sel-sh': 'none',
+      'field-bg': pn, 'field-fg': tx, 'field-bd': '1px solid ' + bd, 'field-rad': '6px', 'field-sh': 'none',
+      'frame-bg': pn, 'frame-bd': '1px solid ' + bd, 'frame-rad': '9px', 'frame-sh': 'none',
+      'phead-bg': pg, 'phead-fg': tx, 'phead-bd': '1px solid ' + bd, 'phead-ls': '.02em',
+      'row-on-bg': ac, 'row-on-rad': '6px', 'chip-bg': ac, 'chip-fg': on, 'chip-rad': '5px',
+      'tab-bg': pn, 'tab-fg': tx, 'tab-bd': '1px solid ' + bd, 'tab-rad': '0', 'tab-sh': 'none',
+      'tab-on-bg': pg, 'tab-on-fg': tx, 'tab-on-sh': 'inset 0 -3px 0 ' + (more.line || ac), 'tabs-line': '1px solid ' + bd,
+      'menu-bg': pn, 'menu-bd': '1px solid ' + bd, 'menu-rad': '8px', 'menu-sh': '0 10px 24px rgba(0,0,0,.28)', 'menu-fg': tx, 'menu-rule': bd
+    },
+    extra: `.gm-var[aria-current=true] *:not(.gm-badge){color:${on}!important}\n.gm-var[aria-current=true] .gm-badge{background:transparent!important;color:${on}!important;border-color:${on}!important}` + (more.extra ? '\n' + more.extra : '')
+  };
+};
+const COMFORT = [
+  comfort('okabe', 'Okabe–Ito', 'For all types of colour blindness: the blue and orange that scientific journals recommend.',
+    ['#FFFFFF', '#0072B2', '#56B4E9', '#E69F00', '#1A1A1A'], 'resaca', 'safe', '#F1F5F8 #FFFFFF #1A1A1A #8996A3 #0068A3 #FFFFFF #F6D08A #1A1A1A #1A1A1A #FFFFFF', { line: '#C98A00' }),
+  comfort('blueamber', 'Blue & Amber', 'For red–green colour blindness: deep blue for what matters, amber for where you are.',
+    ['#F7F9FC', '#1F5FA8', '#DCE8F5', '#E8A200', '#14233A'], 'resaca', 'safe', '#EAF1F9 #FFFFFF #14233A #869BB5 #1F5FA8 #FFFFFF #FFD879 #14233A #14233A #FFFFFF', { line: '#C48800' }),
+  comfort('tealrose', 'Teal & Rose', 'For blue–yellow colour blindness: rose for what matters, teal for where you are.',
+    ['#FBF8F8', '#A61E43', '#F3DCE2', '#1D7F86', '#2A1A1F'], '', 'safe', '#F7EFF1 #FFFFFF #2A1A1F #A98E96 #A61E43 #FFFFFF #BFE3E5 #2A1A1F #2A1A1F #FFFFFF', { line: '#1D7F86' }),
+  comfort('cividis', 'Cividis', 'For all types of colour blindness, and for grey printing: navy to yellow, always dark to light.',
+    ['#00224E', '#35456C', '#7D7C78', '#C2B15A', '#FEE838'], 'resaca', 'safe', '#F3F1E6 #FFFFFF #00224E #8C8A78 #00224E #FFFFFF #FEE838 #00224E #00224E #FEE838', { line: '#B39E00' }),
+  comfort('greyscale', 'Greyscale', 'No colour needed: black, white and greys, with edges and lines doing the work.',
+    ['#FFFFFF', '#F2F2F2', '#C9C9C9', '#6B6B6B', '#111111'], 'gray', 'gray', '#EFEFEF #FFFFFF #111111 #7F7F7F #111111 #FFFFFF #D0D0D0 #111111 #111111 #FFFFFF'),
+  comfort('softdim', 'Soft Dim', 'For light sensitivity, migraine and night work: dim greys everywhere, with no pure black or white.',
+    ['#23262B', '#2D3137', '#7FA8C9', '#D8B98A', '#C8CCD2'], 'dim', '', '#23262B #2D3137 #D2D6DC #59606A #8DB3D1 #15181C #4A5563 #E6E9ED #1B1E22 #C8CCD2',
+    { brand: '#D8B98A', line: '#D8B98A', extra: '.mf-main svg,.mf-dock svg,.mf-dock img{filter:brightness(.82)}' }),
+  comfort('warmpaper', 'Warm Paper', 'For glare and long reading by day: cream paper and brown ink, on the results too.',
+    ['#F3EAD9', '#FBF5E9', '#2F5D73', '#6A4E2E', '#3A3128'], 'paper', '', '#EFE5D2 #FAF3E5 #3A3128 #AD9A7C #2F5D73 #FFFFFF #E6CB97 #3A3128 #3A3128 #FAF3E5', { brand: '#8A4B14' }),
+  comfort('maxcontrast', 'Max Contrast', 'For low vision: white and yellow on black, with bright edges.',
+    ['#000000', '#1A1A1A', '#FFD400', '#00E5FF', '#FFFFFF'], 'max', '', '#000000 #0B0B0B #FFFFFF #FFFFFF #FFD400 #000000 #00E5FF #000000 #000000 #FFFFFF')
+];
 export const THEMES = [
   {
     id: "pill", name: "Pill & Tint", group: "modern", font: "Inter",
@@ -300,6 +348,7 @@ export const THEMES = [
       "field-bd": "1px solid rgba(255,255,255,.9)",
       "field-rad": "12px",
       "field-sh": "inset 0 1px 2px rgba(60,40,140,.08)",
+      "pop-bg": "#FBFAFF",
       "frame-bg": "rgba(255,255,255,.6)",
       "frame-bd": "1px solid rgba(255,255,255,.75)",
       "frame-rad": "22px",
@@ -1516,6 +1565,7 @@ nav.site-back{border-image:linear-gradient(90deg,#3B82F6,#A855F7,#EC4899) 1!impo
       "field-bd": "1px solid rgba(255,255,255,.95)",
       "field-rad": "12px",
       "field-sh": "inset 0 1px 3px rgba(20,58,48,.10)",
+      "pop-bg": "#FAFCFA",
       "frame-bg": "rgba(255,255,255,.50)",
       "frame-bd": "1px solid rgba(255,255,255,.8)",
       "frame-rad": "20px",
@@ -2051,4 +2101,4 @@ nav.site-back{border-image:linear-gradient(90deg,#3B82F6,#A855F7,#EC4899) 1!impo
     },
     extra: `:is(.gm-side-head,.mf-section-heading){box-shadow:inset 4px 0 0 #267A76!important}`
   }
-];
+].concat(COMFORT);

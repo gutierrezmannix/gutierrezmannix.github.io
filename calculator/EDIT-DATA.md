@@ -12,9 +12,11 @@ keeps every tool and puts them into three jobs, in plain words, each tagged with
 | **Make a new variable** | Pick a recipe: **Yes / No (0/1)** (name, rule, “everyone else is 0 or missing”, live count “8 of 80 rows will be 1”, preview, then one click: `generate` + `replace … if`); **Groups from a number** (median split, terciles, quartiles or your own ranges); **Scale from several questions** (Cronbach’s alpha, reverse items, mean or sum); **Calculation** (formula with variables and functions); **Copy and recode** (new: type a group next to each value, e.g. 7-point party ID → 3 groups; stored as 1, 2, 3 with labels, like `recode …, gen()`; the original is unchanged); **Blank**. |
 | **Choose what to use** | **Rows**: the same subgroup as the IF bar on every tab, with the number of rows in use and a bar showing how much of the data is left (the job’s button shows “12 of 80 rows”). **Variables**: search, tick to show, hide empty ones, show all. **More**: add empty rows. |
 
-**Save data as CSV.** When rows are set aside or variables are hidden, the button opens a small panel: **only the rows in
-use** (as Stata’s `keep if` would leave the data) or all rows, and hidden variables in or out. Without either, it saves at
-once. File → Save data as CSV still saves every row.
+**Save data ▾.** When rows are set aside or variables are hidden, the button at the top reads **Save data ▾** and opens a
+small panel: **only the rows in use** (as Stata’s `keep if` would leave the data) or all rows, hidden variables in or out
+(they are left out unless **Include the hidden variables** is ticked), and the file as CSV or as Stata (.dta), which keeps
+variable and value labels. Without either, there are two buttons, **Save data as CSV** and **Save as Stata (.dta)**, and
+each saves at once. File → Save data as CSV and File → Save data as Stata (.dta) still save every row.
 
 The Data menu has three entries for the jobs instead of five. Older links (the model guide’s scale link, saved sessions,
 console entries) open the job that now holds the tool.

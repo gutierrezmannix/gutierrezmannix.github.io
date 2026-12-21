@@ -47,14 +47,15 @@ const { chromium } = require('playwright'); const { pickBy } = require('./e2e-pi
   t = await main(); check(!/recastci\(rarea\)/.test(t.match(/marginsplot[^\n]*/)[0]) && await p.locator('svg[aria-label*="by x2"] polygon').count() === 0, 'error bars instead of bands (marginsplot without recastci)');
   if (shots) await p.screenshot({ path: path.join(shots, 'reg-step7.png'), fullPage: true });
   // Settings → Stars
-  await p.locator('button', { hasText: /^Settings$/ }).first().click(); await p.waitForTimeout(500);
+  await p.locator('.mf-setwrap > button').click(); await p.waitForTimeout(500);
   check(await p.getByRole('button', { name: '.10 .05 .01' }).count() === 1, 'Settings shows the star convention');
   await p.getByRole('button', { name: '.10 .05 .01' }).click(); await p.waitForTimeout(500);
   await p.locator('.rg-bar button').filter({ hasText: 'Export' }).click(); await p.waitForTimeout(800); // build .75: the Stata-style table has no stars; the publication table keeps the convention
   t = await main(); console.log('      notes: ' + (t.match(/[^\n]*p ?< ?\.[^\n]*/gi) || []).slice(0, 3).join(' | ').slice(0, 300)); check(/\*\s*p\s*<\s*\.10/i.test(t) && /\*\*\*\s*p\s*<\s*\.01/i.test(t), 'stars switch to .10 .05 .01 (publication table)');
+  if (!await p.locator('.mf-settings').count()) { await p.locator('.mf-setwrap > button').click(); await p.waitForTimeout(400); }   // a click on the page closed the menu (build .151)
   await p.getByRole('button', { name: '.05 .01 .001' }).click(); await p.waitForTimeout(500);
   if (shots) await p.screenshot({ path: path.join(shots, 'reg-settings.png') });
-  await p.locator('button', { hasText: /^Settings$/ }).first().click().catch(() => {}); await p.waitForTimeout(300);
+  await p.locator('.mf-setwrap > button').click().catch(() => {}); await p.waitForTimeout(300);
   // correlation matrix: the selected pair's plot card follows the variables
   const clickText = l => p.evaluate(x => { const e = [...document.querySelectorAll('button')].find(q => q.offsetParent && q.textContent.trim() === x); if (e) e.click(); return !!e; }, l);
   for (let k = 0; k < 3; k++) { if (await clickText('Correlation matrix (Pearson and Spearman)')) break; await p.locator('button.mf-nav[data-nav="tests"]').click(); await p.waitForTimeout(700); }

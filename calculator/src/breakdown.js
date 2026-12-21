@@ -172,7 +172,7 @@
   obChart(o) {
     const h = React.createElement, S = this.state, E = this._E, { v, O, rows, cols, grid, Cn, colsV, stat, pct } = o;
     const cfg = O.chart || {}, setC = p => this.obSet({ chart: Object.assign({}, (this.obS().chart) || {}, p) });
-    const pal = E.CB_PALETTES[cfg.palette || 'sendero'] || E.CB_PALETTES.sendero;
+    const pal = E.CB_PALETTES[cfg.palette || this.gmCbPal()] || E.CB_PALETTES.sendero;
     const base = cfg.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
     const totKey = colsV ? 'Total' : v;
     const ser = (colsV ? cols.map((c, ci) => ({ key: c.label, ci })) : []).concat(!colsV || O.totals ? [{ key: totKey, ci: Cn }] : []);
@@ -204,7 +204,7 @@
     const rowsNamable = rows.length <= 40 && rows.some(r => !isFinite(r.code) || String(r.code) !== r.label || this.colIdx(O.rows) >= 0 && this._raw.cols[this.colIdx(O.rows)].k !== 'n');
     if (rowsNamable) sets.push({ role: 'rows', title: o.numericRows ? 'Points on the axis' : 'Bars', v: O.rows, keys: rows.map(r => r.label), map: rNames, colorable: false });
     return h('div', { className: 'tl-col' },
-      h('figure', { className: 'cb-fig ob-fig', style: { margin: 0 } }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': opt.title, ref: this.svgRef('obline'), style: { display: 'block', width: '100%', height: 'auto' }, dangerouslySetInnerHTML: { __html: sc.markup } })),
+      h('figure', { className: 'cb-fig ob-fig', style: { margin: 0 } }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': opt.title, 'data-gm-own': this.gmOwn(cfg, colsV), ref: this.svgRef('obline'), style: { display: 'block', width: '100%', height: 'auto' }, dangerouslySetInnerHTML: { __html: sc.markup } })),
       this.tlExportRow('obline', o.fileName),
       this.cbMini({ id: 'ob', cfg, set: setC, sets, lineish: o.numericRows, autoTitle: o.autoTitle, colorOf: (k, i) => colors[k] || colorOf(k, i),
         open: this.obBuilderPage(o) ? () => this.obToBuilder(o) : null }));

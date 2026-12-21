@@ -66,7 +66,7 @@ const { chromium } = require('playwright'); const { pickBy } = require('./e2e-pi
   check(await plotsTab().locator('.mf-plotnew').count() === 0 && !/new/.test(await plotsTab().getAttribute('aria-label')), 'showing the Plots pane clears the badge');
 
   // ---------- Settings ▸ New plots ▸ Open the Plots pane ----------
-  const settings = async choice => { await p.getByRole('button', { name: /Settings/ }).first().click(); await p.waitForTimeout(400); await p.locator('[aria-label="New plots"] button').filter({ hasText: choice }).click(); await p.waitForTimeout(250); await p.getByRole('button', { name: 'Done', exact: true }).first().click(); await p.waitForTimeout(300); };
+  const settings = async choice => { await p.locator('.mf-setwrap > button').click(); await p.waitForTimeout(400); await p.locator('.mf-settings').getByRole('tab', { name: 'Display' }).click(); await p.waitForTimeout(200); await p.locator('[aria-label="New plots"] button').filter({ hasText: choice }).click(); await p.waitForTimeout(250); await p.keyboard.press('Escape'); await p.waitForTimeout(300); };
   await settings('Open the Plots pane');
   check(await p.evaluate(() => (window.__c.state.view || {}).plotOpen === 'open'), 'Settings ▸ New plots: “Open the Plots pane” is kept');
   await p.locator('button.mf-docktab').filter({ hasText: /^Report/ }).first().click(); await p.waitForTimeout(400);

@@ -49,6 +49,8 @@
       asin: () => Math.asin(x[0]), acos: () => Math.acos(x[0]), atan: () => Math.atan(x[0]), atan2: () => Math.atan2(x[0], x[1]), sin: () => Math.sin(x[0]), cos: () => Math.cos(x[0]), tan: () => Math.tan(x[0]),
       atanh: () => Math.atanh(x[0]), tanh: () => Math.tanh(x[0]), sinh: () => Math.sinh(x[0]), cosh: () => Math.cosh(x[0]), sign: () => Math.sign(x[0]),
       normalden: () => { const [z, m, sd] = A === 1 ? [x[0], 0, 1] : A === 2 ? [x[0], 0, x[1]] : x; return Math.exp(-0.5 * ((z - m) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI)); },
+      // build .151: Tukey's studentized range: tukeyprob(k, df, x) and its inverse (Games–Howell)
+      tukeyprob: () => A !== 3 || !(x[0] >= 2) || !(x[1] >= 2) ? NaN : x[2] <= 0 ? 0 : E.gmLib.dist.ptukey(x[2], 1, x[0], x[1]), invtukeyprob: () => A === 3 && x[0] >= 2 && x[1] >= 2 && x[2] > 0 && x[2] < 1 ? E.gmLib.dist.qtukey(x[2], 1, x[0], x[1]) : NaN,
       missing: () => Number.isFinite(x[0]) ? 0 : 1, lnfactorial: () => { let s = 0; for (let i = 2; i <= x[0]; i++) s += Math.log(i); return s; },
     };
     return F[n] ? F[n]() : undefined;
@@ -59,8 +61,12 @@
     if (/^"[^"]*"$/.test(s)) return { str: s.slice(1, -1) };
     const R = this._cpR || {}, Sc = this.cqStore('S'), raw = this._raw;
     const num = v => '(' + (Number.isFinite(v) ? String(v) : 'NaN') + ')';
+    // build .151: e(), _b[], _se[] and scalar() as well
+    { let bad = ''; s = s.replace(/\b(_b|_se)\[([^\]]*)\]/g, (m, k, t) => { const v = this.cqCoef(t, k === '_se'); if (v === undefined) { bad = bad || (this.ceE && this.ceE() ? '[' + t.trim() + '] not found' : 'last estimates not found'); return m; } return num(v); }); if (bad) return { err: bad }; }
+    s = s.replace(/\be\((\w+)\)/g, (m, k) => { const v = this.cqEres()[k]; return num(typeof v === 'number' ? v : NaN); }).replace(/\bscalar\(\s*([A-Za-z_]\w*)\s*\)/g, '$1');
     s = s.replace(/\br\((\w+)\)/g, (m, k) => R[k] !== undefined ? num(R[k]) : num(NaN));
-    s = s.replace(/\b_N\b/g, raw ? String(raw.n) : 'NaN').replace(/\b_rc\b/g, String(this._cqRc || 0)).replace(/\b_pi\b|\bc\(pi\)/g, String(Math.PI));
+    if (raw && /\w\[\s*(\d+|_N)\s*\]/.test(s)) { s = this.cqSubscript(s); if (/^\s*"[^"]*"\s*$/.test(s)) return { str: s.trim().slice(1, -1) }; s = s.replace(/(^|[^\w.])\.(?![\d])/g, '$1NaN'); }
+    s = s.replace(/\b_N\b/g, raw ? String(this.obsN()) : 'NaN').replace(/\b_rc\b/g, String(this._cqRc || 0)).replace(/\b_pi\b|\bc\(pi\)/g, String(Math.PI));
     s = s.replace(/\bc\(level\)/g, String(+(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2)));
     for (const k of Object.keys(Sc)) if (typeof Sc[k] === 'number') s = s.replace(new RegExp('(^|[^\\w.])' + k + '(?![\\w(])', 'g'), (m, a) => a + num(Sc[k]));
     // innermost functions with numeric arguments, until none are left
@@ -83,6 +89,71 @@
     const E = this._E, p = E.parseFormula(s.replace(/\(\s*(-?[\d.]+(?:e[-+]?\d+)?)\s*\)/gi, '($1)'), []);
     if (p.error) return { err: p.error.replace(/unknown variable/, 'not found:') };
     return { v: E.evalRPN(p.rpn, () => NaN) };
+  }
+  // build .151: the numbers of the last model as e(): Stata's names; {} when no model is in memory
+  cqEres() {
+    let e = null; try { e = this.ceE ? this.ceE() : null; } catch (x) {} if (!e) return {};
+    const o = { N: e.N }, cons = (e.cols || []).some(c => c.parts && !c.parts.length && !c.omit), put = (k, v) => { if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; };
+    if (e.minimal) { put('ll', e.ll); put('ll_0', e.ll0); put('rank', e.rank); return o; }
+    const cuts = (e.cols || []).filter(c => !c.parts).length, dfm = e.rank - cuts - (cons ? 1 : 0); put('df_m', dfm); if (e.df_r > 0) put('df_r', e.df_r);
+    if (e.family === 'gaussian' && e.link === 'identity' && e.rss !== undefined) {
+      put('mss', e.mss); put('rss', e.rss); put('r2', e.mss / (e.mss + e.rss)); put('rmse', e.rmse);
+      if (e.vce === 'ols') { put('F', (e.mss / dfm) / (e.rss / e.df_r)); } if (e.df_r > 0) put('r2_a', 1 - (e.rss / (e.N - dfm - 1)) / ((e.mss + e.rss) / (e.N - 1)));
+    } else if (Number.isFinite(e.ll0)) { put('r2_p', 1 - e.ll / e.ll0); if (e.vce === 'oim') put('chi2', 2 * (e.ll - e.ll0)); }
+    put('ll', e.ll); put('ll_0', e.ll0); put('rank', e.rank); if (e.G && Number.isFinite(e.G[0])) put('N_clust', e.G[0]);
+    return o;
+  }
+  cqCoef(ref, se) { let e = null; try { e = this.ceE ? this.ceE() : null; } catch (x) {} if (!e || !e.b || !e.cols) return undefined; const j = this.ceCoefIdx(e, String(ref).trim()); return j < 0 ? undefined : se ? Math.sqrt(e.V[j][j]) : e.b[j]; }
+  // build .151: r(), e(), _b[], _se[] and scalars in the expression of generate, replace and egen and in any if, as Stata
+  // reads them (generate z = (x - r(mean))/r(sd); keep if n == r(max); generate w = y*scalar(a)). A variable wins over a
+  // scalar of the same name, as in Stata. The log keeps the command as it was typed (_cqShown, read by pushLog).
+  cqInline(s) {
+    const raw = this._raw; if (!raw) return s;
+    const Sc = this.cqStore('S'), names = Object.keys(Sc).filter(k => typeof Sc[k] === 'number' && !raw.names.includes(k)), R = this._cpR || {};
+    if (!/\b(r|e|scalar)\(\s*\w+\s*\)|\b_(b|se)\[|\w\[\s*(\d+|_N)\s*\]/.test(s) && !names.length) return s;
+    const w0 = (s.match(/^[a-z]+/i) || [''])[0].toLowerCase(), gen = /^(g|ge|gen|gene|gener|genera|generat|generate|replace|egen)$/.test(w0);
+    if (/^(di|dis|disp|displ|displa|display|sca|scal|scala|scalar|loc|loca|local|gl|glo|glob|globa|global)$/.test(w0)) return s;
+    // where the expressions are: after generate's =, or after if, up to the options
+    let i = 0, d = 0, q = false, from = -1, to = s.length;
+    for (; i < s.length; i++) { const ch = s[i]; if (ch === '"') { q = !q; continue; } if (q) continue; if (ch === '(' || ch === '[') d++; else if (ch === ')' || ch === ']') d--; else if (d === 0 && ch === ',') { to = i; break; }
+      if (from < 0 && d === 0 && ((gen && ch === '=') || (/\s/.test(ch) && /^\s+if[\s(]/i.test(s.slice(i))))) from = ch === '=' ? i + 1 : i + s.slice(i).match(/^\s+if/i)[0].length; }
+    if (from < 0) return s;
+    const lit = v => typeof v === 'number' && Number.isFinite(v) ? (v < 0 ? '(' + v + ')' : String(v)) : '.';
+    const body = s.slice(from, to).split(/("[^"]*")/).map((t, k) => {
+      if (k % 2) return t;
+      t = t.replace(/\b(_b|_se)\[([^\]]*)\]/g, (m, kd, x) => { const v = this.cqCoef(x, kd === '_se'); if (v === undefined) throw new Error(this.ceE && this.ceE() ? '[' + x.trim() + '] not found' : 'last estimates not found'); return lit(v); })
+        .replace(/\bscalar\(\s*([A-Za-z_]\w*)\s*\)/g, (m, k2) => typeof Sc[k2] === 'number' ? lit(Sc[k2]) : m).replace(/\be\(\s*(\w+)\s*\)/g, (m, k2) => lit(this.cqEres()[k2])).replace(/\br\(\s*(\w+)\s*\)/g, (m, k2) => typeof R[k2] === 'string' ? m : lit(R[k2]));
+      t = this.cqSubscript(t);
+      for (const nm of names) t = t.replace(new RegExp('(^|[^\\w.])' + nm + '(?![\\w(\\[])', 'g'), (m, a) => a + lit(Sc[nm]));
+      return t;
+    }).join('');
+    return s.slice(0, from) + body + s.slice(to);
+  }
+  // x[3] and x[_N]: the value of x in one observation (a row number, not _n)
+  cqSubscript(t) {
+    const raw = this._raw, P = raw ? this.obsPos() : null; if (!raw) return t;
+    return t.replace(/\b([A-Za-z_]\w*)\[\s*(\d+|_N)\s*\]/g, (m, v, k) => { const j = raw.names.indexOf(v); if (j < 0) return m; const h = (k === '_N' ? (P ? P.N : raw.n) : +k) - 1, x = raw.cols[j].a[P ? P.idx[h] : h]; return typeof x === 'number' && Number.isFinite(x) ? (x < 0 ? '(' + x + ')' : String(x)) : raw.cols[j].k === 'n' ? '.' : '"' + (x == null ? '' : String(x).replace(/"/g, '')) + '"'; });
+  }
+  // build .151: r() after ttest, with Stata's names (the t-test page prints the test). Under quietly nothing is printed, so
+  // the numbers are worked out here and the page stays where it is.
+  cqTtest(s) {
+    const c = this.cxTopComma ? this.cxTopComma(s) : s.indexOf(','), O = this.cxOpts(c >= 0 ? s.slice(c + 1) : ''), head = (c >= 0 ? s.slice(0, c) : s).replace(/^\w+\s+/, ''), im = head.match(/^([\s\S]*?)(?:\s+if\s+([\s\S]+))?$/i), raw = this._raw;
+    let conds = []; if (im[2]) { const r = this.stataConds(im[2]); if (r.err) throw new Error(r.err); conds = r.conds; } const mk = this.cxMaskFor(conds);
+    const num = v => { const x = this.cxVarFind(v); if (!x) throw new Error('variable ' + v + ' not found'); const a = this.cxNum(x, mk); if (!a) throw new Error(x + ' is not numeric'); return a; };
+    const st = a => { const n = a.length, m = a.reduce((u, v) => u + v, 0) / n; return { n, m, v: n > 1 ? a.reduce((u, v) => u + (v - m) * (v - m), 0) / (n - 1) : NaN }; }, lvl = O.level !== undefined ? Number(O.level) : +(100 * (1 - this.alpha())).toFixed(2);
+    const fin = (t, df, o) => { const p = this._E.pT(t, df); return Object.assign({ level: lvl, t, df_t: df, p, p_u: t > 0 ? p / 2 : 1 - p / 2, p_l: t > 0 ? 1 - p / 2 : p / 2 }, o); };
+    const two = (A, B) => { const uneq = O.unequal || O.welch || O.une || O.uneq, sd = Math.sqrt(((A.n - 1) * A.v + (B.n - 1) * B.v) / (A.n + B.n - 2)), a = A.v / A.n, b = B.v / B.n, se = uneq ? Math.sqrt(a + b) : sd * Math.sqrt(1 / A.n + 1 / B.n);
+      const df = O.welch ? -2 + (a + b) ** 2 / (a * a / (A.n + 1) + b * b / (B.n + 1)) : uneq ? (a + b) ** 2 / (a * a / (A.n - 1) + b * b / (B.n - 1)) : A.n + B.n - 2;
+      return fin((A.m - B.m) / se, df, { N_1: A.n, N_2: B.n, mu_1: A.m, mu_2: B.m, sd_1: Math.sqrt(A.v), sd_2: Math.sqrt(B.v), sd, se }); };
+    const e2 = im[1].match(/^\s*([A-Za-z_]\w*)\s*==?\s*(\S+)\s*$/);
+    if (e2 && Number.isFinite(Number(e2[2]))) { const A = st(Array.from(num(e2[1])).filter(Number.isFinite)); if (A.n < 2) throw new Error('insufficient observations'); const se = Math.sqrt(A.v / A.n); return fin((A.m - Number(e2[2])) / se, A.n - 1, { N_1: A.n, mu_1: A.m, sd_1: Math.sqrt(A.v), se }); }
+    if (e2) { const x = num(e2[1]), y = num(e2[2]); if (O.unpaired || O.unp) return two(st(Array.from(x).filter(Number.isFinite)), st(Array.from(y).filter(Number.isFinite)));
+      const d = []; const a = [], b = []; for (let i = 0; i < raw.n; i++) if (Number.isFinite(x[i]) && Number.isFinite(y[i])) { d.push(x[i] - y[i]); a.push(x[i]); b.push(y[i]); } if (d.length < 2) throw new Error('insufficient observations');
+      const D = st(d), A = st(a), B = st(b), se = Math.sqrt(D.v / D.n); return fin(D.m / se, D.n - 1, { N_1: D.n, N_2: D.n, mu_1: A.m, mu_2: B.m, sd_1: Math.sqrt(A.v), sd_2: Math.sqrt(B.v), se }); }
+    if (!O.by) throw new Error('by() option required'); const y = num(im[1].trim()), g = this.cxVarFind(String(O.by).trim()); if (!g) throw new Error('variable ' + O.by + ' not found');
+    const gc = raw.cols[raw.names.indexOf(g)].a, lv = this.cqGroups([g], Uint8Array.from(y, v => Number.isFinite(v) ? 1 : 0)).map(x => x[0]).filter(x => x != null);
+    if (lv.length !== 2) throw new Error(lv.length > 2 ? 'more than 2 groups found, only 2 allowed' : '1 group found, 2 required');
+    const part = v => { const out = []; for (let i = 0; i < raw.n; i++) if (gc[i] === v && Number.isFinite(y[i])) out.push(y[i]); return st(out); }; return two(part(lv[0]), part(lv[1]));
   }
   // display "text" exp %fmt exp _n _col(#)
   cqDisplay(rest) {
@@ -163,8 +234,9 @@
       const kind = /^q/i.test(m[1]) ? 'q' : /^c/i.test(m[1]) ? 'c' : 'n'; let inner = m[2], noisy = false, mm;
       if (kind === 'n') return inner;
       if (kind === 'c' && (mm = inner.match(/^(noisily|noisil|noisi|nois|noi)\s*:?\s+([\s\S]+)$/i))) { noisy = true; inner = mm[2]; }
-      const n0 = this.state.conLog.length, e0 = (this.state.cpErrs || []).length;
+      const n0 = this.state.conLog.length, e0 = (this.state.cpErrs || []).length; if (kind === 'q') this._cqQuiet = (this._cqQuiet || 0) + 1;
       this.cpRun(inner, () => {
+        if (kind === 'q') this._cqQuiet--;
         const S = this.state, base = (S.cpErrs || []).slice(0, e0), added = (S.cpErrs || []).slice(e0), errs = added.filter(e => e.kind === 'err');
         this._cqRc = errs.length ? 198 : 0;
         const echo = { at: n0, cmd: s, msg: '', kind: 'note', run: this._cpRunId, typed: this._cpRunText }, patch = {};
@@ -178,7 +250,7 @@
     if ((m = s.match(/^(by|bys|byso|bysor|bysort)\s+([^:]+?)\s*:\s*([\s\S]+)$/i))) {
       const vs = m[2].replace(/\([^)]*\)/g, ' ').replace(/,\s*(sort|stable|rc0)\s*$/i, '').trim(), inner = m[3].trim();
       const L = this.cxVarlist(vs); if (L.bad.length) return this.cqErr(s, 'variable ' + L.bad[0] + ' not found', then); if (!L.vars.length) return this.cqErr(s, 'varlist required', then);
-      if (/^egen\s/i.test(inner)) return inner + (/,/.test(inner) ? ' by(' + L.vars.join(' ') + ')' : ', by(' + L.vars.join(' ') + ')');
+      if (/^egen\s/i.test(inner)) { try { return this.cqInline(inner) + (/,/.test(inner) ? ' by(' + L.vars.join(' ') + ')' : ', by(' + L.vars.join(' ') + ')'); } catch (e) { return this.cqErr(s, String(e && e.message || e), then); } }
       // build .148: by …: assert without _n, _N or subscripts checks every row the same way, groups or not, silently
       if (/^assert\s/i.test(inner)) return /\b_[nN]\b|[\w)\]]\s*\[/.test(inner) ? this.cqErr(s, 'by …: assert with _n, _N or subscripts is not available here yet (Stata evaluates them within each group)', then) : inner;
       if (/^(g|ge|gen|gene|gener|genera|generat|generate|replace)\s/i.test(inner)) return this.cqErr(s, 'by …: generate is not available here (it needs _n / _N within groups) — for group statistics use  egen newvar = mean(x), by(' + L.vars.join(' ') + ')', then);
@@ -198,7 +270,18 @@
     if ((m = s.match(/^set\s+seed\s+(\d+)\s*$/i))) { this._cqSeed = +m[1]; this._cqRng = +m[1] >>> 0; this._ckR = null; this.cpNote(s, '', 'note'); fin(); return true; }
     if (/^(log|cmdlog)\s+(using|close|off|on|query)\b/i.test(s)) { this.cpNote(s, /close|off|query/i.test(s) ? '' : 'note: the console keeps the whole session — Save log (.log) and Save do-file (.do) above save it', 'note'); fin(); return true; }
     if (/^clear(\s+all)?\s*$/i.test(s)) return this.cqErr(s, 'clear would remove the data from the calculator — open another file with File ▸ Open, or use Clear above to clear the console', then);
-    return s;
+    const typed = s; try { s = this.cqInline(this.cqInRange(s)); } catch (e) { return this.cqErr(typed, String(e && e.message || e), then); } this._cqShown = s === typed ? null : [s, typed]; return s;
+  }
+  // build .151: in 1/20, in f/10, in -5/l after a command that reads if: the range becomes a condition on _n (generate,
+  // replace, list and the commands after a model read in themselves)
+  cqInRange(s) {
+    const raw = this._raw; if (!raw || !/\sin\s/i.test(s)) return s;
+    if (!/^(su|sum|summ|summa|summar|summari|summariz|summarize|mean|ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|tabstat|table|count|keep|drop|pwcorr|cor|corr|correlate|spearman|ttest|oneway|anova|ranksum|signrank|kwallis|regress|reg|logit|logistic|probit|ologit|oprobit|poisson|nbreg|mlogit|qreg|xtreg|glm|egen|histogram|hist|scatter|kdensity|codebook|ci|proportion|swilk|sdtest)\b/i.test(s)) return s;
+    let i = 0, d = 0, q = false, at = null, end = s.length; for (; i < s.length; i++) { const ch = s[i]; if (ch === '"') { q = !q; continue; } if (q) continue; if (ch === '(' || ch === '[') { if (ch === '[' && d === 0 && /\s$/.test(s.slice(0, i))) { end = Math.min(end, i); } d++; } else if (ch === ')' || ch === ']') d--; else if (d === 0 && ch === ',') { end = Math.min(end, i); break; }
+      if (!at && d === 0 && /\s/.test(ch)) { const m = s.slice(i).match(/^\s+in\s+(-?\d+|f|l)(?:\s*\/\s*(-?\d+|f|l))?(?=\s|,|$)/i); if (m) at = { i, m }; } }
+    if (!at) return s; const N = this.obsN(), num = x => /^f$/i.test(x) ? 1 : /^l$/i.test(x) ? N : +x < 0 ? N + 1 + +x : +x, a = num(at.m[1]), b = at.m[2] ? num(at.m[2]) : a;
+    const cond = a === b ? '_n == ' + a : '_n >= ' + a + ' & _n <= ' + b, cut = s.slice(0, at.i) + ' '.repeat(at.m[0].length) + s.slice(at.i + at.m[0].length), head = cut.slice(0, end).trimEnd(), rest = cut.slice(end), im = head.match(/^([\s\S]*?\sif\s+)([\s\S]+)$/i);
+    return (im ? im[1] + '(' + im[2].trim() + ') & ' + cond : head.replace(/\s{2,}/g, ' ') + ' if ' + cond) + (rest.startsWith(',') ? '' : rest ? ' ' : '') + rest;
   }
   // foreach / forvalues: the body runs once per value, with the loop's local set; nested loops run when reached
   cqLoopRun(lines, then) {
@@ -242,6 +325,8 @@
   // ---- commands read by the parser (console page and the command bar)
   cqRun(s) {
     const w0 = ((s.match(/^[a-z_]\w*/i) || [''])[0]).toLowerCase(), raw = this._raw;
+    if (/^(tte|ttes|ttest)$/.test(w0) && raw) { let r = null, err = ''; try { r = this.cqTtest(s); } catch (e) { err = String(e && e.message || e); }
+      if (r) this._cpR = r; if (this._cqQuiet > 0) { this.setState(r ? { mfCmdErr: '', mfCmdOk: '✓ ' + s } : { mfCmdErr: err, mfCmdOk: '' }); return true; } }   // build .151
     if (this.cdRun && this.cdRun(s, w0)) return true;   // build .145: preserve, restore, collapse, reshape, xtline, twoway line (src/console-data.js)
     if (this.ckRun && this.ckRun(s, w0)) return true;   // build .147: the refused Tests ▾ pages' commands (src/console-tests.js)
     if (/^(save|sav|saveold)$/.test(w0) || /^export\s+(delimited|delim|del)\b/i.test(s)) return this.cqSave(s, w0);   // build .133
@@ -283,22 +368,22 @@
   cqList(s) {
     const raw = this._raw; let body = s, m; const ci = this.cxTopComma(body), opt = ci >= 0 ? body.slice(ci + 1) : ''; if (ci >= 0) body = body.slice(0, ci);
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !/^(noobs|noo|clean|cl|sepby|sep|separator|nolabel|nol|abbreviate|ab|abb|abbr|table|t|compress)$/.test(k)); if (bad) return 'list, ' + bad + ' is not available here';
-    let lo = 1, hi = raw.n; if ((m = body.match(/\s+in\s+(-?\d+|f|first)\s*(?:\/\s*(-?\d+|l|last))?\s*$/i))) { const num = x => /^f/i.test(x) ? 1 : /^l/i.test(x) ? raw.n : +x < 0 ? raw.n + 1 + +x : +x; lo = num(m[1]); hi = m[2] ? num(m[2]) : lo; body = body.slice(0, m.index); if (lo < 1 || hi > raw.n || lo > hi) return 'Obs. nos. out of range'; }
+    const P = this.obsPos(), nObs = P ? P.N : raw.n; let lo = 1, hi = nObs; if ((m = body.match(/\s+in\s+(-?\d+|f|first|l|last)\s*(?:\/\s*(-?\d+|l|last))?\s*$/i))) { const num = x => /^f/i.test(x) ? 1 : /^l/i.test(x) ? nObs : +x < 0 ? nObs + 1 + +x : +x; lo = num(m[1]); hi = m[2] ? num(m[2]) : lo; body = body.slice(0, m.index); if (lo < 1 || hi > nObs || lo > hi) return 'Obs. nos. out of range'; }
     const im = body.match(/\s+if\s+(.+)$/); let mk = null; if (im) { const r = this.stataConds(im[1].trim()); if (r.err) return r.err; mk = this.cxMaskFor(r.conds); body = body.slice(0, im.index); }
     const toks = body.trim().split(/\s+/).slice(1), L = toks.length ? this.cxVarlist(toks.join(' ')) : { vars: raw.names.slice(), bad: [] }; if (L.bad.length) return 'variable ' + L.bad[0] + ' not found';
     const vars = L.vars, idx = vars.map(v => raw.names.indexOf(v)), noLab = !!(O.nolabel || O.nol), rows = [];
-    for (let i = lo - 1; i < hi; i++) { if (mk && !mk[i]) continue; rows.push(i); }
+    for (let k = lo - 1; k < hi; k++) { const i = P ? P.idx[k] : k; if (mk && !mk[i]) continue; rows.push(i); }   // build .151: the rows in use, numbered as Stata numbers them after keep
     const cap = 2000, shown = rows.slice(0, cap);
     const fm = vars.map(v => this.cqStorage(v)[1]);
     const cell = (j, i) => { const col = raw.cols[idx[j]], x = col.a[i]; if (col.k !== 'n') return { t: x == null ? '' : String(x), left: true }; if (!Number.isFinite(x)) return { t: col.x && col.x[i] ? '.' + col.x[i] : '.', left: false }; const vl = !noLab && raw.vlabs && raw.vlabs[vars[j]]; if (vl && vl.has(x)) return { t: vl.get(x), left: false }; return { t: this.cqListNum(x, fm[j]), left: false }; };   // build .133: each variable's display format (%9.0g for float)
     const C = shown.map(i => vars.map((_, j) => cell(j, i))), wd = vars.map((v, j) => Math.max(this.abbr(v, 8).length, ...C.map(r => r[j].t.length).slice(0, 4000), 1));
-    const nw = String(hi).length + 2, pad = (c, j) => c.left ? c.t.padEnd(wd[j]) : c.t.padStart(wd[j]), inner = wd.reduce((a, b) => a + b, 0) + 2 * (vars.length - 1) + 2;
+    const nob = !!(O.noobs || O.noo), nw = nob ? 1 : String(hi).length + 2, pad = (c, j) => c.left ? c.t.padEnd(wd[j]) : c.t.padStart(wd[j]), inner = wd.reduce((a, b) => a + b, 0) + 2 * (vars.length - 1) + 2;
     const out = [' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+', ' '.repeat(nw) + ' | ' + vars.map((v, j) => { const h = this.abbr(v, 8); return C.length && C[0][j].left ? h.padEnd(wd[j]) : h.padStart(wd[j]); }).join('  ') + ' |', ' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'];
-    shown.forEach((i, r) => { if (r && r % 5 === 0) out.push(' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'); out.push(((i + 1) + '.').padStart(nw) + ' | ' + C[r].map(pad).join('  ') + ' |'); });
+    shown.forEach((i, r) => { if (r && r % 5 === 0) out.push(' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'); out.push((nob ? ' ' : ((P ? P.pos[i] : i + 1) + '.').padStart(nw)) + ' | ' + C[r].map(pad).join('  ') + ' |'); });
     out.push(' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+');
     if (rows.length > cap) out.push('', 'note: ' + this.fmtN(rows.length - cap) + ' more rows not printed here; Browse shows every row');
     const sel = (mk ? 'with(df, ' + (im ? this.rIf ? this.rIf(im[1].trim()) : 'TRUE' : 'TRUE') + ')' : '') ;
-    this.pushLog({ t: 'stata', stata: s, r: 'df[' + (lo > 1 || hi < raw.n ? lo + ':' + hi : '') + (sel && lo === 1 && hi === raw.n ? 'which(' + sel + ')' : '') + ', ' + (toks.length ? 'c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')' : '') + ']', tbl: rows.length ? out.join('\n') : '', res: '' });
+    this.pushLog({ t: 'stata', stata: s, r: 'df[' + (lo > 1 || hi < nObs ? lo + ':' + hi : '') + (sel && lo === 1 && hi === nObs ? 'which(' + sel + ')' : '') + ', ' + (toks.length ? 'c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')' : '') + ']', tbl: rows.length ? out.join('\n') : '', res: '' });
     this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
   }
   // build .133: tabi #11 #12 [...] \ #21 #22 [...] [, chi2 row column cell V] — a two-way table of typed counts, as Stata
@@ -536,7 +621,9 @@
       }
       case 'return': case 'ereturn': {
         if (!/^(list|li)$/i.test(T[0] || '')) return fail(w0 + ': use  ' + w0 + ' list');
-        if (w0 === 'ereturn') { this.cqPrint(s, '', '# e(): keep the model object in R, e.g. m <- lm(…); summary(m)'); return ok('ereturn list: model results are shown on the Regression page'); }
+        if (w0 === 'ereturn') { const e = this.cqEres(), ke = Object.keys(e); if (!ke.length) return fail('no model results in memory — run regress, logit, poisson … first');
+          let mod = null; try { mod = this.ceE(); } catch (x) {} const mac = mod ? [['cmd', mod.cmd], ['depvar', mod.depvar], ['vce', mod.vce]].filter(q => q[1]) : [];
+          this.cqPrint(s, ['', 'scalars:', ...ke.map(k => R('e(' + k + ')', 17) + ' =  ' + String(+e[k].toPrecision(15))), ...(mac.length ? ['', 'macros:', ...mac.map(q => R('e(' + q[0] + ')', 17) + ' : "' + q[1] + '"')] : [])].join('\n'), '# e(): keep the model object in R, e.g. m <- lm(…); summary(m)'); return ok(); }
         const r = this._cpR || {}, ks = Object.keys(r), sc = ks.filter(k => typeof r[k] === 'number'), mc = ks.filter(k => typeof r[k] !== 'number');
         const out = []; if (sc.length) out.push('', 'scalars:', ...sc.map(k => R('r(' + k + ')', 17) + ' =  ' + (Number.isFinite(r[k]) ? String(+r[k].toPrecision(15)) : '.'))); if (mc.length) out.push('', 'macros:', ...mc.map(k => R('r(' + k + ')', 17) + ' : "' + r[k] + '"'));
         this.cqPrint(s, out.join('\n'), '# r(): in R, keep the result object, e.g. s <- summary(x)'); return ok();
@@ -551,7 +638,7 @@
       }
       case 'set': {
         const m = s.match(/^set\s+obs\s+(\d[\d,]*)\s*$/i); if (!m) return fail('set obs: use  set obs 100');
-        const N = Number(m[1].replace(/,/g, '')), n0 = raw.n;
+        const N = Number(m[1].replace(/,/g, '')), n0 = this.obsN();
         if (N < n0) return fail('obs was ' + this.fmtN(n0) + ', now ' + this.fmtN(N) + ' — set obs cannot drop observations; keep the ones you want with  keep if …');
         if (N * Math.max(1, raw.cols.length) > 4e6) return fail(this.fmtN(N) + ' observations × ' + raw.cols.length + ' variables is more than the browser can hold here (4 million cells)');
         if (N > n0) this.addRows(N - n0, { quiet: true });   // build .133: one line, Stata's (addRows logged a second one)
@@ -872,7 +959,7 @@
       } else return fail('egen ' + fn + '() is not available here — mean sd sum total min max median count rank std pctile iqr group tag rowmean rowtotal rowmin rowmax rowmiss rownonmiss rowsd');
     } catch (e) { return fail(String(e.message || e)); }
     this.addDerivedCol(gen, { k: 'n', a: out }, '', 'gen'); this.clearMemo();
-    const miss = out.reduce((k, x) => k + (Number.isFinite(x) ? 0 : 1), 0);
+    const oP = this.obsPos(), miss = out.reduce((k, x, i) => k + ((!oP || oP.pos[i]) && !Number.isFinite(x) ? 1 : 0), 0);
     this.pushLog({ t: 'stata', stata: s, r: rcode, tbl: miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', res: '' });
     return ok(gen + ' created');
   }

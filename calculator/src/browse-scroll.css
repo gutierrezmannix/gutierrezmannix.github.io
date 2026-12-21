@@ -1,5 +1,5 @@
 /* Small gutters at every desktop width; keep the established shell and palette. */
-.mf-work, .mf-top-row, .mf-settings-grid, .mf-settings-view, .mf-banners, .site-back a {
+.mf-work, .mf-top-row, .mf-banners, .site-back a {
   max-width: none;
   width: 100%;
   box-sizing: border-box;

@@ -1,31 +1,64 @@
-# Settings — build .69
+# Settings — builds .69, .151
 
-The Settings panel (the **Settings** button): weight, survey design (strata · PSU), missing codes, auto-screen,
-alpha, stars, font, text size, palette, the language of the commands, Close dataset and Done, and the chips above
-them. Code: `src/app/template.html` (the panel), `src/app/component.js` (`mkPicker`, `missAdj`, `pkRefocus`, the chips,
-the key handlers), `tools/data_edit.py` (keeps the picker's blur in step).
+**Settings ▾** opens a menu under its button (build .151), like File, Tests, Charts and Data. Until then it opened a
+panel across the page, 878 px tall in a 1440 px window, with 64 controls showing at once and the page pushed down.
+The menu has four parts, chosen on its left; it lies over the page, so nothing moves, and no part is taller than
+364 px.
+
+| Part | What it holds |
+| --- | --- |
+| **Analysis** | weight, survey design (strata · PSU), missing codes (with a tick box, *find them for me*, for the auto-screen), alpha, stars, and the language of the commands (Stata / R) |
+| **Display** | font, text size, and what a new plot does |
+| **Themes** | GM26 colours (13), Modern (15) and Original palettes (6), one group at a time |
+| **Colour & comfort** | eight themes for colour vision and light sensitivity, and **Chart colours** |
+
+The part used last is the one that opens next time, until the page is closed. **Escape**, a click anywhere else and the
+button itself close the menu; Escape closes an open list first. In a narrow window the menu takes the window's width, and
+it moves up or scrolls where large text leaves no room. The Done button and the row of chips are gone: the menu closes
+like the others, and each choice shows where it is made. The button is as wide as it was, so the toolbar wraps at the
+same window widths as before.
+
+Code: `src/app/template.html` (the menu), `src/shell-themes.js` (its parts, themes and chart colours, `gmSetFit` keeps it
+inside the window), `src/app/component.js` (`mkPicker`, `missAdj`, `pkRefocus`, the key and click handlers),
+`tools/data_edit.py` (keeps the picker's blur in step).
 
 ## New plots (build .143)
 
-Next to Show commands in, **New plots** says what happens when a plot is made while the Plots pane is hidden:
-**Show a badge** (the default) marks the Plots tab ("Plots · 12 1 new"), and **Open the Plots pane** brings the pane
-forward, as R does. On a phone the tab always shows the badge, so a plot never covers the work. The choice is kept
-with the other view settings (font, text size, palette, theme). See `PLOTS.md`.
+In **Display**, **New plots** says what happens when a plot is made while the Plots pane is hidden: **Show a badge** (the
+default) marks the Plots tab ("Plots · 12 1 new"), and **Open the Plots pane** brings the pane forward, as R does. On a
+phone the tab always shows the badge, so a plot never covers the work. The choice is kept with the other view settings
+(font, text size, palette, theme). See `PLOTS.md`.
 
-## Theme (build .140)
+## Themes (builds .140, .151)
 
-Below Font, Text size and Palette, **Theme** offers 28 looks for the frame around the work: **Original** (the default,
-the page exactly as before), 15 **Modern** designs and 12 **In GM26's own colours**. Each card shows the design's name
-and five colours; clicking one restyles the shell at once (buttons, their shading and texture, colours, frames, tabs,
-menus, the variable panel), and the choice is kept with the other view settings when the page opens again. Results,
-tables, charts and console output are never restyled, and no tab or toolbar button moves, at any window width (the
-toolbar, the tabs, this Settings panel, the subgroup bar and the head of Edit data are painted, not resized, and no
-theme adds or removes a border anywhere). A theme's typeface (menus,
-headings, the buttons on the analysis pages) is used only while Font is the default (Sendero); a font chosen there
-always wins. Theme and Palette are alternatives: a palette
-(Resaca, Night, High contrast …) is made for the Original look, so choosing a theme sets Palette back to Sendero, and
-choosing a palette brings back the Original look; a line under the cards says so. How the themes work, how to add one,
-and the audit of every button on every screen: `THEMES.md`.
+**Themes** offers 28 looks for the frame around the work: **Original** (the default, the page as it has always been) with
+12 more in **GM26 colours**, and 15 **Modern** designs. Clicking a card restyles the shell at once (buttons, their shading
+and texture, colours, frames, tabs, menus, the variable panel), and the choice is kept when the page opens again. These
+themes leave results, tables, charts and console output as they are, and no tab or toolbar button moves, at any window
+width. A theme's typeface is used only while Font is the default (Sendero); a font chosen in Display always wins.
+
+**Original palettes** (Resaca, Barro, Morado, Night, Terminal, High contrast) recolour the whole page, results included.
+A palette is made for the Original look, so a theme and a palette are alternatives: choosing one takes the other away. A
+line under the cards says what is on now.
+
+## Colour & comfort (build .151)
+
+Eight themes for people who see colours differently or whom bright pages tire. Unlike the others they also recolour the
+results, so the whole page follows, and four of them bring their own chart colours:
+
+| Theme | Made for | Charts |
+| --- | --- | --- |
+| Okabe–Ito | every type of colour blindness; the blue and orange many journals recommend | colour-blind safe |
+| Blue & Amber | red–green colour blindness | colour-blind safe |
+| Teal & Rose | blue–yellow colour blindness | colour-blind safe |
+| Cividis | every type of colour blindness, and grey printing (always dark to light) | colour-blind safe |
+| Greyscale | no colour needed: edges and lines do the work | greyscale |
+| Soft Dim | light sensitivity, migraine, night work: no pure black or white | standard, slightly dimmed on screen |
+| Warm Paper | glare and long reading by day: cream paper, brown ink | standard |
+| Max Contrast | low vision: white and yellow on black, bright edges | standard |
+
+What matters most and where you are never differ by colour alone: what is on also has an edge or a line. **Chart
+colours** (Standard, Colour-blind safe, Greyscale) can be chosen on its own, with any theme; see `CHARTS.md`.
 
 ## What the audit found and what changed
 
@@ -43,9 +76,12 @@ and the audit of every button on every screen: `THEMES.md`.
 
 Checked and working as they were: alpha (the CI switches to 90 / 99%), stars, auto-screen On / Off (with its note),
 font, text size and palette (applied at once and kept when the page opens again), Stata / R (the Commands chip
-switches too), Done, and Close dataset (asks first when there are unsaved changes; No keeps the data).
+switches too), Done (gone since .151), and Close dataset (asks first when there are unsaved changes; No keeps the data).
 
 ## Tests
 
-`tests/settings-e2e.cjs` (30 browser checks on `tests/data/descriptives.csv`: every control above, the keyboard in the
-lists, the counts after missing codes, the CI at α = .10, the view after reopening the page, Close dataset).
+`tests/settings-e2e.cjs` (browser checks on `tests/data/descriptives.csv`: opening the menu moves nothing, every part is
+short and inside the window, every control above, the keyboard in the lists, the counts after missing codes, the CI at
+α = .10, the view after reopening the page, the ways to close it, a phone with large text, Close dataset);
+`tests/themes-e2e.cjs` (the cards, Colour & comfort, chart colours on the page, in a download and in the Plots pane);
+`tests/shell-themes.test.mjs` (the menu's parts and groups, contrast and colour distances in the sources).

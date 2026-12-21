@@ -45,6 +45,7 @@ class Component extends DCLogic {
     this.menuFit(); this.pkFit();
     this.navFit();
     this.applyView();
+    this.gmSetFit(); this.gmChartPass();
     this.polishDom();
     this.syncStick();
     this.browseAfterUpdate();
@@ -103,7 +104,7 @@ class Component extends DCLogic {
     this.setState({ copied: ok ? 'export' : 'err' }); clearTimeout(this._ct); this._ct = setTimeout(() => this.setState({ copied: '' }), 1800);
   }
   componentDidMount() {
-    this._onDocDown = e => { const st = this.state; if (!(st.mfFile || st.mfNav || st.mfDl || st.ntOpen)) return; const tg = e.target; if (tg && tg.closest && tg.closest('.mf-menuwrap, .mf-navwrap')) return; this.setState({ mfFile: false, mfNav: '', mfDl: false, ntOpen: false }); }; document.addEventListener('mousedown', this._onDocDown);
+    this._onDocDown = e => { const st = this.state; if (!(st.mfFile || st.mfNav || st.mfDl || st.ntOpen || st.mfSettings)) return; const tg = e.target, inMenu = q => !!(q && q.classList && (q.classList.contains('mf-menuwrap') || q.classList.contains('mf-navwrap'))); if ((e.composedPath ? e.composedPath() : []).some(inMenu) || (tg && tg.closest && tg.closest('.mf-menuwrap, .mf-navwrap'))) return; this.setState({ mfFile: false, mfNav: '', mfDl: false, ntOpen: false, mfSettings: false }); }; document.addEventListener('mousedown', this._onDocDown);
     this._onKey = e => { if (this.state.rlAsk && e.key === 'Escape') { e.preventDefault(); this.setState({ rlAsk: null }); return; }
       if ((e.key === 'F5' || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'r' || e.key === 'R'))) && this.rlHasWork()) { e.preventDefault(); this.askReload('key'); return; }
       if (e.key === 'Escape' && (this.state.mfFile || this.state.mfNav || this.state.mfDl || this.state.ntOpen)) { this.setState({ mfFile: false, mfNav: '', mfDl: false, ntOpen: false }); return; }
@@ -2156,7 +2157,8 @@ class Component extends DCLogic {
   // or an encode line); R runs on sub <- subset(df, …) (cmdText's withIf); survey pages use svy, subpop() and subset(des).
   asCmdIf(info,packet,extra){const sg=this.tagSg({}).sg||[],ifs=sg.map(c=>this.condExpr(c,'stata')).filter(Boolean).join(' & '),ifr=sg.map(c=>this.condExpr(c,'r')).filter(Boolean).join(' & '),survey=info.id.startsWith('survey_');
     const cmd=this.asCommands(info,packet,{ifs:survey?ifs:'',ifr:survey?ifr:'',...(extra||{})});return {stata:!survey&&ifs?this.stIfLines(cmd.stata,ifs):cmd.stata,r:cmd.r,sg};}
-  stIfLines(st,ex){if(!st||!ex)return st;const skip=/^(\*|\/\/|\s|\}|encode|decode|gen|generate|egen|replace|xtset|tsset|stset|svyset|mi set|mi register|rotate|estat|lassocoef|label|rename|drop|keep|sort|markout|set |tempfile|preserve|restore|use |save |merge|append|reshape|fvset|ssc|predict|margins|test |pwcompare|foreach|forvalues|capture|quietly|local|cluster generate|ttesti|prtesti|bitesti|mcci|tabi|csi|cci|power |ciwidth |scalar |display )/;
+  stIfLines(st,ex){if(!st||!ex)return st;if(/^preserve\nkeep if !missing\(/m.test(st))return st.replace(/^keep if !missing\(/m,()=>'keep if '+ex+' & !missing(');   // build .151: the subgroup is kept once, then everything runs on it
+    const skip=/^(\*|\/\/|\s|\}|encode|decode|gen|generate|egen|replace|xtset|tsset|stset|svyset|mi set|mi register|rotate|estat|lassocoef|label|rename|drop|keep|sort|markout|set |tempfile|preserve|restore|use |save |merge|append|reshape|fvset|ssc|predict|margins|test |pwcompare|foreach|forvalues|capture|quietly|local|cluster generate|ttesti|prtesti|bitesti|mcci|tabi|csi|cci|power |ciwidth |scalar |display )/;
     return String(st).split('\n').map(line=>{if(!line.trim()||skip.test(line))return line;const m=line.match(/^((?:bootstrap|mi estimate|svy|statsby|jackknife|permute)\b[^:]*:\s*)/),pre=m?m[1]:'',body=m?line.slice(pre.length):line;
       if(/ if /.test(' '+body+' ')&&/(^| )if /.test(body))return pre+body.replace(/(^| )if /,'$1if '+ex+' & ');
       let depth=0,quote=false,at=-1;for(let i=0;i<body.length;i++){const ch=body[i];if(ch==='"')quote=!quote;if(quote)continue;if(ch==='(')depth++;else if(ch===')')depth--;else if(depth===0&&(body.startsWith(', ',i)||body.startsWith(' ||',i)||body.startsWith(' [',i))){at=i;break;}}
@@ -2193,6 +2195,17 @@ class Component extends DCLogic {
     const des=()=>L(['des <- survey::svydesign(ids = ~'+(one('psu')?q(one('psu')):'1')+(one('strata')?', strata = ~'+q(one('strata')):'')+', weights = ~'+q(W)+', data = df, nest = TRUE)',ifc.ifr?'des <- subset(des, '+ifc.ifr+')':null]);
     const stdBlock=vs=>['foreach v of varlist '+vs.join(' ')+' {','    egen z_`v\' = std(`v\')','}'],std=o.standardize!==false;
     const hasDup=(cols,ks)=>{const src=cols||{},n=(src[ks[0]]?.values||[]).length,seen=new Set();for(let i=0;i<n;i++){const k=JSON.stringify(ks.map(a=>src[a]?.values?.[i]));if(seen.has(k))return true;seen.add(k);}return false;};
+    // build .151: pages whose test has no Stata command of its own log the commands that work it out from Stata's building
+    // blocks (ttest and ranksum results, ranks, collapse, chi2tail(), Ftail(), tukeyprob()). They work on a copy of the
+    // data (preserve … restore); a subgroup goes into the keep line only (stIfLines). lvUse: the group's levels among the
+    // rows used; glit: a level as Stata writes it in a condition; gname: a name for a new variable that no role has
+    const lvUse=()=>{const g=dv(gk).values||[],y=yk?dv(yk).values||[]:null,has=new Set(),ok=x=>x!=null&&x!==''&&!(typeof x==='number'&&Number.isNaN(x));for(let i=0;i<g.length;i++)if(ok(g[i])&&(!y||ok(y[i])))has.add(String(g[i]));return levelsOf(gk).map(String).filter(l=>has.has(l));};
+    const glit=l=>str(gk)?'"'+String(l).replace(/"/g,'')+'"':codeOf(G,l),keepOk=(...a)=>'keep if !missing('+a.filter(Boolean).join(', ')+')';
+    const lab=l=>String(l).replace(/["`$]/g,'').trim();
+    const pairsOf=lv=>{const P=[];for(let i=0;i<lv.length-1;i++)for(let j=i+1;j<lv.length;j++)P.push([lv[i],lv[j]]);return P;};
+    // ttest's and ranksum's first group is the one Stata sorts first
+    const swapped=(a,b)=>str(gk)?String(a)>String(b):Number(codeOf(G,a))>Number(codeOf(G,b));
+    const two=(a,b)=>Y+' if inlist('+G+', '+glit(a)+', '+glit(b)+'), by('+G+')';
     const C={
       summary_t1:()=>[so('ttesti '+num('n1')+' '+num('mean1')+' '+num('sd1')+' '+num('null'),lvS),null],summary_t2:()=>[so('ttesti '+num('n1')+' '+num('mean1')+' '+num('sd1')+' '+num('n2')+' '+num('mean2')+' '+num('sd2')+', unequal',lvS),null],summary_tp:()=>[so('ttesti '+num('pairs')+' '+num('meanDifference')+' '+num('sdDifference')+' '+num('null'),lvS),null],
       prop1:()=>sum?[L([pc,so('prtesti '+num('trials')+' '+num('successes')+' '+num('null')+', count',lvS)]),'prop.test('+num('successes')+', '+num('trials')+', p = '+num('null')+', correct = FALSE'+lvR+')']:[L([pc,so('prtest '+Y+' == '+num('null'),lvS)]),L(['y <- na.omit(df$'+q(Y)+')','prop.test(sum(y), length(y), p = '+num('null')+', correct = FALSE'+lvR+')'])],
@@ -2204,17 +2217,31 @@ class Component extends DCLogic {
       mcnemar:()=>{const t=String(num('table')||'').match(/-?\d+(?:\.\d+)?/g)||[],nt='* Stata reports McNemar chi2 without the continuity correction that GM26 (R mcnemar.test) applies when the discordant counts differ\n';return sum?(t.length===4?[nt+'mcci '+t[3]+' '+t[1]+' '+t[2]+' '+t[0],'mcnemar.test(matrix(c('+[t[0],t[2],t[1],t[3]].join(', ')+'), 2))']:[null,null]):[nt+'mcc '+one('y2')+' '+Y,'mcnemar.test(table(df$'+q(Y)+', df$'+q(one('y2'))+'))'];},
       mcnemar_exact:()=>{const t=String(num('table')||'').match(/-?\d+(?:\.\d+)?/g)||[],sl=lvS?', '+lvS:'',Y2=one('y2');
         return sum?(t.length===4?['mcci '+t[3]+' '+t[1]+' '+t[2]+' '+t[0]+sl,'binom.test('+t[1]+', '+(Number(t[1])+Number(t[2]))+lvR+')']:[null,null]):['mcc '+Y2+' '+Y+sl,'binom.test(sum(df$'+q(Y)+' == 0 & df$'+q(Y2)+' == 1, na.rm = TRUE), sum(df$'+q(Y)+' != df$'+q(Y2)+', na.rm = TRUE)'+lvR+')'];},
-      gof:()=>{const e=String(num('expected')||'').trim(),lv=sum?null:levelsOf(gk);return [null,sum?'chisq.test(c('+String(num('counts')||'').trim().split(/[\s,;]+/).join(', ')+')'+(e?', p = c('+e.split(/[\s,;]+/).join(', ')+')':'')+')':L([e&&lv?'# expected shares in this order: '+lv.join(', '):null,'chisq.test(table('+(cat(gk)&&!str(gk)?'factor(df$'+q(G)+')':'df$'+q(G))+')'+(e?', p = c('+e.split(/[\s,;]+/).join(', ')+')':'')+')'])];},
+      gof:()=>{const e=String(num('expected')||'').trim(),lv=sum?null:levelsOf(gk),pe=e?e.split(/[\s,;]+/):null;
+        const cts=sum?String(num('counts')||'').trim().split(/[\s,;]+/).filter(Boolean):null,lu=sum?null:lvUse(),k=sum?cts.length:lu.length;
+        const st=k<2||(pe&&pe.length!==k)?null:sum?L(['* Chi-squared goodness of fit from the typed counts: the sum of (observed - expected)^2/expected','scalar gf_n = '+cts.join(' + '),'scalar gf_chi2 = 0',...cts.map((c,i)=>'scalar gf_chi2 = gf_chi2 + ('+c+' - gf_n*'+(pe?pe[i]:'1/'+k)+')^2/(gf_n*'+(pe?pe[i]:'1/'+k)+')'),'display "chi2('+(k-1)+') = " %9.4f gf_chi2 "   Pr = " %6.4f chi2tail('+(k-1)+', gf_chi2)'])
+          :L(['* Chi-squared goodness of fit: each category\'s count against the count expected'+(pe?'':' with equal shares'),'preserve',keepOk(G),'generate byte gf_one = 1','collapse (sum) gf_n = gf_one, by('+G+')','generate double gf_p = '+(pe?'.':'1/_N'),...(pe?lu.map((l,i)=>'quietly replace gf_p = '+pe[i]+' if '+G+' == '+glit(l)):[]),'egen double gf_total = total(gf_n)','generate double gf_e = gf_total*gf_p','generate double gf_c = (gf_n - gf_e)^2/gf_e','list '+G+' gf_n gf_e gf_c, noobs','quietly summarize gf_c','display "chi2(" r(N) - 1 ") = " %9.4f r(sum) "   Pr = " %6.4f chi2tail(r(N) - 1, r(sum))','restore']);
+        return [st,sum?'chisq.test(c('+String(num('counts')||'').trim().split(/[\s,;]+/).join(', ')+')'+(e?', p = c('+e.split(/[\s,;]+/).join(', ')+')':'')+')':L([e&&lv?'# expected shares in this order: '+lv.join(', '):null,'chisq.test(table('+(cat(gk)&&!str(gk)?'factor(df$'+q(G)+')':'df$'+q(G))+')'+(e?', p = c('+e.split(/[\s,;]+/).join(', ')+')':'')+')'])];},
       mannwhitney:()=>[L([...gEnc,'* the page\'s p-value has R\'s continuity correction; Stata\'s ranksum has none, so its p-value differs slightly','ranksum '+Y+', by('+Gs+')']),'wilcox.test('+q(Y)+' ~ '+Gr+', data = df, exact = FALSE, conf.int = TRUE'+lvR+')'],
       signedrank:()=>[L(['* the page\'s p-value has R\'s continuity correction; Stata\'s signrank has none, so its p-value differs slightly','signrank '+Y+' = '+one('y2')]),'wilcox.test(df$'+q(Y)+', df$'+q(one('y2'))+', paired = TRUE, exact = FALSE, conf.int = TRUE'+lvR+')'],
       kruskal:()=>[L([...gEnc,'kwallis '+Y+', by('+Gs+')']),'kruskal.test('+q(Y)+' ~ '+Gr+', data = df)'],
-      friedman:()=>[null,L([naD([Y,G,S]),'d <- d[ave(seq_len(nrow(d)), '+col('d',S)+', FUN = length) == length(unique('+col('d',G)+')), ]   # subjects with a value in every condition','friedman.test('+q(Y)+' ~ '+q(G)+' | '+q(S)+', data = d)'])],
-      welch_anova:()=>[null,'oneway.test('+q(Y)+' ~ '+Gr+', data = df, var.equal = FALSE)'],
+      friedman:()=>[L(['* Friedman\'s test: rank each '+S+'\'s values, then compare the mean ranks of the conditions (corrected for ties)','preserve',keepOk(Y,G,S),'egen fr_k = count('+Y+'), by('+S+')','quietly summarize fr_k','keep if fr_k == r(max)','egen double fr_rank = rank('+Y+'), by('+S+')','quietly summarize fr_rank','scalar fr_ss = r(Var)*(r(N) - 1)','scalar fr_obs = r(N)','collapse (mean) fr_mean = fr_rank (count) fr_n = fr_rank, by('+G+')','list, noobs','generate double fr_c = fr_n*(fr_mean - (_N + 1)/2)^2','quietly summarize fr_c','scalar fr_chi2 = fr_obs*(1 - 1/r(N))*r(sum)/fr_ss','display "Friedman chi2(" r(N) - 1 ") = " %9.4f fr_chi2 "   Pr = " %6.4f chi2tail(r(N) - 1, fr_chi2)','restore']),L([naD([Y,G,S]),'d <- d[ave(seq_len(nrow(d)), '+col('d',S)+', FUN = length) == length(unique('+col('d',G)+')), ]   # subjects with a value in every condition','friedman.test('+q(Y)+' ~ '+q(G)+' | '+q(S)+', data = d)'])],
+      welch_anova:()=>[L(['* Welch\'s ANOVA from each group\'s n, mean and SD: groups weigh n/SD^2, so their variances may differ','preserve',keepOk(Y,G),'collapse (count) wa_n = '+Y+' (mean) wa_mean = '+Y+' (sd) wa_sd = '+Y+', by('+G+')','list, noobs','generate double wa_w = wa_n/wa_sd^2','quietly summarize wa_mean [aweight = wa_w]','scalar wa_k = r(N)','scalar wa_num = r(Var)*r(sum_w)/r(N)','generate double wa_l = (1 - wa_w/r(sum_w))^2/(wa_n - 1)','quietly summarize wa_l','scalar wa_F = wa_num/(1 + 2*(wa_k - 2)/(wa_k^2 - 1)*r(sum))','scalar wa_df2 = (wa_k^2 - 1)/(3*r(sum))','display "Welch F(" wa_k - 1 ", " %8.3f wa_df2 ") = " %9.4f wa_F "   Prob > F = " %6.4f Ftail(wa_k - 1, wa_df2, wa_F)','restore']),'oneway.test('+q(Y)+' ~ '+Gr+', data = df, var.equal = FALSE)'],
+      gameshowell:()=>{const lv=lvUse(),P=pairsOf(lv),k=lv.length,w=Math.max(12,...P.map(([a,b])=>(lab(a)+' - '+lab(b)).length))+4,p=lvl/100;
+        return [k<2?null:L(['* Games–Howell: each pair\'s Welch t test (its own SDs and df), its p-value and interval from Tukey\'s range for '+k+' groups','preserve',keepOk(Y,G),'display "Contrast" _col('+w+') "  Difference         df    P>|q|   ['+lvl+'% conf. interval]"',
+          ...P.flatMap(([a,b])=>{const d=swapped(a,b)?'(r(mu_2) - r(mu_1))':'(r(mu_1) - r(mu_2))',h='invtukeyprob('+k+', r(df_t), '+p+')*r(se)/sqrt(2)';return ['quietly ttest '+two(a,b)+' unequal','display "'+lab(a)+' - '+lab(b)+'" _col('+w+') %12.6f '+d+' %11.4f r(df_t) %9.4f 1 - tukeyprob('+k+', r(df_t), abs(r(t))*sqrt(2)) %12.6f '+d+' - '+h+' %12.6f '+d+' + '+h];}),'restore']),
+          null];},
       tukey:()=>[L([...gEnc,so('pwmean '+Y+', over('+Gs+') mcompare(tukey) effects',lvS)]),'TukeyHSD(aov('+q(Y)+' ~ '+Gr+', data = df)'+lvR+')'],
       dunnett:()=>{const lv=levelsOf(gk),ref=o.reference&&lv.includes(String(o.reference))?String(o.reference):lv[0],code=str(gk)?String(lv.indexOf(ref)+1):codeOf(G,ref),rref=str(gk)?ref:codeOf(G,ref);
         return [L([...gEnc,'* Stata\'s mcompare(dunnett) assumes equal group sizes; with unequal sizes its p-values and intervals differ slightly from the page\'s (multcomp\'s exact ones)',ref===lv[0]?so('pwmean '+Y+', over('+Gs+') mcompare(dunnett) effects',lvS):null,ref!==lv[0]?'regress '+Y+' ib'+code+'.'+Gs:null,ref!==lv[0]?so('pwcompare '+Gs+', mcompare(dunnett) effects',lvS):null]),
           L([naD([Y,G]),col('d',G)+' <- relevel(factor('+col('d',G)+'), ref = '+JSON.stringify(rref)+')','z <- multcomp::glht(aov('+q(Y)+' ~ '+q(G)+', data = d), linfct = multcomp::mcp('+q(G)+' = "Dunnett"))','summary(z)','confint(z, level = '+lvl/100+')'])];},
-      pairwise:()=>[null,L([naD([Y,G]),o.rank?'pairwise.wilcox.test('+col('d',Y)+', factor('+col('d',G)+'), p.adjust.method = "'+(o.adjust||'holm')+'", exact = FALSE)':'pairwise.t.test('+col('d',Y)+', factor('+col('d',G)+'), p.adjust.method = "'+(o.adjust||'holm')+'", pool.sd = FALSE)   # Welch: each pair\'s own SDs'])],
+      pairwise:()=>{const lv=lvUse(),P=pairsOf(lv),m=P.length,adj=o.adjust||'holm',W=Math.min(80,Math.max(8,...P.map(([a,b])=>(lab(a)+' - '+lab(b)).length)));
+        // the adjusted p of a pair is a running maximum (Holm) or minimum (Hochberg, BH, BY) over the pairs with smaller or larger p
+        const A={holm:['track','min(1, ('+m+' - pw_rank + 1)*pw_p)','<=','max'],hochberg:['field','min(1, pw_rank*pw_p)','>=','min'],BH:['field','min(1, '+m+'/('+m+' - pw_rank + 1)*pw_p)','>=','min'],BY:['field','min(1, '+Math.round([...Array(m)].reduce((t,_,i)=>t+1/(i+1),0)*1e12)/1e12+'*'+m+'/('+m+' - pw_rank + 1)*pw_p)','>=','min']}[adj];
+        const st=!m?null:L(['* '+(o.rank?'Rank-sum tests (normal approximation with continuity correction, as R)':'Welch t tests')+' of every pair of groups'+(adj==='none'?', p-values not adjusted':adj==='hommel'?'; the page adjusts them by Hommel\'s method, which is not worked out here: these are the unadjusted p-values':', p-values adjusted by '+({holm:'Holm',bonferroni:'Bonferroni',hochberg:'Hochberg',BH:'Benjamini–Hochberg',BY:'Benjamini–Yekutieli'}[adj])),'preserve',keepOk(Y,G),m*1>0&&(dv(gk).values||[]).length<m?'set obs '+m:null,'generate str'+W+' pw_pair = ""','generate double pw_p = .',
+          ...P.flatMap(([a,b],i)=>['quietly '+(o.rank?'ranksum '+two(a,b):'ttest '+two(a,b)+' unequal'),'quietly replace pw_pair = "'+(lab(a)+' - '+lab(b)).slice(0,80)+'" in '+(i+1),'quietly replace pw_p = '+(o.rank?'min(1, 2*normal(-(abs(r(sum_obs) - r(sum_exp)) - .5)/sqrt(r(Var_a))))':'r(p)')+' in '+(i+1)]),
+          ...(A?['egen pw_rank = rank(pw_p), '+A[0],'generate double pw_step = '+A[1],'generate double pw_adj = .','forvalues i = 1/'+m+' {','    quietly summarize pw_step if pw_p '+A[2]+' pw_p[`i\']','    quietly replace pw_adj = r('+A[3]+') in `i\'','}']:adj==='bonferroni'?['generate double pw_adj = min(1, '+m+'*pw_p)']:[]),'list pw_pair pw_p'+(A||adj==='bonferroni'?' pw_adj':'')+' in 1/'+m+', noobs','restore']);
+        return [st,L([naD([Y,G]),o.rank?'pairwise.wilcox.test('+col('d',Y)+', factor('+col('d',G)+'), p.adjust.method = "'+(o.adjust||'holm')+'", exact = FALSE)':'pairwise.t.test('+col('d',Y)+', factor('+col('d',G)+'), p.adjust.method = "'+(o.adjust||'holm')+'", pool.sd = FALSE)   # Welch: each pair\'s own SDs'])];},
       factorial:()=>{const F=f.factors||[],inter=o.interactions!==false,ss=o.ss||'II';return [L([...enc(F),ss==='II'?'* Stata\'s anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page\'s Type II':null,'anova '+Y+' '+F.map(sv).join(inter?'##':' ')]),L([ss==='III'?'options(contrasts = c("contr.sum", "contr.poly"))':null,'car::Anova(lm('+q(Y)+' ~ '+F.map(rf).join(inter?' * ':' + ')+', data = df), type = "'+ss+'")'])];},
       ancova:()=>{const cv=v('covariates'),inter=o.interactions===true,ss=o.ss||'II';return [L([...gEnc,ss==='II'?'* Stata\'s anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page\'s Type II':null,'anova '+Y+' '+(inter?[Gs,...cv.map(c=>'c.'+c)].join('##'):Gs+' '+cv.map(c=>'c.'+c).join(' '))]),L([ss==='III'?'options(contrasts = c("contr.sum", "contr.poly"))':null,'car::Anova(lm('+q(Y)+' ~ '+[Gr,...cv.map(q)].join(inter?' * ':' + ')+', data = df), type = "'+ss+'")'])];},
       repeated:()=>[L([...enc([gk,sk]),'* the page uses the subjects with a value in every condition','anova '+Y+' '+Ss+' '+Gs+', repeated('+Gs+')']),L([naD([Y,S,G]),'d <- d[ave(seq_len(nrow(d)), '+col('d',S)+', FUN = length) == length(unique('+col('d',G)+')), ]','summary(aov('+q(Y)+' ~ factor('+q(G)+') + Error(factor('+q(S)+') / factor('+q(G)+')), data = d))'])],
@@ -2583,7 +2610,7 @@ class Component extends DCLogic {
   asExportR(){const s=this._asResult;if(!s||s.signature!==this.asSignature())return;const json=JSON.stringify(s.packet);const script='# Computed in GM26 with: '+s.result.runtime+'\n# Reproduce this analysis in R. Install the packages listed below once.\n# install.packages('+JSON.stringify(['jsonlite','car','lmtest',...this.asCatalog().find(q=>q.id===s.packet.id).packages]).replace('[','c(').replace(']',')')+')\n'+this.asSource()+'\npacket <- jsonlite::fromJSON('+JSON.stringify(json)+', simplifyVector=FALSE)\nresult <- gm_run(packet)\nprint(result)\n';this.dlBlob(new Blob([script],{type:'text/plain'}),'analysis-'+s.packet.id+'.R');}
   analysisSuiteVals(out){
     const S=this.state,h=React.createElement,button=(text,fn,props={})=>h('button',{type:'button',onClick:fn,...props},text),groups=this.asGroups();
-    for(const g of out.mfNavGroups||[])for(const t of g.items||[])if(t.key==='tests'){t.items=[];t.hasMenu=true;t.caretLabel='Open the list of tests';t.click=()=>this.setState({mfNav:S.mfNav==='tests'?'':'tests',mfFile:false,mfDl:false});t.content=h('nav',{'aria-label':'Test categories',className:'cs-menu'},button('Output — everything you have run',()=>this.asOpen('__directory')),...groups.filter(([title])=>title!=='Data management').map(([title,items])=>h('details',{key:title},h('summary',null,title),h('div',{className:'cs-submenu'},...items.map(([title,route])=>route&&route.models?h('div',{key:title,className:'cs-rg'},button(title,()=>this.asRoute(route.route)),...route.models.map(([g,ms])=>h('div',{key:g,className:'cs-rg-group'},h('span',{className:'cs-rg-g'},g),h('div',{className:'cs-rg-ms'},...ms.map(([l,cmd,r])=>button([l,h('code',{key:'c'},cmd)],()=>this.asRoute(r),{key:l})))))):button(title,()=>this.asRoute(route),{key:title}))))));if(S.tab==='analysis'){t.style='color:#194F39;background:#FFFEFA;border-color:#698477;box-shadow:inset 0 -2px #C4681E';t.caretStyle='color:#194F39';}}
+    for(const g of out.mfNavGroups||[])for(const t of g.items||[])if(t.key==='tests'){t.items=[];t.hasMenu=true;t.caretLabel='Open the list of tests';t.click=()=>this.setState({mfNav:S.mfNav==='tests'?'':'tests',mfFile:false,mfDl:false});t.content=h('nav',{'aria-label':'Test categories',className:'cs-menu'},button('Output — everything you have run',()=>this.asOpen('__directory')),...groups.filter(([title])=>title!=='Data management').map(([title,items])=>h('details',{key:title},h('summary',null,title),h('div',{className:'cs-submenu'},...items.map(([title,route])=>route&&route.models?h('div',{key:title,className:'cs-rg'},button(title,()=>this.asRoute(route.route)),...route.models.map(([g,ms])=>h('div',{key:g,className:'cs-rg-group'},h('span',{className:'cs-rg-g'},g),h('div',{className:'cs-rg-ms'},...ms.map(([l,cmd,r])=>button([l,h('code',{key:'c'},cmd)],()=>this.asRoute(r),{key:l})))))):button(title,()=>this.asRoute(route),{key:title}))))));if(S.tab==='analysis'){t.style='color:var(--c194F39,#194F39);background:var(--cFFFEFA,#FFFEFA);border-color:var(--c698477,#698477);box-shadow:inset 0 -2px #C4681E';t.caretStyle='color:var(--c194F39,#194F39)';}}
     out.isAnalysis=S.tab==='analysis';if(!out.isAnalysis)return;out.plotEmpty=true;out.plotReady=false;out.plotChartEl=null;
     const info=this.asCatalog().find(q=>q.id===S.analysisId),c=(S.analysisPages||{})[S.analysisId]||{},set=p=>this.asSet(p),sub=S.analysisSub||'Setup',cols=S.cols||[];
     if(!info){out.analysisEl=this.outputView(h,button);return;}
@@ -5288,7 +5315,7 @@ class Component extends DCLogic {
   obChart(o) {
     const h = React.createElement, S = this.state, E = this._E, { v, O, rows, cols, grid, Cn, colsV, stat, pct } = o;
     const cfg = O.chart || {}, setC = p => this.obSet({ chart: Object.assign({}, (this.obS().chart) || {}, p) });
-    const pal = E.CB_PALETTES[cfg.palette || 'sendero'] || E.CB_PALETTES.sendero;
+    const pal = E.CB_PALETTES[cfg.palette || this.gmCbPal()] || E.CB_PALETTES.sendero;
     const base = cfg.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
     const totKey = colsV ? 'Total' : v;
     const ser = (colsV ? cols.map((c, ci) => ({ key: c.label, ci })) : []).concat(!colsV || O.totals ? [{ key: totKey, ci: Cn }] : []);
@@ -5320,7 +5347,7 @@ class Component extends DCLogic {
     const rowsNamable = rows.length <= 40 && rows.some(r => !isFinite(r.code) || String(r.code) !== r.label || this.colIdx(O.rows) >= 0 && this._raw.cols[this.colIdx(O.rows)].k !== 'n');
     if (rowsNamable) sets.push({ role: 'rows', title: o.numericRows ? 'Points on the axis' : 'Bars', v: O.rows, keys: rows.map(r => r.label), map: rNames, colorable: false });
     return h('div', { className: 'tl-col' },
-      h('figure', { className: 'cb-fig ob-fig', style: { margin: 0 } }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': opt.title, ref: this.svgRef('obline'), style: { display: 'block', width: '100%', height: 'auto' }, dangerouslySetInnerHTML: { __html: sc.markup } })),
+      h('figure', { className: 'cb-fig ob-fig', style: { margin: 0 } }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': opt.title, 'data-gm-own': this.gmOwn(cfg, colsV), ref: this.svgRef('obline'), style: { display: 'block', width: '100%', height: 'auto' }, dangerouslySetInnerHTML: { __html: sc.markup } })),
       this.tlExportRow('obline', o.fileName),
       this.cbMini({ id: 'ob', cfg, set: setC, sets, lineish: o.numericRows, autoTitle: o.autoTitle, colorOf: (k, i) => colors[k] || colorOf(k, i),
         open: this.obBuilderPage(o) ? () => this.obToBuilder(o) : null }));
@@ -6557,7 +6584,7 @@ class Component extends DCLogic {
         hid.size ? this.tlBtn('Show all', () => { this.setState({ hiddenVars: [] }); this.pushLog({ t: 'restorev', res: '' }); }) : null),
       h('div', { className: 'de-list', role: 'group', 'aria-label': 'Variables (ticked = shown)' }, rows),
       q ? h('span', { className: 'tl-hint' }, this.fmtN(match.length) + ' of ' + this.fmtN(all.length) + ' variables match.') : null,
-      h('p', { className: 'tl-hint' }, 'Ticked variables appear in every list. Hidden ones stay in the data; Save data as CSV leaves them out unless you include them.'));
+      h('p', { className: 'tl-hint' }, 'Ticked variables appear in every list. Hidden ones stay in the data. Save data ▾ at the top leaves them out unless you tick Include the hidden variables.'));
   }
   deHide(list) { const S = this.state, cur = S.hiddenVars || [], add = list.filter(v => !cur.includes(v)); if (!add.length) return; this.setState({ hiddenVars: [...cur, ...add] }); this.pushLog({ t: 'dropv', list: add, res: 'hidden from variable lists — data untouched, restore any time' }); }
 
@@ -7189,7 +7216,7 @@ class Component extends DCLogic {
     this.setState(s => ({ cbColors: Object.assign({}, s.cbColors, { [v]: Object.assign({}, (s.cbColors || {})[v] || {}, { [key]: hex }) }) }));
   }
   cbOptions(id, res, c) {
-    const S = this.state, E = this._E, roles = res.roles || {}, pal = E.CB_PALETTES[c.palette || 'sendero'] || E.CB_PALETTES.sendero;
+    const S = this.state, E = this._E, roles = res.roles || {}, pal = E.CB_PALETTES[c.palette || this.gmCbPal()] || E.CB_PALETTES.sendero;
     const pal2 = c.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
     const merge = (v, own) => Object.assign({}, this.cbNameMap(v), own || {});
     const statT = { count: 'Number of rows', percent: '% of rows', mean: 'Mean of ' + (c.y || ''), sum: 'Sum of ' + (c.y || '') }[c.stat || 'count'];
@@ -7257,7 +7284,7 @@ class Component extends DCLogic {
         if (m.type === 'xy' && m.subtitle && !c.subtitle) oo.subtitle = m.subtitle;
         try {
           const sc = E.cbScene(m, oo); (this._plotName || (this._plotName = {}))[key] = (oo.title || 'Chart') + (m.panel != null ? ' — ' + m.panel : '');
-          figs.push(h('figure', { key, className: 'cb-fig' }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': oo.description || oo.title || 'Chart', ref: this.svgRef(key), dangerouslySetInnerHTML: { __html: sc.markup } }), this.tlExportRow(key, String(oo.title || 'chart').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + (models.length > 1 ? '-' + (i + 1) : ''))));
+          figs.push(h('figure', { key, className: 'cb-fig' }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': oo.description || oo.title || 'Chart', 'data-gm-own': this.gmOwn(c, (res.roles || {}).series, (res.roles || {}).cats), ref: this.svgRef(key), dangerouslySetInnerHTML: { __html: sc.markup } }), this.tlExportRow(key, String(oo.title || 'chart').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + (models.length > 1 ? '-' + (i + 1) : ''))));
         } catch (e) { errs.push(e.message); }
       });
       // GM26 .95: under a mean score, the answers left out of it, as a % each time (they are not hidden)
@@ -7314,7 +7341,7 @@ class Component extends DCLogic {
           s.role === 'cats' && s.keys.length > 1 ? h('label', { className: 'cb-check' }, h('input', { type: 'checkbox', checked: !!c.eachColor, onChange: e => this.cbSet({ eachColor: e.target.checked }) }), 'A different color for each bar') : null)) : h('p', { className: 'tl-hint' }, 'This chart uses one color — pick it from a palette, or set the main color in Settings.'),
           sw.length ? h('span', { className: 'tl-hint' }, 'Colors are kept for each variable, so the same category has the same color in every chart.') : null),
         h('div', { className: 'tl-col' },
-          this.tlField('Palette', h('div', { className: 'tl-row' }, [['sendero', 'GM26'], ['okabe', 'Colorblind-safe'], ['gray', 'Grays for printing'], ['bold', 'Bold']].map(([k, t]) => h('button', { key: k, type: 'button', className: 'tl-chip cb-pal' + ((c.palette || 'sendero') === k ? ' on' : ''), 'aria-pressed': (c.palette || 'sendero') === k ? 'true' : 'false', onClick: () => this.cbSet({ palette: k }) }, E.CB_PALETTES[k].slice(0, 4).map((col, j) => h('i', { key: j, style: { background: col } })), t)))),
+          this.tlField('Palette', h('div', { className: 'tl-row' }, [['sendero', 'GM26'], ['okabe', 'Colorblind-safe'], ['gray', 'Grays for printing'], ['bold', 'Bold']].map(([k, t]) => h('button', { key: k, type: 'button', className: 'tl-chip cb-pal' + ((c.palette || this.gmCbPal()) === k ? ' on' : ''), 'aria-pressed': (c.palette || this.gmCbPal()) === k ? 'true' : 'false', onClick: () => this.cbSet({ palette: k }) }, E.CB_PALETTES[k].slice(0, 4).map((col, j) => h('i', { key: j, style: { background: col } })), t)))),
           sw.length ? this.tlField('Highlight one', this.tlSelect(c.highlight || '', [['', 'Nothing — all in color']].concat(sw[0].keys.slice(0, 40).map(k => [String(k), this.cbDisplay(sets, sw[0].role, k)])), v => this.cbSet({ highlight: v }), 'Highlight one')) : null,
           sw.length && sw.some(s => s.role === 'series') && models.some(m => m.type === 'xy') ? this.tlField('Line style', h('div', { className: 'tl-row' }, this.cbSeg('lineWidth', [['thin', 'Thin'], ['normal', 'Normal'], ['thick', 'Thick']], 'normal', 'Line width'), this.cbCheck('markers', 'Dots on the lines', true))) : null,
           this.cbCheck('patterns', 'Add patterns to filled areas (for black-and-white printing)')));
@@ -7361,7 +7388,7 @@ class Component extends DCLogic {
   cbKeySetsLite(v) { return [{ role: 'series', map: this.cbNameMap(v) }]; }
   cbDisplay(sets, role, k) { const s = sets.find(x => x.role === role) || sets[0]; const n = s && s.map && s.map[k]; return n != null && String(n).trim() !== '' ? String(n) : (k === 'All' ? 'All' : String(k)); }
   cbColorOf(s, k, i, c) {
-    const E = this._E, pal = E.CB_PALETTES[c.palette || 'sendero'] || E.CB_PALETTES.sendero, S = this.state;
+    const E = this._E, pal = E.CB_PALETTES[c.palette || this.gmCbPal()] || E.CB_PALETTES.sendero, S = this.state;
     const own = Object.assign({}, this.cbColorMap(s.v), c.colors || {}); if (own[k]) return own[k];
     const base = c.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
     if (s.role === 'cats') return base[(c.eachColor ? i : 0) % base.length];
@@ -7432,7 +7459,7 @@ class Component extends DCLogic {
       h('div', { className: 'tl-col' }, this.tlField('Number format', seg('fmt', [['auto', 'Automatic'], ['full', '17,500'], ['k', '17.5k']], 'auto', 'Number format')), this.tlField('Decimals', seg('decimals', [['', 'Auto'], ['0', '0'], ['1', '1'], ['2', '2']], '', 'Decimals'))));
     else body = h('div', { className: 'cb-pane' },
       h('div', { className: 'tl-col' }, o.sets.filter(s => s.colorable && s.keys.length).map(s => h('div', { key: s.role, className: 'cb-swatches' }, s.keys.slice(0, 40).map((k, i) => h('label', { key: k, className: 'cb-swatch' }, h('input', { type: 'color', value: (s.colors && s.colors[k]) || o.colorOf(k, i), 'aria-label': 'Color for ' + k, onChange: e => { if (s.v && k !== 'Total') this.cbRecolor(s.v, String(k), e.target.value); else set({ colors: Object.assign({}, cfg.colors, { [k]: e.target.value }) }); } }), h('span', null, (s.map[k] && String(s.map[k]).trim()) || String(k))))))),
-      h('div', { className: 'tl-col' }, this.tlField('Palette', h('div', { className: 'tl-row' }, [['sendero', 'GM26'], ['okabe', 'Colorblind-safe'], ['gray', 'Grays for printing'], ['bold', 'Bold']].map(([k, t]) => h('button', { key: k, type: 'button', className: 'tl-chip cb-pal' + ((cfg.palette || 'sendero') === k ? ' on' : ''), 'aria-pressed': (cfg.palette || 'sendero') === k ? 'true' : 'false', onClick: () => set({ palette: k }) }, E.CB_PALETTES[k].slice(0, 4).map((c, j) => h('i', { key: j, style: { background: c } })), t))))));
+      h('div', { className: 'tl-col' }, this.tlField('Palette', h('div', { className: 'tl-row' }, [['sendero', 'GM26'], ['okabe', 'Colorblind-safe'], ['gray', 'Grays for printing'], ['bold', 'Bold']].map(([k, t]) => h('button', { key: k, type: 'button', className: 'tl-chip cb-pal' + ((cfg.palette || this.gmCbPal()) === k ? ' on' : ''), 'aria-pressed': (cfg.palette || this.gmCbPal()) === k ? 'true' : 'false', onClick: () => set({ palette: k }) }, E.CB_PALETTES[k].slice(0, 4).map((c, j) => h('i', { key: j, style: { background: c } })), t))))));
     return h('div', { className: 'tl cb cb-mini' }, h('section', { className: 'tl-panel cb-custom' }, h('div', { className: 'cb-ctitle' }, h('h3', null, 'Customize this chart'), o.open ? h('button', { type: 'button', className: 'tl-link', style: { marginLeft: 'auto' }, onClick: o.open }, 'More options in Charts →') : null), tabs, body));
   }
   // ---- charts in the analysis tabs: a link under each opens the same chart in the Charts tab, ready to customize
@@ -8201,7 +8228,7 @@ class Component extends DCLogic {
     const one = u => /ies$/.test(u) ? u.replace(/ies$/, 'y') : /(ch|sh|x)es$/.test(u) ? u.replace(/es$/, '') : u.replace(/\s*\(.*\)$/, '').replace(/s$/, '');
     const auto = valueTitle + ' by ' + (sel.scope === 'world' ? 'country' : one(sel.unit)) + (sel.scope === 'country' && sel.title ? ', ' + sel.title : '') + (year && year !== 'all' ? ', ' + year : year === 'all' && years.length ? ', ' + (Math.min(...years) === Math.max(...years) ? String(years[0]) : Math.min(...years) + '–' + Math.max(...years)) + ' pooled' + (years.length > 1 ? ' (' + years.length + ' years)' : '') : '');   // build .117: the years pooled
     const src = [S.fileName ? String(S.fileName).replace(/\.[^.]+$/, '') : null, 'n = ' + A.used.toLocaleString('en-US'), A.weighted ? 'weighted by ' + S.weightVar : null, this.conds().length ? 'rows: ' + this.conds().map(q => this.condLabel(q)).join(' & ') : null, sel.scope === 'world' ? 'Boundaries: Natural Earth' : sel.iso === 'MEX' ? 'Boundaries: INEGI 2023' : sel.iso ? 'Boundaries: geoBoundaries' : null].filter(Boolean).join(' · ');
-    const pal = E.CB_PALETTES[c.palette || 'sendero'] || E.CB_PALETTES.sendero, pal2 = c.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
+    const pal = E.CB_PALETTES[c.palette || this.gmCbPal()] || E.CB_PALETTES.sendero, pal2 = c.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
     const opt = { title: c.title || auto, subtitle: c.subtitle || undefined, source: c.source2 || src, palette: pal2, classes: c.classes || 'quantile', nClasses: +(c.nClasses || 5), breaks: c.breaks || '', scheme: c.scheme || 'chart', reverse: !!c.reverse, areaLabels: c.areaLabels || 'none', values: 'none', fmt: c.fmt || 'auto', decimals: c.decimals === '' || c.decimals == null ? null : +c.decimals, minN, legendTitle: c.legendTitle, parentBorders: c.parentBorders !== false, insets: c.insets !== false, size: c.size || 'auto', text: c.text || 'm', clipId: 'cbmap' };
     let sc; try { sc = E.cbScene(model, opt); } catch (e) { body.push(this.tlBanner('warn', 'The map could not be drawn: ' + e.message)); return h('div', { className: 'tl cb ml' }, ...body); }
     (this._plotName || (this._plotName = {}))['cb-map'] = opt.title;
@@ -8210,7 +8237,7 @@ class Component extends DCLogic {
     const shownF = (fis || G.feats.map(f => f.i)), rowsT = shownF.map(fi => [model.names[fi], model.codes[fi], A.values[fi], A.n[fi]]).sort((a, b) => (isFinite(b[2]) ? b[2] : -Infinity) - (isFinite(a[2]) ? a[2] : -Infinity));
     const tsv = ['Area\tCode\t' + valueTitle + '\tN'].concat(rowsT.map(r => [r[0], r[1], isFinite(r[2]) ? Math.round(r[2] * 1e4) / 1e4 : '', r[3] || 0].join('\t'))).join('\n');
     body.push(h('section', { className: 'tl-panel cb-figs' },
-      h('figure', { className: 'cb-fig' }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': opt.title, ref: this.svgRef('cb-map'), dangerouslySetInnerHTML: { __html: sc.markup } }), this.tlExportRow('cb-map', fname)),
+      h('figure', { className: 'cb-fig' }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': opt.title, 'data-gm-own': this.gmOwn(c), ref: this.svgRef('cb-map'), dangerouslySetInnerHTML: { __html: sc.markup } }), this.tlExportRow('cb-map', fname)),
       notes.length ? h('p', { className: 'tl-hint cb-note' }, notes.join(' · ')) : null,
       h('details', { className: 'cb-table' }, h('summary', null, 'Data behind the map (' + rowsT.filter(r => isFinite(r[2])).length + ' areas with data)'), h('div', { className: 'tl-row' }, this.tlBtn(S.copied === 'mlt' ? 'Copied ✓' : 'Copy data (for Excel)', () => this.copyTSV('mlt', tsv))),
         h('div', { className: 'tl-tblwrap tall' }, h('table', { className: 'tl-tbl' }, h('thead', null, h('tr', null, h('th', null, 'Area'), h('th', null, 'Code'), h('th', { className: 'n' }, valueTitle), h('th', { className: 'n' }, 'N'))), h('tbody', null, rowsT.slice(0, 600).map((r, i) => h('tr', { key: i }, h('td', { className: 'w' }, r[0]), h('td', null, r[1]), h('td', { className: 'n' }, isFinite(r[2]) ? this.fmt(r[2]) : '—'), h('td', { className: 'n' }, r[3] ? r[3].toLocaleString('en-US') : '—')))))))));
@@ -8285,7 +8312,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-21.150') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-21.151') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -8759,7 +8786,7 @@ class Component extends DCLogic {
       pair = h('section', { className: 'tl-panel' }, h('div', { className: 'tl-ptitle' }, h('h3', null, 'Selected pair'), h('span', { className: 'mono' }, b + ' × ' + a), h('div', { className: 'tl-pr' }, h('span', { className: 'cm-meta' }, 'click another cell'))),
         h('div', { className: 'cm-body cr-pair' }, h('figure', { style: { margin: 0 } }, this.corScatter(M, cc)),
           h('div', { className: 'tl-col' }, h('div', { className: 'cm-stats' }, this.tlStat((M.method === 'spearman' ? 'SPEARMAN RHO' : 'PEARSON r') + ' · ' + Math.round((1 - this.alpha()) * 100) + '% CI', this.corR(c.r), this.corR(c.lo) + ' to ' + this.corR(c.hi)), this.tlStat(sym2, this.corR(other), 'p ' + this.fmtP(otherP)), this.tlStat('N (PAIRS)', this.fmtN(c.n), M.listwise ? 'complete on all' : this.fmtN(this.keptN() - c.n) + ' rows left out'), this.tlStat('SLOPE', (c.fit && c.fit.slope >= 0 ? '+' : '') + this.cmFmt(c.fit ? c.fit.slope : NaN), a + ' per unit of ' + b)),
-            h('p', { className: 'cm-hint', style: { fontSize: '13px', color: '#433D31' } }, sym + ' = ' + this.corR(c.r) + ': a ' + this.strength(c.r) + ' ' + (c.r >= 0 ? 'positive' : 'negative') + ' relationship — ' + dir + '. ' + (c.p < this.alpha() ? 'Statistically significant (' + this.apaP(c.p) + ').' : 'Not statistically significant (' + this.apaP(c.p) + ').') + ' Correlation is not causation.'),
+            h('p', { className: 'cm-hint', style: { fontSize: '13px', color: 'var(--c433D31, #433D31)' } }, sym + ' = ' + this.corR(c.r) + ': a ' + this.strength(c.r) + ' ' + (c.r >= 0 ? 'positive' : 'negative') + ' relationship — ' + dir + '. ' + (c.p < this.alpha() ? 'Statistically significant (' + this.apaP(c.p) + ').' : 'Not statistically significant (' + this.apaP(c.p) + ').') + ' Correlation is not causation.'),
             h('span', { className: 'cm-apa' }, h('span', { className: 'cm-k' }, 'APA'), h('span', null, apa)),
             h('div', { className: 'tl-row' }, this.tlBtn('Copy APA', () => { try { navigator.clipboard.writeText(apa).then(() => this.flash('APA line copied')); } catch (e) {} }), this.tlBtn('Regression →', () => this.setState({ tab: 'reg', regModel: 'ols', depVar: a, predictors: [b] })), this.tlBtn('Pair page →', () => this.setState({ tab: 'two', twoMode: 'corr', xVar: b, yVar: a }))))));
     } else pair = h('section', { className: 'tl-panel' }, h('div', { className: 'cm-body' }, this.tlBanner('warn', a + ' and ' + b + ': ' + (c.err || 'no correlation to compute') + '.')));
@@ -9506,7 +9533,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-21.150 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-21.151 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -9900,7 +9927,7 @@ class Component extends DCLogic {
     const vl = name => raw.vlabs && raw.vlabs[name] && raw.vlabs[name].size ? name : '';
     let o = '';
     if (d.simple) return cols.map(c => c.name).join('  ');   // build .133: describe, simple lists the names
-    const head = 'Contains data' + (S.fileName && /\.dta$/i.test(S.fileName) ? ' from ' + S.fileName : '') + '\n Observations: ' + this.fmtN(raw.n).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n';
+    const head = 'Contains data' + (S.fileName && /\.dta$/i.test(S.fileName) ? ' from ' + S.fileName : '') + '\n Observations: ' + this.fmtN(this.obsN()).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n';
     if (d.short) return head + 'Sorted by: ';   // build .133: describe, short — the header alone, as Stata
     if (!d.vars) o += head + '-'.repeat(79) + '\n';
     o += 'Variable      Storage   Display    Value\n    name         type    format    label      Variable label\n' + '-'.repeat(79) + '\n';
@@ -12054,6 +12081,8 @@ class Component extends DCLogic {
       asin: () => Math.asin(x[0]), acos: () => Math.acos(x[0]), atan: () => Math.atan(x[0]), atan2: () => Math.atan2(x[0], x[1]), sin: () => Math.sin(x[0]), cos: () => Math.cos(x[0]), tan: () => Math.tan(x[0]),
       atanh: () => Math.atanh(x[0]), tanh: () => Math.tanh(x[0]), sinh: () => Math.sinh(x[0]), cosh: () => Math.cosh(x[0]), sign: () => Math.sign(x[0]),
       normalden: () => { const [z, m, sd] = A === 1 ? [x[0], 0, 1] : A === 2 ? [x[0], 0, x[1]] : x; return Math.exp(-0.5 * ((z - m) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI)); },
+      // build .151: Tukey's studentized range: tukeyprob(k, df, x) and its inverse (Games–Howell)
+      tukeyprob: () => A !== 3 || !(x[0] >= 2) || !(x[1] >= 2) ? NaN : x[2] <= 0 ? 0 : E.gmLib.dist.ptukey(x[2], 1, x[0], x[1]), invtukeyprob: () => A === 3 && x[0] >= 2 && x[1] >= 2 && x[2] > 0 && x[2] < 1 ? E.gmLib.dist.qtukey(x[2], 1, x[0], x[1]) : NaN,
       missing: () => Number.isFinite(x[0]) ? 0 : 1, lnfactorial: () => { let s = 0; for (let i = 2; i <= x[0]; i++) s += Math.log(i); return s; },
     };
     return F[n] ? F[n]() : undefined;
@@ -12064,8 +12093,12 @@ class Component extends DCLogic {
     if (/^"[^"]*"$/.test(s)) return { str: s.slice(1, -1) };
     const R = this._cpR || {}, Sc = this.cqStore('S'), raw = this._raw;
     const num = v => '(' + (Number.isFinite(v) ? String(v) : 'NaN') + ')';
+    // build .151: e(), _b[], _se[] and scalar() as well
+    { let bad = ''; s = s.replace(/\b(_b|_se)\[([^\]]*)\]/g, (m, k, t) => { const v = this.cqCoef(t, k === '_se'); if (v === undefined) { bad = bad || (this.ceE && this.ceE() ? '[' + t.trim() + '] not found' : 'last estimates not found'); return m; } return num(v); }); if (bad) return { err: bad }; }
+    s = s.replace(/\be\((\w+)\)/g, (m, k) => { const v = this.cqEres()[k]; return num(typeof v === 'number' ? v : NaN); }).replace(/\bscalar\(\s*([A-Za-z_]\w*)\s*\)/g, '$1');
     s = s.replace(/\br\((\w+)\)/g, (m, k) => R[k] !== undefined ? num(R[k]) : num(NaN));
-    s = s.replace(/\b_N\b/g, raw ? String(raw.n) : 'NaN').replace(/\b_rc\b/g, String(this._cqRc || 0)).replace(/\b_pi\b|\bc\(pi\)/g, String(Math.PI));
+    if (raw && /\w\[\s*(\d+|_N)\s*\]/.test(s)) { s = this.cqSubscript(s); if (/^\s*"[^"]*"\s*$/.test(s)) return { str: s.trim().slice(1, -1) }; s = s.replace(/(^|[^\w.])\.(?![\d])/g, '$1NaN'); }
+    s = s.replace(/\b_N\b/g, raw ? String(this.obsN()) : 'NaN').replace(/\b_rc\b/g, String(this._cqRc || 0)).replace(/\b_pi\b|\bc\(pi\)/g, String(Math.PI));
     s = s.replace(/\bc\(level\)/g, String(+(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2)));
     for (const k of Object.keys(Sc)) if (typeof Sc[k] === 'number') s = s.replace(new RegExp('(^|[^\\w.])' + k + '(?![\\w(])', 'g'), (m, a) => a + num(Sc[k]));
     // innermost functions with numeric arguments, until none are left
@@ -12088,6 +12121,71 @@ class Component extends DCLogic {
     const E = this._E, p = E.parseFormula(s.replace(/\(\s*(-?[\d.]+(?:e[-+]?\d+)?)\s*\)/gi, '($1)'), []);
     if (p.error) return { err: p.error.replace(/unknown variable/, 'not found:') };
     return { v: E.evalRPN(p.rpn, () => NaN) };
+  }
+  // build .151: the numbers of the last model as e(): Stata's names; {} when no model is in memory
+  cqEres() {
+    let e = null; try { e = this.ceE ? this.ceE() : null; } catch (x) {} if (!e) return {};
+    const o = { N: e.N }, cons = (e.cols || []).some(c => c.parts && !c.parts.length && !c.omit), put = (k, v) => { if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; };
+    if (e.minimal) { put('ll', e.ll); put('ll_0', e.ll0); put('rank', e.rank); return o; }
+    const cuts = (e.cols || []).filter(c => !c.parts).length, dfm = e.rank - cuts - (cons ? 1 : 0); put('df_m', dfm); if (e.df_r > 0) put('df_r', e.df_r);
+    if (e.family === 'gaussian' && e.link === 'identity' && e.rss !== undefined) {
+      put('mss', e.mss); put('rss', e.rss); put('r2', e.mss / (e.mss + e.rss)); put('rmse', e.rmse);
+      if (e.vce === 'ols') { put('F', (e.mss / dfm) / (e.rss / e.df_r)); } if (e.df_r > 0) put('r2_a', 1 - (e.rss / (e.N - dfm - 1)) / ((e.mss + e.rss) / (e.N - 1)));
+    } else if (Number.isFinite(e.ll0)) { put('r2_p', 1 - e.ll / e.ll0); if (e.vce === 'oim') put('chi2', 2 * (e.ll - e.ll0)); }
+    put('ll', e.ll); put('ll_0', e.ll0); put('rank', e.rank); if (e.G && Number.isFinite(e.G[0])) put('N_clust', e.G[0]);
+    return o;
+  }
+  cqCoef(ref, se) { let e = null; try { e = this.ceE ? this.ceE() : null; } catch (x) {} if (!e || !e.b || !e.cols) return undefined; const j = this.ceCoefIdx(e, String(ref).trim()); return j < 0 ? undefined : se ? Math.sqrt(e.V[j][j]) : e.b[j]; }
+  // build .151: r(), e(), _b[], _se[] and scalars in the expression of generate, replace and egen and in any if, as Stata
+  // reads them (generate z = (x - r(mean))/r(sd); keep if n == r(max); generate w = y*scalar(a)). A variable wins over a
+  // scalar of the same name, as in Stata. The log keeps the command as it was typed (_cqShown, read by pushLog).
+  cqInline(s) {
+    const raw = this._raw; if (!raw) return s;
+    const Sc = this.cqStore('S'), names = Object.keys(Sc).filter(k => typeof Sc[k] === 'number' && !raw.names.includes(k)), R = this._cpR || {};
+    if (!/\b(r|e|scalar)\(\s*\w+\s*\)|\b_(b|se)\[|\w\[\s*(\d+|_N)\s*\]/.test(s) && !names.length) return s;
+    const w0 = (s.match(/^[a-z]+/i) || [''])[0].toLowerCase(), gen = /^(g|ge|gen|gene|gener|genera|generat|generate|replace|egen)$/.test(w0);
+    if (/^(di|dis|disp|displ|displa|display|sca|scal|scala|scalar|loc|loca|local|gl|glo|glob|globa|global)$/.test(w0)) return s;
+    // where the expressions are: after generate's =, or after if, up to the options
+    let i = 0, d = 0, q = false, from = -1, to = s.length;
+    for (; i < s.length; i++) { const ch = s[i]; if (ch === '"') { q = !q; continue; } if (q) continue; if (ch === '(' || ch === '[') d++; else if (ch === ')' || ch === ']') d--; else if (d === 0 && ch === ',') { to = i; break; }
+      if (from < 0 && d === 0 && ((gen && ch === '=') || (/\s/.test(ch) && /^\s+if[\s(]/i.test(s.slice(i))))) from = ch === '=' ? i + 1 : i + s.slice(i).match(/^\s+if/i)[0].length; }
+    if (from < 0) return s;
+    const lit = v => typeof v === 'number' && Number.isFinite(v) ? (v < 0 ? '(' + v + ')' : String(v)) : '.';
+    const body = s.slice(from, to).split(/("[^"]*")/).map((t, k) => {
+      if (k % 2) return t;
+      t = t.replace(/\b(_b|_se)\[([^\]]*)\]/g, (m, kd, x) => { const v = this.cqCoef(x, kd === '_se'); if (v === undefined) throw new Error(this.ceE && this.ceE() ? '[' + x.trim() + '] not found' : 'last estimates not found'); return lit(v); })
+        .replace(/\bscalar\(\s*([A-Za-z_]\w*)\s*\)/g, (m, k2) => typeof Sc[k2] === 'number' ? lit(Sc[k2]) : m).replace(/\be\(\s*(\w+)\s*\)/g, (m, k2) => lit(this.cqEres()[k2])).replace(/\br\(\s*(\w+)\s*\)/g, (m, k2) => typeof R[k2] === 'string' ? m : lit(R[k2]));
+      t = this.cqSubscript(t);
+      for (const nm of names) t = t.replace(new RegExp('(^|[^\\w.])' + nm + '(?![\\w(\\[])', 'g'), (m, a) => a + lit(Sc[nm]));
+      return t;
+    }).join('');
+    return s.slice(0, from) + body + s.slice(to);
+  }
+  // x[3] and x[_N]: the value of x in one observation (a row number, not _n)
+  cqSubscript(t) {
+    const raw = this._raw, P = raw ? this.obsPos() : null; if (!raw) return t;
+    return t.replace(/\b([A-Za-z_]\w*)\[\s*(\d+|_N)\s*\]/g, (m, v, k) => { const j = raw.names.indexOf(v); if (j < 0) return m; const h = (k === '_N' ? (P ? P.N : raw.n) : +k) - 1, x = raw.cols[j].a[P ? P.idx[h] : h]; return typeof x === 'number' && Number.isFinite(x) ? (x < 0 ? '(' + x + ')' : String(x)) : raw.cols[j].k === 'n' ? '.' : '"' + (x == null ? '' : String(x).replace(/"/g, '')) + '"'; });
+  }
+  // build .151: r() after ttest, with Stata's names (the t-test page prints the test). Under quietly nothing is printed, so
+  // the numbers are worked out here and the page stays where it is.
+  cqTtest(s) {
+    const c = this.cxTopComma ? this.cxTopComma(s) : s.indexOf(','), O = this.cxOpts(c >= 0 ? s.slice(c + 1) : ''), head = (c >= 0 ? s.slice(0, c) : s).replace(/^\w+\s+/, ''), im = head.match(/^([\s\S]*?)(?:\s+if\s+([\s\S]+))?$/i), raw = this._raw;
+    let conds = []; if (im[2]) { const r = this.stataConds(im[2]); if (r.err) throw new Error(r.err); conds = r.conds; } const mk = this.cxMaskFor(conds);
+    const num = v => { const x = this.cxVarFind(v); if (!x) throw new Error('variable ' + v + ' not found'); const a = this.cxNum(x, mk); if (!a) throw new Error(x + ' is not numeric'); return a; };
+    const st = a => { const n = a.length, m = a.reduce((u, v) => u + v, 0) / n; return { n, m, v: n > 1 ? a.reduce((u, v) => u + (v - m) * (v - m), 0) / (n - 1) : NaN }; }, lvl = O.level !== undefined ? Number(O.level) : +(100 * (1 - this.alpha())).toFixed(2);
+    const fin = (t, df, o) => { const p = this._E.pT(t, df); return Object.assign({ level: lvl, t, df_t: df, p, p_u: t > 0 ? p / 2 : 1 - p / 2, p_l: t > 0 ? 1 - p / 2 : p / 2 }, o); };
+    const two = (A, B) => { const uneq = O.unequal || O.welch || O.une || O.uneq, sd = Math.sqrt(((A.n - 1) * A.v + (B.n - 1) * B.v) / (A.n + B.n - 2)), a = A.v / A.n, b = B.v / B.n, se = uneq ? Math.sqrt(a + b) : sd * Math.sqrt(1 / A.n + 1 / B.n);
+      const df = O.welch ? -2 + (a + b) ** 2 / (a * a / (A.n + 1) + b * b / (B.n + 1)) : uneq ? (a + b) ** 2 / (a * a / (A.n - 1) + b * b / (B.n - 1)) : A.n + B.n - 2;
+      return fin((A.m - B.m) / se, df, { N_1: A.n, N_2: B.n, mu_1: A.m, mu_2: B.m, sd_1: Math.sqrt(A.v), sd_2: Math.sqrt(B.v), sd, se }); };
+    const e2 = im[1].match(/^\s*([A-Za-z_]\w*)\s*==?\s*(\S+)\s*$/);
+    if (e2 && Number.isFinite(Number(e2[2]))) { const A = st(Array.from(num(e2[1])).filter(Number.isFinite)); if (A.n < 2) throw new Error('insufficient observations'); const se = Math.sqrt(A.v / A.n); return fin((A.m - Number(e2[2])) / se, A.n - 1, { N_1: A.n, mu_1: A.m, sd_1: Math.sqrt(A.v), se }); }
+    if (e2) { const x = num(e2[1]), y = num(e2[2]); if (O.unpaired || O.unp) return two(st(Array.from(x).filter(Number.isFinite)), st(Array.from(y).filter(Number.isFinite)));
+      const d = []; const a = [], b = []; for (let i = 0; i < raw.n; i++) if (Number.isFinite(x[i]) && Number.isFinite(y[i])) { d.push(x[i] - y[i]); a.push(x[i]); b.push(y[i]); } if (d.length < 2) throw new Error('insufficient observations');
+      const D = st(d), A = st(a), B = st(b), se = Math.sqrt(D.v / D.n); return fin(D.m / se, D.n - 1, { N_1: D.n, N_2: D.n, mu_1: A.m, mu_2: B.m, sd_1: Math.sqrt(A.v), sd_2: Math.sqrt(B.v), se }); }
+    if (!O.by) throw new Error('by() option required'); const y = num(im[1].trim()), g = this.cxVarFind(String(O.by).trim()); if (!g) throw new Error('variable ' + O.by + ' not found');
+    const gc = raw.cols[raw.names.indexOf(g)].a, lv = this.cqGroups([g], Uint8Array.from(y, v => Number.isFinite(v) ? 1 : 0)).map(x => x[0]).filter(x => x != null);
+    if (lv.length !== 2) throw new Error(lv.length > 2 ? 'more than 2 groups found, only 2 allowed' : '1 group found, 2 required');
+    const part = v => { const out = []; for (let i = 0; i < raw.n; i++) if (gc[i] === v && Number.isFinite(y[i])) out.push(y[i]); return st(out); }; return two(part(lv[0]), part(lv[1]));
   }
   // display "text" exp %fmt exp _n _col(#)
   cqDisplay(rest) {
@@ -12168,8 +12266,9 @@ class Component extends DCLogic {
       const kind = /^q/i.test(m[1]) ? 'q' : /^c/i.test(m[1]) ? 'c' : 'n'; let inner = m[2], noisy = false, mm;
       if (kind === 'n') return inner;
       if (kind === 'c' && (mm = inner.match(/^(noisily|noisil|noisi|nois|noi)\s*:?\s+([\s\S]+)$/i))) { noisy = true; inner = mm[2]; }
-      const n0 = this.state.conLog.length, e0 = (this.state.cpErrs || []).length;
+      const n0 = this.state.conLog.length, e0 = (this.state.cpErrs || []).length; if (kind === 'q') this._cqQuiet = (this._cqQuiet || 0) + 1;
       this.cpRun(inner, () => {
+        if (kind === 'q') this._cqQuiet--;
         const S = this.state, base = (S.cpErrs || []).slice(0, e0), added = (S.cpErrs || []).slice(e0), errs = added.filter(e => e.kind === 'err');
         this._cqRc = errs.length ? 198 : 0;
         const echo = { at: n0, cmd: s, msg: '', kind: 'note', run: this._cpRunId, typed: this._cpRunText }, patch = {};
@@ -12183,7 +12282,7 @@ class Component extends DCLogic {
     if ((m = s.match(/^(by|bys|byso|bysor|bysort)\s+([^:]+?)\s*:\s*([\s\S]+)$/i))) {
       const vs = m[2].replace(/\([^)]*\)/g, ' ').replace(/,\s*(sort|stable|rc0)\s*$/i, '').trim(), inner = m[3].trim();
       const L = this.cxVarlist(vs); if (L.bad.length) return this.cqErr(s, 'variable ' + L.bad[0] + ' not found', then); if (!L.vars.length) return this.cqErr(s, 'varlist required', then);
-      if (/^egen\s/i.test(inner)) return inner + (/,/.test(inner) ? ' by(' + L.vars.join(' ') + ')' : ', by(' + L.vars.join(' ') + ')');
+      if (/^egen\s/i.test(inner)) { try { return this.cqInline(inner) + (/,/.test(inner) ? ' by(' + L.vars.join(' ') + ')' : ', by(' + L.vars.join(' ') + ')'); } catch (e) { return this.cqErr(s, String(e && e.message || e), then); } }
       // build .148: by …: assert without _n, _N or subscripts checks every row the same way, groups or not, silently
       if (/^assert\s/i.test(inner)) return /\b_[nN]\b|[\w)\]]\s*\[/.test(inner) ? this.cqErr(s, 'by …: assert with _n, _N or subscripts is not available here yet (Stata evaluates them within each group)', then) : inner;
       if (/^(g|ge|gen|gene|gener|genera|generat|generate|replace)\s/i.test(inner)) return this.cqErr(s, 'by …: generate is not available here (it needs _n / _N within groups) — for group statistics use  egen newvar = mean(x), by(' + L.vars.join(' ') + ')', then);
@@ -12203,7 +12302,18 @@ class Component extends DCLogic {
     if ((m = s.match(/^set\s+seed\s+(\d+)\s*$/i))) { this._cqSeed = +m[1]; this._cqRng = +m[1] >>> 0; this._ckR = null; this.cpNote(s, '', 'note'); fin(); return true; }
     if (/^(log|cmdlog)\s+(using|close|off|on|query)\b/i.test(s)) { this.cpNote(s, /close|off|query/i.test(s) ? '' : 'note: the console keeps the whole session — Save log (.log) and Save do-file (.do) above save it', 'note'); fin(); return true; }
     if (/^clear(\s+all)?\s*$/i.test(s)) return this.cqErr(s, 'clear would remove the data from the calculator — open another file with File ▸ Open, or use Clear above to clear the console', then);
-    return s;
+    const typed = s; try { s = this.cqInline(this.cqInRange(s)); } catch (e) { return this.cqErr(typed, String(e && e.message || e), then); } this._cqShown = s === typed ? null : [s, typed]; return s;
+  }
+  // build .151: in 1/20, in f/10, in -5/l after a command that reads if: the range becomes a condition on _n (generate,
+  // replace, list and the commands after a model read in themselves)
+  cqInRange(s) {
+    const raw = this._raw; if (!raw || !/\sin\s/i.test(s)) return s;
+    if (!/^(su|sum|summ|summa|summar|summari|summariz|summarize|mean|ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|tabstat|table|count|keep|drop|pwcorr|cor|corr|correlate|spearman|ttest|oneway|anova|ranksum|signrank|kwallis|regress|reg|logit|logistic|probit|ologit|oprobit|poisson|nbreg|mlogit|qreg|xtreg|glm|egen|histogram|hist|scatter|kdensity|codebook|ci|proportion|swilk|sdtest)\b/i.test(s)) return s;
+    let i = 0, d = 0, q = false, at = null, end = s.length; for (; i < s.length; i++) { const ch = s[i]; if (ch === '"') { q = !q; continue; } if (q) continue; if (ch === '(' || ch === '[') { if (ch === '[' && d === 0 && /\s$/.test(s.slice(0, i))) { end = Math.min(end, i); } d++; } else if (ch === ')' || ch === ']') d--; else if (d === 0 && ch === ',') { end = Math.min(end, i); break; }
+      if (!at && d === 0 && /\s/.test(ch)) { const m = s.slice(i).match(/^\s+in\s+(-?\d+|f|l)(?:\s*\/\s*(-?\d+|f|l))?(?=\s|,|$)/i); if (m) at = { i, m }; } }
+    if (!at) return s; const N = this.obsN(), num = x => /^f$/i.test(x) ? 1 : /^l$/i.test(x) ? N : +x < 0 ? N + 1 + +x : +x, a = num(at.m[1]), b = at.m[2] ? num(at.m[2]) : a;
+    const cond = a === b ? '_n == ' + a : '_n >= ' + a + ' & _n <= ' + b, cut = s.slice(0, at.i) + ' '.repeat(at.m[0].length) + s.slice(at.i + at.m[0].length), head = cut.slice(0, end).trimEnd(), rest = cut.slice(end), im = head.match(/^([\s\S]*?\sif\s+)([\s\S]+)$/i);
+    return (im ? im[1] + '(' + im[2].trim() + ') & ' + cond : head.replace(/\s{2,}/g, ' ') + ' if ' + cond) + (rest.startsWith(',') ? '' : rest ? ' ' : '') + rest;
   }
   // foreach / forvalues: the body runs once per value, with the loop's local set; nested loops run when reached
   cqLoopRun(lines, then) {
@@ -12247,6 +12357,8 @@ class Component extends DCLogic {
   // ---- commands read by the parser (console page and the command bar)
   cqRun(s) {
     const w0 = ((s.match(/^[a-z_]\w*/i) || [''])[0]).toLowerCase(), raw = this._raw;
+    if (/^(tte|ttes|ttest)$/.test(w0) && raw) { let r = null, err = ''; try { r = this.cqTtest(s); } catch (e) { err = String(e && e.message || e); }
+      if (r) this._cpR = r; if (this._cqQuiet > 0) { this.setState(r ? { mfCmdErr: '', mfCmdOk: '✓ ' + s } : { mfCmdErr: err, mfCmdOk: '' }); return true; } }   // build .151
     if (this.cdRun && this.cdRun(s, w0)) return true;   // build .145: preserve, restore, collapse, reshape, xtline, twoway line (src/console-data.js)
     if (this.ckRun && this.ckRun(s, w0)) return true;   // build .147: the refused Tests ▾ pages' commands (src/console-tests.js)
     if (/^(save|sav|saveold)$/.test(w0) || /^export\s+(delimited|delim|del)\b/i.test(s)) return this.cqSave(s, w0);   // build .133
@@ -12288,22 +12400,22 @@ class Component extends DCLogic {
   cqList(s) {
     const raw = this._raw; let body = s, m; const ci = this.cxTopComma(body), opt = ci >= 0 ? body.slice(ci + 1) : ''; if (ci >= 0) body = body.slice(0, ci);
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !/^(noobs|noo|clean|cl|sepby|sep|separator|nolabel|nol|abbreviate|ab|abb|abbr|table|t|compress)$/.test(k)); if (bad) return 'list, ' + bad + ' is not available here';
-    let lo = 1, hi = raw.n; if ((m = body.match(/\s+in\s+(-?\d+|f|first)\s*(?:\/\s*(-?\d+|l|last))?\s*$/i))) { const num = x => /^f/i.test(x) ? 1 : /^l/i.test(x) ? raw.n : +x < 0 ? raw.n + 1 + +x : +x; lo = num(m[1]); hi = m[2] ? num(m[2]) : lo; body = body.slice(0, m.index); if (lo < 1 || hi > raw.n || lo > hi) return 'Obs. nos. out of range'; }
+    const P = this.obsPos(), nObs = P ? P.N : raw.n; let lo = 1, hi = nObs; if ((m = body.match(/\s+in\s+(-?\d+|f|first|l|last)\s*(?:\/\s*(-?\d+|l|last))?\s*$/i))) { const num = x => /^f/i.test(x) ? 1 : /^l/i.test(x) ? nObs : +x < 0 ? nObs + 1 + +x : +x; lo = num(m[1]); hi = m[2] ? num(m[2]) : lo; body = body.slice(0, m.index); if (lo < 1 || hi > nObs || lo > hi) return 'Obs. nos. out of range'; }
     const im = body.match(/\s+if\s+(.+)$/); let mk = null; if (im) { const r = this.stataConds(im[1].trim()); if (r.err) return r.err; mk = this.cxMaskFor(r.conds); body = body.slice(0, im.index); }
     const toks = body.trim().split(/\s+/).slice(1), L = toks.length ? this.cxVarlist(toks.join(' ')) : { vars: raw.names.slice(), bad: [] }; if (L.bad.length) return 'variable ' + L.bad[0] + ' not found';
     const vars = L.vars, idx = vars.map(v => raw.names.indexOf(v)), noLab = !!(O.nolabel || O.nol), rows = [];
-    for (let i = lo - 1; i < hi; i++) { if (mk && !mk[i]) continue; rows.push(i); }
+    for (let k = lo - 1; k < hi; k++) { const i = P ? P.idx[k] : k; if (mk && !mk[i]) continue; rows.push(i); }   // build .151: the rows in use, numbered as Stata numbers them after keep
     const cap = 2000, shown = rows.slice(0, cap);
     const fm = vars.map(v => this.cqStorage(v)[1]);
     const cell = (j, i) => { const col = raw.cols[idx[j]], x = col.a[i]; if (col.k !== 'n') return { t: x == null ? '' : String(x), left: true }; if (!Number.isFinite(x)) return { t: col.x && col.x[i] ? '.' + col.x[i] : '.', left: false }; const vl = !noLab && raw.vlabs && raw.vlabs[vars[j]]; if (vl && vl.has(x)) return { t: vl.get(x), left: false }; return { t: this.cqListNum(x, fm[j]), left: false }; };   // build .133: each variable's display format (%9.0g for float)
     const C = shown.map(i => vars.map((_, j) => cell(j, i))), wd = vars.map((v, j) => Math.max(this.abbr(v, 8).length, ...C.map(r => r[j].t.length).slice(0, 4000), 1));
-    const nw = String(hi).length + 2, pad = (c, j) => c.left ? c.t.padEnd(wd[j]) : c.t.padStart(wd[j]), inner = wd.reduce((a, b) => a + b, 0) + 2 * (vars.length - 1) + 2;
+    const nob = !!(O.noobs || O.noo), nw = nob ? 1 : String(hi).length + 2, pad = (c, j) => c.left ? c.t.padEnd(wd[j]) : c.t.padStart(wd[j]), inner = wd.reduce((a, b) => a + b, 0) + 2 * (vars.length - 1) + 2;
     const out = [' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+', ' '.repeat(nw) + ' | ' + vars.map((v, j) => { const h = this.abbr(v, 8); return C.length && C[0][j].left ? h.padEnd(wd[j]) : h.padStart(wd[j]); }).join('  ') + ' |', ' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'];
-    shown.forEach((i, r) => { if (r && r % 5 === 0) out.push(' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'); out.push(((i + 1) + '.').padStart(nw) + ' | ' + C[r].map(pad).join('  ') + ' |'); });
+    shown.forEach((i, r) => { if (r && r % 5 === 0) out.push(' '.repeat(nw) + ' |' + '-'.repeat(inner) + '|'); out.push((nob ? ' ' : ((P ? P.pos[i] : i + 1) + '.').padStart(nw)) + ' | ' + C[r].map(pad).join('  ') + ' |'); });
     out.push(' '.repeat(nw) + ' +' + '-'.repeat(inner) + '+');
     if (rows.length > cap) out.push('', 'note: ' + this.fmtN(rows.length - cap) + ' more rows not printed here; Browse shows every row');
     const sel = (mk ? 'with(df, ' + (im ? this.rIf ? this.rIf(im[1].trim()) : 'TRUE' : 'TRUE') + ')' : '') ;
-    this.pushLog({ t: 'stata', stata: s, r: 'df[' + (lo > 1 || hi < raw.n ? lo + ':' + hi : '') + (sel && lo === 1 && hi === raw.n ? 'which(' + sel + ')' : '') + ', ' + (toks.length ? 'c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')' : '') + ']', tbl: rows.length ? out.join('\n') : '', res: '' });
+    this.pushLog({ t: 'stata', stata: s, r: 'df[' + (lo > 1 || hi < nObs ? lo + ':' + hi : '') + (sel && lo === 1 && hi === nObs ? 'which(' + sel + ')' : '') + ', ' + (toks.length ? 'c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')' : '') + ']', tbl: rows.length ? out.join('\n') : '', res: '' });
     this.setState({ mfCmdErr: '', mfCmdOk: '✓ ' + s }); return true;
   }
   // build .133: tabi #11 #12 [...] \ #21 #22 [...] [, chi2 row column cell V] — a two-way table of typed counts, as Stata
@@ -12541,7 +12653,9 @@ class Component extends DCLogic {
       }
       case 'return': case 'ereturn': {
         if (!/^(list|li)$/i.test(T[0] || '')) return fail(w0 + ': use  ' + w0 + ' list');
-        if (w0 === 'ereturn') { this.cqPrint(s, '', '# e(): keep the model object in R, e.g. m <- lm(…); summary(m)'); return ok('ereturn list: model results are shown on the Regression page'); }
+        if (w0 === 'ereturn') { const e = this.cqEres(), ke = Object.keys(e); if (!ke.length) return fail('no model results in memory — run regress, logit, poisson … first');
+          let mod = null; try { mod = this.ceE(); } catch (x) {} const mac = mod ? [['cmd', mod.cmd], ['depvar', mod.depvar], ['vce', mod.vce]].filter(q => q[1]) : [];
+          this.cqPrint(s, ['', 'scalars:', ...ke.map(k => R('e(' + k + ')', 17) + ' =  ' + String(+e[k].toPrecision(15))), ...(mac.length ? ['', 'macros:', ...mac.map(q => R('e(' + q[0] + ')', 17) + ' : "' + q[1] + '"')] : [])].join('\n'), '# e(): keep the model object in R, e.g. m <- lm(…); summary(m)'); return ok(); }
         const r = this._cpR || {}, ks = Object.keys(r), sc = ks.filter(k => typeof r[k] === 'number'), mc = ks.filter(k => typeof r[k] !== 'number');
         const out = []; if (sc.length) out.push('', 'scalars:', ...sc.map(k => R('r(' + k + ')', 17) + ' =  ' + (Number.isFinite(r[k]) ? String(+r[k].toPrecision(15)) : '.'))); if (mc.length) out.push('', 'macros:', ...mc.map(k => R('r(' + k + ')', 17) + ' : "' + r[k] + '"'));
         this.cqPrint(s, out.join('\n'), '# r(): in R, keep the result object, e.g. s <- summary(x)'); return ok();
@@ -12556,7 +12670,7 @@ class Component extends DCLogic {
       }
       case 'set': {
         const m = s.match(/^set\s+obs\s+(\d[\d,]*)\s*$/i); if (!m) return fail('set obs: use  set obs 100');
-        const N = Number(m[1].replace(/,/g, '')), n0 = raw.n;
+        const N = Number(m[1].replace(/,/g, '')), n0 = this.obsN();
         if (N < n0) return fail('obs was ' + this.fmtN(n0) + ', now ' + this.fmtN(N) + ' — set obs cannot drop observations; keep the ones you want with  keep if …');
         if (N * Math.max(1, raw.cols.length) > 4e6) return fail(this.fmtN(N) + ' observations × ' + raw.cols.length + ' variables is more than the browser can hold here (4 million cells)');
         if (N > n0) this.addRows(N - n0, { quiet: true });   // build .133: one line, Stata's (addRows logged a second one)
@@ -12877,7 +12991,7 @@ class Component extends DCLogic {
       } else return fail('egen ' + fn + '() is not available here — mean sd sum total min max median count rank std pctile iqr group tag rowmean rowtotal rowmin rowmax rowmiss rownonmiss rowsd');
     } catch (e) { return fail(String(e.message || e)); }
     this.addDerivedCol(gen, { k: 'n', a: out }, '', 'gen'); this.clearMemo();
-    const miss = out.reduce((k, x) => k + (Number.isFinite(x) ? 0 : 1), 0);
+    const oP = this.obsPos(), miss = out.reduce((k, x, i) => k + ((!oP || oP.pos[i]) && !Number.isFinite(x) ? 1 : 0), 0);
     this.pushLog({ t: 'stata', stata: s, r: rcode, tbl: miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', res: '' });
     return ok(gen + ' created');
   }
@@ -13594,8 +13708,8 @@ class Component extends DCLogic {
   // in f/l, in #/#: a mask of observation numbers (or null)
   ceInMask(s) {
     const m = String(s).match(/\s+in\s+(-?\d+|f)(?:\s*\/\s*(-?\d+|l))?(?=\s|,|$)/i); if (!m) return null;
-    const N = this._raw.n, pos = x => /^f$/i.test(x) ? 1 : /^l$/i.test(x) ? N : Number(x) < 0 ? N + Number(x) + 1 : Number(x), a = pos(m[1]), b = m[2] ? pos(m[2]) : a, mk = new Uint8Array(N);
-    for (let i = Math.max(1, a); i <= Math.min(N, b); i++) mk[i - 1] = 1; return { mk, text: m[0] };
+    const P = this.obsPos ? this.obsPos() : null, N = P ? P.N : this._raw.n, pos = x => /^f$/i.test(x) ? 1 : /^l$/i.test(x) ? N : Number(x) < 0 ? N + Number(x) + 1 : Number(x), a = pos(m[1]), b = m[2] ? pos(m[2]) : a, mk = new Uint8Array(this._raw.n);
+    for (let i = Math.max(1, a); i <= Math.min(N, b); i++) mk[P ? P.idx[i - 1] : i - 1] = 1; return { mk, text: m[0] };
   }
 
   // ---------- factor-variable terms ----------
@@ -13761,7 +13875,7 @@ class Component extends DCLogic {
       let sw = 0, nS = 0; for (let i = 0; i < N0; i++) if (sample[i]) { sw += w ? w[i] : 1; nS++; }
       let rss = 0, tss = 0, ybar = 0; for (let i = 0; i < N0; i++) if (sample[i]) ybar += (w ? w[i] : 1) * e.y[i]; ybar /= sw;
       for (let i = 0; i < N0; i++) if (sample[i]) { const wi = (w ? w[i] : 1) * nS / sw, r = e.y[i] - this.ceXb(e, i); rss += wi * r * r; tss += wi * (e.y[i] - ybar) * (e.y[i] - ybar); }
-      e.ll = -0.5 * nS * (Math.log(2 * Math.PI) + Math.log(rss / nS) + 1); e.ll0 = -0.5 * nS * (Math.log(2 * Math.PI) + Math.log(tss / nS) + 1); e.rmse = M.rmse;
+      e.ll = -0.5 * nS * (Math.log(2 * Math.PI) + Math.log(rss / nS) + 1); e.ll0 = -0.5 * nS * (Math.log(2 * Math.PI) + Math.log(tss / nS) + 1); e.rmse = M.rmse; e.rss = rss; e.mss = tss - rss;
     } else { e.ll = M.ll; e.ll0 = M.llNull; }
     if (svy) { e.ll = NaN; e.ll0 = NaN; }
     e.rank = cols.filter(c => !c.omit).length;
@@ -16262,8 +16376,8 @@ class Component extends DCLogic {
   evalExprAll(ex) {
     const E = this._E, n = this._raw.n;
     // build .112: _n (observation number), _N, and runiform() rnormal() runiformint() rbinomial() rpoisson() rexponential() rchi2() rt()
-    const rnd = []; ex = String(ex).replace(/\b(runiform|rnormal|runiformint|rbinomial|rpoisson|rexponential|rchi2|rt)\s*\(([^()]*)\)/gi, (mm, f, a) => { const k = '__r' + rnd.length; rnd.push({ k, f: f.toLowerCase(), a: a.split(',').map(x => x.trim()).filter(Boolean).map(Number) }); return k; }).replace(/\b_N\b/g, String(n)).replace(/\b_n\b/g, '__n');
-    const extra = {}; if (/__n\b/.test(ex)) extra.__n = Float64Array.from({ length: n }, (_, i) => i + 1); for (const r of rnd) { const a = this.cqRandom ? this.cqRandom(r.f, r.a, n) : null; if (!a) return { error: r.f + '() needs numeric arguments' }; extra[r.k] = a; }
+    const rnd = []; ex = String(ex).replace(/\b(runiform|rnormal|runiformint|rbinomial|rpoisson|rexponential|rchi2|rt)\s*\(([^()]*)\)/gi, (mm, f, a) => { const k = '__r' + rnd.length; rnd.push({ k, f: f.toLowerCase(), a: a.split(',').map(x => x.trim()).filter(Boolean).map(Number) }); return k; }).replace(/\b_N\b/g, String(this.obsN())).replace(/\b_n\b/g, '__n');
+    const extra = {}; if (/__n\b/.test(ex)) { const P = this.obsPos(); extra.__n = Float64Array.from({ length: n }, (_, i) => P ? P.pos[i] || NaN : i + 1); } for (const r of rnd) { const a = this.cqRandom ? this.cqRandom(r.f, r.a, n) : null; if (!a) return { error: r.f + '() needs numeric arguments' }; extra[r.k] = a; }
     if (this.ctExprOps) { const t = this.ctExprOps(ex, extra); if (t.error) return { error: t.error }; ex = t.ex; }   // build .134: L.x, D.y, F2.z … (after tsset)
     if (ex === '.') { const a = new Float64Array(n); a.fill(NaN); return { a }; }
     const x = Number(ex); if (ex !== '' && isFinite(x)) { const a = new Float64Array(n); a.fill(x); return { a }; }
@@ -16293,8 +16407,8 @@ class Component extends DCLogic {
     this.clearMemo();
     this.setState({ nvName: '', nvOther: '', nvErr: '', nvMsg: name + ' created: ' + this.fmtN(n) + ' rows, every one ' + (start === '.' ? 'missing' : start === '""' ? 'empty' : start) + '. Now set its values below, or type them in Browse.', nvCur: name, rpVal: '', rpConds: [{ v: '', op: '==', val: '' }], rpMsg: '', rpErr: '' });
     // build .135: a formula that leaves missing values says so as Stata does: (1 missing value generated)
-    let miss = 0; if (isNum && st !== '.' && col.k === 'n') for (let i = 0; i < n; i++) if (!Number.isFinite(col.a[i])) miss++;
-    this.pushLog({ t: 'nvgen', name, str: !isNum, start, res: miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : 'new ' + (isNum ? 'numeric' : 'text') + ' variable · ' + this.fmtN(n) + ' rows' });
+    const oP = this.obsPos(); let miss = 0; if (isNum && st !== '.' && col.k === 'n') for (let i = 0; i < n; i++) if ((!oP || oP.pos[i]) && !Number.isFinite(col.a[i])) miss++;
+    this.pushLog({ t: 'nvgen', name, str: !isNum, start, res: miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : 'new ' + (isNum ? 'numeric' : 'text') + ' variable · ' + this.fmtN(oP ? oP.N : n) + ' rows' });
   }
   doReplace() {
     const S = this.state, raw = this._raw, name = S.nvCur, idx = raw.names.indexOf(name);
@@ -16308,6 +16422,7 @@ class Component extends DCLogic {
     for (const c of cs) if (c.t === 'op' && !c.cat && c.val !== '.' && !isFinite(parseFloat(c.val))) return this.setState({ rpErr: c.v + ' is numeric — compare it to a number (or . for missing)' });
     let mk = null;
     for (const c of cs) { const m = this.condMask(c); if (!m) return this.setState({ rpErr: '"' + c.v + '" is not a variable in this dataset — fix the IF condition' }); if (!mk) mk = m; else for (let i = 0; i < mk.length; i++) mk[i] &= m[i]; }
+    if (this._rpTyped) { const F = this.asFltMask(); if (F) { if (!mk) mk = F; else for (let i = 0; i < mk.length; i++) mk[i] &= F[i]; } }   // build .151: a typed replace leaves the rows set aside as they are
     let nv = null, str = null;
     if (isNum) { const r = this.evalExprAll(vtxt); if (r.error) return this.setState({ rpErr: r.error }); nv = r.a; }
     else str = vtxt === '.' ? '' : vtxt.replace(/^"(.*)"$/, '$1');
@@ -16792,8 +16907,8 @@ class Component extends DCLogic {
   fltNameRe(name) { return new RegExp('(^|[^\\w."])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!\\w)', 'g'); }
   fltRename(f, from, to) { const rw = c => c.t === 'expr' ? { ...c, expr: c.expr.replace(this.fltNameRe(from), '$1' + to) } : { ...c, v: c.v === from ? to : c.v }; return { ...rw(f), more: (f.more || []).map(rw) }; }
   fltUses(f, name) { return this.fltConds(f).some(c => c.t === 'expr' ? this.fltNameRe(name).test(c.expr) : c.v === name); }
-  fltConds(f) { return [f.t === 'expr' ? { v: '_expr', t: 'expr', expr: f.expr, keep: f.keep } : { v: f.v, t: 'op', op: f.op, val: f.val, cat: f.cat }, ...(f.more || [])]; }   // build .122
-  filterSig() { return this.conds().map(c => c.v + '|' + c.t + '|' + (c.t === 'expr' ? (c.keep ? 'k:' : 'd:') + c.expr : c.t === 'in' ? c.vals.join('\u0001') : c.t === 'rng' ? c.lo + ':' + c.hi : c.op + c.val)).join('&'); }
+  fltConds(f) { return [f.t === 'expr' ? { v: '_expr', t: 'expr', expr: f.expr, keep: f.keep, ...(f.mid ? { mid: f.mid } : {}) } : { v: f.v, t: 'op', op: f.op, val: f.val, cat: f.cat }, ...(f.more || [])]; }   // build .122
+  filterSig() { return this.conds().map(c => c.v + '|' + c.t + '|' + (c.t === 'expr' ? (c.keep ? 'k:' : 'd:') + (c.mid || '') + c.expr : c.t === 'in' ? c.vals.join('\u0001') : c.t === 'rng' ? c.lo + ':' + c.hi : c.op + c.val)).join('&'); }
   // build .122: a Stata condition with & | ! ( ) + - * / ^ and missing() inlist() inrange(), evaluated as Stata does: a
   // missing number (. or .a–.z) is larger than every number (so . > 3 is true and . == . is true), a missing text is "",
   // a bare value is true when it is not 0 (missing counts as true), and ! binds tightest (!x == 1 is (!x) == 1).
@@ -16888,7 +17003,7 @@ class Component extends DCLogic {
   stataStrUse(x) { if (!this._strRe) this._strRe = new RegExp('\\b(' + Object.keys(this.stataStrFns()).join('|') + ')\\s*\\(', 'i'); return this._strRe.test(String(x || '').replace(/"[^"]*"/g, '""')); }
   stataCond(expr, opt) {
     opt = opt || {};
-    const raw = this._raw, n = raw.n, opsX = {};
+    const raw = this._raw, n = raw.n, opsX = {}, obsP = /\b_[nN]\b/.test(String(expr)) ? this.obsPos() : null;
     let src = (this.cdLiterals ? this.cdLiterals(String(expr)) : String(expr)).replace(/[“”]/g, '"').replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=').replace(/~=/g, '!=');
     // build .149: time-series operators in a condition (if L.x != 0, as the Time series tab's % change logs), after tsset
     if (this.ctHasOps && this.ctExprOps && this.ctHasOps(src)) { const tt = this.ctExprOps(src, opsX); if (tt.error) return { error: tt.error }; src = tt.ex; }
@@ -16925,7 +17040,7 @@ class Component extends DCLogic {
       if (isOp(t, '!')) return { k: 'not', a: primary() };
       if (isOp(t, '-')) return { k: 'neg', a: power() };
       if (t.t === 'id' && t.v === '_n' && !isOp(peek(), '(')) return { k: 'obsn' };   // build .133: _n and _N
-      if (t.t === 'id' && t.v === '_N' && !isOp(peek(), '(')) return { k: 'num', v: n };
+      if (t.t === 'id' && t.v === '_N' && !isOp(peek(), '(')) return { k: 'num', v: obsP ? obsP.N : n };
       if (t.t === 'id') {
         const f = t.v.toLowerCase();
         if (['missing', 'mi', 'inlist', 'inrange'].includes(f) && isOp(peek(), '(')) {
@@ -16982,7 +17097,7 @@ class Component extends DCLogic {
         case 'or': return truth(e.a, r) || truth(e.b, r) ? 1 : 0;
         case 'not': return truth(e.a, r) ? 0 : 1;
         case 'rnd': return e.a[r];
-        case 'obsn': return r + 1;
+        case 'obsn': return obsP ? obsP.pos[r] || NaN : r + 1;
         case 'sfn': { const A = e.args.map(x => val(x, r)); for (let j = 0; j < A.length; j++) if (e.F.a[j] === 's') A[j] = A[j] == null ? '' : String(A[j]); else if (typeof A[j] !== 'number') A[j] = NaN; return e.F.f(A, r, e); }
         case 'gfn': { const A = e.args.map(x => { const v = val(x, r); return typeof v === 'number' ? v : NaN; }); const v = e.fn(...A); return Number.isFinite(v) ? v : NaN; }
         case 'fn': {
@@ -17071,9 +17186,29 @@ class Component extends DCLogic {
     if (opt.values) return { vals, str: vStr, r: R(ast) };
     return { mask, r: Rb(ast) };
   }
+  // build .151: rows set aside by keep / drop count as gone in what is typed next, as in Stata: _n, _N, in 1/5 and x[3]
+  // number the rows still in use. A typed keep or drop also decides once, when it is typed (c.mid): changing the data
+  // afterwards does not bring rows back or remove more. → null when nothing is set aside, else { N, idx, pos }
+  obsPos() {
+    if (this._posCur !== undefined) return this._posCur; const S = this.state; if (!(S.flt && S.flt.on) || !this._raw) return null;
+    return this.memo('obspos|' + this.filterSig(), () => { this._posCur = null; try { return this.obsPosOf(this.asFltMask()); } finally { this._posCur = undefined; } });
+  }
+  obsPosOf(mk) { if (!mk) return null; const idx = [], pos = new Int32Array(mk.length); for (let i = 0; i < mk.length; i++) if (mk[i]) { idx.push(i); pos[i] = idx.length; } return { N: idx.length, idx, pos }; }
+  obsN() { const p = this.obsPos(); return p ? p.N : this._raw ? this._raw.n : 0; }
+  // the rows each typed keep / drop kept, worked out in the order they were typed (each one's _n counts the rows the ones before it kept)
+  fltFrozen(mid) {
+    const Z = this._fltFroz || (this._fltFroz = {}), n = this._raw.n; let z = Z[mid];
+    if (z && z.length < n) { const g = new Uint8Array(n); g.fill(1); g.set(z); z = Z[mid] = g; }   // rows added since are in use
+    if (z && z.length === n) return z;
+    const was = this._posCur; let so = null;
+    try { for (const c of this.fltConds(this.state.flt)) { this._posCur = this.obsPosOf(so); const m = c.mid && Z[c.mid] && Z[c.mid].length === n ? Z[c.mid] : this.condMask(Object.assign({}, c, { mid: 0 })); if (!m) continue; if (c.mid) Z[c.mid] = Uint8Array.from(m); if (!so) so = Uint8Array.from(m); else for (let i = 0; i < n; i++) so[i] &= m[i]; } }
+    finally { this._posCur = was; }
+    return Z[mid] || null;
+  }
   condMask(c) {
+    if (c.mid && this._raw) { const z = this.fltFrozen(c.mid); if (z) return Uint8Array.from(z); }
     if (c.t === 'expr') { const r = this.stataCond(c.expr); if (!r.mask) return null; if (c.keep) return r.mask; const m = new Uint8Array(r.mask.length); for (let i = 0; i < m.length; i++) m[i] = r.mask[i] ? 0 : 1; return m; }   // build .122
-    if (c.v === '_n' && this._raw) { const n = this._raw.n, mk = new Uint8Array(n), v = Number(c.val), op = c.op || '=='; for (let i = 0; i < n; i++) { const k = i + 1; mk[i] = (op === '==' ? k === v : op === '!=' ? k !== v : op === '>' ? k > v : op === '>=' ? k >= v : op === '<' ? k < v : op === '<=' ? k <= v : 0) ? 1 : 0; } return mk; } // build .112
+    if (c.v === '_n' && this._raw) { const n = this._raw.n, mk = new Uint8Array(n), v = Number(c.val), op = c.op || '==', P = this.obsPos(); for (let i = 0; i < n; i++) { const k = P ? P.pos[i] : i + 1; if (!k) continue; mk[i] = (op === '==' ? k === v : op === '!=' ? k !== v : op === '>' ? k > v : op === '>=' ? k >= v : op === '<' ? k < v : op === '<=' ? k <= v : 0) ? 1 : 0; } return mk; } // build .112
     let base = this.valsCore(c.v); if (!base) return null;
     if (base.kind !== 'num' && (c.t === 'rng' || (c.t === 'op' && (c.val === '.' || (String(c.val).trim() !== '' && isFinite(Number(c.val))))))) { const nc = this.numCore(c.v); if (nc) base = nc; }
     const n = base.a.length, mk = new Uint8Array(n), num = base.kind === 'num';
@@ -17195,7 +17330,7 @@ class Component extends DCLogic {
       const w2 = new Float64Array(w.length); for (let i = 0; i < w.length; i++) w2[i] = mk[i] ? w[i] : NaN; return w2;
     });
   }
-  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc(); if (this._rnQuiet && entry.t === 'rename') return; /* build .142: the steps of a group rename */ if (entry && entry.t === 'anova' && this._owTab) { if (String(entry.y).toLowerCase() === this._owTab.y && String(entry.g).toLowerCase() === this._owTab.g) entry = { ...entry, tabu: true }; } this.setState(s => { const last = s.conLog[s.conLog.length - 1]; const same = last && entry.t === 'plot' && last.t === 'plot' && last.kind === entry.kind && last.x === entry.x && (entry.kind !== 'line' || last.y === entry.y || !last.y); return { conLog: [...(same ? s.conLog.slice(0, -1) : s.conLog), entry].slice(-500) }; }); }
+  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc(); if (this._cqShown && entry && entry.stata === this._cqShown[0]) entry = { ...entry, stata: this._cqShown[1] }; if (!entry.src) entry.src = this.cpSrc(); if (this._rnQuiet && entry.t === 'rename') return; /* build .142: the steps of a group rename */ if (entry && entry.t === 'anova' && this._owTab) { if (String(entry.y).toLowerCase() === this._owTab.y && String(entry.g).toLowerCase() === this._owTab.g) entry = { ...entry, tabu: true }; } this.setState(s => { const last = s.conLog[s.conLog.length - 1]; const same = last && entry.t === 'plot' && last.t === 'plot' && last.kind === entry.kind && last.x === entry.x && (entry.kind !== 'line' || last.y === entry.y || !last.y); return { conLog: [...(same ? s.conLog.slice(0, -1) : s.conLog), entry].slice(-500) }; }); }
   vlabel(nm, key) { const m = this._raw && this._raw.vlabs && this._raw.vlabs[nm]; if (m) { const x = Number(key); if (isFinite(x) && m.has(x)) return m.get(x); } return String(key); }
   copyTSV(key, text) { if (/^(desc|freq|corr|ct|grp|coef|ox|vif)$/.test(key)) { let st = ''; try { st = this.stampText(); } catch (e) {} if (st) text = String(text) + '\n\n' + st; } const doSet = ok => { this.setState({ copied: ok ? key : 'err' }); clearTimeout(this._ct); this._ct = setTimeout(() => this.setState({ copied: '' }), 1600); }; try { navigator.clipboard.writeText(text).then(() => doSet(true), () => doSet(false)); } catch (e) { doSet(false); } }
   cpLabel(key) { return this.state.copied === key ? 'COPIED ✓' : 'COPY'; }
@@ -18138,10 +18273,12 @@ class Component extends DCLogic {
     return { text: text || '', hasV: !!v, v, vStyle: vs, hasTip: !!o.tip, tip: o.tip || '' };
   }
   // GM26 shell themes begin
-  // build .140: Settings ▸ Theme. The designs are defined in src/themes/ (themes.mjs + skeleton.mjs, generated into
+  // build .140: Settings ▸ Themes. The designs are defined in src/themes/ (themes.mjs + skeleton.mjs, generated into
   // themes.css and picker.json by tools/themes/build-themes.mjs). This block lists them in Settings and writes
   // data-gm-theme on <html>; Original writes nothing, so the page looks exactly as before. A theme's typeface is used
-  // only while Settings ▸ Font is the default (data-gm-tfont); a font chosen there always wins.
+  // only while Settings ▸ Display ▸ Font is the default (data-gm-tfont); a font chosen there always wins.
+  // build .151: Settings is a menu under its button with four parts (Analysis, Display, Themes, Colour & comfort); the
+  // old palettes are listed with the themes; eight themes for colour vision and light sensitivity; Chart colours.
   gmThemeList() { return [
  {
   "id": "original",
@@ -18534,25 +18671,251 @@ class Component extends DCLogic {
    "#267A76"
   ],
   "font": false
+ },
+ {
+  "id": "okabe",
+  "name": "Okabe–Ito",
+  "group": "comfort",
+  "tag": "For all types of colour blindness: the blue and orange that scientific journals recommend.",
+  "palette": [
+   "#FFFFFF",
+   "#0072B2",
+   "#56B4E9",
+   "#E69F00",
+   "#1A1A1A"
+  ],
+  "font": false,
+  "pal": "resaca",
+  "charts": "safe"
+ },
+ {
+  "id": "blueamber",
+  "name": "Blue & Amber",
+  "group": "comfort",
+  "tag": "For red–green colour blindness: deep blue for what matters, amber for where you are.",
+  "palette": [
+   "#F7F9FC",
+   "#1F5FA8",
+   "#DCE8F5",
+   "#E8A200",
+   "#14233A"
+  ],
+  "font": false,
+  "pal": "resaca",
+  "charts": "safe"
+ },
+ {
+  "id": "tealrose",
+  "name": "Teal & Rose",
+  "group": "comfort",
+  "tag": "For blue–yellow colour blindness: rose for what matters, teal for where you are.",
+  "palette": [
+   "#FBF8F8",
+   "#A61E43",
+   "#F3DCE2",
+   "#1D7F86",
+   "#2A1A1F"
+  ],
+  "font": false,
+  "charts": "safe"
+ },
+ {
+  "id": "cividis",
+  "name": "Cividis",
+  "group": "comfort",
+  "tag": "For all types of colour blindness, and for grey printing: navy to yellow, always dark to light.",
+  "palette": [
+   "#00224E",
+   "#35456C",
+   "#7D7C78",
+   "#C2B15A",
+   "#FEE838"
+  ],
+  "font": false,
+  "pal": "resaca",
+  "charts": "safe"
+ },
+ {
+  "id": "greyscale",
+  "name": "Greyscale",
+  "group": "comfort",
+  "tag": "No colour needed: black, white and greys, with edges and lines doing the work.",
+  "palette": [
+   "#FFFFFF",
+   "#F2F2F2",
+   "#C9C9C9",
+   "#6B6B6B",
+   "#111111"
+  ],
+  "font": false,
+  "pal": "gray",
+  "charts": "gray"
+ },
+ {
+  "id": "softdim",
+  "name": "Soft Dim",
+  "group": "comfort",
+  "tag": "For light sensitivity, migraine and night work: dim greys everywhere, with no pure black or white.",
+  "palette": [
+   "#23262B",
+   "#2D3137",
+   "#7FA8C9",
+   "#D8B98A",
+   "#C8CCD2"
+  ],
+  "font": false,
+  "pal": "dim"
+ },
+ {
+  "id": "warmpaper",
+  "name": "Warm Paper",
+  "group": "comfort",
+  "tag": "For glare and long reading by day: cream paper and brown ink, on the results too.",
+  "palette": [
+   "#F3EAD9",
+   "#FBF5E9",
+   "#2F5D73",
+   "#6A4E2E",
+   "#3A3128"
+  ],
+  "font": false,
+  "pal": "paper"
+ },
+ {
+  "id": "maxcontrast",
+  "name": "Max Contrast",
+  "group": "comfort",
+  "tag": "For low vision: white and yellow on black, with bright edges.",
+  "palette": [
+   "#000000",
+   "#1A1A1A",
+   "#FFD400",
+   "#00E5FF",
+   "#FFFFFF"
+  ],
+  "font": false,
+  "pal": "max"
  }
 ]; }
-  gmThemeOn(v) { const t = this.gmThemeList().find(x => x.id === ((v || {}).theme || 'original')); return !!t && t.id !== 'original'; }
+  gmThemeNow(v) { const L = this.gmThemeList(); return L.find(x => x.id === ((v || {}).theme || 'original')) || L[0]; }
+  gmThemeOn(v) { return this.gmThemeNow(v).id !== 'original'; }
   gmThemeApply(v, root) {
-    const t = this.gmThemeList().find(x => x.id === (v.theme || 'original'));
-    const id = t && t.id !== 'original' ? t.id : '';
+    const t = this.gmThemeNow(v), id = t.id !== 'original' ? t.id : '';
     if (id) { if (root.getAttribute('data-gm-theme') !== id) root.setAttribute('data-gm-theme', id); } else root.removeAttribute('data-gm-theme');
+    // Greyscale charts: the heat cells of the correlation matrix are buttons, turned grey by the stylesheet
+    if (this.gmCharts(v) === 'gray') root.setAttribute('data-gm-charts', 'gray'); else root.removeAttribute('data-gm-charts');
     if (id && t.font && (v.font || 'sendero') === 'sendero') root.setAttribute('data-gm-tfont', ''); else root.removeAttribute('data-gm-tfont');
   }
   gmThemeVals(out, vw) {
-    const L = this.gmThemeList(), cur = (L.find(x => x.id === (vw.theme || 'original')) || L[0]).id;
+    const S = this.state, L = this.gmThemeList(), now = this.gmThemeNow(vw), pals = (this._gmPalList || []).filter(p => p[0] !== 'sendero'), pal = now.id === 'original' ? (vw.pal || 'sendero') : 'sendero';
     const chips = p => 'background: linear-gradient(90deg, ' + p.map((c, i) => c + ' ' + (i * 20) + '% ' + ((i + 1) * 20) + '%').join(', ') + ');';
-    // a theme has its own colours, so Theme and Palette are alternatives: a theme sets Palette back to Sendero, and a
-    // palette (designed for the Original look, as Night and High contrast are) brings the Original look back
-    const card = t => ({ name: t.name, tag: t.tag, pressed: String(cur === t.id), chips: chips(t.palette), click: () => this.setView(t.id === 'original' ? { theme: 'original' } : { theme: t.id, pal: 'sendero' }) });
-    if (this._gmPalList && out.mfViewPal) out.mfViewPal = out.mfViewPal.map((b, i) => ({ ...b, pressed: cur === 'original' ? b.pressed : String(i === 0), click: () => this.setView({ pal: this._gmPalList[i][0], theme: 'original' }) }));
-    out.mfThemeNote = cur === 'original' ? 'Results, tables and charts keep their colours in every theme. Palette recolours the Original look.' : 'Results, tables and charts keep their colours in every theme. Choosing a palette returns to the Original look.';
-    out.mfThemeGroups = [['original', 'Default'], ['modern', 'Modern'], ['gm26', 'In GM26’s own colours']].map(([g, label]) => ({ label, items: L.filter(t => t.group === g).map(card) }));
-    out.mfThemeNow = (L.find(t => t.id === cur) || L[0]).name;
+    const seg = (cur, list, click) => list.map(([k, l]) => ({ label: l, pressed: String(cur === k), click: () => click(k) }));
+    // a theme has its own colours, so a theme and a palette are alternatives: choosing one takes the other away
+    const card = t => ({ name: t.name, tag: t.tag, pressed: String(now.id === t.id && (t.id !== 'original' || pal === 'sendero')), chips: chips(t.palette), click: () => this.setView({ theme: t.id, pal: 'sendero' }) });
+    const palCard = ([k, l]) => ({ name: l, tag: 'The Original look in other colours, results included.', pressed: String(pal === k), chips: chips(['FAF7F1', '194F39', 'EDF5F0', 'C4681E', '2B271E'].map(h => this.palColor(h, k))), click: () => this.setView({ theme: 'original', pal: k }) });
+    const G = [['gm26', 'GM26 colours', L.filter(t => t.group === 'original' || t.group === 'gm26').map(card)], ['modern', 'Modern', L.filter(t => t.group === 'modern').map(card)], ['palettes', 'Original palettes', pals.map(palCard)]];
+    const own = pal !== 'sendero' ? 'palettes' : now.group === 'modern' ? 'modern' : 'gm26', g = G.some(x => x[0] === S.mfSetGroup) ? S.mfSetGroup : own;
+    out.mfThemeGroups = G.map(([id, label, items]) => ({ id, label, items }));
+    out.mfThemeSeg = seg(g, G, k => this.setState({ mfSetGroup: k }));
+    out.mfThemeCards = G.find(x => x[0] === g)[2];
+    out.mfComfort = L.filter(t => t.group === 'comfort').map(card);
+    out.mfThemeNow = pal !== 'sendero' ? (pals.find(p => p[0] === pal) || ['', 'Original'])[1] : now.name;
+    out.mfThemeNote = pal !== 'sendero' ? 'On now: ' + out.mfThemeNow + '. A palette recolours the whole page; charts keep their colours.' : 'On now: ' + now.name + '. ' + now.tag;
+    const ch = this.gmCharts(vw);
+    out.mfChartSeg = seg(ch, [['standard', 'Standard'], ['safe', 'Colour-blind safe'], ['gray', 'Greyscale']], k => this.setView({ charts: k }));
+    out.mfComfortNote = now.group === 'comfort' ? 'On now: ' + now.name + '. ' + now.tag : 'These change the program and the results. Chart colours change every chart, its downloads and the Plots pane.';
+    // the four parts of the menu
+    const T = [['analysis', 'Analysis'], ['display', 'Display'], ['themes', 'Themes'], ['comfort', 'Colour & comfort']], tab = T.some(t => t[0] === S.mfSetTab) ? S.mfSetTab : 'analysis';
+    out.mfSetTabs = T.map(([k, l]) => ({ label: l, on: String(tab === k), click: () => this.setState({ mfSetTab: k, pk: null }) }));
+    for (const [k] of T) out['mfSetIs_' + k] = tab === k;
+    out.mfSettingsOpenStr = String(!!S.mfSettings);
+  }
+  // the menu opens under its button and stays inside the window (it slides left where there is no room)
+  gmSetFit() {
+    try {
+      const m = document.querySelector('.mf-settings'); if (!m || !m.getClientRects().length) return;
+      const z = parseFloat(document.documentElement.style.zoom) || 1;
+      if (getComputedStyle(m).position === 'fixed') {
+        // a narrow window: under the button, or higher where large text leaves no room; it scrolls when it is taller than the window
+        m.style.left = ''; m.style.maxHeight = 'none'; const H = window.innerHeight, btn = m.parentElement.querySelector('button').getBoundingClientRect(), h = m.scrollHeight * z, top = Math.max(10, Math.min(btn.bottom + 4, H - 10 - h));
+        m.style.top = Math.floor(top / z) + 'px'; m.style.maxHeight = Math.floor((H - 10 - top) / z) + 'px'; return;
+      }
+      m.style.top = ''; m.style.maxHeight = '';
+      const w = m.parentElement.getBoundingClientRect(), r = m.getBoundingClientRect();
+      const left = Math.min(0, Math.floor((document.documentElement.clientWidth - 12 - r.width - w.left) / z)) + 'px'; if (m.style.left !== left) m.style.left = left;
+      const b = m.querySelector('.mf-set-scroll'); if (b) { const room = Math.max(180, Math.floor((window.innerHeight - b.getBoundingClientRect().top - 14) / z)) + 'px'; if (b.style.maxHeight !== room) b.style.maxHeight = room; }
+    } catch (e) {}
+  }
+  // ---- Chart colours: standard, colour-blind safe (the Okabe–Ito set) or greyscale. Every chart on the page is
+  // repainted after it is drawn, so its downloads and the Plots pane carry the same colours. A colour-vision theme
+  // brings its own choice until one is made in Settings.
+  gmCharts(v) { const c = (v || {}).charts; return c === 'standard' || c === 'safe' || c === 'gray' ? c : this.gmThemeNow(v).charts || 'standard'; }
+  // the Charts page's palette when none was chosen for the chart
+  gmCbPal() { return { safe: 'okabe', gray: 'gray' }[this.gmCharts(this.state.view || {})] || 'sendero'; }
+  // a chart whose colours were chosen on its page (a palette, a colour for one group, a map's colour scheme) keeps them
+  gmOwn(c, ...vars) { c = c || {}; const some = o => !!o && Object.keys(o).length > 0; return c.palette || (c.scheme && c.scheme !== 'chart') || some(c.colors) || vars.some(v => v && some(this.cbColorMap(v))) ? '' : undefined; }
+  // one colour in the chosen set. The chart palette goes colour by colour; any other green (tints, shading, maps) turns
+  // blue, and rust and orange stay, so a green–rust scale becomes a blue–rust one
+  gmChartColor(mode, c, text) {
+    const s = String(c).trim(); if (mode === 'standard' || !/^(#[0-9a-f]{3}([0-9a-f]{3})?$|rgba?\()/i.test(s)) return c;
+    if (this.state.chartColor && s.toLowerCase() === String(this.state.chartColor).toLowerCase()) return c;   // the plot colour chosen on the page
+    const key = mode + (text ? 't' : '') + s, M = this._gmCC || (this._gmCC = new Map()); if (M.has(key)) return M.get(key);
+    let r, g, b, a = ''; const h = s[0] === '#' ? (s.length === 4 ? s.slice(1).replace(/./g, '$&$&') : s.slice(1)).toUpperCase() : null;
+    if (h) [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); else { const q = s.match(/[\d.]+/g).map(Number); [r, g, b] = q; if (q.length > 3) a = q[3]; }
+    const hex = [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase(), put = x => { const n = [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)); return a === '' ? '#' + x : 'rgba(' + n.join(', ') + ', ' + a + ')'; };
+    const SETS = {
+      safe: { '2E7D58': '0072B2', E5912A: 'E69F00', CE7714: 'E69F00', '357F93': '56B4E9', B0572F: 'D55E00', '7E7563': '4D4D4D', '80B79B': '009E73', '5DA0B1': 'CC79A7', '7E57C2': 'CC79A7', C2185B: '8C7B00', '6B8E23': '009E73', '755786': 'CC79A7', '80470E': '8C7B00', '536159': '999999' },
+      gray: { '2E7D58': '1F1F1F', E5912A: '9A9A9A', CE7714: '9A9A9A', '357F93': '5A5A5A', B0572F: 'BDBDBD', '7E7563': '7A7A7A', '80B79B': 'D6D6D6', '5DA0B1': '3D3D3D', '7E57C2': 'D6D6D6', C2185B: '3D3D3D', '6B8E23': '8A8A8A', '755786': 'D6D6D6', '80470E': '3D3D3D', '536159': '8A8A8A' }
+    };
+    // the safe set itself, and viridis / cividis steps, are left alone
+    const SAFE = ['0072B2', 'E69F00', '56B4E9', 'D55E00', '009E73', 'CC79A7', 'F0E442', '8C7B00', '4D4D4D', '999999', '440154', '3B528B', '21918C', '5EC962', 'FDE725', '00224E', 'FEE838'];
+    if (mode === 'safe' && SAFE.includes(hex)) { M.set(key, c); return c; }
+    let out = c; const to = !(text && hex === '7E7563') && SETS[mode][hex];
+    if (to) out = put(to);
+    else if (mode === 'gray') { const L = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b).toString(16).padStart(2, '0').toUpperCase(); if (r !== g || g !== b) out = put(L + L + L); }
+    else {
+      const x = Math.max(r, g, b), n = Math.min(r, g, b), d = x - n, hue = d ? (x === r ? ((g - b) / d + 6) % 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 : 0, sat = d / Math.max(1, x);
+      // the same lightness with blue on top
+      if (hue >= 75 && hue <= 178 && sat > 0.08) out = put([n, Math.round(n + d * 0.45), x].map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase());
+    }
+    M.set(key, out); return out;
+  }
+  gmChartInk(svg, mode) {
+    const T = [...svg.querySelectorAll('text')].filter(t => t.__gmInk || /^(#fff(fff)?|white)$/i.test(t.getAttribute('fill') || '')); if (!T.length) return;
+    const n = (e, k) => parseFloat(e.getAttribute(k)) || 0, lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const R = [...svg.querySelectorAll('rect')].filter(r => /^#[0-9a-f]{6}$/i.test(r.getAttribute('fill') || '') && !/^#ffffff$/i.test(r.getAttribute('fill')));
+    if (T.length * R.length > 4e5) return; for (const r of R) r.__gmG = r.closest('g[transform]');
+    for (const t of T) {
+      const white = t.__gmInk || t.getAttribute('fill'), g = t.closest('g[transform]'), x = n(t, 'x'), y = n(t, 'y') - 3; let on = null;
+      for (const r of R) if (r.__gmG === g) { const a = n(r, 'x'), b = n(r, 'y'); if (x >= a && x <= a + n(r, 'width') && y >= b && y <= b + n(r, 'height')) on = r; }
+      let dark = false;
+      if (on && mode !== 'standard') { const h = on.getAttribute('fill'), o = parseFloat(on.getAttribute('fill-opacity') || on.getAttribute('opacity') || '1'); dark = 1.05 / (lum([1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) * o + 255 * (1 - o))) + 0.05) < 3; }
+      const want = dark ? '#171717' : white; if (t.getAttribute('fill') !== want) t.setAttribute('fill', want); if (dark) t.__gmInk = white; else delete t.__gmInk;
+    }
+  }
+  gmChartPass() {
+    const mode = this.gmCharts(this.state.view || {}); if (mode === 'standard' && !this._gmChartOn) return;
+    const set = (el, k, cur, put, text) => {
+      if (!cur) return; const rec = el.__gm && el.__gm[k], orig = rec && rec[1] === cur ? rec[0] : cur, next = this.gmChartColor(mode, orig, text); if (next === cur) return;
+      put(next); (el.__gm || (el.__gm = {}))[k] = [orig, k[0] === '-' ? el.style.getPropertyValue(k.slice(1)) : el.getAttribute(k)];
+    };
+    const css = (el, props, text) => { for (const k of props) set(el, '-' + k, el.style.getPropertyValue(k), v => el.style.setProperty(k, v), text); };
+    try {
+      for (const svg of document.querySelectorAll('.mf-main svg')) {
+        const vb = svg.viewBox && svg.viewBox.baseVal; if (!vb || !(vb.width > 60) || svg.closest('button')) continue;
+        const own = svg.hasAttribute('data-gm-own');
+        if (!own) for (const el of svg.querySelectorAll('[fill],[stroke],[stop-color],[style]')) {
+          const text = el.tagName === 'text' || el.tagName === 'tspan';
+          for (const k of ['fill', 'stroke', 'stop-color']) if (el.hasAttribute(k)) set(el, k, el.getAttribute(k), v => el.setAttribute(k, v), text);
+          if (el.style && el.style.length) css(el, ['fill', 'stroke', 'background-color'], text);
+        }
+      }
+      // white labels sit on coloured bars and tiles: where the new colour is light, the label turns dark
+      if (mode !== 'standard' || this._gmChartOn) for (const svg of document.querySelectorAll('.mf-main svg[viewBox]')) if (svg.viewBox.baseVal.width > 60 && !svg.closest('button') && !svg.hasAttribute('data-gm-own')) this.gmChartInk(svg, mode);
+      // what belongs to a chart outside its drawing: colour keys, and the tinted cells of heat tables
+      for (const el of document.querySelectorAll('.mf-main [class*="legend"] i[style], .mf-main [style*="rgba(46, 125, 88"], .mf-main [style*="rgba(176, 87, 47"]')) css(el, ['background-color'], false);
+    } catch (e) {}
+    this._gmChartOn = mode !== 'standard';
   }
   // GM26 shell themes end
   applyView() {
@@ -18564,7 +18927,7 @@ class Component extends DCLogic {
     const Z = { s: 1.0, m: 1.12, l: 1.25, xl: 1.4 };
     const zv = String(Z[v.size || 'm'] || 1); if (root.style.zoom !== zv) root.style.zoom = zv;
     root.style.setProperty('--gmZoom', zv); // build .90: heights tied to the window divide by it (zoom also scales vh)
-    const pal = this.gmThemeOn(v) ? 'sendero' : (v.pal || 'sendero');   // build .140: a theme has its own colours
+    const pal = this.gmThemeOn(v) ? (this.gmThemeNow(v).pal || 'sendero') : (v.pal || 'sendero');   // build .140: a theme has its own colours
     if (this._palApplied !== pal) {
       this._palApplied = pal;
       for (const hx of DL_HEX) { if (pal === 'sendero') root.style.removeProperty('--c' + hx); else root.style.setProperty('--c' + hx, this.palColor(hx, pal)); }
@@ -18585,12 +18948,22 @@ class Component extends DCLogic {
       else if (cool) { hh = 168; s = 0.6; l = Math.max(0.6, 1 - l); }
       else { s = 0.08; hh = 90; l = l < 0.35 ? 0.94 : Math.max(0.68, 1.05 - l * 0.6); }
     }
+    // build .151: the page's colours under the Colour & comfort themes (dim greys, cream paper, white and yellow on black)
+    if (pal === 'dim') { const NM = { '194F3A': '#33424E', 'F8F5EF': '#E3E7EC', '2E7D59': '#3F5566' }; if (NM[hx]) return NM[hx]; }
+    if (pal === 'max') {
+      const NM = { '194F3A': '#000000', 'F8F5EF': '#FFFFFF', '2E7D59': '#1A1A1A' }; if (NM[hx]) return NM[hx];
+      const col = s > 0.25 && l < 0.7, k = Math.round((l >= 0.93 ? 0 : l >= 0.8 ? 0.1 : l > 0.6 ? 0.55 : 1) * 255).toString(16).padStart(2, '0');
+      return col ? (hh > 62 && hh <= 330 ? '#FFD400' : '#00E5FF') : '#' + k + k + k;
+    }
     if (pal === 'night') { const NM = { '194F3A': '#1B3A2E', 'F8F5EF': '#E6EFE9', '2E7D59': '#2B5C47' }; if (NM[hx]) return NM[hx]; }
     const green = hh >= 70 && hh <= 185 && s > 0.12;
     if (pal === 'resaca' && green) hh = (hh + 58) % 360;
     if (pal === 'barro' && green) { hh = 18; s = Math.min(1, s * 1.05); }
     if (pal === 'morado' && green) hh = 268;
     if (pal === 'night') { l = 0.08 + (1 - l) * 0.84; s = s * 0.8; }
+    if (pal === 'dim') { if (green) hh = 205; l = l < 0.55 ? Math.min(0.8, (s > 0.3 && (hh < 40 || hh > 330) ? 0.28 : 0.21) + (1 - l) * 0.68) : 0.15 + (1 - l) * 0.68; s = s * 0.55; }
+    if (pal === 'gray') s = 0;
+    if (pal === 'paper') { if (l < 0.55 && s > 0.3 && hh < 62) l *= 0.93; if (green) { hh = 200; s = s * 0.9; } if (l > 0.8) { hh = 40; s = 0.6; l = 0.84 + (l - 0.8) * 0.55; } }
     if (pal === 'contrast') { if (l < 0.55) l = l * 0.6; else if (l < 0.94 && s < 0.5) l = Math.max(0.42, l - 0.2); }
     const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, hk = hh / 360;
     const t = x => { x = x < 0 ? x + 1 : x > 1 ? x - 1 : x; return x < 1 / 6 ? p + (q - p) * 6 * x : x < 1 / 2 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p; };
@@ -18600,6 +18973,7 @@ class Component extends DCLogic {
   setView(patch) {
     const v = Object.assign({}, this.state.view || {}, patch);
     try { localStorage.setItem('cidigimi26-view', JSON.stringify(v)); } catch (e) {}
+    if (this.gmCharts(v) !== this.gmCharts(this.state.view || {})) this.clearMemo();   // build .151: the Charts page's default palette follows Chart colours
     this.setState({ view: v, menu: '' });
   }
 
@@ -18685,7 +19059,10 @@ class Component extends DCLogic {
       const now = Date.now(), prev = this._plots[this._plots.length - 1];
       // build .143: where it was made, for Go to source — the tab and only the fields that choose its page there
       const src = { tab: S.tab }; for (const f of ({ plots: ['plotKind'], analysis: ['analysisId', 'analysisSub'], reg: ['rgStep'], two: ['twoMode'] })[S.tab] || []) if (S[f] !== undefined) src[f] = S[f];
-      const entry = { id: now + ':' + key, key, name, title: this.plotTitle(key, name), tab: TL[S.tab] || S.tab, src, cmd, cmdS, cmdR, sg, w, h, xml, thumb: this.plotThumb(xml), at: now };
+      const entry = { id: now + ':' + key, key, name, title: this.plotTitle(key, name), tab: TL[S.tab] || S.tab, src, cmd, cmdS, cmdR, sg, w, h, xml, thumb: this.plotThumb(xml), at: now, charts: this.gmCharts(S.view || {}) };
+      // build .151: the same chart in other Chart colours takes the place of the one before (it was kept twice)
+      { let i = this._plots.length - 1; while (i >= 0 && this._plots[i].key !== key) i--; const q = this._plots[i];
+        if (q && (q.charts || 'standard') !== entry.charts && q.cmdS === cmdS && q.sg === sg && !(q.xml0 && this.peEdited(q))) { this._plots[i] = entry; this._plotSeen && this._plotSeen.add(entry.id); this.setState({ plotN: this._plots.length }); return; } }
       // build .144: a plot edited in the Plots pane stays; its page's next drawing comes after it
       let repl = false; if (prev && prev.key === key && (/^cb-/.test(key) || (prev.name === name && now - prev.at < 2500))) { if (prev.xml0 && this.peEdited(prev)) this._plots.push(entry); else { repl = true; this._plots[this._plots.length - 1] = entry; } } else this._plots.push(entry);
       let bytes = 0; for (let i = this._plots.length - 1; i >= 0; i--) { bytes += this._plots[i].xml.length; if (i < this._plots.length - 1 && (bytes > 40000000 || this._plots.length - i > 60)) { this._plots.splice(0, i + 1); break; } }
@@ -19363,14 +19740,14 @@ class Component extends DCLogic {
       // build .122: & | ! ( ) missing() inlist() inrange() — the rows are set aside (not deleted), as for one condition
       // a typed condition follows Stata: a missing number is larger than every number (keep if x > 3 keeps x == .); only
       // conditions on the row number (_n) take the older one-condition path
-      const simple = /\b_[nN]\b/.test(m[2]);
+      const simple = false;   // build .151: _n and _N are read with the rest
       const r = simple ? this.stataConds(m[2]) : { err: 'expr' };
       if (simple && (r.err || r.conds.length !== 1)) return fail(r.err || m[1] + ' if with _n takes one condition at a time — run them one after another.');
       if (!simple) {
         const ev = this.stataCond(m[2]); if (ev.error) return fail(m[1] + ' if: ' + ev.error);
-        const keep = m[1].toLowerCase() === 'keep', c = { v: '_expr', t: 'expr', expr: m[2].trim(), keep }, prior = S.flt && S.flt.on ? this.fltConds(S.flt) : [];
+        const keep = m[1].toLowerCase() === 'keep', c = { v: '_expr', t: 'expr', expr: m[2].trim(), keep, mid: (this._fltMid = Math.max(Date.now(), (this._fltMid || 0) + 1)) }, prior = S.flt && S.flt.on ? this.fltConds(S.flt) : [];
         this.clearMemo(); this._fltQuiet = true;
-        this.setState({ flt: prior.length ? { ...S.flt, more: [...(S.flt.more || []), c] } : { t: 'expr', expr: c.expr, keep, v: '_expr', op: '', val: '', on: true, cat: false, more: [] }, fltErr: '' }, () => {
+        this.setState({ flt: prior.length ? { ...S.flt, more: [...(S.flt.more || []), c] } : { t: 'expr', expr: c.expr, keep, mid: c.mid, v: '_expr', op: '', val: '', on: true, cat: false, more: [] }, fltErr: '' }, () => {
           const mk = this.mask(); let kept = 0; for (let i = 0; i < mk.length; i++) kept += mk[i];
           this.pushLog({ t: 'filtx', expr: c.expr, keep, res: 'n kept = ' + this.fmtN(kept) + ' of ' + this.fmtN(mk.length) + ' — analyses now use only these rows' });
           ok(s + '   (' + this.fmtN(mk.length - kept) + ' rows set aside, not deleted' + (prior.length ? '; earlier keep / drop conditions still apply' : '') + ' — clear the filter under Edit data)');
@@ -19592,7 +19969,7 @@ class Component extends DCLogic {
     const fail = msg => this.setState({ mfCmdErr: msg, mfCmdOk: '' });
     const ok = msg => { this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + msg }); clearTimeout(this._mfOkT); this._mfOkT = setTimeout(() => this.setState({ mfCmdOk: '' }), 4000); };
     // build .112: an in range (in 1/100, in f/l, in -10/l) becomes conditions on _n, the observation number
-    let inConds = []; { const im = s.match(/\s+in\s+(-?\d+|f)(?:\s*\/\s*(-?\d+|l|L))?(?=\s+if\s|\s*$)/i); if (im) { const N = raw.n, pos = x => x === 'f' ? 1 : /^l$/i.test(x) ? N : Number(x) < 0 ? N + Number(x) + 1 : Number(x), a = pos(im[1]), b = im[2] ? pos(im[2]) : a; inConds = [{ v: '_n', op: '>=', val: String(a) }, { v: '_n', op: '<=', val: String(b) }]; s = s.replace(im[0], ''); } }
+    let inConds = []; { const im = s.match(/\s+in\s+(-?\d+|f)(?:\s*\/\s*(-?\d+|l|L))?(?=\s+if\s|\s*$)/i); if (im) { const N = this.obsN(), pos = x => x === 'f' ? 1 : /^l$/i.test(x) ? N : Number(x) < 0 ? N + Number(x) + 1 : Number(x), a = pos(im[1]), b = im[2] ? pos(im[2]) : a; inConds = [{ v: '_n', op: '>=', val: String(a) }, { v: '_n', op: '<=', val: String(b) }]; s = s.replace(im[0], ''); } }
     const m = s.match(/^(g\w*|replace)\s+(?:(str\d*|strL|double|float|byte|int|long)\s+)?([A-Za-z_]\w*)\s*=\s*(.+?)(?:\s+if\s+(.+))?$/i);
     if (!m) return fail('Write it as:  generate name = value   or   replace name = value if var == 1');
     const isGen = !/^replace$/i.test(m[1]), typ = (m[2] || '').toLowerCase(), name = m[3], val = m[4].trim(), ifs = m[5];
@@ -19608,7 +19985,7 @@ class Component extends DCLogic {
     const X = () => this.runGenExpr({ isGen, typ, name, val, ifs, inConds, s0, fail, ok });
     if (this.stataStrUse(val) || this.stataStrUse(ifs) && /regexs/i.test(val) || (!lit && /"/.test(val)) || (typ.startsWith('str') && !lit) || (!isGen && tgtStr && !lit)) return X();
     const runReplace = () => this.setState({ nvCur: name, rpVal: val, rpConds: conds.length ? conds : [{ v: '', op: '==', val: '' }], rpErr: '', rpMsg: '' }, () => {
-      this.doReplace();
+      this._rpTyped = true; try { this.doReplace(); } finally { this._rpTyped = false; }
       setTimeout(() => { const e = this.state.rpErr; if (e) fail(e); else ok(s + '   ' + (this.state.rpMsg || '')); }, 30);
     });
     if (!isGen) { if (!exists) return fail('"' + name + '" does not exist yet — create it first with  generate ' + name + ' = …'); return runReplace(); }
@@ -19630,6 +20007,7 @@ class Component extends DCLogic {
     let mk = null; const rc = [];
     if (ifs) { const c = this.stataCond(ifs, { rx }); if (c.error) return fail(c.error); mk = c.mask; rc.push(c.r); }
     for (const c of inConds) { const m = this.condMask(c); if (!m) return fail('could not read the in range'); if (!mk) mk = m; else for (let i = 0; i < n; i++) mk[i] &= m[i]; rc.push('seq_len(nrow(df)) ' + c.op + ' ' + c.val); }
+    if (!isGen) { const F = this.asFltMask(); if (F) { if (!mk) mk = F; else for (let i = 0; i < n; i++) mk[i] &= F[i]; } }
     const idx = raw.names.indexOf(name);
     if (isGen) { if (idx >= 0) return fail('"' + name + '" already exists — use  replace ' + name + ' = …  to change it, or pick another name'); const bad = this.validName(name); if (bad) return fail(bad); }
     else if (idx < 0) return fail('"' + name + '" does not exist yet — create it first with  generate ' + name + ' = …');
@@ -19637,10 +20015,10 @@ class Component extends DCLogic {
     const rIf = rc.join(' & '), rv = 'with(df, ' + r.r + ')';
     if (isGen) {
       if (typ && typ.startsWith('str') !== r.str) return fail('type mismatch: ' + val + (r.str ? ' gives text; leave out ' + typ + ', or use real() to make a number' : ' gives a number; leave out ' + typ + ', or use string() to make text'));
-      let miss = 0; for (let i = 0; i < n; i++) if (r.str ? r.vals[i] === '' : !Number.isFinite(r.vals[i])) miss++;
+      const oP = this.obsPos(); let miss = 0; for (let i = 0; i < n; i++) if ((!oP || oP.pos[i]) && (r.str ? r.vals[i] === '' : !Number.isFinite(r.vals[i]))) miss++;
       this.addDerivedCol(name, r.str ? { k: 's', a: r.vals } : { k: 'n', a: r.vals }, '', 'new');
       this.clearMemo(); if (!r.str) this.cqSetType(name, typ || 'float');
-      const res = miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : 'new ' + (r.str ? 'text' : 'numeric') + ' variable · ' + this.fmtN(n) + ' rows';
+      const res = miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : 'new ' + (r.str ? 'text' : 'numeric') + ' variable · ' + this.fmtN(oP ? oP.N : n) + ' rows';
       this.pushLog({ t: 'stata', stata: s0, r: rIf ? 'df$' + q(name) + ' <- ' + (r.str ? '""' : 'NA') + '\ni <- which(with(df, ' + rIf + '))\ndf$' + q(name) + '[i] <- ' + rv + '[i]' : 'df$' + q(name) + ' <- ' + rv, res });
       this.setState({ nvCur: name });
       return ok(s0 + '   ' + res);
@@ -20349,7 +20727,7 @@ class Component extends DCLogic {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-21.150') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-21.151') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -20421,7 +20799,7 @@ class Component extends DCLogic {
       out.ntOpen = !!S.ntOpen; out.ntHasBadge = nU > 0; out.ntBadge = nU > 9 ? '9+' : String(nU);
       out.ntAria = 'Recent messages' + (nU ? ', ' + nU + ' new' : '');
       out.ntToggle = () => this.setState({ ntOpen: !this.state.ntOpen, ntUnseen: 0, mfFile: false, mfNav: '', mfDl: false, mfSettings: false });
-      out.ntRows = (this._notes || []).map(n => ({ text: n.text, time: new Date(n.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), style: n.kind === 'err' ? 'color: #934425;' : '' }));
+      out.ntRows = (this._notes || []).map(n => ({ text: n.text, time: new Date(n.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), style: n.kind === 'err' ? 'color: var(--c934425, #934425);' : '' }));
       out.ntEmpty = !out.ntRows.length; out.ntClear = () => { this._notes = []; this.setState({ ntUnseen: 0 }); };
       const mac = /Mac|iPhone|iPad/.test(navigator.platform || ''), C = mac ? '⌘' : 'Ctrl';
       this.rlVals(out); out.kbOpen = !!S.kbHelp; out.kbClose = () => this.setState({ kbHelp: false }); out.kbStop = e => e.stopPropagation();
@@ -20591,6 +20969,7 @@ class Component extends DCLogic {
         if (on) setTimeout(() => { try { if (this.cqAutoNote) this.cqAutoNote(); } catch (e) {} }, 0);   // build .133
       }
     }));
+    out.autoScreenOn = !!S.autoScreen; out.autoScreenFlip = () => out.autoScreenBtns[S.autoScreen ? 1 : 0].click();   // build .151: a tick box in Settings
     out.autoScreenNote = S.autoScreen ? (nAutoVars ? nAutoVars + (nAutoVars === 1 ? ' VAR SCREENED' : ' VARS SCREENED') : 'NONE DETECTED') : 'CODES KEPT AS DATA';
 
     // ---------- COMMAND CONSOLE ----------
@@ -20637,8 +21016,8 @@ class Component extends DCLogic {
         text: sl.val || '\u27E8' + sl.l + '\u27E9',
         title: sl.val ? 'Click to change' : 'Click, then pick a variable below',
         style: 'font-family: var(--fMono, \'Space Mono\', monospace); font-size: 12.5px; border-radius: 9px; padding: 6px 11px; cursor: pointer; ' + (sl.val
-          ? 'color: var(--c194F39, #194F39); background: var(--cFFFFFF, #FFFFFF); border: 1px solid ' + (i === S.conActive ? '#1F6447' : '#D2C5AF') + ';'
-          : 'color: var(--c934425, #934425); background: none; border: 1px dashed ' + (i === S.conActive ? '#1F6447' : '#AB9F8A') + '; font-weight: 700;'),
+          ? 'color: var(--c194F39, #194F39); background: var(--cFFFFFF, #FFFFFF); border: 1px solid ' + (i === S.conActive ? 'var(--c1F6447, #1F6447)' : 'var(--cD2C5AF, #D2C5AF)') + ';'
+          : 'color: var(--c934425, #934425); background: none; border: 1px dashed ' + (i === S.conActive ? 'var(--c1F6447, #1F6447)' : 'var(--cAB9F8A, #AB9F8A)') + '; font-weight: 700;'),
         click: () => this.setState({ conActive: i, conQ: '' })
       }));
       out.conCanAdd = !!vd.add && S.conSlots.every(sl => sl.val) && (!vd.maxSlots || S.conSlots.length < vd.maxSlots);
@@ -20736,8 +21115,8 @@ class Component extends DCLogic {
     ].map(([k, txt], i) => ({
       mark: exDone[k] ? '✓' : (i + 1) + '.',
       text: txt,
-      style: "font-family: var(--fUI, 'Hanken Grotesk', sans-serif); font-size: 12.5px; padding: 2px 0; color: " + (exDone[k] ? '#1F6447' : '#1A1711') + ';' + (exDone[k] ? ' text-decoration: line-through; opacity: 0.8;' : ''),
-      markStyle: "font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; font-weight: 700; width: 24px; display: inline-block; color: " + (exDone[k] ? '#1F6447' : '#934425') + ';'
+      style: "font-family: var(--fUI, 'Hanken Grotesk', sans-serif); font-size: 12.5px; padding: 2px 0; color: " + (exDone[k] ? 'var(--c1F6447, #1F6447)' : 'var(--c1A1711, #1A1711)') + ';' + (exDone[k] ? ' text-decoration: line-through; opacity: 0.8;' : ''),
+      markStyle: "font-family: var(--fMono, 'Space Mono', monospace); font-size: 12px; font-weight: 700; width: 24px; display: inline-block; color: " + (exDone[k] ? 'var(--c1F6447, #1F6447)' : 'var(--c934425, #934425)') + ';'
     }));
 
     out.copyLogLabel = this.cpLabel('log');
@@ -20760,7 +21139,7 @@ class Component extends DCLogic {
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-21.150)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-21.151)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],
@@ -20897,7 +21276,7 @@ class Component extends DCLogic {
       two: 'Correlation: how strongly two numeric variables move together. Pick X and Y to get a scatterplot with a fit line, Pearson r (straight-line relationship) and Spearman rho (rank-based, safer with outliers or skewed data). To compare groups, use UNIVARIATE DESCRIPTIVE ANALYSIS (t-test) or REGRESSION.',
       reg: 'Predict an outcome from one or more predictors. Choose the model by the outcome type: OLS for numeric scales, LOGISTIC for yes/no, ORDINAL for ordered categories, POISSON for counts. Categorical predictors are dummy-coded automatically, and each coefficient holds the others constant.',
       plots: 'Build charts directly: pick a plot type, then variables. TIMELINE draws a variable over time (e.g. year) — split it into one line per country or group, or average them all. The correlation matrix and scatter matrix accept up to 6 numeric variables — good for scanning many relationships at once.',
-      data: 'Prepare data before analysis in three jobs: FIX A VARIABLE (rename it, say what it measures, choose whether it holds groups or numbers, write what each code means and change values in one table, change values only where a condition is true, delete), MAKE A NEW VARIABLE (pick a recipe: yes/no 0/1, groups from a number, a scale from several questions with Cronbach\u2019s alpha, a calculation, copy and recode, or blank) and CHOOSE WHAT TO USE (which rows go into analyses, which variables show in the lists). Every change can be undone; Save data as CSV can keep only the rows in use.',
+      data: 'Prepare data before analysis in three jobs: FIX A VARIABLE (rename it, say what it measures, choose whether it holds groups or numbers, write what each code means and change values in one table, change values only where a condition is true, delete), MAKE A NEW VARIABLE (pick a recipe: yes/no 0/1, groups from a number, a scale from several questions with Cronbach\u2019s alpha, a calculation, copy and recode, or blank) and CHOOSE WHAT TO USE (which rows go into analyses, which variables show in the lists). Every change can be undone; Save data can keep only the rows in use.',
       ts: 'Follow an outcome over time and test an event: set the time variable (and the unit, for panels like country-year), pick the outcome and units, type the year the event happened (a different year per unit if needed), and see whether the level or the trend changed. Add the event variables to the dataset to use them anywhere.',
       text: 'Analyse a text variable (one document per row): see the most common words and a word cloud, search for words and compare how often each group mentions them, then build a dictionary of keyword categories and add their counts (or 1/0) to the dataset for use in any other tab.',
       sem: 'SEM measures ideas you cannot observe directly (like trust) with several survey items each, then tests how those ideas relate. Start with a factor, add 3+ items, optionally draw paths, and run. Check the fit numbers first, then the loadings.',
@@ -20953,7 +21332,7 @@ class Component extends DCLogic {
     // GM26 edit data render
     if (out.isData) out.deEl = this.deRender();
     const chipS = on => "font-family: var(--fMono, 'Space Mono', monospace); font-size: 11px; border-radius: 999px; padding: 4px 11px; cursor: pointer; white-space: nowrap; " + (on ? 'color: var(--cFFFFFF, #FFFFFF); background: var(--c1F6447, #1F6447); border: 1px solid var(--c143E2D, #143E2D);' : 'color: var(--c2B271E, #2B271E); background: var(--cFFFFFF, #FFFFFF); border: 1px solid var(--cD2C5AF, #D2C5AF);');
-    const cellS = t => "font-family: var(--fMono, 'Space Mono', monospace); font-size: 16px; font-weight: 700; white-space: nowrap; color: " + (t === 'good' ? '#1F6447' : t === 'ok' ? '#A65D0F' : t === 'poor' ? '#934425' : '#1A1711') + ';';
+    const cellS = t => "font-family: var(--fMono, 'Space Mono', monospace); font-size: 16px; font-weight: 700; white-space: nowrap; color: " + (t === 'good' ? 'var(--c1F6447, #1F6447)' : t === 'ok' ? 'var(--cA65D0F, #A65D0F)' : t === 'poor' ? 'var(--c934425, #934425)' : 'var(--c1A1711, #1A1711)') + ';';
     const numC = (v, d, p) => ({ t: v, s: p ? this.pStyle(p) : 'color: var(--c1A1711, #1A1711);' });
     out.isTs = S.tab === 'ts';
     if (out.isTs) {
@@ -21253,7 +21632,7 @@ class Component extends DCLogic {
     out.isText = S.tab === 'text';
     out.isPredict = S.tab === 'predict'; if (out.isPredict) out.prEl = this.prRender();
     out.cpShow = !!S.cpOpen && S.screen === 'work'; if (out.cpShow) out.cpEl = this.cpRender(); else this._cpWasOpen = false;
-    out.cpGridHide = out.cpShow ? 'display: none;' : ''; out.cpBtnStyle = S.cpOpen ? 'background: var(--c194F39, #194F39); color: #FFFFFF; border-color: var(--c194F39, #194F39);' : '';
+    out.cpGridHide = out.cpShow ? 'display: none;' : ''; out.cpBtnStyle = S.cpOpen ? 'background: var(--c194F39, #194F39); color: var(--cFFFFFF, #FFFFFF); border-color: var(--c194F39, #194F39);' : '';
     out.cpToggle = () => (this.state.cpOpen ? this.cpClose() : this.cpOpenPage()); out.cpPrintView = () => this.cpPrintView();
     out.cpCanPrint = !S.cpOpen && S.screen === 'work' && !!this._raw && (() => { try { return !!this.descFor(); } catch (e) { return false; } })();
     // GM26 text lab render
@@ -21456,7 +21835,7 @@ class Component extends DCLogic {
       out.isVarView = S.browseMode === 'vars';
       out.browseModeBtns = [['data', 'DATA VIEW'], ['vars', 'VARIABLE VIEW']].map(([id, label]) => ({
         label,
-        style: "font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; letter-spacing: 0.08em; padding: 4px 12px; cursor: pointer; border-radius: 9px; " + (S.browseMode === id ? 'background: var(--cFFFFFF, #FFFFFF); color: var(--c194F39, #194F39); border: 1px solid var(--cFFFFFF, #FFFFFF);' : 'background: none; color: var(--c95C3CE, #95C3CE); border: 1px solid var(--c3E5A73, #3E5A73);'),
+        style: "font-family: var(--fMono, 'Space Mono', monospace); font-size: 10px; letter-spacing: 0.08em; padding: 4px 12px; cursor: pointer; border-radius: 9px; " + (S.browseMode === id ? 'background: var(--cFFFFFF, #FFFFFF); color: var(--c194F39, #194F39); border: 1px solid var(--cFFFFFF, #FFFFFF);' : 'background: none; color: var(--cEDF5F0, #EDF5F0); border: 1px solid var(--c3E5A73, #3E5A73);'),
         click: () => this.setState({ browseMode: id, vlVar: '' })
       }));
       if (out.isVarView) {
@@ -21519,7 +21898,7 @@ class Component extends DCLogic {
       let curName = 'custom';
       for (const [pn, , cs] of PALS) for (const [cn, hx] of cs) if (hx.toLowerCase() === cSel.toLowerCase() && curName === 'custom') curName = cn + ' · ' + pn.toLowerCase();
       out.colOpen = !!S.colOpen; out.colToggle = () => this.setState({ colOpen: !S.colOpen });
-      out.colCurSw = sw(cSel); out.colCurName = curName;
+      out.colCurSw = sw(this.gmChartColor(this.gmCharts(S.view || {}), cSel)); out.colCurName = curName;
       out.colGroups = PALS.map(([pn, note, cs]) => ({ name: pn, note, items: cs.map(([cn, hx]) => ({ name: cn,
         sw: sw(hx),
         style: "display: flex; align-items: center; gap: 7px; font-family: var(--fUI, 'Hanken Grotesk', sans-serif); font-size: 12px; color: var(--c2B271E, #2B271E); text-align: left; border-radius: 6px; padding: 4px 6px; cursor: pointer; border: 1px solid " + (hx === cSel ? '#1F6447; background: var(--cEDF5F0, #EDF5F0);' : 'transparent; background: none;'),
@@ -22377,7 +22756,7 @@ class Component extends DCLogic {
           tag: eff.treatAs === 'numeric' ? 'N' : 'C',
           tagTitle: eff.treatAs === 'numeric' ? 'Read as NUMERIC (its number codes form a scale) — click to dummy-code it as categories instead' : 'Read as CATEGORICAL (dummy-coded) — click to use its number codes as a scale instead',
           tagClick: e3 => { e3.stopPropagation(); if (eff.type !== 'numeric' && eff.treatAs !== 'numeric') return; this.clearMemo(); const mode = eff.treatAs === 'numeric' ? 'categorical' : 'numeric'; this.setState(s => ({ treat: Object.assign({}, s.treat, { [c.name]: mode }) })); },
-          tagStyle: 'margin-left: 6px; font-size: 8.5px; padding: 1px 4px; border-radius: 9px; ' + (eff.treatAs === 'numeric' ? 'color: ' + (on ? '#AFD2BF' : '#1F6447') + '; border: 1px solid currentColor;' : 'color: ' + (on ? '#AFD2BF' : '#1A5061') + '; border: 1px solid currentColor;'),
+          tagStyle: 'margin-left: 6px; font-size: 8.5px; padding: 1px 4px; border-radius: 9px; ' + (eff.treatAs === 'numeric' ? 'color: ' + (on ? 'var(--cAFD2BF, #AFD2BF)' : 'var(--c1F6447, #1F6447)') + '; border: 1px solid currentColor;' : 'color: ' + (on ? 'var(--cAFD2BF, #AFD2BF)' : 'var(--c1A5061, #1A5061)') + '; border: 1px solid currentColor;'),
           style: 'font-family: var(--fMono, \'Space Mono\', monospace); font-size: 11px; border-radius: 9px; padding: 6px 10px; display: flex; align-items: center; ' + (on
             ? 'color: var(--cFFFFFF, #FFFFFF); background: var(--cC4681E, #C4681E); border: 1px solid var(--cA3540F, #A3540F);'
             : 'color: var(--c2B271E, #2B271E); background: var(--cFFFFFF, #FFFFFF); border: 1px solid var(--cD2C5AF, #D2C5AF);'),
@@ -22696,7 +23075,7 @@ class Component extends DCLogic {
             if (Math.abs(dg.het) > 0.18) warns.push('The residuals ' + (dg.het > 0 ? 'fan out' : 'shrink') + ' as fitted values grow (possible heteroscedasticity) — standard errors may be off, so interpret p-values cautiously.');
             if (Math.abs(dg.skew) > 1) warns.push('The residuals are ' + (dg.skew > 0 ? 'right' : 'left') + '-skewed (skew ' + this.fmt(dg.skew, 2) + ') — a transformed outcome (e.g. log) may fit better.');
             out.diagWarn = warns.length ? warns.join(' ') : 'No obvious problems: residuals look roughly even across fitted values and symmetric around zero. The usual OLS assumptions seem reasonable.';
-            out.diagWarnStyle = 'font-size: 12.5px; line-height: 1.5; text-wrap: pretty; color: ' + (warns.length ? '#934425' : '#1F6447') + ';';
+            out.diagWarnStyle = 'font-size: 12.5px; line-height: 1.5; text-wrap: pretty; color: ' + (warns.length ? 'var(--c934425, #934425)' : 'var(--c1F6447, #1F6447)') + ';';
           }
           out.copyCoefLabel = this.cpLabel('coef');
           out.copyCoef = () => this.copyTSV('coef', isOls
@@ -22774,7 +23153,7 @@ class Component extends DCLogic {
       out.mfFileItems = (fileSec ? fileSec[3] : []).map(([l2, fn]) => fn ? { label: l2, isItem: true, sep: false, click: () => { this.setState(closeAll); fn(); } } : { label: '', isItem: false, sep: true, click: null });
       // settings chips
       const chipStyle = on => on ? 'color: var(--c194F39, #194F39); background: var(--cEDF5F0, #EDF5F0); border-color: var(--cAFD2BF, #AFD2BF);' : '';
-      const openSet = sel => this.setState({ mfSettings: true, mfFile: false, mfNav: '' }, () => { if (typeof sel === 'string') setTimeout(() => { const el = document.querySelector(sel); if (el && el.focus) el.focus(); }, 30); }); // GM26 .69: a chip takes you to its control
+      const openSet = sel => this.setState({ mfSettings: true, mfSetTab: 'analysis', mfFile: false, mfNav: '' }, () => { if (typeof sel === 'string') setTimeout(() => { const el = document.querySelector(sel); if (el && el.focus) el.focus(); }, 30); }); // GM26 .69: a chip takes you to its control
       const chips = [];
       chips.push({ label: S.weightVar ? 'Weight: ' + S.weightVar + (wBad ? ' (not numeric — ignored)' : S.weightAuto ? ' (auto)' : '') : 'Unweighted', on: !!S.weightVar, title: 'Weight variable — click to change', click: () => openSet('input[aria-label="Weight variable"]') });
       if (S.svyStrata || S.svyPsu) chips.push({ label: 'Survey design: ' + [S.svyStrata ? 'strata ' + S.svyStrata : '', S.svyPsu ? 'PSU ' + S.svyPsu : ''].filter(Boolean).join(' · '), on: true, title: 'Survey design (strata · PSU) — click to change', click: () => openSet('input[aria-label="Survey strata"]') });
@@ -22870,7 +23249,7 @@ class Component extends DCLogic {
       const srcOf = q => q && (q.src || (this.plotSrcTab(q.tab) ? { tab: this.plotSrcTab(q.tab) } : null));
       out.plotHasSrc = !!srcOf(p); out.plotGoSrc = () => this.plotGoSource(p); out.plotGoSrcTitle = p ? 'Open ' + (p.tab || 'the page') + ', where this plot was made' : '';
       out.plotThumbs = P.map((q, i) => ({ n: i + 1, title: q.title, click: () => this.setState({ plotCur: i, plotView: 'one', mfDl: false }), style: i === cur ? 'border-color: var(--cC4681E, #C4681E); box-shadow: 0 0 0 2px rgba(196,104,30,0.35);' : '',
-        el: q.thumb ? R.createElement('img', { key: q.id, src: q.thumb, alt: q.title, style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block' } }) : R.createElement('span', { key: q.id, style: { fontSize: '10px', color: '#7E7563', textAlign: 'center' } }, q.title) }));
+        el: q.thumb ? R.createElement('img', { key: q.id, src: q.thumb, alt: q.title, style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block' } }) : R.createElement('span', { key: q.id, style: { fontSize: '10px', color: 'var(--c6B6455, #6B6455)', textAlign: 'center' } }, q.title) }));
       out.plotDlOpenStr = String(!!S.mfDl);
       out.plotDlOpen = !!S.mfDl; out.plotDlToggle = () => this.setState({ mfDl: !S.mfDl, mfFile: false, mfNav: '' });
       const dlI = (label, fn) => ({ label, isItem: true, sep: false, click: () => { this.setState({ mfDl: false }); fn(); } });

@@ -390,5 +390,129 @@
    "#267A76"
   ],
   "font": false
+ },
+ {
+  "id": "okabe",
+  "name": "Okabe–Ito",
+  "group": "comfort",
+  "tag": "For all types of colour blindness: the blue and orange that scientific journals recommend.",
+  "palette": [
+   "#FFFFFF",
+   "#0072B2",
+   "#56B4E9",
+   "#E69F00",
+   "#1A1A1A"
+  ],
+  "font": false,
+  "pal": "resaca",
+  "charts": "safe"
+ },
+ {
+  "id": "blueamber",
+  "name": "Blue & Amber",
+  "group": "comfort",
+  "tag": "For red–green colour blindness: deep blue for what matters, amber for where you are.",
+  "palette": [
+   "#F7F9FC",
+   "#1F5FA8",
+   "#DCE8F5",
+   "#E8A200",
+   "#14233A"
+  ],
+  "font": false,
+  "pal": "resaca",
+  "charts": "safe"
+ },
+ {
+  "id": "tealrose",
+  "name": "Teal & Rose",
+  "group": "comfort",
+  "tag": "For blue–yellow colour blindness: rose for what matters, teal for where you are.",
+  "palette": [
+   "#FBF8F8",
+   "#A61E43",
+   "#F3DCE2",
+   "#1D7F86",
+   "#2A1A1F"
+  ],
+  "font": false,
+  "charts": "safe"
+ },
+ {
+  "id": "cividis",
+  "name": "Cividis",
+  "group": "comfort",
+  "tag": "For all types of colour blindness, and for grey printing: navy to yellow, always dark to light.",
+  "palette": [
+   "#00224E",
+   "#35456C",
+   "#7D7C78",
+   "#C2B15A",
+   "#FEE838"
+  ],
+  "font": false,
+  "pal": "resaca",
+  "charts": "safe"
+ },
+ {
+  "id": "greyscale",
+  "name": "Greyscale",
+  "group": "comfort",
+  "tag": "No colour needed: black, white and greys, with edges and lines doing the work.",
+  "palette": [
+   "#FFFFFF",
+   "#F2F2F2",
+   "#C9C9C9",
+   "#6B6B6B",
+   "#111111"
+  ],
+  "font": false,
+  "pal": "gray",
+  "charts": "gray"
+ },
+ {
+  "id": "softdim",
+  "name": "Soft Dim",
+  "group": "comfort",
+  "tag": "For light sensitivity, migraine and night work: dim greys everywhere, with no pure black or white.",
+  "palette": [
+   "#23262B",
+   "#2D3137",
+   "#7FA8C9",
+   "#D8B98A",
+   "#C8CCD2"
+  ],
+  "font": false,
+  "pal": "dim"
+ },
+ {
+  "id": "warmpaper",
+  "name": "Warm Paper",
+  "group": "comfort",
+  "tag": "For glare and long reading by day: cream paper and brown ink, on the results too.",
+  "palette": [
+   "#F3EAD9",
+   "#FBF5E9",
+   "#2F5D73",
+   "#6A4E2E",
+   "#3A3128"
+  ],
+  "font": false,
+  "pal": "paper"
+ },
+ {
+  "id": "maxcontrast",
+  "name": "Max Contrast",
+  "group": "comfort",
+  "tag": "For low vision: white and yellow on black, with bright edges.",
+  "palette": [
+   "#000000",
+   "#1A1A1A",
+   "#FFD400",
+   "#00E5FF",
+   "#FFFFFF"
+  ],
+  "font": false,
+  "pal": "max"
  }
 ]

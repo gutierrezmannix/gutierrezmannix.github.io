@@ -66,6 +66,15 @@ const { chromium } = require('playwright'); const path = require('path'), os = r
   await p.locator('input.cp-in').fill('power onecorrelation 0 .3'); await p.locator('input.cp-in').press('Enter'); await p.waitForTimeout(1500);
   txt = await consoleText(); if (shots) await p.screenshot({ path: path.join(shots, 'power-console.png') });
   check(/Fisher's z test/.test(txt) && /\bN =\s+85\b/.test(txt), 'typed in the box, power onecorrelation 0 .3 gives N = 85');
+  // build .151: a page worked out from ttest results, and e(), _b[] and r() of a fitted model inside expressions. R 4:
+  // m <- lm(y ~ x1 + x2 + factor(grp)); the residuals' SD times sqrt((N - 1)/df_r) is the model's root MSE
+  code = await pageCode('gameshowell', { y: ['y'], group: ['grp'] }); e = await runDo(code); txt = await consoleText();
+  check(!e.length && /Contrast\s+Difference\s+df\s+P>\|q\|/.test(txt) && /A - B\s+-?\d+\.\d{6}\s+\d+\.\d{4}\s+[01]\.\d{4}/.test(txt), 'the Games–Howell page\'s code prints its table' + (e.length ? ': ' + e.join(' | ') : ''));
+  check(await names() === 'id time x1 x2 grp y' || /^id time x1 x2 grp y\b/.test(await names()), 'and restore gives the data back');
+  const n0 = await p.evaluate(() => window.__c.state.conLog.length);
+  e = await runDo('encode grp, generate(gnum)\nregress y x1 x2 i.gnum\nquietly generate double e151 = y - (_b[_cons] + _b[x1]*x1 + _b[x2]*x2 + _b[2.gnum]*(gnum == 2) + _b[3.gnum]*(gnum == 3)) if !missing(x1)\nquietly summarize e151\ndisplay "check " %12.8f r(sd)*sqrt((r(N) - 1)/e(df_r)) - e(rmse) " " %9.4f 1 - e(rss)/(e(rss) + e(mss)) - e(r2)\nereturn list');
+  const L151 = await p.evaluate(k => window.__c.state.conLog.slice(k).map(d => d.tbl || '').join('\n'), n0);
+  check(!e.length && /check\s+-?0?\.?0{0,8}\s*-?0?\.0000/.test(L151.replace(/-0\./g, '0.')) && /e\(r2\) =/.test(L151), 'after regress, residuals built from _b[] give e(rmse), and ereturn list prints e(r2)' + (e.length ? ': ' + e.join(' | ') : ' ' + (L151.match(/check.*/) || [''])[0]));
   check(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails.length ? fails.length + ' FAIL' : 'all ok');

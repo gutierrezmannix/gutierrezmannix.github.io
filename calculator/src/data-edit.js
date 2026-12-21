@@ -634,7 +634,7 @@
         hid.size ? this.tlBtn('Show all', () => { this.setState({ hiddenVars: [] }); this.pushLog({ t: 'restorev', res: '' }); }) : null),
       h('div', { className: 'de-list', role: 'group', 'aria-label': 'Variables (ticked = shown)' }, rows),
       q ? h('span', { className: 'tl-hint' }, this.fmtN(match.length) + ' of ' + this.fmtN(all.length) + ' variables match.') : null,
-      h('p', { className: 'tl-hint' }, 'Ticked variables appear in every list. Hidden ones stay in the data; Save data as CSV leaves them out unless you include them.'));
+      h('p', { className: 'tl-hint' }, 'Ticked variables appear in every list. Hidden ones stay in the data. Save data ▾ at the top leaves them out unless you tick Include the hidden variables.'));
   }
   deHide(list) { const S = this.state, cur = S.hiddenVars || [], add = list.filter(v => !cur.includes(v)); if (!add.length) return; this.setState({ hiddenVars: [...cur, ...add] }); this.pushLog({ t: 'dropv', list: add, res: 'hidden from variable lists — data untouched, restore any time' }); }
 

@@ -36,7 +36,7 @@ export const SEL = {
   tab: ['.as-tabs button', '.mf-docktab', '.tl-step', '.cm-vtab', '.mf-railbtn', '[role=tab]'].join(','),
   tabOn: ['.as-tabs button[aria-selected=true]', '.mf-docktab[aria-current=true]', '.tl-step.on', '.cm-vtab.on', '[role=tab][aria-selected=true]'].join(','),
   menuItem: ['.mf-menu summary', '.mf-menu .cs-submenu button', '.mf-menu .mf-menu-item', '.mf-menu .cb-mitem'].join(','),
-  field: ['.mf-col-data aside input', '.gm-card input', '.tl-combo-in', '.mf-settings input'].join(','),
+  field: ['.mf-col-data aside input', '.gm-card input', '.tl-combo-in', '.mf-settings input:not([type=checkbox])'].join(','),
   frame: ['.mf-col-data>aside', 'section.mf-data-information', 'aside.mf-dock', '.gm-card', '.gm-ifbar', '.mf-settings'].join(','),
   head: ['.gm-side-head', '.mf-section-heading', '.mf-dock-tabs'].join(','),
   headText: ['.gm-side-head', '.mf-section-heading'].join(','),
@@ -88,6 +88,9 @@ export const SKELETON = [
   [SEL.selected, BTN('sel')],
   [SEL.field, imp({ background: v('field-bg'), color: v('field-fg'), 'border-color': v('field-bc'), 'border-radius': v('field-rad'), 'box-shadow': v('field-sh') })],
   [SEL.frame, imp({ background: v('frame-bg'), 'border-color': v('frame-bc'), 'border-radius': v('frame-rad'), 'box-shadow': v('frame-sh') })],
+  // build .151: Settings is a menu over the page: a solid ground (pop-bg where the frames are see-through)
+  ['.mf-settings', imp({ background: v('pop-bg', v('frame-bg')), 'box-shadow': v('menu-sh') })],
+  ['.mf-set-rail', imp({ 'border-color': v('frame-bc') })],
   ['.gm-side-list', imp({ background: 'transparent' })],
   [SEL.head, imp({ background: v('phead-bg'), color: v('phead-fg'), 'border-bottom-color': v('phead-bc', 'transparent') })],
   [':is(.gm-side-head,.mf-section-heading) *', imp({ color: 'inherit' })],
@@ -143,17 +146,16 @@ export function fontFaces(fonts) {
   return fonts.map(f => `@font-face{font-family:'${f.family}';font-style:normal;font-weight:${f.weights.length > 1 ? Math.min(...f.weights) + ' ' + Math.max(...f.weights) : f.weights[0]};font-display:swap;src:url("${f.uuid}") format('woff2');unicode-range:${f.range}}`).join('\n');
 }
 
-export const PICKER_CSS = `.mf-settings-theme{max-width:1760px;margin:0 auto;padding:2px 18px 16px;display:flex;flex-direction:column;gap:8px}
-.mf-settings-theme .mf-theme-now{font-family:var(--fUI,'Hanken Grotesk',sans-serif);letter-spacing:0;text-transform:none;font-size:12px;color:var(--c2B271E,#2B271E);margin-left:6px}
-.mf-theme-gname{font-family:var(--fMono,'Space Mono',monospace);font-size:10px;letter-spacing:.12em;color:var(--c5D5648,#5D5648);margin:4px 0 5px;text-transform:uppercase}
-.mf-theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}
-.mf-theme-card{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:7px 9px 8px;border:1px solid var(--cD2C5AF,#D2C5AF);border-radius:9px;background:var(--cFFFFFF,#FFFFFF);color:var(--c2B271E,#2B271E);font:600 12.5px/1.2 var(--fUI,'Hanken Grotesk',sans-serif);text-align:left;cursor:pointer;min-height:44px}
+export const PICKER_CSS = `.mf-theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mf-theme-card{display:flex;align-items:center;gap:8px;min-width:0;height:34px;padding:0 9px;border:1px solid var(--cD2C5AF,#D2C5AF);border-radius:8px;background:var(--cFFFFFF,#FFFFFF);color:var(--c2B271E,#2B271E);font:600 12.5px/1.2 var(--fUI,'Hanken Grotesk',sans-serif);text-align:left;cursor:pointer}
 .mf-theme-card:hover{border-color:var(--c194F39,#194F39)}
 .mf-theme-card:focus-visible{outline:2px solid var(--c194F39,#194F39);outline-offset:2px}
 .mf-theme-card[aria-pressed=true]{border-color:var(--c194F39,#194F39);box-shadow:inset 0 0 0 1px var(--c194F39,#194F39)}
-.mf-theme-chips{display:block;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
-.mf-theme-note{font-size:12px;color:var(--c5D5648,#5D5648);margin-top:2px}
-@media (max-width:520px){.mf-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
+.mf-theme-chips{flex:none;width:34px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}
+.mf-theme-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mf-theme-note{font-size:12px;line-height:1.45;color:var(--c5D5648,#5D5648);min-height:35px}
+@media (max-width:600px){.mf-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root[data-gm-charts="gray"] :is(.cr-cell,.cr-scale){filter:grayscale(1)}`;
 
 // A border thicker than the page's 1px would make buttons, tabs and frames bigger and move what follows them. Draw the
 // extra width as a ring (box-shadow) outside a 1px border instead: the look stays, the layout does not change.
@@ -221,5 +223,5 @@ export function themeCss(themes, fonts) {
 // what the Settings picker needs: Original first, then the modern designs, then the ones in GM26's own colours
 export function pickerData(themes) {
   const ORIGINAL = { id: 'original', name: 'Original', group: 'original', tag: 'The calculator as it has always looked: cream, sendero green and burnt orange.', palette: ['#F5F4EC', '#1C4A3D', '#E9EEE1', '#A94426', '#FFFEFA'] };
-  return [ORIGINAL, ...themes].map(t => ({ id: t.id, name: t.name, group: t.group, tag: t.tag, palette: t.palette, font: !!t.font }));
+  return [ORIGINAL, ...themes].map(t => ({ id: t.id, name: t.name, group: t.group, tag: t.tag, palette: t.palette, font: !!t.font, ...(t.pal ? { pal: t.pal } : {}), ...(t.charts ? { charts: t.charts } : {}) }));
 }

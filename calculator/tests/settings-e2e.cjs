@@ -1,9 +1,11 @@
 // Settings in a real browser, offline (build .69): NODE_PATH=$(npm root -g) node calculator/tests/settings-e2e.cjs
-// Every control of the Settings panel on tests/data/descriptives.csv: the chips take you to their control; the weight
-// list has numeric variables only; names typed and left with Tab are taken (weight, strata, PSU) and the focus moves
-// on; ↓ / Enter / Escape in the lists; missing codes change the variable list's counts, "clear" is a button; the α
-// chip and the CI follow alpha; auto-screen On / Off; stars; font, size and palette survive a reload; Stata / R;
-// Escape and Done close the panel; Close dataset asks when there are unsaved changes. GM26_SHOTS=dir saves screenshots.
+// Settings is a menu under its button (build .151) with four parts: Analysis, Display, Themes, Colour & comfort. On
+// tests/data/descriptives.csv: opening it moves nothing on the page; every part fits and is short; the weight list has
+// numeric variables only; names typed and left with Tab are taken (weight, strata, PSU) and the focus moves on; ↓ /
+// Enter / Escape in the lists; missing codes change the variable list's counts, "clear" is a button; the CI follows
+// alpha; finding codes is a tick box; stars; Stata / R; font, size and palette survive a reload; Escape, a click
+// outside and the button close it; Close dataset asks when there are unsaved changes; on a phone the menu stays inside
+// the window. GM26_SHOTS=dir saves screenshots.
 const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const shots = process.env.GM26_SHOTS || '', csv = path.resolve(__dirname, 'data/descriptives.csv');
@@ -22,70 +24,72 @@ const { chromium } = require('playwright'); const path = require('path');
   await p.locator('button.mf-nav[data-nav="tests"]').click(); await p.waitForTimeout(300);
   await p.evaluate(() => [...document.querySelectorAll('button,a')].find(e => e.offsetParent && /^Descriptive statistics/.test(e.textContent.trim())).click()); await p.waitForTimeout(500);
   await pickVar('x');
-  const settings = p.getByRole('button', { name: /Settings/ }).first();
-  await settings.click(); await p.waitForTimeout(400);
-  const panel = p.locator('.mf-settings-view').locator('xpath=..');
+  const settings = p.locator('.mf-setwrap > button'), panel = p.locator('.mf-settings');
+  const open = async part => { if (!await panel.count()) { await settings.click(); await p.waitForTimeout(300); } if (part) { await panel.getByRole('tab', { name: part }).click(); await p.waitForTimeout(200); } };
+  const places = q => q.evaluate(() => [...document.querySelectorAll('.mf-commandgroup button, .mf-docktab, .mf-railbtn, .gm-ifbar, .mf-main section')].filter(e => e.offsetParent && !e.closest('.mf-settings')).map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(','); }).join(' '));
 
-  // chips go to their control
-  await panel.getByRole('button', { name: /^Unweighted$/ }).click(); await p.waitForTimeout(300);
-  check(/Weight variable/.test(await act()), 'the weight chip goes to the weight box');
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  await panel.getByRole('button', { name: /^α = 0\.05$/ }).click(); await p.waitForTimeout(300);
-  check(/BUTTON \.05/.test(await act()), 'the α chip goes to the alpha buttons');
+  // the menu: nothing on the page moves; four parts; each is short
+  const before = await places(p); await open();
+  check(await settings.getAttribute('aria-expanded') === 'true' && await places(p) === before, 'opening Settings moves nothing on the page');
+  check((await panel.getByRole('tab').allTextContents()).join('|') === 'Analysis|Display|Themes|Colour & comfort', 'four parts: Analysis, Display, Themes, Colour & comfort');
+  for (const part of ['Display', 'Themes', 'Colour & comfort', 'Analysis']) { await open(part); const bx = await panel.boundingBox(); check(bx.height < 420 && bx.x >= 0 && bx.x + bx.width <= 1600 && await panel.locator('[role=tab][aria-selected=true]').textContent() === part, part + ' is ' + Math.round(bx.height) + ' px tall and inside the window'); }
   // weight: numeric variables only; a typed name + Tab is taken and the focus moves on
   await p.getByLabel('Weight variable').focus(); await p.waitForTimeout(300);
   const names = await p.locator('[data-pk-list] [data-kb] span:first-child').allInnerTexts();
   check(names.includes('w') && !names.includes('grp'), 'the weight list has numeric variables only (no grp)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   await p.getByLabel('Weight variable').fill('w'); await p.keyboard.press('Tab'); await p.waitForTimeout(500);
-  check(/Weight: w/.test(await body()) && /Survey strata/.test(await act()), 'w + Tab sets the weight and moves to Strata');
+  const val = l => p.getByLabel(l).inputValue();
+  check(await val('Weight variable') === 'w' && /Survey strata/.test(await act()), 'w + Tab sets the weight and moves to Strata');
   check(/MEAN 49\.02/.test(await body()) && /WEIGHTED BY W/.test(await body()), 'the descriptives use the weight (mean 49.02)');
   await p.keyboard.type('grp'); await p.keyboard.press('Tab'); await p.waitForTimeout(400); await p.keyboard.type('hijos'); await p.keyboard.press('Tab'); await p.waitForTimeout(500);
-  check(/Survey design: strata grp · PSU hijos/.test(await body()) && /Missing codes/.test(await act()), 'strata and PSU typed with Tab');
+  check(await val('Survey strata') === 'grp' && await val('Survey PSU (primary sampling unit)') === 'hijos' && /Missing codes/.test(await act()), 'strata and PSU typed with Tab');
   check(/STRATA \/ PSU IN SETTINGS ARE USED BY REGRESSION/.test(await body()), 'the CI note says the strata / PSU are not used by it');
   // keyboard in a list: ↓ opens and moves, Enter picks and comes back, Escape closes the list before the panel
   await p.getByLabel('Weight variable').focus(); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   await p.keyboard.press('ArrowDown'); await p.waitForTimeout(250); check(await lists() === 1, '↓ opens the list');
   await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(150); const row = await act();
   await p.keyboard.press('Enter'); await p.waitForTimeout(500);
-  check(/DIV x/.test(row) && /Weight: x/.test(await body()) && /Weight variable/.test(await act()) && await lists() === 0, '↓ ↓ Enter picks x and the focus comes back to the box');
+  check(/DIV x/.test(row) && await val('Weight variable') === 'x' && /Weight variable/.test(await act()) && await lists() === 0, '↓ ↓ Enter picks x and the focus comes back to the box');
   await p.keyboard.press('ArrowDown'); await p.waitForTimeout(250); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
-  check(await lists() === 0 && await p.locator('.mf-settings-view').count() === 1, 'Escape closes the list first');
+  check(await lists() === 0 && await panel.count() === 1, 'Escape closes the list first');
   await p.getByLabel('Weight variable').fill('UNW'); await p.waitForTimeout(250); check(await lists() === 1, 'typing reopens the list');
   await p.locator('[data-pk-list] div', { hasText: /UNWEIGHTED/ }).first().click(); await p.waitForTimeout(500);
-  check(/Unweighted/.test(await body()), 'UNWEIGHTED with the mouse');
+  check(await val('Weight variable') === '' && await panel.count() === 1, 'UNWEIGHTED with the mouse; Settings stays open');
   for (const [lab, none] of [['Survey strata', /NONE/], ['Survey PSU (primary sampling unit)', /NONE/]]) { await p.getByLabel(lab).click(); await p.waitForTimeout(250); await p.locator('[data-pk-list] div', { hasText: none }).first().click(); await p.waitForTimeout(400); }
-  check(!/Survey design:/.test(await body()), 'strata and PSU back to none');
+  check(await val('Survey strata') === '' && await val('Survey PSU (primary sampling unit)') === '', 'strata and PSU back to none');
   // missing codes: the variable list counts follow; clear is a button
-  await panel.getByRole('button', { name: 'Off', exact: true }).click(); await p.waitForTimeout(500);
-  check(/CODES KEPT AS DATA/.test(await body()), 'auto-screen Off');
+  const find = panel.getByRole('checkbox', { name: 'Auto-screen missing-data codes' }); check(await find.isChecked(), 'finding missing codes is on by default');
+  await find.uncheck(); await p.waitForTimeout(500);
+  check(/CODES KEPT AS DATA/.test(await body()), 'finding codes off: the codes are kept as data');
   await p.getByLabel('Missing codes').fill('99'); await panel.getByRole('button', { name: /^Set$/i }).click(); await p.waitForTimeout(600);
   await pickVar('codes');
   check(/codes 291 valid · 7 lvls/.test(await body()) && /N VALID 291/.test(await body()), 'Set 99: the variable list says 291 valid · 7 levels, as the tab');
-  await panel.getByRole('button', { name: 'clear', exact: true }).click(); await p.waitForTimeout(400);
+  await open('Analysis'); await panel.getByRole('button', { name: 'clear', exact: true }).click(); await p.waitForTimeout(400);
   check(!/ACTIVE:/.test(await body()) && /codes 300 valid/.test(await body()), 'clear (a button) removes the codes');
-  await panel.getByRole('button', { name: 'On', exact: true }).click(); await p.waitForTimeout(500);
-  check(/1 VAR SCREENED/.test(await body()) && /codes 291 valid/.test(await body()), 'auto-screen On screens 99 again');
-  await pickVar('x');
+  await find.check(); await p.waitForTimeout(500);
+  check(/1 VAR SCREENED/.test(await body()) && /codes 291 valid/.test(await body()), 'finding codes on screens 99 again');
+  await pickVar('x'); await open('Analysis');
   // alpha, stars, commands
   await panel.getByRole('button', { name: '.10', exact: true }).click(); await p.waitForTimeout(400);
-  check(/α = 0\.10/.test(await body()) && /90% CI LO/.test(await body()), 'α .10: chip 0.10 and a 90% CI');
+  check(/90% CI LO/.test(await body()), 'α .10: a 90% CI');
   check(await p.evaluate(() => document.querySelector('[aria-label="Significance level (alpha)"] [aria-pressed="true"]').textContent) === '.10', 'aria-pressed follows alpha');
   await panel.getByRole('button', { name: '.05', exact: true }).click();
   await panel.getByRole('button', { name: '.10 .05 .01' }).click(); await p.waitForTimeout(200);
   check(await p.evaluate(() => document.querySelector('[aria-label="Significance stars"] [aria-pressed="true"]').textContent) === '.10 .05 .01', 'stars .10 .05 .01');
   await panel.getByRole('button', { name: '.05 .01 .001' }).click();
-  await panel.getByRole('button', { name: 'R', exact: true }).click(); await p.waitForTimeout(200); check(/Commands: R/.test(await body()), 'commands in R');
+  await panel.getByRole('button', { name: 'R', exact: true }).click(); await p.waitForTimeout(200); check(await panel.getByRole('button', { name: 'R', exact: true }).getAttribute('aria-pressed') === 'true', 'commands in R');
   await panel.getByRole('button', { name: 'Stata', exact: true }).click(); await p.waitForTimeout(200);
   // view
-  await panel.getByRole('button', { name: 'Serif', exact: true }).click(); await panel.getByRole('button', { name: 'Large', exact: true }).click(); await panel.getByRole('button', { name: 'Night', exact: true }).click(); await p.waitForTimeout(400);
+  await open('Display'); await panel.getByRole('button', { name: 'Serif', exact: true }).click(); await panel.getByRole('button', { name: 'Large', exact: true }).click(); await open('Themes'); await panel.getByRole('button', { name: 'Original palettes' }).click(); await p.waitForTimeout(200); await panel.getByRole('button', { name: 'Night', exact: true }).click(); await p.waitForTimeout(400);
   const look = () => p.evaluate(() => getComputedStyle(document.body).fontFamily.split(',')[0] + '|' + getComputedStyle(document.documentElement).getPropertyValue('--c194F39').trim());
   const l1 = await look(); check(/Georgia/.test(l1), 'Serif font applied (' + l1 + ')');
   if (shots) await p.screenshot({ path: path.join(shots, 'settings-night.png') });
-  // close: Escape, Done; Close dataset asks
-  await p.keyboard.press('Escape'); await p.waitForTimeout(300); check(await p.locator('.mf-settings-view').count() === 0, 'Escape closes Settings');
-  await settings.click(); await p.waitForTimeout(300); await panel.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(300);
-  check(await p.locator('.mf-settings-view').count() === 0, 'Done closes Settings');
+  // close: Escape, a click outside, the button itself; Close dataset asks
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); check(await panel.count() === 0, 'Escape closes Settings');
+  await open('Display'); await p.mouse.click(5, 900); await p.waitForTimeout(300); check(await panel.count() === 0, 'a click outside closes it');
+  await open(); check(await panel.locator('[role=tab][aria-selected=true]').textContent() === 'Display', 'it opens again on the part last used');
+  await settings.click(); await p.waitForTimeout(300); check(await panel.count() === 0, 'the button closes it');
   // the console page (Ctrl+K) holds the command line; Ctrl+K again returns to the page
   await p.keyboard.press('Control+k'); await p.waitForTimeout(600); const box = p.locator('input.cp-in').first();
   await box.fill('generate z = 1'); await box.press('Enter'); await p.waitForTimeout(700); await p.keyboard.press('Control+k'); await p.waitForTimeout(700);
@@ -97,6 +101,11 @@ const { chromium } = require('playwright'); const path = require('path');
   await p2.goto('file://' + path.resolve(__dirname, '../index.html')); await p2.waitForTimeout(2500); // (the first tab keeps its unsaved-changes guard)
   const l2 = await p2.evaluate(() => getComputedStyle(document.body).fontFamily.split(',')[0] + '|' + getComputedStyle(document.documentElement).getPropertyValue('--c194F39').trim());
   check(l2 === l1, 'font, size and palette kept when the page opens again (' + l2 + ')');
+  // a phone: the menu is inside the window, the page does not scroll sideways
+  await p2.setViewportSize({ width: 390, height: 844 }); await p2.locator('input[type=file]').first().setInputFiles(csv); await p2.waitForSelector('.mf-main', { state: 'attached' }); await p2.waitForTimeout(900);
+  await p2.locator('.mf-setwrap > button').click(); await p2.waitForTimeout(400); const wide = [];
+  for (const part of ['Analysis', 'Display', 'Themes', 'Colour & comfort']) { await p2.locator('.mf-settings').getByRole('tab', { name: part }).click(); await p2.waitForTimeout(150); const bx = await p2.locator('.mf-settings').boundingBox(); if (bx.x < 0 || bx.x + bx.width > 390 || bx.y + bx.height > 844 || await p2.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) wide.push(part + ' ' + JSON.stringify(bx)); }
+  check(!wide.length, 'on a phone every part fits the window' + (wide.length ? ': ' + wide.join('; ') : ''));
   await p2.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
   check(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

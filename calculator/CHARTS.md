@@ -18,6 +18,26 @@ independent scales, labels, titles, font size, filled-mark patterns, automatic/m
 axis ranges, PNG/SVG downloads, full chart-table copy and existing plot history/report
 exports. Per-page configuration, including uploaded boundaries, is saved in sessions.
 
+## Chart colours (build .151)
+
+**Settings ▾ ▸ Colour & comfort ▸ Chart colours** sets the colours of every chart in the program, wherever it is drawn
+(Tests, Regression, Time series, Networks, Text analysis, Predict, Charts, maps):
+
+- **Standard**: GM26's own colours, as before.
+- **Colour-blind safe**: Okabe and Ito's set (blue, orange, sky blue, vermillion …). The first five standard colours are
+  hard to tell apart for some readers (green and brown-grey are 4 apart in CIEDE2000 under red–green colour blindness,
+  below what the eye separates easily); in this set no two of the first five are closer than 10 under any kind of colour
+  blindness. A green–rust scale (a map, a heat map) becomes a blue–rust one.
+- **Greyscale**: greys of clearly different lightness, for printing. The correlation matrix turns grey as well; a grey
+  scale cannot show the sign of a correlation, so read it from the number in the cell.
+
+The page repaints each chart after drawing it (`gmChartPass` in `src/shell-themes.js`), so PNG and SVG downloads, *Pin to
+report*, *Copy for Word* and the Plots pane carry the same colours, and a chart already in the pane is replaced by its
+new version instead of being kept twice (unless it was edited there). White labels on a bar turn dark where the new colour
+is light. What is chosen for one chart wins and is left alone: a palette or a group's colour under **Customize ▸ Colors**,
+a map's colour scheme, or a **Plot color** chosen on the page. Four of the Colour & comfort themes and Greyscale bring
+their own choice until one is made here.
+
 ## Calculation scope
 
 - Filters and missing-code rules use the calculator's existing aligned data arrays.

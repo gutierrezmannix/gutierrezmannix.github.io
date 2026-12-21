@@ -71,8 +71,8 @@
   // in f/l, in #/#: a mask of observation numbers (or null)
   ceInMask(s) {
     const m = String(s).match(/\s+in\s+(-?\d+|f)(?:\s*\/\s*(-?\d+|l))?(?=\s|,|$)/i); if (!m) return null;
-    const N = this._raw.n, pos = x => /^f$/i.test(x) ? 1 : /^l$/i.test(x) ? N : Number(x) < 0 ? N + Number(x) + 1 : Number(x), a = pos(m[1]), b = m[2] ? pos(m[2]) : a, mk = new Uint8Array(N);
-    for (let i = Math.max(1, a); i <= Math.min(N, b); i++) mk[i - 1] = 1; return { mk, text: m[0] };
+    const P = this.obsPos ? this.obsPos() : null, N = P ? P.N : this._raw.n, pos = x => /^f$/i.test(x) ? 1 : /^l$/i.test(x) ? N : Number(x) < 0 ? N + Number(x) + 1 : Number(x), a = pos(m[1]), b = m[2] ? pos(m[2]) : a, mk = new Uint8Array(this._raw.n);
+    for (let i = Math.max(1, a); i <= Math.min(N, b); i++) mk[P ? P.idx[i - 1] : i - 1] = 1; return { mk, text: m[0] };
   }
 
   // ---------- factor-variable terms ----------
@@ -238,7 +238,7 @@
       let sw = 0, nS = 0; for (let i = 0; i < N0; i++) if (sample[i]) { sw += w ? w[i] : 1; nS++; }
       let rss = 0, tss = 0, ybar = 0; for (let i = 0; i < N0; i++) if (sample[i]) ybar += (w ? w[i] : 1) * e.y[i]; ybar /= sw;
       for (let i = 0; i < N0; i++) if (sample[i]) { const wi = (w ? w[i] : 1) * nS / sw, r = e.y[i] - this.ceXb(e, i); rss += wi * r * r; tss += wi * (e.y[i] - ybar) * (e.y[i] - ybar); }
-      e.ll = -0.5 * nS * (Math.log(2 * Math.PI) + Math.log(rss / nS) + 1); e.ll0 = -0.5 * nS * (Math.log(2 * Math.PI) + Math.log(tss / nS) + 1); e.rmse = M.rmse;
+      e.ll = -0.5 * nS * (Math.log(2 * Math.PI) + Math.log(rss / nS) + 1); e.ll0 = -0.5 * nS * (Math.log(2 * Math.PI) + Math.log(tss / nS) + 1); e.rmse = M.rmse; e.rss = rss; e.mss = tss - rss;
     } else { e.ll = M.ll; e.ll0 = M.llNull; }
     if (svy) { e.ll = NaN; e.ll0 = NaN; }
     e.rank = cols.filter(c => !c.omit).length;

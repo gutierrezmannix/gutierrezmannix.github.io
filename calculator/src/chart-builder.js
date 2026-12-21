@@ -541,7 +541,7 @@
     this.setState(s => ({ cbColors: Object.assign({}, s.cbColors, { [v]: Object.assign({}, (s.cbColors || {})[v] || {}, { [key]: hex }) }) }));
   }
   cbOptions(id, res, c) {
-    const S = this.state, E = this._E, roles = res.roles || {}, pal = E.CB_PALETTES[c.palette || 'sendero'] || E.CB_PALETTES.sendero;
+    const S = this.state, E = this._E, roles = res.roles || {}, pal = E.CB_PALETTES[c.palette || this.gmCbPal()] || E.CB_PALETTES.sendero;
     const pal2 = c.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
     const merge = (v, own) => Object.assign({}, this.cbNameMap(v), own || {});
     const statT = { count: 'Number of rows', percent: '% of rows', mean: 'Mean of ' + (c.y || ''), sum: 'Sum of ' + (c.y || '') }[c.stat || 'count'];
@@ -609,7 +609,7 @@
         if (m.type === 'xy' && m.subtitle && !c.subtitle) oo.subtitle = m.subtitle;
         try {
           const sc = E.cbScene(m, oo); (this._plotName || (this._plotName = {}))[key] = (oo.title || 'Chart') + (m.panel != null ? ' — ' + m.panel : '');
-          figs.push(h('figure', { key, className: 'cb-fig' }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': oo.description || oo.title || 'Chart', ref: this.svgRef(key), dangerouslySetInnerHTML: { __html: sc.markup } }), this.tlExportRow(key, String(oo.title || 'chart').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + (models.length > 1 ? '-' + (i + 1) : ''))));
+          figs.push(h('figure', { key, className: 'cb-fig' }, h('svg', { viewBox: '0 0 ' + sc.width + ' ' + sc.height, role: 'img', 'aria-label': oo.description || oo.title || 'Chart', 'data-gm-own': this.gmOwn(c, (res.roles || {}).series, (res.roles || {}).cats), ref: this.svgRef(key), dangerouslySetInnerHTML: { __html: sc.markup } }), this.tlExportRow(key, String(oo.title || 'chart').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + (models.length > 1 ? '-' + (i + 1) : ''))));
         } catch (e) { errs.push(e.message); }
       });
       // GM26 .95: under a mean score, the answers left out of it, as a % each time (they are not hidden)
@@ -666,7 +666,7 @@
           s.role === 'cats' && s.keys.length > 1 ? h('label', { className: 'cb-check' }, h('input', { type: 'checkbox', checked: !!c.eachColor, onChange: e => this.cbSet({ eachColor: e.target.checked }) }), 'A different color for each bar') : null)) : h('p', { className: 'tl-hint' }, 'This chart uses one color — pick it from a palette, or set the main color in Settings.'),
           sw.length ? h('span', { className: 'tl-hint' }, 'Colors are kept for each variable, so the same category has the same color in every chart.') : null),
         h('div', { className: 'tl-col' },
-          this.tlField('Palette', h('div', { className: 'tl-row' }, [['sendero', 'GM26'], ['okabe', 'Colorblind-safe'], ['gray', 'Grays for printing'], ['bold', 'Bold']].map(([k, t]) => h('button', { key: k, type: 'button', className: 'tl-chip cb-pal' + ((c.palette || 'sendero') === k ? ' on' : ''), 'aria-pressed': (c.palette || 'sendero') === k ? 'true' : 'false', onClick: () => this.cbSet({ palette: k }) }, E.CB_PALETTES[k].slice(0, 4).map((col, j) => h('i', { key: j, style: { background: col } })), t)))),
+          this.tlField('Palette', h('div', { className: 'tl-row' }, [['sendero', 'GM26'], ['okabe', 'Colorblind-safe'], ['gray', 'Grays for printing'], ['bold', 'Bold']].map(([k, t]) => h('button', { key: k, type: 'button', className: 'tl-chip cb-pal' + ((c.palette || this.gmCbPal()) === k ? ' on' : ''), 'aria-pressed': (c.palette || this.gmCbPal()) === k ? 'true' : 'false', onClick: () => this.cbSet({ palette: k }) }, E.CB_PALETTES[k].slice(0, 4).map((col, j) => h('i', { key: j, style: { background: col } })), t)))),
           sw.length ? this.tlField('Highlight one', this.tlSelect(c.highlight || '', [['', 'Nothing — all in color']].concat(sw[0].keys.slice(0, 40).map(k => [String(k), this.cbDisplay(sets, sw[0].role, k)])), v => this.cbSet({ highlight: v }), 'Highlight one')) : null,
           sw.length && sw.some(s => s.role === 'series') && models.some(m => m.type === 'xy') ? this.tlField('Line style', h('div', { className: 'tl-row' }, this.cbSeg('lineWidth', [['thin', 'Thin'], ['normal', 'Normal'], ['thick', 'Thick']], 'normal', 'Line width'), this.cbCheck('markers', 'Dots on the lines', true))) : null,
           this.cbCheck('patterns', 'Add patterns to filled areas (for black-and-white printing)')));
@@ -713,7 +713,7 @@
   cbKeySetsLite(v) { return [{ role: 'series', map: this.cbNameMap(v) }]; }
   cbDisplay(sets, role, k) { const s = sets.find(x => x.role === role) || sets[0]; const n = s && s.map && s.map[k]; return n != null && String(n).trim() !== '' ? String(n) : (k === 'All' ? 'All' : String(k)); }
   cbColorOf(s, k, i, c) {
-    const E = this._E, pal = E.CB_PALETTES[c.palette || 'sendero'] || E.CB_PALETTES.sendero, S = this.state;
+    const E = this._E, pal = E.CB_PALETTES[c.palette || this.gmCbPal()] || E.CB_PALETTES.sendero, S = this.state;
     const own = Object.assign({}, this.cbColorMap(s.v), c.colors || {}); if (own[k]) return own[k];
     const base = c.palette ? pal : [S.chartColor || pal[0], ...pal.filter(x => x.toLowerCase() !== String(S.chartColor || pal[0]).toLowerCase())];
     if (s.role === 'cats') return base[(c.eachColor ? i : 0) % base.length];
@@ -784,7 +784,7 @@
       h('div', { className: 'tl-col' }, this.tlField('Number format', seg('fmt', [['auto', 'Automatic'], ['full', '17,500'], ['k', '17.5k']], 'auto', 'Number format')), this.tlField('Decimals', seg('decimals', [['', 'Auto'], ['0', '0'], ['1', '1'], ['2', '2']], '', 'Decimals'))));
     else body = h('div', { className: 'cb-pane' },
       h('div', { className: 'tl-col' }, o.sets.filter(s => s.colorable && s.keys.length).map(s => h('div', { key: s.role, className: 'cb-swatches' }, s.keys.slice(0, 40).map((k, i) => h('label', { key: k, className: 'cb-swatch' }, h('input', { type: 'color', value: (s.colors && s.colors[k]) || o.colorOf(k, i), 'aria-label': 'Color for ' + k, onChange: e => { if (s.v && k !== 'Total') this.cbRecolor(s.v, String(k), e.target.value); else set({ colors: Object.assign({}, cfg.colors, { [k]: e.target.value }) }); } }), h('span', null, (s.map[k] && String(s.map[k]).trim()) || String(k))))))),
-      h('div', { className: 'tl-col' }, this.tlField('Palette', h('div', { className: 'tl-row' }, [['sendero', 'GM26'], ['okabe', 'Colorblind-safe'], ['gray', 'Grays for printing'], ['bold', 'Bold']].map(([k, t]) => h('button', { key: k, type: 'button', className: 'tl-chip cb-pal' + ((cfg.palette || 'sendero') === k ? ' on' : ''), 'aria-pressed': (cfg.palette || 'sendero') === k ? 'true' : 'false', onClick: () => set({ palette: k }) }, E.CB_PALETTES[k].slice(0, 4).map((c, j) => h('i', { key: j, style: { background: c } })), t))))));
+      h('div', { className: 'tl-col' }, this.tlField('Palette', h('div', { className: 'tl-row' }, [['sendero', 'GM26'], ['okabe', 'Colorblind-safe'], ['gray', 'Grays for printing'], ['bold', 'Bold']].map(([k, t]) => h('button', { key: k, type: 'button', className: 'tl-chip cb-pal' + ((cfg.palette || this.gmCbPal()) === k ? ' on' : ''), 'aria-pressed': (cfg.palette || this.gmCbPal()) === k ? 'true' : 'false', onClick: () => set({ palette: k }) }, E.CB_PALETTES[k].slice(0, 4).map((c, j) => h('i', { key: j, style: { background: c } })), t))))));
     return h('div', { className: 'tl cb cb-mini' }, h('section', { className: 'tl-panel cb-custom' }, h('div', { className: 'cb-ctitle' }, h('h3', null, 'Customize this chart'), o.open ? h('button', { type: 'button', className: 'tl-link', style: { marginLeft: 'auto' }, onClick: o.open }, 'More options in Charts →') : null), tabs, body));
   }
   // ---- charts in the analysis tabs: a link under each opens the same chart in the Charts tab, ready to customize

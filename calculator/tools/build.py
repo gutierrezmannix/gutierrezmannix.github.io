@@ -38,7 +38,7 @@ ROOT = TOOLS.parent
 APP = ROOT / 'src' / 'app'
 PAGE = ROOT / 'index.html'
 ENGINE = '7f0c6180-e6c1-4faf-bd4a-6b2fddc15715'
-BUILD = '2026-12-21.150'
+BUILD = '2026-12-21.151'
 LANGS = ['es', 'en', 'pt', 'fr']
 SCRIPT = r'<script type="__bundler/{}">(.*?)</script>'
 COMPONENT = re.compile(r'(<script type="text/x-dc"[^>]*>)(.*?)(</script>)', re.S)
@@ -244,6 +244,53 @@ def sync_analysis_engine(e):
     return e[:a] + analysis_engine.integrate_engine('').strip() + e[b:]
 
 
+# build .151: a colour written as #194F39 in the page's styles could not be changed by a palette or a theme, so some text
+# stayed dark on the dark ones. On the way into index.html every such colour becomes var(--c194F39,#194F39): without a
+# palette it is the same colour as before. What must keep its colour whatever the theme is listed in KEEP_COLOUR: the
+# site's own bar, colour pickers, the white ground of drawings, and small parts that bring both their text and ground.
+KEEP_COLOUR = re.compile(r'data-gm-theme|data-gm-charts|site-back|mf-ginkgo|type=color|\.tl-svg|cm-charts figure|\.nl-map|\.pe-preview|\.mf-zoom-stage|\.cr-scale|\.cr-cell|\.tl-code|\.mf-tip|\.mf-badge|\.mf-plotnew')
+_THEMED_PROP = re.compile(r'^\s*(color|background(-color)?|border(-(top|right|bottom|left|block|inline))?(-color)?|outline(-color)?|box-shadow|scrollbar-color)\s*:')
+
+
+def themed_colours(template):
+    """→ the template with the fixed colours of its <style> blocks as page colours, and the set of those colours."""
+    used = set()
+
+    def token(m):
+        if m.group(1):
+            return m.group(0)
+        h = m.group(2).upper()
+        h = ''.join(c * 2 for c in h) if len(h) == 3 else h
+        used.add(h)
+        return f'var(--c{h},#{h})'
+
+    def rule(m):
+        sel = re.sub(r'/\*.*?\*/', '', m.group(1), flags=re.S)
+        if KEEP_COLOUR.search(sel) or sel.strip() == ':root':
+            return m.group(0)
+        decls = re.split(r';(?![^()]*\))', m.group(2))
+        return m.group(1) + '{' + ';'.join(re.sub(r'(var\([^()]*\))|#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Fa-f])', token, d) if _THEMED_PROP.match(re.sub(r'/\*.*?\*/', '', d, flags=re.S)) else d for d in decls) + '}'
+
+    def sheet(m):
+        css, out, i = m.group(2), [], 0
+        # what is printed stays dark on white
+        for p in re.finditer(r'@media print\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}', css):
+            out += [re.sub(r'([^{}]+)\{([^{}]*)\}', rule, css[i:p.start()]), p.group(0)]
+            i = p.end()
+        return m.group(1) + ''.join(out) + re.sub(r'([^{}]+)\{([^{}]*)\}', rule, css[i:]) + m.group(3)
+
+    page = re.sub(r'(<style[^>]*>)(.*?)(</style>)', sheet, template, flags=re.S)
+    return page, used | set(re.findall(r'var\(--c([0-9A-F]{6})\b', page))
+
+
+def palette_hexes(component, used):
+    """The component recolours the colours in DL_HEX: add the ones found in the styles."""
+    m = re.search(r'const DL_HEX = (\[[^\]]*\]);', component)
+    have = json.loads(m.group(1))
+    used = used | set(re.findall(r'var\(--c([0-9A-F]{6})\b', component))
+    return component[:m.start(1)] + json.dumps(have + sorted(used - set(have)), separators=(',', ':')) + component[m.end(1):]
+
+
 def build():
     shell, template, component, engine, assets, ext = load_app()
     template, component, engine = integrate(template, component, engine)
@@ -262,7 +309,8 @@ def build():
         else:
             entry = {'mime': a['mime'], 'compressed': a['compressed'], 'data': base64.b64encode((APP / a['file']).read_bytes()).decode()}
             manifest[uid] = entry
-    h = pack(shell, manifest, join_component(template, component), ext)
+    page_template, used = themed_colours(template)
+    h = pack(shell, manifest, join_component(page_template, palette_hexes(component, used)), ext)
     h = re.sub(r'2026-1[0-2]-\d{2}\.\d+', BUILD, h)
     return h, template, component, engine
 

@@ -1,6 +1,6 @@
-# Themes — build .140
+# Themes — builds .140, .151
 
-**Settings ▸ Theme** offers 28 looks for the frame around the work. **Original** is the default and is the page exactly
+**Settings ▾ ▸ Themes** offers 28 looks for the frame around the work, and **Colour & comfort** eight more (below). **Original** is the default and is the page exactly
 as it was; the others restyle only the shell. They change the buttons and how they are shaded and textured, the colours,
 the frames, tabs and menus, the variable panel, and the typeface of the buttons on the analysis pages, the menus and
 headings.
@@ -10,11 +10,36 @@ page opens again, in that browser only.
 
 | Group | Themes |
 | --- | --- |
-| Default | Original |
+| GM26 colours (13) | Original, and the 12 of the last row |
 | Modern (15) | Pill & Tint · Indigo Workspace · Midnight Lime · Aurora Glass · Pop Blocks · Clay Candy · Mono Studio · Cobalt · Coral Sunrise · Material You · Navy & Mint · Sunburst · Ruby · Gradient Line · Neon Night |
 | In GM26's own colours (12) | Letterpress · Field Notebook · Bold Academic · Soft Clay · Frosted Glass · Night Studio · Varsity Orange · Desktop Classic · Swiss Grid · Forest Ledger · Material Tonal · Mesa |
 
+| Colour & comfort (8, build .151) | Okabe–Ito · Blue & Amber · Teal & Rose · Cividis · Greyscale · Soft Dim · Warm Paper · Max Contrast |
+
 Each card in Settings shows the theme's name and five colours; its tooltip describes it.
+
+## Colour & comfort (build .151)
+
+These eight are for colour vision and light sensitivity (`SETTINGS.md` says whom each is made for). They share one plain
+layout, `comfort()` in `src/themes/themes.mjs`, and differ from the other themes in two ways:
+
+- **`pal`**: they recolour the page itself, results included, through `palColor` (the function behind the Original
+  palettes): `resaca`, `gray`, and three new ones, `dim`, `paper` and `max`.
+- **`charts`**: Okabe–Ito, Blue & Amber, Teal & Rose and Cividis bring the colour-blind-safe chart colours, Greyscale the
+  grey ones, until a choice is made in Settings (`CHARTS.md`).
+
+How they were checked: the action colour and the accent colour of each theme were compared under simulated protanopia,
+deuteranopia and tritanopia (Machado, Oliveira & Fernandes 2009, at full severity) with the CIEDE2000 difference; the
+smallest is 21. Every text on nine screens (results, tables, a fitted regression and its checks, a chart, Browse,
+Tests) was then measured in the browser under each theme and each Original palette: none falls below 4.5 : 1 where it was
+above it in Original.
+
+That check found an older fault. Part of the page's styles named their colours directly (`#194F39`), so no palette could
+change them: on those nine screens 98 texts read below 4.5 : 1 under Night and as many under Terminal, mostly on the
+Regression page (dark text left on a dark ground). `tools/build.py` now turns every such colour into a page colour on the way into `index.html`
+(`themed_colours`): `var(--c194F39,#194F39)` is the same colour as before in Original, and follows any palette. What must
+keep its colour is listed there in `KEEP_COLOUR` (the site bar, colour pickers, the white ground of drawings). A test
+fails if a fixed colour comes back.
 
 ## How it works
 
@@ -114,6 +139,14 @@ The report goes to the system's temporary folder unless a path is given: run on 
 so it does not belong in the repository.
 
 Results of the audit for build .140 are in the section below.
+
+## Audit results, build .151
+
+The eight Colour & comfort themes, with their palettes on, on 143 screens at 1440 px: nothing covered, hidden, unthemed,
+moved or resized, no overflow, no error strip and no page error. One label was low, the row numbers of the console's
+Review list (3.85 : 1 in Original too, 3.58 in Warm Paper); they are darker now in every look. `--sweep` over the same
+eight: at every width from 800 to 1500 px every toolbar button and tab is where it is in Original, with Settings open as
+well. The audit now switches a theme on as Settings does, so a theme's palette is measured too.
 
 ## Audit results, build .140
 
