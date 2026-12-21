@@ -40,11 +40,15 @@
       chi2: () => x[1] <= 0 ? 0 : 1 - E.pChi2(x[1], x[0]),
       ftail: () => E.pF(x[2], x[0], x[1]), invftail: () => this.cqInv(f => E.pF(f, x[0], x[1]), x[2], 0, 1e6, false),
       max: () => Math.max(...x.filter(Number.isFinite)), min: () => Math.min(...x.filter(Number.isFinite)),
-      round: () => A > 1 ? Math.round(x[0] / x[1]) * x[1] : Math.round(x[0]), mod: () => x[0] - x[1] * Math.floor(x[0] / x[1]),
+      round: () => { const y = A > 1 ? x[1] : 1, q = x[0] / y; return Math.sign(q) * Math.round(Math.abs(q)) * y; }, mod: () => x[0] - x[1] * Math.floor(x[0] / x[1]),
       comb: () => { let r = 1; for (let i = 1; i <= x[1]; i++) r = r * (x[0] - x[1] + i) / i; return Math.round(r); },
       floor: () => Math.floor(x[0]), ceil: () => Math.ceil(x[0]), int: () => Math.trunc(x[0]), trunc: () => Math.trunc(x[0]),
       logit: () => Math.log(x[0] / (1 - x[0])), invlogit: () => 1 / (1 + Math.exp(-x[0])), log10: () => Math.log10(x[0]),
       sqrt: () => Math.sqrt(x[0]), ln: () => Math.log(x[0]), log: () => Math.log(x[0]), exp: () => Math.exp(x[0]), abs: () => Math.abs(x[0]),
+      // build .150: the trigonometric and hyperbolic functions, sign() and normalden() (the planning pages' display lines use asin and atanh)
+      asin: () => Math.asin(x[0]), acos: () => Math.acos(x[0]), atan: () => Math.atan(x[0]), atan2: () => Math.atan2(x[0], x[1]), sin: () => Math.sin(x[0]), cos: () => Math.cos(x[0]), tan: () => Math.tan(x[0]),
+      atanh: () => Math.atanh(x[0]), tanh: () => Math.tanh(x[0]), sinh: () => Math.sinh(x[0]), cosh: () => Math.cosh(x[0]), sign: () => Math.sign(x[0]),
+      normalden: () => { const [z, m, sd] = A === 1 ? [x[0], 0, 1] : A === 2 ? [x[0], 0, x[1]] : x; return Math.exp(-0.5 * ((z - m) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI)); },
       missing: () => Number.isFinite(x[0]) ? 0 : 1, lnfactorial: () => { let s = 0; for (let i = 2; i <= x[0]; i++) s += Math.log(i); return s; },
     };
     return F[n] ? F[n]() : undefined;
@@ -61,11 +65,19 @@
     for (const k of Object.keys(Sc)) if (typeof Sc[k] === 'number') s = s.replace(new RegExp('(^|[^\\w.])' + k + '(?![\\w(])', 'g'), (m, a) => a + num(Sc[k]));
     // innermost functions with numeric arguments, until none are left
     for (let k = 0; k < 40; k++) {
-      const m = s.match(/\b([A-Za-z]\w*)\(\s*((?:\(?-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\)?|NaN|\(NaN\))(?:\s*,\s*(?:\(?-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\)?|NaN|\(NaN\)))*)\s*\)/i);
-      if (!m) break;
-      const args = m[2].split(',').map(a => Number(a.replace(/[()\s]/g, ''))), v = this.cqFn(m[1], args);
-      if (v === undefined) return { err: 'unknown function ' + m[1] + '()' };
-      s = s.slice(0, m.index) + num(v) + s.slice(m.index + m[0].length);
+      // build .150: a number argument is bare or in balanced parentheses (ceil((384.1)/1) was read as ceil((384.1) …)
+      const m = s.match(/\b([A-Za-z]\w*)\(\s*((?:\(\s*-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*\)|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?|NaN|\(NaN\))(?:\s*,\s*(?:\(\s*-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*\)|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?|NaN|\(NaN\)))*)\s*\)/i);
+      if (m) {
+        const args = m[2].split(',').map(a => Number(a.replace(/[()\s]/g, ''))), v = this.cqFn(m[1], args);
+        if (v === undefined) return { err: 'unknown function ' + m[1] + '()' };
+        s = s.slice(0, m.index) + num(v) + s.slice(m.index + m[0].length); continue;
+      }
+      // build .150: then the innermost call of a function this list knows whose arguments are arithmetic, such as
+      // atanh(sqrt(2^2/(2^2+48))) (the formula parser has no asin, atanh or invttail): each argument is worked out first
+      const E0 = this._E, m2 = [...s.matchAll(/\b([A-Za-z]\w*)\(((?:[^()A-Za-z_]|\((?:[^()A-Za-z_]|\((?:[^()A-Za-z_]|\([^()A-Za-z_]*\))*\))*\))*)\)/g)].find(x => this.cqFn(x[1], [NaN, NaN, NaN]) !== undefined);
+      if (!m2) break;
+      const vals = m2[2].split(',').map(a => { const p = E0.parseFormula(a.trim(), []); return p.error || !a.trim() ? NaN : E0.evalRPN(p.rpn, () => NaN); });
+      s = s.slice(0, m2.index) + num(this.cqFn(m2[1], vals)) + s.slice(m2.index + m2[0].length);
     }
     if (/NaN/.test(s)) return { v: NaN };
     const E = this._E, p = E.parseFormula(s.replace(/\(\s*(-?[\d.]+(?:e[-+]?\d+)?)\s*\)/gi, '($1)'), []);
@@ -145,6 +157,8 @@
       if (!m[2]) { this.cqPrint(s, ''); fin(); return true; }
       const r = this.cqDisplay(m[2]); if (r.err) return this.cqErr(s, r.err, then); this.cqPrint(s, r.text, 'cat(' + JSON.stringify(r.text) + ')'); fin(); return true;
     }
+    // build .150: power and ciwidth need no data (src/console-power.js)
+    if (this.cwRun && /^(power|ciwidth)(\s|,|$)/i.test(s)) return this.cwRun(s, then);
     if ((m = s.match(/^(quietly|quietl|quiet|quie|qui|capture|captur|captu|capt|cap|noisily|noisil|noisi|nois|noi)\s*:?\s+([\s\S]+)$/i))) {
       const kind = /^q/i.test(m[1]) ? 'q' : /^c/i.test(m[1]) ? 'c' : 'n'; let inner = m[2], noisy = false, mm;
       if (kind === 'n') return inner;

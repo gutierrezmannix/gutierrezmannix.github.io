@@ -2301,7 +2301,7 @@
     "title": "Sample size for precision",
     "question": "How many cases do I need for a given margin of error?",
     "what": "Plans the sample size needed for a normal-approximation margin of error for a mean or proportion.",
-    "use": "Use it to plan a survey that should estimate a mean or share within a chosen margin. In Stata: ciwidth onemean, sd(15) width(4)",
+    "use": "Use it to plan a survey that should estimate a mean or share within a chosen margin. In Stata: ciwidth onemean, sd(50) width(6) knownsd",
     "data": "Use the named planning inputs; a raw dataset is not required.",
     "read": "Read the sample size needed for that margin at your confidence level.",
     "caution": "Check the design, independence assumptions, missing values and diagnostic output. A fitted association alone does not establish causation.",
@@ -2322,7 +2322,7 @@
       }
     ],
     "aliases": "precision Resampling & study planning",
-    "stata": "ciwidth onemean, sd(15) width(4)"
+    "stata": "ciwidth onemean, sd(50) width(6) knownsd"
   },
   {
     "id": "advanced-survey_desc",

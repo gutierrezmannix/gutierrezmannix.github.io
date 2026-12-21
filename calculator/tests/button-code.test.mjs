@@ -61,7 +61,9 @@ function roles(info) {
   }
   return f;
 }
-const OPTS = { summary_t1: { n1: 25, mean1: 10.2, sd1: 3.1, null: 9 }, summary_t2: { n1: 25, mean1: 10.2, sd1: 3.1, n2: 30, mean2: 8.7, sd2: 2.5 }, summary_tp: { pairs: 20, meanDifference: 1.3, sdDifference: 2.2, null: 0 }, bootstrap: { repetitions: 200 }, permutation: { repetitions: 499 } };
+const OPTS = { summary_t1: { n1: 25, mean1: 10.2, sd1: 3.1, null: 9 }, summary_t2: { n1: 25, mean1: 10.2, sd1: 3.1, n2: 30, mean2: 8.7, sd2: 2.5 }, summary_tp: { pairs: 20, meanDifference: 1.3, sdDifference: 2.2, null: 0 }, bootstrap: { repetitions: 200 }, permutation: { repetitions: 499 },
+  // build .150: the planning pages at a given n (the power), except the means page (the sample size)
+  power_prop: { sample: 100 }, power_corr: { sample: 50 }, power_anova: { sample: 30 }, precision: { population: 10000, designEffect: 1.5, responseRate: 0.6 } };
 
 // what each page's logged Stata does in the console today
 const R = 'runs', CM = 'comment';
@@ -74,13 +76,14 @@ const EXPECT = {
   mixed: R, glmm: R, panel_fe: R, panel_re: R, panel_dynamic: /"xtabond2" is not a Stata command/,
   decompose: CM, naive: CM, snaive: CM, drift: CM, ets: CM, arima: CM, sarima: CM, tsreg: CM, ardl: CM, var: CM, vecm: CM, breaks: CM, countts: CM,
   km: R, cox: R, survreg: R, pca: R, efa: R,
-  bootstrap: R, permutation: R, power_t: CM, power_prop: CM, power_corr: CM, power_anova: CM, precision: CM,
+  bootstrap: R, permutation: R, power_t: R, power_prop: R, power_corr: R, power_anova: R, precision: R,   // build .150: power, ciwidth
   survey_desc: R, survey_test: R, impute: R, missing: R,
   ridge: R, lasso: R, elastic: R, tree: CM, classification: CM, kmeans: R, hierarchical: R,
   merge: /cannot open other files/, append: /cannot open other files/, long: R, wide: R, duplicates: R,   // build .145
 };
 // the page's numbers the console must print too (value, significant digits compared)
 const col = (res, title, name) => { const t = (res.tables || []).find(x => x.title === title); if (!t) return []; const j = t.columns.indexOf(name); return t.rows.map(r => r[j]).filter(v => typeof v === 'number'); };
+const pq = (res, name) => { const t = (res.tables || []).find(x => x.title === 'Power and sample size'), row = t && t.rows.find(x => x[0] === name); return row ? row[1] : NaN; };
 const AGREE = {
   prop1: r => col(r, 'Estimates', 'Value').map(v => [v, 4]), binomial: r => col(r, 'Estimates', 'Value').map(v => [v, 4]), prop2: r => col(r, 'Sample proportions', 'Proportion').map(v => [v, 4]),
   fisher: r => col(r, 'Test', 'P').map(v => [v, 3]), mcnemar_exact: r => col(r, 'Exact McNemar test', 'P.exact').map(v => [v, 4]), kruskal: r => col(r, 'Test', 'Statistic').map(v => [v, 4]),
@@ -95,6 +98,10 @@ const AGREE = {
   zeroinfl: r => [...col(r, 'count component', 'Estimate'), ...col(r, 'zero component', 'Estimate')].map(v => [v, 4]), panel_re: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]),
   impute: r => [...col(r, 'Rubin-pooled estimates', 'estimate'), ...col(r, 'Rubin-pooled estimates', 'std.error')].map(v => [v, 4]),   // each coefficient's df only with dftable in Stata
   hierarchical: r => { const k = col(r, 'Cluster membership', 'Cluster'), n = new Map(); k.forEach(v => n.set(v, (n.get(v) || 0) + 1)); return [...n.values()].map(v => [v, 3]); },
+  // build .150: Stata's N per group is the page's n rounded up; at a given n, Stata's t and F powers are the page's, and for
+  // proportions and correlations (other tests in Stata) the logged display line reproduces the page's power
+  power_t: r => [[Math.ceil(pq(r, 'n') - 1e-9), 3]], power_anova: r => [[pq(r, 'power'), 4]], power_prop: r => [[pq(r, 'power'), 6]], power_corr: r => [[pq(r, 'power'), 6]],
+  precision: r => [...col(r, 'Precision planning', 'Completed'), ...col(r, 'Precision planning', 'Invitations')].map(v => [v, 3]),
   ...Object.fromEntries(['ridge', 'lasso', 'elastic'].map(id => [id, r => [...col(r, 'Penalty selection', 'Lambda.1se'), ...col(r, 'Penalized coefficients at lambda.1se', 's1').filter(v => v !== 0), ...col(r, 'Holdout evaluation', 'RMSE').map(v => v * v)].map(v => [v, 4])])),
 };
 const sig = (v, k) => Number(Number(v).toPrecision(k));

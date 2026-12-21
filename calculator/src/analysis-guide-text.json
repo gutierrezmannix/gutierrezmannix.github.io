@@ -492,7 +492,7 @@
   "Use it to plan a survey that should estimate a mean or share within a chosen margin.",
   "Read the sample size needed for that margin at your confidence level.",
   "How many respondents for a ±3 point margin on a vote share?",
-  "ciwidth onemean, sd(15) width(4)",
+  "ciwidth onemean, sd(50) width(6) knownsd",
   "pss-3ciwidth"
  ],
  "survey_desc": [

@@ -2,7 +2,9 @@
 //   NODE_PATH=$(npm root -g) node calculator/tests/console-tests-e2e.cjs
 // The Lasso and Multiple imputation pages' logged code runs as a do-file and prints Stata's tables in the console;
 // splitsample's and cluster generate's variables reach the Variables list and Browse, and ↶ Undo removes them;
-// repeated-measures anova adds its epsilon table under the anova table. Made-up data only (some cells blank).
+// repeated-measures anova adds its epsilon table under the anova table. Build .150: the means planning page's power
+// twomeans, and power onecorrelation typed in the console's box, print Stata's sample sizes. Made-up data only (some
+// cells blank).
 // GM26_SHOTS=dir saves screenshots. Fails on any console error.
 const { chromium } = require('playwright'); const path = require('path'), os = require('os'), fs = require('fs');
 (async () => {
@@ -55,6 +57,15 @@ const { chromium } = require('playwright'); const path = require('path'), os = r
   check(!e.length && /Greenhouse-Geisser epsilon/.test(txt) && /Huynh-Feldt epsilon/.test(txt) && /Box's conservative epsilon/.test(txt), 'anova …, repeated() prints the epsilons' + (e.length ? ': ' + e.join(' | ') : ''));
   e = await runDo('cluster wardslinkage x1 x2, name(h)\ncluster generate g3 = groups(3)\ntabulate g3');
   check(!e.length && /\bg3\b/.test(await varList()), 'cluster generate adds g3 to the Variables list' + (e.length ? ': ' + e.join(' | ') : ''));
+
+  // build .150: a planning page's code (power), and power typed into the console's box
+  code = await pageCode('power_t', {});
+  check(/^power twomeans 0 0\.5$/m.test(code), 'the means planning page logs power twomeans 0 0.5');
+  e = await runDo(code); txt = await consoleText();
+  check(!e.length && /Estimated sample sizes for a two-sample means test/.test(txt) && /N per group =\s+64/.test(txt), 'power twomeans prints Stata\'s sample sizes, 64 per group' + (e.length ? ': ' + e.join(' | ') : ''));
+  await p.locator('input.cp-in').fill('power onecorrelation 0 .3'); await p.locator('input.cp-in').press('Enter'); await p.waitForTimeout(1500);
+  txt = await consoleText(); if (shots) await p.screenshot({ path: path.join(shots, 'power-console.png') });
+  check(/Fisher's z test/.test(txt) && /\bN =\s+85\b/.test(txt), 'typed in the box, power onecorrelation 0 .3 gives N = 85');
   check(!errs.length, 'no console errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails.length ? fails.length + ' FAIL' : 'all ok');

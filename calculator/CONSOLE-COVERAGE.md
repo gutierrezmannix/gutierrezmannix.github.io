@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.149)
+# Console coverage: the code behind every button (builds .142–.150)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -22,6 +22,8 @@ file tracks, for Stata first (R comes later):
   respondent). Its logged Stata runs in the console with the tab's numbers on five setups, and its R gives them in R.
   It also checks the console's `tsset`/`xtset` messages for text and repeated dates, `mvdecode`, `list` dates,
   `assert` and `isid`.
+- **`tests/console-power.test.mjs`** (build .150): `power` and `ciwidth onemean` give each worked example of the Stata
+  manuals ([PSS-2], [PSS-3], [PSS-4]: 40 examples), and their fractional sample sizes are R's.
 - **A browser check of the graphs** (build .142, run by hand): each graph command typed in the console, and each
   graph-drawing page, checked for its plot in the Plots pane and the command shown under it (section 5).
 - **Stata 19 itself**: the Stata-manual examples (`tests/validation`, `VALIDATION.md`) and the four check packs run
@@ -31,7 +33,7 @@ file tracks, for Stata first (R comes later):
 
 | Area | Buttons | Code runs, same numbers | Refused, with a message | Logs only a comment |
 |---|---|---|---|---|
-| Tests ▾ pages | 78 | 45 | 3 | 30 |
+| Tests ▾ pages | 78 | 50 | 3 | 25 |
 | Chart types in the test | 33 | 29 | 4 | — |
 | Chart types not yet in the test | 9 | multi-line runs; the 6 model charts print `margins` + `marginsplot` | map, coefficient plot | — |
 
@@ -48,7 +50,7 @@ file tracks, for Stata first (R comes later):
 | Time series (13 pages) | | | all 13 (the console does run `arima` and `var` when typed) |
 | Survival | Kaplan–Meier (`sts list`, `sts graph`, `sts test`), Cox (`stcox`), parametric (`streg`) | | |
 | Scales | PCA (`pca`), factor analysis (`factor` + `rotate`) | | |
-| Resampling and planning | bootstrap (`bootstrap` + `estat bootstrap`), permutation (`permute`, build .147) | | power for t, proportions, correlation, ANOVA; precision |
+| Resampling and planning | bootstrap (`bootstrap` + `estat bootstrap`), permutation (`permute`, build .147); power and sample size for means (`power twomeans`, `onemean`, `pairedmeans`), proportions (`power twoproportions`, `oneproportion`), correlation (`power onecorrelation`) and ANOVA (`power oneway`), and precision (`display`, `ciwidth onemean`), build .150 | | |
 | Survey and missing data | survey estimates and survey test (`svy:`), missing-data patterns (`misstable`), multiple imputation (`mi set`, `mi register`, `mi impute chained`, `mi estimate`, build .147) | | |
 | Predictive | k-means (`cluster kmeans`); ridge, lasso, elastic net (`markout`, `splitsample`, `lasso`/`elasticnet`, `lassocoef`, `lassogof`) and hierarchical (`cluster wardslinkage`, `cluster generate`), build .147 | | decision tree, classification check |
 | Data management | reshape long and wide (`reshape`), duplicates (`duplicates list` and `tag`), since build .145 | merge and append: a second file (by design) | |
@@ -70,6 +72,11 @@ file tracks, for Stata first (R comes later):
   which agrees to 5–6 digits;
 - lasso, ridge, elastic net and multiple imputation (build .147): the console draws the page's split, folds and
   imputations (R's random numbers), so the numbers are the page's; Stata draws its own, as the comments say.
+- power and sample size (build .150): for means and ANOVA, Stata's t and F tests are what the page computes (R's pwr
+  counts both tails, as Stata does); the page shows n before rounding and Stata rounds it up (`nfractional` shows the
+  same fraction). For proportions and correlations, Stata's tests (Pearson's chi-squared, the score test, Fisher's z)
+  are not pwr's approximations (Cohen's arcsine h, `pwr.r.test`), so n can differ slightly; the logged `display` line
+  reproduces the page's power in Stata.
 
 ## 3. Fixed in build .142
 
@@ -216,6 +223,12 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    the menus), so this starts with the 17 live ones. Still refused in the console: `by …: generate` and `by …: assert`
    with `_n`, `_N` or subscripts. These are the Time series tab's "add the event variables" lags and its population-rate
    check.
+   - build .150, done: the five planning pages log `power twomeans`/`onemean`/`pairedmeans`/`twoproportions`/
+     `oneproportion`/`onecorrelation`/`oneway` and, for precision, `display` lines (and `ciwidth onemean, knownsd` for
+     a mean); the console runs them with Stata's formulas, rounding and layout (`CONSOLE.md`);
+   - build .151: goodness of fit, Friedman, Welch's ANOVA, Games–Howell and pairwise comparisons;
+   - build .152: planned contrasts, the classification check, hurdle, natural spline and robust regression; the GAM
+     and the decision tree, which have no Stata command, keep an explained comment.
 6. **Step 6:** Stata 19 check pack, part 5 — with two checks from build .146: a value on a histogram bar's edge
    (`twoway__histogram_gen mpg, width(5) start(10) gen(h x) freq`, listed) and kdensity's points
    (`kdensity weight, generate(x d)`, the first and last x); and from build .147: the layouts of `lasso`, `lassocoef`,
@@ -224,5 +237,9 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    Stata 19 still takes `seed()` in `bootstrap` and `permute`; and from build .148: the wording of `tsset` on a string
    variable (r(109)), `isid` with a missing value, `assert …, null` with no observations, and `mvdecode`'s lines for a
    name longer than 12 characters; and from build .149: `newey` on a series with a gap, without and with `force` (the
-   message, and the standard errors on a small example), since Stata 19's manual no longer documents `force`.
+   message, and the standard errors on a small example), since Stata 19's manual no longer documents `force`; and
+   from build .150: the spacing of `power`'s output (the width of the labels, the two columns of `pairedmeans`, the
+   spaces around "versus", the "Actual sample sizes" block when n() does not split evenly), the labels with
+   `knownsd`/`knownsds` ("z test", "Paired z test") and of `twoproportions`' `ratio()`, `rrisk()` and `rdiff()`
+   rows, and Stata's message for a fractional n() without `nfractional`.
 7. **Step 7:** the same coverage for R.

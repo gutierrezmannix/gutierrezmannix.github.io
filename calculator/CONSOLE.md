@@ -209,6 +209,49 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .150 — power and sample size: `power` and `ciwidth onemean`
+
+The planning pages of the Tests ▾ menu (power for means, proportions, a correlation and ANOVA; sample size for
+precision) logged only a comment. They now log Stata's commands, and the console runs them with no data in memory
+(`src/console-power.js`; the checks are in `tests/console-power.test.mjs`).
+
+- **`power onemean m0 ma`**, **`power twomeans m1 m2`**, **`power pairedmeans [ma1 ma2]`**, **`power oneproportion p0
+  pa`**, **`power twoproportions p1 p2`**, **`power onecorrelation r0 ra`** and **`power oneway [m1 m2 …]`** compute
+  the sample size, or the power when `n()` is given. The formulas are each manual entry's Methods and formulas: t tests
+  with the noncentral t (Satterthwaite's when `sd1()` and `sd2()` differ), z tests with `knownsd`, the score and Wald
+  tests for one proportion, Pearson's chi-squared for two, Fisher's z for a correlation, and the noncentral F for
+  one-way ANOVA. Each worked example of the Stata 19 manuals gives the manual's numbers.
+- **Options:** `alpha()`, `power()`, `beta()`, `n()`, `n1()`, `n2()`, `nratio()`, `compute(N1|N2)`, `npergroup()`,
+  `nfractional`, `onesided`, `diff()`, `sd()`, `sd1()`, `sd2()`, `knownsd(s)`, `altdiff()`, `nulldiff()`, `sddiff()`,
+  `corr()`, `test(score|wald)`, `test(chi2)`, `continuity`, `effect()`, `ratio()`, `rrisk()`, `rdiff()`, `oratio()`,
+  `ngroups()`, `varmeans()` and `varerror()`.
+- **Rounding, as [PSS-4] Unbalanced designs says:** computed sample sizes are rounded up and given ones rounded down;
+  when n() does not split into the groups, the output lists the "Actual sample sizes" used. `nfractional` keeps the
+  fractions. `r()` holds the results (`r(N)`, `r(N1)`, `r(N2)`, `r(power)`, `r(delta)` …).
+- **`ciwidth onemean`**, with `sd()`, `width()`, `probwidth()`, `n()`, `knownsd`, `level()`, `upper` and `lower`:
+  the sample size for a CI's width (Kupper and Hafner's probability of the width for Student's t, or the normal CI with
+  `knownsd`), the width for a sample size, or the probability of a width.
+- **Not available here, with a message:** lists of values (Stata's tables and graphs of results), the effect size
+  (`n()` together with `power()`), `test(binomial)`, `test(lrchi2)`, `test(fisher)`, `contrast()`, `grweights()`,
+  `fpc()`, cluster designs, and the other methods (`power logrank`, `power cox` …).
+- **`display`** has `asin()`, `acos()`, `atan()`, `atan2()`, `sin()`, `cos()`, `tan()`, `atanh()`, `tanh()`,
+  `sinh()`, `cosh()`, `sign()` and `normalden()`. Functions now take arithmetic arguments
+  (`atanh(sqrt(4/(4+48)))`), and a number in parentheses is read correctly: `display ceil((384.1)/1)` stopped with
+  "unbalanced parentheses" before. `round(-2.5)` is −3, as in Stata.
+
+What the pages log:
+
+| Page | Stata | Compared with the page |
+|---|---|---|
+| Power / sample size: means | `power twomeans 0 d`, `power onemean 0 d` or `power pairedmeans, altdiff(d) sddiff(1)` | the same t test; Stata rounds n up |
+| Power / sample size: ANOVA | `power oneway, ngroups(k) varmeans(f^2)` | the same F test; Stata rounds n up |
+| Power / sample size: proportions | `power twoproportions p1 p2` or `power oneproportion p1 p2` | Pearson's chi-squared or the score test, not the arcsine h: n can differ slightly; at a given n, a `display` line gives the page's power |
+| Power / sample size: correlation | `power onecorrelation 0 r` | Fisher's z, not `pwr.r.test`'s approximation: n can differ by about one; at a given n, `scalar` and `display` lines give the page's power |
+| Sample size for precision | `scalar` and `display` lines with the page's formula; for a mean, also `ciwidth onemean, sd() width() knownsd` | the same numbers |
+
+With a sample size given, the page's n is per group for two samples and for ANOVA, while Stata's n() is the total, so
+the logged n() is 2 × n or k × n.
+
 ## Build .149 — time-series operators anywhere in an expression; `newey …, force`
 
 - **`L.`, `F.`, `D.`, `S.` after any operator or bracket.** `gen d = y-L.y`, `gen p = 100*(y/L.y-1)` and
