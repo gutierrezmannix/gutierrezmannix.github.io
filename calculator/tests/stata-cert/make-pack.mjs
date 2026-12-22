@@ -23,6 +23,8 @@ L.push(
   SUF ? '* Runs this part\'s cases in Stata (see README.txt for what they check),' : '* Runs the calculator\'s ' + cases.length + ' validation cases (the Stata manuals\' examples) and ' + extra.length + ' extra cases in Stata,',
   '* and saves every result each command leaves in e() and r() at full precision. See README.txt.',
   '* It creates two files in this folder: gm26_results' + SUF + '.txt and gm26_certify' + SUF + '.log. Nothing else on the computer changes.',   // build .135: the part's own names
+  // build .153: a run came back from Stata 16.1; its tables and messages are not Stata 19's, so the file says so and stops
+  'if c(stata_version) < 19 & "`1\'" != "anyway" {', '    display as error "This check is for Stata 19; this is Stata " c(stata_version) ". Its layouts and some commands differ."', '    display as error "Please run it in Stata 19. (To run it here all the same:  do gm26_certify' + SUF + '.do anyway )"', '    exit 9', '}',
   'clear all', 'set more off', 'set linesize 80', 'set graphics off',
   'capture log close gm26', 'log using gm26_certify' + SUF + '.log, text replace name(gm26)',
   'capture file close gm26', 'file open gm26 using gm26_results' + SUF + '.txt, write text replace',
@@ -86,7 +88,7 @@ L.push(
   'end', '');
 let nCmd = 0; const csvFiles = [], codeFiles = [];
 // the manual cases no Stata run has seen: not in any results file (build .153)
-const seen = new Set(); if (PART5) for (const f of fs.readdirSync(path.join(HERE, 'results')).filter(f => f.endsWith('.log.gz'))) for (const m of zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'results', f))).toString('utf8').matchAll(/^==== (\S+)\s*$/gm)) seen.add(m[1]);
+const seen = new Set(); if (PART5) for (const f of fs.readdirSync(path.join(HERE, 'results')).filter(f => /^stata19.*\.log\.gz$/.test(f))) for (const m of zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'results', f))).toString('utf8').matchAll(/^==== (\S+)\s*$/gm)) seen.add(m[1]);
 const runList = PART5 ? cases.filter(cs => !seen.has(cs.id)).concat(part5) : PART4 ? all.filter(cs => cs.area === 'time-series') : PART3 ? all.filter(cs => cs.area === 'diagnostics') : PART2 ? all.filter(cs => (cs.csv && !/^z\n1\n?$/.test(cs.csv)) || cs.commands.some(c0 => typeof c0 !== 'string' && c0.needs === 'boottest')) : all;
 for (const cs of runList) {
   L.push('', '* ' + '='.repeat(70), '* ' + cs.id + (cs.source ? ' · ' + cs.source.title + ', ' + cs.source.where : cs.note ? ' · ' + cs.note.slice(0, 120) : ''), 'display as text _n "==== ' + cs.id + '"',

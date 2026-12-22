@@ -190,6 +190,18 @@ labels its rows by the variable, where Stata writes `spending = 0`; `ranksum` an
 in `logistic` tables Stata writes factor levels as `1.treatment`, interactions as `1 2` and keeps each interaction
 after its main effects.
 
+### Build .153: the layout too, and part 5 of the pack
+
+The comparison with the Stata logs was of numbers only. `compare.mjs --layout` now compares every printed line: of about
+6,390 lines in the four runs, about 5,960 are identical character for character, about 420 differ only in a last digit
+that is explained in `known-differences.json`, and 2 are laid out differently on purpose (listed there). The unit test
+fails on any other.
+
+Part 5 (`make-pack.mjs --part5 <folder>`) runs whole programs as well as single commands: a case step can be
+`{ "do": "…" }`, written to `code/` and run as a do-file of its own. `areg`, `pwcompare`, `pwmean`, `anova` with a covariate's
+interaction and `oneway`'s comparison tables are checked against the numbers printed in the Stata 19 manual
+(`tests/step6-new.test.mjs`).
+
 ### Build .134: time series in the console
 
 `tsset` / `xtset`, the operators `L.` `F.` `D.` `S.`, `newey`, `prais`, `arima`, `dfuller`, `corrgram`, `var` and

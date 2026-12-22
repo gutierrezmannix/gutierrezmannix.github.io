@@ -4,7 +4,10 @@
   // bottom. Opened from Console in the top bar or Ctrl+K; Esc or Back returns to the page underneath, which stays as
   // it was. The console records actions, not views: a typed command, a Run / Fit / Apply button, or Print in console.
   // Looking at a variable or switching tabs writes nothing (the Record switch brings the old behaviour back).
-  cpArm(src) { this._cpArm = Date.now(); this._cpArmSrc = this._cpInner > 0 ? 'inner' : src || 'page'; }
+  cpArm(src) {
+    // build .153: the model Run fits on the Regression page is the console's last model (test, margins, e())
+    if (src === 'page' && this.state.tab === 'reg' && this._regRan && this._regRan === this.regSpec()) this._ceLast = { kind: 'reg', cmd: { ols: 'regress', logistic: 'logit', poisson: 'poisson', ologit: 'ologit' }[this.state.regModel] || 'regress' };
+    this._cpArm = Date.now(); this._cpArmSrc = this._cpInner > 0 ? 'inner' : src || 'page'; }
   cpArmed() { return !!this.state.conAuto || !!(this._cpArm && Date.now() - this._cpArm < 8000); }
   cpTakeArm() { const s = this._cpArm ? (this._cpArmSrc || 'page') : 'page'; this._cpArm = 0; return s; }
   cpSrc() { if (this._cpInner > 0) return 'inner'; return this._cpEngBusy || (this._cpTyping && Date.now() - this._cpTyping < 3000) ? 'typed' : 'page'; }
@@ -111,7 +114,13 @@
     next();
   }
   // build .153: f after everything set so far is in the state and on the page
-  cpTick(f) { this.setState({}, () => setTimeout(f, this._cpPaged ? 60 : 0)); this._cpPaged = false; }
+  // after a command that a page fits, the next line waits until the page has its result (a slow computer needs more than one drawing)
+  cpTick(f) {
+    const paged = this._cpPaged, t0 = Date.now(); this._cpPaged = false;
+    const ready = () => { const L = this._ceLast; if (!L || L.kind !== 'reg') return true; try { const C = this._rgCtx; return !!(C && C.M && C.M.error) || !!this.ceE(); } catch (e) { return true; } };
+    const go = () => { const t = Date.now() - t0; if (!paged || (t >= 60 && ready()) || t > 4000) f(); else setTimeout(go, 15); };
+    this.setState({}, () => setTimeout(go, 0));
+  }
   // text of the session for Copy / Save log (.log) and the commands alone for Save do-file (.do)
   cpLogText(items, dial) {
     return items.map(it => it.err ? (it.err.cmd ? '. ' + it.err.cmd + (it.err.msg ? '\n' : '') : '') + (it.err.msg || '') : this.cpCmdOf(it.d, dial).split('\n').map(l => (dial === 'r' ? '> ' : '. ') + l).join('\n') + (this.cpTblOf(it.d, dial) ? '\n\n' + this.cpTblOf(it.d, dial) : it.d.res ? '\n' + it.d.res : '')).join('\n\n');
@@ -413,7 +422,7 @@
     else if (id === 'matrix') { need(vars); ST.push('graph matrix ' + vars + aw + ifs + o('half', ttl)); R.push('pairs(df[c(' + (c.vars || []).map(q).join(', ') + ')])'); }
     else if (id === 'corrmap') { need(vars); ST.push('* heat map: ssc install heatplot', 'correlate ' + vars + aw + ifs, 'matrix C = r(C)', 'heatplot C, values(format(%4.2f)) lower'); R.push('cor(df[c(' + (c.vars || []).map(q).join(', ') + ')], use = "pairwise.complete.obs")'); }
     else if (id === 'heatmap') { need(x, g, y); ST.push('* heat map: ssc install heatplot', 'heatplot ' + y + ' i.' + g + ' i.' + x + aw + ifs + ', statistic(mean) values(format(%9.2f))'); R.push('aggregate(' + y + ' ~ ' + g + ' + ' + x + ', df, mean)'); }
-    else if (id === 'mean' || id === 'proportion') { need(x, y); ST.push((id === 'proportion' ? 'proportion ' + y + pw + ifs + ', over(' + x + ')\n' : 'mean ' + y + pw + ifs + ', over(' + x + ')\n') + 'regress ' + y + ' i.' + x + pw + ifs, 'margins ' + x, 'marginsplot, recast(scatter)' + (c.title ? ' title(' + q(c.title) + ')' : '')); R.push('aggregate(' + y + ' ~ ' + x + ', df, function(v) c(mean = mean(v), lo = t.test(v)$conf.int[1], hi = t.test(v)$conf.int[2]))'); }
+    else if (id === 'mean' || id === 'proportion') { need(x, y); const ex = this.stEnc(x), xe = ex.v; ST.push(...ex.pre, (id === 'proportion' ? 'proportion ' + y + pw + ifs + ', over(' + xe + ')\n' : 'mean ' + y + pw + ifs + ', over(' + xe + ')\n') + 'regress ' + y + ' i.' + xe + pw + ifs, 'margins ' + xe, 'marginsplot, recast(scatter)' + (c.title ? ' title(' + q(c.title) + ')' : '')); R.push('aggregate(' + y + ' ~ ' + x + ', df, function(v) c(mean = mean(v), lo = t.test(v)$conf.int[1], hi = t.test(v)$conf.int[2]))'); }
     // build .146: what the page draws, the means within each category: the dumbbell as graph dot's two markers, the
     // slope chart as pcspike lines on the collapsed means (it ran in no Stata as written: rows, not means)
     else if (id === 'dumbbell' || id === 'slope') { need(x, c.lo, y);
@@ -431,9 +440,9 @@
       // build .125: a date variable is read and counted by the page's time step first (_time in Stata, time in R)
       const dt = this.cbDateOf && this.cbDateOf(x) ? this.cpDateLines(x, c) : null, X = dt ? '_time' : x, XR = dt ? 'time' : x;
       const cd = this.cbCoded ? this.cbCoded(y) : null, st = this.cbTlStat ? this.cbTlStat(c, cd) : 'mean', gby = g ? ' ' + g : '', how = g ? (id === 'panel' ? 'twoway line ~ ' + X + ', by(' + g + ')' : 'xtset ' + g + ' ' + X + '\nxtline ~, overlay') : 'twoway ' + (id === 'area' ? 'area' : 'line') + ' ~ ' + X;
-      const enc = g && !(this.effMeta(g) && this.effMeta(g).type === 'numeric') ? 'encode ' + g + ', generate(' + g + '_c)\n' : '', gg = enc ? g + '_c' : g, how2 = enc ? how.replace(new RegExp('\\b' + g + '\\b', 'g'), gg) : how;
+      const eg = g && !(this.effMeta(g) && this.effMeta(g).type === 'numeric') ? this.stEnc(g) : null, enc = eg ? eg.pre.join('\n') + '\n' : '', gg = eg ? eg.v : g, how2 = enc ? how.replace(new RegExp('\\b' + g + '\\b', 'g'), gg) : how;
       // build .125: the answers left out (Leave out, “Not asked” by default) stay out of the 100%, as on the page
-      const dropK = cd && this.cbDropSet ? [...this.cbDropSet(cd, c, st)] : [], numY = this.effMeta(y) && this.effMeta(y).type === 'numeric', notIn = dropK.length ? '!inlist(' + y + ', ' + dropK.map(k => numY ? k : q(k)).join(', ') + ')' : '';
+      const dropK = cd && this.cbDropSet ? [...this.cbDropSet(cd, c, st)] : [], numY = this.effMeta(y) && this.effMeta(y).type === 'numeric', notIn = dropK.length ? this.stIn(y, dropK.map(k => numY ? k : q(k)), true) : '';
       ST.push('preserve'); if (dt) ST.push(...dt.stata);
       if (st === 'each' || st === 'eachn') { ST.push('tabulate ' + y + (notIn ? ' if ' + notIn : '') + ', generate(_a)' + (notIn ? '   // left out: ' + dropK.join(', ') : ''), 'collapse (' + (st === 'eachn' ? 'sum' : 'mean') + ') _a*' + (st === 'eachn' ? '' : pw) + ifs + ', by(' + X + gby + ')'); if (st === 'each') ST.push('foreach v of varlist _a* {', '    replace `v\' = 100 * `v\'', '}'); ST.push(enc + how2.replace('~', '_a*')); }
       else if (st === 'one' && cd) { const k = (c.ans != null ? c.ans : (cd.codes[0] || {}).key); ST.push('generate byte _ans = (' + y + ' == ' + k + ') if !missing(' + y + ')' + (notIn ? ' & ' + notIn : ''), 'collapse (mean) _ans' + pw + ifs + ', by(' + X + gby + ')', 'replace _ans = 100 * _ans', enc + how2.replace('~', '_ans')); }
@@ -441,7 +450,17 @@
       ST.push('restore'); if (c.smooth) ST.splice(ST.length - 1, 0, '* the page also smooths the line (moving average); see tssmooth ma');
       R.push(...(dt ? dt.r : []), 'library(ggplot2)', 'a <- aggregate(' + y + ' ~ ' + XR + (g ? ' + ' + g : '') + ', df, mean)', 'ggplot(a, aes(' + XR + ', ' + y + (g ? ', colour = ' + g : '') + ')) + geom_line()'); }
     else return null;
-    return { stata: ST.join('\n'), r: R.join('\n') };
+    return { stata: this.stNames(ST.join('\n')), r: R.join('\n') };
+  }
+  // build .153: the missing codes as Stata takes them: mvdecode's mv() takes numbers; a word (NA) is blanked in the text
+  // variables that hold it, and a variable that only held numbers besides becomes numeric
+  stMissCodes(t) {
+    const all = String(t).split(/[\s,;]+/).filter(Boolean), num = all.filter(x => isFinite(Number(x))), wd = all.filter(x => !isFinite(Number(x))), out = num.length ? ['mvdecode _all, mv(' + num.join(' ') + ')'] : [], raw = this._raw;
+    if (wd.length && raw) { const S = new Set(wd); let k = 0;
+      raw.names.forEach((v, j) => { const c = raw.cols[j]; if (!c || c.k === 'n' || k >= 40) return; let hit = false, nums = true, some = false; for (const x of c.a) { if (x == null || x === '') continue; if (S.has(String(x))) hit = true; else { some = true; if (!isFinite(Number(x))) nums = false; } if (hit && !nums) break; }
+        if (hit) { k++; out.push('replace ' + v + ' = "" if ' + this.stIn(v, wd.map(x => '"' + x + '"')), ...(nums && some ? ['destring ' + v + ', replace'] : [])); } });
+      if (!k) out.push('* no text variable holds ' + wd.join(' or ')); }
+    return out.join('\n');
   }
   // Settings that change later commands print once: the page weight, the survey design, missing codes, the level
   cpWatchSettings() {
@@ -450,7 +469,7 @@
     if (!prev || (this._cpTyping && Date.now() - this._cpTyping < 3000)) return;   // first look, or a typed command that logs itself
     if (snap.w !== prev.w) this.pushLog({ t: 'stata', stata: snap.w ? '* the page now weights every analysis by ' + snap.w + ' (the commands below carry [pw=' + snap.w + '] or [aw=' + snap.w + '])' : '* the page weight is cleared', r: snap.w ? '# the page now weights every analysis by ' + snap.w : '# the page weight is cleared', res: '' });
     if (snap.psu !== prev.psu || snap.st !== prev.st) this.pushLog({ t: 'stata', stata: snap.psu || snap.st ? 'svyset ' + (snap.psu || '_n') + (snap.w ? ' [pw=' + snap.w + ']' : '') + (snap.st ? ', strata(' + snap.st + ')' : '') : 'svyset, clear', r: snap.psu || snap.st ? 'des <- survey::svydesign(ids = ~' + (snap.psu || '1') + (snap.st ? ', strata = ~' + snap.st : '') + (snap.w ? ', weights = ~' + snap.w : '') + ', data = df, nest = TRUE)' : 'rm(des)', res: '' });
-    if (snap.mc !== prev.mc && snap.mc) this.pushLog({ t: 'stata', stata: 'mvdecode _all, mv(' + snap.mc.split(/[\s,;]+/).filter(Boolean).join(' ') + ')', r: 'df[] <- lapply(df, function(x) if (is.numeric(x)) replace(x, x %in% c(' + snap.mc.split(/[\s,;]+/).filter(Boolean).join(', ') + '), NA) else x)', res: 'treated as missing in every numeric variable' });
+    if (snap.mc !== prev.mc && snap.mc) this.pushLog({ t: 'stata', stata: this.stMissCodes(snap.mc), r: 'df[] <- lapply(df, function(x) if (is.numeric(x)) replace(x, x %in% c(' + snap.mc.split(/[\s,;]+/).filter(Boolean).join(', ') + '), NA) else x)', res: 'treated as missing in every numeric variable' });
     if (snap.a !== prev.a && Number(snap.a) > 0) this.pushLog({ t: 'stata', stata: 'set level ' + +(100 * (1 - Number(snap.a))).toFixed(2), r: '# conf.level = ' + +(1 - Number(snap.a)).toFixed(4), res: '' });
   }
   // ---- build .105: typed commands that run on the Tests ▾ engine (the built-in engine, validated against R)

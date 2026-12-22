@@ -20,9 +20,9 @@ test('regress, test, testparm, estat ic, predict', async () => {
   const go = await session(), R = ref.reg;
   const t = await go('regress y x1 x2 i.g');
   rowIs(t, 'x1', [R.b[0], R.se[0]], 'regress'); rowIs(t, 'x2', [R.b[1], R.se[1]], 'regress'); rowIs(t, '2', [R.b[2], R.se[2]], 'regress'); rowIs(t, '3', [R.b[3], R.se[3]], 'regress'); rowIs(t, '_cons', [R.b[4], R.se[4]], 'regress');
-  near(valueOf(await go('test x1 x2'), 'F(   2,   395)'), R.F_x1x2, 'test x1 x2');
-  near(valueOf(await go('testparm i.g'), 'F(   2,   395)'), R.F_g, 'testparm i.g');
-  near(valueOf(await go('test x1 - 2*x2 = 0.5'), 'F(   1,   395)'), R.F_eq, 'test x1 - 2*x2 = .5');
+  near(valueOf(await go('test x1 x2'), 'F(  2,   395)'), R.F_x1x2, 'test x1 x2');
+  near(valueOf(await go('testparm i.g'), 'F(  2,   395)'), R.F_g, 'testparm i.g');
+  near(valueOf(await go('test x1 - 2*x2 = 0.5'), 'F(  1,   395)'), R.F_eq, 'test x1 - 2*x2 = .5');
   // Stata's estat ic counts the coefficients (5) — R's AIC(lm) also counts the residual variance (6); R's log likelihoods
   rowIs(await go('estat ic'), '.', [400, R.ll0, R.ll, 5, -2 * R.ll + 10, -2 * R.ll + 5 * Math.log(400)], 'estat ic');
   await go('predict yhat');

@@ -209,6 +209,56 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .153 — tables laid out as in Stata's own logs; `areg`, `pwcompare`, more `anova`; do-files run faster
+
+**Layout.** The four Stata 19 logs in `tests/stata-cert/results/` were compared with the console line by line, not only
+number by number. About 1,000 of 5,150 lines were spaced or worded differently; two remain, both listed in
+`known-differences.json` with the reason. `tests/stata-cert.test.mjs` now fails when any line moves again. The changes
+are in the headers of the models, `margins`, `test`, `anova`, `tabulate`, `correlate`, `prtest`, `kwallis`, `ci`,
+`stset`/`sts`/`stcox`/`streg`, `xtreg`, `svyset`, SEM and `drop`/`keep`.
+
+**Speed.** A do-file waited about a fifth of a second after every line. The next line now starts when the command has
+finished: a robust-regression program of 280 commands went from 32 to about 5 seconds. After a command that a page
+fits, the next line waits for that page's result, however slow the computer.
+
+**`e()` stays as fitted.** The Regression page fits its model again whenever the data change, and `e()`, `_b[]`, `test`
+and `margins` followed it: after a `replace` they described the new fit. They now keep the model as it was fitted until
+another model runs, as in Stata. **Run** on the Regression page also makes its model the console's last one.
+
+**New commands** (`src/console-models.js`)
+
+| Command | What it does |
+|---|---|
+| `areg y x1 i.g, absorb(v) [vce(robust \| cluster c) level(#)]`, weights | linear regression with one absorbed variable, its F test of the absorbed indicators; `predict` gives `xb`, `xbd`, `d`, `residuals`, `dresiduals`, `stdp` |
+| `pwcompare g [, mcompare(method) effects cieffects pveffects cimargins sort level(#)]` | every difference between the levels of one factor of the last model, or each against a control (`mcompare(dunnett)`, `b#.g`) |
+| `anova y a##c.x`, `anova y a##b c.x`, `anova y a c.x c.x#c.x` | covariates with several factors and with interactions (partial sums of squares); `margins`, `pwcompare`, `lincom` and `predict` work after `anova` |
+| `oneway y g, bonferroni scheffe sidak noanova` | the comparison tables |
+| `zinb` / `zip` with `i.g` and `a##c.x` | in both equations |
+| `pwmean y, over(b3.g) mcompare(dunnett)` | the control group |
+
+Not available: several absorbed variables, `pwcompare, groups`, `pwcompare a#b`, `test` after `anova`, weights with
+these `anova` models.
+
+**What the pages write for Stata.** A review of every page's code against the Stata manuals found lines Stata would
+refuse, or that did something else than the page. They are corrected:
+
+- a text group is encoded once, under a name of at most 32 characters (`capture drop` first, so the lines can run again);
+  codes that are negative or not whole are numbered with `egen group()`, since factor variables refuse them;
+- `inlist()` with more than nine text values is split and joined with `|`;
+- the IF bar applies to every command of a program (`ci means` had none), and a survey condition with `inlist()` is no
+  longer cut at its first comma;
+- a weighted cross-tab logs `svy: tabulate` for its test (`chi2` is not allowed with aweights); HC3 with a weight logs
+  `vce(robust)`, which is what the page shows; `beta` is left out with `vce(cluster)` and `svy:`;
+- a CSV or Excel file is imported with `case(preserve)`, and headings that are not Stata names (Household income, 2020)
+  are renamed right after the import and written that way in the code;
+- missing codes that are words (NA) are blanked in the text variables that hold them, not put in `mvdecode`;
+- the repeated-measures program keeps the subjects with a value in every condition, as the page does; `factor …, ml` asks
+  for no more factors than the variables allow; `streg` has `time` only where Stata takes it; R code under a Stata
+  heading (networks, text, ERGM) is commented out.
+
+**Known difference.** `mcompare(dunnett)` limits agree with Stata's to four digits: the exact critical value of the
+manual's example is 2.461948 (checked by numerical integration), the calculator's value; Stata's table uses 2.461987.
+
 ## Build .152 — `lincom`, `tnbreg`, `tpoisson`, `roctab`, `brier`, `mkspline`; the last pages log Stata code
 
 The last five Tests ▾ pages that can have Stata code now log it, and the console runs it (`src/console-models.js`):

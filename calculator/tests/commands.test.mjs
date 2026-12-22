@@ -14,7 +14,7 @@ assert.equal(c.asRelabel('v31',{v3:'majority'}),'majority1');assert.equal(c.asRe
 const meta={majority:'numeric',party:'text',cabinet_type:'text'};c.effMeta=n=>({type:meta[n]==='text'?'string':'numeric'});
 const data={v1:{name:'months',type:'numeric'},v2:{name:'ended',type:'numeric'},v3:{name:'majority',type:'categorical'},v4:{name:'ideol_range',type:'numeric'},v6:{name:'cabinet_type',type:'categorical'}};
 const cox=c.asCommands({id:'cox',title:'Cox'},{id:'cox',alpha:.05,fields:{time:['v1'],event:['v2'],predictors:['v3','v4','v6']},options:{},data});
-assert.equal(cox.stata,'encode cabinet_type, generate(cabinet_type_c)\nstset months, failure(ended)\nstcox i.majority ideol_range i.cabinet_type_c, efron');
+assert.equal(cox.stata,'capture drop cabinet_type_c\nencode cabinet_type, generate(cabinet_type_c)\nstset months, failure(ended)\nstcox i.majority ideol_range i.cabinet_type_c, efron');
 assert.equal(cox.r,'summary(survival::coxph(survival::Surv(months, ended) ~ factor(majority) + ideol_range + cabinet_type, data = df))');
 const las=c.asCommands({id:'lasso',title:'Lasso'},{id:'lasso',alpha:.05,fields:{y:['v1'],predictors:['v4','v6']},options:{family:'binomial',folds:10,trainFraction:.7,seed:42},data});
 assert.match(las.stata,/lasso logit months ideol_range i\.cabinet_type_c if gm_split == 1, selection\(cv, folds\(10\) serule\) rseed\(42\)/);assert.match(las.stata,/split\(0\.7 0\.3\)/);
@@ -49,7 +49,7 @@ assert.equal(E.pZ(6.4131).toExponential(4),'1.4259e-10');assert.ok(Math.abs(E.pC
 assert.equal(c.rCoefText(['(Intercept)','democ'],[{b:0.5990069,se:0.0934032,t:6.413128,p:1.4259e-10},{b:0.1094283,se:0.0295522,t:3.702907,p:0.00021322}],'z'),['','z test of coefficients:','','            Estimate Std. Error z value  Pr(>|z|)    ','(Intercept) 0.599007   0.093403  6.4131 1.426e-10 ***','democ       0.109428   0.029552  3.7029 0.0002132 ***','---','Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1'].join('\n'));
 // Regression commands Stata and R can run: text factors encoded; clustered R fits drop rows without a cluster.
 c.effMeta=n=>({type:n==='region'?'string':'numeric'});
-assert.equal(c.regFix('regress turnout lgdp i.compulsory i.region, vce(robust)',{t:'reg',xs:[{n:'lgdp'},{n:'compulsory',c:true},{n:'region',c:true}]},'stata'),'encode region, generate(region_c)\nregress turnout lgdp i.compulsory i.region_c, vce(robust)');
+assert.equal(c.regFix('regress turnout lgdp i.compulsory i.region, vce(robust)',{t:'reg',xs:[{n:'lgdp'},{n:'compulsory',c:true},{n:'region',c:true}]},'stata'),'capture drop region_c\nencode region, generate(region_c)\nregress turnout lgdp i.compulsory i.region_c, vce(robust)');
 assert.match(c.regFix('m <- glm(protest ~ democ, family = binomial, data = df)\ncoeftest(m, vcov = vcovCL(m, cluster = ~region))',{t:'reg',m:'logistic',xs:[],vce:{type:'cluster',cl:'region'}},'r'),/data = subset\(df, !is\.na\(region\)\)/);
 assert.equal(c.regFix('summary(glm(parties ~ democ, family = poisson, data = df))',{t:'reg',m:'poisson',xs:[]},'r'),'library(lmtest)\nm <- glm(parties ~ democ, family = poisson, data = df)\ncoeftest(m)');
 // Timeline commands draw the plotted means (not the raw rows), with the band and breaks at missing periods.

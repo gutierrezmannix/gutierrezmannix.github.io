@@ -240,7 +240,11 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    - build .152, done: planned contrasts, the classification check, hurdle, natural spline and robust regression; for
      them the console learned `lincom`, `tnbreg`, `tpoisson`, `roctab`, `brier` and `mkspline` (`CONSOLE.md`). The GAM and
      the decision tree, which have no Stata command, keep an explained comment that names what comes closest.
-6. **Step 6:** Stata 19 check pack, part 5 — with two checks from build .146: a value on a histogram bar's edge
+6. **Step 6, the pack is out:** `tests/stata-cert/gm26_certify_part5.do` (374 cases, 1,183 commands: every manual case no
+   run had seen, 161 written cases in `part5-cases.json`, and the code of every live page and chart in
+   `part5-pages.json`, from `make-pages.mjs`). Four reviewers read every command against the manuals first. What they
+   found wrong in the calculator is corrected in builds .153 (page code, layouts) and .154 (the console). When the two
+   files come back, `compare.mjs` compares numbers and layout. It covers the two checks from build .146: a value on a histogram bar's edge
    (`twoway__histogram_gen mpg, width(5) start(10) gen(h x) freq`, listed) and kdensity's points
    (`kdensity weight, generate(x d)`, the first and last x); and from build .147: the layouts of `lasso`, `lassocoef`,
    `lassogof`, the `mi impute chained` summary and `splitsample …, show`, `zinb` when alpha goes to 0, `anova …,

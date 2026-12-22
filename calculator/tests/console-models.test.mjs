@@ -20,7 +20,7 @@ test('lincom after regress and logit: the estimate, its SE, t or z and interval 
   for (const [k, v] of [['estimate', 1.81527728], ['se', 1.35763415], ['t', 1.33708869], ['p', 0.191955817], ['lb', -0.965710218], ['ub', 4.59626478], ['df', 28]]) near(await val(c, 'r(' + k + ')'), v, 1e-6, 'r(' + k + ')');
   await ok(c, 'lincom _cons + 3*wt + 5'); near(await val(c, 'r(estimate)'), 29.3739542, 1e-7, 'a constant is added'); near(await val(c, 'r(se)'), 0.940380041, 1e-7, 'its SE');
   await ok(c, 'logit am wt i.cyl'); t = await ok(c, 'lincom 6.cyl - 8.cyl'); assert.match(t, /^ \( 1\) {2}\[am\]6\.cyl - \[am\]8\.cyl = 0$/m); near(await val(c, 'r(estimate)'), -2.27479449, 1e-6, 'log odds'); near(await val(c, 'r(se)'), 2.05352148, 1e-6, 'SE');
-  t = await ok(c, 'lincom 6.cyl - 8.cyl, or level(90)'); assert.match(t, /Odds ratio {2}Std\. err\. {6}z {4}P>\|z\| {5}\[90% conf\. interval\]/); near(await val(c, 'r(estimate)'), Math.exp(-2.27479449), 1e-6, 'odds ratio'); near(await val(c, 'r(ub)'), Math.exp(-2.27479449 + 1.644853627 * 2.05352148), 1e-6, 'its upper bound');
+  t = await ok(c, 'lincom 6.cyl - 8.cyl, or level(90)'); assert.match(t, /Odds ratio {3}Std\. err\. {6}z {4}P>\|z\| {5}\[90% conf\. interval\]/); near(await val(c, 'r(estimate)'), Math.exp(-2.27479449), 1e-6, 'odds ratio'); near(await val(c, 'r(ub)'), Math.exp(-2.27479449 + 1.644853627 * 2.05352148), 1e-6, 'its upper bound');
   t = await ok(c, 'test 6.cyl 8.cyl'); assert.match(t, /\[am\]6\.cyl = 0\n \( 2\) {2}\[am\]8\.cyl = 0/, 'test names the equation too, as Stata does after logit');
 });
 

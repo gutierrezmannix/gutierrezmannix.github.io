@@ -61,7 +61,7 @@
   "note": "Tests ▾ Two-proportion score test (as it opens)",
   "commands": [
    {
-    "do": "* Stata's prtest interval is Wald's; the page gives R's prop.test (Wilson) interval\nencode grp2, generate(grp2_c)\nprtest bin, by(grp2_c)"
+    "do": "* Stata's prtest interval is Wald's; the page gives R's prop.test (Wilson) interval\ncapture drop grp2_c\nencode grp2, generate(grp2_c)\nprtest bin, by(grp2_c)"
    }
   ]
  },
@@ -160,7 +160,7 @@
   "note": "Tests ▾ Mann–Whitney / Wilcoxon rank-sum (as it opens)",
   "commands": [
    {
-    "do": "encode grp2, generate(grp2_c)\n* the page's p-value has R's continuity correction; Stata's ranksum has none, so its p-value differs slightly\nranksum y, by(grp2_c)"
+    "do": "capture drop grp2_c\nencode grp2, generate(grp2_c)\n* the page's p-value has R's continuity correction; Stata's ranksum has none, so its p-value differs slightly\nranksum y, by(grp2_c)"
    }
   ]
  },
@@ -171,7 +171,7 @@
   "note": "Tests ▾ Mann–Whitney / Wilcoxon rank-sum (subgroup x1 >= 4)",
   "commands": [
    {
-    "do": "encode grp2, generate(grp2_c)\n* the page's p-value has R's continuity correction; Stata's ranksum has none, so its p-value differs slightly\nranksum y if x1 >= 4 & !missing(x1), by(grp2_c)"
+    "do": "capture drop grp2_c\nencode grp2, generate(grp2_c)\n* the page's p-value has R's continuity correction; Stata's ranksum has none, so its p-value differs slightly\nranksum y if x1 >= 4 & !missing(x1), by(grp2_c)"
    }
   ]
  },
@@ -193,7 +193,7 @@
   "note": "Tests ▾ Kruskal–Wallis (as it opens)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nkwallis y, by(grp_c)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nkwallis y, by(grp_c)"
    }
   ]
  },
@@ -215,7 +215,7 @@
   "note": "Tests ▾ Kruskal–Wallis (subgroup x1 >= 4)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nkwallis y if x1 >= 4 & !missing(x1), by(grp_c)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nkwallis y if x1 >= 4 & !missing(x1), by(grp_c)"
    }
   ]
  },
@@ -281,7 +281,7 @@
   "note": "Tests ▾ Factorial ANOVA (as it opens)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##grp2_c"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\ncapture drop grp2_c\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##grp2_c"
    }
   ]
  },
@@ -292,7 +292,7 @@
   "note": "Tests ▾ Factorial ANOVA (ss=III)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\nanova y grp_c##grp2_c"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\ncapture drop grp2_c\nencode grp2, generate(grp2_c)\nanova y grp_c##grp2_c"
    }
   ]
  },
@@ -303,7 +303,7 @@
   "note": "Tests ▾ Factorial ANOVA (interactions=false)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c grp2_c"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\ncapture drop grp2_c\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c grp2_c"
    }
   ]
  },
@@ -314,7 +314,7 @@
   "note": "Tests ▾ Factorial ANOVA (subgroup x1 >= 4)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##grp2_c if x1 >= 4 & !missing(x1)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\ncapture drop grp2_c\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##grp2_c if x1 >= 4 & !missing(x1)"
    }
   ]
  },
@@ -325,7 +325,7 @@
   "note": "Tests ▾ ANCOVA (as it opens)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c c.x1"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c c.x1"
    }
   ]
  },
@@ -336,7 +336,7 @@
   "note": "Tests ▾ ANCOVA (ss=III)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nanova y grp_c c.x1"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nanova y grp_c c.x1"
    }
   ]
  },
@@ -347,7 +347,7 @@
   "note": "Tests ▾ ANCOVA (interactions=true)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##c.x1"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##c.x1"
    }
   ]
  },
@@ -369,7 +369,7 @@
   "note": "Tests ▾ Repeated-measures ANOVA (as it opens)",
   "commands": [
    {
-    "do": "* the page uses the subjects with a value in every condition\nanova y id time, repeated(time)"
+    "do": "anova y id time, repeated(time)"
    }
   ]
  },
@@ -380,7 +380,7 @@
   "note": "Tests ▾ Repeated-measures ANOVA (subgroup x1 >= 4)",
   "commands": [
    {
-    "do": "* the page uses the subjects with a value in every condition\nanova y id time if x1 >= 4 & !missing(x1), repeated(time)"
+    "do": "* the page uses the subjects with a value in every condition (5)\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, id, time)\negen rm_n = count(y), by(id)\nkeep if rm_n == 5\nanova y id time, repeated(time)\nrestore"
    }
   ]
  },
@@ -391,7 +391,7 @@
   "note": "Tests ▾ Tukey comparisons (as it opens)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\npwmean y, over(grp_c) mcompare(tukey) effects"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\npwmean y, over(grp_c) mcompare(tukey) effects"
    }
   ]
  },
@@ -446,7 +446,7 @@
   "note": "Tests ▾ Dunnett comparisons (as it opens)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Stata's mcompare(dunnett) assumes equal group sizes; with unequal sizes its p-values and intervals differ slightly from the page's (multcomp's exact ones)\npwmean y, over(grp_c) mcompare(dunnett) effects"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Stata's mcompare(dunnett) assumes equal group sizes; with unequal sizes its p-values and intervals differ slightly from the page's (multcomp's exact ones)\npwmean y, over(grp_c) mcompare(dunnett) effects"
    }
   ]
  },
@@ -457,7 +457,7 @@
   "note": "Tests ▾ Dunnett comparisons (reference=B)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Stata's mcompare(dunnett) assumes equal group sizes; with unequal sizes its p-values and intervals differ slightly from the page's (multcomp's exact ones)\nregress y ib2.grp_c\npwcompare grp_c, mcompare(dunnett) effects"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Stata's mcompare(dunnett) assumes equal group sizes; with unequal sizes its p-values and intervals differ slightly from the page's (multcomp's exact ones)\nregress y ib2.grp_c\npwcompare grp_c, mcompare(dunnett) effects"
    }
   ]
  },
@@ -479,7 +479,7 @@
   "note": "Tests ▾ Planned contrasts (as it opens)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Holm\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Holm\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
    }
   ]
  },
@@ -490,7 +490,7 @@
   "note": "Tests ▾ Planned contrasts (adjust=bonferroni)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Bonferroni\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\ngenerate double pw_adj = min(1, 2*pw_p)\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Bonferroni\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\ngenerate double pw_adj = min(1, 2*pw_p)\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
    }
   ]
  },
@@ -501,7 +501,7 @@
   "note": "Tests ▾ Planned contrasts (adjust=BH)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Benjamini–Hochberg\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 2/(2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Benjamini–Hochberg\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 2/(2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
    }
   ]
  },
@@ -512,7 +512,7 @@
   "note": "Tests ▾ Planned contrasts (adjust=BY)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Benjamini–Yekutieli\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 1.5*2/(2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Benjamini–Yekutieli\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 1.5*2/(2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
    }
   ]
  },
@@ -523,7 +523,7 @@
   "note": "Tests ▾ Planned contrasts (adjust=hochberg)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Hochberg\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, pw_rank*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Hochberg\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, pw_rank*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
    }
   ]
  },
@@ -534,7 +534,7 @@
   "note": "Tests ▾ Planned contrasts (adjust=hommel)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the page adjusts the p-values by Hommel's method, which is not worked out here\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\nlist pw_test pw_p in 1/2, noobs\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the page adjusts the p-values by Hommel's method, which is not worked out here\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\nlist pw_test pw_p in 1/2, noobs\nrestore"
    }
   ]
  },
@@ -545,7 +545,7 @@
   "note": "Tests ▾ Planned contrasts (adjust=none)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nlincom 2.grp_c - 3.grp_c\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nlincom 2.grp_c - 3.grp_c\nrestore"
    }
   ]
  },
@@ -567,7 +567,7 @@
   "note": "Tests ▾ Planned contrasts (subgroup x1 >= 4)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Holm\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Holm\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
    }
   ]
  },
@@ -699,7 +699,7 @@
   "note": "Tests ▾ Multinomial logistic (as it opens)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nmlogit grp_c x1 x2, baseoutcome(1)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nmlogit grp_c x1 x2, baseoutcome(1)"
    }
   ]
  },
@@ -710,7 +710,7 @@
   "note": "Tests ▾ Multinomial logistic (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\nmlogit grp_c x1 i.grp2_c, baseoutcome(1)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\ncapture drop grp2_c\nencode grp2, generate(grp2_c)\nmlogit grp_c x1 i.grp2_c, baseoutcome(1)"
    }
   ]
  },
@@ -732,7 +732,7 @@
   "note": "Tests ▾ Binary probit (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* the page's standard errors use the expected information (R's glm); Stata's probit uses the observed information, so they differ slightly\nprobit bin x1 i.grp_c"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* the page's standard errors use the expected information (R's glm); Stata's probit uses the observed information, so they differ slightly\nprobit bin x1 i.grp_c"
    }
   ]
  },
@@ -765,7 +765,7 @@
   "note": "Tests ▾ Negative-binomial (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* the page reports theta (R's glm.nb); Stata reports alpha = 1 / theta. glm.nb's standard errors treat theta as known, so Stata's differ slightly\nnbreg cnt x1 i.grp_c"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* the page reports theta (R's glm.nb); Stata reports alpha = 1 / theta. glm.nb's standard errors treat theta as known, so Stata's differ slightly\nnbreg cnt x1 i.grp_c"
    }
   ]
  },
@@ -798,7 +798,7 @@
   "note": "Tests ▾ Hurdle count model (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* A hurdle model is two models: any count at all (logit), then the size of the counts above 0 (truncated at 0)\ngenerate byte any_cnt = cnt > 0 if !missing(cnt)\nlogit any_cnt x1 i.grp_c\ntnbreg cnt x1 i.grp_c if cnt > 0, ll(0)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* A hurdle model is two models: any count at all (logit), then the size of the counts above 0 (truncated at 0)\ngenerate byte any_cnt = cnt > 0 if !missing(cnt)\nlogit any_cnt x1 i.grp_c\ntnbreg cnt x1 i.grp_c if cnt > 0, ll(0)"
    }
   ]
  },
@@ -842,7 +842,7 @@
   "note": "Tests ▾ Zero-inflated count model (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nzinb cnt x1 i.grp_c, inflate(x1 i.grp_c)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nzinb cnt x1 i.grp_c, inflate(x1 i.grp_c)"
    }
   ]
  },
@@ -853,7 +853,7 @@
   "note": "Tests ▾ Robust linear regression (as it opens)",
   "commands": [
    {
-    "do": "* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 x2\npreserve\nkeep if !missing(y, x1, x2)\nquietly regress y x1 x2\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 x2 [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[x2]*x2)\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[x2]\nscalar rr_b3 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 x2\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"x2\" _col(12) %13.6f rr_b2 %12.6f _se[x2]/e(rmse)*rr_k %10.3f rr_b2/(_se[x2]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b3 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b3/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
+    "do": "* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* (repeated until it settles; rlm stops a little earlier, so its last digits differ)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 x2\npreserve\nkeep if !missing(y, x1, x2)\nquietly regress y x1 x2\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 x2 [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[x2]*x2)\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[x2]\nscalar rr_b3 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 x2\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"x2\" _col(12) %13.6f rr_b2 %12.6f _se[x2]/e(rmse)*rr_k %10.3f rr_b2/(_se[x2]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b3 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b3/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
    }
   ]
  },
@@ -864,7 +864,7 @@
   "note": "Tests ▾ Robust linear regression (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 i.grp_c\npreserve\nkeep if !missing(y, x1, grp)\nquietly regress y x1 i.grp_c\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 i.grp_c [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[2.grp_c]*(grp_c == 2) + _b[3.grp_c]*(grp_c == 3))\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[2.grp_c]\nscalar rr_b3 = _b[3.grp_c]\nscalar rr_b4 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 i.grp_c\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"grp B\" _col(12) %13.6f rr_b2 %12.6f _se[2.grp_c]/e(rmse)*rr_k %10.3f rr_b2/(_se[2.grp_c]/e(rmse)*rr_k)\ndisplay \"grp C\" _col(12) %13.6f rr_b3 %12.6f _se[3.grp_c]/e(rmse)*rr_k %10.3f rr_b3/(_se[3.grp_c]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b4 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b4/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* (repeated until it settles; rlm stops a little earlier, so its last digits differ)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 i.grp_c\npreserve\nkeep if !missing(y, x1, grp)\nquietly regress y x1 i.grp_c\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 i.grp_c [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[2.grp_c]*(grp_c == 2) + _b[3.grp_c]*(grp_c == 3))\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[2.grp_c]\nscalar rr_b3 = _b[3.grp_c]\nscalar rr_b4 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 i.grp_c\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"grp B\" _col(12) %13.6f rr_b2 %12.6f _se[2.grp_c]/e(rmse)*rr_k %10.3f rr_b2/(_se[2.grp_c]/e(rmse)*rr_k)\ndisplay \"grp C\" _col(12) %13.6f rr_b3 %12.6f _se[3.grp_c]/e(rmse)*rr_k %10.3f rr_b3/(_se[3.grp_c]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b4 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b4/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
    }
   ]
  },
@@ -875,7 +875,7 @@
   "note": "Tests ▾ Robust linear regression (subgroup x1 >= 4)",
   "commands": [
    {
-    "do": "* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 x2\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, x1, x2)\nquietly regress y x1 x2\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 x2 [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[x2]*x2)\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[x2]\nscalar rr_b3 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 x2\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"x2\" _col(12) %13.6f rr_b2 %12.6f _se[x2]/e(rmse)*rr_k %10.3f rr_b2/(_se[x2]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b3 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b3/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
+    "do": "* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* (repeated until it settles; rlm stops a little earlier, so its last digits differ)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 x2\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, x1, x2)\nquietly regress y x1 x2\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 x2 [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[x2]*x2)\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[x2]\nscalar rr_b3 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 x2\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"x2\" _col(12) %13.6f rr_b2 %12.6f _se[x2]/e(rmse)*rr_k %10.3f rr_b2/(_se[x2]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b3 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b3/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
    }
   ]
  },
@@ -908,7 +908,7 @@
   "note": "Tests ▾ Quantile regression (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* the page's standard errors are R's nid (Hall–Sheather); Stata's qreg default assumes iid errors, so its SEs differ\nqreg y x1 i.grp_c, quantile(0.5)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* the page's standard errors are R's nid (Hall–Sheather); Stata's qreg default assumes iid errors, so its SEs differ\nqreg y x1 i.grp_c, quantile(0.5)"
    }
   ]
  },
@@ -952,7 +952,7 @@
   "note": "Tests ▾ Natural-spline regression (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\n* Natural cubic splines with the knots of R's ns(x, df = 4): the same fit and predictions; each basis has its own coefficients\n* test compares each predictor with all the others in the model; the page's table (R's anova) adds them in order, so only the last F is the same\nmkspline x1_s = x1, cubic knots(-0.999 3.82125 5.2455 6.65025 9.152)\nregress y x1_s1 x1_s2 x1_s3 x1_s4 i.grp_c\ntest x1_s1 x1_s2 x1_s3 x1_s4"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\n* Natural cubic splines with the knots of R's ns(x, df = 4): the same fit and predictions; each basis has its own coefficients\n* test compares each predictor with all the others in the model; the page's table (R's anova) adds them in order, so only the last F is the same\nmkspline x1_s = x1, cubic knots(-0.999 3.82125 5.2455 6.65025 9.152)\nregress y x1_s1 x1_s2 x1_s3 x1_s4 i.grp_c\ntest x1_s1 x1_s2 x1_s3 x1_s4"
    }
   ]
  },
@@ -1007,7 +1007,7 @@
   "note": "Tests ▾ Linear mixed-effects model (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nmixed y x1 i.grp_c || id:, reml"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nmixed y x1 i.grp_c || id:, reml"
    }
   ]
  },
@@ -1051,7 +1051,7 @@
   "note": "Tests ▾ Generalized mixed-effects model (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nmelogit bin x1 i.grp_c || id:, intmethod(laplace)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nmelogit bin x1 i.grp_c || id:, intmethod(laplace)"
    }
   ]
  },
@@ -1095,7 +1095,7 @@
   "note": "Tests ▾ Panel fixed effects (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nxtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's small-sample factor differs slightly\nxtreg y x1 i.grp_c, fe vce(cluster id)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nxtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's small-sample factor differs slightly\nxtreg y x1 i.grp_c, fe vce(cluster id)"
    }
   ]
  },
@@ -1128,7 +1128,7 @@
   "note": "Tests ▾ Panel random effects (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nxtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's xtreg, re reports z, not t\nxtreg y x1 i.grp_c, re vce(cluster id)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nxtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's xtreg, re reports z, not t\nxtreg y x1 i.grp_c, re vce(cluster id)"
    }
   ]
  },
@@ -1161,7 +1161,7 @@
   "note": "Tests ▾ Cox proportional hazards (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nstset dur, failure(event)\nstcox x1 i.grp_c, efron"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nstset dur, failure(event)\nstcox x1 i.grp_c, efron"
    }
   ]
  },
@@ -1194,7 +1194,7 @@
   "note": "Tests ▾ Parametric survival regression (distribution=lognormal)",
   "commands": [
    {
-    "do": "stset dur, failure(event)\nstreg x1 x2, distribution(lognormal) time"
+    "do": "stset dur, failure(event)\nstreg x1 x2, distribution(lognormal)"
    }
   ]
  },
@@ -1205,7 +1205,7 @@
   "note": "Tests ▾ Parametric survival regression (distribution=loglogistic)",
   "commands": [
    {
-    "do": "stset dur, failure(event)\nstreg x1 x2, distribution(loglogistic) time"
+    "do": "stset dur, failure(event)\nstreg x1 x2, distribution(loglogistic)"
    }
   ]
  },
@@ -1216,7 +1216,7 @@
   "note": "Tests ▾ Parametric survival regression (a predictor with groups)",
   "commands": [
    {
-    "do": "encode grp, generate(grp_c)\nstset dur, failure(event)\nstreg x1 i.grp_c, distribution(weibull) time"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nstset dur, failure(event)\nstreg x1 i.grp_c, distribution(weibull) time"
    }
   ]
  },
@@ -1249,7 +1249,7 @@
   "note": "Tests ▾ Exploratory factor analysis (as it opens)",
   "commands": [
    {
-    "do": "* GM26 extracts factors by minimum residual (psych::fa); Stata has no minres, so this uses iterated principal factors (ipf), the closest\nfactor item1 item2 item3 item4, factors(2) ipf\nrotate, oblimin oblique normalize"
+    "do": "* GM26 extracts factors by minimum residual (psych::fa); Stata has no minres, so this uses iterated principal factors (ipf), the closest\nfactor item1 item2 item3 item4, factors(2) ipf\nrotate, oblimin oblique"
    }
   ]
  },
@@ -1293,7 +1293,7 @@
   "note": "Tests ▾ Exploratory factor analysis (factorMethod=ml)",
   "commands": [
    {
-    "do": "factor item1 item2 item3 item4, factors(2) ml\nrotate, oblimin oblique normalize"
+    "do": "* 2 factors cannot be estimated from 4 variables by maximum likelihood (no degrees of freedom are left), although R shows them; Stata fits 1\nfactor item1 item2 item3 item4, factors(1) ml"
    }
   ]
  },
@@ -1304,7 +1304,7 @@
   "note": "Tests ▾ Exploratory factor analysis (factorMethod=pa)",
   "commands": [
    {
-    "do": "factor item1 item2 item3 item4, factors(2) ipf\nrotate, oblimin oblique normalize"
+    "do": "factor item1 item2 item3 item4, factors(2) ipf\nrotate, oblimin oblique"
    }
   ]
  },
@@ -1363,7 +1363,7 @@
   "random": true,
   "commands": [
    {
-    "do": "encode grp2, generate(grp2_c)\npermute grp2_c diff = (r(mu_1) - r(mu_2)), reps(499) rseed(1729): ttest y, by(grp2_c)\n* the page uses coin's independence test; both permute the groups, so the p-values agree up to random variation"
+    "do": "capture drop grp2_c\nencode grp2, generate(grp2_c)\npermute grp2_c diff = (r(mu_1) - r(mu_2)), reps(499) rseed(1729): ttest y, by(grp2_c)\n* the page uses coin's independence test; both permute the groups, so the p-values agree up to random variation"
    }
   ]
  },
@@ -1583,7 +1583,7 @@
   "note": "Tests ▾ Survey-adjusted comparisons (as it opens)",
   "commands": [
    {
-    "do": "svyset _n [pweight = w]\nencode grp2, generate(grp2_c)\nsvy: regress y i.grp2_c"
+    "do": "svyset _n [pweight = w]\ncapture drop grp2_c\nencode grp2, generate(grp2_c)\nsvy: regress y i.grp2_c"
    }
   ]
  },
@@ -2068,7 +2068,7 @@
   "note": "Charts: mean {\"x\":\"grp\",\"y\":\"y\"}",
   "commands": [
    {
-    "do": "mean y, over(grp)\nregress y i.grp\nmargins grp\nmarginsplot, recast(scatter)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nmean y, over(grp_c)\nregress y i.grp_c\nmargins grp_c\nmarginsplot, recast(scatter)"
    }
   ]
  },
@@ -2079,7 +2079,7 @@
   "note": "Charts: proportion {\"x\":\"grp\",\"y\":\"bin\"}",
   "commands": [
    {
-    "do": "proportion bin, over(grp)\nregress bin i.grp\nmargins grp\nmarginsplot, recast(scatter)"
+    "do": "capture drop grp_c\nencode grp, generate(grp_c)\nproportion bin, over(grp_c)\nregress bin i.grp_c\nmargins grp_c\nmarginsplot, recast(scatter)"
    }
   ]
  },
@@ -2189,7 +2189,7 @@
   "note": "Charts: line {\"x\":\"t\",\"y\":\"y\",\"group\":\"grp\"}",
   "commands": [
    {
-    "do": "preserve\ncollapse (mean) y, by(t grp)\nencode grp, generate(grp_c)\nxtset grp_c t\nxtline y, overlay\nrestore"
+    "do": "preserve\ncollapse (mean) y, by(t grp)\ncapture drop grp_c\nencode grp, generate(grp_c)\nxtset grp_c t\nxtline y, overlay\nrestore"
    }
   ]
  },

@@ -329,7 +329,7 @@
       out.push('', cen('Comparison of ' + vl(y) + ' by ' + vl(g)), cen('(' + { bonferroni: 'Bonferroni', scheffe: 'Scheffe', sidak: 'Sidak' }[mc] + ')'));
       for (let c0 = 0; c0 < k - 1; c0 += 6) { const cs = []; for (let c = c0; c < Math.min(k - 1, c0 + 6); c++) cs.push(c);
         out.push(...(c0 ? [''] : []), 'Row Mean-|', 'Col Mean |' + cs.map(c => R(lab[c], 11)).join(''), '---------+' + '-'.repeat(11 * cs.length));
-        for (let r = c0 + 1; r < k; r++) { const q = cs.filter(c => c < r).map(c => P.get(r + ',' + c)); if (r > c0 + 1) out.push('         |'); out.push(R(lab[r], 8) + ' |' + q.map(x => R(f6(x.c), 11)).join(''), '         |' + q.map(x => R(x.p.toFixed(3), 11)).join('')); } }
+        for (let r = c0 + 1; r < k; r++) { const q = cs.filter(c => c < r).map(c => P.get(r + ',' + c)); if (r > c0 + 1) out.push('         |'); out.push(R(lab[r], 8) + ' |' + q.map(x => R(f6(x.c), 11)).join(''), '         |' + q.map(x => R(Number.isFinite(x.p) ? x.p.toFixed(3) : '.', 11)).join('')); } }
     }
     return out.join('\n');
   }

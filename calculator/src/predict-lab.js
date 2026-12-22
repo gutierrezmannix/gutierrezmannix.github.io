@@ -279,14 +279,14 @@
     const sl = (v, s) => nm(s, v.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 24)), fv = [];
     const ST = ['* ' + what + ' from ' + preds.join(' ') + ' — the same design as the page (Stata 17 or later)' + left, 'preserve'];
     if (conds.length) ST.push('keep if ' + conds.map(c => this.condExpr(c, 'stata')).join(' & ') + '   // the IF bar and subgroup');
-    ST.push(bin && out ? 'gen byte ' + nm('y') + ' = inlist(' + y + ', ' + out.ans.map(k => lit(y, k)).join(', ') + ') if !missing(' + y + ')' + (out.drop.length ? ' & !inlist(' + y + ', ' + out.drop.map(k => lit(y, k)).join(', ') + ')' : '') : 'gen double ' + nm('y') + ' = ' + y);
+    ST.push(bin && out ? 'gen byte ' + nm('y') + ' = ' + this.stIn(y, out.ans.map(k => lit(y, k))) + ' if !missing(' + y + ')' + (out.drop.length ? ' & ' + this.stIn(y, out.drop.map(k => lit(y, k)), true) : '') : 'gen double ' + nm('y') + ' = ' + y);
     ST.push('drop if missing(' + nm('y') + ')' + (wgt ? ' | missing(' + wgt + ') | ' + wgt + ' <= 0' : ''));
     if (cats.length) {
       ST.push('* categories: a missing answer is a level; levels with fewer than `minN\' rows pool into "other"; the most frequent level is the base', 'quietly count', 'local minN = min(20, max(2, floor(r(N) * 0.01)))');
       for (const v of cats) {
         const c = sl(v, 'c');
-        if (isNumStore(v)) ST.push('gen double ' + c + ' = cond(missing(' + v + '), -999999, ' + v + ')   // -999999: missing');
-        else ST.push('gen strL ' + nm('s') + ' = cond(' + v + ' == "", "(missing)", ' + v + ')', 'encode ' + nm('s') + ', gen(' + c + ')', 'drop ' + nm('s'));
+        if (isNumStore(v)) ST.push('egen ' + c + ' = group(' + v + '), missing label');   // build .153: codes 1, 2, …, a missing answer last (a factor variable takes no negative code)
+        else ST.push('gen str ' + nm('s') + ' = cond(' + v + ' == "", "(missing)", ' + v + ')', 'encode ' + nm('s') + ', gen(' + c + ')', 'drop ' + nm('s'));
         ST.push('bysort ' + c + ': gen long ' + nm('n') + ' = _N', 'replace ' + c + ' = 999999 if ' + nm('n') + ' < `minN\'   // 999999: other', 'drop ' + nm('n'), 'fvset base frequent ' + c);
         fv.push('i.' + c);
       }
@@ -304,7 +304,7 @@
     if (sb !== best) ST.push('* the page’s best model has no built-in Stata command, so the test below uses the ' + (bin ? 'logit' : 'linear regression'));
     ST.push('estimates restore ' + nm(sb), 'predict double ' + nm('hat') + ' if ' + nm('test') + (bin ? ', pr' : ', xb') + (sb === 'lasso' ? ' penalized' : '') + '   // the test set, once');
     ST.push(...(bin ? ['roctab ' + nm('y') + ' ' + nm('hat') + ' if ' + nm('test')] : ['gen double ' + nm('sq') + ' = (' + nm('y') + ' - ' + nm('hat') + ')^2 if ' + nm('test'), 'summarize ' + nm('sq') + (wgt ? ' [aw=' + wgt + ']' : ''), 'display "test RMSE = " sqrt(r(mean))']), 'restore');
-    return { R, ST };
+    return { R, ST: ST.map(l => this.stNames(l)) };
   }
   prCodePanel(P, out, J) {
     const h = React.createElement, fresh = J && J.out && J.sig === this.prSig(P, out), { R, ST } = this.prCodeLines(P, out, fresh ? J.out : null, fresh ? J : null);

@@ -88,7 +88,7 @@ test('files: decimal commas in semicolon files, scripts that read them, and miss
   const raw = await parse('país;nota;ingreso\nMéxico;7,5;1.234,5\nPerú;8,25;980\nChile;;2.000');
   assert.deepEqual(raw.csv, { delim: ';', decComma: true }); assert.deepEqual(Array.from(raw.cols[1].a).map(v => Number.isNaN(v) ? null : v), [7.5, 8.25, null]); assert.deepEqual(Array.from(raw.cols[2].a), [1234.5, 980, 2000]);
   const c = await setup('país;nota\nMéxico;7,5\nPerú;8,25'); c.state.fileName = 'notas.csv';
-  assert.equal(c.cxImportCmd('stata'), 'import delimited "notas.csv", delimiters(";") decimalseparator(,) groupseparator(.) clear');
+  assert.equal(c.cxImportCmd('stata'), 'import delimited "notas.csv", delimiters(";") decimalseparator(,) groupseparator(.) case(preserve) clear');
   assert.equal(c.cxImportCmd('r'), 'df <- read.csv2("notas.csv", na.strings = c("", "NA"))');
   c.state.fileName = 'datos.xlsx'; assert.equal(c.cxImportCmd('stata'), 'import excel "datos.xlsx", firstrow clear');
   // a value that looks like a code is kept when screening it would leave a single value (0 / 66: a 66% supermajority)
@@ -144,7 +144,7 @@ test('build .104: page functions print their Stata command', async () => {
   k = c.cpChartCmd('hist', { x: 'y', bins: '12' }); assert.equal(k.stata, 'histogram y, frequency bin(12)');
   k = c.cpChartCmd('gbox', { x: 'g', y: 'y' }); assert.equal(k.stata, 'graph box y, over(g)');
   k = c.cpChartCmd('scatter', { x: 'x', y: 'y' }); assert.equal(k.stata, 'twoway (scatter y x) (lfit y x)');
-  k = c.cpChartCmd('mean', { x: 'g', y: 'y' }); assert.match(k.stata, /margins g\nmarginsplot/);
+  k = c.cpChartCmd('mean', { x: 'g', y: 'y' }); assert.match(k.stata, /margins g_c\nmarginsplot/);
   k = c.cpChartCmd('line', { x: 'x', y: 'y' }); assert.match(k.stata, /^preserve\ncollapse \(mean\) y, by\(x\)\ntwoway line y x\nrestore$/);
   assert.throws(() => c.cpChartCmd('bar', {}), /pick the variables/);
   assert.equal(c.cpTsvText('g\tmean\nA\t1.5\nB\t2'), 'g |  mean\n--+------\nA |   1.5\nB |     2');

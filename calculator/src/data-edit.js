@@ -443,7 +443,7 @@
     if (P.groups.length) {
       const lb = (nm.length > 28 ? nm.slice(0, 28) : nm) + '_lb', q = x => '"' + String(x).replace(/"/g, "'") + '"';
       if (I.num) st.push('recode ' + v + ' ' + P.groups.map(g => '(' + g.vals.join(' ') + ' = ' + g.code + (P.allNum ? '' : ' ' + q(g.name)) + ')').join(' ') + ' (else = .), gen(' + nm + ')');
-      else { st.push('generate ' + nm + ' = .'); P.groups.forEach(g => st.push('replace ' + nm + ' = ' + g.code + ' if inlist(' + v + ', ' + g.vals.map(q).join(', ') + ')')); if (!P.allNum) st.push('label define ' + lb + ' ' + P.groups.map(g => g.code + ' ' + q(g.name)).join(' ') + ', replace', 'label values ' + nm + ' ' + lb); }
+      else { st.push('generate ' + nm + ' = .'); P.groups.forEach(g => st.push('replace ' + nm + ' = ' + g.code + ' if ' + this.stIn(v, g.vals.map(q)))); if (!P.allNum) st.push('label define ' + lb + ' ' + P.groups.map(g => g.code + ' ' + q(g.name)).join(' ') + ', replace', 'label values ' + nm + ' ' + lb); }
       rr.push('df$' + nm + ' <- NA'); P.groups.forEach(g => rr.push('df$' + nm + '[df$' + v + ' %in% c(' + g.vals.map(x => I.num ? x : q(x)).join(', ') + ')] <- ' + g.code));
       if (!P.allNum) rr.push('attr(df$' + nm + ', "labels") <- c(' + P.groups.map(g => q(g.name) + ' = ' + g.code).join(', ') + ')');
     }
@@ -467,7 +467,7 @@
     const q = x => '"' + String(x).replace(/"/g, "'") + '"', lb = (nm.length > 28 ? nm.slice(0, 28) : nm) + '_lb';
     const res = P.groups.length + ' groups · ' + this.fmtN(n - P.miss) + ' rows grouped · ' + this.fmtN(P.miss) + ' missing';
     if (P.I.num) this.pushLog({ t: 'stata', stata: 'recode ' + v + ' ' + P.groups.map(g => '(' + g.vals.join(' ') + ' = ' + g.code + (P.allNum ? '' : ' ' + q(g.name)) + ')').join(' ') + ' (else = .), gen(' + nm + ')', r: 'df$' + nm + ' <- NA\n' + P.groups.map(g => 'df$' + nm + '[df$' + v + ' %in% c(' + g.vals.join(', ') + ')] <- ' + g.code).join('\n'), res });
-    else { this.pushLog({ t: 'nvgen', name: nm, str: false, start: '.', res: '' }); P.groups.forEach(g => this.pushLog({ t: 'stata', stata: 'replace ' + nm + ' = ' + g.code + ' if inlist(' + v + ', ' + g.vals.map(q).join(', ') + ')', r: 'df$' + nm + '[df$' + v + ' %in% c(' + g.vals.map(q).join(', ') + ')] <- ' + g.code, res: '' })); if (!P.allNum) this.deLabelCmds(nm, new Map(P.groups.map(g => [g.code, g.name]))); }
+    else { this.pushLog({ t: 'nvgen', name: nm, str: false, start: '.', res: '' }); P.groups.forEach(g => this.pushLog({ t: 'stata', stata: 'replace ' + nm + ' = ' + g.code + ' if ' + this.stIn(v, g.vals.map(q)), r: 'df$' + nm + '[df$' + v + ' %in% c(' + g.vals.map(q).join(', ') + ')] <- ' + g.code, res: '' })); if (!P.allNum) this.deLabelCmds(nm, new Map(P.groups.map(g => [g.code, g.name]))); }
     this.deDone(nm, nm + ' created: ' + res + '. ' + v + ' is unchanged.');
     this.deSet({ cpName: '', cpMap: null });
   }

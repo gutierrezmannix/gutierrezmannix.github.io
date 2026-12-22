@@ -191,7 +191,11 @@
     const L = this._ceLast;
     if (!L) { if (fail) fail('last estimates not found — fit a model first (for example  regress price mpg weight)'); return null; }
     if (L.kind === 'ce') return this._ceE;
-    if (L.kind === 'reg') { const e = this.ceFromReg(); if (!e && fail) fail('last estimates not found — the Regression page has no fitted model (run it again)'); return e; }
+    if (L.kind === 'reg') {
+      // build .153: e() is the model as it was fitted. The page fits it again whenever the data change (a generate is enough),
+      // so a line right after found no model, and a replace changed e(); a new regress, or Run on the page, starts afresh
+      if (!L.e) { const e0 = this.ceFromReg(); if (e0) L.e = e0; }
+      const e = L.e; if (!e && fail) fail('last estimates not found — the Regression page has no fitted model (run it again)'); return e; }
     // a Tests-engine model (mlogit, mixed …): its log likelihood and parameter count, enough for estat ic
     if (L.kind === 'eng' && L.ic) { const r = this._asResult && this._asResult.result, T = t => (r && r.tables || []).find(q => q.title === t), MS = T('Model summary'), SH = T('Stata header');
       const get = (tb, k) => { const row = tb && tb.rows.find(q => q[0] === k); return row ? Number(row[1]) : NaN; }, ll = get(MS, 'Log likelihood'), aic = get(MS, 'AIC'), lr = get(SH, 'LR chi2');
