@@ -1,0 +1,2218 @@
+[
+ {
+  "id": "P-summary_t1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ One-sample t-test from summaries (as it opens)",
+  "commands": [
+   {
+    "do": "ttesti 25 10.2 3.1 9"
+   }
+  ]
+ },
+ {
+  "id": "P-summary_t2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Independent t-test from summaries (as it opens)",
+  "commands": [
+   {
+    "do": "ttesti 25 10.2 3.1 30 8.7 2.5, unequal"
+   }
+  ]
+ },
+ {
+  "id": "P-summary_tp",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Paired t-test from difference summaries (as it opens)",
+  "commands": [
+   {
+    "do": "ttesti 20 1.3 2.2 0"
+   }
+  ]
+ },
+ {
+  "id": "P-prop1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ One-proportion score test (as it opens)",
+  "commands": [
+   {
+    "do": "* Stata's prtest interval is Wald's; the page gives R's prop.test (Wilson) interval\nprtest bin == 0.5"
+   }
+  ]
+ },
+ {
+  "id": "P-prop1-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ One-proportion score test (null=0.3)",
+  "commands": [
+   {
+    "do": "* Stata's prtest interval is Wald's; the page gives R's prop.test (Wilson) interval\nprtest bin == 0.3"
+   }
+  ]
+ },
+ {
+  "id": "P-prop2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Two-proportion score test (as it opens)",
+  "commands": [
+   {
+    "do": "* Stata's prtest interval is Wald's; the page gives R's prop.test (Wilson) interval\nencode grp2, generate(grp2_c)\nprtest bin, by(grp2_c)"
+   }
+  ]
+ },
+ {
+  "id": "P-binomial",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exact binomial test (as it opens)",
+  "commands": [
+   {
+    "do": "bitest bin == 0.5"
+   }
+  ]
+ },
+ {
+  "id": "P-binomial-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exact binomial test (null=0.3)",
+  "commands": [
+   {
+    "do": "bitest bin == 0.3"
+   }
+  ]
+ },
+ {
+  "id": "P-gof",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Chi-square goodness of fit (as it opens)",
+  "commands": [
+   {
+    "do": "* Chi-squared goodness of fit: each category's count against the count expected with equal shares\npreserve\nkeep if !missing(grp)\ngenerate byte gf_one = 1\ncollapse (sum) gf_n = gf_one, by(grp)\ngenerate double gf_p = 1/_N\negen double gf_total = total(gf_n)\ngenerate double gf_e = gf_total*gf_p\ngenerate double gf_c = (gf_n - gf_e)^2/gf_e\nlist grp gf_n gf_e gf_c, noobs\nquietly summarize gf_c\ndisplay \"chi2(\" r(N) - 1 \") = \" %9.4f r(sum) \"   Pr = \" %6.4f chi2tail(r(N) - 1, r(sum))\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-gof-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Chi-square goodness of fit (expected=0.2, 0.3, 0.5)",
+  "commands": [
+   {
+    "do": "* Chi-squared goodness of fit: each category's count against the count expected\npreserve\nkeep if !missing(grp)\ngenerate byte gf_one = 1\ncollapse (sum) gf_n = gf_one, by(grp)\ngenerate double gf_p = .\nquietly replace gf_p = 0.2 if grp == \"A\"\nquietly replace gf_p = 0.3 if grp == \"B\"\nquietly replace gf_p = 0.5 if grp == \"C\"\negen double gf_total = total(gf_n)\ngenerate double gf_e = gf_total*gf_p\ngenerate double gf_c = (gf_n - gf_e)^2/gf_e\nlist grp gf_n gf_e gf_c, noobs\nquietly summarize gf_c\ndisplay \"chi2(\" r(N) - 1 \") = \" %9.4f r(sum) \"   Pr = \" %6.4f chi2tail(r(N) - 1, r(sum))\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-gof-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Chi-square goodness of fit (numeric groups)",
+  "commands": [
+   {
+    "do": "* Chi-squared goodness of fit: each category's count against the count expected with equal shares\npreserve\nkeep if !missing(gnum)\ngenerate byte gf_one = 1\ncollapse (sum) gf_n = gf_one, by(gnum)\ngenerate double gf_p = 1/_N\negen double gf_total = total(gf_n)\ngenerate double gf_e = gf_total*gf_p\ngenerate double gf_c = (gf_n - gf_e)^2/gf_e\nlist gnum gf_n gf_e gf_c, noobs\nquietly summarize gf_c\ndisplay \"chi2(\" r(N) - 1 \") = \" %9.4f r(sum) \"   Pr = \" %6.4f chi2tail(r(N) - 1, r(sum))\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-fisher",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Fisher exact test (as it opens)",
+  "commands": [
+   {
+    "do": "tabulate grp2 bin2, exact"
+   }
+  ]
+ },
+ {
+  "id": "P-mcnemar",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ McNemar paired binary test (as it opens)",
+  "commands": [
+   {
+    "do": "* Stata reports McNemar chi2 without the continuity correction that GM26 (R mcnemar.test) applies when the discordant counts differ\nmcc bin2 bin"
+   }
+  ]
+ },
+ {
+  "id": "P-mcnemar_exact",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exact McNemar test (as it opens)",
+  "commands": [
+   {
+    "do": "mcc bin2 bin"
+   }
+  ]
+ },
+ {
+  "id": "P-mannwhitney",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Mann–Whitney / Wilcoxon rank-sum (as it opens)",
+  "commands": [
+   {
+    "do": "encode grp2, generate(grp2_c)\n* the page's p-value has R's continuity correction; Stata's ranksum has none, so its p-value differs slightly\nranksum y, by(grp2_c)"
+   }
+  ]
+ },
+ {
+  "id": "P-mannwhitney-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Mann–Whitney / Wilcoxon rank-sum (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "encode grp2, generate(grp2_c)\n* the page's p-value has R's continuity correction; Stata's ranksum has none, so its p-value differs slightly\nranksum y if x1 >= 4 & !missing(x1), by(grp2_c)"
+   }
+  ]
+ },
+ {
+  "id": "P-signedrank",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Wilcoxon signed-rank (as it opens)",
+  "commands": [
+   {
+    "do": "* the page's p-value has R's continuity correction; Stata's signrank has none, so its p-value differs slightly\nsignrank y = y2"
+   }
+  ]
+ },
+ {
+  "id": "P-kruskal",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Kruskal–Wallis (as it opens)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nkwallis y, by(grp_c)"
+   }
+  ]
+ },
+ {
+  "id": "P-kruskal-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Kruskal–Wallis (numeric groups)",
+  "commands": [
+   {
+    "do": "kwallis y, by(gnum)"
+   }
+  ]
+ },
+ {
+  "id": "P-kruskal-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Kruskal–Wallis (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nkwallis y if x1 >= 4 & !missing(x1), by(grp_c)"
+   }
+  ]
+ },
+ {
+  "id": "P-friedman",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Friedman repeated-rank test (as it opens)",
+  "commands": [
+   {
+    "do": "* Friedman's test: rank each id's values, then compare the mean ranks of the conditions (corrected for ties)\npreserve\nkeep if !missing(y, time, id)\negen fr_k = count(y), by(id)\nquietly summarize fr_k\nkeep if fr_k == r(max)\negen double fr_rank = rank(y), by(id)\nquietly summarize fr_rank\nscalar fr_ss = r(Var)*(r(N) - 1)\nscalar fr_obs = r(N)\ncollapse (mean) fr_mean = fr_rank (count) fr_n = fr_rank, by(time)\nlist, noobs\ngenerate double fr_c = fr_n*(fr_mean - (_N + 1)/2)^2\nquietly summarize fr_c\nscalar fr_chi2 = fr_obs*(1 - 1/r(N))*r(sum)/fr_ss\ndisplay \"Friedman chi2(\" r(N) - 1 \") = \" %9.4f fr_chi2 \"   Pr = \" %6.4f chi2tail(r(N) - 1, fr_chi2)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-friedman-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Friedman repeated-rank test (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* Friedman's test: rank each id's values, then compare the mean ranks of the conditions (corrected for ties)\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, time, id)\negen fr_k = count(y), by(id)\nquietly summarize fr_k\nkeep if fr_k == r(max)\negen double fr_rank = rank(y), by(id)\nquietly summarize fr_rank\nscalar fr_ss = r(Var)*(r(N) - 1)\nscalar fr_obs = r(N)\ncollapse (mean) fr_mean = fr_rank (count) fr_n = fr_rank, by(time)\nlist, noobs\ngenerate double fr_c = fr_n*(fr_mean - (_N + 1)/2)^2\nquietly summarize fr_c\nscalar fr_chi2 = fr_obs*(1 - 1/r(N))*r(sum)/fr_ss\ndisplay \"Friedman chi2(\" r(N) - 1 \") = \" %9.4f fr_chi2 \"   Pr = \" %6.4f chi2tail(r(N) - 1, fr_chi2)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-welch_anova",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Welch one-way ANOVA (as it opens)",
+  "commands": [
+   {
+    "do": "* Welch's ANOVA from each group's n, mean and SD: groups weigh n/SD^2, so their variances may differ\npreserve\nkeep if !missing(y, grp)\ncollapse (count) wa_n = y (mean) wa_mean = y (sd) wa_sd = y, by(grp)\nlist, noobs\ngenerate double wa_w = wa_n/wa_sd^2\nquietly summarize wa_mean [aweight = wa_w]\nscalar wa_k = r(N)\nscalar wa_num = r(Var)*r(sum_w)/r(N)\ngenerate double wa_l = (1 - wa_w/r(sum_w))^2/(wa_n - 1)\nquietly summarize wa_l\nscalar wa_F = wa_num/(1 + 2*(wa_k - 2)/(wa_k^2 - 1)*r(sum))\nscalar wa_df2 = (wa_k^2 - 1)/(3*r(sum))\ndisplay \"Welch F(\" wa_k - 1 \", \" %8.3f wa_df2 \") = \" %9.4f wa_F \"   Prob > F = \" %6.4f Ftail(wa_k - 1, wa_df2, wa_F)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-welch_anova-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Welch one-way ANOVA (numeric groups)",
+  "commands": [
+   {
+    "do": "* Welch's ANOVA from each group's n, mean and SD: groups weigh n/SD^2, so their variances may differ\npreserve\nkeep if !missing(y, gnum)\ncollapse (count) wa_n = y (mean) wa_mean = y (sd) wa_sd = y, by(gnum)\nlist, noobs\ngenerate double wa_w = wa_n/wa_sd^2\nquietly summarize wa_mean [aweight = wa_w]\nscalar wa_k = r(N)\nscalar wa_num = r(Var)*r(sum_w)/r(N)\ngenerate double wa_l = (1 - wa_w/r(sum_w))^2/(wa_n - 1)\nquietly summarize wa_l\nscalar wa_F = wa_num/(1 + 2*(wa_k - 2)/(wa_k^2 - 1)*r(sum))\nscalar wa_df2 = (wa_k^2 - 1)/(3*r(sum))\ndisplay \"Welch F(\" wa_k - 1 \", \" %8.3f wa_df2 \") = \" %9.4f wa_F \"   Prob > F = \" %6.4f Ftail(wa_k - 1, wa_df2, wa_F)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-welch_anova-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Welch one-way ANOVA (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* Welch's ANOVA from each group's n, mean and SD: groups weigh n/SD^2, so their variances may differ\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, grp)\ncollapse (count) wa_n = y (mean) wa_mean = y (sd) wa_sd = y, by(grp)\nlist, noobs\ngenerate double wa_w = wa_n/wa_sd^2\nquietly summarize wa_mean [aweight = wa_w]\nscalar wa_k = r(N)\nscalar wa_num = r(Var)*r(sum_w)/r(N)\ngenerate double wa_l = (1 - wa_w/r(sum_w))^2/(wa_n - 1)\nquietly summarize wa_l\nscalar wa_F = wa_num/(1 + 2*(wa_k - 2)/(wa_k^2 - 1)*r(sum))\nscalar wa_df2 = (wa_k^2 - 1)/(3*r(sum))\ndisplay \"Welch F(\" wa_k - 1 \", \" %8.3f wa_df2 \") = \" %9.4f wa_F \"   Prob > F = \" %6.4f Ftail(wa_k - 1, wa_df2, wa_F)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-factorial",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Factorial ANOVA (as it opens)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##grp2_c"
+   }
+  ]
+ },
+ {
+  "id": "P-factorial-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Factorial ANOVA (ss=III)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\nanova y grp_c##grp2_c"
+   }
+  ]
+ },
+ {
+  "id": "P-factorial-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Factorial ANOVA (interactions=false)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c grp2_c"
+   }
+  ]
+ },
+ {
+  "id": "P-factorial-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Factorial ANOVA (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##grp2_c if x1 >= 4 & !missing(x1)"
+   }
+  ]
+ },
+ {
+  "id": "P-ancova",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ ANCOVA (as it opens)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c c.x1"
+   }
+  ]
+ },
+ {
+  "id": "P-ancova-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ ANCOVA (ss=III)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nanova y grp_c c.x1"
+   }
+  ]
+ },
+ {
+  "id": "P-ancova-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ ANCOVA (interactions=true)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y grp_c##c.x1"
+   }
+  ]
+ },
+ {
+  "id": "P-ancova-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ ANCOVA (numeric groups)",
+  "commands": [
+   {
+    "do": "* Stata's anova gives partial (Type III) sums of squares; with unbalanced data they differ from the page's Type II\nanova y gnum c.x1"
+   }
+  ]
+ },
+ {
+  "id": "P-repeated",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Repeated-measures ANOVA (as it opens)",
+  "commands": [
+   {
+    "do": "* the page uses the subjects with a value in every condition\nanova y id time, repeated(time)"
+   }
+  ]
+ },
+ {
+  "id": "P-repeated-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Repeated-measures ANOVA (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* the page uses the subjects with a value in every condition\nanova y id time if x1 >= 4 & !missing(x1), repeated(time)"
+   }
+  ]
+ },
+ {
+  "id": "P-tukey",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Tukey comparisons (as it opens)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\npwmean y, over(grp_c) mcompare(tukey) effects"
+   }
+  ]
+ },
+ {
+  "id": "P-tukey-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Tukey comparisons (numeric groups)",
+  "commands": [
+   {
+    "do": "pwmean y, over(gnum) mcompare(tukey) effects"
+   }
+  ]
+ },
+ {
+  "id": "P-gameshowell",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Games–Howell comparisons (as it opens)",
+  "commands": [
+   {
+    "do": "* Games–Howell: each pair's Welch t test (its own SDs and df), its p-value and interval from Tukey's range for 3 groups\npreserve\nkeep if !missing(y, grp)\ndisplay \"Contrast\" _col(16) \"  Difference         df    P>|q|   [95% conf. interval]\"\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\ndisplay \"A - B\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\ndisplay \"A - C\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\ndisplay \"B - C\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-gameshowell-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Games–Howell comparisons (numeric groups)",
+  "commands": [
+   {
+    "do": "* Games–Howell: each pair's Welch t test (its own SDs and df), its p-value and interval from Tukey's range for 3 groups\npreserve\nkeep if !missing(y, gnum)\ndisplay \"Contrast\" _col(16) \"  Difference         df    P>|q|   [95% conf. interval]\"\nquietly ttest y if inlist(gnum, 1, 2), by(gnum) unequal\ndisplay \"1 - 2\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nquietly ttest y if inlist(gnum, 1, 3), by(gnum) unequal\ndisplay \"1 - 3\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nquietly ttest y if inlist(gnum, 2, 3), by(gnum) unequal\ndisplay \"2 - 3\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-gameshowell-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Games–Howell comparisons (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* Games–Howell: each pair's Welch t test (its own SDs and df), its p-value and interval from Tukey's range for 3 groups\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, grp)\ndisplay \"Contrast\" _col(16) \"  Difference         df    P>|q|   [95% conf. interval]\"\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\ndisplay \"A - B\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\ndisplay \"A - C\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\ndisplay \"B - C\" _col(16) %12.6f (r(mu_1) - r(mu_2)) %11.4f r(df_t) %9.4f 1 - tukeyprob(3, r(df_t), abs(r(t))*sqrt(2)) %12.6f (r(mu_1) - r(mu_2)) - invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2) %12.6f (r(mu_1) - r(mu_2)) + invtukeyprob(3, r(df_t), 0.95)*r(se)/sqrt(2)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-dunnett",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Dunnett comparisons (as it opens)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Stata's mcompare(dunnett) assumes equal group sizes; with unequal sizes its p-values and intervals differ slightly from the page's (multcomp's exact ones)\npwmean y, over(grp_c) mcompare(dunnett) effects"
+   }
+  ]
+ },
+ {
+  "id": "P-dunnett-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Dunnett comparisons (reference=B)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Stata's mcompare(dunnett) assumes equal group sizes; with unequal sizes its p-values and intervals differ slightly from the page's (multcomp's exact ones)\nregress y ib2.grp_c\npwcompare grp_c, mcompare(dunnett) effects"
+   }
+  ]
+ },
+ {
+  "id": "P-dunnett-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Dunnett comparisons (numeric groups)",
+  "commands": [
+   {
+    "do": "* Stata's mcompare(dunnett) assumes equal group sizes; with unequal sizes its p-values and intervals differ slightly from the page's (multcomp's exact ones)\npwmean y, over(gnum) mcompare(dunnett) effects"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (as it opens)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Holm\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (adjust=bonferroni)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Bonferroni\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\ngenerate double pw_adj = min(1, 2*pw_p)\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (adjust=BH)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Benjamini–Hochberg\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 2/(2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (adjust=BY)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Benjamini–Yekutieli\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 1.5*2/(2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts-4",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (adjust=hochberg)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Hochberg\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, pw_rank*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts-5",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (adjust=hommel)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the page adjusts the p-values by Hommel's method, which is not worked out here\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\nlist pw_test pw_p in 1/2, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts-6",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (adjust=none)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups\npreserve\nkeep if !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nlincom 2.grp_c - 3.grp_c\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts-7",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (numeric groups)",
+  "commands": [
+   {
+    "do": "* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Holm\npreserve\nkeep if !missing(y, gnum)\nquietly regress y ibn.gnum, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.gnum - 0.5*2.gnum - 0.5*3.gnum\nquietly replace pw_test = \"1 - 0.5*2 - 0.5*3\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.gnum - 3.gnum\nquietly replace pw_test = \"2 - 3\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-contrasts-8",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Planned contrasts (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Planned contrasts of the group means, with the pooled variance of all groups; the last table has the p-values adjusted by Holm\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, grp)\nquietly regress y ibn.grp_c, noconstant\ngenerate str17 pw_test = \"\"\ngenerate double pw_p = .\nlincom 1.grp_c - 0.5*2.grp_c - 0.5*3.grp_c\nquietly replace pw_test = \"A - 0.5*B - 0.5*C\" in 1\nquietly replace pw_p = r(p) in 1\nlincom 2.grp_c - 3.grp_c\nquietly replace pw_test = \"B - C\" in 2\nquietly replace pw_p = r(p) in 2\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (2 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/2 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_test pw_p pw_adj in 1/2, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (as it opens)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups, p-values adjusted by Holm\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = r(p) in 3\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (3 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/3 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (adjust=bonferroni)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups, p-values adjusted by Bonferroni\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = r(p) in 3\ngenerate double pw_adj = min(1, 3*pw_p)\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (adjust=BH)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups, p-values adjusted by Benjamini–Hochberg\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = r(p) in 3\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 3/(3 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/3 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (adjust=BY)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups, p-values adjusted by Benjamini–Yekutieli\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = r(p) in 3\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 1.833333333333*3/(3 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/3 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-4",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (adjust=hochberg)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups, p-values adjusted by Hochberg\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = r(p) in 3\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, pw_rank*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/3 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-5",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (adjust=hommel)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups; the page adjusts them by Hommel's method, which is not worked out here: these are the unadjusted p-values\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = r(p) in 3\nlist pw_pair pw_p in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-6",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (adjust=none)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups, p-values not adjusted\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = r(p) in 3\nlist pw_pair pw_p in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-7",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (rank=true)",
+  "commands": [
+   {
+    "do": "* Rank-sum tests (normal approximation with continuity correction, as R) of every pair of groups, p-values adjusted by Holm\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ranksum y if inlist(grp, \"A\", \"B\"), by(grp)\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = min(1, 2*normal(-(abs(r(sum_obs) - r(sum_exp)) - .5)/sqrt(r(Var_a)))) in 1\nquietly ranksum y if inlist(grp, \"A\", \"C\"), by(grp)\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = min(1, 2*normal(-(abs(r(sum_obs) - r(sum_exp)) - .5)/sqrt(r(Var_a)))) in 2\nquietly ranksum y if inlist(grp, \"B\", \"C\"), by(grp)\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = min(1, 2*normal(-(abs(r(sum_obs) - r(sum_exp)) - .5)/sqrt(r(Var_a)))) in 3\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (3 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/3 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-8",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (rank=true adjust=BH)",
+  "commands": [
+   {
+    "do": "* Rank-sum tests (normal approximation with continuity correction, as R) of every pair of groups, p-values adjusted by Benjamini–Hochberg\npreserve\nkeep if !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ranksum y if inlist(grp, \"A\", \"B\"), by(grp)\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = min(1, 2*normal(-(abs(r(sum_obs) - r(sum_exp)) - .5)/sqrt(r(Var_a)))) in 1\nquietly ranksum y if inlist(grp, \"A\", \"C\"), by(grp)\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = min(1, 2*normal(-(abs(r(sum_obs) - r(sum_exp)) - .5)/sqrt(r(Var_a)))) in 2\nquietly ranksum y if inlist(grp, \"B\", \"C\"), by(grp)\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = min(1, 2*normal(-(abs(r(sum_obs) - r(sum_exp)) - .5)/sqrt(r(Var_a)))) in 3\negen pw_rank = rank(pw_p), field\ngenerate double pw_step = min(1, 3/(3 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/3 {\n    quietly summarize pw_step if pw_p >= pw_p[`i']\n    quietly replace pw_adj = r(min) in `i'\n}\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-9",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (numeric groups)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups, p-values adjusted by Holm\npreserve\nkeep if !missing(y, gnum)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(gnum, 1, 2), by(gnum) unequal\nquietly replace pw_pair = \"1 - 2\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(gnum, 1, 3), by(gnum) unequal\nquietly replace pw_pair = \"1 - 3\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(gnum, 2, 3), by(gnum) unequal\nquietly replace pw_pair = \"2 - 3\" in 3\nquietly replace pw_p = r(p) in 3\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (3 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/3 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-pairwise-10",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Adjusted pairwise comparisons (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* Welch t tests of every pair of groups, p-values adjusted by Holm\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, grp)\ngenerate str8 pw_pair = \"\"\ngenerate double pw_p = .\nquietly ttest y if inlist(grp, \"A\", \"B\"), by(grp) unequal\nquietly replace pw_pair = \"A - B\" in 1\nquietly replace pw_p = r(p) in 1\nquietly ttest y if inlist(grp, \"A\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"A - C\" in 2\nquietly replace pw_p = r(p) in 2\nquietly ttest y if inlist(grp, \"B\", \"C\"), by(grp) unequal\nquietly replace pw_pair = \"B - C\" in 3\nquietly replace pw_p = r(p) in 3\negen pw_rank = rank(pw_p), track\ngenerate double pw_step = min(1, (3 - pw_rank + 1)*pw_p)\ngenerate double pw_adj = .\nforvalues i = 1/3 {\n    quietly summarize pw_step if pw_p <= pw_p[`i']\n    quietly replace pw_adj = r(max) in `i'\n}\nlist pw_pair pw_p pw_adj in 1/3, noobs\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-multinomial",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Multinomial logistic (as it opens)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nmlogit grp_c x1 x2, baseoutcome(1)"
+   }
+  ]
+ },
+ {
+  "id": "P-multinomial-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Multinomial logistic (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nencode grp2, generate(grp2_c)\nmlogit grp_c x1 i.grp2_c, baseoutcome(1)"
+   }
+  ]
+ },
+ {
+  "id": "P-probit",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Binary probit (as it opens)",
+  "commands": [
+   {
+    "do": "* the page's standard errors use the expected information (R's glm); Stata's probit uses the observed information, so they differ slightly\nprobit bin x1 x2"
+   }
+  ]
+ },
+ {
+  "id": "P-probit-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Binary probit (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* the page's standard errors use the expected information (R's glm); Stata's probit uses the observed information, so they differ slightly\nprobit bin x1 i.grp_c"
+   }
+  ]
+ },
+ {
+  "id": "P-probit-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Binary probit (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* the page's standard errors use the expected information (R's glm); Stata's probit uses the observed information, so they differ slightly\nprobit bin x1 x2 if x1 >= 4 & !missing(x1)"
+   }
+  ]
+ },
+ {
+  "id": "P-negbin",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Negative-binomial (as it opens)",
+  "commands": [
+   {
+    "do": "* the page reports theta (R's glm.nb); Stata reports alpha = 1 / theta. glm.nb's standard errors treat theta as known, so Stata's differ slightly\nnbreg cnt x1 x2"
+   }
+  ]
+ },
+ {
+  "id": "P-negbin-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Negative-binomial (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* the page reports theta (R's glm.nb); Stata reports alpha = 1 / theta. glm.nb's standard errors treat theta as known, so Stata's differ slightly\nnbreg cnt x1 i.grp_c"
+   }
+  ]
+ },
+ {
+  "id": "P-hurdle",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hurdle count model (as it opens)",
+  "commands": [
+   {
+    "do": "* A hurdle model is two models: any count at all (logit), then the size of the counts above 0 (truncated at 0)\ngenerate byte any_cnt = cnt > 0 if !missing(cnt)\nlogit any_cnt x1 x2\ntnbreg cnt x1 x2 if cnt > 0, ll(0)"
+   }
+  ]
+ },
+ {
+  "id": "P-hurdle-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hurdle count model (countFamily=poisson)",
+  "commands": [
+   {
+    "do": "* A hurdle model is two models: any count at all (logit), then the size of the counts above 0 (truncated at 0)\ngenerate byte any_cnt = cnt > 0 if !missing(cnt)\nlogit any_cnt x1 x2\ntpoisson cnt x1 x2 if cnt > 0, ll(0)"
+   }
+  ]
+ },
+ {
+  "id": "P-hurdle-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hurdle count model (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* A hurdle model is two models: any count at all (logit), then the size of the counts above 0 (truncated at 0)\ngenerate byte any_cnt = cnt > 0 if !missing(cnt)\nlogit any_cnt x1 i.grp_c\ntnbreg cnt x1 i.grp_c if cnt > 0, ll(0)"
+   }
+  ]
+ },
+ {
+  "id": "P-hurdle-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hurdle count model (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* A hurdle model is two models: any count at all (logit), then the size of the counts above 0 (truncated at 0)\ngenerate byte any_cnt = cnt > 0 if !missing(cnt)\nlogit any_cnt x1 x2 if x1 >= 4 & !missing(x1)\ntnbreg cnt x1 x2 if x1 >= 4 & !missing(x1) & cnt > 0, ll(0)"
+   }
+  ]
+ },
+ {
+  "id": "P-zeroinfl",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Zero-inflated count model (as it opens)",
+  "commands": [
+   {
+    "do": "zinb cnt x1 x2, inflate(x1 x2)"
+   }
+  ]
+ },
+ {
+  "id": "P-zeroinfl-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Zero-inflated count model (countFamily=poisson)",
+  "commands": [
+   {
+    "do": "zip cnt x1 x2, inflate(x1 x2)"
+   }
+  ]
+ },
+ {
+  "id": "P-zeroinfl-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Zero-inflated count model (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nzinb cnt x1 i.grp_c, inflate(x1 i.grp_c)"
+   }
+  ]
+ },
+ {
+  "id": "P-robustreg",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Robust linear regression (as it opens)",
+  "commands": [
+   {
+    "do": "* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 x2\npreserve\nkeep if !missing(y, x1, x2)\nquietly regress y x1 x2\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 x2 [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[x2]*x2)\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[x2]\nscalar rr_b3 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 x2\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"x2\" _col(12) %13.6f rr_b2 %12.6f _se[x2]/e(rmse)*rr_k %10.3f rr_b2/(_se[x2]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b3 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b3/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-robustreg-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Robust linear regression (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 i.grp_c\npreserve\nkeep if !missing(y, x1, grp)\nquietly regress y x1 i.grp_c\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 i.grp_c [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[2.grp_c]*(grp_c == 2) + _b[3.grp_c]*(grp_c == 3))\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[2.grp_c]\nscalar rr_b3 = _b[3.grp_c]\nscalar rr_b4 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 i.grp_c\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"grp B\" _col(12) %13.6f rr_b2 %12.6f _se[2.grp_c]/e(rmse)*rr_k %10.3f rr_b2/(_se[2.grp_c]/e(rmse)*rr_k)\ndisplay \"grp C\" _col(12) %13.6f rr_b3 %12.6f _se[3.grp_c]/e(rmse)*rr_k %10.3f rr_b3/(_se[3.grp_c]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b4 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b4/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-robustreg-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Robust linear regression (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* Huber M-estimation, as R's MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)\n* Stata's own rreg goes on to biweights, so its estimates differ a little: rreg y x1 x2\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(y, x1, x2)\nquietly regress y x1 x2\nscalar rr_p = e(df_m) + 1\nquietly predict double rr_r, residuals\nquietly generate double rr_a = abs(rr_r)\nquietly generate double rr_w = 1\nforvalues i = 1/40 {\n    quietly summarize rr_a, detail\n    scalar rr_s = r(p50)/.6745\n    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)\n    quietly regress y x1 x2 [aweight = rr_w]\n    quietly replace rr_r = y - (_b[_cons] + _b[x1]*x1 + _b[x2]*x2)\n    quietly replace rr_a = abs(rr_r)\n}\nscalar rr_b1 = _b[x1]\nscalar rr_b2 = _b[x2]\nscalar rr_b3 = _b[_cons]\nquietly summarize rr_a, detail\nscalar rr_s = r(p50)/.6745\nquietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2\nquietly summarize rr_q\nscalar rr_v = r(sum)/(r(N) - rr_p)\nquietly generate byte rr_in = rr_a <= 1.345*rr_s\nquietly summarize rr_in\nscalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)\nquietly regress y x1 x2\ndisplay \"y\" _col(12) \"  Coefficient   Std. err.         t\"\ndisplay \"x1\" _col(12) %13.6f rr_b1 %12.6f _se[x1]/e(rmse)*rr_k %10.3f rr_b1/(_se[x1]/e(rmse)*rr_k)\ndisplay \"x2\" _col(12) %13.6f rr_b2 %12.6f _se[x2]/e(rmse)*rr_k %10.3f rr_b2/(_se[x2]/e(rmse)*rr_k)\ndisplay \"_cons\" _col(12) %13.6f rr_b3 %12.6f _se[_cons]/e(rmse)*rr_k %10.3f rr_b3/(_se[_cons]/e(rmse)*rr_k)\ndisplay \"scale (sigma) = \" %9.6f rr_s\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-quantile",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Quantile regression (as it opens)",
+  "commands": [
+   {
+    "do": "* the page's standard errors are R's nid (Hall–Sheather); Stata's qreg default assumes iid errors, so its SEs differ\nqreg y x1 x2, quantile(0.5)"
+   }
+  ]
+ },
+ {
+  "id": "P-quantile-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Quantile regression (tau=0.25)",
+  "commands": [
+   {
+    "do": "* the page's standard errors are R's nid (Hall–Sheather); Stata's qreg default assumes iid errors, so its SEs differ\nqreg y x1 x2, quantile(0.25)"
+   }
+  ]
+ },
+ {
+  "id": "P-quantile-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Quantile regression (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* the page's standard errors are R's nid (Hall–Sheather); Stata's qreg default assumes iid errors, so its SEs differ\nqreg y x1 i.grp_c, quantile(0.5)"
+   }
+  ]
+ },
+ {
+  "id": "P-spline",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Natural-spline regression (as it opens)",
+  "commands": [
+   {
+    "do": "* Natural cubic splines with the knots of R's ns(x, df = 4): the same fit and predictions; each basis has its own coefficients\n* test compares each predictor with all the others in the model; the page's table (R's anova) adds them in order, so only the last F is the same\nmkspline x1_s = x1, cubic knots(-0.999 3.82125 5.2455 6.65025 9.152)\nmkspline x2_s = x2, cubic knots(-1.658 0.11875 0.9515 1.80675 4.193)\nregress y x1_s1 x1_s2 x1_s3 x1_s4 x2_s1 x2_s2 x2_s3 x2_s4\ntest x1_s1 x1_s2 x1_s3 x1_s4\ntest x2_s1 x2_s2 x2_s3 x2_s4"
+   }
+  ]
+ },
+ {
+  "id": "P-spline-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Natural-spline regression (df=3)",
+  "commands": [
+   {
+    "do": "* Natural cubic splines with the knots of R's ns(x, df = 3): the same fit and predictions; each basis has its own coefficients\n* test compares each predictor with all the others in the model; the page's table (R's anova) adds them in order, so only the last F is the same\nmkspline x1_s = x1, cubic knots(-0.999 4.45233333333333 6.01733333333333 9.152)\nmkspline x2_s = x2, cubic knots(-1.658 0.384333333333333 1.56666666666667 4.193)\nregress y x1_s1 x1_s2 x1_s3 x2_s1 x2_s2 x2_s3\ntest x1_s1 x1_s2 x1_s3\ntest x2_s1 x2_s2 x2_s3"
+   }
+  ]
+ },
+ {
+  "id": "P-spline-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Natural-spline regression (df=5)",
+  "commands": [
+   {
+    "do": "* Natural cubic splines with the knots of R's ns(x, df = 5): the same fit and predictions; each basis has its own coefficients\n* test compares each predictor with all the others in the model; the page's table (R's anova) adds them in order, so only the last F is the same\nmkspline x1_s = x1, cubic knots(-0.999 3.5734 4.7232 5.6218 6.923 9.152)\nmkspline x2_s = x2, cubic knots(-1.658 -0.0534 0.5498 1.3128 1.9762 4.193)\nregress y x1_s1 x1_s2 x1_s3 x1_s4 x1_s5 x2_s1 x2_s2 x2_s3 x2_s4 x2_s5\ntest x1_s1 x1_s2 x1_s3 x1_s4 x1_s5\ntest x2_s1 x2_s2 x2_s3 x2_s4 x2_s5"
+   }
+  ]
+ },
+ {
+  "id": "P-spline-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Natural-spline regression (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\n* Natural cubic splines with the knots of R's ns(x, df = 4): the same fit and predictions; each basis has its own coefficients\n* test compares each predictor with all the others in the model; the page's table (R's anova) adds them in order, so only the last F is the same\nmkspline x1_s = x1, cubic knots(-0.999 3.82125 5.2455 6.65025 9.152)\nregress y x1_s1 x1_s2 x1_s3 x1_s4 i.grp_c\ntest x1_s1 x1_s2 x1_s3 x1_s4"
+   }
+  ]
+ },
+ {
+  "id": "P-spline-4",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Natural-spline regression (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* Natural cubic splines with the knots of R's ns(x, df = 4): the same fit and predictions; each basis has its own coefficients\n* test compares each predictor with all the others in the model; the page's table (R's anova) adds them in order, so only the last F is the same\nmkspline x1_s = x1 if x1 >= 4 & !missing(x1), cubic knots(4.003 4.884 5.817 6.99625 9.152)\nmkspline x2_s = x2 if x1 >= 4 & !missing(x1), cubic knots(-1.658 0.0175 0.8345 1.6935 4.193)\nregress y x1_s1 x1_s2 x1_s3 x1_s4 x2_s1 x2_s2 x2_s3 x2_s4 if x1 >= 4 & !missing(x1)\ntest x1_s1 x1_s2 x1_s3 x1_s4\ntest x2_s1 x2_s2 x2_s3 x2_s4"
+   }
+  ]
+ },
+ {
+  "id": "P-mixed",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Linear mixed-effects model (as it opens)",
+  "commands": [
+   {
+    "do": "mixed y x1 x2 || id:, reml"
+   }
+  ]
+ },
+ {
+  "id": "P-mixed-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Linear mixed-effects model (reml=false)",
+  "commands": [
+   {
+    "do": "mixed y x1 x2 || id:, mle"
+   }
+  ]
+ },
+ {
+  "id": "P-mixed-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Linear mixed-effects model (randomSlope=x1)",
+  "commands": [
+   {
+    "do": "mixed y x1 x2 || id: x1, covariance(unstructured) reml"
+   }
+  ]
+ },
+ {
+  "id": "P-mixed-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Linear mixed-effects model (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nmixed y x1 i.grp_c || id:, reml"
+   }
+  ]
+ },
+ {
+  "id": "P-mixed-4",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Linear mixed-effects model (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "mixed y x1 x2 if x1 >= 4 & !missing(x1) || id:, reml"
+   }
+  ]
+ },
+ {
+  "id": "P-glmm",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Generalized mixed-effects model (as it opens)",
+  "commands": [
+   {
+    "do": "melogit bin x1 x2 || id:, intmethod(laplace)"
+   }
+  ]
+ },
+ {
+  "id": "P-glmm-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Generalized mixed-effects model (family=poisson)",
+  "commands": [
+   {
+    "do": "mepoisson cnt x1 x2 || id:, intmethod(laplace)"
+   }
+  ]
+ },
+ {
+  "id": "P-glmm-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Generalized mixed-effects model (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nmelogit bin x1 i.grp_c || id:, intmethod(laplace)"
+   }
+  ]
+ },
+ {
+  "id": "P-panel_fe",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Panel fixed effects (as it opens)",
+  "commands": [
+   {
+    "do": "xtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's small-sample factor differs slightly\nxtreg y x1 x2, fe vce(cluster id)"
+   }
+  ]
+ },
+ {
+  "id": "P-panel_fe-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Panel fixed effects (effects=time)",
+  "commands": [
+   {
+    "do": "xtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's small-sample factor differs slightly\nareg y x1 x2, absorb(time) vce(cluster id)"
+   }
+  ]
+ },
+ {
+  "id": "P-panel_fe-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Panel fixed effects (effects=twoways)",
+  "commands": [
+   {
+    "do": "xtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's small-sample factor differs slightly\nxtreg y x1 x2 i.time, fe vce(cluster id)"
+   }
+  ]
+ },
+ {
+  "id": "P-panel_fe-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Panel fixed effects (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nxtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's small-sample factor differs slightly\nxtreg y x1 i.grp_c, fe vce(cluster id)"
+   }
+  ]
+ },
+ {
+  "id": "P-panel_re",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Panel random effects (as it opens)",
+  "commands": [
+   {
+    "do": "xtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's xtreg, re reports z, not t\nxtreg y x1 x2, re vce(cluster id)"
+   }
+  ]
+ },
+ {
+  "id": "P-panel_re-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Panel random effects (effects=twoways)",
+  "commands": [
+   {
+    "do": "xtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's xtreg, re reports z, not t\nxtreg y x1 x2 i.time, re vce(cluster id)"
+   }
+  ]
+ },
+ {
+  "id": "P-panel_re-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Panel random effects (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nxtset id time\n* the page's clustered SEs are plm's HC1 with G − 1 df; Stata's xtreg, re reports z, not t\nxtreg y x1 i.grp_c, re vce(cluster id)"
+   }
+  ]
+ },
+ {
+  "id": "P-km",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Kaplan–Meier and log-rank (as it opens)",
+  "commands": [
+   {
+    "do": "stset dur, failure(event)\nsts list\nsts graph"
+   }
+  ]
+ },
+ {
+  "id": "P-cox",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Cox proportional hazards (as it opens)",
+  "commands": [
+   {
+    "do": "stset dur, failure(event)\nstcox x1 x2, efron"
+   }
+  ]
+ },
+ {
+  "id": "P-cox-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Cox proportional hazards (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nstset dur, failure(event)\nstcox x1 i.grp_c, efron"
+   }
+  ]
+ },
+ {
+  "id": "P-survreg",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Parametric survival regression (as it opens)",
+  "commands": [
+   {
+    "do": "stset dur, failure(event)\nstreg x1 x2, distribution(weibull) time"
+   }
+  ]
+ },
+ {
+  "id": "P-survreg-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Parametric survival regression (distribution=exponential)",
+  "commands": [
+   {
+    "do": "stset dur, failure(event)\nstreg x1 x2, distribution(exponential) time"
+   }
+  ]
+ },
+ {
+  "id": "P-survreg-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Parametric survival regression (distribution=lognormal)",
+  "commands": [
+   {
+    "do": "stset dur, failure(event)\nstreg x1 x2, distribution(lognormal) time"
+   }
+  ]
+ },
+ {
+  "id": "P-survreg-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Parametric survival regression (distribution=loglogistic)",
+  "commands": [
+   {
+    "do": "stset dur, failure(event)\nstreg x1 x2, distribution(loglogistic) time"
+   }
+  ]
+ },
+ {
+  "id": "P-survreg-4",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Parametric survival regression (a predictor with groups)",
+  "commands": [
+   {
+    "do": "encode grp, generate(grp_c)\nstset dur, failure(event)\nstreg x1 i.grp_c, distribution(weibull) time"
+   }
+  ]
+ },
+ {
+  "id": "P-pca",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Principal components analysis (as it opens)",
+  "commands": [
+   {
+    "do": "pca item1 item2 item3 item4"
+   }
+  ]
+ },
+ {
+  "id": "P-pca-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Principal components analysis (standardize=false)",
+  "commands": [
+   {
+    "do": "pca item1 item2 item3 item4, covariance"
+   }
+  ]
+ },
+ {
+  "id": "P-efa",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exploratory factor analysis (as it opens)",
+  "commands": [
+   {
+    "do": "* GM26 extracts factors by minimum residual (psych::fa); Stata has no minres, so this uses iterated principal factors (ipf), the closest\nfactor item1 item2 item3 item4, factors(2) ipf\nrotate, oblimin oblique normalize"
+   }
+  ]
+ },
+ {
+  "id": "P-efa-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exploratory factor analysis (rotation=varimax)",
+  "commands": [
+   {
+    "do": "* GM26 extracts factors by minimum residual (psych::fa); Stata has no minres, so this uses iterated principal factors (ipf), the closest\nfactor item1 item2 item3 item4, factors(2) ipf\nrotate, varimax normalize"
+   }
+  ]
+ },
+ {
+  "id": "P-efa-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exploratory factor analysis (rotation=promax)",
+  "commands": [
+   {
+    "do": "* GM26 extracts factors by minimum residual (psych::fa); Stata has no minres, so this uses iterated principal factors (ipf), the closest\nfactor item1 item2 item3 item4, factors(2) ipf\nrotate, promax(4) normalize"
+   }
+  ]
+ },
+ {
+  "id": "P-efa-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exploratory factor analysis (rotation=none)",
+  "commands": [
+   {
+    "do": "* GM26 extracts factors by minimum residual (psych::fa); Stata has no minres, so this uses iterated principal factors (ipf), the closest\nfactor item1 item2 item3 item4, factors(2) ipf"
+   }
+  ]
+ },
+ {
+  "id": "P-efa-4",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exploratory factor analysis (factorMethod=ml)",
+  "commands": [
+   {
+    "do": "factor item1 item2 item3 item4, factors(2) ml\nrotate, oblimin oblique normalize"
+   }
+  ]
+ },
+ {
+  "id": "P-efa-5",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exploratory factor analysis (factorMethod=pa)",
+  "commands": [
+   {
+    "do": "factor item1 item2 item3 item4, factors(2) ipf\nrotate, oblimin oblique normalize"
+   }
+  ]
+ },
+ {
+  "id": "P-efa-6",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Exploratory factor analysis (nfactors=1)",
+  "commands": [
+   {
+    "do": "* GM26 extracts factors by minimum residual (psych::fa); Stata has no minres, so this uses iterated principal factors (ipf), the closest\nfactor item1 item2 item3 item4, factors(1) ipf"
+   }
+  ]
+ },
+ {
+  "id": "P-bootstrap",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Bootstrap confidence interval (as it opens)",
+  "random": true,
+  "commands": [
+   {
+    "do": "bootstrap r(mean), reps(200) rseed(1729): summarize y\nestat bootstrap, percentile"
+   }
+  ]
+ },
+ {
+  "id": "P-bootstrap-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Bootstrap confidence interval (statistic=median repetitions=200)",
+  "random": true,
+  "commands": [
+   {
+    "do": "bootstrap r(p50), reps(200) rseed(1729): summarize y, detail\nestat bootstrap, percentile"
+   }
+  ]
+ },
+ {
+  "id": "P-bootstrap-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Bootstrap confidence interval (statistic=sd repetitions=200)",
+  "random": true,
+  "commands": [
+   {
+    "do": "bootstrap r(sd), reps(200) rseed(1729): summarize y\nestat bootstrap, percentile"
+   }
+  ]
+ },
+ {
+  "id": "P-permutation",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Permutation location test (as it opens)",
+  "random": true,
+  "commands": [
+   {
+    "do": "encode grp2, generate(grp2_c)\npermute grp2_c diff = (r(mu_1) - r(mu_2)), reps(499) rseed(1729): ttest y, by(grp2_c)\n* the page uses coin's independence test; both permute the groups, so the p-values agree up to random variation"
+   }
+  ]
+ },
+ {
+  "id": "P-power_t",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: means (as it opens)",
+  "commands": [
+   {
+    "do": "* the effect d = 0.5 is in standard deviations: the means 0 and 0.5, with Stata's default sd(1)\n* the page shows n before rounding (per group); Stata rounds it up (nfractional shows the fraction)\npower twomeans 0 0.5"
+   }
+  ]
+ },
+ {
+  "id": "P-power_t-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: means (design=one.sample)",
+  "commands": [
+   {
+    "do": "* the effect d = 0.5 is in standard deviations: the means 0 and 0.5, with Stata's default sd(1)\n* the page shows n before rounding; Stata rounds it up (nfractional shows the fraction)\npower onemean 0 0.5"
+   }
+  ]
+ },
+ {
+  "id": "P-power_t-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: means (design=paired)",
+  "commands": [
+   {
+    "do": "* the effect d = 0.5 is in standard deviations: the mean difference, with sddiff(1)\n* the page shows n before rounding (pairs); Stata rounds it up (nfractional shows the fraction)\npower pairedmeans, altdiff(0.5) sddiff(1)"
+   }
+  ]
+ },
+ {
+  "id": "P-power_t-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: means (sample=50)",
+  "commands": [
+   {
+    "do": "* the effect d = 0.5 is in standard deviations: the means 0 and 0.5, with Stata's default sd(1)\n* the page's n is per group; Stata's n() is the total\npower twomeans 0 0.5, n(100)"
+   }
+  ]
+ },
+ {
+  "id": "P-power_t-4",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: means (sample=50 design=one.sample)",
+  "commands": [
+   {
+    "do": "* the effect d = 0.5 is in standard deviations: the means 0 and 0.5, with Stata's default sd(1)\npower onemean 0 0.5, n(50)"
+   }
+  ]
+ },
+ {
+  "id": "P-power_prop",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: proportions (as it opens)",
+  "commands": [
+   {
+    "do": "* Stata's power twoproportions uses Pearson's chi-squared test; the page uses Cohen's arcsine effect size h (R's pwr), so n can differ slightly\n* the page shows n before rounding (per group); Stata rounds it up\npower twoproportions 0.5 0.6"
+   }
+  ]
+ },
+ {
+  "id": "P-power_prop-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: proportions (sample=100)",
+  "commands": [
+   {
+    "do": "* Stata's power twoproportions uses Pearson's chi-squared test; the page uses Cohen's arcsine effect size h (R's pwr), so n can differ slightly\n* the page's n is per group; Stata's n() is the total\npower twoproportions 0.5 0.6, n(200)\ndisplay \"the page's power (arcsine h): \" normal(abs(2*asin(sqrt(0.6))-2*asin(sqrt(0.5)))*sqrt(50)-invnormal(0.975))+normal(-abs(2*asin(sqrt(0.6))-2*asin(sqrt(0.5)))*sqrt(50)-invnormal(0.975))"
+   }
+  ]
+ },
+ {
+  "id": "P-power_prop-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: proportions (design=one.sample)",
+  "commands": [
+   {
+    "do": "* Stata's power oneproportion uses the score test, with p0 = 0.5 under the null; the page uses Cohen's arcsine effect size h (R's pwr), so n can differ slightly\n* the page shows n before rounding; Stata rounds it up\npower oneproportion 0.5 0.6"
+   }
+  ]
+ },
+ {
+  "id": "P-power_prop-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: proportions (design=one.sample sample=100)",
+  "commands": [
+   {
+    "do": "* Stata's power oneproportion uses the score test, with p0 = 0.5 under the null; the page uses Cohen's arcsine effect size h (R's pwr), so n can differ slightly\npower oneproportion 0.5 0.6, n(100)\ndisplay \"the page's power (arcsine h): \" normal(abs(2*asin(sqrt(0.6))-2*asin(sqrt(0.5)))*sqrt(100)-invnormal(0.975))+normal(-abs(2*asin(sqrt(0.6))-2*asin(sqrt(0.5)))*sqrt(100)-invnormal(0.975))"
+   }
+  ]
+ },
+ {
+  "id": "P-power_corr",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: correlation (as it opens)",
+  "commands": [
+   {
+    "do": "* Stata's power onecorrelation uses Fisher's z test; the page uses R's pwr.r.test, whose approximation differs slightly, so n can differ by about one\n* the page shows n before rounding; Stata rounds it up\npower onecorrelation 0 0.3"
+   }
+  ]
+ },
+ {
+  "id": "P-power_corr-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: correlation (sample=50)",
+  "commands": [
+   {
+    "do": "* Stata's power onecorrelation uses Fisher's z test; the page uses R's pwr.r.test, whose approximation differs slightly, so n can differ by about one\npower onecorrelation 0 0.3, n(50)\n* the page's power, as pwr.r.test computes it:\nscalar gm_tc = invttail(48, 0.025)\nscalar gm_zc = atanh(sqrt(gm_tc^2/(gm_tc^2+48)))\ndisplay \"the page's power (pwr.r.test): \" normal((atanh(0.3)+0.3/98-gm_zc)*sqrt(47))+normal((-(atanh(0.3)+0.3/98)-gm_zc)*sqrt(47))"
+   }
+  ]
+ },
+ {
+  "id": "P-power_anova",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: ANOVA (as it opens)",
+  "commands": [
+   {
+    "do": "* the effect f = 0.25 is Cohen's f, the SD of the group means over the error SD: varmeans() = f^2 with varerror(1)\n* the page shows n per group before rounding; Stata rounds it up (nfractional shows the fraction)\npower oneway, ngroups(3) varmeans(0.0625)"
+   }
+  ]
+ },
+ {
+  "id": "P-power_anova-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: ANOVA (sample=30)",
+  "commands": [
+   {
+    "do": "* the effect f = 0.25 is Cohen's f, the SD of the group means over the error SD: varmeans() = f^2 with varerror(1)\n* the page's n is per group; Stata's n() is the total\npower oneway, ngroups(3) varmeans(0.0625) n(90)"
+   }
+  ]
+ },
+ {
+  "id": "P-power_anova-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Power / sample size: ANOVA (groups=4)",
+  "commands": [
+   {
+    "do": "* the effect f = 0.25 is Cohen's f, the SD of the group means over the error SD: varmeans() = f^2 with varerror(1)\n* the page shows n per group before rounding; Stata rounds it up (nfractional shows the fraction)\npower oneway, ngroups(4) varmeans(0.0625)"
+   }
+  ]
+ },
+ {
+  "id": "P-precision",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Sample size for precision (as it opens)",
+  "commands": [
+   {
+    "do": "* completed interviews for a 95% CI of the proportion with a margin of error of 0.05 (normal approximation; Stata's ciwidth has no method for a proportion)\nscalar gm_n = invnormal(0.975)^2*0.5*(1-0.5)/0.05^2\ndisplay \"completed = \" ceil(gm_n)\ndisplay \"invitations = \" ceil(gm_n/1)   // at a response rate of 1"
+   }
+  ]
+ },
+ {
+  "id": "P-precision-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Sample size for precision (target=mean)",
+  "commands": [
+   {
+    "do": "* completed interviews for a 95% CI of the mean with a margin of error of 0.05 (normal approximation)\nscalar gm_n = invnormal(0.975)^2*1^2/0.05^2\ndisplay \"completed = \" ceil(gm_n)\ndisplay \"invitations = \" ceil(gm_n/1)   // at a response rate of 1\n* Stata's ciwidth gives the same n:\nciwidth onemean, sd(1) width(0.1) knownsd"
+   }
+  ]
+ },
+ {
+  "id": "P-precision-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Sample size for precision (population=10000 designEffect=1.5 responseRate=0.6)",
+  "commands": [
+   {
+    "do": "* completed interviews for a 95% CI of the proportion with a margin of error of 0.05 (normal approximation; Stata's ciwidth has no method for a proportion)\nscalar gm_n = invnormal(0.975)^2*0.5*(1-0.5)/0.05^2\nscalar gm_n = gm_n/(1+(gm_n-1)/10000)   // the finite population of 10000\nscalar gm_n = gm_n*1.5   // the design effect\ndisplay \"completed = \" ceil(gm_n)\ndisplay \"invitations = \" ceil(gm_n/0.6)   // at a response rate of 0.6"
+   }
+  ]
+ },
+ {
+  "id": "P-survey_desc",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Survey descriptive estimates (as it opens)",
+  "commands": [
+   {
+    "do": "svyset _n [pweight = w]\nsvy: mean y"
+   }
+  ]
+ },
+ {
+  "id": "P-survey_desc-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Survey descriptive estimates (surveyStat=total)",
+  "commands": [
+   {
+    "do": "svyset _n [pweight = w]\nsvy: total y"
+   }
+  ]
+ },
+ {
+  "id": "P-survey_test",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Survey-adjusted comparisons (as it opens)",
+  "commands": [
+   {
+    "do": "svyset _n [pweight = w]\nencode grp2, generate(grp2_c)\nsvy: regress y i.grp2_c"
+   }
+  ]
+ },
+ {
+  "id": "P-survey_test-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Survey-adjusted comparisons (surveyTest=categorical)",
+  "commands": [
+   {
+    "do": "svyset _n [pweight = w]\nsvy: tabulate bin grp2"
+   }
+  ]
+ },
+ {
+  "id": "P-impute",
+  "area": "part5",
+  "data": "gm26_pages_mi.csv",
+  "note": "Tests ▾ Multiple imputation / pooled regression (as it opens)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 runs R's mice; Stata draws its own imputations, so estimates differ slightly\nmi set wide\nmi register imputed y x1\nmi impute chained (pmm, knn(5)) y x1 = x2, add(5) burnin(10) rseed(1729)\nmi estimate: regress y x1 x2"
+   }
+  ]
+ },
+ {
+  "id": "P-impute-1",
+  "area": "part5",
+  "data": "gm26_pages_mi.csv",
+  "note": "Tests ▾ Multiple imputation / pooled regression (family=binomial imputations=5)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 runs R's mice; Stata draws its own imputations, so estimates differ slightly\nmi set wide\nmi register imputed x1\nmi impute chained (pmm, knn(5)) x1 = bin x2, add(5) burnin(10) rseed(1729)\nmi estimate: logit bin x1 x2"
+   }
+  ]
+ },
+ {
+  "id": "P-missing",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Missing-data patterns (as it opens)",
+  "commands": [
+   {
+    "do": "misstable summarize x1 x2 y"
+   }
+  ]
+ },
+ {
+  "id": "P-ridge",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Ridge regression (as it opens)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 fits glmnet with R random numbers; Stata draws its own split and folds so estimates differ slightly\ngen byte gm_ok = 1\nmarkout gm_ok y x1 x2\nsplitsample if gm_ok, generate(gm_split) split(0.8 0.2) rseed(1729)\nelasticnet linear y x1 x2 if gm_split == 1, alpha(0) selection(cv, folds(5) serule) rseed(1729)\nlassocoef, display(coef, penalized)\nlassogof, over(gm_split)"
+   }
+  ]
+ },
+ {
+  "id": "P-ridge-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Ridge regression (family=binomial)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 fits glmnet with R random numbers; Stata draws its own split and folds so estimates differ slightly\ngen byte gm_ok = 1\nmarkout gm_ok bin x1 x2\nsplitsample if gm_ok, generate(gm_split) split(0.8 0.2) rseed(1729)\nelasticnet logit bin x1 x2 if gm_split == 1, alpha(0) selection(cv, folds(5) serule) rseed(1729)\nlassocoef, display(coef, penalized)\nlassogof, over(gm_split)"
+   }
+  ]
+ },
+ {
+  "id": "P-lasso",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Lasso regression (as it opens)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 fits glmnet with R random numbers; Stata draws its own split and folds so estimates differ slightly\ngen byte gm_ok = 1\nmarkout gm_ok y x1 x2\nsplitsample if gm_ok, generate(gm_split) split(0.8 0.2) rseed(1729)\nlasso linear y x1 x2 if gm_split == 1, selection(cv, folds(5) serule) rseed(1729)\nlassocoef, display(coef, penalized)\nlassogof, over(gm_split)"
+   }
+  ]
+ },
+ {
+  "id": "P-lasso-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Lasso regression (family=binomial)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 fits glmnet with R random numbers; Stata draws its own split and folds so estimates differ slightly\ngen byte gm_ok = 1\nmarkout gm_ok bin x1 x2\nsplitsample if gm_ok, generate(gm_split) split(0.8 0.2) rseed(1729)\nlasso logit bin x1 x2 if gm_split == 1, selection(cv, folds(5) serule) rseed(1729)\nlassocoef, display(coef, penalized)\nlassogof, over(gm_split)"
+   }
+  ]
+ },
+ {
+  "id": "P-lasso-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Lasso regression (subgroup x1 >= 4)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 fits glmnet with R random numbers; Stata draws its own split and folds so estimates differ slightly\ngen byte gm_ok = 1\nmarkout gm_ok y x1 x2\nsplitsample if x1 >= 4 & !missing(x1) & gm_ok, generate(gm_split) split(0.8 0.2) rseed(1729)\nlasso linear y x1 x2 if x1 >= 4 & !missing(x1) & gm_split == 1, selection(cv, folds(5) serule) rseed(1729)\nlassocoef, display(coef, penalized)\nlassogof if x1 >= 4 & !missing(x1), over(gm_split)"
+   }
+  ]
+ },
+ {
+  "id": "P-elastic",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Elastic net (as it opens)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 fits glmnet with R random numbers; Stata draws its own split and folds so estimates differ slightly\ngen byte gm_ok = 1\nmarkout gm_ok y x1 x2\nsplitsample if gm_ok, generate(gm_split) split(0.8 0.2) rseed(1729)\nelasticnet linear y x1 x2 if gm_split == 1, alpha(0.5) selection(cv, folds(5) serule) rseed(1729)\nlassocoef, display(coef, penalized)\nlassogof, over(gm_split)"
+   }
+  ]
+ },
+ {
+  "id": "P-elastic-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Elastic net (family=binomial)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 fits glmnet with R random numbers; Stata draws its own split and folds so estimates differ slightly\ngen byte gm_ok = 1\nmarkout gm_ok bin x1 x2\nsplitsample if gm_ok, generate(gm_split) split(0.8 0.2) rseed(1729)\nelasticnet logit bin x1 x2 if gm_split == 1, alpha(0.5) selection(cv, folds(5) serule) rseed(1729)\nlassocoef, display(coef, penalized)\nlassogof, over(gm_split)"
+   }
+  ]
+ },
+ {
+  "id": "P-classification",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Classification evaluation (as it opens)",
+  "commands": [
+   {
+    "do": "* ROC area, Brier score, and the classification table at the cutoff 0.5 (use predictions for rows the model was not fitted on)\npreserve\nkeep if !missing(bin, prob)\nroctab bin prob\nbrier bin prob\ngenerate byte cl_pred = prob >= 0.5\ntabulate cl_pred bin\nquietly count if cl_pred == bin\ndisplay \"Accuracy    = \" %6.4f r(N)/_N\nquietly count if bin == 1\nscalar cl_n1 = r(N)\nquietly count if bin == 1 & cl_pred == 1\ndisplay \"Sensitivity = \" %6.4f r(N)/cl_n1\nquietly count if bin == 0 & cl_pred == 0\ndisplay \"Specificity = \" %6.4f r(N)/(_N - cl_n1)\n* calibration in ten groups; xtile cuts them at slightly different values than the page (R's quantile())\nxtile cl_tenth = prob, nquantiles(10)\ntabstat prob bin, by(cl_tenth) statistics(mean n)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-classification-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Classification evaluation (threshold=0.3)",
+  "commands": [
+   {
+    "do": "* ROC area, Brier score, and the classification table at the cutoff 0.3 (use predictions for rows the model was not fitted on)\npreserve\nkeep if !missing(bin, prob)\nroctab bin prob\nbrier bin prob\ngenerate byte cl_pred = prob >= 0.3\ntabulate cl_pred bin\nquietly count if cl_pred == bin\ndisplay \"Accuracy    = \" %6.4f r(N)/_N\nquietly count if bin == 1\nscalar cl_n1 = r(N)\nquietly count if bin == 1 & cl_pred == 1\ndisplay \"Sensitivity = \" %6.4f r(N)/cl_n1\nquietly count if bin == 0 & cl_pred == 0\ndisplay \"Specificity = \" %6.4f r(N)/(_N - cl_n1)\n* calibration in ten groups; xtile cuts them at slightly different values than the page (R's quantile())\nxtile cl_tenth = prob, nquantiles(10)\ntabstat prob bin, by(cl_tenth) statistics(mean n)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-classification-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Classification evaluation (subgroup x1 >= 4)",
+  "commands": [
+   {
+    "do": "* ROC area, Brier score, and the classification table at the cutoff 0.5 (use predictions for rows the model was not fitted on)\npreserve\nkeep if x1 >= 4 & !missing(x1) & !missing(bin, prob)\nroctab bin prob\nbrier bin prob\ngenerate byte cl_pred = prob >= 0.5\ntabulate cl_pred bin\nquietly count if cl_pred == bin\ndisplay \"Accuracy    = \" %6.4f r(N)/_N\nquietly count if bin == 1\nscalar cl_n1 = r(N)\nquietly count if bin == 1 & cl_pred == 1\ndisplay \"Sensitivity = \" %6.4f r(N)/cl_n1\nquietly count if bin == 0 & cl_pred == 0\ndisplay \"Specificity = \" %6.4f r(N)/(_N - cl_n1)\n* calibration in ten groups; xtile cuts them at slightly different values than the page (R's quantile())\nxtile cl_tenth = prob, nquantiles(10)\ntabstat prob bin, by(cl_tenth) statistics(mean n)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "P-kmeans",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ K-means clustering (as it opens)",
+  "random": true,
+  "commands": [
+   {
+    "do": "foreach v of varlist x1 x2 y {\n    egen z_`v' = std(`v')\n}\n* GM26 runs R's kmeans (Hartigan–Wong, 25 random starts); Stata's cluster kmeans starts differently, so clusters can differ\ncluster kmeans z_x1 z_x2 z_y, k(3) start(random(1729)) generate(gm_cluster)"
+   }
+  ]
+ },
+ {
+  "id": "P-kmeans-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ K-means clustering (standardize=false)",
+  "random": true,
+  "commands": [
+   {
+    "do": "* GM26 runs R's kmeans (Hartigan–Wong, 25 random starts); Stata's cluster kmeans starts differently, so clusters can differ\ncluster kmeans x1 x2 y, k(3) start(random(1729)) generate(gm_cluster)"
+   }
+  ]
+ },
+ {
+  "id": "P-kmeans-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ K-means clustering (clusters=4)",
+  "random": true,
+  "commands": [
+   {
+    "do": "foreach v of varlist x1 x2 y {\n    egen z_`v' = std(`v')\n}\n* GM26 runs R's kmeans (Hartigan–Wong, 25 random starts); Stata's cluster kmeans starts differently, so clusters can differ\ncluster kmeans z_x1 z_x2 z_y, k(4) start(random(1729)) generate(gm_cluster)"
+   }
+  ]
+ },
+ {
+  "id": "P-hierarchical",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hierarchical clustering (as it opens)",
+  "commands": [
+   {
+    "do": "foreach v of varlist x1 x2 y {\n    egen z_`v' = std(`v')\n}\ncluster wardslinkage z_x1 z_x2 z_y, name(gm_h)\ncluster generate gm_cluster = groups(3), name(gm_h)\ntabulate gm_cluster"
+   }
+  ]
+ },
+ {
+  "id": "P-hierarchical-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hierarchical clustering (linkage=complete)",
+  "commands": [
+   {
+    "do": "foreach v of varlist x1 x2 y {\n    egen z_`v' = std(`v')\n}\ncluster completelinkage z_x1 z_x2 z_y, measure(L2) name(gm_h)\ncluster generate gm_cluster = groups(3), name(gm_h)\ntabulate gm_cluster"
+   }
+  ]
+ },
+ {
+  "id": "P-hierarchical-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hierarchical clustering (linkage=average)",
+  "commands": [
+   {
+    "do": "foreach v of varlist x1 x2 y {\n    egen z_`v' = std(`v')\n}\ncluster averagelinkage z_x1 z_x2 z_y, measure(L2) name(gm_h)\ncluster generate gm_cluster = groups(3), name(gm_h)\ntabulate gm_cluster"
+   }
+  ]
+ },
+ {
+  "id": "P-hierarchical-3",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hierarchical clustering (linkage=single)",
+  "commands": [
+   {
+    "do": "foreach v of varlist x1 x2 y {\n    egen z_`v' = std(`v')\n}\ncluster singlelinkage z_x1 z_x2 z_y, measure(L2) name(gm_h)\ncluster generate gm_cluster = groups(3), name(gm_h)\ntabulate gm_cluster"
+   }
+  ]
+ },
+ {
+  "id": "P-hierarchical-4",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Hierarchical clustering (standardize=false)",
+  "commands": [
+   {
+    "do": "cluster wardslinkage x1 x2 y, name(gm_h)\ncluster generate gm_cluster = groups(3), name(gm_h)\ntabulate gm_cluster"
+   }
+  ]
+ },
+ {
+  "id": "P-long",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Reshape wide to long (as it opens)",
+  "commands": [
+   {
+    "do": "rename (item1 item2 item3) (value_item1 value_item2 value_item3)\nreshape long value_, i(t) j(measurement) string\nrename value_ value"
+   }
+  ]
+ },
+ {
+  "id": "P-wide",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Reshape long to wide (as it opens)",
+  "commands": [
+   {
+    "do": "drop t y2 x1 x2 bin2 ord dur w item1 item2 item3 item4 prob bin cnt event   // they change within a subject\nrename y y_\nreshape wide y_, i(id) j(time)"
+   }
+  ]
+ },
+ {
+  "id": "P-duplicates",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Tests ▾ Identify duplicate keys (as it opens)",
+  "commands": [
+   {
+    "do": "duplicates list id\nduplicates tag id, generate(gm_dup)"
+   }
+  ]
+ },
+ {
+  "id": "G-bar",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: bar {\"x\":\"grp\"}",
+  "commands": [
+   {
+    "do": "graph hbar (count), over(grp)"
+   }
+  ]
+ },
+ {
+  "id": "G-bar-1",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: bar {\"x\":\"grp\",\"stat\":\"percent\"}",
+  "commands": [
+   {
+    "do": "graph hbar (percent), over(grp)"
+   }
+  ]
+ },
+ {
+  "id": "G-bar-2",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: bar {\"x\":\"grp\",\"y\":\"y\",\"stat\":\"mean\"}",
+  "commands": [
+   {
+    "do": "graph hbar (mean) y, over(grp)"
+   }
+  ]
+ },
+ {
+  "id": "G-groupbar",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: groupbar {\"x\":\"grp\",\"y\":\"grp2\"}",
+  "commands": [
+   {
+    "do": "graph hbar (count), over(grp2) over(grp) asyvars"
+   }
+  ]
+ },
+ {
+  "id": "G-stackcount",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: stackcount {\"x\":\"grp\",\"y\":\"grp2\"}",
+  "commands": [
+   {
+    "do": "graph hbar (count), over(grp2) over(grp) asyvars stack"
+   }
+  ]
+ },
+ {
+  "id": "G-stack",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: stack {\"x\":\"grp\",\"y\":\"grp2\"}",
+  "commands": [
+   {
+    "do": "graph hbar, over(grp2) over(grp) asyvars stack percentages"
+   }
+  ]
+ },
+ {
+  "id": "G-likert",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: likert {\"y\":\"ord\",\"x\":\"grp2\"}",
+  "commands": [
+   {
+    "do": "* Likert chart: ssc install likert (or the same bars below)\ngraph hbar (percent), over(ord) over(grp2) asyvars stack percentages"
+   }
+  ]
+ },
+ {
+  "id": "G-pie",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: pie {\"x\":\"grp\"}",
+  "commands": [
+   {
+    "do": "graph pie, over(grp) plabel(_all percent, format(%4.1f))"
+   }
+  ]
+ },
+ {
+  "id": "G-donut",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: donut {\"x\":\"grp\"}",
+  "commands": [
+   {
+    "do": "* donut: a pie with a hole is not built in; the pie\ngraph pie, over(grp) plabel(_all percent, format(%4.1f))"
+   }
+  ]
+ },
+ {
+  "id": "G-hist",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: hist {\"x\":\"y\"}",
+  "commands": [
+   {
+    "do": "histogram y, frequency"
+   }
+  ]
+ },
+ {
+  "id": "G-density",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: density {\"x\":\"y\"}",
+  "commands": [
+   {
+    "do": "kdensity y"
+   }
+  ]
+ },
+ {
+  "id": "G-box",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: box {\"x\":\"y\",\"y\":\"y\"}",
+  "commands": [
+   {
+    "do": "graph box y"
+   }
+  ]
+ },
+ {
+  "id": "G-gbox",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: gbox {\"x\":\"grp\",\"y\":\"y\"}",
+  "commands": [
+   {
+    "do": "graph box y, over(grp)"
+   }
+  ]
+ },
+ {
+  "id": "G-scatterplain",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: scatterplain {\"x\":\"x1\",\"y\":\"y\"}",
+  "commands": [
+   {
+    "do": "twoway (scatter y x1)"
+   }
+  ]
+ },
+ {
+  "id": "G-scatter",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: scatter {\"x\":\"x1\",\"y\":\"y\"}",
+  "commands": [
+   {
+    "do": "twoway (scatter y x1) (lfit y x1)"
+   }
+  ]
+ },
+ {
+  "id": "G-smooth",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: smooth {\"x\":\"x1\",\"y\":\"y\"}",
+  "commands": [
+   {
+    "do": "twoway (scatter y x1) (lowess y x1)"
+   }
+  ]
+ },
+ {
+  "id": "G-matrix",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: matrix {\"vars\":[\"y\",\"x1\",\"x2\"]}",
+  "commands": [
+   {
+    "do": "graph matrix y x1 x2, half"
+   }
+  ]
+ },
+ {
+  "id": "G-mean",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: mean {\"x\":\"grp\",\"y\":\"y\"}",
+  "commands": [
+   {
+    "do": "mean y, over(grp)\nregress y i.grp\nmargins grp\nmarginsplot, recast(scatter)"
+   }
+  ]
+ },
+ {
+  "id": "G-proportion",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: proportion {\"x\":\"grp\",\"y\":\"bin\"}",
+  "commands": [
+   {
+    "do": "proportion bin, over(grp)\nregress bin i.grp\nmargins grp\nmarginsplot, recast(scatter)"
+   }
+  ]
+ },
+ {
+  "id": "G-survival",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: survival {\"x\":\"dur\",\"y\":\"event\",\"group\":\"grp2\"}",
+  "commands": [
+   {
+    "do": "stset dur, failure(event)\nsts graph, by(grp2)"
+   }
+  ]
+ },
+ {
+  "id": "G-dot",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: dot {\"x\":\"grp\"}",
+  "commands": [
+   {
+    "do": "graph dot (count), over(grp)"
+   }
+  ]
+ },
+ {
+  "id": "G-paired",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: paired {\"x\":\"y\",\"y\":\"y2\"}",
+  "commands": [
+   {
+    "do": "generate _before = 0\ngenerate _after = 1\ntwoway (pcspike y _before y2 _after) (scatter y _before) (scatter y2 _after), xlabel(0 \"y\" 1 \"y2\") xscale(range(-0.5 1.5)) legend(off)\ndrop _before _after\nttest y2 == y"
+   }
+  ]
+ },
+ {
+  "id": "G-slope",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: slope {\"x\":\"grp\",\"lo\":\"y\",\"y\":\"y2\"}",
+  "commands": [
+   {
+    "do": "preserve\ncollapse (mean) y y2, by(grp)\ngenerate _first = 0\ngenerate _second = 1\ntwoway (pcspike y _first y2 _second) (scatter y _first, mlabel(grp) mlabposition(9)) (scatter y2 _second, mlabel(grp) mlabposition(3)), xlabel(0 \"y\" 1 \"y2\") xscale(range(-0.6 1.6)) legend(off)\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "G-dumbbell",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: dumbbell {\"x\":\"grp\",\"lo\":\"y\",\"y\":\"y2\"}",
+  "commands": [
+   {
+    "do": "graph dot (mean) y y2, over(grp) marker(1, msymbol(O)) marker(2, msymbol(O))"
+   }
+  ]
+ },
+ {
+  "id": "G-qnorm",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: qnorm {\"x\":\"y\"}",
+  "commands": [
+   {
+    "do": "qnorm y"
+   }
+  ]
+ },
+ {
+  "id": "G-pnorm",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: pnorm {\"x\":\"y\"}",
+  "commands": [
+   {
+    "do": "pnorm y"
+   }
+  ]
+ },
+ {
+  "id": "G-ac",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: ac {\"x\":\"y\"}",
+  "commands": [
+   {
+    "do": "tsset t\nac y"
+   }
+  ]
+ },
+ {
+  "id": "G-pac",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: pac {\"x\":\"y\",\"yw\":true}",
+  "commands": [
+   {
+    "do": "tsset t\npac y, yw"
+   }
+  ]
+ },
+ {
+  "id": "G-line",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: line {\"x\":\"t\",\"y\":\"y\",\"group\":\"grp\"}",
+  "commands": [
+   {
+    "do": "preserve\ncollapse (mean) y, by(t grp)\nencode grp, generate(grp_c)\nxtset grp_c t\nxtline y, overlay\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "G-area",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: area {\"x\":\"t\",\"y\":\"y\"}",
+  "commands": [
+   {
+    "do": "preserve\ncollapse (mean) y, by(t)\ntwoway area y t\nrestore"
+   }
+  ]
+ },
+ {
+  "id": "G-panel",
+  "area": "part5",
+  "data": "gm26_pages.csv",
+  "note": "Charts: panel {\"x\":\"time\",\"y\":\"y\",\"group\":\"id\"}",
+  "commands": [
+   {
+    "do": "preserve\ncollapse (mean) y, by(time id)\ntwoway line y time, by(id)\nrestore"
+   }
+  ]
+ }
+]

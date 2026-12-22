@@ -196,6 +196,7 @@
     if (L.kind === 'eng' && L.ic) { const r = this._asResult && this._asResult.result, T = t => (r && r.tables || []).find(q => q.title === t), MS = T('Model summary'), SH = T('Stata header');
       const get = (tb, k) => { const row = tb && tb.rows.find(q => q[0] === k); return row ? Number(row[1]) : NaN; }, ll = get(MS, 'Log likelihood'), aic = get(MS, 'AIC'), lr = get(SH, 'LR chi2');
       if (Number.isFinite(ll) && Number.isFinite(aic)) return { cmd: L.cmd, minimal: true, N: Number(r.analysisN), ll, ll0: Number.isFinite(lr) ? ll - lr / 2 : NaN, rank: Math.round((aic + 2 * ll) / 2) }; }
+    if (L.kind === 'eng' && L.cmd === 'anova' && L.line) { if (L.e === undefined) L.e = this.czAnovaLazy(L.line); if (L.e) return L.e; }   // build .153: pwcompare, margins, lincom and predict after anova
     if (fail) fail('this command is not available after ' + (L.cmd || 'that model') + ' here — it works after regress, logit, logistic, probit, ologit, oprobit, poisson, nbreg and glm' + (L.ic ? ' (after ' + L.cmd + ', estat ic is)' : ''));
     return null;
   }
@@ -323,6 +324,7 @@
   }
   ceTest(s, parm) {
     const e = this.ceE(m => this.ceFail(m)); if (!e) return true; if (e.minimal) return this.ceFail((parm ? 'testparm' : 'test') + ' after ' + e.cmd + ' is not available here (estat ic is). Nothing was run.');
+    if (e.cmd === 'anova') return this.ceFail((parm ? 'testparm' : 'test') + ' after anova is not available here: Stata tests whole terms there. Fit the same model with  regress ' + e.depvar + ' …  and test its coefficients, or use pwcompare. Nothing was run.');
     let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !(parm ? ['equal', 'equa', 'equ'] : ['accumulate', 'accum', 'accumu', 'accumul', 'accumula', 'accumulat', 'acc', 'notest', 'notes', 'note']).includes(k));
     const acc = Object.keys(O).some(k => /^acc/.test(k)), notest = Object.keys(O).some(k => /^note/.test(k));
@@ -361,8 +363,8 @@
     if (!q) out.push('       (no constraints left to test)');
     else if (e.df_r > 0) {
       let F = W / q, d1 = q, d2 = e.df_r; if (e.svy) { F = (e.df_r - q + 1) / (e.df_r * q) * W; d2 = e.df_r - q + 1; }
-      out.push('       F(' + R2(d1, 4) + ',' + R2(this.fmtN ? (Number.isInteger(d2) ? d2 : d2.toFixed(1)) : d2, 6) + ') =' + R2(F.toFixed(2), 8), '            Prob > F =' + R2(this._E.pF(F, d1, d2).toFixed(4), 10));
-    } else out.push('           chi2(' + R2(q, 2) + ') =' + R2(W.toFixed(2), 8), '         Prob > chi2 =' + R2(this._E.pChi2(W, q).toFixed(4), 10));
+      out.push('       F(' + R2(d1, 3) + ',' + R2(this.fmtN ? (Number.isInteger(d2) ? d2 : d2.toFixed(1)) : d2, 6) + ') =' + R2(F.toFixed(2), 8), '            Prob > F =' + R2(this._E.pF(F, d1, d2).toFixed(4), 10));
+    } else out.push('           chi2(' + R2(q, 3) + ') =' + R2(W.toFixed(2), 8), '         Prob > chi2 =' + R2(this._E.pChi2(W, q).toFixed(4), 10));
     const rr = 'car::linearHypothesis(m, c(' + cons.map(c => JSON.stringify(this.ceShowCon(e, c.g, c.r))).join(', ') + ')' + (e.df_r > 0 ? '' : ', test = "Chisq"') + ')';
     return this.ceDone(s, out.join('\n'), rr, (parm ? 'testparm' : 'test') + ' · ' + q + (q === 1 ? ' constraint' : ' constraints'));
   }
@@ -381,7 +383,7 @@
       return this.ceDone(s, out.join('\n'), 'c(AIC = AIC(m), BIC = BIC(m))', 'estat ic');
     }
     if (!e.dev || !Number.isFinite(e.dev.D)) return this.ceFail('estat gof is available after poisson and glm here. Nothing was run.');
-    const df = e.N - e.rank, H = (l, v) => l.padEnd(25) + '=' + R(v, 10);
+    const df = e.N - e.rank, H = (l, v) => ' '.repeat(9) + l.padEnd(25) + '=' + R(v, 10);
     const out = ['', H('Deviance goodness-of-fit', G(e.dev.D)), H('Prob > chi2(' + df + ')', this._E.pChi2(e.dev.D, df).toFixed(4)), '', H('Pearson goodness-of-fit', G(e.dev.X2)), H('Prob > chi2(' + df + ')', this._E.pChi2(e.dev.X2, df).toFixed(4))];
     return this.ceDone(s, out.join('\n'), 'c(deviance = deviance(m), pearson = sum(residuals(m, "pearson")^2))', 'estat gof');
   }
@@ -413,13 +415,13 @@
     const inm = this.ceInMask(body); if (inm) body = body.replace(inm.text, ' ');
     let ifs = ''; { const m = body.match(/\s+if\s+(.+)$/); if (m) { ifs = m[1]; body = body.slice(0, m.index); } }
     let toks = body.trim().split(/\s+/).filter(Boolean); if (/^(double|float|long|int|byte)$/i.test(toks[0] || '')) toks.shift();
-    const O = this.cxOpts(opt), SK = ['xb', 'pr', 'p', 'n', 'ir', 'cm', 'mu', 'residuals', 'residual', 'resid', 'res', 'r', 'stdp', 'stdf', 'eta', 'pearson', 'deviance', 'response'];
+    const O = this.cxOpts(opt), SK = ['xb', 'xbd', 'd', 'dresiduals', 'dresidual', 'dresid', 'pr', 'p', 'n', 'ir', 'cm', 'mu', 'residuals', 'residual', 'resid', 'res', 'r', 'stdp', 'stdf', 'eta', 'pearson', 'deviance', 'response'];
     const bad = Object.keys(O).find(k => !SK.includes(k) && !['outcome', 'nooffset', 'nooff', 'rules', 'asif'].includes(k)); if (bad) return this.ceFail('predict, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here' + (bad === 'scores' || bad === 'score' ? ' (scores)' : '') + '. Nothing was run.');
     const stats = Object.keys(O).filter(k => SK.includes(k)); if (stats.length > 1) return this.ceFail('only one statistic may be specified (' + stats.join(', ') + ')');
     const fam = e.family, ord = fam === 'ordinal', bin = fam === 'binomial', cnt = fam === 'poisson' || fam === 'nbinomial' || fam === 'truncated';
     const def = e.cmd === 'glm' ? 'mu' : e.cmd === 'regress' ? 'xb' : ord || bin ? 'pr' : cnt ? 'n' : 'xb';
-    let st = stats[0] || def; st = { p: 'pr', residual: 'residuals', resid: 'residuals', res: 'residuals', r: 'residuals', eta: 'xb' }[st] || st;
-    const okSt = { regress: ['xb', 'residuals', 'stdp', 'stdf'], logit: ['pr', 'xb', 'stdp'], logistic: ['pr', 'xb', 'stdp'], probit: ['pr', 'xb', 'stdp'], ologit: ['pr', 'xb', 'stdp'], oprobit: ['pr', 'xb', 'stdp'], poisson: ['n', 'ir', 'xb', 'stdp'], nbreg: ['n', 'ir', 'xb', 'stdp'], tpoisson: ['n', 'ir', 'cm', 'xb', 'stdp'], tnbreg: ['n', 'ir', 'cm', 'xb', 'stdp'], glm: ['mu', 'xb', 'stdp', 'response', 'pearson', 'deviance'] }[e.cmd] || ['xb', 'stdp'];
+    let st = stats[0] || def; st = { p: 'pr', residual: 'residuals', resid: 'residuals', res: 'residuals', r: 'residuals', eta: 'xb', dresidual: 'dresiduals', dresid: 'dresiduals' }[st] || st;
+    const okSt = { regress: ['xb', 'residuals', 'stdp', 'stdf'], anova: ['xb', 'residuals', 'stdp', 'stdf'], areg: ['xb', 'xbd', 'd', 'residuals', 'dresiduals', 'stdp'], logit: ['pr', 'xb', 'stdp'], logistic: ['pr', 'xb', 'stdp'], probit: ['pr', 'xb', 'stdp'], ologit: ['pr', 'xb', 'stdp'], oprobit: ['pr', 'xb', 'stdp'], poisson: ['n', 'ir', 'xb', 'stdp'], nbreg: ['n', 'ir', 'xb', 'stdp'], tpoisson: ['n', 'ir', 'cm', 'xb', 'stdp'], tnbreg: ['n', 'ir', 'cm', 'xb', 'stdp'], glm: ['mu', 'xb', 'stdp', 'response', 'pearson', 'deviance'] }[e.cmd] || ['xb', 'stdp'];
     if (!okSt.includes(st)) return this.ceFail('predict, ' + st + ' is not available after ' + e.cmd + ' here (available: ' + okSt.join(', ') + '). Nothing was run.');
     const nOut = ord && st === 'pr' && !O.outcome ? (toks.length === 1 && /\*$/.test(toks[0]) ? e.J : toks.length) : 1;
     if (!toks.length) return this.ceFail('predict needs a new variable name, e.g.  predict yhat');
@@ -430,7 +432,7 @@
     let outK = -1; if (ord && O.outcome !== undefined) { const t = String(O.outcome).trim(); outK = /^#\d+$/.test(t) ? Number(t.slice(1)) - 1 : e.ylev.findIndex(v => String(v) === t || this.ceLevLab(e.depvar, v) === t); if (!(outK >= 0 && outK < e.J)) return this.ceFail('outcome(' + t + ') not found: ' + e.depvar + ' takes ' + e.ylev.join(', ')); }
     let mk; try { mk = this.ceIfMask(ifs, e); } catch (er) { return this.ceFail(String(er.message || er)); } if (inm) for (let i = 0; i < mk.length; i++) mk[i] &= inm.mk[i];
     const N = this._raw.n, noOff = !!(O.nooffset || O.nooff), lf = this.ceLinkF(e.link, e.power), outs = names.map(() => { const a = new Float64Array(N); a.fill(NaN); return a; });
-    let yA = null; if (st === 'residuals' || st === 'response' || st === 'pearson' || st === 'deviance') yA = this.ceNumA(e.depvar);
+    let yA = null; if (st === 'residuals' || st === 'dresiduals' || st === 'response' || st === 'pearson' || st === 'deviance') yA = this.ceNumA(e.depvar);
     const rulesO = !!O.rules, asif = !!O.asif;
     for (let i = 0; i < N; i++) {
       if (!mk[i]) continue;
@@ -440,6 +442,8 @@
       if (e.offset && !noOff && !Number.isFinite(e.offset[i])) continue;
       let eta = 0; for (let r = 0; r < x.length; r++) eta += x[r] * e.b[r]; const etaO = e.offset && !noOff ? eta + e.offset[i] : eta;
       if (st === 'xb') { outs[0][i] = etaO; continue; }
+      // build .153: after areg, d is the group's own intercept, xbd adds it, residuals take both away (dresiduals = d + residual)
+      if (e.absorb && (st === 'xbd' || st === 'd' || st === 'residuals' || st === 'dresiduals')) { const d = e.absorb.eff.get(this.ceFac(e.absorb.v).a[i]), y = yA ? yA[i] : 0; if (st === 'dresiduals') outs[0][i] = y - eta; else if (d !== undefined) outs[0][i] = st === 'd' ? d : st === 'xbd' ? eta + d : y - eta - d; continue; }
       if (st === 'stdp' || st === 'stdf') { const v = this.ceQuad(e.V, x); outs[0][i] = Math.sqrt(st === 'stdf' ? v + e.rmse * e.rmse : v); continue; }
       if (ord) { const cut = k => k < 0 ? -Infinity : k >= e.J - 1 ? Infinity : e.b[e.cutAt + k], F = z => z === Infinity ? 1 : z === -Infinity ? 0 : lf(z)[0];
         const prk = k => F(cut(k) - eta) - F(cut(k - 1) - eta);
@@ -454,7 +458,7 @@
       else if (st === 'deviance') { const dv = this.ceDevI(e, y, mu, nt); outs[0][i] = Math.sign(y - mu) * Math.sqrt(Math.max(0, dv)); }
     }
     const dep = e.depvar, yl = e.yOne != null ? dep : dep;
-    const lab = { xb: e.cmd === 'regress' && !stats.length ? 'Fitted values' : 'Linear prediction', residuals: 'Residuals', stdp: 'S.E. of the prediction', stdf: 'S.E. of the forecast', pr: 'Pr(' + yl + ')', n: 'Predicted number of events', ir: 'Predicted incidence rate', cm: 'Conditional mean of n > ll(' + (e.trunc !== undefined ? e.trunc : 0) + ')', mu: 'Predicted mean ' + dep, response: 'Response residuals', pearson: 'Pearson residuals', deviance: 'Deviance residuals' }[st];
+    const lab = { xb: /^(regress|anova)$/.test(e.cmd) && !stats.length ? 'Fitted values' : 'Linear prediction', xbd: 'Xb + d[' + (e.absorb || {}).v + ']', d: 'd[' + (e.absorb || {}).v + ']', dresiduals: 'd[' + (e.absorb || {}).v + '] + e', residuals: 'Residuals', stdp: 'S.E. of the prediction', stdf: 'S.E. of the forecast', pr: 'Pr(' + yl + ')', n: 'Predicted number of events', ir: 'Predicted incidence rate', cm: 'Conditional mean of n > ll(' + (e.trunc !== undefined ? e.trunc : 0) + ')', mu: 'Predicted mean ' + dep, response: 'Response residuals', pearson: 'Pearson residuals', deviance: 'Deviance residuals' }[st];
     const notes = []; if (!stats.length) notes.push('(option ' + st + ' assumed; ' + (ord ? 'predicted probabilities' : st === 'xb' ? 'fitted values' : st === 'pr' ? 'Pr(' + yl + ')' : st === 'n' ? 'predicted number of events' : st === 'mu' ? 'predicted mean ' + dep : lab.toLowerCase()) + ')');
     names.forEach((nm, k) => {
       let miss = 0; for (let i = 0; i < N; i++) if (!Number.isFinite(outs[k][i])) miss++;
@@ -636,11 +640,11 @@
   ceBaseOf(e, v, levels) { const c = e.cols.find(q => q.parts && q.parts.length === 1 && q.parts[0].f && q.parts[0].v === v && q.omit === 'b'); return c ? c.parts[0].code : levels[0]; }
   ceMarginsText(e, o) {
     const R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), st = o.df ? 't' : 'z', dyd = o.dvars.length > 0;
-    const allFixed = o.atSets.every(s2 => [...new Set(e.cols.flatMap(c => (c.parts || []).map(p => p.v)))].every(v => s2.fixed.has(v) || o.mterms.some(t => t.vars.includes(v)) || o.dlist.some(d => d && !d.c && d.v === v)));   // a continuous dydx() variable still varies over the rows ("Average"); a factor's levels are set
+    const allFixed = o.atSets.every(s2 => [...new Set(e.cols.flatMap(c => (c.parts || []).map(p => p.v)))].every(v => s2.fixed.has(v) || (o.mterms.length > 0 && o.mterms.every(t => t.vars.includes(v))) || o.dlist.some(d => d && !d.c && d.v === v)));   // a continuous dydx() variable still varies over the rows ("Average"); a factor's levels are set
     const title = dyd ? (o.atmeans || allFixed ? 'Conditional marginal effects' : 'Average marginal effects') : (o.atmeans || allFixed ? 'Adjusted predictions' : 'Predictive margins');
     const vce = { ols: 'OLS', oim: 'OIM', eim: 'EIM', robust: 'Robust', cluster: 'Robust', linearized: 'Linearized', opg: 'OPG' }[e.vce] || 'OIM';
-    const dep = e.depvar, expr = o.stat === 'xb' ? 'Linear prediction' + (e.cmd === 'regress' ? '' : ', predict(xb)') : e.family === 'ordinal' ? 'Pr(' + dep + '==' + this.ceLevLab(dep, e.ylev[o.outK]) + '), predict(' + (o.outK ? 'outcome(' + e.ylev[o.outK] + ')' : '') + ')' : o.stat === 'pr' ? 'Pr(' + dep + '), predict()' : o.stat === 'n' ? 'Predicted number of events, predict()' : o.stat === 'ir' ? 'Predicted incidence rate, predict(ir)' : o.stat === 'mu' ? 'Predicted mean ' + dep + ', predict()' : 'Linear prediction, predict()';
-    const out = [title + ('Number of obs = ' + this.fmtN(o.nObs)).padStart(78 - title.length), 'Model VCE: ' + vce, '', 'Expression: ' + (o.stat === 'xb' && e.cmd === 'regress' ? 'Linear prediction, predict()' : expr)];
+    const dep = e.depvar, expr = o.stat === 'xb' ? 'Linear prediction' + (/^(regress|areg|anova)$/.test(e.cmd) ? '' : ', predict(xb)') : e.family === 'ordinal' ? 'Pr(' + dep + '==' + this.ceLevLab(dep, e.ylev[o.outK]) + '), predict(' + (o.outK ? 'outcome(' + e.ylev[o.outK] + ')' : '') + ')' : o.stat === 'pr' ? 'Pr(' + dep + '), predict()' : o.stat === 'n' ? 'Predicted number of events, predict()' : o.stat === 'ir' ? 'Predicted incidence rate, predict(ir)' : o.stat === 'mu' ? 'Predicted mean ' + dep + ', predict()' : 'Linear prediction, predict()';
+    const out = [title + ('Number of obs = ' + this.fmtN(o.nObs)).padStart(78 - title.length), 'Model VCE: ' + vce, '', 'Expression: ' + (o.stat === 'xb' && /^(regress|areg|anova)$/.test(e.cmd) ? 'Linear prediction, predict()' : expr)];
     if (dyd) out.push('dy/dx wrt:  ' + o.dlist.map(d => d.c ? d.v : d.L + '.' + d.v).join(' '));
     // the at() legend: Stata's "At: x = v" for one set, "k._at: x = v" for several
     if (o.legend) { const one = o.atSets.length === 1, wv = Math.max(0, ...o.atSets.flatMap(s2 => s2.legend.map(l => l[0].length))), sets = o.atSets.map((s2, k) => s2.legend.map(([v, x, how], j) => (j ? ' '.repeat(one ? 4 : String(k + 1).length + 6) : one ? 'At: ' : (k + 1) + '._at: ') + (s2.legend.length > 1 ? v.padEnd(wv) : v) + ' = ' + (x == null ? '(mean)' : G(x)) + (how && how !== '' && x != null ? ' (' + how + ')' : '')));
@@ -659,10 +663,10 @@
       const labOf = q => [multiAt ? String(q.ai + 1) : '', q.oc ? levLab(o.overVars, q.oc) : '', mt ? levLab(mt.vars, q.cell) : ''].filter(Boolean).join(multiAt ? ' ' : '#');   // Stata: _at cells as "1 2"
       if (dd && !dd.c) { // a factor's discrete changes: "1.treatment" when it has one level shown, else the variable then its levels
         const lv = g.list; const single = !grp && new Set(lv.map(q => q.dd.L)).size === 1;
-        if (single) { lv.forEach(q => body.push(row(ab(q.dd.L + '.' + dd.v, 12), q))); continue; }
+        if (single) { lv.forEach(q => body.push(row(ab(q.dd.L + '.' + dd.v, 12), q))); if (groups.length > 1) body.push('             |'); continue; }
         if (grp) { // the base level, then each level's effects over the cells (Stata's layout with at() / a marginlist)
-          if (!body.some(l => l.startsWith(R(dd.base + '.' + dd.v, 12)))) body.push(R(ab(dd.base + '.' + dd.v, 12), 12) + ' |  (base outcome)');
-          for (const L of [...new Set(lv.map(q => q.dd.L))]) { body.push('-------------+' + '-'.repeat(64), R(ab(L + '.' + dd.v, 12), 12) + ' |', R(ab(grp, 12), 12) + ' |'); lv.filter(q => q.dd.L === L).forEach(q => body.push(row(ab(labOf(q), 11) + ' ', q))); }
+          { const bl = R(ab(dd.base + '.' + dd.v, 11) + ' ', 12) + ' |  (base outcome)'; if (!body.includes(bl)) body.push(bl); }
+          for (const L of [...new Set(lv.map(q => q.dd.L))]) { body.push('-------------+' + '-'.repeat(64), R(ab(L + '.' + dd.v, 11) + ' ', 12) + ' |', R(ab(grp, 12), 12) + ' |'); lv.filter(q => q.dd.L === L).forEach(q => body.push(row(ab(labOf(q), 11) + ' ', q))); }
           continue; }
         body.push(R(ab(dd.v, 12), 12) + ' |'); lv.forEach(q => body.push(row(ab(this.ceLevLab(dd.v, q.dd.L), 11) + ' ', q))); body.push('             |'); continue; }
       if (dd && dd.c) { if (!grp) { g.list.forEach(q => body.push(row(ab(dd.v, 12), q))); continue; } body.push(R(ab(dd.v, 12), 12) + ' |'); body.push(R(ab(grp, 12), 12) + ' |'); g.list.forEach(q => body.push(row(ab(labOf(q), 11) + ' ', q))); body.push('             |'); continue; }
@@ -892,8 +896,8 @@
     if (this.ctGroup) this.ctGroup(items, e);   // build .134: x, L.x, L2.x as Stata's block
     const W = items.some(it => it.lab.length === 13) ? 13 : 12, TW = W + 66, BL = ' '.repeat(W + 1) + '|', sep = '-'.repeat(W + 1) + '+' + '-'.repeat(64);
     out.push('-'.repeat(TW));
-    if (e.vcetype) { const t = e.vcetype, c = 13 + 1 + 11 + 11 - Math.ceil(t.length / 2) - 5; out.push(BL + ' '.repeat(Math.max(1, c - 13)) + t); }
-    const colh = ef ? R(ef, 11) : 'Coefficient';
+    if (e.vcetype) { const t = e.vcetype, c = 13 + 1 + 11 + 11 - Math.floor(t.length / 2) - 5; out.push(BL + ' '.repeat(Math.max(1, c - 13)) + t); }
+    const colh = ef ? R(ef, 10) + ' ' : 'Coefficient';   // build .153: Stata's column (|        IRR   Std. err.)
     out.push(R(this.abbr(e.depvar, W), W) + ' | ' + colh + '  ' + (e.vcetype ? 'std. err.' : 'Std. err.') + '      ' + zc + '    P>|' + zc + '|' + ('[' + lvl + '% conf. interval]').padStart(25), sep);
     // a label longer than the column: an interaction wraps at # (the leading parts end against the bar), else abbreviated
     const lab = t => { t = String(t); if (t.length <= W) return R(t, W); if (t.includes('#')) { const ps = t.split('#'); ps.slice(0, -1).forEach(q => out.push(R(this.abbr(q, W - 1) + '#', W + 1) + '|')); return R(this.abbr(ps[ps.length - 1], W), W); } return R(this.abbr(t, W), W); };
@@ -998,7 +1002,10 @@
     const lvl = OL ? (this.ceOptGet(OL, 'level', 1) !== undefined ? Number(this.ceOptGet(OL, 'level', 1)) : e.level) : e.level;
     const ef = OL && (OL.some(o => o.k === 'eform' || o.k === 'irr' || o.k === 'or')) ? (e.cmd === 'glm' ? (e.family === 'binomial' && e.link === 'logit' ? 'Odds ratio' : e.link === 'log' && (e.family === 'poisson' || e.family === 'nbinomial') ? 'IRR' : e.link === 'log' ? 'exp(b)' : 'exp(b)') : e.cmd === 'poisson' || e.cmd === 'nbreg' ? 'IRR' : 'exp(b)') : e.eform;
     const nohead = OL && OL.some(o => /^nohead/.test(o.k));
-    return [...(e.notes || []), ...(e.notes && e.notes.length ? [''] : []), ...(nohead ? [] : e.head), ...this.ceCoefTable(e, { level: lvl, eform: ef, after: e.after }), ...(e.foot || [])];
+    // build .153: Stata's notes under a table of ratios
+    const bn = ef && e.cols.some(c => c.parts && !c.parts.length && !c.eq && !c.omit) ? { IRR: 'incidence rate', 'Odds ratio': 'odds' }[ef] : '', en = ef && e.cols.some(c => c.eq) ? { IRR: 'incidence-rate\n      ratios.', 'Odds ratio': 'odds ratios.' }[ef] : '';
+    const rn = [...(en ? ['Note: Estimates are transformed only in the first equation to ' + en] : []), ...(bn ? ['Note: _cons estimates baseline ' + bn + '.'] : [])];
+    return [...(e.notes || []), ...(e.notes && e.notes.length ? [''] : []), ...(nohead ? [] : e.head), ...this.ceCoefTable(e, { level: lvl, eform: ef, after: e.after }), ...rn, ...(e.foot || [])];
   }
   ceFinish(s, e, rcode) {
     this._ceE = e; this._ceLast = { kind: 'ce', cmd: e.cmd }; e.rcode = rcode;
@@ -1044,7 +1051,7 @@
     const nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, hascons = this.ceOptGet(sp.OL, 'hascons', 7) !== undefined, ctab = this.ceOptGet(sp.OL, 'clustertable', 8) !== undefined;
     if (nocons && hascons) throw new Error('noconstant and hascons are mutually exclusive');
     const lvl = this.ceLevelOf(sp); let D = this.ceDesign(sp, { cons: !nocons && !hascons }), hcFalse = false;
-    if (hascons) { const q1 = this._E.lsqQR(D.est.length); D.X.forEach((x, i) => q1.add(x, 1, D.w ? D.w[i] : 1)); const r1 = q1.solve(1e-11); if (!(r1.rss < 1e-10 * D.X.length)) { hcFalse = true; D = this.ceDesign(sp, { cons: true }); D.notes.unshift('note: hascons false.'); } }
+    if (hascons) { const q1 = this._E.lsqQR(D.est.length); D.X.forEach((x, i) => q1.add(x, 1, D.w ? D.w[i] : 1)); const r1 = q1.solve(1e-11); if (!(r1.rss < 1e-10 * D.X.length)) { hcFalse = true; D = this.ceDesign(sp, { cons: true }); D.notes.unshift('note: option hascons false.'); } }
     const n = D.y.length, k = D.est.length, wt = sp.wv ? (sp.wt || 'aw') : '';
     let w = D.w; if (w && (wt === 'aw' || wt === 'pw')) { const sw = w.reduce((t, v) => t + v, 0); w = Float64Array.from(w, v => v * n / sw); }
     const N = w && wt === 'fw' ? w.reduce((t, v) => t + v, 0) : n, qr = this._E.lsqQR(k);
@@ -1066,7 +1073,7 @@
     const head = [];
     if (!rob) { const R2f = (l, kk, v) => l + '   ' + kk.padEnd(16) + '=' + R(v, 10), top = '-------------+----------------------------------', F = (mss / dfM) / s2;
       head.push(R2f('      Source |       SS           df       MS   ', 'Number of obs', this.fmtN(N)), R2f(top, 'F(' + dfM + ', ' + dfR + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), R2f('       Model |' + R(ss(mss), 12) + R(dfM, 10) + R(ss(mss / dfM), 12), 'Prob > F', f4(this._E.pF(F, dfM, dfR))),
-        R2f('    Residual |' + R(ss(rss), 12) + R(dfR, 10) + R(ss(s2), 12), 'R-squared', f4(R2)), R2f(top, 'Adj R-squared', f4(aR2)), R2f('       Total |' + R(ss(tss), 12) + R(dfM + dfR, 10) + R(ss(tss / (dfM + dfR)), 12), 'Root MSE', String(Number(Math.sqrt(s2).toPrecision(5)))), ''); }
+        R2f('    Residual |' + R(ss(rss), 12) + R(this.fmtN(dfR), 10) + R(ss(s2), 12), 'R-squared', f4(R2)), R2f(top, 'Adj R-squared', f4(aR2)), R2f('       Total |' + R(ss(tss), 12) + R(this.fmtN(dfM + dfR), 10) + R(ss(tss / (dfM + dfR)), 12), 'Root MSE', String(Number(Math.sqrt(s2).toPrecision(5))).replace(/^0\./, '.')), ''); }
     else if (vc.G && vc.G.length > 1) {
       // build .132: multiway clustering as Stata 19 prints it — the clusters per combination of the cluster variables
       // (each subset: idcode, grade, idcode#grade) with min / avg / max, the combinations table under clustertable, and
@@ -1218,13 +1225,14 @@
     let ll; if (fam === 'gaussian') ll = -0.5 * N * (Math.log(2 * Math.PI * Dv / N) + 1); else if (fam === 'gamma') { ll = 0; D.y.forEach((y, i) => { const mu = mus[i], wi = D.w ? D.w[i] : 1; ll += wi * ((1 / phi) * Math.log(y / (mu * phi)) - y / (mu * phi) - Math.log(y) - this.ceLgam(1 / phi)); }); } else if (fam === 'igaussian') { ll = 0; D.y.forEach((y, i) => { const mu = mus[i], wi = D.w ? D.w[i] : 1; ll += wi * (-0.5 * ((y - mu) * (y - mu) / (y * mu * mu * phi) + Math.log(phi * y * y * y) + Math.log(2 * Math.PI))); }); } else ll = fit.ll;
     const e = { cmd: 'glm', title: 'Generalized linear models', depvar: D.dep, ...M, N, df_r: 0, ll, ll0: NaN, rank: k, family: fam, link, power: pw, k: k0, nTrials: ntA, sample: D.sample, w: D.w ? D.wfull : null, wtype: sp.wt === 'fw' ? 'fweight' : sp.wt === 'pw' ? 'pweight' : sp.wt === 'aw' ? 'aweight' : sp.wt ? 'iweight' : '', vce: vc.vce, vcetype: vc.vcetype || (eimI ? 'EIM' : 'OIM'), G: vc.G, clv: vc.clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: D.notes, dev: { D: Dv, X2 } };
     e.eform = this.ceOptGet(sp.OL, 'eform', 2) !== undefined ? (fam === 'binomial' && link === 'logit' ? 'Odds ratio' : link === 'log' && (fam === 'poisson' || fam === 'nbinomial') ? 'IRR' : 'exp(b)') : '';
-    const R = (x, w2) => String(x).padStart(w2), dfR = N - k, g10 = v => String(Number(v.toPrecision(10))), g7 = v => this.stataG(v), Rt = (kk, v) => kk.padEnd(18) + '= ' + R(v, 10), Lf = (l, r) => l.padEnd(50) + r;
+    const R = (x, w2) => String(x).padStart(w2), dfR = N - k, g10 = v => String(Number(v.toPrecision(10))), g7 = v => this.stataG(v), Rt = (kk, v) => kk.padEnd(16) + '= ' + R(v, 10), Lf = (l, r) => l.padEnd(50) + r;
     const vfun = { binomial: nt ? 'u*(1-u/' + ntS + ')' : 'u*(1-u)', poisson: 'u', gaussian: '1', gamma: 'u^2', igaussian: 'u^3', nbinomial: 'u+(' + k0 + ')u^2' }[fam], vlab = { binomial: nt ? 'Binomial' : 'Bernoulli', poisson: 'Poisson', gaussian: 'Gaussian', gamma: 'Gamma', igaussian: 'Inverse Gaussian', nbinomial: 'Neg. Binomial' }[fam];
-    const u = nt ? 'u/' + ntS : 'u', lfun = { identity: 'u', log: 'ln(u)', logit: nt ? 'ln(u/(' + ntS + '-u))' : 'ln(u/(1-u))', probit: 'invnorm(' + u + ')', cloglog: 'ln(-ln(1-' + u + '))', loglog: '-ln(-ln(' + u + '))', power: 'u^(' + pw + ')' }[link], llab = { identity: 'Identity', log: 'Log', logit: 'Logit', probit: 'Probit', cloglog: 'Complementary log-log', loglog: 'Log-log', power: pw === -1 ? 'Reciprocal' : 'Power' }[link];
+    const u = nt ? 'u/' + ntS : 'u', lfun = { identity: 'u', log: 'ln(u)', logit: nt ? 'ln(u/(' + ntS + '-u))' : 'ln(u/(1-u))', probit: 'invnorm(' + u + ')', cloglog: 'ln(-ln(1-' + u + '))', loglog: '-ln(-ln(' + u + '))', power: 'u^(' + pw + ')' }[link], llab = { identity: 'Identity', log: 'Log', logit: 'Logit', probit: 'Probit', cloglog: 'Complementary log–log', loglog: 'Log–log', power: pw === -1 ? 'Reciprocal' : 'Power' }[link];
     const aic = (-2 * ll + 2 * k) / N, bic = Dv - dfR * Math.log(N);
     e.head = [Lf('Generalized linear models', Rt('Number of obs', this.fmtN(N))), Lf('Optimization     : ' + (irls ? 'MQL Fisher scoring' : 'ML'), Rt('Residual df', this.fmtN(dfR))), Lf(irls ? '                   (IRLS EIM)' : '', Rt('Scale parameter', g7(phi))),
       Lf('Deviance         = ' + R(g10(Dv), 12), Rt('(1/df) Deviance', g7(Dv / dfR))), Lf('Pearson          = ' + R(g10(X2), 12), Rt('(1/df) Pearson', g7(X2 / dfR))), '', Lf('Variance function: V(u) = ' + vfun, '[' + vlab + ']'), Lf('Link function    : g(u) = ' + lfun, '[' + llab + ']'), '',
-      Lf('', Rt('AIC', g7(aic))), Lf((Number.isFinite(ll) ? 'Log likelihood   = ' + R(g10(ll), 12) : ''), Rt('BIC', g7(bic))), ''];
+      ...(irls ? [] : [Lf('', Rt('AIC', g7(aic)))]), Lf((Number.isFinite(ll) && !irls ? 'Log likelihood   = ' + R(g10(ll), 12) : ''), Rt('BIC', g7(bic))), ''];
+    if (irls && e.vcetype === 'Robust') e.vcetype = 'Semirobust';
     if (vc.vce === 'cluster' && vc.G) vc.clv.forEach((v, j) => e.head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[j]) + ' clusters in ' + v + ')').padStart(78)));
     const famR = { gaussian: 'gaussian', binomial: 'binomial', poisson: 'poisson', gamma: 'Gamma', igaussian: 'inverse.gaussian', nbinomial: 'MASS::negative.binomial(' + (1 / k0) + ')' }[fam], linkR = link === 'power' ? (pw === -1 ? 'inverse' : 'power(' + pw + ')') : link;
     return this.ceFinish(s, e, 'm <- glm(' + (nt ? 'cbind(' + D.dep + ', ' + ntS + ' - ' + D.dep + ')' : D.dep) + ' ~ ' + this.ceRhs(D) + (off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '') + ', family = ' + famR + '(link = "' + linkR + '"), data = df)\nsummary(m)');

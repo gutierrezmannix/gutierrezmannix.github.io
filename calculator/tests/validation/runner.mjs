@@ -80,8 +80,20 @@ export async function run(c, cmd) {
   const text = added.map(d => { let t = ''; try { t = c.conTable(d, 'stata') || ''; } catch (e) {} if (!t && d.t === 'reg') { try { t = c.regStataText(d) || ''; } catch (e) {} } return [t, t && d.tbl && t.includes(d.tbl) ? '' : d.tbl, d.res].filter(Boolean).join('\n'); }).join('\n');
   const error = [c.state.mfCmdErr, ...msgs.filter(m => m.kind === 'err').map(m => m.msg)].filter(Boolean).join('\n');
   const notes = msgs.filter(m => m.kind !== 'err' && m.msg).map(m => m.msg).join('\n');
-  return { text: notes ? text + '\n' + notes : text, error, notes };
+  return { text: notes ? text + '\n' + notes : text, error, notes, added };
 }
+
+// several lines at once, as a do-file (cpRunMany): the code a page logs, with its loops and preserve … restore (build .153)
+export async function runDo(c, text) {
+  const before = (c.state.conLog || []).length, e0 = (c.state.cpErrs || []).length, t0 = Date.now();
+  const cycle = () => { try { c.renderVals(); } catch (e) { if (process.env.GM_DEBUG) console.error('render:', e.message); } try { c.componentDidUpdate(); } catch (e) { if (process.env.GM_DEBUG) console.error('update:', e.message); } };
+  c.cpRunMany(text); do { cycle(); await new Promise(r => setTimeout(r, 15)); } while (c._cpBatch && Date.now() - t0 < 300000);
+  await new Promise(r => setTimeout(r, 60)); cycle();
+  const added = (c.state.conLog || []).slice(before), msgs = (c.state.cpErrs || []).slice(e0).filter(m => m.msg && !/^end of do-file/.test(m.msg));
+  return { text: added.map(d => logText(c, d)).join('\n'), error: msgs.filter(m => m.kind === 'err').map(m => (m.cmd ? m.cmd + ' → ' : '') + m.msg).join('\n'), notes: msgs.filter(m => m.kind !== 'err').map(m => m.msg).join('\n'), added };
+}
+// what the console shows under one logged command: the table, without the log's own one-line summary (d.res)
+export function logText(c, d) { let t = ''; try { t = c.conTable(d, 'stata') || ''; } catch (e) {} if (!t && d.t === 'reg') { try { t = c.regStataText(d) || ''; } catch (e) {} } return t || d.tbl || d.res || ''; }
 
 // numbers in a line, as printed (keeps their printed form for the precision); 9,189 is one number (thousands)
 const NUM = /[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;

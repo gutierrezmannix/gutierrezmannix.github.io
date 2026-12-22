@@ -5,6 +5,8 @@
 //   printed  every table row (label | numbers) and every "name = value" Stata printed, matched by label, each number
 //            within one unit of the last digit Stata printed (runner.mjs same())
 //   exact    e(b) and its standard errors at full precision, where the calculator keeps e() (relative difference)
+//   layout   (build .153) every line Stata printed, character by character: the lines the calculator does not print the
+//            same way (--layout lists them; tests/stata-layout.test.mjs fails on one that is not in known-layout.json)
 // Commands with random draws (wildbootstrap, boottest, bootstrap …) are reported apart: their numbers agree only
 // within simulation error.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
@@ -23,7 +25,9 @@ export function logBlocks(text) {
     if (/^==== \S+\s*$/.test(ln)) { flush(); key = null; continue; }
     if (!key) continue;
     if (/^\. /.test(ln) || ln === '.') { inCmd = true; continue; }
-    if (inCmd && /^> /.test(ln)) continue;
+    if (inCmd && (/^> /.test(ln) || /^\s*\d+\. /.test(ln))) continue;   // a wrapped line, and the numbered lines of a loop
+    if (/^end of do-file\s*$/.test(ln)) continue;
+    if (/^\s+name:\s+gm26\s*$/.test(ln)) { flush(); key = null; continue; }   // the log's own last lines
     inCmd = false; buf.push(ln);
   }
   flush(); return out;
@@ -126,6 +130,18 @@ export function compareBoot(st, L) {
   });
   return out;
 }
+// the lines of an output that carry it: no blank lines, no iteration log, no spaces at the end
+export const layoutLines = t => String(t || '').split('\n').map(s => s.replace(/\s+$/, '')).filter(x => x.trim() && !/^\s*(Iteration \d+|Refining|Fitting|Computing|Performing|Calculating|Getting|Optimizing|Grid|\((setting|switching) optimization)/.test(x));
+// build .153: Stata's lines without an identical one in the calculator's output, and the calculator's lines left over.
+// A line whose only difference is the digits of a number, in the same columns, is counted apart (digits): the numbers are
+// compared by compareText, with the explained differences of known-differences.json
+const shape = s => s.replace(/ *[-+]?(?:\d[\d,]*\.?\d*|\.\d+)(?:e[-+]?\d+)?/g, m => '~'.repeat(m.length));
+export function compareLayout(stataText, calcText) {
+  const A = layoutLines(stataText), B = layoutLines(calcText), used = new Uint8Array(B.length), stata = [];
+  for (const a of A) { const j = B.findIndex((b, i) => !used[i] && b === a); if (j >= 0) used[j] = 1; else stata.push(a); }
+  const left = [], digits = []; for (const a of stata) { const h = shape(a), j = B.findIndex((b, i) => !used[i] && shape(b) === h); if (j >= 0) { used[j] = 1; digits.push([a, B[j]]); } else left.push(a); }
+  return { n: A.length, stata: left, digits, calc: B.filter((_, i) => !used[i]) };
+}
 export function loadRun(dir) {
   const f = n => [path.join(dir + n), path.join(dir + n + '.gz')].find(fs.existsSync);
   return { results: readStataResults(gz(f('.results.txt'))), blocks: logBlocks(gz(f('.log'))) };
@@ -133,7 +149,8 @@ export function loadRun(dir) {
 export function allCases() {
   const VAL = path.join(HERE, '..', 'validation', 'cases'), out = [];
   for (const d of fs.readdirSync(VAL).sort()) for (const f of fs.readdirSync(path.join(VAL, d)).sort()) out.push(JSON.parse(fs.readFileSync(path.join(VAL, d, f), 'utf8')));
-  return out.concat(JSON.parse(fs.readFileSync(path.join(HERE, 'extra-cases.json'), 'utf8')));
+  for (const f of ['extra-cases.json', 'part5-cases.json', 'part5-pages.json']) if (fs.existsSync(path.join(HERE, f))) out.push(...JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')));   // build .153: part 5
+  return out;
 }
 // one case: open the data, run each command, compare it with Stata's step
 export async function compareCase(cs, run) {
@@ -143,15 +160,16 @@ export async function compareCase(cs, run) {
   const c = await V.open(buf, cs.data ? path.basename(cs.data) : 'data.csv');
   const S = run.results.get(cs.id) || new Map();
   for (let k = 0; k < cs.commands.length; k++) {
-    const cmd = typeof cs.commands[k] === 'string' ? cs.commands[k] : cs.commands[k].cmd, st = S.get(k) || [], blk = run.blocks.get(cs.id + '|' + k);
+    const c0 = cs.commands[k], code = c0.do, cmd = typeof c0 === 'string' ? c0 : code ? 'do ' + cs.id + '-' + k : c0.cmd, st = S.get(k) || [], blk = run.blocks.get(cs.id + '|' + k);
     const stErr = st.find(x => x.kind === 'error'), skip = st.find(x => x.kind === 'skip');
-    c._rbLastBoot = null; let r; try { r = await V.run(c, cmd); } catch (e) { r = { error: String(e && e.message || e) }; }
-    const step = { k, cmd, random: RANDOM.test(cmd) };
+    c._rbLastBoot = null; let r; try { r = code ? await V.runDo(c, code) : await V.run(c, cmd); } catch (e) { r = { error: String(e && e.message || e) }; }
+    const step = { k, cmd, random: RANDOM.test(cmd) || !!c0.random || !!cs.random };
     if (skip) step.stata = 'skipped (' + skip.name + ')'; else if (stErr) step.stata = 'error r(' + stErr.text + ')';
     if (r.error) step.calc = 'error: ' + String(r.error).slice(0, 160);
     if (!skip && !stErr && !r.error && /^\s*boottest\b/.test(cmd) && c._rbLastBoot && st.length) step.boot = compareBoot(st, c._rbLastBoot);
     if (!skip && !stErr && blk != null) {
       if (!r.error) step.printed = compareText(blk, r.text || '');
+      if (!r.error) step.layout = compareLayout(blk, (r.added || []).map(d => V.logText(c, d)).join('\n') + '\n' + (r.notes || ''));   // the notes hold by-group headers
       // full precision: e(b) and the standard errors where the calculator keeps e() for this step
       const sb = st.filter(x => x.kind === 'b'); let e = null; try { e = c.ceE ? c.ceE() : null; } catch (er) { e = null; }
       if (sb.length && e && e.cols && e.b && !r.error) {
@@ -180,4 +198,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   console.log('printed numbers compared: ' + n + ', within the last printed digit: ' + ok + ' (' + (100 * ok / Math.max(1, n)).toFixed(2) + '%)');
   console.log('steps compared at full precision: ' + ex + ', e(b) within 1e-6: ' + exOk);
   console.log('steps with a printed difference: ' + bad.length);
+  let ln = 0, lm = 0, ld = 0; for (const r of out) for (const s of r.steps || []) if (s.layout && !s.random && r.status !== 'gap') { ln += s.layout.n; lm += s.layout.stata.length; ld += s.layout.digits.length;
+    if (args.includes('--layout') && s.layout.stata.length) console.log('\n== ' + r.id + ':' + s.k + ' ' + s.cmd + '\n' + s.layout.stata.map(x => 'Stata |' + x).join('\n') + (s.layout.calc.length ? '\n' + s.layout.calc.map(x => 'GM26  |' + x).join('\n') : '')); }
+  console.log('lines Stata printed: ' + ln + ', printed the same, character by character: ' + (ln - lm - ld) + ', the same but for digits of a number: ' + ld + ', another layout: ' + lm);
 }

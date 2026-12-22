@@ -16,10 +16,11 @@ const known = JSON.parse(fs.readFileSync(new URL('./stata-cert/known-differences
 for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async () => {
   const R = loadRun(new URL(run, DIR).pathname), out = [];
   for (const cs of allCases()) if (R.results.has(cs.id) || R.blocks.has(cs.id + '|0')) out.push(await compareCase(cs, R));   // a case that leaves nothing in e() or r() (tabstat) still has its log
-  let n = 0, ok = 0, exact = 0, boots = 0; const bad = [], refused = [], loose = [], boot = [];
+  let n = 0, ok = 0, exact = 0, boots = 0, lines = 0, same = 0; const bad = [], refused = [], loose = [], boot = [], layout = [];
   for (const r of out) for (const s of r.steps || []) {
     const id = r.id + ':' + s.k, supported = r.status !== 'gap';
     if (s.printed && !s.random && supported) { n += s.printed.n; ok += s.printed.ok; if (s.printed.bad.length && !explained.has(id)) bad.push(id + ' ' + s.cmd + ' — ' + s.printed.bad.slice(0, 3).map(b => b.where + ': Stata ' + b.stata + ', calculator ' + b.calc).join('; ')); }
+    if (s.layout && !s.random && supported) { lines += s.layout.n; same += s.layout.n - s.layout.stata.length - s.layout.digits.length; if (s.layout.stata.length && !known.layout.steps[id]) layout.push(id + ' ' + s.cmd + ' — Stata prints |' + s.layout.stata[0] + '|' + (s.layout.calc[0] ? ', the calculator |' + s.layout.calc[0] + '|' : '')); }   // build .153: every line, character by character
     if (s.exact && !s.random) { exact++; if (s.exact.maxB > 1e-6 && !explained.has(id)) loose.push(id + ' ' + s.cmd + ' — e(b) differs by ' + s.exact.maxB.toExponential(2) + ' (' + s.exact.worst.name + ')');
       if (s.exact.maxSE > 1e-6 && !explained.has(id)) loose.push(id + ' ' + s.cmd + ' — a standard error in e(V) differs by ' + s.exact.maxSE.toExponential(2) + ' (relative)'); }   // build .128: e(V) too
     if (supported && s.calc && !s.stata && !s.random) refused.push(id + ' ' + s.cmd + ' — ' + s.calc);
@@ -29,6 +30,8 @@ for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async (
   console.log('  ' + run + ': ' + ok + ' of ' + n + ' printed numbers within the last digit Stata printed; ' + exact + ' fits compared at full precision');
   const floor = { 'stata19-2026-12-07': 6000, 'stata19-2026-12-07-part2': 2000, 'stata19-2026-12-07-part3': 250 }[run] || 100;   // the comparison found the run's tables (the part-2 run is 7 cases)
   assert.ok(n > floor, 'most of the run is compared (' + n + ' numbers)');
+  console.log('  ' + run + ': ' + same + ' of ' + lines + ' lines printed as Stata prints them, character by character');
+  assert.deepEqual(layout, [], 'lines laid out differently from Stata');
   assert.deepEqual(bad, [], 'printed numbers that differ from Stata, not explained');
   assert.deepEqual(loose, [], 'coefficients or standard errors that differ from Stata at full precision, not explained');
   assert.deepEqual(refused, [], 'commands the calculator refuses in cases it supports');

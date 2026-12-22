@@ -43,5 +43,12 @@
       "TS-1:19",
       "TS-2:4"
     ]
+  },
+  "layout": {
+    "why": "Lines Stata prints that the calculator does not print the same way (build .153: every line of every run is compared, character by character; a line that differs only in the digits of a number is counted with the numbers).",
+    "steps": {
+      "R-logit-2:1": "Stata adds \"Note: 4 failures and 0 successes completely determined.\"; the rule it uses to call a prediction completely determined is not documented.",
+      "TS-1:18": "The MA(1) coefficient is on the unit circle, so the standard error of /sigma is not identified: Stata prints 20.489 from a near-singular matrix, the calculator a dot."
+    }
   }
 }

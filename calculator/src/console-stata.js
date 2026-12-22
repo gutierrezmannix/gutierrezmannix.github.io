@@ -96,7 +96,7 @@
     const wm = body.match(/\[\s*(pw|aw|fw|iw|pweight|aweight|fweight|iweight|w|weight)\s*=\s*([^\]]+)\]/i); if (wm) { wt = /^w(eight)?$/i.test(wm[1]) ? 'aw' : wm[1].slice(0, 1).toLowerCase() + 'w'; body = body.replace(wm[0], ' '); }
     const im = body.match(/\s+if\s+(.+)$/); const ifs = im ? im[1].trim() : ''; if (im) body = body.slice(0, im.index);
     const toks = body.trim().split(/\s+/).filter(Boolean);
-    return { verb: toks.shift() || '', toks, ifs, wt, wv: wm ? wm[2].trim() : '', opt };
+    return { verb: toks.shift() || '', toks, ifs, wt, wv: wm ? wm[2].trim() : '', wdef: !!(wm && /^w(eight)?$/i.test(wm[1])), opt };
   }
   // build .122: the comma that starts the options — the first one outside ( ) [ ] and quotes, so a condition such as
   // inlist(x, 1, 2) stays in the if
@@ -137,6 +137,7 @@
       } else if (kind === 'correlate' || kind === 'pwcorr') {
         if (vars.length < 2) return fail(verb + ' needs at least two variables, e.g.  ' + verb + ' x y z');
         out = kind === 'correlate' ? this.cxCorrelate(vars, mk, w, !!(O.covariance || O.cov)) : this.cxPwcorr(vars, mk, w, O);
+        if (kind === 'correlate' && wv && wt === 'aw' && out.tbl) { const cs = vars.map(v => this.cxNum(v, mk)), wc = this.cxNum(wv, mk); let t = 0; for (let i = 0; i < wc.length; i++) if (Number.isFinite(wc[i]) && Number.isFinite(w[i]) && cs.every(a => Number.isFinite(a[i]))) t += wc[i]; out.tbl = '(sum of wgt is ' + (Number.isInteger(+t.toPrecision(12)) ? this.fmtN(+t.toPrecision(12)) : this.stataG(t)) + ')\n' + out.tbl; }   // build .153
         out.expl = kind === 'correlate' ? 'Correlation matrix of ' + vars.join(', ') + ' using only rows complete on every variable' : 'Pairwise correlations of ' + vars.join(', ') + ': each pair uses all rows complete for that pair' + (O.sig ? ', with p-values' : '');
         out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt;
         out.r = kind === 'correlate' ? 'cor(' + rvec(vars) + ', use = "complete.obs")' : (O.sig ? 'psych::corr.test(' + rvec(vars) + ', adjust = "none")' : 'cor(' + rvec(vars) + ', use = "pairwise.complete.obs")');
@@ -179,6 +180,7 @@
       } else return fail('Unknown command');
     } catch (e) { return fail(e.message || String(e)); }
     if (out.error) return fail(out.error);
+    if (P.wdef && out.tbl && kind !== 'mean') out.tbl = '(' + (wt === 'fw' ? 'frequency' : 'analytic') + ' weights assumed)\n' + out.tbl;   // build .153
     this.pushLog({ t: 'cx', stata: out.stata, r: out.r, ifc: conds, tbl: out.tbl, res: out.res || '', expl: out.expl });
     const lab = (s.length > 70 ? s.slice(0, 68) + '…' : s) + (conds.length ? '   · the if applies to this command only' : '');
     return ctx.done(lab, { mfPane: 'output', mfDock: true, mfMobile: 'dock' });
@@ -209,12 +211,14 @@
   }
   // build .123: the Weight column is the sum of the weights as given (aweights are rescaled to mean 1 inside)
   cxSumRawW(a, w, wv) { const rc = wv && this._raw.cols[this._raw.names.indexOf(wv)]; if (!rc) return NaN; let t = 0; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && Number.isFinite(w[i])) { const v = rc.k === 'n' ? rc.a[i] : Number(rc.a[i]); if (Number.isFinite(v)) t += v; } return t; }
+  // build .153: numbers in the display format given to a variable (format x %9.2fc); %9.0g without one
+  cxOwnFmt(v) { const f = this._raw.vfmts && this._raw.vfmts[v] || this._raw.fmts && this._raw.fmts[v] || ''; return /^%-?\d+\.\d+[fe]c?$/.test(f) ? x => this.cqFmt(x, f).trim() : x => this.stataG(x); }
   cxSum(vars, mk, w, wt, wv, O = {}) {
-    const R = (v, n) => String(v).padStart(n), G = v => this.stataG(v), E = this._E, fw = wt === 'fw', notes = [];
+    const R = (v, n) => String(v).padStart(n), E = this._E, fw = wt === 'fw', notes = [];
     const head = w && !fw ? ['    Variable |     Obs      Weight        Mean   Std. dev.       Min        Max', '-------------+-----------------------------------------------------------------'] : ['    Variable |        Obs        Mean    Std. dev.       Min        Max', '-------------+---------------------------------------------------------'];
     let shown = 0;
     const rows = vars.map(v => {
-      const nm = R(this.abbr(v, 12), 12), a = this.cxNum(v, mk);
+      const nm = R(this.abbr(v, 12), 12), a = this.cxNum(v, mk), G = O.format ? this.cxOwnFmt(v) : x => this.stataG(x);
       if (!a) { const h = this.cxTextNumberHint(v); if (h) notes.push('note: ' + h); return nm + ' |' + R(0, w && !fw ? 8 : 11); }
       const s = E.descNum(a, w, true); if (!s.n) return nm + ' |' + R(0, w && !fw ? 8 : 11); shown++; this._cpR = { N: s.n, sum_w: s.sw, mean: s.mean, Var: s.sd * s.sd, sd: s.sd, min: s.mn, max: s.mx, sum: s.mean * s.sw }; // r() for display / return list (build .106)
       // build .138: frequency weights — Obs is the sum of the weights and the sd divides by it minus one; r() as Stata's
@@ -222,7 +226,7 @@
       // properties of undefined"): the fast path stopped keeping the sorted copy cxSS read, so ss now comes with it
       if (fw) { const N = s.sw, Vr = N > 1 ? this.cxSS(s) / (N - 1) : NaN, sd = Math.sqrt(Vr); Object.assign(this._cpR, { N, sum_w: N, Var: Vr, sd }); return nm + ' |' + R(this.fmtN(N), 11) + R(G(s.mean), 12) + R(G(sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11); }
       const swR = w && wv ? this.cxSumRawW(a, w, wv) : s.sw; if (w && wv) this._cpR.sum_w = swR;
-      return w ? nm + ' |' + R(this.fmtN(s.n), 8) + R(Number.isInteger(swR) && swR < 1e11 ? String(swR) : G(swR), 12) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 10) + R(G(s.mx), 11) : nm + ' |' + R(this.fmtN(s.n), 11) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11);
+      return w ? nm + ' |' + R(this.fmtN(s.n), 8) + R(Number.isInteger(swR) && swR < 1e11 ? String(swR) : G(swR), 12) + R(G(s.mean), 12) + R(G(s.sd), 11) + R(G(s.mn), 11) + R(G(s.mx), 11) : nm + ' |' + R(this.fmtN(s.n), 11) + R(G(s.mean), 12) + R(G(s.sd), 12) + R(G(s.mn), 11) + R(G(s.mx), 11);
     });
     // build .132: separator(#) — a rule every # rows (5 by default, 0 for none), as Stata; it was always 5
     const sv = O.separator !== undefined ? O.separator : O.sep, sep = sv === undefined || sv === true ? 5 : Math.max(0, Math.floor(Number(sv)) || 0);
@@ -249,7 +253,7 @@
       this._cpR = { N: obs, sum_w: swRaw, mean: m, Var: sd * sd, sd, skewness: m3 / Math.pow(m2, 1.5), kurtosis: m4 / (m2 * m2), sum: m * sw, min: s.xs[0], max: s.xs[s.n - 1], p1: P[0], p5: P[1], p10: P[2], p25: P[3], p50: P[4], p75: P[5], p90: P[6], p95: P[7], p99: P[8] };
       const sm = i => i < s.n ? R(G(s.xs[i]), 15) : R('', 15), lg = i => s.n - 4 + i >= 0 && s.n - 4 + i < s.n ? R(G(s.xs[s.n - 4 + i]), 15) : R('', 15), side = (k, val) => '       ' + k.padEnd(12) + R(val, 11);
       const L = [title, '-'.repeat(61), '      Percentiles      Smallest',
-        lbl[0] + R(G(P[0]), 13) + sm(0), lbl[1] + R(G(P[1]), 13) + sm(1), lbl[2] + R(G(P[2]), 13) + sm(2) + side('Obs', this.fmtN(obs)), lbl[3] + R(G(P[3]), 13) + sm(3) + side('Sum of wgt.', Number.isInteger(swRaw) ? this.fmtN(swRaw) : G(swRaw)), '',
+        lbl[0] + R(G(P[0]), 13) + sm(0), lbl[1] + R(G(P[1]), 13) + sm(1), lbl[2] + R(G(P[2]), 13) + sm(2) + side('Obs', this.fmtN(obs)), lbl[3] + R(G(P[3]), 13) + sm(3) + side('Sum of wgt.', Number.isInteger(swRaw) ? wt === 'fw' || !w ? this.fmtN(swRaw) : String(swRaw) : G(swRaw)), '',
         lbl[4] + R(G(P[4]), 13) + R('', 15) + side('Mean', G(m)), ' '.repeat(24) + 'Largest' + side('Std. dev.', G(sd)),
         lbl[5] + R(G(P[5]), 13) + lg(0), lbl[6] + R(G(P[6]), 13) + lg(1) + side('Variance', G(sd * sd)), lbl[7] + R(G(P[7]), 13) + lg(2) + side('Skewness', G(m3 / Math.pow(m2, 1.5))), lbl[8] + R(G(P[8]), 13) + lg(3) + side('Kurtosis', G(m4 / (m2 * m2)))];
       blocks.push(L.map(x => x.replace(/\s+$/, '')).join('\n'));
@@ -322,7 +326,7 @@
     // build .122: covariance — the variances and covariances (n − 1), as Stata's correlate, covariance (it printed r)
     if (cov) { if (w) return { error: 'correlate, covariance with weights is not available here' }; const ix = []; for (let i = 0; i < N; i++) if (Number.isFinite(cc[0][i])) ix.push(i);
       const mu = cc.map(a => ix.reduce((t, i) => t + a[i], 0) / n), C = (a, b) => ix.reduce((t, i) => t + (cc[a][i] - mu[a]) * (cc[b][i] - mu[b]), 0) / (n - 1), G = v => this.stataG(v);
-      const rows2 = vars.map((v, i) => R(this.abbr(v, 12), 12) + ' |' + vars.slice(0, i + 1).map((_, j) => R(G(C(i, j)), 9)).join(''));
+      const rows2 = vars.map((v, i) => R(this.abbr(v, 12), 12) + ' |' + vars.slice(0, i + 1).map((_, j) => R(this.cqG0(C(i, j), 8), 9)).join(''));
       return { tbl: ['(obs=' + this.fmtN(n) + ')', '', ...this.cxCorrHead(vars), ...rows2].join('\n'), res: vars.length + ' × ' + vars.length + ' covariances · n ' + this.fmtN(n) }; }
     const cm = E.corrMatrix(cc, w), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.';
     const rows = vars.map((v, i) => R(this.abbr(v, 12), 12) + ' |' + vars.slice(0, i + 1).map((_, j) => R(j === i ? '1.0000' : f4(cm[i][j].r), 9)).join(''));
@@ -339,7 +343,7 @@
     const out = [...this.cxCorrHead(vars)], blank = '             |';
     vars.forEach((v, i) => {
       const shown = j => j === i || !Number.isFinite(prn) || adj(cm[i][j].p) <= prn;
-      out.push(R(this.abbr(v, 12), 12) + ' |' + vars.slice(0, i + 1).map((_, j) => { if (j === i) return R('1.0000', 9); const c = cm[i][j]; if (!shown(j)) return R('', 9); return R(f4(c.r) + (Number.isFinite(star) && adj(c.p) <= star ? '*' : ''), 9); }).join('') + ' ');
+      out.push(R(this.abbr(v, 12), 12) + ' | ' + vars.slice(0, i + 1).map((_, j) => { if (j === i) return R('1.0000', 8) + ' '; const c = cm[i][j]; if (!shown(j)) return ' '.repeat(9); return R(f4(c.r), 8) + (Number.isFinite(star) && adj(c.p) <= star ? '*' : ' '); }).join(''));
       if (sig) out.push(blank + vars.slice(0, i + 1).map((_, j) => j === i || !shown(j) ? R('', 9) : R(f4(adj(cm[i][j].p)), 9)).join('').replace(/\s+$/, ''));
       if (obs) out.push(blank + vars.slice(0, i + 1).map((_, j) => !shown(j) ? R('', 9) : R(j === i ? nOf(arrs[i]) : cm[i][j].n, 9)).join(''));
       if (sig || obs) out.push(blank);
@@ -355,11 +359,15 @@
     const showM = !(O.nomeans), showS = !(O.nostandard || O.nost), showF = !(O.nofreq), lw = Math.min(24, Math.max(11, v.length, ...order.map(l => l.length)));
     const hdr = [showM ? '        Mean' : '', showS ? '   Std. dev.' : '', showF ? '       Freq.' : ''].join(''), W = hdr.length;
     const row = (l, x) => { const [m, sd, n] = st(x); return R(String(l).slice(0, lw), lw) + ' |' + (showM ? R(g8(m), 12) : '') + (showS ? R(g8(sd), 12) : '') + (showF ? R(this.fmtN(n), 12) : ''); };
-    const out = [R('', lw) + ' |' + ('  Summary of ' + yv).padEnd(W), R(this.abbr(v, lw), lw) + ' |' + hdr, '-'.repeat(lw + 1) + '+' + '-'.repeat(W)];
+    const yl = (this.effMeta(yv) || {}).label || yv, tt = 'Summary of ' + yl, stub = this.cxStub(v, lw), H2 = Math.max(2, stub.length), top = i => R(stub[i - (H2 - stub.length)] || '', lw) + ' |';
+    const out = [...Array.from({ length: H2 - 1 }, (_, i) => top(i) + (i === H2 - 2 ? ' '.repeat(Math.max(1, Math.ceil((W - tt.length) / 2))) + tt : '')), top(H2 - 1) + hdr, '-'.repeat(lw + 1) + '+' + '-'.repeat(W)];
     for (const l of [...acc.keys()]) if (acc.get(l).length) out.push(row(l, acc.get(l)));
     out.push('-'.repeat(lw + 1) + '+' + '-'.repeat(W), row('Total', all));
     return out.join('\n');
   }
+  // text wrapped at spaces to a width; the label of a variable (its name without one) down a table's first column
+  cxWrap(t, wd) { const L2 = []; let cur = ''; for (const wd0 of String(t).split(/\s+/).filter(Boolean)) { const word = wd0.length > wd ? wd0.slice(0, wd) : wd0; if (!cur) cur = word; else if ((cur + ' ' + word).length <= wd) cur += ' ' + word; else { L2.push(cur); cur = word; } } if (cur) L2.push(cur); return L2.length ? L2 : ['']; }
+  cxStub(v, wd) { const t = (this.effMeta(v) || {}).label; return t ? this.cxWrap(t, wd) : [this.abbr(v, wd)]; }
   cxTab1(v, mk, w, O) {
     const R = (x, n) => String(x).padStart(n), G = x => this.stataG(x), a = this.cxLab(v, mk), E = this._E;
     const fr = E.freqOf(a, w), rows = this.descOrder(v, fr.rows).slice();
@@ -370,8 +378,8 @@
       [...by.keys()].sort((p, q) => p - q).forEach(k => { const code = 2147483621 + k, lab = k ? this.vlabel(v, code) : '.'; rows.push({ label: k && lab !== String(code) ? lab : k ? '.' + String.fromCharCode(96 + k) : '.', c: by.get(k) }); }); }
     const tot = fr.totalW + miss;
     if (!rows.length) return 'no observations';
-    const lw = Math.min(24, Math.max(11, v.length, ...rows.map(r => String(r.label).length))), cnt = x => w ? G(x) : this.fmtN(x); let cum = 0;
-    const out = [R(this.abbr(v, lw), lw) + ' |      Freq.     Percent        Cum.', '-'.repeat(lw + 1) + '+-----------------------------------'];
+    const lw = Math.min(24, Math.max(11, v.length, ...rows.map(r => String(r.label).length))), cnt = x => w && !Number.isInteger(+x.toPrecision(12)) ? G(x) : this.fmtN(+x.toPrecision(12)); let cum = 0;
+    const stub = this.cxStub(v, lw), out = [...stub.slice(0, -1).map(t => R(t, lw) + ' |'), R(stub[stub.length - 1], lw) + ' |      Freq.     Percent        Cum.', '-'.repeat(lw + 1) + '+-----------------------------------'];
     for (const r of rows) { cum += r.c; out.push(R(String(r.label).slice(0, lw), lw) + ' |' + R(cnt(r.c), 11) + R((100 * r.c / tot).toFixed(2), 12) + R((100 * cum / tot).toFixed(2), 12)); }
     out.push('-'.repeat(lw + 1) + '+-----------------------------------', R('Total', lw) + ' |' + R(cnt(tot), 11) + R('100.00', 12));
     return out.join('\n');
@@ -386,7 +394,7 @@
     let n = 0; for (let i = 0; i < ya.length; i++) { if (ya[i] == null || xa[i] == null) continue; const wi = w ? w[i] : 1; if (!Number.isFinite(wi)) continue; C[yi.get(ya[i])][xi.get(xa[i])] += wi; n += wi; }
     const rT = C.map(r => r.reduce((a, b) => a + b, 0)), cT = xL.map((_, j) => C.reduce((a, r) => a + r[j], 0));
     const showF = !O.nofreq, stats = [showF ? 'frequency' : null, O.row ? 'row percentage' : null, O.column || O.col ? 'column percentage' : null, O.cell ? 'cell percentage' : null].filter(Boolean);
-    const cntf = x => w && !(Number.isInteger(x) && Math.abs(x) < 1e15) ? G(x) : this.fmtN(x).replace(/,/g, w ? '' : ','), pc = (a, b) => b > 0 ? (100 * a / b).toFixed(2) : '.';   // build .122: whole (fweighted) counts in full
+    const cntf = x => w && !(Number.isInteger(x) && Math.abs(x) < 1e15) ? G(x) : this.fmtN(n).length > 10 && w ? String(x) : this.fmtN(x), pc = (a, b) => b > 0 ? (100 * a / b).toFixed(2) : '.';   // build .122: whole (fweighted) counts in full
     const cellLines = (cells, rowTot, colTots, tot) => { const L2 = []; if (showF) L2.push([cells.map(cntf), cntf(rowTot)]); if (O.row) L2.push([cells.map(c => pc(c, rowTot)), pc(rowTot, rowTot)]); if (O.column || O.col) L2.push([cells.map((c, j) => pc(c, colTots[j])), pc(rowTot, tot)]); if (O.cell) L2.push([cells.map(c => pc(c, tot)), pc(rowTot, tot)]); return L2; };
     const lw = Math.max(10, Math.min(16, Math.max(this.abbr(yv, 16).length, ...yL.map(l => String(l).length)))), cw = 11;
     const lab = l => String(l).length > lw ? String(l).slice(0, lw) : String(l), clab = l => String(l).length > 10 ? String(l).slice(0, 10) : String(l);
@@ -397,7 +405,7 @@
     // build .132: the titles as Stata prints them — the row variable's label wrapped down the label column (right-aligned,
     // its last line beside the categories), the column variable's label wrapped and centred over the cells (rounding the
     // left margin up); the first cell is one character narrower than the rest, so the bars line up with the rules
-    const wrap = (t, wd) => { const L2 = []; let cur = ''; for (const wd0 of String(t).split(/\s+/).filter(Boolean)) { const word = wd0.length > wd ? wd0.slice(0, wd) : wd0; if (!cur) cur = word; else if ((cur + ' ' + word).length <= wd) cur += ' ' + word; else { L2.push(cur); cur = word; } } if (cur) L2.push(cur); return L2.length ? L2 : ['']; };
+    const wrap = (t, wd) => this.cxWrap(t, wd);
     const yT = wrap((this.effMeta(yv) || {}).label || yv, lw), xT = wrap(xTitle, block - 2), H = Math.max(yT.length, xT.length + 1);
     for (let q = 0; q < H; q++) { const yl = yT[q - (H - yT.length)], xl2 = q < H - 1 ? xT[q - (H - 1 - xT.length)] : null;
       out.push(R(yl || '', lw) + ' |' + (q < H - 1 ? (xl2 ? ' '.repeat(Math.ceil((block - xl2.length) / 2)) + xl2 : '') : xL.map((l, j) => R(clab(l), j ? cw : cw - 1)).join('') + ' |' + R('Total', cw - 1))); }
@@ -449,7 +457,7 @@
     const dash = '-'.repeat(78), mid = '---------+' + '-'.repeat(68);
     const tbl = ['Two-sample t test with ' + (welch ? 'unequal' : 'equal') + ' variances', dash, '   Group |     Obs        Mean    Std. err.   Std. dev.   [' + pct + '% conf. interval]', mid, row(ab(a.label), a.n, a.mean, a.sd), row(ab(b.label), b.n, b.mean, b.sd), mid, row('Combined', N, M, SD), mid,
       R('diff', 8) + ' |' + R('', 8) + R(G(diff), 12) + R(G(se), 12) + R('', 12) + R(G(diff - cr * se), 12) + R(G(diff + cr * se), 12), dash,
-      ('    diff = mean(' + ab(a.label) + ') - mean(' + ab(b.label) + ')').padEnd(66) + 't = ' + R(p4(t), 8), (welch ? 'H0: diff = 0'.padEnd(39) + "Welch's degrees of freedom = " + R(G(df), 8) : 'H0: diff = 0'.padEnd(49) + 'Degrees of freedom = ' + R(df, 8)), '',
+      ('    diff = mean(' + ab(a.label) + ') - mean(' + ab(b.label) + ')').padEnd(66) + 't = ' + R(p4(t), 8), (welch ? 'H0: diff = 0'.padEnd(41) + "Welch's degrees of freedom = " + R(this.cqG0(df, 8), 8) : 'H0: diff = 0'.padEnd(49) + 'Degrees of freedom = ' + R(df, 8)), '',
       '    Ha: diff < 0'.padEnd(33) + 'Ha: diff != 0'.padEnd(30) + 'Ha: diff > 0', ' Pr(T < t) = ' + p4(lo) + '         Pr(|T| > |t|) = ' + p4(p) + '          Pr(T > t) = ' + p4(1 - lo)].join('\n');
     return { tbl, res: 't(' + (welch ? this.fmt(df, 2) : df) + ') = ' + this.fmt(t, 3) + ' · p = ' + this.fmtP(p) + (welch ? ' · unequal variances (Welch df)' : ' · equal variances') };
   }

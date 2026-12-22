@@ -35,7 +35,10 @@
     if (this.cpIsGraphCmd(s)) this._cpTypedGraph = { s, at: Date.now() };
     this.setState({ mfCmdErr: '', mfCmdOk: '' }, () => {
       try { this.runCmdLine(s); } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e) }); }
-      setTimeout(() => {
+      // build .153: goes on as soon as the command says it is done (ok) or refuses; it waited 90 ms every time, so a loop of 280
+      // commands took half a minute. A graph, a command that opens a page and one that says nothing still get the full wait
+      const t1 = Date.now(), graph = this.cpIsGraphCmd(s), quick = () => { const S = this.state; return !graph && !this._cpEngBusy && S.tab !== 'plots' && (!!S.mfCmdErr || (!!S.mfCmdOk && (!armed() || S.conLog.length > n0) && !(Date.now() < Math.max(this._cpWaitUntil || 0, this._cpAfterT || 0)))); }, armed = () => this._cpArm && Date.now() - this._cpArm < 3000; if (armed()) this._cpPaged = true;   // a page fits the model: the next line reads its results after one more drawing
+      const go = () => {
         if (this.cqChartSync && (this.cqPlotSig() !== plotSig0 || (this.state.tab === 'plots' && !this.state.mfCmdErr && /^(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|qnorm|pnorm|ac|pac|lowess)\b/i.test(s)))) { const note = this.cqChartSync(s); graphOpened = this.state.tab === 'plots'; if (note) this._cpGraphNote = note; }
         const S = this.state;
         if (S.mfCmdErr) { this.cpNote(s, S.mfCmdErr, 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
@@ -48,14 +51,15 @@
             const ok = String(this.state.mfCmdOk || '').replace(/^✓\s*/, '').trim();
             // a command that opened a page logs when the page has run (a regression); anything else gets its note now
             const pending = this._cpArm && Date.now() - this._cpArm < 3000;
-            const wait = k => { if (this.state.conLog.length > n0 || this._cpSkipNote) { this._cpSkipNote = false; this.cpAfter(n0, inner, graphOpened); if (then) then(); return; } if ((pending && k < 15) || Date.now() < (this._cpWaitUntil || 0)) { setTimeout(() => wait(k + 1), 100); return; } this.cpNote(s, ok && ok.toLowerCase() !== s.toLowerCase() ? ok : '', 'note'); this.cpAfter(n0, inner, graphOpened); if (then) then(); };
+            const wait = k => { if (this.state.conLog.length > n0 || this._cpSkipNote) { this._cpSkipNote = false; this.cpAfter(n0, inner, graphOpened); if (then) then(); return; } if ((pending && k < 100) || Date.now() < (this._cpWaitUntil || 0) || (k < 4000 && Object.keys(this._jobs || {}).length)) { setTimeout(() => wait(k + 1), 15); return; } this.cpNote(s, ok && ok.toLowerCase() !== s.toLowerCase() ? ok : '', 'note'); this.cpAfter(n0, inner, graphOpened); if (then) then(); };
             wait(0); return;
           } else if (engNote) this.cpNote('', engNote, 'note');
           this.cpAfter(n0, inner, graphOpened);
           if (then) then();
         };
         settle();
-      }, 90);
+      };
+      const poll = () => { if (quick() || Date.now() - t1 >= 90) go(); else setTimeout(poll, 6); }; setTimeout(poll, 0);
     });
   }
   // build .112: a typed graph command takes you to the drawn graph, as Stata opens its Graph window; Ctrl+K returns
@@ -99,13 +103,15 @@
     const next = () => {
       if (i >= todo.length) return finish();
       const l = todo[i++], e0 = nErr();
-      this.cpRun(l, () => setTimeout(() => {
+      this.cpRun(l, () => this.cpTick(() => {
         if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); this._cpBatch = false; bell(i); if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
         next();
-      }, 120));
+      }));
     };
     next();
   }
+  // build .153: f after everything set so far is in the state and on the page
+  cpTick(f) { this.setState({}, () => setTimeout(f, this._cpPaged ? 60 : 0)); this._cpPaged = false; }
   // text of the session for Copy / Save log (.log) and the commands alone for Save do-file (.do)
   cpLogText(items, dial) {
     return items.map(it => it.err ? (it.err.cmd ? '. ' + it.err.cmd + (it.err.msg ? '\n' : '') : '') + (it.err.msg || '') : this.cpCmdOf(it.d, dial).split('\n').map(l => (dial === 'r' ? '> ' : '. ') + l).join('\n') + (this.cpTblOf(it.d, dial) ? '\n\n' + this.cpTblOf(it.d, dial) : it.d.res ? '\n' + it.d.res : '')).join('\n\n');
@@ -134,7 +140,7 @@
     return items;
   }
   // command words for completion at the start of the line
-  cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'probit', 'oprobit', 'nbreg', 'glm', 'margins', 'marginsplot', 'predict', 'test', 'testparm', 'boottest', 'wildbootstrap', 'estat ic', 'estat gof', 'estat vif', 'estat hettest', 'estat ovtest', 'estat imtest', 'estat szroeter', 'linktest', 'dfbeta', 'estimates store', 'estimates restore', 'lrtest', 'rvfplot', 'lvr2plot', 'avplot', 'avplots', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help', 'power', 'ciwidth', 'lincom', 'tnbreg', 'tpoisson', 'roctab', 'brier', 'mkspline']; }
+  cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'probit', 'oprobit', 'nbreg', 'glm', 'margins', 'marginsplot', 'predict', 'test', 'testparm', 'boottest', 'wildbootstrap', 'estat ic', 'estat gof', 'estat vif', 'estat hettest', 'estat ovtest', 'estat imtest', 'estat szroeter', 'linktest', 'dfbeta', 'estimates store', 'estimates restore', 'lrtest', 'rvfplot', 'lvr2plot', 'avplot', 'avplots', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help', 'power', 'ciwidth', 'lincom', 'tnbreg', 'tpoisson', 'roctab', 'brier', 'mkspline', 'areg', 'pwcompare', 'pwmean', 'anova']; }
   cpCompletions(v, pos) {
     const before = v.slice(0, pos), m = before.match(/([A-Za-z_][\w]*)$/); if (!m) return { tok: '', list: [] };
     const tok = m[1], first = !/\S\s/.test(before.replace(/^\s*[.]\s*/, '')), low = tok.toLowerCase();
@@ -571,9 +577,9 @@
         const y = V(T[0]), facs = [], cov = []; let hash = false;
         for (const t of T.slice(1)) { if (/#/.test(t)) hash = true; for (const part of t.split(/##|#/)) { const mm = part.match(/^(?:(i|ib\w*|c)\.)?(.+)$/i), isC = (mm[1] || '').toLowerCase() === 'c'; for (const v of list([mm[2]])) { if (isC) { if (!cov.includes(v)) cov.push(v); } else if (!facs.includes(v)) facs.push(v); } } }
         if (!facs.length) return fail('anova needs at least one categorical factor');
-        if (cov.length) { if (hash || facs.length !== 1) return fail('analysis of covariance here takes one factor and continuous covariates:  anova y group c.x'); return this.cpEngRun('ancova', { y: [y], group: facs, covariates: cov }, { ss: 'III', interactions: false }, ctx); }
+        if (cov.length) { if (hash || facs.length !== 1) return this.czAnova(body, T);   /* build .153 */ return this.cpEngRun('ancova', { y: [y], group: facs, covariates: cov }, { ss: 'III', interactions: false }, Object.assign({}, ctx, { line: body })); }
         if (hash && facs.length > 2 && !T.slice(1).some(t => (t.match(/##/g) || []).length === facs.length - 1)) return fail('with three or more factors only the full factorial is available here:  anova y a##b##c');
-        return this.cpEngRun('factorial', { y: [y], factors: facs }, { ss: 'III', interactions: hash }, ctx);
+        return this.cpEngRun('factorial', { y: [y], factors: facs }, { ss: 'III', interactions: hash }, Object.assign({}, ctx, { line: body }));
       }
       // build .142: computed in the console as Stata does (pooled variance, Stata's layout); see cqPwmean
       case 'pwmean': return this.cqPwmean(body, fail);
@@ -695,7 +701,7 @@
   // fill the method's Tests page and run it; the result is logged by asLog (once), the note after it
   cpEngRun(id, fields, options, x) {
     // build .124: an estimation command replaces the last estimates (e()); tests and descriptives leave them, as in Stata
-    if (/^(multinomial|negbin|quantile|mixed|glmm|panel_fe|panel_re|cox|survreg|ancova|factorial)$/.test(id)) this._ceLast = { kind: 'eng', cmd: { multinomial: 'mlogit', negbin: 'nbreg', quantile: 'qreg', mixed: 'mixed', glmm: 'melogit', panel_fe: 'xtreg', panel_re: 'xtreg', cox: 'stcox', survreg: 'streg', ancova: 'anova', factorial: 'anova' }[id] || id, ic: /^(multinomial|mixed|glmm)$/.test(id) };
+    if (/^(multinomial|negbin|quantile|mixed|glmm|panel_fe|panel_re|cox|survreg|ancova|factorial)$/.test(id)) this._ceLast = { kind: 'eng', cmd: { multinomial: 'mlogit', negbin: 'nbreg', quantile: 'qreg', mixed: 'mixed', glmm: 'melogit', panel_fe: 'xtreg', panel_re: 'xtreg', cox: 'stcox', survreg: 'streg', ancova: 'anova', factorial: 'anova' }[id] || id, ic: /^(multinomial|mixed|glmm)$/.test(id), line: x && x.line || '' };
     const S = this.state, info = this.asCatalog().find(q => q.id === id); if (!info) { this.setState({ mfCmdErr: 'This method is not available in this build' }); return true; }
     x = x || {}; const O = x.O || {}, patch = {};
     if (x.ifs) { const r = this.cpIfPatch(x.ifs); if (r.err) { this.setState({ mfCmdErr: r.err }); return true; } patch.subg = r.subg; }
@@ -733,7 +739,7 @@
     this._cpSt = { t, d };
     const n = raw.n, A = tc.a, B = dc.a; let excl = 0, nf = 0, risk = 0, last = 0;
     for (let i = 0; i < n; i++) { const x = A[i]; if (x == null || !Number.isFinite(x) || x <= 0) { excl++; continue; } risk += x; if (x > last) last = x; const e = B[i]; if (e != null && Number.isFinite(e) && e !== 0) nf++; }
-    const f = v => this.fmtN(v).padStart(11), num = v => String(Number.isInteger(v) ? v : +v.toPrecision(7)).padStart(10), rule = '-'.repeat(74);
+    const f = v => this.fmtN(v).padStart(11), num = v => String(Number.isInteger(v) ? v : +v.toPrecision(7)).padStart(9), rule = '-'.repeat(74);
     const tbl = ['Survival-time data settings', '', '         Failure event: ' + (this._cpStAll ? '(assumed to fail at time=' + t + ')' : cond !== null ? d + '==' + cond : d + '!=0 & ' + d + '<.'), 'Observed time interval: (0, ' + t + ']', '     Exit on or before: failure', '', rule,
       f(n) + '  total observations', f(excl) + '  ' + (excl ? 'observations end on or before enter() or have missing ' + t : 'exclusions'), rule,
       f(n - excl) + '  observations remaining, representing', f(nf) + '  failures in single-record/single-failure data', (Number.isInteger(+risk.toPrecision(10)) ? this.fmtN(+risk.toPrecision(10)) : (+risk.toPrecision(10)).toLocaleString('en-US', { maximumFractionDigits: 2 })).padStart(11) + '  total analysis time at risk and under observation',

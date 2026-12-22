@@ -236,8 +236,9 @@
   ctRun(s, w0) {
     if (/^(tsset|xtset)$/.test(w0)) return this.ctTsset(s);
     // build .135: format varlist %tq (and the other date formats) is kept, so tsset reads the dates as Stata does
-    if (/^(format|forma|form|for|fo)$/.test(w0)) { const m = s.match(/^\w+\s+(.+?)\s+(%-?(?:t[cCdwmqhyg]|d)\S*)\s*$/); if (!m) return false;
-      const vs = m[1].split(/\s+/).map(t => this.cxVarFind(t)); if (vs.some(v => !v)) return false;
+    // build .153: and number formats (%9.2f, %12.0gc), before or after the names; list, describe, ci and summarize, format use them
+    if (/^(format|forma|form|for|fo)$/.test(w0)) { const F = '(%-?(?:(?:t[cCdwmqhyg]|d)\\S*|0?\\d+\\.\\d+[fge]c?|\\d+s))', a = s.match(new RegExp('^\\w+\\s+(.+?)\\s+' + F + '\\s*$')), b = s.match(new RegExp('^\\w+\\s+' + F + '\\s+(.+?)\\s*$')), m = a || (b && [b[0], b[2], b[1]]); if (!m) return false;
+      const L = this.cxVarlist(m[1]), vs = L.vars; if (L.bad.length || !vs.length) return false;
       const raw = this._raw; raw.vfmts = raw.vfmts || {}; for (const v of vs) raw.vfmts[v] = m[2]; this.clearMemo && this.clearMemo();
       return this.ceDone(s, '', '# a Stata display format (no R equivalent)', ''); }
     const sub = w0 === 'estat' ? ((s.match(/^estat\s+(\w+)/i) || [])[1] || '').toLowerCase() : '';

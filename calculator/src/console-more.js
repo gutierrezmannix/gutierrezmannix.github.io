@@ -268,9 +268,9 @@
       // rule spans the 80-column line as Stata's {hline} in a log, the Total one 79 dashes as Stata prints it
       let body = inner, total = false; { const tm = inner.match(/^(ci|cii)\b([^,]*),(.*)$/i); if (tm && /(^|\s)total(\s|$)/i.test(tm[3])) { total = true; const rest = tm[3].replace(/(^|\s)total(?=\s|$)/i, ' ').trim(); body = tm[1] + tm[2] + (rest ? ', ' + rest : ''); } }
       this.cpNote(s, '', 'note'); let i = 0;
-      const next = () => { if (i >= groups.length) { if (!total) return fin(); total = false; this.cpNote('', '-'.repeat(79) + '\n-> Total', 'note'); return this.cpRun(body, () => setTimeout(fin, 40), true); } const g = groups[i++];
+      const next = () => { if (i >= groups.length) { if (!total) return fin(); total = false; this.cpNote('', '-'.repeat(79) + '\n-> Total', 'note'); return this.cpRun(body, () => this.cpTick(fin), true); } const g = groups[i++];
         this.cpNote('', '-'.repeat(80) + '\n-> ' + L.vars.map((v, j) => v + ' = ' + this.cqValText(v, g[j])).join(', '), 'note');
-        this.cpRun(this.cqAddIf(body, L.vars.map((v, j) => this.cqCondFor(v, g[j])).join(' & ')), () => setTimeout(next, 40), true); };
+        this.cpRun(this.cqAddIf(body, L.vars.map((v, j) => this.cqCondFor(v, g[j])).join(' & ')), () => this.cpTick(next), true); };
       next(); return true;
     }
     // housekeeping that changes nothing here
@@ -312,7 +312,7 @@
     this.cpNote(echo, '', 'note', lines.join('\n')); const L = this.cqStore('L'); let vi = 0;
     const iter = () => {
       if (vi >= vals.length) return fin(); L[name] = vals[vi++]; let li = 0;
-      const step = () => { if (li >= body.length) return setTimeout(iter, 20); const l = body[li++]; if (!l.trim()) return step(); this.cpRun(l, () => setTimeout(step, 30), true); };
+      const step = () => { if (li >= body.length) return this.cpTick(iter); const l = body[li++]; if (!l.trim()) return step(); this.cpRun(l, () => this.cpTick(step), true); };
       step();
     };
     iter();
@@ -759,7 +759,7 @@
       return ok();
     }
     const head = kind === 'props' ? [(O.wald ? ' '.repeat(65) + 'Wald' : O.wilson ? ' '.repeat(64) + 'Wilson' : O.agresti ? ' '.repeat(60) + 'Agresti–Coull' : O.jeffreys ? ' '.repeat(63) + 'Jeffreys' : ' '.repeat(60) + 'Binomial exact'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]'] : ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]'];
-    for (const v of vars) {
+    for (const v of vars) { const G = this.cxOwnFmt(v);   // build .153: ci follows the variable's display format
       const a = this.cxNum(v, mk); if (!a) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
       const x = Array.from(a).filter(Number.isFinite), n = x.length; if (!n) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
       if (kind === 'means') { const st = E.descNum(Float64Array.from(x), null), se = st.sd / Math.sqrt(n), t = n > 1 ? E.critInv(lv.a, n - 1) : NaN; this._cpR = { N: n, mean: st.mean, se, lb: st.mean - t * se, ub: st.mean + t * se, level: lvl };
@@ -767,6 +767,7 @@
       else { if (x.some(z => z !== 0 && z !== 1)) return fail(v + ' is not a 0/1 variable'); const k = x.reduce((u, z) => u + z, 0), r = this.cqPropCi(k, n, lv.a, O); this._cpR = { N: n, proportion: k / n, se: Math.sqrt(k / n * (1 - k / n) / n), lb: r[0], ub: r[1], level: lvl };
         rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 16) + R(G(r[1]), 12) + (r[2] ? r[2] : '')); }
     }
+    if (rows.some(r => /\*$/.test(r))) rows.push('', '(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval');
     const tbl = [...head, '-------------+---------------------------------------------------------------', ...rows].join('\n');
     this.cqPrint(s, tbl, kind === 'means' ? vars.map(v => 't.test(df$' + v + ', conf.level = ' + (1 - lv.a) + ')$conf.int').join('\n') : vars.map(v => 'binom.test(sum(df$' + v + ', na.rm = TRUE), sum(!is.na(df$' + v + ')), conf.level = ' + (1 - lv.a) + ')$conf.int').join('\n')); return ok();
   }
@@ -1282,13 +1283,11 @@
     if (T.length !== 1 || !O.over || O.over === true) return fail('pwmean: use  pwmean y, over(group) [mcompare(tukey) effects]');
     const ov = String(O.over).trim().split(/\s+/); if (ov.length !== 1) return fail('pwmean with more than one over() variable is not available here. Nothing was run.');
     let conds = []; if (P.ifs) { const r = this.stataConds(P.ifs); if (r.err) return fail(r.err); conds = r.conds; }
-    const y = this.cpVar(T[0]), g = this.cpVar(ov[0]); if (!raw.names.includes(y)) return fail('variable ' + T[0] + ' not found'); if (!raw.names.includes(g)) return fail('variable ' + ov[0] + ' not found');
+    const bm = ov[0].match(/^i?b(\d+)\.(.+)$/i), y = this.cpVar(T[0]), g = this.cpVar(bm ? bm[2] : ov[0].replace(/^i\./i, '')); if (!raw.names.includes(y)) return fail('variable ' + T[0] + ' not found'); if (!raw.names.includes(g)) return fail('variable ' + ov[0] + ' not found');
     const mk = this.cxMaskFor(conds), a = this.cxNum(y, mk); if (!a) return fail(y + ' is not numeric');
-    const mcs = String(O.mcompare && O.mcompare !== true ? O.mcompare : 'noadjust').toLowerCase().trim();
-    const MC = /^noadj/.test(mcs) ? 'noadjust' : /^bon/.test(mcs) ? 'bonferroni' : /^sid/.test(mcs) ? 'sidak' : /^sch/.test(mcs) ? 'scheffe' : /^tuk/.test(mcs) ? 'tukey' : /^snk$/.test(mcs) ? 'snk' : /^dunc/.test(mcs) ? 'duncan' : /^dunn/.test(mcs) ? 'dunnett' : '';
-    if (!MC) return fail('mcompare(' + mcs + ') is not a method pwmean knows: noadjust, bonferroni, sidak, scheffe, tukey, snk, duncan or dunnett');
+    const MC = this.czMcName(O.mcompare); if (!MC) return fail('mcompare(' + O.mcompare + ') is not a method pwmean knows: noadjust, bonferroni, sidak, scheffe, tukey, snk, duncan or dunnett');
     let lvl = 95; if (O.level !== undefined) { lvl = Number(O.level); if (!(lvl >= 10 && lvl <= 99.99)) return fail('level() takes a confidence level between 10 and 99.99'); } else { const al = Number(this.state.alphaSel); if (al > 0 && al < 1) lvl = Math.round((1 - al) * 10000) / 100; }
-    const alpha = 1 - lvl / 100, D = this._E.gmLib.dist, MV = this._E.gmLib.mvt;
+    const alpha = 1 - lvl / 100;
     const gc = raw.cols[raw.names.indexOf(g)].a, lev = this.cqGroups([g], mk).map(x => x[0]).filter(x => x != null), idx = new Map(lev.map((x, i) => [JSON.stringify(x), i]));
     const n = lev.map(() => 0), s1 = lev.map(() => 0);
     for (let i = 0; i < raw.n; i++) { if (!Number.isFinite(a[i])) continue; const x = gc[i]; if (x == null || x === '' || (typeof x === 'number' && !Number.isFinite(x))) continue; const j = idx.get(JSON.stringify(x)); if (j === undefined) continue; n[j]++; s1[j] += a[i]; }
@@ -1297,52 +1296,12 @@
     let sse = 0; for (let i = 0; i < raw.n; i++) { if (!Number.isFinite(a[i])) continue; const x = gc[i]; if (x == null || x === '' || (typeof x === 'number' && !Number.isFinite(x))) continue; const j = idx.get(JSON.stringify(x)); if (j === undefined || !keep[j]) continue; const jj = L.indexOf(lev[j]); sse += (a[i] - M[jj]) ** 2; }
     const df = NT - k; if (df < 1) return fail('insufficient observations');
     const mse = sse / df, levLab = x => typeof x === 'number' ? this.cqValText(g, x) : String(x);
-    // the comparisons: every pair (j vs i, i < j), or each level against the base level (Dunnett)
-    const pairs = []; if (MC === 'dunnett') { for (let j = 1; j < k; j++) pairs.push([j, 0]); } else { for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) pairs.push([j, i]); }
-    const m = pairs.length, rank = M.map((v, j) => j).sort((p, q) => M[p] - M[q]), pos = new Array(k); rank.forEach((j, r) => { pos[j] = r; });
-    const tQ = p => D.qt(p, df), pT2 = t => 2 * D.pt(Math.abs(t), df, false);
-    let dun = null; if (MC === 'dunnett') dun = MV.dunnettSetup(new Array(k - 1).fill(Math.SQRT1_2), df);
-    const rows = pairs.map(([j, i]) => {
-      const c = M[j] - M[i], se = Math.sqrt(mse * (1 / N[j] + 1 / N[i])), t = c / se, pu = pT2(t), r = Math.abs(pos[j] - pos[i]) - 1;
-      let p, crit;
-      if (MC === 'noadjust') { p = pu; crit = tQ(1 - alpha / 2); }
-      else if (MC === 'bonferroni') { p = Math.min(1, m * pu); crit = tQ(1 - alpha / (2 * m)); }
-      else if (MC === 'sidak') { p = Math.min(1, 1 - Math.pow(1 - pu, m)); crit = tQ(1 - (1 - Math.pow(1 - alpha, 1 / m)) / 2); }
-      else if (MC === 'scheffe') { const d = k - 1; p = D.pf(t * t / d, d, df, false); crit = Math.sqrt(d * D.qf(1 - alpha, d, df)); }
-      else if (MC === 'tukey') { p = D.ptukey(Math.abs(t) * Math.SQRT2, 1, k, df, false); crit = D.qtukey(1 - alpha, 1, k, df) / Math.SQRT2; }
-      else if (MC === 'snk' || MC === 'duncan') { const ps = D.ptukey(Math.abs(t) * Math.SQRT2, 1, r + 2, df, false); if (MC === 'snk') { p = ps; crit = D.qtukey(1 - alpha, 1, r + 2, df) / Math.SQRT2; } else { p = 1 - Math.pow(1 - ps, 1 / (r + 1)); crit = D.qtukey(Math.pow(1 - alpha, r + 1), 1, r + 2, df) / Math.SQRT2; } }
-      else { p = Math.min(1, Math.max(0, 1 - MV.pDunnett(dun, Math.abs(t)))); if (!dun.crit) dun.crit = MV.qDunnett(dun, 1 - alpha); crit = dun.crit; }
-      return { j, i, c, se, t, p, lo: c - crit * se, hi: c + crit * se };
-    });
-    if (O.sort) rows.sort((p, q) => p.c - q.c);
+    // every pair (j vs i, i < j), or each level against the control (Dunnett: the lowest level, or over(b#.g)); czPairs and
+    // czPairTable (src/console-models.js) also serve pwcompare
+    const base = bm ? L.indexOf(Number(bm[1])) : 0; if (base < 0) return fail('level ' + bm[1] + ' of ' + g + ' has no observations');
+    const rows = this.czPairs({ M, se: (j, i) => Math.sqrt(mse * (1 / N[j] + 1 / N[i])), df, mc: MC, alpha, base }), show = O.effects ? 'effects' : O.pveffects ? 'pv' : O.cimeans && !O.cieffects ? '' : 'ci', m = rows.length;
     const ML = { noadjust: 'Unadjusted', bonferroni: 'Bonferroni', sidak: 'Sidak', scheffe: 'Scheffe', tukey: 'Tukey', snk: 'SNK', duncan: 'Duncan', dunnett: 'Dunnett' }[MC];
-    const show = O.effects ? 'effects' : O.pveffects ? 'pv' : O.cimeans && !O.cieffects ? '' : 'ci', ylab = R(this.abbr(y, 12), 12), gl = R(this.abbr(g, 12), 12);
-    const out = ['', 'Pairwise comparisons of means with equal variances', '', 'Over: ' + g];
-    if (MC !== 'noadjust') out.push('', '---------------------------', '             |    Number of', '             |  comparisons', '-------------+-------------', gl + ' |' + R(this.fmtN(m), 13), '---------------------------');
-    const cen = (s, w) => { const l = Math.max(0, Math.floor((w - s.length) / 2)); return (' '.repeat(l) + s).padEnd(w); };
-    const ciH = '     [' + lvl + '% conf. interval]';
-    // the table of means (cimeans): unadjusted intervals for each group mean
-    if (O.cimeans) {
-      const cm = tQ(1 - alpha / 2), w = 14 + 11 + 12 + 25, line = '-'.repeat(w - 1);
-      out.push('', line, ('             |' + ' '.repeat(23) + '     ' + cen('Unadjusted', 20)).replace(/\s+$/, ''), ylab + ' |       Mean   Std. err.' + ciH, '-------------+' + '-'.repeat(w - 15), gl + ' |');
-      L.forEach((x, j) => { const se = Math.sqrt(mse / N[j]); out.push(R(this.abbr(levLab(x), 11), 11) + '  |' + R(G(M[j]), 11) + R(G(se), 11) + R(G(M[j] - cm * se), 13) + R(G(M[j] + cm * se), 12)); });
-      out.push(line);
-    }
-    if (show) {
-      const wide = show === 'effects' ? 78 : show === 'ci' ? 63 : 53, line = '-'.repeat(wide);
-      // the method's name over the p-values (ending under P>|t|) and centred over the interval
-      let lab1 = '             |' + ' '.repeat(23);
-      if (show !== 'ci') lab1 = lab1.padEnd(46 - Math.floor(ML.length / 2)) + ML;
-      if (show !== 'pv') lab1 = lab1.padEnd(53 + (show === 'ci' ? -16 : 0)) + '     ' + cen(ML, 20);
-      const head = ylab + ' |   Contrast   Std. err.' + (show !== 'ci' ? '      t    P>|t|' : '') + (show !== 'pv' ? ciH : '');
-      out.push('', line, lab1.replace(/\s+$/, ''), head, '-------------+' + '-'.repeat(wide - 14), gl + ' |');
-      for (const q of rows) {
-        const A = this.abbr(levLab(L[q.j]), 11), B = this.abbr(levLab(L[q.i]), 11), one = A + ' vs ' + B;
-        const nums = R(G(q.c), 11) + R(G(q.se), 11) + (show !== 'ci' ? R(Number.isFinite(q.t) ? q.t.toFixed(2) : '.', 9) + R(Number.isFinite(q.p) ? q.p.toFixed(3) : '.', 8) : '') + (show !== 'pv' ? R(G(q.lo), 13) + R(G(q.hi), 12) : '');
-        if (one.length <= 11) out.push(R(one, 11) + '  |' + nums); else out.push(R(A, 11) + '  |', R('vs', 11) + '  |', R(B, 11) + '  |' + nums);
-      }
-      out.push(line);
-    }
+    const out = ['', 'Pairwise comparisons of means with equal variances', '', 'Over: ' + g, ...this.czPairTable({ rows: show ? rows : null, lab: L.map(levLab), g, y, mc: MC, lvl, show, sort: !!O.sort, means: O.cimeans ? { M, se: N.map(v => Math.sqrt(mse / v)), crit: this._E.critInv(alpha, df), mean: 'Mean' } : null })];
     // e(): Stata's pwmean results, so a later display or test can use them
     this._cpR = { N: NT, df_r: df, k: k, m: m };
     const rq = MC === 'tukey' ? 'TukeyHSD(aov(' + y + ' ~ factor(' + g + '), data = df)' + (lvl !== 95 ? ', conf.level = ' + lvl / 100 : '') + ')' : MC === 'noadjust' || MC === 'bonferroni' ? 'pairwise.t.test(df$' + y + ', factor(df$' + g + '), p.adjust.method = "' + (MC === 'noadjust' ? 'none' : 'bonferroni') + '", pool.sd = TRUE)' : '# ' + ML + ' comparisons of ' + y + ' over ' + g + ' (pooled variance, as Stata\'s pwmean)';
@@ -1418,8 +1377,8 @@
       this._cpR = { df, chi2: H, chi2_adj: Ht };
       const labs = groups.map(x => this.abbr(this.cqValText(g, x[0]), 20)), w1 = Math.max(g.length, ...labs.map(l => l.length)), w2 = Math.max(3, ...ns.map(v => this.fmtN(v).length)), w3 = Math.max(8, ...Rs.map(v => v.toFixed(2).length));
       const line = '  +' + '-'.repeat(w1 + 2) + '-' + '-'.repeat(w2 + 2) + '-' + '-'.repeat(w3 + 2) + '+', mid = '  |' + '-'.repeat(w1 + 2) + '+' + '-'.repeat(w2 + 2) + '+' + '-'.repeat(w3 + 2) + '|';
-      return print(['', 'Kruskal–Wallis equality-of-populations rank test', '', line, '  | ' + R(g, w1) + ' | ' + R('Obs', w2) + ' | ' + R('Rank sum', w3) + ' |', mid, ...labs.map((l, j) => '  | ' + R(l, w1) + ' | ' + R(this.fmtN(ns[j]), w2) + ' | ' + R(Rs[j].toFixed(2), w3) + ' |'), line, '',
-        'chi2(' + df + ') = ' + R(H.toFixed(3), 9), 'Prob = ' + R(p4(p), 11), '', 'chi2(' + df + ') with ties = ' + R(Ht.toFixed(3), 9), 'Prob = ' + R(p4(pt), 11)].join('\n'),
+      return print(['', 'Kruskal–Wallis equality-of-populations rank test', '', line, '  | ' + g.padEnd(w1) + ' | ' + R('Obs', w2) + ' | ' + R('Rank sum', w3) + ' |', mid, ...labs.map((l, j) => '  | ' + l.padEnd(w1) + ' | ' + R(this.fmtN(ns[j]), w2) + ' | ' + R(Rs[j].toFixed(2), w3) + ' |'), line, '',
+        '  chi2(' + df + ') = ' + H.toFixed(3), R('Prob', ('  chi2(' + df + ')').length) + ' = ' + p4(p), '', '  chi2(' + df + ') with ties = ' + Ht.toFixed(3), R('Prob', ('  chi2(' + df + ') with ties').length) + ' = ' + p4(pt)].join('\n'),   // build .153: as Stata 19's log
         'kruskal.test(' + y + ' ~ ' + g + ', data = df)  # = the "with ties" line');
     }
     const lv = this.cqLevel(O); if (lv.err) return fail(lv.err); const z0 = this.cqInv(t => this.cqPhi(t), 1 - lv.a / 2, -40, 40, true), lvl = +lv.lv.toFixed(2);
@@ -1432,7 +1391,7 @@
       const rho = O.cluster ? Number(O.rho) : 0; if (O.cluster && !(rho >= 0 && rho <= 1)) return fail('rho() must be between 0 and 1');
       const clV = O.cluster ? V(O.cluster) : null, clA = clV ? raw.cols[raw.names.indexOf(clV)].a : null, yAll = T.length ? (() => { try { return num(V((T[0] || '').split('==')[0].trim())); } catch (e) { return null; } })() : null;
       const DE = keep => { if (!clA) return { D: 1 }; const cnt = new Map(); for (let i = 0; i < raw.n; i++) { if (!keep(i)) continue; const c = clA[i]; if (c == null || (typeof c === 'number' && !Number.isFinite(c)) || c === '') continue; cnt.set(c, (cnt.get(c) || 0) + 1); } const sz = [...cnt.values()], k = sz.length, m = sz.reduce((t, v) => t + v, 0) / k, cv = Math.sqrt(sz.reduce((t, v) => t + (v - m) ** 2, 0) / k) / m; return { D: 1 + ((cv * cv + 1) * m - 1) * rho, k, m, cv }; };
-      const clLines = (d, ind) => [ind + 'Number of clusters = ' + R(this.fmtN(d.k), 13), ind + 'Avg. cluster size = ' + R(d.m.toFixed(2), 14), ind + 'CV cluster size    = ' + R(d.cv.toFixed(4), 13), ind + 'Intraclass corr.   = ' + R(rho.toFixed(4), 13)];
+      const clLines = d => ['Number of clusters = ' + R(this.fmtN(d.k), 9), 'Avg. cluster size  = ' + R(d.m.toFixed(2), 9), 'CV cluster size    = ' + R(d.cv.toFixed(4), 9), 'Intraclass corr.   = ' + R(rho.toFixed(4), 9)];   // build .153: Stata 19's columns
       if (O.by) {
         if (T.length !== 1) return fail('prtest: use  prtest y, by(group)'); const y = V(T[0]), g = V(O.by), { groups, out } = twoGroups(g, num(y));
         if (out.some(x => x.some(v => v !== 0 && v !== 1))) return fail(y + ' is not a 0/1 variable');
@@ -1440,12 +1399,12 @@
         const gc = raw.cols[raw.names.indexOf(g)].a, inG = j => i => (!mk || mk[i]) && Number.isFinite(yAll[i]) && gc[i] === groups[j], D1 = DE(inG(0)), D2 = DE(inG(1));
         const s1 = Math.sqrt(p1 * (1 - p1) / n1 * D1.D), s2 = Math.sqrt(p2 * (1 - p2) / n2 * D2.D), sd = Math.sqrt(s1 * s1 + s2 * s2), s0 = Math.sqrt(pp * (1 - pp) * (D1.D / n1 + D2.D / n2)), z = d / s0;
         this._cpR = { N_1: n1, N_2: n2, P_1: p1, P_2: p2, z, p: pz(z) };
-        const l1 = this.cqValText(g, groups[0]), l2 = this.cqValText(g, groups[1]), row = (l, m, s) => R(this.abbr(l, 12), 12) + ' |' + R(G(m), 11) + R(G(s), 11) + ' '.repeat(22) + R(G(m - z0 * s), 11) + R(G(m + z0 * s), 12);
-        const head2 = clA ? ['', 'Two-sample test of proportions', 'Cluster variable: ' + clV, ('Group: ' + this.abbr(l1, 12)).padEnd(52) + 'Group: ' + this.abbr(l2, 12), ...[['Number of obs      = ' + R(this.fmtN(n1), 14), 'Number of obs      = ' + R(this.fmtN(n2), 13)], ...clLines(D1, '').map((x, i) => [x, clLines(D2, '')[i]])].map(([a, b]) => ('  ' + a).padEnd(54) + b), '-'.repeat(78)]
+        const l1 = this.cqValText(g, groups[0]), l2 = this.cqValText(g, groups[1]), row = (l, m, s) => R(this.abbr(l, 12), 12) + ' |' + R(G(m), 11) + R(G(s), 11) + ' '.repeat(17) + R(G(m - z0 * s), 13) + R(G(m + z0 * s), 12);
+        const head2 = clA ? ['', 'Two-sample test of proportions', 'Cluster variable: ' + clV, ('Group: ' + this.abbr(l1, 12)).padEnd(46) + 'Group: ' + this.abbr(l2, 12), ...[['Number of obs      = ' + R(this.fmtN(n1), 9), 'Number of obs      = ' + R(this.fmtN(n2), 9)], ...clLines(D1).map((x, i) => [x, clLines(D2)[i]])].map(([a, b]) => ('  ' + a).padEnd(48) + b), '', '-'.repeat(78)]
           : ['', 'Two-sample test of proportions' + R(this.abbr(l1, 12) + ': Number of obs = ' + R(this.fmtN(n1), 8), 48), R(this.abbr(l2, 12) + ': Number of obs = ' + R(this.fmtN(n2), 8), 78), '-'.repeat(78)];
         return print([...head2,
           '       Group |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row(l1, p1, s1), row(l2, p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd),
-          '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 8) + R(pz(z).toFixed(3), 8), '-'.repeat(78), '        diff = prop(' + l1 + ') - prop(' + l2 + ')' + R('z = ' + R(z.toFixed(4), 8), Math.max(12, 74 - 23 - l1.length - l2.length)), '    H0: diff = 0', '',
+          '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), ('        diff = prop(' + l1 + ') - prop(' + l2 + ')').padEnd(66) + 'z = ' + R(z.toFixed(4), 8), '    H0: diff = 0', '',
           '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z, ['']).slice(2)].join('\n'), 'prop.test(table(df$' + g + ', df$' + y + ')[, 2:1], correct = FALSE)');
       }
       const mm = T.join(' ').match(/^(\S+)\s*==\s*(\d*\.?\d+)$/); if (!mm) return fail('prtest: use  prtest y == 0.5   or   prtest y, by(group)');
@@ -1453,11 +1412,11 @@
       const x = Array.from(num(y)).filter(Number.isFinite); if (x.some(v => v !== 0 && v !== 1)) return fail(y + ' is not a 0/1 variable'); const n = x.length; if (!n) return fail('no observations');
       const D0 = DE(i => (!mk || mk[i]) && Number.isFinite(yAll[i])), ph = sum(x) / n, se = Math.sqrt(ph * (1 - ph) / n * D0.D), z = (ph - p0) / Math.sqrt(p0 * (1 - p0) / n * D0.D);
       this._cpR = { N: n, P: ph, z, p: pz(z) };
-      const head1 = clA ? ['', 'One-sample test of proportion'.padEnd(56) + 'Number of obs      = ' + R(this.fmtN(n), 12), ('Cluster variable: ' + clV).padEnd(56) + clLines(D0, '')[0].replace(/ {13}$/, '').replace(/= +/, '= ').replace(/= (\S+)$/, (_, v) => '= ' + R(v, 12)), ...clLines(D0, '').slice(1).map(x => ' '.repeat(56) + x.replace(/= +(\S+)$/, (_, v) => '= ' + R(v, 12))), '-'.repeat(78)]
-        : ['', 'One-sample test of proportion' + R('Number of obs      = ' + R(this.fmtN(n), 9), 49), '-'.repeat(78)];
+      const head1 = clA ? ['', 'One-sample test of proportion'.padEnd(48) + 'Number of obs      = ' + R(this.fmtN(n), 9), ('Cluster variable: ' + clV).padEnd(48) + clLines(D0)[0], ...clLines(D0).slice(1).map(x => ' '.repeat(48) + x), '', '-'.repeat(78)]
+        : ['', 'One-sample test of proportion'.padEnd(48) + 'Number of obs      = ' + R(this.fmtN(n), 9), '', '-'.repeat(78)];
       return print([...head1, '    Variable |       Mean   Std. err.                     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64),
-        R(this.abbr(y, 12), 12) + ' |' + R(G(ph), 11) + R(G(se), 11) + ' '.repeat(22) + R(G(ph - z0 * se), 11) + R(G(ph + z0 * se), 12), '-'.repeat(78), '    p = proportion(' + y + ')' + R('z = ' + R(z.toFixed(4), 8), 61 - y.length), 'H0: p = ' + this.cqNum(p0), '',
-        '     Ha: p < ' + this.cqNum(p0) + '                 Ha: p != ' + this.cqNum(p0) + '                   Ha: p > ' + this.cqNum(p0), ...tails(z, ['']).slice(2)].join('\n'), 'prop.test(sum(df$' + y + ', na.rm = TRUE), sum(!is.na(df$' + y + ')), p = ' + p0 + ', correct = FALSE)');
+        R(this.abbr(y, 12), 12) + ' |' + R(G(ph), 11) + R(G(se), 11) + ' '.repeat(17) + R(G(ph - z0 * se), 13) + R(G(ph + z0 * se), 12), '-'.repeat(78), ('    p = proportion(' + y + ')').padEnd(66) + 'z = ' + R(z.toFixed(4), 8), 'H0: p = ' + p0, '',
+        '     Ha: p < ' + p0 + '                 Ha: p != ' + p0 + '                   Ha: p > ' + p0, ...tails(z, ['']).slice(2)].join('\n'), 'prop.test(sum(df$' + y + ', na.rm = TRUE), sum(!is.na(df$' + y + ')), p = ' + p0 + ', correct = FALSE)');
     }
     if (v0 === 'bitest') {
       const mm = T.join(' ').match(/^(\S+)\s*==\s*(\d*\.?\d+)$/); if (!mm) return fail('bitest: use  bitest y == 0.5');
@@ -1516,10 +1475,10 @@
       body.push(R(this.abbr(want.by ? want.x + '#' + want.by : want.x, 12), 12) + ' |');
       // Stata's order: the first factor's levels outermost (Male#1, Male#2, … Female#1)
       const nx = Math.max(0, ...mg.series.map(s => s.pts.length));
-      for (let i = 0; i < nx; i++) for (const s of mg.series) { const q = s.pts[i]; if (q) body.push(row(want.by ? q.x + '#' + s.label : q.x, q)); }
+      for (let i = 0; i < nx; i++) for (const s of mg.series) { const q = s.pts[i]; if (q) body.push(row(this.abbr(String(want.by ? q.x + '#' + s.label : q.x), 11) + ' ', q)); }
     } else {
       const legend = []; let k = 0;
-      for (const s of mg.series) for (const q of s.pts) { k++; legend.push(R(k + '._at: ', 9) + want.x + ' = ' + G(q.x) + (want.by ? ', ' + want.by + ' = ' + s.label : '')); body.push(row(k, q)); }
+      for (const s of mg.series) for (const q of s.pts) { k++; legend.push(R(k + '._at: ', 9) + want.x + ' = ' + G(q.x) + (want.by ? ', ' + want.by + ' = ' + s.label : '')); body.push(row(k + ' ', q)); }
       out.push('', ...legend); body.unshift(R('_at', 12) + ' |');
     }
     if (mg.sampled) out.push('', 'note: averaged over a random sample of ' + this.fmtN(mg.sampN) + ' rows (large data)');

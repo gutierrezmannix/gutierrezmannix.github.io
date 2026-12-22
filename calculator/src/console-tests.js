@@ -39,8 +39,8 @@
       ' '.repeat(42) + 'Huynh-Feldt epsilon        = ' + R(f4(r.hf), 7)];
     if (r.hf > 1) L.push(' '.repeat(42) + '*Huynh-Feldt epsilon reset to 1.0000');
     L.push(' '.repeat(42) + 'Greenhouse-Geisser epsilon = ' + R(f4(r.gg), 7), ' '.repeat(42) + "Box's conservative epsilon = " + R(f4(r.box), 7), '',
-      ' '.repeat(43) + '------------ Prob > F ------------', R('Source', 24) + ' |' + R('df', 7) + R('F', 10) + R('Regular', 9) + R('H-F', 9) + R('G-G', 9) + R('Box', 9), ' '.repeat(14) + '-----------+----------------------------------------------------',
-      R(this.abbr(d.rv, 24), 24) + ' |' + R(r.df1, 7) + R(r.F.toFixed(2), 10) + R(f4(r.pReg), 9) + R(f4(r.pHF), 9) + R(f4(r.pGG), 9) + R(f4(r.pBox), 9), R('Residual', 24) + ' |' + R(r.df2, 7), ' '.repeat(14) + '-----------+----------------------------------------------------');
+      ' '.repeat(44) + '------------ Prob > F ------------', R('Source', 24) + ' |     df      F    Regular    H-F      G-G      Box', ' '.repeat(14) + '-----------+----------------------------------------------------',
+      R(this.abbr(d.rv, 24), 24) + ' |' + R(r.df1, 7) + R(r.F.toFixed(2), 9) + R(f4(r.pReg), 9) + R(f4(r.pHF), 9) + R(f4(r.pGG), 9) + R(f4(r.pBox), 9), R('Residual', 24) + ' |' + R(r.df2, 7), ' '.repeat(14) + '-'.repeat(64));
     return L.join('\n');
   }
   // after anova has logged its table: the repeated-measures part under it (in the same log entry)
@@ -80,31 +80,37 @@
     const P = this.cdSplit(s), O = P.O, nb = w0 === 'zinb', E = this._E;
     if (P.wv) return w0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']';
     const toks = P.body.split(/\s+/).slice(1); if (!toks.length) return 'varlist required';
-    const y = this.ckNumList(toks[0], w0)[0], xs = this.ckNumList(toks.slice(1).join(' '), w0), ik = this.cdHas(O, 'inflate', 2);
+    const y = this.ckNumList(toks[0], w0)[0], xt = this.ceParseTerms(toks.slice(1)), ik = this.cdHas(O, 'inflate', 2);   // build .153: factor variables and interactions in both equations
     if (!ik || O[ik] === true) return 'option inflate() required';
-    const infl = String(O[ik]).trim(), zs = /^_cons$/i.test(infl) ? [] : this.ckNumList(infl, w0);
+    const infl = String(O[ik]).trim(), zt = /^_cons$/i.test(infl) ? [] : this.ceParseTerms(infl.split(/\s+/)), vs = [...new Set([...xt, ...zt].flatMap(t => t.parts.map(p => p.v)))];
     const bad = Object.keys(O).find(k => !['inflate', 'level', 'nolog', 'nocons'].some(a => a.startsWith(k) && k.length >= 2)); if (bad) return 'option ' + bad + ' is not available with ' + w0 + ' here (irr, vce(), exposure(), offset(), probit and zip are not); nothing was run';
     if (this.cdHas(O, 'nocons', 4)) return 'noconstant is not available with ' + w0 + ' here; nothing was run';
     const lk = this.cdHas(O, 'level', 3), lvl = lk ? Number(O[lk]) : +(100 * (1 - this.alpha())).toFixed(4); if (!(lvl >= 10 && lvl <= 99.99)) return 'level() must be between 10 and 99.99 inclusive';
-    const rows = this.ckRowsOf(P, [y, ...xs, ...zs]); if (!rows.length) return 'no observations';
+    const facV = new Set([...xt, ...zt].flatMap(t => t.parts.filter(p => p.f).map(p => p.v))), rows = this.ckRowsOf(P, [y, ...vs.filter(v => !facV.has(v))]).filter(i => [...facV].every(v => this.ceOk(this.ceFac(v).a[i]))); if (!rows.length) return 'no observations';
     const ya = this.ceNumA(y), Y = rows.map(i => ya[i]); if (Y.some(v => v < 0 || v !== Math.floor(v))) return y + ' must be a count (nonnegative whole numbers)';
     if (!Y.some(v => v === 0)) return 'invalid dependent variable, minimum count is not zero';
-    const xa = xs.map(v => this.ceNumA(v)), za = zs.map(v => this.ceNumA(v)), X = rows.map(i => [1, ...xa.map(a => a[i])]), Z = rows.map(i => [1, ...za.map(a => a[i])]), off = rows.map(() => 0);
+    const smp = new Uint8Array(this._raw.n); rows.forEach(i => { smp[i] = 1; });
+    const xc = this.ceColumns(xt, smp).cols, zc = this.ceColumns(zt, smp).cols, xs = xc.filter(c => !c.omit), zs = zc.filter(c => !c.omit), X = rows.map(i => [1, ...xs.map(c => this.ceColVal(c, i))]), Z = rows.map(i => [1, ...zs.map(c => this.ceColVal(c, i))]), off = rows.map(() => 0);
+    for (const [A, cs] of [[X, xs], [Z, zs]]) { const q = E.lsqQR(cs.length + 1); A.forEach(r => q.add(r, 0, 1)); const al = (q.solve(1e-9).aliased || [])[0]; if (al) return cs[al - 1].name + ' is collinear with the other predictors; ' + w0 + ' here needs it left out. Nothing was run.'; }
     const zf = (A, B2, C2, d1, d2, dist) => E.gmLib.count.zeroinfl(A, B2, C2, d1, d2, dist, { polish: true }), m = zf(X, Z, Y, off, off, nb ? 'negbin' : 'poisson');   // polished to the maximum Stata reports
     if (![...m.coefc, ...m.coefz].every(Number.isFinite) || ![...m.seC, ...m.seZ].every(v => Number.isFinite(v) && v > 0)) throw new Error('the model is not identified (the estimates or their standard errors are not finite); nothing was printed');
     const m0 = xs.length ? zf(rows.map(() => [1]), Z, Y, off, off, nb ? 'negbin' : 'poisson') : null, lr = m0 ? 2 * (m.loglik - m0.loglik) : NaN;
     const R = (v, w) => String(v).padStart(w), N = v => this.fmtN ? this.fmtN(v) : String(v), H = (l, k, v) => l.padEnd(56) + k.padEnd(14) + '= ' + R(v, 7), nz = Y.filter(v => v > 0).length;
-    const item = (lab, b, se) => ({ lab, b, se }), kx = X[0].length;
-    const eqs = [{ name: y, items: [...xs.map((v, j) => item(v, m.coefc[j + 1], m.seC[j + 1])), item('_cons', m.coefc[0], m.seC[0])] }, { name: 'inflate', items: [...zs.map((v, j) => item(v, m.coefz[j + 1], m.seZ[j + 1])), item('_cons', m.coefz[0], m.seZ[0])] }];
+    const kx = X[0].length;
     const head = [H((nb ? 'Zero-inflated negative binomial regression' : 'Zero-inflated Poisson regression'), 'Number of obs', N(rows.length)), H('Inflation model: logit', 'Nonzero obs', N(nz)), H('', 'Zero obs', N(rows.length - nz))];
     if (m0) head.push(H('', 'LR chi2(' + xs.length + ')', lr.toFixed(2))); head.push(H('Log likelihood = ' + this.stataG(m.loglik).replace(/^(-?)0\./, '$1.'), m0 ? 'Prob > chi2' : '', m0 ? E.pChi2(lr, xs.length).toFixed(4) : '').replace(/\s+=\s+$/, ''));
-    const tbl = this.ctEqTable({ depvar: y, eqs, anc: nb ? [{ lab: '/lnalpha', b: -Math.log(m.theta), se: m.seC[kx] }] : [], level: lvl });
-    if (nb) { const crit = E.critInv(1 - lvl / 100, 0), la = -Math.log(m.theta), sl = m.seC[kx], a = Math.exp(la), G = v => this.stataG(v);
-      tbl.splice(tbl.length - 1, 0, '-'.repeat(13) + '+' + '-'.repeat(64), R('alpha', 12) + ' |' + R(G(a), 11) + R(G(a * sl), 11) + ' '.repeat(17) + R(G(Math.exp(la - crit * sl)), 13) + R(G(Math.exp(la + crit * sl)), 12)); }
+    // the two equations: each one's coefficient table (factor blocks included) under the equation's name
+    const eq = (cs, bb, se) => { const cols = [...cs, { name: '_cons', parts: [], omit: '' }], est = cols.map((c, j) => j).filter(j => !cols[j].omit), b = new Float64Array(cols.length), V = cols.map(() => new Float64Array(cols.length)); est.forEach((j, a) => { const at = a === est.length - 1 ? 0 : a + 1; b[j] = bb[at]; V[j][j] = se[at] * se[at]; }); return { depvar: y, cols, b, V, df_r: 0 }; };
+    const tc = this.ceCoefTable(eq(xc, m.coefc, m.seC), { level: lvl }), tz = this.ceCoefTable(eq(zc, m.coefz, m.seZ), { level: lvl }), wide = tc[0].length > 78 || tz[0].length > 78, W = wide ? 13 : 12, grow = t => wide && t[0].length === 78 ? t.map(l => /^-+$/.test(l) || /^-+\+/.test(l) ? '-' + l : ' ' + l) : t, C = grow(tc), Zt = grow(tz), sep = C[2], rule = C[0];
+    const G0 = v => this.stataG(v), cr = E.critInv(1 - lvl / 100, 0), anc = (lab, b, se, lo, hi) => R(lab, W) + ' |' + R(G0(b), 11) + R(G0(se), 11) + ' '.repeat(17) + R(G0(lo), 13) + R(G0(hi), 12);
+    const tbl = [rule, C[1], sep, this.abbr(y, 12).padEnd(W + 1) + '|', ...C.slice(3, -1), sep, 'inflate'.padEnd(W + 1) + '|', ...Zt.slice(3, -1)];
+    if (nb) { const la = -Math.log(m.theta), sl = m.seC[kx], t = la / sl, al = Math.exp(la);   // Stata tests /lnalpha too in this table
+      tbl.push(sep, R('/lnalpha', W) + ' |' + R(G0(la), 11) + R(G0(sl), 11) + R(t.toFixed(2), 9) + R(E.pZ(t).toFixed(3), 8) + R(G0(la - cr * sl), 13) + R(G0(la + cr * sl), 12), sep, anc('alpha', al, al * sl, Math.exp(la - cr * sl), Math.exp(la + cr * sl))); }
+    tbl.push(rule);
     const notes = [!m.converged ? 'convergence not achieved' : '', ...(m.warnings || [])].filter(Boolean).map(t => 'note: ' + t);
     const txt = [...notes, ...head, '', ...tbl].join('\n');
     this._ceLast = null;   // predict and test after zinb are not available here; the earlier model's are cleared
-    const rr = 'summary(pscl::zeroinfl(' + y + ' ~ ' + (xs.join(' + ') || '1') + ' | ' + (zs.join(' + ') || '1') + ', data = df, dist = "' + (nb ? 'negbin' : 'poisson') + '"))   # R reports log(theta) = −lnalpha';
+    const rx = ts => ts.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') || '1', rr = 'summary(pscl::zeroinfl(' + y + ' ~ ' + rx(xt) + ' | ' + rx(zt) + ', data = df, dist = "' + (nb ? 'negbin' : 'poisson') + '"))   # R reports log(theta) = −lnalpha';
     this.pushLog({ t: 'stata', stata: s, r: rr, tbl: txt + '\n', res: (nb ? 'Zero-inflated negative binomial' : 'Zero-inflated Poisson') + ' · N = ' + rows.length });
     this.cdOk(s);
   }
