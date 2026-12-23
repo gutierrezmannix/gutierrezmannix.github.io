@@ -117,9 +117,11 @@ test('build .111: the do-file holds what was typed — a loop as typed, not the 
   const wait = ms => new Promise(r => setTimeout(r, ms));
   await new Promise(res => { c.cpRunMany('summarize y\nforeach v in y x {\nsummarize `v\'\n}\nbysort g: summarize y\nquietly summarize x\ndisplay r(mean)'); setTimeout(res, 4000); });
   await wait(500);
-  const items = c.cpItems(), text = c.cpDoFileText(items, 'stata');
+  const items = c.cpItems();
+  // build .155: the header holds the time to the second: the header is read again until both came out in the same second
+  let text = '', h0 = []; do { h0 = c.scriptHead('stata'); text = c.cpDoFileText(items, 'stata'); } while (h0.join('\n') !== c.scriptHead('stata').join('\n'));
   // build .119: the do-file starts with the same header as File → Save do-file (import line, missing codes)
-  const head = c.scriptHead('stata').filter(Boolean); assert.ok(text.startsWith(head[0])); assert.ok(head.some(l => /^(use|import) /.test(l)));
+  const head = h0.filter(Boolean); assert.ok(text.startsWith(head[0])); assert.ok(head.some(l => /^(use|import) /.test(l)));
   assert.equal(text.split('\n').filter(Boolean).slice(head.length).join('\n'), 'summarize y\nforeach v in y x {\nsummarize `v\'\n}\nbysort g: summarize y\nquietly summarize x\ndisplay r(mean)');
   // Results still have every output: the loop's two summaries and the two by-groups
   assert.equal(c.state.conLog.filter(d => d.src === 'inner').length, 4);

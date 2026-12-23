@@ -12,5 +12,5 @@
     "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, fe vce(dkraay nwest opt)"
   ],
   "status": "gap",
-  "note": "nlswork.dta is stored xtset idcode year; the xtset line is added because the calculator does not read the stored setting. The command cannot run as typed: (from build .122 abbreviations such as ln_w work) factor-variable interactions (c.age#c.age) and the single-level indicator 2.race are refused ('interactions (#) are not available with xtreg here'). Also missing: vce(dkraay …) Driscoll-Kraay standard errors."
+  "note": "Driscoll–Kraay standard errors are part of StataNow: the Stata 19 of the log stops with \"variable nwest not found\", and so does the console, with a hint."
 }

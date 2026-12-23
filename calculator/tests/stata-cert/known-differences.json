@@ -44,6 +44,15 @@
    "TS-2:4"
   ]
  },
+ "open": {
+  "why": "One printed number whose cause is not known. Everything else in the step is still compared, and the test fails if the number starts to agree (then take it out).",
+  "steps": {
+   "XT-xtreg-8:1": {
+    "stata": ".3941",
+    "why": "corr(xit_vars*b, xt_means*γ) after xtreg, cre (build .155): the manual's formula, the correlation of x_it b with the panel means times γ over the observations, is .3502 here and in R; Stata prints .3941 (and .5474 for .4569 in the Stata News example). About 20 million other readings were tried (other coefficients, weights, transformed variables, separate samples for the covariance and the deviations) and none gives both numbers. The console says so under the table; no other number depends on it."
+   }
+  }
+ },
  "layout": {
   "why": "Lines Stata prints that the calculator does not print the same way (build .153: every line of every run is compared, character by character; a line that differs only in the digits of a number is counted with the numbers).",
   "steps": {

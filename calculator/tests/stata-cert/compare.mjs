@@ -173,7 +173,7 @@ export async function compareCase(cs, run) {
       // full precision: e(b) and the standard errors where the calculator keeps e() for this step
       const sb = st.filter(x => x.kind === 'b'); let e = null; try { e = c.ceE ? c.ceE() : null; } catch (er) { e = null; }
       if (sb.length && e && e.cols && e.b && !r.error) {
-        const name = n => n.replace(/^[^:/]+:(?=[^:]*$)/, ''), at = new Map([...e.cols.map((q, j) => [q.name, j]), ...e.cols.map((q, j) => [q.name, j]).filter(([, j]) => !e.cols[j].eq), ...e.cols.map((q, j) => [q.eq + ':' + q.name, j]).filter(([, j]) => e.cols[j].eq)]), d = [];
+        const name = n => n.replace(/^[^:/]+:(?=[^:]*$)/, ''), at = new Map([...e.cols.map((q, j) => [q.name, j]), ...e.cols.map((q, j) => [q.name, j]).filter(([, j]) => !e.cols[j].eq), ...e.cols.map((q, j) => [q.eq + ':' + q.name, j]).filter(([, j]) => e.cols[j].eq), ...e.cols.map((q, j) => [q.eqn + ':' + q.name, j]).filter(([, j]) => e.cols[j].eqn), ...e.cols.map((q, j) => [q.name.slice(1) + ':_cons', j]).filter(([, j]) => e.cols[j].name[0] === '/')]), d = [];   // build .155: the two equations of xtreg, cre (eqn); /sigma_u is sigma_u:_cons in Stata's e(b)
         for (const x of sb) { if (/^(sigma|ARMA\w*):/.test(x.name)) continue;   // build .135: arima's ancillary equations (the console's e() keeps the regression part)
           const j = at.get(at.has(x.name) ? x.name : name(x.name)); if (j == null || !Number.isFinite(x.v)) continue; const se = st.find(q => q.kind === 'se' && q.name === x.name);
           const scale = Math.max(Math.abs(x.v), se && Number.isFinite(se.v) ? se.v : 0, 1e-12);   // a coefficient of 0 is measured against its standard error

@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.154)
+# Console coverage: the code behind every button (builds .142–.155)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -248,8 +248,13 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    `known-differences.json` (`VALIDATION.md`). The checks
    that earlier builds left for a real Stata (bars' edges, `kdensity`'s points, the layouts of `lasso`, `mi`, `power`
    and `mkspline`, `newey` with gaps, the wording of errors) were part of it and are settled.
-7. **Step 7:** the same coverage for R.
+7. **Build .155, done (asked for before step 7):** the panel commands. `xtreg` (`fe`, `re`, `be`, `mle`, `cre`, `pa`) is a model of
+   the console, so `predict`, `test`, `lincom`, `margins`, `estimates store` and `hausman` work after it; `xttest0`, `estat
+   mundlak`, `xtsum`, `xttab`, `xttrans`, `xtdescribe`, `xtpcse`, `xtgls`, `xtlogit`, `xtprobit`, `xtpoisson`, `clogit` and `xtgee` are new
+   (`CONSOLE.md`). A short check pack for Stata 19, part 6 (`gm26_certify_part6.do`, on 15 invented countries), asks about
+   the layouts that no Stata log or manual example shows (`VALIDATION.md`).
+8. **Step 7:** the same coverage for R.
 
-Gaps that courses would notice, for a later build: `predict`, `test`, `margins`, `estimates store` and `hausman` after `xtreg`
-(and `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`); `centile`, `clonevar`, `expand`, `sktest`; `estat classification`
-and `lroc`; `ivregress`, `tobit`, `xtlogit`; `histogram, by()`; `matrix` and `program define`.
+Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`; `centile`,
+`clonevar`, `expand`, `sktest`; `estat classification` and `lroc`; `ivregress` and `tobit`; `histogram, by()`; `matrix` and
+`program define`.

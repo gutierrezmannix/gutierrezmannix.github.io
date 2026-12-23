@@ -1,0 +1,62 @@
+{
+  "id": "XT-xtpcse-4",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtpcse",
+    "where": "Remarks and examples, example 4: controlling for heteroskedasticity only",
+    "url": "https://www.stata.com/manuals/xtxtpcse.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/grunfeld.dta",
+  "commands": [
+    "xtset company year, yearly",
+    "xtpcse invest mvalue kstock, correlation(ar1) hetonly"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "200",
+        "Number of groups": "10",
+        "min": "20",
+        "avg": "20",
+        "max": "20",
+        "Estimated covariances": "10",
+        "Estimated autocorrelations": "1",
+        "Estimated coefficients": "3",
+        "R-squared": "0.5468",
+        "Wald chi2(2)": "91.72",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "mvalue": [
+          ".0950157",
+          ".0130872",
+          "7.26",
+          "0.000",
+          ".0693653",
+          ".1206661"
+        ],
+        "kstock": [
+          ".306005",
+          ".061432",
+          "4.98",
+          "0.000",
+          ".1856006",
+          ".4264095"
+        ],
+        "_cons": [
+          "-39.12569",
+          "26.16935",
+          "-1.50",
+          "0.135",
+          "-90.41666",
+          "12.16529"
+        ],
+        "rho": [
+          ".9059774"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

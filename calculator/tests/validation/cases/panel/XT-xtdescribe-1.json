@@ -1,0 +1,67 @@
+{
+  "id": "XT-xtdescribe-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtdescribe",
+    "where": "Remarks and examples, example 1",
+    "url": "https://www.stata.com/manuals/xtxtdescribe.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": [
+    "xtdescribe"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "n": "4711",
+        "T": "15",
+        "Delta(year)": "1",
+        "Span(year)": "21"
+      },
+      "rows": {
+        "1       1       3         5         9      13      15": [],
+        "136": [
+          "2.89",
+          "2.89"
+        ],
+        "114": [
+          "2.42",
+          "5.31"
+        ],
+        "89": [
+          "1.89",
+          "7.20"
+        ],
+        "87": [
+          "1.85",
+          "9.04"
+        ],
+        "86": [
+          "1.83",
+          "10.87"
+        ],
+        "61": [
+          "1.29",
+          "12.16"
+        ],
+        "56": [
+          "1.19",
+          "13.35"
+        ],
+        "54": [
+          "1.15",
+          "14.50"
+        ],
+        "3974": [
+          "84.36",
+          "100.00"
+        ],
+        "4711": [
+          "100.00"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

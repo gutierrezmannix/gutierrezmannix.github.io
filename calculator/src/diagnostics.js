@@ -71,7 +71,7 @@
   dgMtestName(o) { if (o === undefined) return null; const t = String(o === true ? '' : o).trim().toLowerCase(); if (!t || /^no/.test(t)) return 'noadjust'; if (/^b/.test(t)) return 'bonferroni'; if (/^h/.test(t)) return 'holm'; if (/^s/.test(t)) return 'sidak'; throw new Error('mtest(' + t + '): the adjustments are bonferroni, holm, sidak and noadjust'); }
   dgAdjName(mt) { return { bonferroni: 'Bonferroni', holm: 'Holm', sidak: 'Šidák', noadjust: 'Unadjusted' }[mt]; }
   dgRobust(e) { return /^(robust|cluster|hc[123]?)$/.test(String(e.vce || '')) || e.vcetype === 'Robust'; }
-  dgTitle(e) { return e.title || { regress: 'Linear regression', logit: 'Logistic regression', logistic: 'Logistic regression', probit: 'Probit regression', poisson: 'Poisson regression', nbreg: 'Negative binomial regression', ologit: 'Ordered logistic regression', oprobit: 'Ordered probit regression', glm: 'Generalized linear models' }[e.cmd] || ''; }
+  dgTitle(e) { return e.title0 !== undefined ? e.title0 : e.title || { regress: 'Linear regression', logit: 'Logistic regression', logistic: 'Logistic regression', probit: 'Probit regression', poisson: 'Poisson regression', nbreg: 'Negative binomial regression', ologit: 'Ordered logistic regression', oprobit: 'Ordered probit regression', glm: 'Generalized linear models' }[e.cmd] || ''; }
   // the number of columns of Stata's e(b): the Regression page's model lists an interaction's cells without its base
   // cells, which e(b) has (0b.foreign#co.mpg)
   dgNpar(e) {
@@ -222,6 +222,8 @@
   }
 
   // ---------- estimates store / restore / dir / drop / clear ----------
+  // build .155: a stored model that is not there: which ones are, or how to store one
+  dgNoEst(k) { const E0 = this._dgEst; return 'estimation result ' + k + ' not found' + (E0 && E0.size ? '\n(stored: ' + [...E0.keys()].join(', ') + ')' : '\n(store a model with  estimates store ' + k + '  after fitting it)'); }
   dgEstimates(s) {
     const m = s.match(/^\w+\s+(\w+)\s*(.*)$/); if (!m) return this.ceFail('estimates store name · estimates restore name · estimates dir · estimates drop name · estimates clear');
     const sub = m[1].toLowerCase(), rest = m[2].trim(), E0 = this._dgEst || (this._dgEst = new Map());
@@ -232,25 +234,25 @@
       return this.ceDone(s, '', name + ' <- m   # keep the fitted model', '');
     }
     if (/^res(t(o(r(e)?)?)?)?$/.test(sub)) {
-      const name = rest.trim(), it = E0.get(name); if (!it) return this.ceFail('estimation result ' + name + ' not found');
+      const name = rest.trim(), it = E0.get(name); if (!it) return this.ceFail(this.dgNoEst(name));
       this._ceE = it.e; this._ceLast = { kind: 'ce', cmd: it.e.cmd }; this._dgInf = null;
       return this.ceDone(s, '(results ' + name + ' are active now)', 'm <- ' + name, '');   // build .154: Stata 19's line
     }
     if (sub === 'dir') {
       // Stata 19's layout: name, command, dependent variable, the columns of e(b) and the title
       const R = (x, w) => String(x).padStart(w), L = (x, w) => String(x).padEnd(w), line = '-'.repeat(64);
-      const rows = [...E0.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, v]) => R(this.abbr(k, 12), 12) + ' | ' + L(v.e.cmd, 7) + R(this.abbr(v.e.depvar || '', 12), 12) + R(v.npar != null ? v.npar : (v.e.cols || []).length, 11) + '  ' + this.dgTitle(v.e));
+      const rows = [...E0.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, v]) => R(this.abbr(k, 12), 12) + ' | ' + L(v.e.cmd2 || v.e.cmd, 7) + R(this.abbr(v.e.depvar || '', 12), 12) + R(v.npar != null ? v.npar : (v.e.cols || []).length, 11) + '  ' + this.dgTitle(v.e));
       return this.ceDone(s, ['', line, '             |           Dependent  Number of        ', '        Name | Command    variable     param.  Title ', '-------------+' + '-'.repeat(50), ...rows, line].join('\n'), 'ls()', 'estimates dir');
     }
     if (/^tab(l(e)?)?$/.test(sub)) return this.dgEstTable(s, rest);
     // build .154: estimates stats m1 m2: the information criteria side by side, estat ic's table with a row for each model
     if (/^stat(s)?$/.test(sub)) { const c0 = this.cxTopComma(rest), nn = c0 >= 0 ? Number((/^\s*n\(\s*(\d+)\s*\)\s*$/i.exec(rest.slice(c0 + 1)) || [])[1]) : 0; if (c0 >= 0 && !(nn > 0)) return this.ceFail('estimates stats takes only the option n(#) here');
       const nm0 = (c0 >= 0 ? rest.slice(0, c0) : rest).trim().split(/\s+/).filter(Boolean), nms = nm0.length ? nm0.flatMap(n => n === '_all' || n === '*' ? [...E0.keys()] : [n]) : ['.'], R = (x, w) => String(x).padStart(w), G = v => this.stataG(v), T = [];
-      for (const k of nms) { const e = k === '.' ? this.ceE(m => this.ceFail(m)) : (E0.get(k) || {}).e; if (!e) return k === '.' ? true : this.ceFail('estimation result ' + k + ' not found'); if (!Number.isFinite(e.ll)) return this.ceFail((k === '.' ? 'the current model' : k) + ' has no log likelihood; estimates stats needs one'); const N = nn || e.N, ic = -2 * e.ll; T.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(e.rank, 8) + R(G(ic + 2 * e.rank), 11) + R(G(ic + Math.log(N) * e.rank), 11)); }
+      for (const k of nms) { const e = k === '.' ? this.ceE(m => this.ceFail(m)) : (E0.get(k) || {}).e; if (!e) return k === '.' ? true : this.ceFail(this.dgNoEst(k)); if (!Number.isFinite(e.ll)) return this.ceFail((k === '.' ? 'the current model' : k) + ' has no log likelihood; estimates stats needs one'); const N = nn || e.N, ic = -2 * e.ll; T.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(e.rank, 8) + R(G(ic + 2 * e.rank), 11) + R(G(ic + Math.log(N) * e.rank), 11)); }
       const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), 'AIC(' + nms.filter(k => k !== '.').join(', ') + ')', 'estimates stats'); }
-    if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail('estimation result ' + k + ' not found'); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
+    if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
     if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
-    return this.ceFail('estimates ' + sub + ' is not available here (store, restore, table, stats, dir, drop and clear are)');
+    return this.ceFail('estimates ' + sub + ' is not available here (store, restore, table, stats, dir, drop and clear are)' + (sub === 'replay' ? '\n(to see a stored model again:  estimates restore name  and then its command alone, for example  xtreg)' : ''));
   }
   // build .154: estimates table [names] [, b() se() t() p() star stats() keep() drop() eform varlabel title()] ([R] estimates table): the
   // stored models side by side, a coefficient's statistics under one another, 13 columns to a model
@@ -259,8 +261,9 @@
     const bad = Object.keys(O).find(k => !/^(b|se|t|p|star|stats|stat|stfmt|keep|drop|eform|varlabel|title|varwidth|modelwidth)$/.test(k)); if (bad) return this.ceFail('estimates table, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was printed.');
     if (O.star !== undefined && (O.se !== undefined || O.t !== undefined || O.p !== undefined)) return this.ceFail('option star may not be combined with options se, t, or p');
     let names = names0.flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? (q => q.length ? q : [n])([...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k))) : [n]); const Ms = []; if (!names.length) names = ['.'];
-    for (const n of names) { if (n === '.') { const e = this.ceE(m => this.ceFail(m)); if (!e) return true; Ms.push({ n: 'Active', e }); } else { const it = E0.get(n); if (!it) return this.ceFail('estimation result ' + n + ' not found'); Ms.push({ n, e: it.e }); } }
+    for (const n of names) { if (n === '.') { const e = this.ceE(m => this.ceFail(m)); if (!e) return true; Ms.push({ n: 'Active', e }); } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); Ms.push({ n, e: it.e }); } }
     if (Ms.some(m => m.e.family === 'mlogit')) return this.ceFail('estimates table after mlogit is not available here (one column per model, not one part per outcome). Nothing was printed.');
+    if (Ms.some(m => m.e.eqs)) return this.ceFail('estimates table after xtreg, cre is not available here (its panel means are an equation of their own). Nothing was printed.');
     if (Ms.some(m => !m.e.cols || !m.e.b)) return this.ceFail('estimates table: the coefficients of ' + Ms.find(m => !m.e.cols || !m.e.b).n + ' are not kept here. Nothing was printed.');
     // the rows: the first model's coefficients in its order, then what the later ones add; constants, then other equations, last
     const canon = c => c.eq || !c.parts ? c.name : c.parts.length ? c.parts.map(p => p.f ? p.code + '.' + p.v : p.v).sort().join('#') : '_cons', rows = [], at = new Map(), star = O.star === undefined ? null : O.star === true ? [0.05, 0.01, 0.001] : String(O.star).trim().split(/[\s,]+/).map(Number);
@@ -294,7 +297,7 @@
     let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => !['stats', 'force', 'df'].includes(k)); if (bad) return this.ceFail('lrtest, ' + bad + ' is not available here');
     const names = body.trim().split(/\s+/).filter(Boolean); if (!names.length || names.length > 2) return this.ceFail('lrtest needs one or two stored results:  lrtest full   or  lrtest full reduced  (. is the current model)'); if (names.length === 1) names.push('.');
-    const E0 = this._dgEst || new Map(), get = k => { if (k === '.') { const e = this.ceE(); if (!e) throw new Error('last estimates not found'); return e; } const it = E0.get(k); if (!it) throw new Error('estimation result ' + k + ' not found'); return it.e; };
+    const E0 = this._dgEst || new Map(), get = k => { if (k === '.') { const e = this.ceE(); if (!e) throw new Error('last estimates not found'); return e; } const it = E0.get(k); if (!it) throw new Error(this.dgNoEst(k)); return it.e; };
     let A, B; try { A = get(names[0]); B = get(names[1]); } catch (er) { return this.ceFail(String(er.message || er)); }
     // the current model is named by the name it was stored under, as Stata does
     for (let q = 0; q < 2; q++) if (names[q] === '.') { const cur = q ? B : A, hit = [...E0.entries()].reverse().find(([, v]) => v.e === cur); if (hit) names[q] = hit[0]; }
@@ -303,6 +306,9 @@
       if (!Number.isFinite(e.ll)) return this.ceFail((k === '.' ? 'the current model' : k) + ' has no log likelihood; lrtest needs one');
       if (O.force === undefined && (e.vce === 'robust' || e.vce === 'cluster' || /^hc/.test(e.vce || '') || e.wtype === 'pweight')) return this.ceFail('LR test likely invalid for models with robust vce');
     }
+    // build .155: models of two commands, or of two outcomes, only with force ([R] lrtest, Options): xtreg, mle against regress, say
+    if (O.force === undefined) { const kind = e => ({ logistic: 'logit', xtmixed: 'mixed' }[e.cmd] || e.cmd); if (kind(A) !== kind(B)) return this.ceFail('test involves different estimators: ' + A.cmd + ' vs. ' + B.cmd + '\n(lrtest compares two fits of the same command; the test of the random effects stands under the table of the panel model. Option force compares them anyway)');
+      if (A.depvar && B.depvar && A.depvar !== B.depvar) return this.ceFail('the dependent variables differ: ' + A.depvar + ' vs. ' + B.depvar + '\n(option force compares them anyway)'); }
     if (A.N !== B.N && O.force === undefined) return this.ceFail('observations differ: ' + this.fmtN(A.N) + ' vs. ' + this.fmtN(B.N));
     const kA = A.rank, kB = B.rank, df = O.df !== undefined ? Number(O.df) : Math.abs(kA - kB);
     if (!(df > 0)) return this.ceFail('df(unrestricted) = df(restricted) = ' + kA);

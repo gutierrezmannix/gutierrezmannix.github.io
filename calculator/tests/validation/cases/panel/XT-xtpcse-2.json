@@ -1,0 +1,62 @@
+{
+  "id": "XT-xtpcse-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtpcse",
+    "where": "Remarks and examples, example 2: a common AR(1) parameter",
+    "url": "https://www.stata.com/manuals/xtxtpcse.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/grunfeld.dta",
+  "commands": [
+    "xtset company year, yearly",
+    "xtpcse invest mvalue kstock, correlation(ar1)"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "200",
+        "Number of groups": "10",
+        "min": "20",
+        "avg": "20",
+        "max": "20",
+        "Estimated covariances": "55",
+        "Estimated autocorrelations": "1",
+        "Estimated coefficients": "3",
+        "R-squared": "0.5468",
+        "Wald chi2(2)": "93.71",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "mvalue": [
+          ".0950157",
+          ".0129934",
+          "7.31",
+          "0.000",
+          ".0695492",
+          ".1204822"
+        ],
+        "kstock": [
+          ".306005",
+          ".0603718",
+          "5.07",
+          "0.000",
+          ".1876784",
+          ".4243317"
+        ],
+        "_cons": [
+          "-39.12569",
+          "30.50355",
+          "-1.28",
+          "0.200",
+          "-98.91154",
+          "20.66016"
+        ],
+        "rho": [
+          ".9059774"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

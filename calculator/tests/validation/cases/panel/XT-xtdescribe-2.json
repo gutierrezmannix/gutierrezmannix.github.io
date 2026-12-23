@@ -1,0 +1,45 @@
+{
+  "id": "XT-xtdescribe-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtdescribe",
+    "where": "Remarks and examples, example 2: columns of more than one period",
+    "url": "https://www.stata.com/manuals/xtxtdescribe.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/xtdesxmpl.dta",
+  "commands": [
+    "xtdescribe, width(16)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "n": "30",
+        "T": "32",
+        "Delta(time)": "1",
+        "Span(time)": "32"
+      },
+      "rows": {
+        "30      30      31        32        32      32      32": [],
+        "21": [
+          "70.00",
+          "70.00"
+        ],
+        "4": [
+          "13.33",
+          "83.33"
+        ],
+        "3": [
+          "10.00",
+          "93.33"
+        ],
+        "2": [
+          "6.67",
+          "100.00"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The time variable is a clock time (%tc) and the file is stored xtset patient time."
+}

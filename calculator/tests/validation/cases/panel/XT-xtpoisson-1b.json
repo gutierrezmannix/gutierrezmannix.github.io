@@ -1,0 +1,33 @@
+{
+  "id": "XT-xtpoisson-1b",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtpoisson",
+    "where": "Remarks and examples, example 1: fixed-effects model",
+    "url": "https://www.stata.com/manuals/xtxtpoisson.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/ships.dta",
+  "commands": ["xtset ship", "xtpoisson accident op_75_79 co_65_69 co_70_74 co_75_79, exp(service) irr fe"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "34",
+        "Number of groups": "5",
+        "min": "6",
+        "avg": "6.8",
+        "max": "7",
+        "Wald chi2(4)": "48.44",
+        "Log likelihood": "-54.641859",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "op_75_79": ["1.468831", ".1737218", "3.25", "0.001", "1.164926", "1.852019"],
+        "co_65_69": ["2.008002", ".3004803", "4.66", "0.000", "1.497577", "2.692398"],
+        "co_70_74": ["2.26693", ".384865", "4.82", "0.000", "1.625274", "3.161912"],
+        "co_75_79": ["1.573695", ".3669393", "1.94", "0.052", ".9964273", "2.485397"]
+      }
+    }
+  ],
+  "status": "ok"
+}

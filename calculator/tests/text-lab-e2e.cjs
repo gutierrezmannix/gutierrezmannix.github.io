@@ -20,7 +20,7 @@ const open = async (pageUrl, file) => {
 const shot = async (p, path) => { const el = p.locator('.tl'); await el.screenshot({ path }); };
 const waitIdle = async (p, ms) => { await p.waitForFunction(() => !document.querySelector('.tl-pending'), null, { timeout: ms || 60000 }).catch(() => {}); await p.waitForTimeout(600); };
 (async () => {
-  for (const file of (process.env.GM26_TEXT_FILES || '').split(',').filter(Boolean)) {
+  for (const file of (process.env.GM26_TEXT_FILES || require('./e2e-files.cjs').texts()).split(',').filter(Boolean)) {
   const url = path.join(__dirname, '..', 'index.html'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'gm26-')), tag = path.extname(file).slice(1);
   const { b, p, errs, external } = await open(url, file);
   const log = (...a) => console.log(tag, ...a);

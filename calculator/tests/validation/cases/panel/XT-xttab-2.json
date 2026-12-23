@@ -1,0 +1,52 @@
+{
+  "id": "XT-xttab-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xttab",
+    "where": "Remarks and examples, example 1: a time-invariant variable",
+    "url": "https://www.stata.com/manuals/xtxttab.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": [
+    "xttab race"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "(n": "4711"
+      },
+      "rows": {
+        "White": [
+          "20180",
+          "70.72",
+          "3329",
+          "70.66",
+          "100.00"
+        ],
+        "Black": [
+          "8051",
+          "28.22",
+          "1325",
+          "28.13",
+          "100.00"
+        ],
+        "Other": [
+          "303",
+          "1.06",
+          "57",
+          "1.21",
+          "100.00"
+        ],
+        "Total": [
+          "28534",
+          "100.00",
+          "4711",
+          "100.00",
+          "100.00"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

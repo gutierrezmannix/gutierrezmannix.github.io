@@ -1,0 +1,40 @@
+{
+  "id": "XT-xtpoisson-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtpoisson",
+    "where": "Remarks and examples, example 2: population-averaged model with vce(robust)",
+    "url": "https://www.stata.com/manuals/xtxtpoisson.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/ships.dta",
+  "commands": ["xtset ship", "xtpoisson accident op_75_79 co_65_69 co_70_74 co_75_79, exp(service) pa vce(robust) eform"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "34",
+        "Number of groups": "5",
+        "min": "6",
+        "avg": "6.8",
+        "max": "7",
+        "Wald chi2(4)": "252.94",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000",
+        "Iteration 1:  Tolerance": ".04083192",
+        "Iteration 2:  Tolerance": ".00270188",
+        "Iteration 3:  Tolerance": ".00030663",
+        "Iteration 4:  Tolerance": ".00003466",
+        "Iteration 5:  Tolerance": "3.891e-06",
+        "Iteration 6:  Tolerance": "4.359e-07"
+      },
+      "rows": {
+        "op_75_79": ["1.483299", ".1197901", "4.88", "0.000", "1.266153", "1.737685"],
+        "co_65_69": ["2.038477", ".1809524", "8.02", "0.000", "1.712955", "2.425859"],
+        "co_70_74": ["2.643467", ".4093947", "6.28", "0.000", "1.951407", "3.580962"],
+        "co_75_79": ["1.876656", ".33075", "3.57", "0.000", "1.328511", "2.650966"],
+        "_cons": [".0010255", ".0000721", "-97.90", "0.000", ".0008935", ".001177"]
+      }
+    }
+  ],
+  "status": "ok"
+}

@@ -76,7 +76,9 @@
   // %th, %tw, %ty, %tc (15jan2020 13:45:00)
   cdFmtDate(v, f, pad) {
     const g = String(f).trim(), left = g[1] === '-', kd = g.replace(/^%-?/, '%'), kind = kd[1] === 'd' ? 'd' : kd[2], w = pad ? this.cdDateCodes(kind, kd, null).length : 0;
-    const t = !Number.isFinite(v) ? '.' : this.cdDateCodes(kind, kd, v); return pad ? (left ? t.padEnd(w) : t.padStart(w)) : t;
+    // build .155: a number that is no date in this unit (milliseconds under %td) stays a number; it was a JavaScript error
+    const far = Math.abs(v) > { d: 2.94e6, c: 2.54e14, C: 2.54e14, w: 420000, m: 97000, q: 32300, h: 16200, y: 1e9 }[kind];
+    const t = !Number.isFinite(v) ? '.' : far ? this.stataG(v) : this.cdDateCodes(kind, kd, v); return pad ? (left ? t.padEnd(w) : t.padStart(w)) : t;
   }
   // build .154: every code of [D] Datetime display formats, for %tw %tm %tq %th %ty too (%tmMon_CCYY, %tqCCYY!Qq). v null
   // gives the widest text the format can print, to which display pads (Wednesday 15 January 2020 in 27 columns)
@@ -509,7 +511,7 @@
   // the command of a model with the declared bases written out
   cdFvText(s) {
     const raw = this._raw, on = raw && raw.cols.some(c => c.fv && c.fv.base && !/^(default|first)$/.test(c.fv.base)); if (!on) return s;
-    if (!/(?:^|:\s*)(reg(r|re|res|ress)?|logi(t|s|st|sti|stic)?|prob(i|it)?|olog(i|it)?|oprob(i|it)?|mlog(i|it)?|poisson|nbreg|zip|zinb|tpoisson|tnbreg|glm|areg|xtreg|mixed|xtmixed|melogit|mepoisson|menbreg|qreg|stcox|streg|newey|prais|lasso|elasticnet)\s/i.test(s)) return s;
+    if (!/(?:^|:\s*)(reg(r|re|res|ress)?|logi(t|s|st|sti|stic)?|prob(i|it)?|olog(i|it)?|oprob(i|it)?|mlog(i|it)?|poisson|nbreg|zip|zinb|tpoisson|tnbreg|glm|areg|xtreg|xtlogit|xtprobit|xtpoisson|xtgee|xtpcse|xtgls|clogit|mixed|xtmixed|melogit|mepoisson|menbreg|qreg|stcox|streg|newey|prais|lasso|elasticnet)\s/i.test(s)) return s;
     const pre = v => { const r = this.cxVarFind(v), c = r && raw.cols[raw.names.indexOf(r)], b = c && c.fv && c.fv.base; return !b || /^(default|first)$/.test(b) ? '' : b === 'last' ? 'ib(last).' : b === 'frequent' ? 'ib(freq).' : b === 'none' ? 'ibn.' : 'ib' + b + '.'; };
     return s.split(/("[^"]*")/).map((t, k) => k % 2 ? t : t.replace(/(^|[\s(|,])i\.\(([^()]*)\)/g, (m, a, L) => L.trim().split(/\s+/).some(pre) ? a + L.trim().split(/\s+/).map(v => 'i.' + v).join(' ') : m)
       .replace(/(^|[\s(|,])([A-Za-z_][\w.]*(?:##?[A-Za-z_\d][\w.]*)+)/g, (m, a, x) => a + x.split(/(##?)/).map(q => /^#/.test(q) ? q : /^i\./i.test(q) ? (pre(q.slice(2)) || 'i.') + q.slice(2) : /\./.test(q) ? q : pre(q) + q).join(''))
@@ -554,13 +556,22 @@
   }
 
   // ---------- the timelines: xtline y [, overlay] and twoway line / area y t [, by(g)]
+  // build .155: xtline varlist [if] [in] [, i() t() overlay titles byopts()] ([XT] xtline): every panel in the panel variable's order
+  // (overlay drew the 10 with the most rows), the setting of a .dta file that was saved xtset, in ranges, several variables, titles;
+  // what the chart does not show is named
   cdXtline(s) {
-    const S = this.state, P = this.cdSplit(s), O = P.O, ys = this.cxVarlist(P.body.replace(/^xtline\s*/i, '')); if (ys.bad.length) return 'variable ' + ys.bad[0] + ' not found'; if (!ys.vars.length) return 'xtline: use  xtline y, overlay  (after xtset panel time)';
-    const t = O.t || O.tvar ? this.cxVarFind(O.t || O.tvar) : S.tsT, g = O.i || O.ivar ? this.cxVarFind(O.i || O.ivar) : S.tsU;
-    if (!t || !g) return 'xtline needs the panel and the time: xtset panel time first, or xtline y, i(panel) t(time)';
-    const y = ys.vars[0], note = ys.vars.length > 1 ? 'note: one variable is drawn here (' + y + '); ' + ys.vars.slice(1).join(' ') + (ys.vars.length > 2 ? ' are' : ' is') + ' left out' : '';
-    return this.cdLineChart(s, O.overlay ? 'line' : 'panel', t, y, g, P.ifs, note);
+    const P = this.cdSplit(s), O = P.O; if (P.wv) return 'weights not allowed'; const T = P.body.replace(/^xtline\s*/i, '').trim(); if (!T) return 'varlist required\n(after  xtset panel time :  xtline y  or  xtline y, overlay)';
+    if (/^(?:[LFDS]\d*)+[.(]|\s(?:[LFDS]\d*)+[.(]/i.test(T)) return 'time-series operators are not drawn here — generate a new variable first, e.g.  generate d_y = D.y  then  xtline d_y'; const ys = this.cxVarlist(T); if (ys.bad.length) return 'variable ' + ys.bad[0] + ' not found';
+    const io = O.i !== undefined ? O.i : O.ivar, to = O.t !== undefined ? O.t : O.tvar, has = f => Object.keys(O).some(k => f.startsWith(k) && k.length >= 4), ov = has('overlay'); let g, t;
+    if (io !== undefined || to !== undefined) { if (io === undefined || to === undefined) return 'options i() and t() must be specified together'; g = this.cxVarFind(String(io).trim()); t = this.cxVarFind(String(to).trim()); if (!g || !t) return 'variable ' + String(g ? to : io).trim() + ' not found'; } else { const x = this.xtPanel(true); g = x.id; t = x.t; }
+    if (ov && ys.vars.length > 1) return 'too many variables specified\n(overlay draws one variable, a line for each panel)'; const bad = ys.vars.find(v => !this.cdNum(v)); if (bad) return bad + ' is not numeric'; const vs = ys.vars.slice(0, 4), notes = ys.vars.length > 4 ? ['note: the first 4 variables are drawn here'] : [];
+    const ifs = this.cdIfIn(P), mk = ifs ? this.ceIfMask(ifs, null) : this.cxMaskFor([]), G = this.ceFac(g), ta = this.ctDateNum(t) || this.ceNumA(t), Y = vs.map(v => this.ceNumA(v)), codes = new Set(); for (let r = 0; r < ta.length; r++) if ((!mk || mk[r]) && this.ceOk(G.a[r]) && Number.isFinite(ta[r]) && Y.some(a => Number.isFinite(a[r]))) codes.add(G.a[r]);
+    if (!codes.size) return 'no observations'; const L = [...codes].sort((a, b) => G.num ? a - b : String(a) < String(b) ? -1 : 1).map(c => this.ceLevLab(g, c)), max = ov ? 40 : 24; if (L.length > max) notes.push('note: the first ' + max + ' of the ' + this.fmtN(L.length) + ' panels are drawn here; choose others with an if, for example  if ' + g + ' > ' + (G.num ? this.cqNum([...codes].sort((a, b) => a - b)[max - 1]) : '…') + ', or on the Charts page');
+    const c = { ys: vs.slice(1), sel: L.slice(0, max), grp: { [g]: 'each' }, legend: 'auto' }, lab = v => { const q = this._raw.labels[this._raw.names.indexOf(v)]; return q ? String(q) : v; }, tl = lab(vs[0]) + (vs.length > 1 ? ' and others' : ''), auto = { title: tl + ', by ' + lab(g), ylabel: vs.length > 1 ? 'Value' : lab(vs[0]) };
+    return this.cdLineChart(s, ov ? 'line' : 'panel', t, vs[0], g, ifs, notes.join('\n'), O, c, auto, [['overlay', 4], ['i', 1], ['t', 1], ['ivar', 4], ['tvar', 4], ['byopts', 5]]);
   }
+  // an if and an in as one condition; in counts the rows in use, as sort left them
+  cdIfIn(P) { if (!P.inr) return P.ifs; const [lo, hi] = this.exIn(P.inr, this.exRows().length), n = 'inrange(_n, ' + lo + ', ' + hi + ')'; return P.ifs ? '(' + P.ifs + ') & ' + n : n; }
   // one line or area over time (twoway line y t, twoway (area y t), … by(g)); other twoway shapes go on to the
   // console's own twoway reading
   cdTwMatch(s) { const b = this.cdSplit(s).body; return /^\w+\s+\(?\s*(line|area)\s+[A-Za-z_]\w*\s+[A-Za-z_]\w*\s*\)?\s*$/i.test(b) || !!this.cdTwMany(b); }
@@ -572,16 +583,20 @@
       this.pushLog({ t: 'stata', stata: shown || s, r: 'matplot(df$' + t + ', df[, c(' + ys.map(v => JSON.stringify(v)).join(', ') + ')], type = "l")', tbl: '', res: '' }); this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s, tab: 'plots', plotKind: 'line', pX: t, pY: ys[0], pYs: ys.slice(1), pG: '', pGSel: [], pT0: '', pT1: '', mfMobile: 'analysis', csPages: { ...(this.state.csPages || {}), line: { ...((this.state.csPages || {}).line || {}), x: t, y: ys[0], ys: ys.slice(1), group: '' } } }); return; }   // build .154: the page draws the other variables too (its More outcomes)
     const y = this.cxVarFind(m[2]), t = this.cxVarFind(m[3]); if (!y) return 'variable ' + m[2] + ' not found'; if (!t) return 'variable ' + m[3] + ' not found';
     const byv = O.by && O.by !== true ? this.cxVarFind(String(O.by).split(/[\s,]/)[0]) : null; if (O.by && !byv) return 'variable ' + O.by + ' not found';
-    return this.cdLineChart(s, byv ? 'panel' : m[1].toLowerCase() === 'area' ? 'area' : 'line', t, y, byv, P.ifs, '');
+    return this.cdLineChart(s, byv ? 'panel' : m[1].toLowerCase() === 'area' ? 'area' : 'line', t, y, byv, this.cdIfIn(P), '', O, null, null, [['by', 2], ['sort', 4]]);
   }
-  cdLineChart(s, kind, t, y, g, ifs, note) {
+  // O: the options typed; more: settings of the page; auto: its titles when none is typed; known: the options read elsewhere
+  cdLineChart(s, kind, t, y, g, ifs, note, O, more, auto, known) {
     const raw = this._raw, ty = raw.cols[raw.names.indexOf(y)]; if (!ty || ty.k !== 'n') return y + ' is not numeric';
     // build .146: the typed if applies to the chart, for this command only (it was checked, then left out)
     const patch = {}; if (ifs) { const e = this.cdScope({ ifs }, patch); if (e) return e; }
     // a date variable is drawn in its own unit, as Stata draws it (months for %tm, days for %td …)
-    const cfg = { x: t, y, ys: [], group: g || '' }, fk = this.cbDateFmt ? this.cbDateFmt(t) : ''; if (fk) cfg.tstep = { d: 'day', c: 'day', w: 'week', m: 'month', q: 'quarter', y: 'year' }[fk];
+    // build .155: titles come from this command (title(), ytitle() …), not from the one before; the other options are named
+    const cfg = Object.assign({ x: t, y, ys: [], group: g || '', sel: [], title: '', subtitle: '', xlabel: '', ylabel: '', source2: '' }, more || {}), fk = this.cbDateFmt ? this.cbDateFmt(t) : ''; if (fk) cfg.tstep = { d: 'day', c: 'day', w: 'week', m: 'month', q: 'quarter', y: 'year' }[fk];
+    if (O) { const o = Object.assign({}, O), lk = Object.keys(o).find(k => /^leg(e(nd?)?)?$/.test(k)); if (lk && /^off$/i.test(String(o[lk]).trim())) { cfg.legend = 'none'; delete o[lk]; } else cfg.legend = 'auto'; const bk = Object.keys(o).find(k => 'byopts'.startsWith(k) && k.length >= 5), lost = this.cdLook(o, cfg, known); if (bk && o[bk] !== true) { const l2 = this.cdLook(this.cxOpts(String(o[bk])), cfg, []); if (l2) note = note ? note + '\n' + l2 : l2; } if (lost) note = note ? note + '\n' + lost : lost; }
+    if (auto) for (const k of Object.keys(auto)) if (!cfg[k]) cfg[k] = auto[k];
     this.cpArm && this.cpArm('typed');
-    this.setState(st => ({ ...patch, tab: 'plots', plotKind: kind, pX: t, pY: y, pYs: [], mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
+    this.setState(st => ({ ...patch, tab: 'plots', plotKind: kind, pX: t, pY: y, pYs: cfg.ys, mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
     if (note) this.pushLog({ t: 'stata', stata: s, r: '# see the chart', tbl: note, res: '' });
   }
   // ---------- build .146: graphs that open a Charts page, drawn as Stata draws them (src/chart-builder.js)
@@ -851,25 +866,27 @@
   // the return code Stata gives an error message (_rc after capture); 198, invalid syntax, for the rest
   exRc(msg) {
     const t = String(msg || ''), m = /\br\((\d+)\)/.exec(t); if (m) return +m[1];
-    const T = [[/not sorted/, 5], [/assertion is false|no action taken|Type reshape error/, 9], [/\(null assertion\)/, 8], [/=exp not allowed/, 101], [/recode only allows/, 108], [/ambiguous abbreviation/, 111], [/varlist (required|needed)/, 100], [/too few variables/, 102], [/too many variables/, 103], [/not possible with numeric variable|not a string variable/, 107], [/not possible with string/, 108],
+    // build .155: Stata's own words decide, the first lines; the hint in parentheses after them only when they say nothing
+    const T = [[/factor variables may not contain/, 452], [/no such variables/, 111], [/predict needs a new variable name/, 100], [/stochastic quantities other than e\(b\)/, 498], [/likelihood information not found/, 321], [/observations differ:/, 498], [/string variables may not be used as factor variables/, 109], [/not found in list of covariates|is not supported by svy/, 322], [/data not set up for svy/, 119], [/^variable .* not found$/, 111], [/time variable not set, use tsset/, 111], [/outcome does not vary/, 2000], [/must be greater than or equal to zero|panels must be balanced/, 459], [/not sorted/, 5], [/assertion is false|no action taken|Type reshape error/, 9], [/\(null assertion\)/, 8], [/^(varlist|using|if|in range|= ?exp) not allowed|=exp not allowed|weights? not allowed|operators not allowed/, 101], [/not nested within clusters/, 498], [/recode only allows/, 108], [/ambiguous abbreviation/, 111], [/varlist (required|needed)/, 100], [/too few variables/, 102], [/too many variables/, 103], [/not possible with numeric variable|not a string variable/, 107], [/not possible with string/, 108],
       [/type mismatch|not allowed with statistic|string variables? not allowed|is text\b|is not numeric|needs numbers/, 109], [/already defined|already exists/, 110], [/no xij variables found/, 111], [/estimates? not found|run a (regression|model)|Run a regression/i, 301], [/\[.*\] not found|not found|is not a variable|Not (a )?variables?:|no variables defined/, 111],
-      [/invalid numlist|not a valid numlist/, 121], [/expression too long/, 130], [/is not closed|unbalanced parenthes|too (few|many) ('\)'|quotes)/, 132], [/unknown function/, 133], [/too many values|too many (sum of )?rows/, 134], [/invalid attempt to modify label/, 180], [/may not (be )?label/, 181], [/may not be combined with '?by/, 190], [/is not a Stata command|unrecognized/, 199],
-      [/may not use noninteger/, 401], [/negative weights/, 402], [/groups? found, .*(required|allowed)/, 420], [/repeated time values/, 451], [/convergence not achieved/, 430], [/uniquely identify|should never be missing|constant within|not unique within|must contain only integer|time variable not set|panel variable not set/, 459], [/already preserved/, 621], [/nothing to restore/, 622],
+      [/invalid numlist|not a valid numlist/, 121], [/expression too long/, 130], [/is not closed|unbalanced parenthes|too (few|many) ('[()]'|quotes)/, 132], [/unknown function/, 133], [/too many values|too many (sum of )?rows/, 134], [/invalid attempt to modify label/, 180], [/may not (be )?label/, 181], [/may not be combined with '?by\b/, 190], [/is not a Stata command|unrecognized/, 199],
+      [/may not use noninteger/, 401], [/negative weights/, 402], [/groups? found, .*(required|allowed)/, 420], [/repeated time values|time values with period less than/, 451], [/convergence not achieved/, 430], [/uniquely identify|should never be missing|constant within|not unique within|must contain only integer|time variable not set|panel variable not set/, 459], [/already preserved/, 621], [/nothing to restore/, 622],
       [/no observations/, 2000], [/insufficient observations/, 2001], [/does not exist/, 111]];
-    for (const [re, c] of T) if (re.test(t)) return c; return 198;
+    const own = t.split('\n').reduce((L, l) => { if (!L.end && L.n && /^\s*\(/.test(l)) L.end = true; if (!L.end) { L.t += (L.n ? '\n' : '') + l; L.n++; } return L; }, { t: '', n: 0, end: false }).t;
+    for (const x of own === t ? [t] : [own, t]) for (const [re, c] of T) if (re.test(x)) return c; return 198;
   }
   // r(), e(), c(), _b[], _se[], scalar() and scalars by name, put into an expression as their values (outside "text");
   // text results (r(varlist), e(cmd), c(filename)) go in as quoted text. A variable wins over a scalar with its name.
   exFill(src, strict) {
     const raw = this._raw, Sc = this.cqStore('S'), names = Object.keys(Sc).filter(k => !raw || !raw.names.includes(k)), R = this._cpR || {};
-    const lit = v => typeof v === 'string' ? '"' + v.replace(/"/g, '') + '"' : typeof v === 'number' && Number.isFinite(v) ? (v < 0 ? '(' + v + ')' : String(v)) : '.';
+    const held = [], lit = v => typeof v === 'string' ? (held.push('"' + v.replace(/"/g, '') + '"'), '\u0001' + (held.length - 1) + '\u0001') : typeof v === 'number' && Number.isFinite(v) ? (v < 0 ? '(' + v + ')' : String(v)) : '.';
     return String(src).split(/("[^"]*")/).map((t, k) => {
       if (k % 2) return t;
       t = t.replace(/\b(_b|_se)\[([^\]]*)\]/g, (m, kd, x) => { const v = this.cqCoef(x, kd === '_se'); if (v === undefined) throw new Error(this.ceE && this.ceE() ? '[' + x.trim() + '] not found' : 'last estimates not found'); return lit(v); })
         .replace(/\bscalar\(\s*([A-Za-z_]\w*)\s*\)/g, (m, n) => n in Sc ? lit(Sc[n]) : (() => { throw new Error(n + ' not found'); })())
         .replace(/\be\(\s*(?!sample\s*\))(\w+)\s*\)/g, (m, n) => { const v = this.exE(n); return v === undefined ? '.' : lit(v); }).replace(/\br\(\s*(\w+)\s*\)/g, (m, n) => R[n] === undefined ? '.' : lit(R[n])).replace(/\bc\(\s*(\w+)\s*\)/g, (m, n) => { const v = this.exC(n); return v === undefined ? '""' : lit(v); });
       for (const nm of names) t = t.replace(new RegExp('(^|[^\\w.])' + nm + '(?![\\w(\\[])', 'g'), (m, a) => a + lit(Sc[nm]));
-      return t;
+      return t.replace(/\u0001(\d+)\u0001/g, (m, q) => held[q]);   // build .155: a text put in is not read again: e(cmdline) held c(ar1), which was taken for a c() value
     }).join('');
   }
   exE(n) { const o = this.cqEres(); return n in o ? o[n] : this.tqEmac()[n]; }

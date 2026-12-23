@@ -1,0 +1,27 @@
+{
+  "id": "XT-xtprobitpost-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtprobit postestimation",
+    "where": "Remarks and examples, example 1: average marginal effects after the population-averaged model",
+    "url": "https://www.stata.com/manuals/xtxtprobitpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtset idcode year", "quietly xtprobit union age grade i.not_smsa south##c.year, pa", "margins, dydx(*)"],
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "26,200"
+      },
+      "rows": {
+        "age": [".0025337", ".0015035", "1.69", "0.092", "-.0004132", ".0054805"],
+        "grade": [".0094109", ".0017566", "5.36", "0.000", ".005968", ".0128537"],
+        "1.not_smsa": ["-.0199744", ".0075879", "-2.63", "0.008", "-.0348464", "-.0051023"],
+        "1.south": ["-.0910805", ".0073315", "-12.42", "0.000", "-.10545", "-.076711"],
+        "year": ["-.000938", ".0015413", "-0.61", "0.543", "-.0039589", ".0020828"]
+      }
+    }
+  ],
+  "status": "ok"
+}

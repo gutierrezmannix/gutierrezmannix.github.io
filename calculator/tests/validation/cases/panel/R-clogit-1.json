@@ -1,0 +1,28 @@
+{
+  "id": "R-clogit-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] clogit",
+    "where": "Remarks and examples, example 1",
+    "url": "https://www.stata.com/manuals/rclogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/clogitid.dta",
+  "commands": ["clogit y x1 x2, group(id)"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "369",
+        "LR chi2(2)": "9.07",
+        "Prob > chi2": "0.0107",
+        "Log likelihood": "-123.41386",
+        "Pseudo R2": "0.0355"
+      },
+      "rows": {
+        "x1": [".653363", ".2875215", "2.27", "0.023", ".0898312", "1.216895"],
+        "x2": [".0659169", ".0449555", "1.47", "0.143", "-.0221943", ".1540281"]
+      }
+    }
+  ],
+  "status": "ok"
+}

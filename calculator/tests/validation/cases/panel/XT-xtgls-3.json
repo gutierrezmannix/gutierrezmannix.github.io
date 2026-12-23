@@ -1,0 +1,65 @@
+{
+  "id": "XT-xtgls-3",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgls",
+    "where": "Remarks and examples, example 3: iterated GLS",
+    "url": "https://www.stata.com/manuals/xtxtgls.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/invest2.dta",
+  "commands": [
+    "xtgls invest market stock, panels(correlated) igls"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "100",
+        "Number of groups": "5",
+        "Time periods": "20",
+        "Estimated covariances": "15",
+        "Estimated autocorrelations": "0",
+        "Estimated coefficients": "3",
+        "Wald chi2(2)": "558.51",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-515.4222"
+      },
+      "rows": {
+        "Iteration 1:  Tolerance =": [
+          ".2127384"
+        ],
+        "Iteration 2:  Tolerance =": [
+          ".22817"
+        ],
+        "Iteration 1046: Tolerance =": [
+          "1.000e-07"
+        ],
+        "market": [
+          ".023631",
+          ".004291",
+          "5.51",
+          "0.000",
+          ".0152207",
+          ".0320413"
+        ],
+        "stock": [
+          ".1709472",
+          ".0152526",
+          "11.21",
+          "0.000",
+          ".1410526",
+          ".2008417"
+        ],
+        "_cons": [
+          "-2.216508",
+          "1.958845",
+          "-1.13",
+          "0.258",
+          "-6.055774",
+          "1.622759"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

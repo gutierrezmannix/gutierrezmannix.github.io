@@ -1,0 +1,45 @@
+{
+  "id": "XT-xttab-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xttab",
+    "where": "Remarks and examples, example 1: xttab",
+    "url": "https://www.stata.com/manuals/xtxttab.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": [
+    "xttab msp"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "(n": "4711"
+      },
+      "rows": {
+        "0": [
+          "11324",
+          "39.71",
+          "3113",
+          "66.08",
+          "62.69"
+        ],
+        "1": [
+          "17194",
+          "60.29",
+          "3643",
+          "77.33",
+          "75.75"
+        ],
+        "Total": [
+          "28518",
+          "100.00",
+          "6756",
+          "143.41",
+          "69.73"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

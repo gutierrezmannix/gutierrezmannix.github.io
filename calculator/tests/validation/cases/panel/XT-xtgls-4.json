@@ -1,0 +1,58 @@
+{
+  "id": "XT-xtgls-4",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgls",
+    "where": "Remarks and examples, example 4: a common AR(1) process",
+    "url": "https://www.stata.com/manuals/xtxtgls.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/invest2.dta",
+  "commands": [
+    "xtgls invest market stock, panels(hetero) corr(ar1)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "100",
+        "Number of groups": "5",
+        "Time periods": "20",
+        "Estimated covariances": "5",
+        "Estimated autocorrelations": "1",
+        "Estimated coefficients": "3",
+        "Wald chi2(2)": "119.69",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "Correlation:   common AR(1) coefficient for all panels": [
+          "0.8651"
+        ],
+        "market": [
+          ".0744315",
+          ".0097937",
+          "7.60",
+          "0.000",
+          ".0552362",
+          ".0936268"
+        ],
+        "stock": [
+          ".2874294",
+          ".0475391",
+          "6.05",
+          "0.000",
+          ".1942545",
+          ".3806043"
+        ],
+        "_cons": [
+          "-18.96238",
+          "17.64943",
+          "-1.07",
+          "0.283",
+          "-53.55464",
+          "15.62987"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

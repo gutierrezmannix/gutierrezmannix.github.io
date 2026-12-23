@@ -1,0 +1,87 @@
+{
+  "id": "R-hausman-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] hausman",
+    "where": "Remarks and examples, example 2: independence of irrelevant alternatives after mlogit, alleqs constant",
+    "url": "https://www.stata.com/manuals/rhausman.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/sysdsn3.dta",
+  "commands": [
+    "mlogit insure age male",
+    "estimates store allcats",
+    "mlogit insure age male if insure != \"Uninsure\":insure",
+    "hausman . allcats, alleqs constant",
+    "mlogit insure age male if insure != \"Prepaid\":insure",
+    "hausman . allcats, alleqs constant"
+  ],
+  "expect": [
+    {
+      "after": 3,
+      "values": {
+        "Prob > chi2": "0.9944"
+      },
+      "rows": {
+        "age": [
+          "-.0101521",
+          "-.0100251",
+          "-.0001269"
+        ],
+        "male": [
+          ".5144003",
+          ".5095747",
+          ".0048256",
+          ".0123338"
+        ],
+        "_cons": [
+          ".2678043",
+          ".2633838",
+          ".0044205"
+        ],
+        "=": [
+          "0.08"
+        ]
+      }
+    },
+    {
+      "after": 5,
+      "rows": {
+        "age": [
+          "-.0041055",
+          "-.0051925",
+          ".001087",
+          ".0021355"
+        ],
+        "male": [
+          ".4591074",
+          ".4748547",
+          "-.0157473"
+        ],
+        "_cons": [
+          "-1.801774",
+          "-1.756843",
+          "-.0449311",
+          ".1333421"
+        ],
+        "=": [
+          "-0.18"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "male": [
+            ".4591072",
+            null,
+            "-.0157475"
+          ]
+        }
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "V_b-V_B is not positive definite in the first test; the second statistic is negative, with Stata's warning. The page behind mlogit refuses to print a model of two outcomes (Stata prints it), but the console fits it for the commands that follow, which is what hausman reads here.",
+  "allowErrors": [
+    "mlogit insure age male if insure != \"Uninsure\":insure",
+    "mlogit insure age male if insure != \"Prepaid\":insure"
+  ]
+}

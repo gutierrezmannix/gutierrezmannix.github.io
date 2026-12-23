@@ -337,7 +337,7 @@ function cbDrawXY(C, M) {
   else if (M.xTime && (o.everyX || (!years && o.everyX == null && (obsX.length <= 16 || M.xLabels))) && obsX.length <= 60) {
     const fit = xStep ? Math.max(1, Math.round(xStep)) : Math.max(1, Math.ceil(obsX.length * labW * 1.4 / PW)); xt = obsX.filter((_, i) => i % fit === 0);
   } else if (years) {
-    const lo = Math.max(Math.ceil(xr[0] - 1e-9), o.xmin !== '' && o.xmin != null && cbNum(Number(o.xmin)) ? Math.ceil(Number(o.xmin)) : obsX[0]), hi = Math.floor(xr[1] + 1e-9);
+    const lo = Math.max(Math.ceil(xr[0] - 1e-9), o.xmin !== '' && o.xmin != null && cbNum(Number(o.xmin)) ? Math.ceil(Number(o.xmin)) : Math.min(obsX[0], M.xr ? M.xr[0] : obsX[0])), hi = Math.floor(xr[1] + 1e-9);
     let st = xStep ? Math.max(1, Math.round(xStep)) : 0;
     if (!st) { for (const c of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]) { st = c; if (Math.floor((hi - lo) / c + 1) * labW * 1.4 <= PW) break; } }
     const t0 = st >= 5 ? Math.ceil(lo / st) * st : lo; // every 5, 10 … years: round years (2005, 2010 …); every 1–4: from the first year

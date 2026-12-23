@@ -1,0 +1,63 @@
+{
+  "id": "XT-xtprobit-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtprobit",
+    "where": "Remarks and examples, examples 2 and 3: population-averaged model, and with vce(robust)",
+    "url": "https://www.stata.com/manuals/xtxtprobit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtset idcode year", "xtprobit union age grade i.not_smsa south##c.year, pa", "xtprobit union age grade i.not_smsa south##c.year, pa vce(robust) nolog"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "26,200",
+        "Number of groups": "4,434",
+        "min": "1",
+        "avg": "5.9",
+        "max": "12",
+        "Wald chi2(6)": "242.57",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000",
+        "Iteration 1:  Tolerance": ".12544249",
+        "Iteration 2:  Tolerance": ".0034686",
+        "Iteration 3:  Tolerance": ".00017448",
+        "Iteration 4:  Tolerance": "8.382e-06",
+        "Iteration 5:  Tolerance": "3.997e-07"
+      },
+      "rows": {
+        "age": [".0089699", ".0053208", "1.69", "0.092", "-.0014586", ".0193985"],
+        "grade": [".0333174", ".0062352", "5.34", "0.000", ".0210966", ".0455382"],
+        "1.not_smsa": ["-.0715717", ".027543", "-2.60", "0.009", "-.1255551", "-.0175884"],
+        "1.south": ["-1.017368", ".207931", "-4.89", "0.000", "-1.424905", "-.6098308"],
+        "year": ["-.0062708", ".0055314", "-1.13", "0.257", "-.0171122", ".0045706"],
+        "1": [".0086294", ".00258", "3.34", "0.001", ".0035727", ".013686"],
+        "_cons": ["-.8670997", ".294771", "-2.94", "0.003", "-1.44484", "-.2893592"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "26,200",
+        "Number of groups": "4,434",
+        "min": "1",
+        "avg": "5.9",
+        "max": "12",
+        "Wald chi2(6)": "156.33",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "age": [".0089699", ".0051169", "1.75", "0.080", "-.001059", ".0189988"],
+        "grade": [".0333174", ".0076425", "4.36", "0.000", ".0183383", ".0482965"],
+        "1.not_smsa": ["-.0715717", ".0348659", "-2.05", "0.040", "-.1399076", "-.0032359"],
+        "1.south": ["-1.017368", ".3026981", "-3.36", "0.001", "-1.610645", "-.4240906"],
+        "year": ["-.0062708", ".0055745", "-1.12", "0.261", "-.0171965", ".0046549"],
+        "1": [".0086294", ".0037866", "2.28", "0.023", ".0012078", ".0160509"],
+        "_cons": ["-.8670997", ".3243959", "-2.67", "0.008", "-1.502904", "-.2312955"]
+      }
+    }
+  ],
+  "status": "ok"
+}

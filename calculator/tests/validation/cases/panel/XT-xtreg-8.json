@@ -11,6 +11,193 @@
     "xtset idcode year",
     "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, cre"
   ],
-  "status": "gap",
-  "note": "nlswork.dta is stored xtset idcode year; the xtset line is added because the calculator does not read the stored setting. The command cannot run as typed: (from build .122 abbreviations such as ln_w work) factor-variable interactions (c.age#c.age) and the single-level indicator 2.race are refused ('interactions (#) are not available with xtreg here'). Also missing: the correlated random-effects estimator (xtreg, cre) and estat mundlak."
+  "status": "ok",
+  "note": "The numbers are those of the Stata 19 log of this command (the manual prints the same). NOT compared: corr(xit_vars*b, xt_means*γ), 0.3941 in Stata. The formula the manual gives, corr(x_it b, xbar_i γ) over the observations, is 0.3502 here (checked in R), and no variant tried gives Stata's number.",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "28,091",
+        "Number of groups": "4,697",
+        "Within": "0.1727",
+        "Between": "0.4899",
+        "Overall": "0.3800",
+        "min": "1",
+        "avg": "6.0",
+        "max": "15",
+        "Wald chi2(10)": "5984.86",
+        "Prob > chi2": "0.0000",
+        "chi2(8)": "151.6234"
+      },
+      "rows": {
+        "grade": [
+          ".0610924",
+          ".0019795",
+          "30.86",
+          "0.000",
+          ".0572127",
+          ".0649722"
+        ],
+        "age": [
+          ".0359987",
+          ".0033749",
+          "10.67",
+          "0.000",
+          ".029384",
+          ".0426134"
+        ],
+        "c.age#c.age": [
+          "-.000723",
+          ".0000531",
+          "-13.62",
+          "0.000",
+          "-.000827",
+          "-.000619"
+        ],
+        "ttl_exp": [
+          ".0334668",
+          ".0029553",
+          "11.32",
+          "0.000",
+          ".0276745",
+          ".039259"
+        ],
+        "c.ttl_exp": [
+          ".0002163",
+          ".0001273",
+          "1.70",
+          "0.089",
+          "-.0000332",
+          ".0004658"
+        ],
+        "tenure": [
+          ".0357539",
+          ".0018424",
+          "19.41",
+          "0.000",
+          ".0321428",
+          ".039365"
+        ],
+        "c.tenure": [
+          "-.0019701",
+          ".0001246",
+          "-15.82",
+          "0.000",
+          "-.0022142",
+          "-.001726"
+        ],
+        "Black": [
+          "-.0603623",
+          ".0102465",
+          "-5.89",
+          "0.000",
+          "-.0804451",
+          "-.0402795"
+        ],
+        "not_smsa": [
+          "-.0890108",
+          ".0094992",
+          "-9.37",
+          "0.000",
+          "-.1076289",
+          "-.0703926"
+        ],
+        "south": [
+          "-.0606309",
+          ".0108948",
+          "-5.57",
+          "0.000",
+          "-.0819844",
+          "-.0392774"
+        ],
+        "_cons": [
+          ".311389",
+          ".1282604",
+          "2.43",
+          "0.015",
+          ".0600033",
+          ".5627747"
+        ],
+        "grade @2": [
+          "0"
+        ],
+        "age @2": [
+          "-.0021612",
+          ".009836",
+          "-0.22",
+          "0.826",
+          "-.0214394",
+          ".017117"
+        ],
+        "c.age#c.age @2": [
+          ".0001041",
+          ".0001603",
+          "0.65",
+          "0.516",
+          "-.0002102",
+          ".0004184"
+        ],
+        "ttl_exp @2": [
+          "-.0194687",
+          ".0065442",
+          "-2.97",
+          "0.003",
+          "-.032295",
+          "-.0066424"
+        ],
+        "c.ttl_exp @2": [
+          ".0004933",
+          ".0003588",
+          "1.38",
+          "0.169",
+          "-.0002098",
+          ".0011965"
+        ],
+        "tenure @2": [
+          ".0317887",
+          ".0064167",
+          "4.95",
+          "0.000",
+          ".0192122",
+          ".0443651"
+        ],
+        "c.tenure @2": [
+          "-.0007977",
+          ".0004349",
+          "-1.83",
+          "0.067",
+          "-.00165",
+          ".0000547"
+        ],
+        "Black @2": [
+          "0"
+        ],
+        "not_smsa @2": [
+          "-.0982075",
+          ".0144899",
+          "-6.78",
+          "0.000",
+          "-.1266072",
+          "-.0698077"
+        ],
+        "south @2": [
+          "-.0405623",
+          ".0147223",
+          "-2.76",
+          "0.006",
+          "-.0694174",
+          "-.0117072"
+        ],
+        "sigma_u": [
+          ".25790526"
+        ],
+        "sigma_e": [
+          ".29068923"
+        ],
+        "rho": [
+          ".44045273"
+        ]
+      }
+    }
+  ]
 }

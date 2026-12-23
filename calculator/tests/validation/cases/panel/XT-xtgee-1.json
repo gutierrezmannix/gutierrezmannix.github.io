@@ -1,0 +1,38 @@
+{
+  "id": "XT-xtgee-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgee",
+    "where": "Remarks and examples, example 1: ordinary least squares by corr(independent)",
+    "url": "https://www.stata.com/manuals/xtxtgee.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork2.dta",
+  "commands": ["xtset idcode year", "xtgee ln_w grade age c.age#c.age, corr(indep) nmp"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "16,085",
+        "Number of groups": "3,913",
+        "min": "1",
+        "avg": "4.1",
+        "max": "9",
+        "Wald chi2(3)": "4241.04",
+        "Scale parameter": ".1408958",
+        "Prob > chi2": "0.0000",
+        "Pearson chi2(16081)": "2265.75",
+        "Deviance": "2265.75",
+        "Dispersion (Pearson)": ".1408958",
+        "Dispersion": ".1408958"
+      },
+      "rows": {
+        "grade": [".0724483", ".0014229", "50.91", "0.000", ".0696594", ".0752372"],
+        "age": [".1064874", ".0083644", "12.73", "0.000", ".0900935", ".1228812"],
+        "c.age#c.age": ["-.0016931", ".0001655", "-10.23", "0.000", "-.0020174", "-.0013688"],
+        "_cons": ["-.8681487", ".1024896", "-8.47", "0.000", "-1.069025", "-.6672728"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The change of the coefficients in the only iteration (8.379e-13 in the source) is rounding error."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "XT-xtgee-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgee",
+    "where": "Remarks and examples, example 2: equal-correlation linear model, and with vce(robust)",
+    "url": "https://www.stata.com/manuals/xtxtgee.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork2.dta",
+  "commands": ["xtset idcode year", "xtgee ln_w grade age c.age#c.age, nolog", "xtgee ln_w grade age c.age#c.age, vce(robust) nolog"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "16,085",
+        "Number of groups": "3,913",
+        "min": "1",
+        "avg": "4.1",
+        "max": "9",
+        "Wald chi2(3)": "2918.26",
+        "Scale parameter": ".1416586",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "grade": [".0717731", ".00211", "34.02", "0.000", ".0676377", ".0759086"],
+        "age": [".1077645", ".006885", "15.65", "0.000", ".0942701", ".1212589"],
+        "c.age#c.age": ["-.0016381", ".0001362", "-12.03", "0.000", "-.001905", "-.0013712"],
+        "_cons": ["-.9480449", ".0869277", "-10.91", "0.000", "-1.11842", "-.7776698"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "16,085",
+        "Number of groups": "3,913",
+        "min": "1",
+        "avg": "4.1",
+        "max": "9",
+        "Wald chi2(3)": "2031.28",
+        "Scale parameter": ".1416586",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "grade": [".0717731", ".0023341", "30.75", "0.000", ".0671983", ".0763479"],
+        "age": [".1077645", ".0098097", "10.99", "0.000", ".0885379", ".1269911"],
+        "c.age#c.age": ["-.0016381", ".0001964", "-8.34", "0.000", "-.002023", "-.0012532"],
+        "_cons": ["-.9480449", ".1195009", "-7.93", "0.000", "-1.182262", "-.7138274"]
+      }
+    }
+  ],
+  "status": "ok"
+}

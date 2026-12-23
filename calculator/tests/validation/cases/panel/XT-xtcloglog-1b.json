@@ -1,0 +1,65 @@
+{
+  "id": "XT-xtcloglog-1b",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtcloglog",
+    "where": "Remarks and examples, example 1: population-averaged model, and with vce(robust)",
+    "url": "https://www.stata.com/manuals/xtxtcloglog.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtset idcode year", "xtgee union age grade not_smsa south##c.year, family(binomial) link(cloglog)", "xtgee union age grade not_smsa south##c.year, family(binomial) link(cloglog) vce(robust) nolog"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "26,200",
+        "Number of groups": "4,434",
+        "min": "1",
+        "avg": "5.9",
+        "max": "12",
+        "Wald chi2(6)": "234.66",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000",
+        "Iteration 1:  Tolerance": ".11878399",
+        "Iteration 2:  Tolerance": ".01424628",
+        "Iteration 3:  Tolerance": ".00075278",
+        "Iteration 4:  Tolerance": ".00003195",
+        "Iteration 5:  Tolerance": "1.661e-06",
+        "Iteration 6:  Tolerance": "8.308e-08"
+      },
+      "rows": {
+        "age": [".0153737", ".0081156", "1.89", "0.058", "-.0005326", ".03128"],
+        "grade": [".0549518", ".0095093", "5.78", "0.000", ".0363139", ".0735897"],
+        "not_smsa": ["-.1045232", ".0431082", "-2.42", "0.015", "-.1890138", "-.0200326"],
+        "1.south": ["-1.714868", ".3384558", "-5.07", "0.000", "-2.378229", "-1.051507"],
+        "year": ["-.0115881", ".0084125", "-1.38", "0.168", "-.0280763", ".0049001"],
+        "1": [".0149796", ".0041687", "3.59", "0.000", ".0068091", ".0231501"],
+        "_cons": ["-1.488278", ".4468005", "-3.33", "0.001", "-2.363991", "-.6125652"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "26,200",
+        "Number of groups": "4,434",
+        "min": "1",
+        "avg": "5.9",
+        "max": "12",
+        "Wald chi2(6)": "157.24",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "age": [".0153737", ".0079446", "1.94", "0.053", "-.0001974", ".0309448"],
+        "grade": [".0549518", ".0117258", "4.69", "0.000", ".0319697", ".077934"],
+        "not_smsa": ["-.1045232", ".0548598", "-1.91", "0.057", "-.2120465", ".0030001"],
+        "1.south": ["-1.714868", ".4864999", "-3.52", "0.000", "-2.66839", "-.7613455"],
+        "year": ["-.0115881", ".0085742", "-1.35", "0.177", "-.0283932", ".005217"],
+        "1": [".0149796", ".0060548", "2.47", "0.013", ".0031124", ".0268468"],
+        "_cons": ["-1.488278", ".4924738", "-3.02", "0.003", "-2.453509", "-.5230472"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "xtcloglog, pa is not a command here; the manual says that it is xtgee with family(binomial) link(cloglog), which is what runs."
+}

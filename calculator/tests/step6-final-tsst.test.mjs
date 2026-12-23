@@ -93,7 +93,7 @@ test('svy: … if is logged as if, not as subpop(); svyset names the variable it
 });
 test('scatter y x, options || lfit y x draws the line; L.x where a command takes none', async () => {
   const c = await open(); for (const s of ['scatter y x, mlabel(id) || lfit y x', 'twoway scatter y x, jitter(5) msize(tiny) || lfit y x, lcolor(red)', 'scatter y x || lfit y x ||, title("a || b")']) { const r = await V.run(c, s); assert.equal(r.error || '', '', s); assert.equal(c.state.plotKind, 'scatter', s); assert.doesNotMatch(r.notes || '', /left out/, s); }
-  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); await no(c, 'xtreg y L.x, fe', /L\.x not found\n\(this command takes no L\. here: make the variable first, for example\s+gen l_x = L\.x\)/);
+  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y L.x, fe'), /\n\s+L1\. \|/); await no(c, 'mixed y L.x || u:', /L\.x not found\n\(this command takes no L\. here: make the variable first, for example\s+gen l_x = L\.x\)/);
 });
 test('a do-file that begins with clear and opens the file that is open runs; another file, and data of its own, stop it', async () => {
   const c = await open(); for (const l of ['import delimited "C:\\\\Users\\\\me\\\\survey.csv", clear', 'import delimited using survey.csv, varnames(1) clear', 'use survey, clear', 'use "https://example.org/data/survey.dta", clear', 'insheet using "survey.csv"'])

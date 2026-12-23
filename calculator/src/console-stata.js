@@ -65,7 +65,7 @@
     }
     return mk;
   }
-  cxNum(name, mk) { const core = this.ctSplit && this.ctSplit(name) ? { a: this.ceNumA(name) } : this.numCore(name); if (!core) return null; const a = new Float64Array(core.a.length); for (let i = 0; i < a.length; i++) a[i] = (!mk || mk[i]) ? core.a[i] : NaN; return a; }
+  cxNum(name, mk) { const core = this.ctSplit && (this.ctSplit(name) || this.ctDateNum(name)) ? { a: this.ceNumA(name) } : this.numCore(name); if (!core) return null; const a = new Float64Array(core.a.length); for (let i = 0; i < a.length; i++) a[i] = (!mk || mk[i]) ? core.a[i] : NaN; return a; }
   cxLab(name, mk) {
     const core = this.valsCore(name); if (!core) return null; const E = this._E;
     const a = core.kind === 'num' ? Array.from(core.a, v => Number.isFinite(v) ? String(this.vlabel(name, E.numLab(v))) : null) : Array.from(core.a, v => v == null || v === '' ? null : String(v));

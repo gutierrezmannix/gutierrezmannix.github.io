@@ -1,0 +1,42 @@
+{
+  "id": "XT-xtprobit-1b",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtprobit",
+    "where": "Remarks and examples, example 1: random-effects model, nonadaptive quadrature",
+    "url": "https://www.stata.com/manuals/xtxtprobit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtset idcode year", "xtprobit union age grade i.not_smsa south##c.year, intmethod(ghermite)"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "26,200",
+        "Number of groups": "4,434",
+        "min": "1",
+        "avg": "5.9",
+        "max": "12",
+        "Integration pts.": "12",
+        "Wald chi2(6)": "218.99",
+        "Log likelihood": "-10560.876",
+        "Prob > chi2": "0.0000",
+        "chibar2(01)": "5967.02",
+        "Prob >= chibar2": "0.000"
+      },
+      "rows": {
+        "age": [".0093488", ".0083385", "1.12", "0.262", "-.0069945", ".025692"],
+        "grade": [".0488014", ".0101168", "4.82", "0.000", ".0289728", ".06863"],
+        "1.not_smsa": ["-.1364862", ".0462831", "-2.95", "0.003", "-.2271995", "-.045773"],
+        "1.south": ["-1.592711", ".3576715", "-4.45", "0.000", "-2.293734", "-.8916877"],
+        "year": ["-.0053723", ".0087219", "-0.62", "0.538", "-.0224668", ".0117223"],
+        "1": [".0136764", ".0044532", "3.07", "0.002", ".0049482", ".0224046"],
+        "_cons": ["-1.575539", ".4639881", "-3.40", "0.001", "-2.484939", "-.6661388"],
+        "/lnsig2u": [".5615976", ".0432021", ".476923", ".6462722"],
+        "sigma_u": ["1.324187", ".0286038", "1.269295", "1.381453"],
+        "rho": [".6368221", ".0099918", ".617021", ".6561699"]
+      }
+    }
+  ],
+  "status": "ok"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "XT-xtpoisson-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtpoisson",
+    "where": "Remarks and examples, example 1: random-effects model (gamma)",
+    "url": "https://www.stata.com/manuals/xtxtpoisson.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/ships.dta",
+  "commands": ["xtset ship", "xtpoisson accident op_75_79 co_65_69 co_70_74 co_75_79, exp(service) irr"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "34",
+        "Number of groups": "5",
+        "min": "6",
+        "avg": "6.8",
+        "max": "7",
+        "Wald chi2(4)": "50.90",
+        "Log likelihood": "-74.811217",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "op_75_79": ["1.466305", ".1734005", "3.24", "0.001", "1.162957", "1.848777"],
+        "co_65_69": ["2.032543", ".304083", "4.74", "0.000", "1.515982", "2.72512"],
+        "co_70_74": ["2.356853", ".3999259", "5.05", "0.000", "1.690033", "3.286774"],
+        "co_75_79": ["1.641913", ".3811398", "2.14", "0.033", "1.04174", "2.58786"],
+        "_cons": [".0013724", ".0002992", "-30.24", "0.000", ".0008952", ".002104"],
+        "/lnalpha": ["-2.368406", ".8474597", "-4.029397", "-.7074155"],
+        "alpha": [".0936298", ".0793475", ".0177851", ".4929165"]
+      }
+    }
+  ],
+  "status": "ok"
+}

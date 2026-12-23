@@ -1,0 +1,55 @@
+{
+  "id": "XT-xtgls-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgls",
+    "where": "Remarks and examples, example 1: heteroskedasticity across panels",
+    "url": "https://www.stata.com/manuals/xtxtgls.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/invest2.dta",
+  "commands": [
+    "xtgls invest market stock, panels(hetero)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "100",
+        "Number of groups": "5",
+        "Time periods": "20",
+        "Estimated covariances": "5",
+        "Estimated autocorrelations": "0",
+        "Estimated coefficients": "3",
+        "Wald chi2(2)": "865.38",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "market": [
+          ".0949905",
+          ".007409",
+          "12.82",
+          "0.000",
+          ".0804692",
+          ".1095118"
+        ],
+        "stock": [
+          ".3378129",
+          ".0302254",
+          "11.18",
+          "0.000",
+          ".2785722",
+          ".3970535"
+        ],
+        "_cons": [
+          "-36.2537",
+          "6.124363",
+          "-5.92",
+          "0.000",
+          "-48.25723",
+          "-24.25017"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

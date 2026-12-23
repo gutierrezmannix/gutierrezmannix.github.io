@@ -464,6 +464,7 @@
     const X0 = 64, X1 = W - (legendRight ? 150 : 22), Y0 = pl.title ? 44 : 18, Y1 = H - (legendBottom ? 82 : 52);
     const num = v => v !== '' && v != null && Number.isFinite(Number(v));
     let lo = Infinity, hi = -Infinity; mg.series.forEach(s => s.pts.forEach(p => { const a = pl.ci === 'none' ? p.y : p.plo, b = pl.ci === 'none' ? p.y : p.phi; if (a < lo) lo = a; if (b > hi) hi = b; }));
+    const yl = String(pl.yline == null ? '' : pl.yline).split(/\s+/).filter(Boolean).map(Number).filter(Number.isFinite); yl.forEach(v => { if (v < lo) lo = v; if (v > hi) hi = v; });   // build .155: marginsplot, yline(0)
     if (!(hi > lo)) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
     if (num(pl.ymin)) lo = Number(pl.ymin); if (num(pl.ymax)) hi = Number(pl.ymax);
     const yt = num(pl.ystep) && Number(pl.ystep) > 0 ? (() => { const st = Number(pl.ystep), out = []; for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + 1e-9 && out.length < 60; v += st) out.push(Number(v.toPrecision(10))); return out; })() : this._E.ticks(lo, hi, 6);
@@ -474,6 +475,7 @@
     else { const g0 = mg.grid[0], g1 = mg.grid[mg.grid.length - 1], span = g1 - g0 || 1; x = v => X0 + (v - g0) / span * (X1 - X0); const st = num(pl.xstep) && Number(pl.xstep) > 0 ? Number(pl.xstep) : 0; const vals = st ? (() => { const out = []; for (let v = g0; v <= g1 + 1e-9 && out.length < 80; v += st) out.push(Number(v.toPrecision(10))); return out; })() : (mg.grid.length <= 13 ? mg.grid : this._E.ticks(g0, g1, 7)); xt = vals.map(v => [x(v), fmt(v)]); }
     xt.forEach(([xx, l], i) => kids.push(h('text', { key: 'tx' + i, x: xx, y: Y1 + 18, textAnchor: 'middle', fontSize: 12, fill: '#6B6455', fontFamily: 'Space Mono, monospace' }, String(l).slice(0, 18))));
     kids.push(h('line', { key: 'ax', x1: X0, x2: X1, y1: Y1, y2: Y1, stroke: '#B9AE99' }));
+    yl.forEach((v, i) => { if (v >= lo && v <= hi) kids.push(h('line', { key: 'yl' + i, x1: X0, x2: X1, y1: y(v), y2: y(v), stroke: '#6B6455', strokeWidth: 1.4, strokeDasharray: '5 4' })); });
     mg.series.forEach((s, si) => {
       const c = cols[si % cols.length], pts = s.pts.map((p, k) => ({ p, xx: xCat ? x(k, si) : x(p.x) }));
       if (pl.ci === 'band' && !xCat) kids.push(h('polygon', { key: 'b' + si, points: pts.map(q => q.xx.toFixed(1) + ',' + y(q.p.phi).toFixed(1)).concat(pts.slice().reverse().map(q => q.xx.toFixed(1) + ',' + y(q.p.plo).toFixed(1))).join(' '), fill: c, opacity: 0.16 }));

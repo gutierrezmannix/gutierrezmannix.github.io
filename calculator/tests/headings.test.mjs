@@ -20,5 +20,5 @@ test('names are read with their capitals, as in Stata; the message shows the nam
   const c = await open(Buffer.from('Age,vote,y\n30,1,2\n41,0,3\n28,1,5\n55,0,4\n'), 'caps.csv');
   for (const s of ['summarize age', 'regress y age', 'generate a2 = age^2', 'tabulate Vote']) { const r = await run(c, s); assert.match(r.error, /not found\n\(capital and small letters count: the data have (Age|vote)(; rename \*, lower  puts all names in small letters)?\)$/, s); }
   let r = await run(c, 'capture summarize age'); assert.equal(r.error || '', ''); assert.match(await text(c, 'display _rc'), /^111/); assert.match(await text(c, 'summarize Age'), /38\.5/);
-  r = await run(c, 'summarize agee'); assert.equal(r.error, 'variable agee not found');
+  r = await run(c, 'summarize agee'); assert.equal(r.error, 'variable agee not found\n(did you mean  Age ?)');   // build .155: one letter off is named; no word about capitals
 });

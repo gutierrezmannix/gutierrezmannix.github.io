@@ -1,0 +1,867 @@
+[
+ {
+  "id": "S6-set",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "declaring a panel, and what comes without it",
+  "commands": [
+   "xtreg turnout democ lgdp, fe",
+   "xtsum turnout",
+   "xtdescribe",
+   "xttab conflict",
+   "xtlogit conflict democ",
+   "xtpcse turnout democ",
+   "xtset country year",
+   "xtset cid year",
+   "xtset",
+   "xtset cid",
+   "xtset",
+   "xtdescribe",
+   "xtset cid year",
+   "xtdescribe"
+  ]
+ },
+ {
+  "id": "S6-describe",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "xtdescribe, xtsum, xttab and xttrans with gaps, a country with one year, missing values and text",
+  "commands": [
+   "quietly xtset cid year",
+   "xtdescribe",
+   "xtdescribe, patterns(3)",
+   "xtdescribe, patterns(0)",
+   "xtdescribe, width(20)",
+   "xtdescribe if year >= 2010",
+   "xtdescribe if cid <= 3",
+   "xtsum",
+   "xtsum turnout democ trade region",
+   "xtsum turnout if year > 2015",
+   "xtsum country",
+   "xttab conflict",
+   "xttab regime",
+   "xttab region",
+   "xttrans conflict",
+   "xttrans regime",
+   "xttrans regime, freq",
+   "bysort colony: xtsum turnout",
+   {
+    "do": "quietly xtsum trade\nreturn list"
+   },
+   {
+    "do": "quietly xttab regime\nreturn list"
+   },
+   {
+    "do": "quietly xtdescribe\nreturn list"
+   },
+   {
+    "do": "label define r 1 \"Closed\" 2 \"Hybrid regime\" 3 \"Open\"\nlabel values regime r\nxttab regime\nxttrans regime\nxtsum regime"
+   }
+  ]
+ },
+ {
+  "id": "S6-fe",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "fixed effects and what follows",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ lgdp trade, fe",
+   "test democ = trade",
+   "testparm democ lgdp",
+   "lincom democ + trade",
+   "margins",
+   "margins, dydx(*)",
+   "margins, at(democ = (20(20)80))",
+   "predict xb",
+   "predict double u, u",
+   "predict double e, e",
+   "predict double ue, ue",
+   "predict double xbu, xbu",
+   "predict sp, stdp",
+   "predict r, residuals",
+   "summarize xb u e ue xbu sp",
+   "estat ic",
+   "xttest0",
+   "estat vif",
+   "xtreg",
+   "xtreg, level(90)",
+   "display e(r2_w) \" \" e(r2_b) \" \" e(r2_o) \" \" e(rho) \" \" e(F_f)",
+   "ereturn list"
+  ]
+ },
+ {
+  "id": "S6-re",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "random effects and what follows",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ lgdp trade",
+   "xtreg turnout democ lgdp trade, re theta",
+   "xttest0",
+   "test democ lgdp",
+   "lincom democ - trade, level(90)",
+   "margins, at(lgdp = (8 9 10)) level(90)",
+   "predict double u, u",
+   "predict double e, e",
+   "predict double xbu, xbu",
+   "summarize u e xbu",
+   "estat ic",
+   "ereturn list",
+   "xtreg turnout democ lgdp trade, re sa",
+   "xtreg turnout democ lgdp trade, re vce(robust)",
+   "xttest0",
+   "xtreg turnout democ lgdp trade i.colony i.region, re vce(cluster cid)",
+   "testparm i.region",
+   "margins region",
+   "pwcompare region",
+   "contrast region"
+  ]
+ },
+ {
+  "id": "S6-hausman",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "hausman and its options, warnings and refusals",
+  "commands": [
+   "quietly xtset cid year",
+   "quietly xtreg turnout democ lgdp trade, fe",
+   "estimates store fixed",
+   "quietly xtreg turnout democ lgdp trade, re",
+   "estimates store random",
+   "hausman fixed random",
+   "return list",
+   "hausman fixed .",
+   "hausman fixed random, sigmamore",
+   "hausman fixed random, sigmaless",
+   "hausman fixed random, constant",
+   "hausman random fixed",
+   "hausman fixed random, df(2)",
+   "hausman fixed",
+   "hausman fixed nosuch",
+   "quietly xtreg turnout democ lgdp trade, fe vce(robust)",
+   "estimates store fr",
+   "hausman fr random",
+   "hausman fr random, force",
+   "quietly regress turnout democ lgdp trade",
+   "estimates store ols",
+   "hausman fixed ols",
+   "quietly xtreg turnout democ lgdp trade i.year, fe",
+   "estimates store fy",
+   "quietly xtreg turnout democ lgdp trade i.year, re",
+   "hausman fy .",
+   "hausman fy ., sigmamore"
+  ]
+ },
+ {
+  "id": "S6-terms",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "factor variables, interactions, squares, lags, omitted terms and clusters above the panel",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout c.democ##c.democ lgdp, fe",
+   "margins, dydx(democ) at(democ = (20 50 80))",
+   "xtreg turnout c.democ##i.colony lgdp, fe",
+   "xtreg turnout democ colony region, fe",
+   "xtreg turnout democ i.year, fe",
+   "testparm i.year",
+   "xtreg turnout L.turnout L.democ, fe",
+   "xtreg turnout L(0/2).democ, re",
+   "xtreg turnout democ lgdp trade, fe vce(cluster region)",
+   "xtreg turnout democ lgdp trade, fe vce(cluster year)",
+   "xtreg turnout democ lgdp trade, re vce(cluster region)",
+   "xtreg turnout democ lgdp trade i.year, fe vce(cluster region)",
+   "xtreg turnout democ lgdp trade if year > 2010, fe",
+   "xtreg turnout democ if cid == 1, fe",
+   "xtreg turnout democ if cid == 1, re",
+   "xtreg turnout democ if cid == 15, fe",
+   "xtreg turnout country, fe",
+   "xtreg turnout, fe",
+   "xtreg turnout, re",
+   "xtreg turnout democ, fe re",
+   "xtreg turnout democ, fe vce(hc3)"
+  ]
+ },
+ {
+  "id": "S6-other",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "between effects, maximum likelihood, correlated random effects, population-averaged",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ lgdp trade, be",
+   "predict double u, u",
+   "summarize u",
+   "estat ic",
+   "xtreg turnout democ lgdp trade, be wls",
+   "xtreg turnout democ lgdp trade, mle nolog",
+   "estat ic",
+   "estimates store full",
+   "predict double um, u",
+   "summarize um",
+   "test democ",
+   "xtreg turnout democ lgdp, mle nolog",
+   "lrtest full",
+   "xtreg turnout democ lgdp trade, cre",
+   "xtreg turnout democ lgdp trade, cre vce(robust)",
+   "xtreg turnout democ lgdp trade, pa nolog",
+   "xtreg turnout democ lgdp trade, pa corr(ar1) nolog",
+   "xtreg turnout democ lgdp trade, pa vce(robust) nolog",
+   "xtreg turnout democ lgdp trade, re",
+   "estat mundlak"
+  ]
+ },
+ {
+  "id": "S6-table",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "stored panel models side by side",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "quietly regress turnout democ lgdp trade\nestimates store ols\nquietly xtreg turnout democ lgdp trade, fe\nestimates store fe\nquietly xtreg turnout democ lgdp trade, re\nestimates store re\nquietly xtreg turnout democ lgdp trade, be\nestimates store be"
+   },
+   "estimates table ols fe re be",
+   "estimates table fe re, b(%9.3f) se(%9.3f) stats(N N_g r2_w r2_b r2_o sigma_u sigma_e rho)",
+   "estimates table fe re, star(.05 .01 .001) stats(N)",
+   "estimates stats fe be",
+   "estimates restore fe",
+   "xtreg",
+   "estimates replay re",
+   "estimates dir"
+  ]
+ },
+ {
+  "id": "S6-pcse",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "panel-corrected standard errors",
+  "commands": [
+   "quietly xtset cid year",
+   "xtpcse turnout democ lgdp trade",
+   "xtpcse turnout democ lgdp trade if cid != 15",
+   "xtpcse turnout democ lgdp trade if cid != 15, pairwise",
+   "xtpcse turnout democ lgdp trade if cid != 15, hetonly",
+   "xtpcse turnout democ lgdp trade if cid != 15, independent",
+   "xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), correlation(ar1)",
+   "predict double xb",
+   "predict double sp, stdp",
+   "summarize xb sp",
+   "test democ lgdp",
+   "lincom democ + trade",
+   "margins, at(democ = (20 50 80))",
+   "ereturn list",
+   "xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), correlation(psar1)",
+   "xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), correlation(ar1) rhotype(tscorr)",
+   "xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), nmk np1",
+   "xtpcse turnout democ i.colony lgdp if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "xtpcse turnout L.turnout democ if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "xtpcse"
+  ]
+ },
+ {
+  "id": "S6-gls",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "feasible generalized least squares",
+  "commands": [
+   "quietly xtset cid year",
+   "keep if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "xtgls turnout democ lgdp trade",
+   "xtgls turnout democ lgdp trade, panels(heteroskedastic)",
+   "xtgls turnout democ lgdp trade, panels(correlated)",
+   "xtgls turnout democ lgdp trade, corr(ar1)",
+   "xtgls turnout democ lgdp trade, panels(heteroskedastic) corr(psar1)",
+   "xtgls turnout democ lgdp trade, igls panels(heteroskedastic) nolog",
+   "test democ"
+  ]
+ },
+ {
+  "id": "S6-logit-re",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "random-effects logit and what follows",
+  "commands": [
+   "quietly xtset cid year",
+   "xtlogit conflict democ lgdp",
+   "xtlogit conflict democ lgdp, or",
+   "xtlogit, level(90)",
+   "xtlogit conflict democ lgdp, re nolog intpoints(20)",
+   "predict xb",
+   "predict pr, pr",
+   "predict pu0, pu0",
+   "predict sp, stdp",
+   "summarize xb pr pu0 sp",
+   "margins",
+   "margins, dydx(*)",
+   "margins, at(democ = (20 50 80))",
+   "margins, predict(pu0) at(democ = (20 50 80))",
+   "test democ lgdp",
+   "lincom democ, or",
+   "estat ic",
+   "ereturn list",
+   "xtlogit conflict democ lgdp i.colony, vce(robust) nolog",
+   "xtlogit conflict democ c.democ#c.democ, nolog"
+  ]
+ },
+ {
+  "id": "S6-logit-fe",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "conditional logit: countries without variation, time-invariant terms, clogit, hausman",
+  "commands": [
+   "quietly xtset cid year",
+   "xtlogit conflict democ lgdp, fe",
+   "estimates store fe",
+   "predict pc1",
+   "predict xb, xb",
+   "predict pu0, pu0",
+   "summarize pc1 xb pu0",
+   "margins, dydx(democ)",
+   "margins, dydx(democ) predict(pu0)",
+   "xtlogit conflict democ lgdp colony, fe nolog",
+   "xtlogit conflict democ lgdp, fe or nolog",
+   "clogit conflict democ lgdp, group(cid)",
+   "clogit conflict democ lgdp, group(cid) or nolog vce(robust)",
+   "clogit conflict democ lgdp",
+   "estat ic",
+   "xtlogit conflict democ lgdp, re nolog",
+   "hausman fe .",
+   "xtlogit conflict democ lgdp if cid == 7, fe"
+  ]
+ },
+ {
+  "id": "S6-probit",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "random-effects and population-averaged probit",
+  "commands": [
+   "quietly xtset cid year",
+   "xtprobit conflict democ lgdp",
+   "predict pr, pr",
+   "predict pu0, pu0",
+   "summarize pr pu0",
+   "margins, dydx(*)",
+   "xtprobit conflict democ lgdp, pa",
+   "xtprobit conflict democ lgdp, pa corr(independent) nolog",
+   "xtlogit conflict democ lgdp, pa nolog",
+   "xtlogit conflict democ lgdp, pa vce(robust) or nolog",
+   "margins, dydx(democ)",
+   "xtprobit conflict democ lgdp, fe"
+  ]
+ },
+ {
+  "id": "S6-poisson",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "random- and fixed-effects Poisson",
+  "commands": [
+   "quietly xtset cid year",
+   "xtpoisson protests democ lgdp",
+   "xtpoisson protests democ lgdp, irr nolog",
+   "predict n",
+   "predict nu0, nu0",
+   "summarize n nu0",
+   "margins, dydx(democ)",
+   "estat ic",
+   "estimates store re",
+   "xtpoisson protests democ lgdp, fe",
+   "estimates store fe",
+   "hausman fe re",
+   "xtpoisson protests democ lgdp, fe vce(robust) nolog",
+   "xtpoisson protests democ lgdp, normal nolog",
+   "xtpoisson protests democ lgdp, pa nolog",
+   "xtpoisson protests democ lgdp, re vce(robust) nolog",
+   "ereturn list"
+  ]
+ },
+ {
+  "id": "S6-gee",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "xtgee",
+  "commands": [
+   "quietly xtset cid year",
+   "xtgee turnout democ lgdp trade",
+   "xtgee turnout democ lgdp trade, corr(ar1) force nolog",
+   "xtgee turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), corr(ar1) nolog",
+   "estat wcorrelation",
+   "xtgee conflict democ lgdp, family(binomial) link(logit) corr(exchangeable) vce(robust) nolog eform",
+   "xtgee protests democ lgdp, family(poisson) corr(independent) nolog",
+   "predict mu",
+   "summarize mu",
+   "test democ"
+  ]
+ },
+ {
+  "id": "S6-cre-corr",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "the correlation in the header of xtreg, cre: one predictor, then two; balanced and not (its formula is not known)",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ, cre",
+   "xtreg turnout democ if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), cre",
+   "xtreg turnout democ lgdp if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), cre",
+   "xtreg turnout democ colony if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), cre",
+   "xtreg turnout democ lgdp, cre",
+   {
+    "do": "bysort cid: egen double md = mean(democ)\ncorrelate democ md\nsummarize democ md"
+   },
+   "predict double xb, xb",
+   "summarize xb"
+  ]
+ },
+ {
+  "id": "S6-labels",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "the labels of predicted variables",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "quietly xtreg turnout democ lgdp, fe\npredict double a1, xb\npredict double a2, ue\npredict double a3, xbu\npredict double a4, u\npredict double a5, e\npredict double a6, stdp\nquietly xtlogit conflict democ lgdp, re\npredict double b1, xb\npredict double b2, pr\npredict double b3, pu0\nquietly xtlogit conflict democ lgdp, fe\npredict double c1, pc1\npredict double c2, pu0\nquietly xtprobit conflict democ lgdp, pa\npredict double d1\npredict double d2, rate\npredict double d3, xb\nquietly xtpoisson protests democ lgdp, normal\npredict double e1, n\npredict double e2, nu0\npredict double e3, iru0\npredict double e4, pr0(2)\nquietly xtpcse turnout democ lgdp if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)\npredict double f1\nquietly xtreg turnout democ lgdp, cre\npredict double g1, u"
+   },
+   "describe a* b* c* d* e* f* g*",
+   "summarize a* b* c* d* e* f* g*"
+  ]
+ },
+ {
+  "id": "S6-zero",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "no panel effect at all: sigma_u is 0",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "quietly areg turnout democ, absorb(cid)\npredict double r, residuals"
+   },
+   "xtreg r democ, re",
+   "xttest0",
+   "predict double u, u",
+   "summarize u",
+   "xtreg r democ, mle nolog",
+   "estat ic",
+   "xtreg r democ, be",
+   "xtreg r democ, re sa"
+  ]
+ },
+ {
+  "id": "S6-weights",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "weights that do not change within a country",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "generate w = 1 + mod(cid, 4)\ngenerate v = 1 + mod(year, 3)"
+   },
+   "xtreg turnout democ lgdp [aw=w], fe",
+   "xtreg turnout democ lgdp [fw=w], fe",
+   "xtreg turnout democ lgdp [pw=w], fe",
+   "xtreg turnout democ lgdp [aw=v], fe",
+   "xtreg turnout democ lgdp [aw=w], re",
+   "xtreg turnout democ lgdp [iw=w], mle nolog",
+   "xtgee turnout democ lgdp [pw=w], nolog",
+   "clogit conflict democ lgdp [fw=w], group(cid) nolog",
+   "xtlogit conflict democ lgdp [iw=w], re nolog",
+   "xtpcse turnout democ lgdp [aw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)"
+  ]
+ },
+ {
+  "id": "S6-dkraay",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "Driscoll-Kraay errors, absorb() and other options of xtreg in Stata 19",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ lgdp, fe vce(dkraay 3)",
+   "xtreg turnout democ lgdp, fe vce(dkraay)",
+   "xtreg turnout democ lgdp, re vce(dkraay 3)",
+   "xtreg turnout democ lgdp, fe absorb(year)",
+   "xtreg turnout democ lgdp, fe vce(cluster cid year)",
+   "xtreg turnout democ lgdp, fe vce(hc2)",
+   "xtreg turnout democ lgdp, be wls",
+   "xtreg turnout democ lgdp trade, re theta",
+   "xtreg turnout democ if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), re theta"
+  ]
+ },
+ {
+  "id": "S6-describe2",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "few panels, many rows, long labels, odd conditions",
+  "commands": [
+   "quietly xtset cid year",
+   "xtdescribe if cid <= 2",
+   "xtdescribe if cid == 3",
+   "xtdescribe if year <= 1998",
+   "xtdescribe if year <= 1997",
+   "xtdescribe if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "xttab colony if cid <= 3",
+   "xttrans conflict if year > 2010",
+   "xttrans region",
+   "xtsum L.turnout D.democ",
+   {
+    "do": "label define L 1 \"Closed autocracy\" 2 \"Electoral autocracy\" 3 \"Democracy\"\nlabel values regime L"
+   },
+   "xttab regime",
+   "xttrans regime, freq",
+   {
+    "do": "generate int half = year - mod(year, 2)\nxtset cid half"
+   },
+   "xtset cid year, delta(2)",
+   "quietly xtset cid year",
+   {
+    "do": "keep if mod(year, 2) == 0\nxtset cid year, delta(2)"
+   },
+   "xtdescribe",
+   "xttrans conflict"
+  ]
+ },
+ {
+  "id": "S6-pcse2",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "xtpcse and xtgls: gaps, year indicators, unequal lengths",
+  "commands": [
+   "quietly xtset cid year",
+   "xtpcse turnout democ lgdp trade if cid != 15, correlation(ar1)",
+   "xtpcse turnout democ lgdp trade if cid != 15, correlation(ar1) detail",
+   "xtpcse turnout democ lgdp trade if cid != 15, correlation(ar1) pairwise",
+   "xtpcse turnout democ lgdp trade if cid != 15, correlation(psar1) hetonly",
+   "xtpcse turnout democ lgdp trade if cid != 15, nmk hetonly",
+   "xtpcse turnout democ lgdp i.year if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "testparm i.year",
+   "xtpcse turnout democ lgdp trade if cid <= 6, correlation(psar1)",
+   "xtpcse turnout democ lgdp trade, robust",
+   "xtpcse turnout democ, noconstant hetonly",
+   "xtgls turnout democ lgdp trade if cid != 15, corr(ar1) force",
+   "xtgls turnout democ lgdp trade if cid != 15, corr(ar1)",
+   "xtgls turnout democ lgdp trade if cid != 15, panels(heteroskedastic) corr(psar1) force",
+   "xtgls turnout democ lgdp trade if cid != 15, panels(heteroskedastic)",
+   "margins, dydx(democ)",
+   "xtgls turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12) & year < 2001, panels(correlated)",
+   "xtgls turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(heteroskedastic) corr(ar1) igls nolog",
+   "xtgls turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(heteroskedastic) igls nolog",
+   "ereturn list"
+  ]
+ },
+ {
+  "id": "S6-terms2",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "terms that drop out, and margins of them; hausman with factor levels",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ i.regime colony, fe",
+   "margins, dydx(colony)",
+   "margins, dydx(regime)",
+   "margins regime",
+   "estimates store f",
+   "quietly xtreg turnout democ i.regime colony, re",
+   "hausman f .",
+   "test 2.regime = 3.regime",
+   "pwcompare regime, effects",
+   "xtreg turnout democ i.regime colony, mle nolog",
+   "margins regime",
+   "marginsplot",
+   "xtlogit conflict i.regime lgdp, fe nolog",
+   "margins regime",
+   "estimates store l",
+   "estimates dir",
+   "xtlogit conflict i.regime lgdp, re nolog",
+   "hausman l .",
+   "xtlogit conflict democ if conflict == 0"
+  ]
+ },
+ {
+  "id": "S6-count2",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "xtpoisson and clogit: countries without events, clusters, notes",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "replace protests = 0 if cid == 5\nxtpoisson protests democ lgdp colony, fe nolog"
+   },
+   "predict double n1",
+   "margins, dydx(democ)",
+   "margins, dydx(democ) predict(nu0)",
+   "xtpoisson protests democ lgdp, fe vce(robust) irr nolog",
+   "xtpoisson protests democ lgdp, exposure(democ) nolog",
+   "xtpoisson protests democ lgdp, normal intpoints(20) nolog",
+   "margins, dydx(democ)",
+   "clogit conflict democ lgdp, group(cid) vce(cluster region) nolog",
+   "clogit conflict democ lgdp colony, group(cid) nolog",
+   "xtpoisson conflict democ lgdp, pa corr(ar1) nolog",
+   "xtpoisson turnout democ, nolog",
+   "xtpoisson protests democ, fe or"
+  ]
+ },
+ {
+  "id": "S6-gee2",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "xtgee: working correlations, families, unequal lengths",
+  "commands": [
+   "quietly xtset cid year",
+   "xtgee turnout democ lgdp if cid != 15, corr(ar1) nolog",
+   "estat wcorrelation, compact",
+   "estat wcorrelation, format(%6.3f)",
+   "xtgee turnout democ lgdp if cid != 15, corr(ar1) force nolog",
+   "xtgee turnout democ lgdp if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12) & year >= 2016, corr(unstructured) nolog",
+   "estat wcorrelation",
+   "xtgee conflict democ lgdp, family(binomial) link(probit) vce(robust) nolog",
+   "margins, dydx(democ)",
+   "margins",
+   "lincom democ + lgdp",
+   "xtgee protests democ lgdp, family(nbinomial 1) nolog",
+   "xtgee turnout democ lgdp, family(gamma) link(log) nolog",
+   "ereturn list"
+  ]
+ },
+ {
+  "id": "S6-omitted",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "margins and tests of a predictor that fixed effects omit, and t or z",
+  "commands": [
+   "quietly xtset cid year",
+   "quietly xtreg turnout democ lgdp colony, fe",
+   "margins, dydx(*)",
+   "margins, at(colony = 1)",
+   "margins, over(colony)",
+   "test colony",
+   "test colony democ",
+   "testparm colony",
+   "display _b[o.colony]",
+   "quietly xtreg turnout democ, be",
+   "margins, dydx(democ)",
+   "quietly xtpoisson protests democ colony, fe",
+   "margins",
+   "quietly xtreg turnout democ lgdp trade L.democ if cid <= 5, fe vce(robust)",
+   "xtreg turnout democ lgdp trade L.democ if cid <= 4, fe vce(robust)"
+  ]
+ },
+ {
+  "id": "S6-refusals",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "words and codes of refusals",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ, cluster",
+   "estat ic",
+   "quietly xtreg turnout democ, re",
+   "estat ic",
+   "xtsum i.regime",
+   "xttab i.regime",
+   "xtreg turnout democ#, re",
+   "xtreg i.regime democ, re",
+   "xtreg turnout democ, FE",
+   "Xtreg turnout democ, fe",
+   "svy: xtreg turnout democ, fe",
+   "svyset cid",
+   "svy: xtreg turnout democ, fe",
+   "xtreg turnout democ, fe i(country)",
+   "quietly xtreg turnout democ, fe",
+   "margins, at(lgdp = 3)",
+   "margins, predict(u)",
+   "predict democ",
+   "bysort colony: hausman",
+   "iis",
+   "iis cid",
+   "tis year",
+   "xtgee turnout democ, correlation(ar1)",
+   "clogit conflict democ, group()"
+  ]
+ },
+ {
+  "id": "S6-lrtest",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "likelihood-ratio tests between commands and outcomes",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "quietly xtreg turnout democ, mle\nestimates store m\nquietly regress turnout democ\nestimates store o"
+   },
+   "lrtest m o",
+   "lrtest m o, force",
+   {
+    "do": "quietly logit conflict democ\nestimates store a\nquietly probit conflict democ lgdp\nestimates store b"
+   },
+   "lrtest a b",
+   {
+    "do": "quietly regress lgdp democ\nestimates store c"
+   },
+   "lrtest o c"
+  ]
+ },
+ {
+  "id": "S6-lags",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "names of lagged factors and lags in interactions",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout iL.regime cL.democ##i.colony, re",
+   "test 2L.regime",
+   "margins, dydx(L.democ)",
+   "margins L.regime",
+   "estimates store g",
+   "estimates table g",
+   "xtreg turnout i.(regime colony) c.(democ lgdp)##i.colony, re",
+   "regress turnout i.colony##(c.democ c.lgdp)",
+   "regress turnout L.democ#c.lgdp",
+   "regress turnout o.democ lgdp",
+   "regress turnout i2.regime",
+   "regress turnout i(2/3).regime"
+  ]
+ },
+ {
+  "id": "S6-stored",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "names and values of stored results",
+  "commands": [
+   {
+    "do": "xtset cid year\nreturn list"
+   },
+   {
+    "do": "quietly xtreg turnout democ, fe\ndisplay \"`e(predict)' | `e(marginsok)' | `e(marginsnotok)' | `e(cmdline)'\"\nquietly xtreg turnout democ, mle\ndisplay \"`e(predict)' | `e(marginsok)' | `e(marginsnotok)'\"\nquietly xtreg turnout democ, cre\ndisplay \"`e(predict)' | `e(marginsok)' | `e(marginsnotok)'\""
+   },
+   {
+    "do": "quietly xtgls turnout democ lgdp if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)\nereturn list"
+   },
+   {
+    "do": "quietly clogit conflict democ, group(cid) vce(robust)\ndisplay \"`e(vce)' | `e(clustvar)' | `e(vcetype)'\"\nereturn list"
+   },
+   {
+    "do": "quietly xtlogit conflict democ, or\nxtlogit"
+   },
+   {
+    "do": "quietly xtlogit conflict democ, fe\nereturn list"
+   },
+   {
+    "do": "quietly xtreg turnout democ lgdp, fe\nreturn list"
+   }
+  ]
+ },
+ {
+  "id": "S6-year2",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "year and its square, not centred",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ c.year##c.year, fe",
+   "xtreg turnout democ c.year##c.year, re sa",
+   "xtreg turnout democ c.year##c.year, re vce(robust)",
+   "xtreg turnout democ c.year##c.year, mle nolog",
+   "margins, at(year = (2000 2010 2020))",
+   "xtlogit conflict c.year##c.year, nolog vce(robust)",
+   "probit conflict c.year##c.year, nolog",
+   "logit conflict c.year##c.year, nolog vce(cluster cid)",
+   "regress turnout c.year##c.year, vce(cluster cid year)",
+   "nbreg protests c.year##c.year, nolog",
+   "xtpcse turnout democ c.year##c.year if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)"
+  ]
+ },
+ {
+  "id": "S6-m-hausman",
+  "area": "part6",
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "note": "[R] hausman and [XT] xtreg postestimation on nlswork",
+  "commands": [
+   "xtset idcode year",
+   {
+    "do": "quietly xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, re theta\nxttest0\nestimates store random_effects\nquietly xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, fe\nhausman . random_effects\nhausman . random_effects, sigmamore"
+   },
+   "xtsum hours birth_yr",
+   "xttab msp",
+   "xttrans msp",
+   "xtdescribe"
+  ]
+ },
+ {
+  "id": "S6-m-union",
+  "area": "part6",
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "note": "[XT] xtlogit and xtprobit on the union data",
+  "commands": [
+   "xtlogit union age grade i.not_smsa south##c.year",
+   "margins, dydx(age)",
+   "xtlogit union age grade i.not_smsa south##c.year, fe nolog",
+   "xtprobit union age grade i.not_smsa south##c.year, nolog"
+  ]
+ },
+ {
+  "id": "S6-m-pcse",
+  "area": "part6",
+  "data": "https://www.stata-press.com/data/r19/grunfeld.dta",
+  "note": "[XT] xtpcse on the Grunfeld data",
+  "commands": [
+   "xtpcse invest mvalue kstock",
+   "xtpcse invest mvalue kstock, correlation(ar1)",
+   "xtpcse invest mvalue kstock, correlation(ar1) rhotype(tscorr)",
+   "xtpcse invest mvalue kstock, correlation(psar1)",
+   "xtpcse invest mvalue kstock, correlation(ar1) hetonly",
+   "xtpcse invest mvalue kstock, correlation(ar1) independent",
+   "xtgls invest mvalue kstock, panels(correlated)",
+   "matrix list e(Sigma)"
+  ]
+ },
+ {
+  "id": "S6-154-formats",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "formats narrower than the number, one-letter date codes, regress with the constant alone",
+  "commands": [
+   "display %4.3f .517",
+   "display %5.4f .5968",
+   "display %3.2f 12.345",
+   "display %4.2f 1145",
+   "display %tdCYND td(22dec2026)",
+   "tabstat turnout, by(region) stat(n mean) format(%4.2f)",
+   "regress turnout",
+   "regress turnout, vce(robust)",
+   "logit conflict",
+   "poisson protests",
+   "sdtest democ == trade"
+  ]
+ },
+ {
+  "id": "S6-154-labels",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "long and equal value labels in interactions and margins",
+  "commands": [
+   {
+    "do": "label define g 1 \"Republican, strong\" 2 \"Republican, weak\" 3 \"Democratic\"\nlabel values regime g\nlabel define c 0 \"No college degree\" 1 \"College degree\"\nlabel values colony c"
+   },
+   "regress turnout i.regime##i.colony",
+   "margins regime#colony",
+   "margins regime, over(colony)",
+   "estimates store a",
+   "estimates table a, varwidth(24)"
+  ]
+ },
+ {
+  "id": "S6-154-mixed",
+  "area": "part6",
+  "data": "gm26_countries.csv",
+  "note": "a random slope on calendar years, centred and not",
+  "commands": [
+   "mixed turnout year if cid != 15 || cid: year, nolog",
+   "mixed turnout year if cid != 15 || cid: year, covariance(unstructured) nolog",
+   "generate t = year - 2008",
+   "mixed turnout t if cid != 15 || cid: t, nolog",
+   "mixed turnout t if cid != 15 || cid: t, covariance(unstructured) nolog"
+  ]
+ }
+]

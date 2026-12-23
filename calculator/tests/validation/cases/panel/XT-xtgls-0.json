@@ -1,0 +1,56 @@
+{
+  "id": "XT-xtgls-0",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtpcse",
+    "where": "Remarks and examples, example 2: comparing the FGLS and PCSE approaches",
+    "url": "https://www.stata.com/manuals/xtxtpcse.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/grunfeld.dta",
+  "commands": [
+    "xtset company year, yearly",
+    "xtgls invest mvalue kstock, panels(correlated)"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "200",
+        "Number of groups": "10",
+        "Time periods": "20",
+        "Estimated covariances": "55",
+        "Estimated autocorrelations": "0",
+        "Estimated coefficients": "3",
+        "Wald chi2(2)": "3738.07",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "mvalue": [
+          ".1127515",
+          ".0022364",
+          "50.42",
+          "0.000",
+          ".1083683",
+          ".1171347"
+        ],
+        "kstock": [
+          ".2231176",
+          ".0057363",
+          "38.90",
+          "0.000",
+          ".2118746",
+          ".2343605"
+        ],
+        "_cons": [
+          "-39.84382",
+          "1.717563",
+          "-23.20",
+          "0.000",
+          "-43.21018",
+          "-36.47746"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

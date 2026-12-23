@@ -1,0 +1,43 @@
+{
+  "id": "XT-xtsum-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtsum",
+    "where": "Remarks and examples, hours of work",
+    "url": "https://www.stata.com/manuals/xtxtsum.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": [
+    "xtsum hours"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "T-bar": "6.04395"
+      },
+      "rows": {
+        "hours    overall": [
+          "36.55956",
+          "9.869623",
+          "1",
+          "168",
+          "28467"
+        ],
+        "between": [
+          "7.846585",
+          "1",
+          "83.5",
+          "4710"
+        ],
+        "within": [
+          "7.520712",
+          "-2.154726",
+          "130.0596",
+          "6.04395"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

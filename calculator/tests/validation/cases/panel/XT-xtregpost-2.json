@@ -1,0 +1,273 @@
+{
+  "id": "XT-xtregpost-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg postestimation",
+    "where": "Remarks and examples, example 2: Hausman specification test, and the technical note after it",
+    "url": "https://www.stata.com/manuals/xtxtregpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": [
+    "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, re",
+    "estimates store random_effects",
+    "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, fe",
+    "hausman . random_effects",
+    "egen avgnsmsa = mean(not_smsa), by(id)",
+    "generate devnsma = not_smsa -avgnsmsa",
+    "egen avgsouth = mean(south), by(id)",
+    "generate devsouth = south - avgsouth",
+    "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race avgnsm devnsm avgsou devsou",
+    "estimates store new_random_effects",
+    "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race avgnsm devnsm avgsou devsou, fe",
+    "hausman . new_random_effects"
+  ],
+  "expect": [
+    {
+      "after": 3,
+      "values": {
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "age": [
+          ".0359987",
+          ".0368059",
+          "-.0008073",
+          ".0013177"
+        ],
+        "c.age#c.age": [
+          "-.000723",
+          "-.0007133",
+          "-9.68e-06",
+          ".0000184"
+        ],
+        "ttl_exp": [
+          ".0334668",
+          ".0290208",
+          ".0044459",
+          ".001711"
+        ],
+        "c.ttl_exp": [
+          ".0002163",
+          ".0003049",
+          "-.0000886",
+          ".000053"
+        ],
+        "tenure": [
+          ".0357539",
+          ".0392519",
+          "-.003498",
+          ".0005797"
+        ],
+        "c.tenure": [
+          "-.0019701",
+          "-.0020035",
+          ".0000334",
+          ".0000373"
+        ],
+        "not_smsa": [
+          "-.0890108",
+          "-.1308252",
+          ".0418144",
+          ".0062745"
+        ],
+        "south": [
+          "-.0606309",
+          "-.0868922",
+          ".0262613",
+          ".0081345"
+        ],
+        "=": [
+          "149.43"
+        ]
+      }
+    },
+    {
+      "after": 8,
+      "values": {
+        "Number of obs": "28,091",
+        "Number of groups": "4,697",
+        "Within": "0.1723",
+        "Between": "0.4809",
+        "Overall": "0.3737",
+        "Wald chi2(12)": "9319.56",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "grade": [
+          ".0631716",
+          ".0017903",
+          "35.29",
+          "0.000",
+          ".0596627",
+          ".0666805"
+        ],
+        "age": [
+          ".0375196",
+          ".0031186",
+          "12.03",
+          "0.000",
+          ".0314072",
+          ".043632"
+        ],
+        "c.age#c.age": [
+          "-.0007248",
+          ".00005",
+          "-14.50",
+          "0.000",
+          "-.0008228",
+          "-.0006269"
+        ],
+        "ttl_exp": [
+          ".0286543",
+          ".0024207",
+          "11.84",
+          "0.000",
+          ".0239098",
+          ".0333989"
+        ],
+        "c.ttl_exp": [
+          ".0003222",
+          ".0001162",
+          "2.77",
+          "0.006",
+          ".0000945",
+          ".0005499"
+        ],
+        "tenure": [
+          ".0394423",
+          ".001754",
+          "22.49",
+          "0.000",
+          ".0360044",
+          ".0428801"
+        ],
+        "c.tenure": [
+          "-.0020081",
+          ".0001192",
+          "-16.85",
+          "0.000",
+          "-.0022417",
+          "-.0017746"
+        ],
+        "Black": [
+          "-.0545936",
+          ".0102101",
+          "-5.35",
+          "0.000",
+          "-.074605",
+          "-.0345821"
+        ],
+        "avgnsmsa": [
+          "-.1833237",
+          ".0109339",
+          "-16.77",
+          "0.000",
+          "-.2047537",
+          "-.1618937"
+        ],
+        "devnsma": [
+          "-.0887596",
+          ".0095071",
+          "-9.34",
+          "0.000",
+          "-.1073931",
+          "-.070126"
+        ],
+        "avgsouth": [
+          "-.1011235",
+          ".0098789",
+          "-10.24",
+          "0.000",
+          "-.1204858",
+          "-.0817611"
+        ],
+        "devsouth": [
+          "-.0598538",
+          ".0109054",
+          "-5.49",
+          "0.000",
+          "-.081228",
+          "-.0384797"
+        ],
+        "_cons": [
+          ".2682987",
+          ".0495778",
+          "5.41",
+          "0.000",
+          ".171128",
+          ".3654694"
+        ],
+        "sigma_u": [
+          ".2579182"
+        ],
+        "sigma_e": [
+          ".29068923"
+        ],
+        "rho": [
+          ".44047745"
+        ]
+      }
+    },
+    {
+      "after": 11,
+      "values": {
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "age": [
+          ".0359987",
+          ".0375196",
+          "-.0015209",
+          ".0013198"
+        ],
+        "c.age#c.age": [
+          "-.000723",
+          "-.0007248",
+          "1.84e-06",
+          ".0000184"
+        ],
+        "ttl_exp": [
+          ".0334668",
+          ".0286543",
+          ".0048124",
+          ".0017127"
+        ],
+        "c.ttl_exp": [
+          ".0002163",
+          ".0003222",
+          "-.0001059",
+          ".0000531"
+        ],
+        "tenure": [
+          ".0357539",
+          ".0394423",
+          "-.0036884",
+          ".0005839"
+        ],
+        "c.tenure": [
+          "-.0019701",
+          "-.0020081",
+          ".000038",
+          ".0000377"
+        ],
+        "devnsma": [
+          "-.0890108",
+          "-.0887596",
+          "-.0002512",
+          ".000683"
+        ],
+        "devsouth": [
+          "-.0606309",
+          "-.0598538",
+          "-.0007771",
+          ".0007618"
+        ],
+        "=": [
+          "92.52"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The commands as printed."
+}

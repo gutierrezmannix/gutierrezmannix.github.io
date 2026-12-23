@@ -601,7 +601,8 @@
       let o; try { o = this.cbOptions(id, res, c); } catch (e) { o = {}; }
       const figs = [], errs = [];
       // shared scales across panels unless asked otherwise
-      const models = res.models;
+      // build .155: the panels of one variable over time share the time axis too (a panel with one year ran from 2000 to 2100)
+      const xT = id === 'panel' && res.models.length > 1 && c.scales !== 'independent' && res.models.every(m => m.type === 'xy' && m.xTime && !m.xr) ? res.models.flatMap(m => m.series.flatMap(q => q.pts.map(z => z.x))).filter(isFinite) : [], models = xT.length ? res.models.map(m => Object.assign({}, m, { xr: [Math.min(...xT), Math.max(...xT)] })) : res.models;
       if (models.length > 1 && c.scales !== 'independent') { const vals = []; models.forEach(m => { if (m.type === 'xy') m.series.forEach(s => s.pts.forEach(p => { vals.push(p.y); if (isFinite(p.lo)) vals.push(p.lo); if (isFinite(p.hi)) vals.push(p.hi); })); if (m.type === 'cat' && m.mode !== 'stack100' && m.mode !== 'diverge') m.vals.forEach(r => r.forEach(q => { if (q) [q.v, q.lo, q.hi].forEach(v => { if (isFinite(v)) vals.push(v); }); })); }); if (vals.length && o.ymin == null && o.ymax == null) { const lo = Math.min(...vals), hi = Math.max(...vals); if (models[0].type === 'xy') { o.ymin = models[0].zero || o.zero ? Math.min(0, lo) : lo - (hi - lo) * 0.06; o.ymax = hi + (hi - lo) * 0.06; } } }
       models.forEach((m, i) => {
         const key = 'cb-' + id + '-' + i, oo = Object.assign({}, o, { clipId: 'cbc' + i + id.replace(/\W/g, '') });

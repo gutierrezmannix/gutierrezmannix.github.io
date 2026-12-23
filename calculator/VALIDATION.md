@@ -8,7 +8,7 @@ breaks a result is caught before it is published.
 |---|---|---|---|
 | 1. Distributions | 1,227 values computed to 40+ digits (mpmath) | every p-value, critical value and confidence interval | 10.5–15 correct digits |
 | 2. NIST StRD | values certified to 15 digits by the U.S. National Institute of Standards and Technology | descriptives, ANOVA, linear regression | at the level of R, ahead on several datasets |
-| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 170 of 172 runnable examples match every printed number (5,638 numbers); 2 differ by design; 98 need commands not available yet |
+| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 224 of 226 runnable examples match every printed number (8,513 numbers); 2 differ by design; 82 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
 | 6. Stata 19 itself | the same 715 commands run in a licensed Stata 19 (four runs), every printed number and every stored result kept | every validation case, the SEM examples, the robustness cases, the regression diagnostics and the time-series commands | 10,730 of 11,209 printed numbers match to Stata's last digit (build .138); the other 479 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
@@ -86,12 +86,12 @@ in the calculator's console, as a student would, and compares every number print
 | Area | Manual | Cases | Match every number | Known difference | Not available yet | Numbers checked |
 |---|---|---|---|---|---|---|
 | Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion, permute | 102 | 64 | – | 38 | 1,203 |
-| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, tpoisson, tnbreg, zip, zinb, glm, margins, test, lincom, estat ic, regression diagnostics, roctab, brier; [MV] cluster generate | 85 | 76 | 2 | 7 | 3,110 |
+| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, tpoisson, tnbreg, zip, zinb, glm, hausman, margins, test, lincom, estat ic, regression diagnostics, roctab, brier; [MV] cluster generate | 86 | 79 | 2 | 5 | 3,249 |
 | Mixed models | [ME] mixed, melogit | 20 | 5 | – | 15 | 172 |
-| Panel data | [XT] xtreg | 12 | 5 | – | 7 | 348 |
+| Panel data | [XT] xtreg, xtsum, xttab, xttrans, xtdescribe, xtpcse, xtgls, xtlogit, xtprobit, xtpoisson, xtgee and their postestimation; [R] clogit, hausman | 58 | 56 | – | 2 | 3,084 |
 | Survival | [ST] stset, sts, stcox, streg | 31 | 13 | – | 18 | 491 |
 | Survey | [SVY] svyset, svy estimation | 11 | 7 | – | 4 | 314 |
-| **Total** | | **261** | **170** | **2** | **89** | **5,638** |
+| **Total** | | **308** | **224** | **2** | **82** | **8,513** |
 
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
@@ -259,6 +259,53 @@ variance of 0.
 The standard errors of `melogit` and `mepoisson` come from wide, extrapolated differences: with a variance near 0, narrow
 steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
 computation in 40-digit arithmetic.
+
+### Build .155: panel data
+
+**Against Stata 19's own logs.** The logs of parts 1 and 5 hold `xtreg` with `fe`, `re`, `mle`, `be`, `pa` and `cre`, `xtprobit, pa`, and
+`hausman`. Every line is printed as Stata prints it and every number agrees, coefficients and standard errors at full
+precision too, with one exception:
+
+- **`corr(xit_vars*b, xt_means*γ)` after `xtreg, cre`** is .3502 here and .3941 in Stata (.4569 and .5474 in the Stata News example).
+  The calculator follows the formula in the manual, and R gives its numbers. About 20 million other readings were tried
+  and none gives both of Stata's. Nothing else depends on the number; the console says so under the table, and
+  `known-differences.json` lists it under `open`. Part 6 of the check pack asks Stata for it with a single predictor, which should
+  show what it is.
+
+**Against the manuals.** The worked examples of [XT] `xtreg`, `xtsum`, `xttab`, `xttrans`, `xtdescribe`, `xtpcse`, `xtgls`, `xtlogit`,
+`xtprobit`, `xtpoisson`, `xtgee` and their postestimation entries, [R] `clogit` and [R] `hausman`: 46 new cases and about 2,700 numbers (the
+table above). In the union example of `xtlogit` and `xtprobit` Stata's coefficients are off the maximum in the 6th or 7th
+digit, because it stops moving its integration points on the way; the cases hold the converged values, which R's own
+quadrature gives.
+
+**Against R**, on made-up panels (15 countries by 25 years, with gaps, missing values and a country seen once):
+
+- `xtreg`, `hausman`, `xttest0`: 3,800 numbers against `plm`, `lme4`, `fixest` and the manual's formulas; largest relative
+  difference 3e-7.
+- `xtpcse`, `xtgls`: 62 models against the formulas written out in R, whole variance matrices included; 1e-11.
+- `xtlogit`, `xtprobit`, `xtpoisson`, `clogit`, `xtgee`: `lme4::glmer`, `survival::clogit`, `fixest::fepois`, and quadrature, estimating
+  equations and robust variances written out; 7 to 9 digits, `margins` and predictions included.
+
+**A review of the finished build** by three readers, each with another question:
+
+- *The numbers:* 52 `xtreg` commands, 31 panel logit, probit and Poisson commands, 45 population-averaged ones and 29 of `xtpcse` and
+  `xtgls` on four to six made-up panels each, with whole variance matrices, 128 predictions and 384 `margins` commands against R.
+  It found the loss of digits with year and its square (`CONSOLE.md`), also in older commands, and four smaller errors. 397
+  older commands print what the published build printed, but for what was changed on purpose.
+- *Stata's rules:* about 480 lines typed as the manual's syntax allows or forbids them, with the code Stata returns.
+- *A student at work:* 13 do-files, 931 models each followed by six commands, and the pages in a browser. The panel do-file of
+  `tests/panel-e2e.cjs` runs in a real browser with every build.
+
+After the merge, 44 older scripts (6,304 steps) ran in the published build and in this one: 25 steps that ran before print
+something else, each on purpose (capitals refused, `noheader`, `r()` after `xtset` and after a model, no rows left).
+
+The R code logged beside 24 varied models was run in R after the merge: the coefficients agree (`xtreg`, `xtpcse`, `xtgls`, `clogit`
+and `fe` Poisson to 11 digits or more, the maximum-likelihood models to 4 digits or more). `geepack` and `pglm` are not installed here,
+so the lines for the population-averaged and the gamma models were not run.
+
+**What only Stata can tell** is in part 6 of the check pack (`make-pack.mjs <folder> --part6`: 84 cases, 651 commands, on 15 invented
+countries and the manuals' data): the header of a few rare options, the labels of predicted variables, the order of
+`ereturn list`, `xtdescribe` with two or three panels, notes about gaps, and the five layouts of build .154 named above.
 
 ### Build .134: time series in the console
 
@@ -474,13 +521,13 @@ These commands are refused with a message; the cases keep Stata's numbers for wh
 - Tests: exact p-values of `ranksum` and `signrank`; `ci variances`; `oneway` comparison tables; `median`,
   `signtest`, `tabi`, `table` with `statistic()`; nested `anova` (repeated measures run for the one-way within-subject
   design since build .147).
-- Models: `gnbreg`, `xtprobit`; `glm` with HAC standard errors; `constraint`; `test`, `lincom`, `estimates store` and
+- Models: `gnbreg`; `glm` with HAC standard errors; `constraint`; `test`, `lincom`, `estimates store` and
   `lrtest` after `mlogit`; `estat esize`; the regression diagnostics after a weighted or survey regression; margins' `vce(unconditional)`, `contrast` and
   `expression()`.
 - Mixed models: more than one random-effects level, crossed effects, residual covariance structures, weights,
   `dfmethod()`, `noconstant`; `melogit` uses the Laplace approximation (Stata's default is 7-point adaptive quadrature;
   the console says so in a note).
-- Panel: `xtreg` with `be`, `mle`, `pa`, `cre`, `absorb()` and Driscoll–Kraay standard errors.
+- Panel: `xtreg` with `absorb()` and with Driscoll–Kraay standard errors.
 - Survival: multiple records per subject (`stset …, id()`), `strata()`, frailty, `tvc()`, `vce(robust)` in `stcox`,
   generalized gamma and Gompertz `streg`, `sts list, adjustfor()`.
 - Survey: `fpc()`, multistage designs, replicate weights, `subpop()`, `svy: stcox`.

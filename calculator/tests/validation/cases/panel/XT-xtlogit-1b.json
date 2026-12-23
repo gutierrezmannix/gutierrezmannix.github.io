@@ -1,0 +1,41 @@
+{
+  "id": "XT-xtlogit-1b",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtlogit",
+    "where": "Remarks and examples, example 1: population-averaged model",
+    "url": "https://www.stata.com/manuals/xtxtlogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtset idcode year", "xtlogit union age grade not_smsa south##c.year, pa"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "26,200",
+        "Number of groups": "4,434",
+        "min": "1",
+        "avg": "5.9",
+        "max": "12",
+        "Wald chi2(6)": "235.08",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000",
+        "Iteration 1:  Tolerance": ".14878775",
+        "Iteration 2:  Tolerance": ".00949339",
+        "Iteration 3:  Tolerance": ".00040606",
+        "Iteration 4:  Tolerance": ".00001602",
+        "Iteration 5:  Tolerance": "6.628e-07"
+      },
+      "rows": {
+        "age": [".0165893", ".0092229", "1.80", "0.072", "-.0014873", ".0346659"],
+        "grade": [".0600669", ".0108343", "5.54", "0.000", ".0388321", ".0813016"],
+        "not_smsa": ["-.1215445", ".0483713", "-2.51", "0.012", "-.2163505", "-.0267384"],
+        "1.south": ["-1.857094", ".372967", "-4.98", "0.000", "-2.588096", "-1.126092"],
+        "year": ["-.0121168", ".0095707", "-1.27", "0.205", "-.030875", ".0066413"],
+        "1": [".0160193", ".0046076", "3.48", "0.001", ".0069886", ".0250501"],
+        "_cons": ["-1.39755", ".5089508", "-2.75", "0.006", "-2.395075", "-.4000247"]
+      }
+    }
+  ],
+  "status": "ok"
+}

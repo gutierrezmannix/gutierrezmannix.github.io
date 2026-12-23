@@ -1,0 +1,57 @@
+{
+  "id": "XT-xtlogit-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtlogit",
+    "where": "Remarks and examples, example 2: population-averaged model with vce(robust), and the fixed-effects model",
+    "url": "https://www.stata.com/manuals/xtxtlogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtset idcode year", "xtlogit union age grade not_smsa south##c.year, pa vce(robust) nolog", "xtlogit union age grade not_smsa south##c.year, fe"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "26,200",
+        "Number of groups": "4,434",
+        "min": "1",
+        "avg": "5.9",
+        "max": "12",
+        "Wald chi2(6)": "154.88",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "age": [".0165893", ".008951", "1.85", "0.064", "-.0009543", ".0341329"],
+        "grade": [".0600669", ".0133193", "4.51", "0.000", ".0339616", ".0861722"],
+        "not_smsa": ["-.1215445", ".0613803", "-1.98", "0.048", "-.2418477", "-.0012412"],
+        "1.south": ["-1.857094", ".5389238", "-3.45", "0.001", "-2.913366", "-.8008231"],
+        "year": ["-.0121168", ".0096998", "-1.25", "0.212", "-.0311282", ".0068945"],
+        "1": [".0160193", ".0067217", "2.38", "0.017", ".002845", ".0291937"],
+        "_cons": ["-1.39755", ".5603767", "-2.49", "0.013", "-2.495868", "-.2992317"]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "12,035",
+        "Number of groups": "1,690",
+        "min": "2",
+        "avg": "7.1",
+        "max": "12",
+        "LR chi2(6)": "78.60",
+        "Log likelihood": "-4510.888",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "age": [".0710973", ".0960536", "0.74", "0.459", "-.1171643", ".2593589"],
+        "grade": [".0816111", ".0419074", "1.95", "0.051", "-.0005259", ".163748"],
+        "not_smsa": [".0224809", ".1131786", "0.20", "0.843", "-.199345", ".2443069"],
+        "1.south": ["-2.856488", ".6765694", "-4.22", "0.000", "-4.182539", "-1.530436"],
+        "year": ["-.0636853", ".0967747", "-0.66", "0.510", "-.2533602", ".1259896"],
+        "1": [".0264136", ".0083216", "3.17", "0.002", ".0101036", ".0427235"]
+      }
+    }
+  ],
+  "status": "ok"
+}

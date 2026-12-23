@@ -1,0 +1,35 @@
+{
+  "id": "XT-xtnbreg-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtnbreg",
+    "where": "Remarks and examples, example 2: population-averaged model with vce(robust)",
+    "url": "https://www.stata.com/manuals/xtxtnbreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/airacc.dta",
+  "commands": ["xtset airline", "xtgee i_cnt inprog, family(nbinomial 1) exposure(pmiles) vce(robust) eform"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "80",
+        "Number of groups": "20",
+        "min": "4",
+        "avg": "4.0",
+        "max": "4",
+        "Wald chi2(1)": "1.28",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.2571",
+        "Iteration 1:  Tolerance": ".02499392",
+        "Iteration 2:  Tolerance": ".0000482",
+        "Iteration 3:  Tolerance": "2.929e-07"
+      },
+      "rows": {
+        "inprog": [".927275", ".0617857", "-1.13", "0.257", ".8137513", "1.056636"],
+        "_cons": [".0080211", ".0004117", "-94.02", "0.000", ".0072535", ".00887"]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "xtnbreg is not a command here; its pa model is xtgee with family(nbinomial 1), which is what runs."
+}

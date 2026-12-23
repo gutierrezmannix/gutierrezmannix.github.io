@@ -1,0 +1,56 @@
+{
+  "id": "XT-xtgls-5",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgls",
+    "where": "Remarks and examples, example 5: an AR(1) process of its own in each panel",
+    "url": "https://www.stata.com/manuals/xtxtgls.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/invest2.dta",
+  "commands": [
+    "xtgls invest market stock, panels(iid) corr(psar1)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "100",
+        "Number of groups": "5",
+        "Time periods": "20",
+        "Estimated covariances": "1",
+        "Estimated autocorrelations": "5",
+        "Estimated coefficients": "3",
+        "Wald chi2(2)": "252.93",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "market": [
+          ".0934343",
+          ".0097783",
+          "9.56",
+          "0.000",
+          ".0742693",
+          ".1125993"
+        ],
+        "stock": [
+          ".3838814",
+          ".0416775",
+          "9.21",
+          "0.000",
+          ".302195",
+          ".4655677"
+        ],
+        "_cons": [
+          "-10.1246",
+          "34.06675",
+          "-0.30",
+          "0.766",
+          "-76.8942",
+          "56.64499"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "One panel's rho is 1.06: its first row has no Prais–Winsten transformation and is left out (99 rows are used), as in Stata."
+}

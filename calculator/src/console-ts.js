@@ -14,6 +14,16 @@
     if (!t && !u && C && !raw.tsOff) { t = has(C._TStvar || C.tis); u = has(C._TSpanel || C.iis); const m = String(C._TSdelta || '').match(/^\+?([0-9a-f])\.([0-9a-f]+)X([+-])([0-9a-f]+)$/i); d = m ? (parseInt(m[1], 16) + parseInt(m[2], 16) / 16 ** m[2].length) * 2 ** ((m[3] === '-' ? -1 : 1) * parseInt(m[4], 16)) : 1; if (!(d > 0)) d = 1; }
     return t || u ? { t, u, d, fmt: t ? this.ctFmtOf(t) : '' } : null;
   }
+  // build .155: the %td, %tc and %tm dates of a .dta file are kept as text for the tabs (2007-03-09, 2007-03); in Stata they are
+  // numbers. Here they are Stata's numbers again (days, milliseconds, months since 1960), for xtset, L.x and the expressions; null
+  // for every other variable. Text that only looks like dates (a CSV column, a str# variable) stays text, as in Stata
+  ctDateNum(v) {
+    const raw = this._raw, c = raw && raw.cols[raw.names.indexOf(v)], ty = raw && raw.stype && raw.stype[v]; if (!c || c.k === 'n' || !ty || /^str/.test(ty)) return null;
+    const k = this.ctKind(this.ctFmtOf(v)); if (!/^%t[dcCm]$/.test(k)) return null;
+    return this.memo('ctdate|' + v, () => Float64Array.from(c.a, x => { const m = String(x == null ? '' : x).match(/^(\d{4})-(\d\d)(?:-(\d\d))?(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?/); if (!m) return NaN; return k === '%tm' ? (+m[1] - 1960) * 12 + (+m[2] - 1) : (Date.UTC(+m[1], +m[2] - 1, +(m[3] || 1), +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) - Date.UTC(1960, 0, 1)) / (k === '%td' ? 86400000 : 1); }));
+  }
+  // the same number in R: haven reads %td as a Date and %tc as a date-time, %tm as the number itself
+  ctDateR(v, q) { const k = this.ctKind(this.ctFmtOf(v)); return k === '%td' ? '(as.numeric(' + q + ') + 3653)' : k === '%tm' ? q : '((as.numeric(' + q + ') + 315619200) * 1000)'; }
   ctSet() { const x = this.ctXt(); return x && x.t ? x : null; }
   ctNeed() { const ts = this.ctSet(); if (!ts) throw new Error('time variable not set, use tsset varname ...'); return ts; }
   // the row of every (panel, time): a lag looks up time − k·delta in the same panel
@@ -34,6 +44,13 @@
     const I = this.ctIndex(), out = new Float64Array(I.N); out.fill(NaN); if (!k) { for (let i = 0; i < I.N; i++) out[i] = Number.isFinite(I.ta[i]) ? a[i] : NaN; return out; }
     for (let i = 0; i < I.N; i++) { const x = I.ta[i]; if (!Number.isFinite(x)) continue; const j = I.map.get(I.K(I.ua ? I.ua[i] : null, x - k * I.ts.d)); if (j !== undefined) out[i] = a[j]; }
     return out;
+  }
+  // the same values in R, for the log of generate, replace and if (build .155: it printed the name __ts0): the row whose time is k
+  // steps before, in the same panel, so a gap gives NA as in Stata
+  ctRx(o, v) {
+    const ts = this.ctNeed(), q = n => this.cdRq(n), d = ts.d / (this.ctDateNum(ts.t) && /^%tc$/i.test(this.ctKind(ts.fmt)) ? 1000 : 1), key = s => ts.u ? 'paste(' + q(ts.u) + ', ' + q(ts.t) + s + ')' : q(ts.t) + s;
+    const lag = (x, k) => (/^[\w.`]+$/.test(x) ? x : '(' + x + ')') + '[match(' + key((k > 0 ? ' - ' : ' + ') + Math.abs(k) * d) + ', ' + key('') + ')]'; let x = q(v);
+    for (let k = 0; k < o.D; k++) x = '(' + x + ' - ' + lag(x, 1) + ')'; for (const s of o.S) x = '(' + x + ' - ' + lag(x, s) + ')'; return o.L === o.F ? x : lag(x, o.L - o.F);
   }
   // an operator string (L2D, LD, S12, F, D2 …) → { L, F, D, S: [] } and its canonical form, as Stata writes it
   ctOps(str) {
@@ -99,8 +116,9 @@
   ctExpand(body) {
     let s = this.ctChain(body); const names = vl => vl.trim().split(/\s+/).filter(Boolean).flatMap(v => /[*?~]|^\w+-\w+$/.test(v) ? this.cxVarlist(v).vars : [v]);
     s = s.replace(/(^|\s)((?:[LFDS]\d*)+)\.\(([^()]*)\)/gi, (m0, a, op, vl) => a + names(vl).map(v => op + '.' + v).join(' '));
-    s = s.replace(/(^|\s)((?:[LFDS]\d*)*?)([LFDS])\(\s*([\d\s/]+)\s*\)((?:[LFDS]\d*)*)\.(?:([A-Za-z_]\w*)|\(([^()]*)\))/gi, (m0, a, pre, op, nl, rest, v, vl) => {
-      const ks = this.ceNumlist(nl), one = (k, x) => { const o = pre + (k ? op + (k > 1 ? k : '') : '') + rest; return o ? o + '.' + x : x; }; return a + (v ? [v] : names(vl)).flatMap(x => ks.map(k => one(k, x))).join(' ');
+    s = s.replace(/(^|\s)((?:[LFDS]\d*)*?)([LFDS])\(\s*(-?[-\d\s/]+)\s*\)((?:[LFDS]\d*)*)\.(?:([A-Za-z_]\w*)|\(([^()]*)\))/gi, (m0, a, pre, op, nl, rest, v, vl) => {
+      const ks = this.ceNumlist(nl), opp = { L: 'F', F: 'L' }[op.toUpperCase()]; if (!opp && ks.some(k => k < 0)) return m0;   // build .155: L(-1/1).x is F.x x L.x
+      const one = (k, x) => { const o = pre + (k ? (k < 0 ? opp : op) + (Math.abs(k) > 1 ? Math.abs(k) : '') : '') + rest; return o ? o + '.' + x : x; }; return a + (v ? [v] : names(vl)).flatMap(x => ks.map(k => one(k, x))).join(' ');
     });
     return s;
   }
@@ -143,21 +161,21 @@
     }
     if (!toks.length) {   // the setting in use; the data are put back in its order
       const x = this.ctXt(); if (!x || (xt ? !x.u : !x.t)) return this.ceFail(xt ? 'panel variable not set; use xtset varname ...' : 'time variable not set, use tsset varname ...');
-      if (!x.t) return this.ceDone(s, this.ctPanelText(x.u), '', '');
+      if (!x.t) { const px = this.ctPanelText(x.u); this.ctStored(x.u, '', 1, '', px); return this.ceDone(s, px, '', ''); }
       const tx = this.ctTsText(x.t, x.u, x.d, x.fmt); if (this._ctTsDup) return this.ceFail('repeated time values ' + (x.u ? 'within panel' : 'in sample') + this.ctDupHint(x.t, x.u, x.fmt));
-      sort([x.u, x.t]); return this.ceDone(s, tx, '', '');
+      sort([x.u, x.t]); this.ctStored(x.u, x.t, x.d, x.fmt, tx); return this.ceDone(s, tx, '', '');
     }
     if (toks.length > 2) return this.ceFail('too many variables specified');
     const V = toks.map(t => this.cxVarFind(t)); const bad = toks.find((t, k) => !V[k]); if (bad) return this.ceFail('variable ' + bad + ' not found');
     const [u, t] = V.length === 2 ? V : xt ? [V[0], ''] : ['', V[0]];
     // build .148: a string time or panel variable stops here, as in Stata (r(109)), with the lines that make a numeric one
-    for (const v of [u, t]) if (v && this.cdNum && !this.cdNum(v)) return this.ceFail('string variables not allowed in varlist;\n' + v + ' is a string variable' + this.ctStrHint(v, v === u ? t || 'year' : ''));
+    for (const v of [u, t]) if (v && this.cdNum && !this.cdNum(v) && !this.ctDateNum(v)) return this.ceFail('string variables not allowed in varlist;\n' + v + ' is a string variable' + this.ctStrHint(v, v === u ? t || 'year' : '', v === u ? '' : u));
     if (!t) {   // xtset panelvar: panels without a time variable
       if (OL.length) return this.ceFail(dt !== null ? 'option delta() not allowed; it needs a time variable' : 'option ' + OL[0].k + ' needs a time variable');
-      this._cpXt = { id: u, t: '' }; sort([u]); this.pushLog({ t: 'stata', stata: s, r: 'plm::pdata.frame(df, index = "' + u + '")', tbl: this.ctPanelText(u), res: '' });
+      this._cpXt = { id: u, t: '' }; sort([u]); this.ctStored(u, '', 1, '', this.ctPanelText(u)); this.pushLog({ t: 'stata', stata: s, r: 'pdf <- plm::pdata.frame(df, index = "' + u + '")', tbl: this.ctPanelText(u), res: '' });
       this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s, tsT: '', tsU: u, tsDelta: 1, tsFmt: '', tsFmtVar: '' }); return true;
     }
-    const tc = this.numCore(t), inM = this.ctIn(); if (!tc) return this.ceFail('time variable must contain only integer values'); for (let i = 0; i < raw.n; i++) if (inM(i) && Number.isFinite(tc.a[i]) && !Number.isInteger(tc.a[i])) return this.ceFail('time variable must contain only integer values');
+    const dn = this.ctDateNum(t), tc = dn ? { a: dn } : this.numCore(t), inM = this.ctIn(); if (!tc) return this.ceFail('time variable must contain only integer values'); for (let i = 0; i < raw.n; i++) if (inM(i) && Number.isFinite(tc.a[i]) && !Number.isInteger(tc.a[i])) return this.ceFail('time variable must contain only integer values');
     const old = this.ctFmtOf(t) || (/^%-?tg/.test(raw.vfmts && raw.vfmts[t] || '') ? '%tg' : ''), okd = this.ctKind(old) || (old ? '%tg' : ''); let warn = '';
     if (unit && this.ctKind(old) && this.ctKind(old).toLowerCase() !== fmt.toLowerCase()) warn = this.ctWrap('warning: Variable ' + t + ' had been formatted ' + old + ' (a ' + per[okd] + ' period), and you asked for a ' + per[fmt] + ' period. Are you sure that is what you want? Format has been changed. ' + t + ' is now formatted ' + fmt + '.', 78, 9) + '\n\n';
     if (fmt) { raw.vfmts = raw.vfmts || {}; raw.vfmts[t] = fmt; if (raw.fmts) delete raw.fmts[t]; this.clearMemo(); this._dataRev = (this._dataRev || 0) + 1; } else fmt = old;
@@ -169,10 +187,17 @@
     if (this._ctTsClose) return this.ceFail('time values with period less than delta() found');
     // build .148: the Time series tab reads the dates in their format (%td days, %tm months …), not as integer periods
     const patch = { tsInputMode: 'existing', tsFreq: ({ '%td': 'daily', '%tm': 'monthly', '%tq': 'quarterly', '%ty': 'yearly' })[kind] || 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
-    this._cpXt = u ? { id: u, t } : null; sort([u, t]);
-    this.pushLog({ t: 'stata', stata: s, r: u ? 'pdata.frame(df, index = c("' + u + '", "' + t + '"))' : 'ts(df, start = min(df$' + t + '))', tbl: quiet ? '' : warn + text, res: '' });
+    this._cpXt = u ? { id: u, t } : null; sort([u, t]); this.ctStored(u, t, d, fmt, text);
+    this.pushLog({ t: 'stata', stata: s, r: u ? 'pdf <- plm::pdata.frame(df, index = c("' + u + '", "' + t + '"))' : 'ts(df, start = min(df$' + t + '))', tbl: quiet ? '' : warn + text, res: '' });
     this.setState(Object.assign({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s, tab: 'ts', mfMobile: 'analysis' }, patch));
     return true;
+  }
+  // build .155: r() of xtset and tsset ([XT] xtset, Stored results), read off what it printed
+  ctStored(u, t, d, fmt, text) {
+    const r = {}, inM = this.ctIn(), rng = v => { const a = this.numCore(v), z = [Infinity, -Infinity]; if (a) for (let i = 0; i < a.a.length; i++) { const x = a.a[i]; if (inM(i) && Number.isFinite(x)) { if (x < z[0]) z[0] = x; if (x > z[1]) z[1] = x; } } return z; };
+    if (u) [r.imin, r.imax] = rng(u); if (t) { [r.tmin, r.tmax] = rng(t); r.tdelta = d; r.gaps = /, but with /.test(text) ? 1 : 0; } if (u) r.panelvar = u;
+    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['generic', '']; Object.assign(r, { timevar: t, tdeltas: this.ctUnit(fmt, d), tmins: this.ctFmtTime(r.tmin, fmt), tmaxs: this.ctFmtTime(r.tmax, fmt), tsfmt: fmt || '%9.0g', unit: U[0], unit1: U[1] }); }
+    if (u) r.balanced = (/\((strongly balanced|weakly balanced|unbalanced|balanced)\)/.exec(text) || ['', ''])[1]; this._cpR = r;
   }
   // words set in lines of at most w characters, the later lines indented
   ctWrap(tx, w, ind) { const out = []; let l = ''; for (const q of tx.split(' ')) { if (l.trim() && l.length + 1 + q.length > w) { out.push(l); l = ' '.repeat(ind) + q; } else l += (l ? ' ' : '') + q; } out.push(l); return out.join('\n'); }
@@ -193,7 +218,7 @@
   // what tsset and xtset print: Stata 19's layout (checked on the check runs' logs), delta 1 unless delta() says
   // otherwise, the range in the variable's date format, and "but with gaps" when a step is missing
   ctTsText(t, u, d, fmt) {
-    const raw = this._raw, tc = this.numCore(t); this._ctTsDup = null; this._ctTsClose = false; if (!tc) return ''; const vis = tc.a, inM = this.ctIn(), idv = u ? this.ceFac(u).a : null, by = new Map();
+    const raw = this._raw, dn = this.ctDateNum(t), tc = dn ? { a: dn } : this.numCore(t); this._ctTsDup = null; this._ctTsClose = false; if (!tc) return ''; const vis = tc.a, inM = this.ctIn(), idv = u ? this.ceFac(u).a : null, by = new Map();
     for (let i = 0; i < raw.n; i++) { const x = vis[i]; if (!inM(i) || !Number.isFinite(x)) continue; if (idv && !this.ceOk(idv[i])) continue; const k = idv ? String(idv[i]) : ''; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
     const all = [...by.values()].flat(), F = x => this.ctFmtTime(x, fmt), tail = (u ? '         ' : '        ') + 'Delta: ' + this.ctUnit(fmt, d); let lo = Infinity, hi = -Infinity; for (const x of all) { if (x < lo) lo = x; if (x > hi) hi = x; }
     if (!all.length) return (u ? 'Panel variable: ' + u + ' (balanced)\n ' : '') + 'Time variable: ' + t + ', . to .\n' + tail;
@@ -227,6 +252,9 @@
     const D = this._ctTsDup || { rows: 0, keys: 0 }, per = ({ '%td': 'day', '%tw': 'week', '%tm': 'month', '%tq': 'quarter', '%th': 'half-year', '%ty': 'year' })[this.ctKind(fmt)] || 'period';
     const w = this.state.weightVar && this._raw.names.includes(this.state.weightVar) ? this.state.weightVar : '', n = x => Number(x).toLocaleString('en-US');
     const each = D.keys ? Math.round(D.rows / D.keys) : 0;
+    // build .155: a few repeats (a country-year entered twice) are rows to look at, not survey responses to average
+    const ex = D.rows - D.keys, by = (u ? u + ' ' : '') + t; if (ex > 0 && ex <= 0.2 * D.keys) return '\n  ' + (ex === 1 ? '1 row repeats a ' : n(ex) + ' rows repeat a ') + (u ? u + '–' + t + ' pair' : 'value of ' + t) + ' that is already there: ' + (u ? 'xtset' : 'tsset') + ' needs one row per ' + per + (u ? ' in each panel' : '') + '. See them:\n    duplicates list ' + by
+      + '\n  then drop the wrong ones ( duplicates drop ' + by + ', force  keeps the first of each), or average them:\n    collapse (mean) y' + (w ? ' [pw=' + w + ']' : '') + ', by(' + by + ')';
     return '\n  ' + n(D.rows) + ' rows share ' + n(D.keys) + (u ? ' ' + u + '–' + t + ' pairs' : ' values of ' + t) + (each > 1 ? ' (about ' + n(each) + ' rows per ' + (u ? u + ' and ' + per : per) + ')' : '') + ': ' + (u ? 'xtset' : 'tsset') + ' needs one row per ' + per + (u ? ' in each panel' : '') + '.'
       + '\n  For survey responses, make one row per ' + per + ' first (y = the variable to follow):\n    collapse (mean) y' + (w ? ' [pw=' + w + ']' : '') + ', by(' + (u ? u + ' ' : '') + t + ')'
       + '\n  or use the Time series tab with EACH ROW IS: One person / record (survey) → collapse.';
@@ -235,7 +263,7 @@
   // the Time series tab reads text dates (ISO dates with a clock time, yyyymmdd inside a wave name such as ns20190718,
   // 07/18/2019, 2019m7, 2019q3, years); for a panel variable, encode. When the dates repeat (one row per respondent),
   // the collapse that makes one row per period follows.
-  ctStrHint(v, tvar) {
+  ctStrHint(v, tvar, id) {
     const raw = this._raw, col = raw.cols[raw.names.indexOf(v)], vals = col ? col.a : [], E = this._E || {}, N = x => Number(x).toLocaleString('en-US');
     const free = base => { let k = 2, nm = base.slice(0, 32); while (raw.names.includes(nm)) nm = base.slice(0, 29) + k++; return nm; };
     if (tvar) { const id = free(v + '_id'); return '\n  ' + v + ' is text: make a numeric panel id first, then xtset it:\n    encode ' + v + ', generate(' + id + ')\n    xtset ' + id + ' ' + tvar; }
@@ -254,11 +282,12 @@
     else if (r && r.freq === 'yearly') { L.push('gen ' + nm + ' = real(' + v + ')'); per = 'year'; }
     else return '\n  ' + v + ' holds text that is not a date (e.g. ' + q + '). If it labels periods in time order, number them first:\n    encode ' + v + ', generate(' + free(v + '_n') + ')\n  (encode numbers the labels alphabetically; check that this is their time order).';
     if (fmt) L.push('format ' + nm + ' ' + fmt);
-    let rep = 0; if (r && r.codes) { const seen = new Set(); let n = 0; for (const c of r.codes) { if (!Number.isFinite(c)) continue; n++; seen.add(c); } rep = seen.size && n > seen.size ? n / seen.size : 0; }
-    const ts = 'tsset ' + nm + (step > 1 ? ', delta(' + step + ')' : '');
+    // build .155: with a panel variable (xtset id t) the periods repeat across the panels: only a repeat within one is a problem
+    const ga = id ? this.ceFac(id).a : null, by = (id ? id + ' ' : '') + nm; let rep = 0; if (r && r.codes) { const seen = new Set(); let n = 0; r.codes.forEach((c, i) => { if (!Number.isFinite(c)) return; n++; seen.add(ga ? ga[i] + '|' + c : c); }); rep = seen.size && n > seen.size ? n / seen.size : 0; }
+    const ts = (id ? 'xtset ' : 'tsset ') + by + (step > 1 ? ', delta(' + step + ')' : '');
     let out = '\n  ' + v + ' holds dates as text (e.g. ' + q + '). Make a numeric date first:\n    ' + L.join('\n    ');
     if (rep > 1) { const w = this.state.weightVar && raw.names.includes(this.state.weightVar) ? this.state.weightVar : '';
-      out += '\n  It has about ' + N(Math.round(rep)) + ' rows per ' + (step > 1 ? 'date (' + step + ' days apart: weekly)' : per) + ' — survey responses? — so make one row per ' + (step > 1 ? 'week' : per) + ' before tsset\n  (y = the variable to follow):\n    collapse (mean) y' + (w ? ' [pw=' + w + ']' : '') + ', by(' + nm + ')\n    ' + ts; }
+      out += '\n  It has about ' + N(Math.round(rep)) + ' rows per ' + (id ? id + ' and ' : '') + (step > 1 ? 'date (' + step + ' days apart: weekly)' : per) + ' — survey responses? — so make one row per ' + (step > 1 ? 'week' : per) + (id ? ' in each ' + id + ' before xtset' : ' before tsset') + '\n  (y = the variable to follow):\n    collapse (mean) y' + (w ? ' [pw=' + w + ']' : '') + ', by(' + by + ')\n    ' + ts; }
     else out += '\n    ' + ts;
     return out;
   }
@@ -272,7 +301,7 @@
     ex = this.ctChain(ex); let err = '';
     const swap = seg => seg.replace(/(^|[^\w.])((?:[LFDS]\d*)+)\.([A-Za-z_]\w*)/gi, (m0, a, op, v) => {
       if (err) return m0;
-      try { const nm = this.ctRef(op + '.' + v); if (!nm) return m0; const k = '__ts' + Object.keys(extra).filter(x => /^__ts/.test(x)).length; extra[k] = live && this.cxVarFind(v) === live.name ? { f: this.ctLive(this.ctOps(op), live) } : this._ctV[nm]; return a + k; }
+      try { const nm = this.ctRef(op + '.' + v); if (!nm) return m0; const k = '__ts' + Object.keys(extra).filter(x => /^__ts/.test(x)).length; extra[k] = live && this.cxVarFind(v) === live.name ? { f: this.ctLive(this.ctOps(op), live) } : this._ctV[nm]; (this._tsR || (this._tsR = {}))[k] = this.ctRx(this.ctOps(op), this.cxVarFind(v)); return a + k; }
       catch (er) { err = String(er.message || er); return m0; }
     });
     const out = String(ex).split(/("[^"]*")/).map((seg, i) => i % 2 ? seg : swap(seg)).join('');   // build .149: text in quotes is left alone
@@ -331,12 +360,14 @@
     if (w0 === 'var') return run(() => this.ctVar(s));
     return false;
   }
-  // the rows of a single series in time order (if / in, the sample of every array given); a panel is refused
+  // the rows of a single series in time order (if / in, the sample of every array given); of panel data, the rows of one panel
+  // (build .155: dfuller y if id == 1 was refused; Stata refuses only a sample with several panels)
   ctSeries(sp, arrs, cmd) {
-    const I = this.ctIndex(); if (I.ts.u) throw new Error(cmd + ' is not allowed with panel data (tsset with a panel variable)');
+    const I = this.ctIndex();
     if (I.rep) throw new Error(this.ctRepMsg(I));
     const mk = this.ceIfMask(sp.ifs, null); if (sp.inm) for (let i = 0; i < mk.length; i++) mk[i] &= sp.inm.mk[i];
     const rows = []; for (let i = 0; i < I.N; i++) if (mk[i] && Number.isFinite(I.ta[i]) && arrs.every(a => Number.isFinite(a[i]))) rows.push(i);
+    if (I.ua && rows.some(i => I.ua[i] !== I.ua[rows[0]])) throw new Error('sample may not include multiple panels\n(' + cmd + ' takes one series: choose a panel with  if ' + I.ts.u + ' == ' + (this.ceFac(I.ts.u).num ? this.cqNum(I.ua[rows[0]]) : JSON.stringify(I.ua[rows[0]])) + ')');
     rows.sort((a, b) => I.ta[a] - I.ta[b]); if (!rows.length) throw new Error('no observations');
     let nGap = 0; for (let k = 1; k < rows.length; k++) if (I.ta[rows[k]] - I.ta[rows[k - 1]] > I.ts.d * 1.0000001) nGap++; const at = rows.map(i => Math.round((I.ta[i] - I.ta[rows[0]]) / I.ts.d));   // at: the period of each row, counted from the first
     return { rows, gaps: nGap > 0, nGap, at, t0: I.ta[rows[0]], t1: I.ta[rows[rows.length - 1]], fmt: I.ts.fmt, I };
@@ -395,12 +426,15 @@
   // Wald test that the coefficients js are zero
   ctWald(b, V, js) { if (!js.length) return { W: 0, q: 0 }; const Q = js.map(a => js.map(c => V[a][c])), iv = this.ceInvsym(Q, 1e-12); let W = 0; js.forEach((a, x) => js.forEach((c, y) => { W += b[a] * iv.inv[x][y] * b[c]; })); return { W, q: iv.rank }; }
 
+  // the tests of one series take a model fitted on one panel (regress y x if id == 1), as in Stata (build .155)
+  ctOnePanel(I, sm) { if (!I.ua) return; let k; for (let i = 0; i < I.N; i++) if (sm[i]) { if (k === undefined) k = I.ua[i]; else if (I.ua[i] !== k) throw new Error('sample may not include multiple panels'); } }
+
   // ---------- estat dwatson ----------
   ctDwatson(s) {
     const e = this.ceE(m => { throw new Error(m); });
     if (e && /^(newey|prais)$/.test(e.cmd)) throw new Error('estat dwatson not valid');   // build .154: r(321), as in Stata
     if (!e || !/^regress$/.test(e.cmd || 'regress') || e.minimal) throw new Error('estat dwatson is only allowed after regress');
-    const I = this.ctIndex(); if (I.ts.u) throw new Error('sample may not include multiple panels');
+    const I = this.ctIndex(); this.ctOnePanel(I, e.sample);
     if (I.rep) throw new Error(this.ctRepMsg(I));
     if (e.wtype) throw new Error('estat dwatson is not allowed after a weighted regression');
     const N = this._raw.n, r = new Float64Array(N); r.fill(NaN);
@@ -421,7 +455,7 @@
     const force = has('force', 5), rob = has('robust', 1), small = has('small', 2), nomiss = has('nomiss0', 6);
     if (!e || e.minimal || !(e.cmd === 'regress' || !e.cmd || (w === 'd' && e.cmd === 'newey' && force)) || (e.G && e.G.length)) throw new Error('estat ' + name + ' not valid'); if (rob && small) throw new Error('options robust and small may not be combined');
     if (e.vce && !/^(ols|newey)$/.test(e.vce) && !(force && w !== 'b')) throw new Error('estat ' + name + ' not valid after regress, vce(robust)' + (w === 'b' ? '' : '; specify force to override')); if (e.wtype) throw new Error('estat ' + name + ' is not allowed after a weighted regression');
-    const I = this.ctIndex(); if (I.ts.u) throw new Error('sample may not include multiple panels'); if (I.rep) throw new Error(this.ctRepMsg(I));
+    const I = this.ctIndex(); this.ctOnePanel(I, e.sample); if (I.rep) throw new Error(this.ctRepMsg(I));
     const N = this._raw.n, r = new Float64Array(N); r.fill(NaN); const y = this.ceNumA(e.depvar), rows = []; for (let i = 0; i < N; i++) if (e.sample[i]) { r[i] = y[i] - this.ceXb(e, i); rows.push(i); } if (w === 'a') for (const i of rows) r[i] *= r[i];
     rows.sort((a, b) => I.ta[a] - I.ta[b]); const nGap = rows.filter((i, k) => k && I.ta[i] - I.ta[rows[k - 1]] > I.ts.d * 1.0000001).length; if (nGap && w !== 'a') throw new Error('there may not be gaps in the sample');
     const lagT = this.ceOptGet(OL, 'lags', 3), lags = lagT === undefined ? [1] : this.ceNumlist(String(lagT)); if (!lags.length || lags.some(q => !(q >= 1 && Number.isInteger(q)))) throw new Error('lags() invalid');

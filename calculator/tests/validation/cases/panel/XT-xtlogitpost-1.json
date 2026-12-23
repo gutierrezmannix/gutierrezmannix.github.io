@@ -1,0 +1,34 @@
+{
+  "id": "XT-xtlogitpost-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtlogit postestimation",
+    "where": "Remarks and examples, example 1: test after the random-effects model",
+    "url": "https://www.stata.com/manuals/xtxtlogitpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtset idcode year", "quietly xtlogit union age grade not_smsa south##c.year", "estimates store fullmodel", "test 1.south 1.south#c.year", "quietly xtlogit union age grade not_smsa", "lrtest fullmodel ."],
+  "expect": [
+    {
+      "after": 3,
+      "values": {
+        "chi2(  2)": "143.93",
+        "Prob > chi2": "0.0000"
+      }
+    },
+    {
+      "after": 5,
+      "values": {
+        "LR chi2(3)": "146.55",
+        "Prob > chi2": "0.0000"
+      },
+      "converged": {
+        "values": {
+          "LR chi2(3)": "146.58"
+        }
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The model without south##c.year: the converged log likelihood is -10613.564 (R, the same quadrature written out), which gives 146.58. The 146.55 of the source means that Stata's is about 0.015 higher there, most likely because it fixes the points of the quadrature before the maximum (see XT-xtlogit-1)."
+}

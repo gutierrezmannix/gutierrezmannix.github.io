@@ -1,0 +1,158 @@
+{
+  "id": "R-hausman-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] hausman",
+    "where": "Remarks and examples, example 1: fixed against random effects, sigmamore",
+    "url": "https://www.stata.com/manuals/rhausman.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork4.dta",
+  "commands": [
+    "xtset idcode year",
+    "xtreg ln_wage age msp ttl_exp, fe",
+    "estimates store fixed",
+    "xtreg ln_wage age msp ttl_exp, re",
+    "hausman fixed ., sigmamore"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "28,494",
+        "Number of groups": "4,710",
+        "Within": "0.1373",
+        "Between": "0.2571",
+        "Overall": "0.1800",
+        "F(3, 23781)": "1262.01",
+        "corr(u_i, Xb)": "0.1476",
+        "F(4709, 23781)": "7.76"
+      },
+      "rows": {
+        "age": [
+          "-.005485",
+          ".000837",
+          "-6.55",
+          "0.000",
+          "-.0071256",
+          "-.0038443"
+        ],
+        "msp": [
+          ".0033427",
+          ".0054868",
+          "0.61",
+          "0.542",
+          "-.0074118",
+          ".0140971"
+        ],
+        "ttl_exp": [
+          ".0383604",
+          ".0012416",
+          "30.90",
+          "0.000",
+          ".0359268",
+          ".0407941"
+        ],
+        "_cons": [
+          "1.593953",
+          ".0177538",
+          "89.78",
+          "0.000",
+          "1.559154",
+          "1.628752"
+        ],
+        "sigma_u": [
+          ".37674223"
+        ],
+        "sigma_e": [
+          ".29751014"
+        ],
+        "rho": [
+          ".61591044"
+        ]
+      }
+    },
+    {
+      "after": 3,
+      "values": {
+        "Within": "0.1373",
+        "Between": "0.2552",
+        "Overall": "0.1797",
+        "Wald chi2(3)": "5100.33"
+      },
+      "rows": {
+        "age": [
+          "-.0069749",
+          ".0006882",
+          "-10.13",
+          "0.000",
+          "-.0083238",
+          "-.0056259"
+        ],
+        "msp": [
+          ".0046594",
+          ".0051012",
+          "0.91",
+          "0.361",
+          "-.0053387",
+          ".0146575"
+        ],
+        "ttl_exp": [
+          ".0429635",
+          ".0010169",
+          "42.25",
+          "0.000",
+          ".0409704",
+          ".0449567"
+        ],
+        "_cons": [
+          "1.609916",
+          ".0159176",
+          "101.14",
+          "0.000",
+          "1.578718",
+          "1.641114"
+        ],
+        "sigma_u": [
+          ".32648519"
+        ],
+        "sigma_e": [
+          ".29751014"
+        ],
+        "rho": [
+          ".54633481"
+        ]
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "age": [
+          "-.005485",
+          "-.0069749",
+          ".0014899",
+          ".0004803"
+        ],
+        "msp": [
+          ".0033427",
+          ".0046594",
+          "-.0013167",
+          ".0020596"
+        ],
+        "ttl_exp": [
+          ".0383604",
+          ".0429635",
+          "-.0046031",
+          ".0007181"
+        ],
+        "=": [
+          "260.40"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "xtset is added; the .dta file stores it too."
+}

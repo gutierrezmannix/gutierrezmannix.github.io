@@ -1,0 +1,30 @@
+{
+  "id": "R-clogit-4",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] clogit",
+    "where": "Remarks and examples, example 4: fixed-effects logit, a variable without within-group variance",
+    "url": "https://www.stata.com/manuals/rclogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["clogit union age grade not_smsa south black, group(idcode)"],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "12,035",
+        "LR chi2(4)": "68.09",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-4516.1385",
+        "Pseudo R2": "0.0075"
+      },
+      "rows": {
+        "age": [".0170301", ".004146", "4.11", "0.000", ".0089042", ".0251561"],
+        "grade": [".0853572", ".0418781", "2.04", "0.042", ".0032777", ".1674368"],
+        "not_smsa": [".0083678", ".1127963", "0.07", "0.941", "-.2127088", ".2294445"],
+        "south": ["-.748023", ".1251752", "-5.98", "0.000", "-.9933619", "-.5026842"]
+      }
+    }
+  ],
+  "status": "ok"
+}

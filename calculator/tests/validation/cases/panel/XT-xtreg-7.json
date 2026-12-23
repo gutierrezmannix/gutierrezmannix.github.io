@@ -11,6 +11,94 @@
     "xtset idcode year",
     "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, pa"
   ],
-  "status": "gap",
-  "note": "nlswork.dta is stored xtset idcode year; the xtset line is added because the calculator does not read the stored setting. The command cannot run as typed: (from build .122 abbreviations such as ln_w work) factor-variable interactions (c.age#c.age) and the single-level indicator 2.race are refused ('interactions (#) are not available with xtreg here'). Also missing: the population-averaged (GEE) estimator (xtreg, pa)."
+  "status": "ok",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "28,091",
+        "Number of groups": "4,697",
+        "min": "1",
+        "avg": "6.0",
+        "max": "15",
+        "Wald chi2(10)": "9598.89",
+        "Prob > chi2": "0.0000",
+        "Scale parameter": ".1436709"
+      },
+      "rows": {
+        "grade": [
+          ".0645427",
+          ".0016829",
+          "38.35",
+          "0.000",
+          ".0612442",
+          ".0678412"
+        ],
+        "age": [
+          ".036932",
+          ".0031509",
+          "11.72",
+          "0.000",
+          ".0307564",
+          ".0431076"
+        ],
+        "c.age#c.age": [
+          "-.0007129",
+          ".0000506",
+          "-14.10",
+          "0.000",
+          "-.0008121",
+          "-.0006138"
+        ],
+        "ttl_exp": [
+          ".0284878",
+          ".0024169",
+          "11.79",
+          "0.000",
+          ".0237508",
+          ".0332248"
+        ],
+        "tenure": [
+          ".0397468",
+          ".0017779",
+          "22.36",
+          "0.000",
+          ".0362621",
+          ".0432315"
+        ],
+        "Black": [
+          "-.0538314",
+          ".0094086",
+          "-5.72",
+          "0.000",
+          "-.072272",
+          "-.0353909"
+        ],
+        "not_smsa": [
+          "-.1347788",
+          ".0070543",
+          "-19.11",
+          "0.000",
+          "-.1486049",
+          "-.1209526"
+        ],
+        "south": [
+          "-.0885969",
+          ".0071132",
+          "-12.46",
+          "0.000",
+          "-.1025386",
+          "-.0746552"
+        ],
+        "_cons": [
+          ".2396286",
+          ".0491465",
+          "4.88",
+          "0.000",
+          ".1433034",
+          ".3359539"
+        ]
+      }
+    }
+  ]
 }

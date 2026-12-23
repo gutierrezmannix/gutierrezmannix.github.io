@@ -1,0 +1,39 @@
+{
+  "id": "XT-xtregpost-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtreg postestimation",
+    "where": "Remarks and examples, example 1: Lagrange multiplier test for random effects",
+    "url": "https://www.stata.com/manuals/xtxtregpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": [
+    "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, re theta",
+    "xttest0"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "chibar2(01)": "14779.98",
+        "Prob > chibar2": "0.0000"
+      },
+      "rows": {
+        "ln_wage": [
+          ".2283326",
+          ".4778416"
+        ],
+        "e": [
+          ".0845002",
+          ".2906892"
+        ],
+        "u": [
+          ".0665151",
+          ".2579053"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The layout is that of the manual page (columns read from the PDF)."
+}

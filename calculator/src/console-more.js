@@ -129,7 +129,10 @@
   }
   cqEres() {
     let e = null; try { e = this.ceE ? this.ceE() : null; } catch (x) {} if (!e) return {};
+    if (e.xl) return this.xlEres(e);   // build .155: src/console-xtl.js
+    if (e.xe) return Object.assign({}, e.xe.num);   // build .155: xtpcse and xtgls keep the numbers their manual entries list (src/console-xtd.js)
     const o = { N: e.N }, cons = (e.cols || []).some(c => c.parts && !c.parts.length && !c.omit), put = (k, v) => { if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; };
+    if (e.eres) { delete o.N; Object.entries(e.eres()).forEach(([k, v]) => put(k, v)); return o; }   // build .155: a model that lists its own e() (xtreg)
     if (e.minimal) { put('ll', e.ll); put('ll_0', e.ll0); put('rank', e.rank); return o; }
     if (e.cmd === 'qreg') { delete o.N; Object.entries({ rank: e.rank, sparsity: e.sparsity, bwidth: e.bwidth, df_m: e.rank - (cons ? 1 : 0), df_r: e.df_r, f_r: 1 / e.sparsity, N: e.N, sum_w: e.N, q_v: e.q_v, q: e.q, sum_rdev: e.sum_rdev, sum_adev: e.sum_adev, convcode: 0, r2_p: 1 - e.sum_adev / e.sum_rdev }).forEach(([k, v]) => put(k, v)); return o; }   // build .154
     if (e.family === 'mlogit') { Object.entries({ rank: e.rank, N: e.N, k: e.cols.length, k_dv: 1, converged: 1, rc: 0, ll: e.ll, ll_0: e.ll0, df_m: e.chi2df, chi2: e.chi2, p: this._E.pChi2(e.chi2, e.chi2df), N_cd: 0, ibaseout: e.base + 1, baseout: e.ylev[e.base], k_eq: e.J, k_eq_model: e.J, k_eq_base: e.base + 1, r2_p: 1 - e.ll / e.ll0, k_out: e.J }).forEach(([k, v]) => { delete o[k]; put(k, v); }); return o; }   // build .154
@@ -155,12 +158,18 @@
     const w0 = (s.match(/^[a-z]+/i) || [''])[0].toLowerCase(), gen = /^(g|ge|gen|gene|gener|genera|generat|generate|replace|egen)$/.test(w0);
     if (/^(di|dis|disp|displ|displa|display|sca|scal|scala|scalar|loc|loca|local|gl|glo|glob|globa|global)$/.test(w0)) return s;
     // where the expressions are: after generate's =, or after if, up to the options
-    let i = 0, d = 0, q = false, from = -1, to = s.length;
+    let i = 0, d = 0, q = false, from = w0 === 'assert' ? w0.length : -1, to = s.length;   // build .155: assert too (assert abs(b1 - _b[x]) < 1e-5)
     for (; i < s.length; i++) { const ch = s[i]; if (ch === '"') { q = !q; continue; } if (q) continue; if (ch === '(' || ch === '[') d++; else if (ch === ')' || ch === ']') d--; else if (d === 0 && ch === ',') { to = i; break; }
       if (from < 0 && d === 0 && ((gen && ch === '=') || (/\s/.test(ch) && /^\s+if[\s(]/i.test(s.slice(i))))) from = ch === '=' ? i + 1 : i + s.slice(i).match(/^\s+if/i)[0].length; }
     if (from < 0) return s;
     const body = this.exFill(s.slice(from, to));
     return s.slice(0, from) + body + s.slice(to);
+  }
+  // build .155: regress y x* and regress y a-b: the models of the Regression page read whole names, so the varlist is written out
+  // (xtreg, areg and quietly regress read it themselves; regress y age* said that age* was not found)
+  cqWild(s) {
+    const m = /^((?:regress|regres|regre|reg|logit|logistic|ologit|poisson)\s+)([\s\S]*)$/.exec(s); if (!m || !this._raw) return s; const c = this.cxTopComma(m[2]), body = c >= 0 ? m[2].slice(0, c) : m[2], k = body.search(/\s+(?:if|in)\s|\s*\[/), vl = k >= 0 ? body.slice(0, k) : body;
+    const T = vl.split(/(\s+)/).map(t => /^[A-Za-z_*?][\w*?~]*$/.test(t) && /[*?~]/.test(t) || /^[A-Za-z_]\w*-[A-Za-z_]\w*$/.test(t) ? (L => L.bad.length || !L.vars.length ? t : L.vars.join(' '))(this.cxVarlist(t)) : t).join(''); if (T === vl) return s; const to = m[1] + T + m[2].slice(vl.length); this._cwT = { typed: s, to }; return to;
   }
   // build .151: r() after ttest, with Stata's names (the t-test page prints the test). Under quietly nothing is printed, so
   // the numbers are worked out here and the page stays where it is.
@@ -311,7 +320,7 @@
       // x[_n-1] are the group's, in the data's order
       if (this.exByOne(inner)) { let t; try { this._byCtx = this.exByCtx(H.vars); t = this.cqInline(inner); } catch (e) { this._byCtx = null; return this.cqErr(s, String(e && e.message || e), then); } this._byNext = { ctx: this._byCtx, shown: s }; this._byCtx = null; this._cqShown = null; return t; }
       if (/^(by|bys|bysort|quietly|qui|capture|cap)\b/i.test(inner)) return this.cqErr(s, 'by … : ' + inner.split(/\s/)[0] + ' cannot be nested here', then);
-      if (/^(sort|gsort|order|merge|append|reshape|collapse|preserve|restore|recode|encode|decode|destring|tostring|rename|label|format|set|tsset|xtset|xtile|replace|isid)\b/i.test(inner)) return this.cqErr(s, inner.split(/\s/)[0] + ' may not be combined with by', then);
+      if (/^(sort|gsort|order|merge|append|reshape|collapse|preserve|restore|recode|encode|decode|destring|tostring|rename|label|format|set|tsset|xtset|hausman|xttest0|xtile|replace|isid)\b/i.test(inner)) return this.cqErr(s, inner.split(/\s/)[0] + ' may not be combined with by', then);
       const C = this.exByCtx(H.vars), raw = this._raw, cols = H.vars.map(v => raw.cols[raw.names.indexOf(v)]); const groups = C.size.map(() => []); for (const r of C.rows) groups[C.gid[r]].push(r);
       if (groups.length > 60) return this.cqErr(s, 'by … : ' + groups.length + ' groups — too many to print one by one here (60 at most); use tabstat …, by() or table', then);
       // build .132: ci's total option (by only) adds the combined sample after the groups, as Stata ("-> Total"); the group
@@ -345,7 +354,7 @@
       if (this._cpCleared && /^(set\s+obs|input)\b/i.test(s)) return this.cqErr(s, 'this do-file makes a new dataset, and clear does not empty the open one here: open a small file of your own first (File → Open another dataset), then run the do-file from this line', then);
     }
     if (/^clear(\s+all)?\s*$/i.test(s)) return this.cqErr(s, 'clear would remove the data from the calculator — open another file with File ▸ Open, or use Clear above to clear the console', then);
-    const typed = s; try { s = this.cqInline(this.cqInRange(s)); } catch (e) { return this.cqErr(typed, String(e && e.message || e), then); } this._cqShown = s === typed ? null : [s, typed]; return s;
+    const typed = s; try { s = this.cqInline(this.cqInRange(this.cqWild(s))); } catch (e) { return this.cqErr(typed, String(e && e.message || e), then); } this._cqShown = s === typed ? null : [s, typed]; return s;
   }
   // the name of the open file when a line (use, sysuse, webuse, insheet, import) opens that same file, whatever its folder; else ''
   cpOpenName(s) {
@@ -356,17 +365,21 @@
   // build .154: what to do about a command the console does not have: the nearest command it has, for a typing error, for the
   // commands of packages (esttab, outreg2, asdoc) and for the ones courses use most
   cqNoCmd(v0) {
-    const v = String(v0 || '').toLowerCase().replace(/:$/, ''), H = [
+    const v = String(v0 || '').toLowerCase().replace(/:$/, ''), xh = this.xtNoCmd ? this.xtNoCmd(v) : ''; if (xh) return '(' + xh + ')';   // build .155: the panel commands (src/console-xt.js)
+    const H = [
+      [/^(nlcom|testnl|predictnl)$/, 'the estimate alone:  display (_b[x] + _b[L.x])/(1 - _b[L.y]) ;  its delta-method standard error is not available here ( lincom  has linear combinations). In R:  car::deltaMethod()'],
+      [/^contrast$/, 'testparm i.g  is the joint test,  margins g  and  pwcompare g, effects  compare the groups'], [/^compare$/, 'count if x != y  counts the rows where the two differ,  summarize x y  shows both'], [/^(distinct|unique)$/, 'codebook x, compact  shows how many different values x has'], [/^(mdesc|misschk|missings|nmissing)$/, 'misstable summarize  counts the missing values'],
+      [/^carryforward$/, 'bysort id (year): replace x = x[_n-1] if missing(x)'], [/^winsor2?$/, 'summarize x, detail  and then  replace x = r(p99) if x > r(p99) & !missing(x)'], [/^fillin$/, 'after  xtset id year ,  tsfill, full  adds a row for every missing period of every panel'], [/^center$/, 'egen m = mean(x), by(id)  and  gen cx = x - m'],
       [/^(est(tab|out|post)|eststo|outreg2?|modelsummary|etable|collect)$/, 'here:  estimates store m1  after each model, then  estimates table m1 m2, b(%9.3f) se stats(N r2)'],
       [/^(asdoc|tab2xl|tabout|putexcel|putdocx|putpdf|dyndoc|dyntext|markstat|translate)$/, 'tables leave the console with the Copy and Save log buttons above it'],
       [/^(cs|cc|csi|cci|mhodds|tabodds|binreg)$/, 'logistic y x  gives the odds ratio;  tabulate x y, row chi2 exact  the two risks and the tests'],
-      [/^(xtlogit|xtprobit|clogit)$/, 'melogit y x || id:  fits a logit with a random intercept for each id'], [/^(sktest|sfrancia|jb)$/, 'swilk x  tests normality'],
-      [/^sampsi$/, 'power twomeans m1 m2, sd(#)  or  power twoproportions p1 p2'], [/^(lroc|lsens|cstat)$/, 'predict p, pr  and then  roctab y p, detail'], [/^(reghdfe|areg2)$/, 'areg y x, absorb(group)  or  xtreg y x, fe'], [/^(ivreg(ress|2|hdfe)?|xtivreg|ivprobit|ivtobit|ivpoisson|treatreg|etregress|reg3)$/, 'models with instruments are not available here; regress is not a substitute for them'], [/^(meprobit|meologit|meoprobit|xtologit|xtoprobit|mecloglog)$/, 'the multilevel models here are mixed, melogit, mepoisson and menbreg'], [/^(xtpoisson|xtnbreg)$/, 'mepoisson y x || id:  fits a Poisson model with a random intercept for each id'], [/^(sq|bsq|iq)reg$/, 'qreg y x, quantile(.25)  fits one quantile at a time'], [/^stpower$/, 'power  has the comparisons of means, proportions and correlations'],
+      [/^(xtcloglog|xttobit|xtintreg|xtmlogit|xtologit|xtoprobit)$/, 'the panel models of a limited outcome here are xtlogit, xtprobit, xtpoisson, clogit and xtgee (after  xtset id year)'], [/^(sktest|sfrancia|jb)$/, 'swilk x  tests normality'],
+      [/^(iis|tis)$/, 'an old name:  xtset id year  declares the panel and the time variable'], [/^sampsi$/, 'power twomeans m1 m2, sd(#)  or  power twoproportions p1 p2'], [/^(lroc|lsens|cstat)$/, 'predict p, pr  and then  roctab y p, detail'], [/^(reghdfe|areg2)$/, 'areg y x, absorb(group)  or  xtreg y x, fe'], [/^(ivreg(ress|2|hdfe)?|xtivreg|ivprobit|ivtobit|ivpoisson|treatreg|etregress|reg3)$/, 'models with instruments are not available here; regress is not a substitute for them'], [/^(meprobit|meologit|meoprobit|mecloglog)$/, 'the multilevel models here are mixed, melogit, mepoisson and menbreg'], [/^xtnbreg$/, 'xtpoisson y x, re  has a gamma random effect for the overdispersion;  xtpoisson y x, fe vce(robust)  the fixed-effects model with robust standard errors'], [/^(sq|bsq|iq)reg$/, 'qreg y x, quantile(.25)  fits one quantile at a time'], [/^stpower$/, 'power  has the comparisons of means, proportions and correlations'],
       [/^(input|infile|infix|insobs)$/, 'type the data in a spreadsheet or a text file and open it with File → Open another dataset'], [/^(program|args|syntax|end|mata|ado)$/, 'programs cannot be defined here; foreach and forvalues loops can'], [/^(do|run|include)$/, 'paste the lines of the do-file into the do-file box'],
       [/^tempfile$/, 'files cannot be kept for later here; preserve … restore and  egen m = mean(x), by(group)  do what most do-files need them for'], [/^xi$/, 'xi: is not needed: write i.x in the command itself'], [/^contract$/, 'collapse (count) n = x, by(group)'], [/^statsby$/, 'bysort group: command  prints the results of each group'], [/^screeplot$/, 'pca  and  factor  list the eigenvalues'], [/^(inspect|summtab|table1|table1_mc|baselinetable)$/, 'summarize, codebook and  tabstat x y, by(group) stat(mean sd n)']].find(h => h[0].test(v));
     let t = H ? H[1] : ''; const real = /^(cloglog|biprobit|hetprobit|tobit|intreg|cnsreg|eivreg|mprobit|scobit|nlcom|sdtesti|hausman|pperron|varsoc|vargranger|xtdescribe|stdescribe|ztest|ztesti|stsum|stir|strate|stcurve|xtsum|xttab|matrix|contrast|manova|pcorr|partcorr|mvtest|hotelling|esize|robvar|symplot|spineplot|compare|sampsi)$/;
     // build .154: a command that Stata does have is no typing error (ivregress was answered with regress)
-    const more = /^(blogit|bstat|cmclogit|dfactor|eregress|etpoisson|eprobit|exlogistic|expoisson|gnbreg|gsem|loneway|nestreg|nlogit|npregress|pkcollapse|rologit|rreg|scatteri|slogit|spregress|stcrreg|stem|sureg|tsrtest|xcorr|xtregar|zioprobit|makespline|cvplot|coefpath|bicplot|probitfe|logitfe|stsplit|tsfill|tsappend|xtgls|xtgee|xtpcse)$/;
+    const more = /^(blogit|bstat|cmclogit|dfactor|eregress|etpoisson|eprobit|exlogistic|expoisson|gnbreg|gsem|loneway|nestreg|nlogit|npregress|pkcollapse|rologit|rreg|scatteri|slogit|spregress|stcrreg|stem|sureg|tsrtest|xcorr|xtregar|zioprobit|makespline|cvplot|coefpath|bicplot|probitfe|logitfe|stsplit|tsfill|tsappend|xtgls|xtpcse)$/;
     if (!t && v.length > 3 && /^[a-z]+$/.test(v) && !real.test(v) && !more.test(v)) {
       const W = [...new Set([...this.cpVerbs().map(x => x.split(/[\s:]/)[0]), 'reg', 'corr', 'tab', 'gen', 'sum', 'list', 'sort', 'label'])], D = (a, b) => { const M = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) M[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { M[i][j] = Math.min(M[i - 1][j] + 1, M[i][j - 1] + 1, M[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) M[i][j] = Math.min(M[i][j], M[i - 2][j - 2] + 1); } return M[a.length][b.length]; };
       const best = W.map(w => [D(v, w), w]).filter(q => q[0] <= (v.length > 6 ? 2 : 1)).sort((a, b) => a[0] - b[0] || b[1].length - a[1].length)[0]; if (best) t = 'did you mean  ' + best[1] + ' ?';
@@ -422,7 +435,7 @@
   // replace, list and the commands after a model read in themselves)
   cqInRange(s) {
     const raw = this._raw; if (!raw || !/\sin\s/i.test(s)) return s;
-    if (!/^(su|sum|summ|summa|summar|summari|summariz|summarize|mean|total|ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|tabstat|table|count|keep|drop|pwcorr|cor|corr|correlate|spearman|ttest|oneway|anova|ranksum|signrank|kwallis|regress|reg|logit|logistic|probit|ologit|oprobit|poisson|nbreg|mlogit|qreg|xtreg|glm|egen|histogram|hist|scatter|kdensity|codebook|ci|proportion|swilk|sdtest)\b/i.test(s)) return s;
+    if (!/^(su|sum|summ|summa|summar|summari|summariz|summarize|mean|total|ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|tabstat|table|count|keep|drop|pwcorr|cor|corr|correlate|spearman|ttest|oneway|anova|ranksum|signrank|kwallis|regress|reg|logit|logistic|probit|ologit|oprobit|poisson|nbreg|mlogit|qreg|glm|egen|histogram|hist|scatter|kdensity|codebook|ci|proportion|swilk|sdtest)\b/i.test(s)) return s;
     let i = 0, d = 0, q = false, at = null, end = s.length; for (; i < s.length; i++) { const ch = s[i]; if (ch === '"') { q = !q; continue; } if (q) continue; if (ch === '(' || ch === '[') { if (ch === '[' && d === 0 && /\s$/.test(s.slice(0, i))) { end = Math.min(end, i); } d++; } else if (ch === ')' || ch === ']') d--; else if (d === 0 && ch === ',') { end = Math.min(end, i); break; }
       if (!at && d === 0 && /\s/.test(ch)) { const m = s.slice(i).match(/^\s+in\s+(-?\d+|f|l)(?:\s*\/\s*(-?\d+|f|l))?(?=\s|,|$)/i); if (m) at = { i, m }; } }
     if (!at) return s; const N = this.obsN(), num = x => /^f$/i.test(x) ? 1 : /^l$/i.test(x) ? N : +x < 0 ? N + 1 + +x : +x, a = num(at.m[1]), b = at.m[2] ? num(at.m[2]) : a;

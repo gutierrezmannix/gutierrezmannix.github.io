@@ -13,8 +13,10 @@ const extra = JSON.parse(fs.readFileSync(path.join(HERE, 'extra-cases.json'), 'u
 // build .134: --part4, the time-series commands (extra cases of area time-series)
 // build .153: --part5, what builds .136 to .152 added (part5-cases.json), the manual cases no earlier run had, and the code
 // of every Tests ▾ page and chart as it is logged (part5-pages.json, written by make-pages.mjs)
-const PART2 = process.argv.includes('--part2'), PART3 = process.argv.includes('--part3'), PART4 = process.argv.includes('--part4'), PART5 = process.argv.includes('--part5'), SUF = PART5 ? '_part5' : PART4 ? '_part4' : PART3 ? '_part3' : PART2 ? '_part2' : '';
-const opt = f => fs.existsSync(path.join(HERE, f)) ? JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')) : [], part5 = PART5 ? [...opt('part5-cases.json'), ...opt('part5-pages.json')] : [];
+// build .155: --part6, panel data (part6-cases.json, on the invented countries of data/gm26_countries.csv), the manual cases added
+// since part 5, and the layouts of build .154 that no log had
+const PART2 = process.argv.includes('--part2'), PART3 = process.argv.includes('--part3'), PART4 = process.argv.includes('--part4'), PART5 = process.argv.includes('--part5'), PART6 = process.argv.includes('--part6'), SUF = PART6 ? '_part6' : PART5 ? '_part5' : PART4 ? '_part4' : PART3 ? '_part3' : PART2 ? '_part2' : '';
+const opt = f => fs.existsSync(path.join(HERE, f)) ? JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')) : [], part5 = PART6 ? opt('part6-cases.json') : PART5 ? [...opt('part5-cases.json'), ...opt('part5-pages.json')] : [];
 const all = cases.concat(extra), q = s => '"' + String(s).replace(/"/g, "'") + '"';
 const build = (fs.readFileSync(path.join(HERE, '..', '..', 'tools', 'build.py'), 'utf8').match(/^BUILD = '([^']+)'/m) || [0, '?'])[1];
 const L = [];
@@ -88,8 +90,8 @@ L.push(
   'end', '');
 let nCmd = 0; const csvFiles = [], codeFiles = [];
 // the manual cases no Stata run has seen: not in any results file (build .153)
-const seen = new Set(); if (PART5) for (const f of fs.readdirSync(path.join(HERE, 'results')).filter(f => /^stata19.*\.log\.gz$/.test(f))) for (const m of zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'results', f))).toString('utf8').matchAll(/^==== (\S+)\s*$/gm)) seen.add(m[1]);
-const runList = PART5 ? cases.filter(cs => !seen.has(cs.id)).concat(part5) : PART4 ? all.filter(cs => cs.area === 'time-series') : PART3 ? all.filter(cs => cs.area === 'diagnostics') : PART2 ? all.filter(cs => (cs.csv && !/^z\n1\n?$/.test(cs.csv)) || cs.commands.some(c0 => typeof c0 !== 'string' && c0.needs === 'boottest')) : all;
+const seen = new Set(); if (PART5 || PART6) for (const f of fs.readdirSync(path.join(HERE, 'results')).filter(f => /^stata19.*\.log\.gz$/.test(f))) for (const m of zlib.gunzipSync(fs.readFileSync(path.join(HERE, 'results', f))).toString('utf8').matchAll(/^==== (\S+)\s*$/gm)) seen.add(m[1]);
+const runList = PART5 || PART6 ? cases.filter(cs => !seen.has(cs.id)).concat(part5) : PART4 ? all.filter(cs => cs.area === 'time-series') : PART3 ? all.filter(cs => cs.area === 'diagnostics') : PART2 ? all.filter(cs => (cs.csv && !/^z\n1\n?$/.test(cs.csv)) || cs.commands.some(c0 => typeof c0 !== 'string' && c0.needs === 'boottest')) : all;
 for (const cs of runList) {
   L.push('', '* ' + '='.repeat(70), '* ' + cs.id + (cs.source ? ' · ' + cs.source.title + ', ' + cs.source.where : cs.note ? ' · ' + cs.note.slice(0, 120) : ''), 'display as text _n "==== ' + cs.id + '"',
     'global GM26_LASTE ""', 'capture ereturn clear', 'capture estimates clear', 'set level 95');
@@ -117,7 +119,7 @@ if (out) {
   fs.writeFileSync(path.join(out, doName), doText);
   if (codeFiles.length) { fs.mkdirSync(path.join(out, 'code'), { recursive: true }); for (const [f, t] of codeFiles) fs.writeFileSync(path.join(out, 'code', f), t); }
   for (const cs of csvFiles) fs.writeFileSync(path.join(out, 'data', cs.id + '.csv'), cs.csv);
-  fs.copyFileSync(path.join(HERE, PART5 ? 'README_part5.txt' : PART4 ? 'README_part4.txt' : PART3 ? 'README_part3.txt' : PART2 ? 'README_part2.txt' : 'README.txt'), path.join(out, 'README.txt'));
+  fs.copyFileSync(path.join(HERE, PART6 ? 'README_part6.txt' : PART5 ? 'README_part5.txt' : PART4 ? 'README_part4.txt' : PART3 ? 'README_part3.txt' : PART2 ? 'README_part2.txt' : 'README.txt'), path.join(out, 'README.txt'));
   let n = 0; const want = new Set(runList.filter(c => c.data).map(c => path.basename(c.data)));
   for (const f of want) { for (const src of [path.join(VAL, '.cache', f), path.join(HERE, 'data', f)]) if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(out, 'data', f)); n++; break; } }
   console.log('pack in ' + out + ': ' + n + ' of ' + want.size + ' datasets included (the rest download in Stata)');

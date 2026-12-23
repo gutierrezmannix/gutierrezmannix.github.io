@@ -1,0 +1,26 @@
+{
+  "id": "XT-xtpoissonpost-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtpoisson postestimation",
+    "where": "Remarks and examples, example 1: number of events and incidence rate with no random effect",
+    "url": "https://www.stata.com/manuals/xtxtpoissonpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/ships.dta",
+  "commands": ["xtset ship", "quietly xtpoisson accident op_75_79 co_65_69 co_70_74 co_75_79, exp(service) irr", "predict n_acc, nu0", "summarize n_acc", "predict acc_rate, iru0", "summarize acc_rate"],
+  "expect": [
+    {
+      "after": 3,
+      "rows": {
+        "n_acc": ["34", "13.52307", "23.15885", ".0617592", "83.31905"]
+      }
+    },
+    {
+      "after": 5,
+      "rows": {
+        "acc_rate": ["40", ".002975", ".0010497", ".0013724", ".0047429"]
+      }
+    }
+  ],
+  "status": "ok"
+}

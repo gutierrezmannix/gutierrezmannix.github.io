@@ -1,0 +1,56 @@
+{
+  "id": "XT-xtlogit-1",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtlogit",
+    "where": "Remarks and examples, example 1: random-effects model",
+    "url": "https://www.stata.com/manuals/xtxtlogit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "commands": ["xtset idcode year", "xtlogit union age grade not_smsa south##c.year"],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "26,200",
+        "Number of groups": "4,434",
+        "min": "1",
+        "avg": "5.9",
+        "max": "12",
+        "Integration pts.": "12",
+        "Wald chi2(6)": "227.46",
+        "Log likelihood": "-10540.274",
+        "Prob > chi2": "0.0000",
+        "chibar2(01)": "6004.43",
+        "Prob >= chibar2": "0.000"
+      },
+      "rows": {
+        "age": [".0156732", ".0149895", "1.05", "0.296", "-.0137056", ".045052"],
+        "grade": [".0870851", ".0176476", "4.93", "0.000", ".0524965", ".1216738"],
+        "not_smsa": ["-.2511884", ".0823508", "-3.05", "0.002", "-.4125929", "-.0897839"],
+        "1.south": ["-2.839112", ".6413116", "-4.43", "0.000", "-4.096059", "-1.582164"],
+        "year": ["-.0068604", ".0156575", "-0.44", "0.661", "-.0375486", ".0238277"],
+        "1": [".0238506", ".0079732", "2.99", "0.003", ".0082235", ".0394777"],
+        "_cons": ["-3.009365", ".8414963", "-3.58", "0.000", "-4.658667", "-1.360062"],
+        "/lnsig2u": ["1.749366", ".0470017", "1.657245", "1.841488"],
+        "sigma_u": ["2.398116", ".0563577", "2.290162", "2.511158"],
+        "rho": [".6361098", ".0108797", ".6145307", ".6571548"]
+      },
+      "converged": {
+        "rows": {
+          "age": [".0156736", null, null, null, "-.0137054", null],
+          "grade": [null, null, null, null, ".0524963", null],
+          "not_smsa": ["-.2511875", ".0823510", null, null, "-.4125925", "-.0897824"],
+          "1.south": [null, ".6413119", null, null, null, null],
+          "year": ["-.0068608", null, null, null, "-.0375491", ".0238275"],
+          "_cons": ["-3.009332", ".8414993", null, null, "-4.658640", "-1.360024"],
+          "/lnsig2u": ["1.749359", ".0470021", "1.657237", "1.841481"],
+          "sigma_u": ["2.398106", ".0563580", "2.290152", "2.511150"],
+          "rho": [".6361080", null, ".6145287", ".6571533"]
+        }
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Stata fixes the points of the adaptive quadrature once the log likelihood changes by less than 1e-6 of itself ([XT] xtlogit, xtprobit, Methods and formulas), and the moment at which it does so could not be reproduced: its coefficients differ from the fully converged ones in the 6th or 7th digit (at most 0.0002 of a standard error). The converged values are from R: the same 12-point adaptive quadrature written out, points at the mean and standard deviation of each panel's effect, to the fixed point (tolerance 1e-10)."
+}

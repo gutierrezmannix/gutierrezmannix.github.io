@@ -1,0 +1,86 @@
+{
+  "id": "XT-xtgls-2",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgls",
+    "where": "Remarks and examples, example 2: correlation across panels, and e(Sigma)",
+    "url": "https://www.stata.com/manuals/xtxtgls.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/invest2.dta",
+  "commands": [
+    "xtgls invest market stock, panels(correlated)",
+    "matrix list e(Sigma)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "100",
+        "Number of groups": "5",
+        "Time periods": "20",
+        "Estimated covariances": "15",
+        "Estimated autocorrelations": "0",
+        "Estimated coefficients": "3",
+        "Wald chi2(2)": "1285.19",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "market": [
+          ".0961894",
+          ".0054752",
+          "17.57",
+          "0.000",
+          ".0854583",
+          ".1069206"
+        ],
+        "stock": [
+          ".3095321",
+          ".0179851",
+          "17.21",
+          "0.000",
+          ".2742819",
+          ".3447822"
+        ],
+        "_cons": [
+          "-38.36128",
+          "5.344871",
+          "-7.18",
+          "0.000",
+          "-48.83703",
+          "-27.88552"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "_ee @2": [
+          "9410.9061"
+        ],
+        "_ee2": [
+          "-168.04631",
+          "755.85077"
+        ],
+        "_ee3": [
+          "-1915.9538",
+          "-4163.3434",
+          "34288.49"
+        ],
+        "_ee4": [
+          "-1129.2896",
+          "-80.381742",
+          "2259.3242",
+          "633.42367"
+        ],
+        "_ee5": [
+          "258.50132",
+          "4035.872",
+          "-27898.235",
+          "-1170.6801",
+          "33455.511"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

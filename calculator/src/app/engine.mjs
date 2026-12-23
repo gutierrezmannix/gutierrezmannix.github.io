@@ -1120,9 +1120,18 @@ export function aliasMessage(sol, labels) {
   if (con.length === sol.aliased.length) return names.map(n => '“' + n + '”').join(', ') + (names.length > 1 ? ' do' : ' does') + ' not vary in the rows used (or a category has no rows there) — remove ' + (names.length > 1 ? 'them' : 'it') + ' and refit.';
   return 'predictors are collinear: ' + names.map(n => '“' + n + '”').join(', ') + (names.length > 1 ? ' are combinations' : ' is a combination') + ' of the other predictors (for example the same variable in different units, or dummies that add up to another) — remove ' + (names.length > 1 ? 'them' : 'it') + ' and refit.';
 }
+// build .155: the lower triangular L with bread = L·L′ when predictors nearly repeat one another (year and its square, not centred);
+// null when they do not, or when the bread is not positive definite. With the scores taken to L′s the sandwich is L·(sum of L′s s′L)·L′:
+// in the predictors' own columns bread·meat·bread cancels nearly all of its digits (the standard errors were wrong in the third one)
+function breadRoot(B) {
+  const k = B.length, d = B.map((r, j) => Math.sqrt(r[j])), L = Array.from({ length: k }, () => new Float64Array(k)); if (d.some(v => !(v > 0 && Number.isFinite(v)))) return null; let low = 1;
+  for (let j = 0; j < k; j++) { let t = B[j][j] / (d[j] * d[j]); for (let c = 0; c < j; c++) t -= L[j][c] * L[j][c]; if (!(t > 1e-15)) return null; if (t < low) low = t; L[j][j] = Math.sqrt(t); for (let i = j + 1; i < k; i++) { let q = B[i][j] / (d[i] * d[j]); for (let c = 0; c < j; c++) q -= L[i][c] * L[j][c]; L[i][j] = q / L[j][j]; } }
+  if (low > 1e-4) return null; for (let i = 0; i < k; i++) for (let j = 0; j <= i; j++) L[i][j] *= d[i]; return L;
+}
 // sandwich variance: robust (HC1), clustered, or survey linearization (strata + PSU, Stata svy:)
 export function sandwichV(bread, rows, vce, n, p, family) {
-  const kind = vce.type, P = p;
+  const kind = vce.type, P = p, root = breadRoot(bread);
+  if (root) { rows = rows.map(rw => { const s = new Float64Array(P); for (let j = 0; j < P; j++) { let t = 0; for (let i = j; i < P; i++) t += root[i][j] * rw.s[i]; s[j] = t; } return { ...rw, s }; }); bread = root; }
   const meat = Array.from({ length: P }, () => new Float64Array(P));
   const addOuter = u => { for (let r = 0; r < P; r++) { const ur = u[r]; if (!ur) continue; const M = meat[r]; for (let c = 0; c < P; c++) M[c] += ur * u[c]; } };
   let df, G = 0, H = 0, single = 0;
@@ -1142,7 +1151,7 @@ export function sandwichV(bread, rows, vce, n, p, family) {
       df = G - H;
     }
   }
-  const V = Array.from({ length: P }, (_, r) => { const out = new Float64Array(P); for (let c = 0; c < P; c++) { let s = 0; for (let k = 0; k < P; k++) { const brk = bread[r][k]; if (!brk) continue; const Mk = meat[k]; for (let j = 0; j < P; j++) s += brk * Mk[j] * bread[j][c]; } out[c] = s; } return out; });
+  const V = Array.from({ length: P }, (_, r) => { const out = new Float64Array(P); for (let c = 0; c < P; c++) { let s = 0; for (let k = 0; k < P; k++) { const brk = bread[r][k]; if (!brk) continue; const Mk = meat[k]; for (let j = 0; j < P; j++) s += brk * Mk[j] * (root ? bread[c][j] : bread[j][c]); } out[c] = s; } return out; });
   return { V, df, G, H, single };
 }
 // GM26 .74: joint Wald test of the coefficients at idx (no constant, no cut points), as Stata prints after robust,
@@ -4112,7 +4121,7 @@ function cbDrawXY(C, M) {
   else if (M.xTime && (o.everyX || (!years && o.everyX == null && (obsX.length <= 16 || M.xLabels))) && obsX.length <= 60) {
     const fit = xStep ? Math.max(1, Math.round(xStep)) : Math.max(1, Math.ceil(obsX.length * labW * 1.4 / PW)); xt = obsX.filter((_, i) => i % fit === 0);
   } else if (years) {
-    const lo = Math.max(Math.ceil(xr[0] - 1e-9), o.xmin !== '' && o.xmin != null && cbNum(Number(o.xmin)) ? Math.ceil(Number(o.xmin)) : obsX[0]), hi = Math.floor(xr[1] + 1e-9);
+    const lo = Math.max(Math.ceil(xr[0] - 1e-9), o.xmin !== '' && o.xmin != null && cbNum(Number(o.xmin)) ? Math.ceil(Number(o.xmin)) : Math.min(obsX[0], M.xr ? M.xr[0] : obsX[0])), hi = Math.floor(xr[1] + 1e-9);
     let st = xStep ? Math.max(1, Math.round(xStep)) : 0;
     if (!st) { for (const c of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000]) { st = c; if (Math.floor((hi - lo) / c + 1) * labW * 1.4 <= PW) break; } }
     const t0 = st >= 5 ? Math.ceil(lo / st) * st : lo; // every 5, 10 … years: round years (2005, 2010 …); every 1–4: from the first year

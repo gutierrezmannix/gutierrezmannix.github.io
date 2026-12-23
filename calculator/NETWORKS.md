@@ -91,6 +91,8 @@ GM26_NET_FILES="/path/edges.csv,/path/nodes.csv" node --test calculator/tests/ne
 GM26_NET_FILES="/path/edges.csv,/path/nodes.csv" NODE_PATH=$(npm root -g) node calculator/tests/net-lab-e2e.cjs
 ```
 
+Without `GM26_NET_FILES` the browser test makes its own small network (`tests/e2e-files.cjs`, build .155).
+
 Sources: `src/net-lab-engine.mjs`, `src/net-lab-layout.mjs`, `src/net-lab-ergm.mjs`, `src/net-lab*.js`,
 `src/net-lab.css`, `tools/net_lab.py`. CSV files saved by Excel on Windows (cp1252) are now read with their accents.
 

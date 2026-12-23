@@ -17,7 +17,13 @@
   cpPrintView() { const d = this.descFor(); if (!d) { this.flash('Nothing on this page to print yet'); return; } this.cpArm('page'); this.setState({ conSig: '' }); this.flash('Printed in the console'); }
   // build .154: names are read as Stata reads them, capitals included; when the same name exists in other capitals, say so
   cpCase(msg) { { const t = /^(?:variable\s+)?([ldfs]\d*)\.([\p{L}_][\p{L}\p{M}\p{N}_]*) not found$/iu.exec(String(msg || '')); if (t && this._raw && this._raw.names.includes(t[2])) return msg + '\n(this command takes no ' + t[1] + '. here: make the variable first, for example  gen ' + t[1].toLowerCase() + '_' + t[2] + ' = ' + t[1] + '.' + t[2] + ')'; }
-    const raw = this._raw, m = /^(?:variable\s+)?([\p{L}_][\p{L}\p{M}\p{N}_]*) not found$/u.exec(String(msg || '')); if (!m || !raw) return msg; const lc = m[1].toLowerCase(), o = raw.names.filter(x => x !== m[1] && x.toLowerCase() === lc); if (!o.length && this.stBadNames) o.push(...this.stBadNames().filter(x => x[1].toLowerCase() === lc).map(x => x[1])); return o.length ? msg + '\n(capital and small letters count: the data have ' + o.join(' and ') + (m[1] === lc && !/\.(dta|z?sav)$/i.test(this.state.fileName || '') ? '; rename *, lower  puts all names in small letters' : '') + ')' : msg; }
+    const raw = this._raw, m = /^(?:variable\s+)?([\p{L}_][\p{L}\p{M}\p{N}_]*) not found$/u.exec(String(msg || '')); if (!m || !raw) return msg; const lc = m[1].toLowerCase(), o = raw.names.filter(x => x !== m[1] && x.toLowerCase() === lc); if (!o.length && this.stBadNames) o.push(...this.stBadNames().filter(x => x[1].toLowerCase() === lc).map(x => x[1])); return o.length ? msg + '\n(capital and small letters count: the data have ' + o.join(' and ') + (m[1] === lc && !/\.(dta|z?sav)$/i.test(this.state.fileName || '') ? '; rename *, lower  puts all names in small letters' : '') + ')' : msg + this.cpNear(m[1]); }
+  // build .155: a name that is one letter off (two in a long one) from exactly one variable of the data; none for a variable that
+  // is there (test educ, where the model has no educ)
+  cpNear(w) {
+    if (w.length < 4 || this._raw.names.includes(w)) return ''; const D = (a, b) => { const M = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) M[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { M[i][j] = Math.min(M[i - 1][j] + 1, M[i][j - 1] + 1, M[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) M[i][j] = Math.min(M[i][j], M[i - 2][j - 2] + 1); } return M[a.length][b.length]; };
+    const max = w.length > 6 ? 2 : 1, lw = w.toLowerCase(), N = this._raw.names; if (N.length > 3000) return ''; const c = N.filter(x => Math.abs(x.length - w.length) <= max).map(x => [D(lw, x.toLowerCase()), x]).filter(q => q[0] <= max).sort((a, b) => a[0] - b[0]); return c.length && (c.length < 2 || c[1][0] > c[0][0]) ? '\n(did you mean  ' + c[0][1] + ' ?)' : '';
+  }
   cpNote(cmd, msg, kind, raw) { if (kind === 'err') { this._cqErrN = (this._cqErrN || 0) + 1; msg = this.cpCase(msg); } const inner = this._cpInner > 0, run = !inner && cmd ? this._cpRunId : 0, typed = run ? this._cpRunText : ''; this.setState(s => ({ cpErrs: [...(s.cpErrs || []), { at: s.conLog.length, cmd, msg: msg || '', kind: kind || 'note', inner, raw: raw || '', run, typed }].slice(-300) })); }
   // build .111: a result of a typed command carries the command as typed (Review and the do-file show it, as Stata's)
   cpTag(entry) { const src = entry.src || this.cpSrc(); return src === 'typed' && this._cpRunText && !entry.typed ? { ...entry, typed: this._cpRunText, run: this._cpRunId } : entry; }
@@ -30,12 +36,16 @@
     let s = String(text || '').replace(/^\s*[.>]\s*/, '').trim(); if (!s) { if (then) then(); return; }
     // build .154: the last regress / logit is kept as e() before this line changes the rows in use (ereturn list and e(sample) after regress … if found no model)
     if (this._ceLast && this._ceLast.kind === 'reg' && !this._ceLast.e) { try { this.ceE(); } catch (e) {} }
+    // build .155: the rows of the last model, for a new model that is run on them (… if e(sample))
+    this._ceSampE = null; if (/\be\(\s*sample\s*\)/i.test(s) && this.ceSampleE) this._ceSampE = this.ceSampleE();
     if (!inner) { this._cpHist = (this._cpHist || []).concat([s]).slice(-300); this._cpHi = null; }
     const n0 = this.state.conLog.length; this._cpTyping = Date.now();
     // build .106: loops, macros, display, quietly / capture / by, housekeeping (src/console-more.js)
     if (this.cqPre && !/^(\*|\/\/)/.test(s)) { if (!this._cqLoop) s = this.cpNoComment(s); const pre = this.cqPre(s, then); if (pre === true) return; s = this.cdFvText(pre).replace(/^gr(?:a|ap|aph)?\s+(?:twoway|two|tw)\s+/i, 'twoway '); if (!s) { if (then) then(); return; } }
     else if (this._cqLoop && this.cqPre) { if (this.cqPre(s, then) === true) return; }
     if (/^(\*|\/\/)/.test(s)) { this.cpNote(s, '', 'comment'); if (then) then(); return; }
+    // build .155: a command in capital letters is unrecognized, as in Stata (Xtreg, REGRESS). An R call such as MASS::polr(…) is none
+    { const w = /^([A-Za-z]\w*)(?=\s|,|$)/.exec(s), v = w && w[1]; if (v && /[A-Z]/.test(v) && !/^[A-Za-z]\w*\s*(<-|=[^=])/.test(s)) { this.cpNote(s, 'command ' + v + ' is unrecognized\n(commands are written in small letters:  ' + v.toLowerCase() + ')', 'err'); if (then) then(); return; } }
     if (/^(cls|clear\s+results)$/i.test(s)) { this.setState({ conFrom: this.state.conLog.length }); if (then) then(); return; }
     if (/^(browse|br|edit|ed|help|h)\b/i.test(s)) this.setState({ cpOpen: false });
     const plotSig0 = this.cqPlotSig ? this.cqPlotSig() : ''; let graphOpened = false;
@@ -49,13 +59,14 @@
       // build .153: generate, replace, egen, assert and drop / keep if under by …: see the groups while they run
       const bn = this._byNext; this._byNext = null; if (bn) { this._byCtx = bn.ctx; this._byShown = bn.shown; }
       try { this.runCmdLine(s); } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e) }); } finally { if (bn) { this._byCtx = null; this._byShown = null; } }
+      if (this._cpRNew) { this._cpRNew = false; if (!this.state.mfCmdErr) this._cpR = { level: +(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2) }; }   // build .155: regress, logit … replace r(), as every estimation command does
       // build .153: goes on as soon as the command says it is done (ok) or refuses; it waited 90 ms every time, so a loop of 280
       // commands took half a minute. A graph, a command that opens a page and one that says nothing still get the full wait
       const t1 = Date.now(), graph = this.cpIsGraphCmd(s), quick = () => { const S = this.state; return !graph && !this._cpEngBusy && S.tab !== 'plots' && (!!S.mfCmdErr || (!!S.mfCmdOk && (!armed() || S.conLog.length > n0) && !(Date.now() < Math.max(this._cpWaitUntil || 0, this._cpAfterT || 0)))); }, armed = () => this._cpArm && Date.now() - this._cpArm < 3000; if (armed()) this._cpPaged = true;   // a page fits the model: the next line reads its results after one more drawing
       const go = () => {
         if (this.cqChartSync && (this.cqPlotSig() !== plotSig0 || (this.state.tab === 'plots' && !this.state.mfCmdErr && /^(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|qnorm|pnorm|ac|pac|lowess)\b/i.test(s)))) { const note = this.cqChartSync(s); graphOpened = this.state.tab === 'plots'; if (note) this._cpGraphNote = note; }
         const S = this.state;
-        if (S.mfCmdErr) { this.cpNote(s, S.mfCmdErr, 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
+        if (S.mfCmdErr) { this.cpNote(s, S.mfCmdErr + this.cpCommaHint(s, S.mfCmdErr), 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
         const settle = () => {
           if (this._cpEngBusy) { setTimeout(settle, 200); return; }
           const engErr = this._cpEngErr, engNote = this._cpEngNote; this._cpEngErr = ''; this._cpEngNote = '';
@@ -78,6 +89,19 @@
   }
   // build .112: a typed graph command takes you to the drawn graph, as Stata opens its Graph window; Ctrl+K returns
   // build .133: only a graph command opens the graph; a model or test that also draws a plot (regress, ttesti) stays here
+  // build .155: a line that failed with its options typed as if they were variables (xtreg y x fe, regress y x robust, egen m =
+  // mean(x) by(id)): the same line with the comma. Only words that are options of that command and no variable of the data count
+  cpCommaHint(s, err) {
+    const t = String(s || '').trim(), w0 = (t.match(/^[a-z]\w*/i) || [''])[0].toLowerCase();
+    // xtreg y x, fe if year > 2000: the if goes before the comma
+    if (/^option (if|in) not allowed/.test(err) && this.cxTopComma) { const c = this.cxTopComma(t), o = c >= 0 ? t.slice(c + 1) : '', k = o.search(/(^|\s)(if|in)\s/i); if (k >= 0) { const cond = o.slice(k).trim(), rest = o.slice(0, k).trim(), ex = cond.replace(/^i[fn]\s+/i, ''); if (/^in\s/i.test(cond) ? /^[\dfl]+(\/[\dfl]+)?$/i.test(ex) : !this.stataCond(ex).error) return '\n(if and in go before the comma:  ' + t.slice(0, c).trim() + ' ' + cond + (rest ? ', ' + rest : '') + ')'; } return ''; }
+    if (!w0 || !this._raw || /comma/.test(err) || (this.cxTopComma ? this.cxTopComma(t) : t.indexOf(',')) >= 0) return '';
+    const toks = []; let d = 0, q = false, a = -1; for (let i = 0; i <= t.length; i++) { const ch = t[i]; if (ch === '"') q = !q; else if (!q && ch === '(') d++; else if (!q && ch === ')') d--; if (i === t.length || (!q && d <= 0 && /\s/.test(ch))) { if (a >= 0) toks.push([a, t.slice(a, i)]); a = -1; } else if (a < 0) a = i; }
+    const W = /^(robust|detail|nolog|noconstant|nocons|pairwise|casewise|overlay|sigmamore|sigmaless|star|freq|chi2|exact|row|column|col|nofreq|clean|noobs|missing|replace|or|irr|eform|beta|igls)$/, F = /^(vce|cluster|cl|level|absorb|by|gen|generate|panels|corr|correlation|patterns|stats|stat|dydx|at|over|exposure|offset|group|family|link|i|t|keep|drop)\(.*\)$/;
+    const opt = x => !this.cxVarFind(x) && (W.test(x) || F.test(x) || (/^xt/.test(w0) && /^(fe|re|be|mle|cre|pa)$/.test(x)) || (/^predict?$/.test(w0) && /^(u|ue|e|xb|xbu|pr|residuals?|resid|stdp|rstandard|rstudent|cooksd|leverage)$/.test(x)));
+    const k = toks.findIndex((x, i) => i > 0 && opt(x[1])); if (k < 0 || !toks.slice(k).every(x => opt(x[1])) || (k === 1 && !/^(margins|xtdes\w*|xtsum|marginsplot)$/.test(w0))) return '';
+    return '\n(options go after a comma:  ' + t.slice(0, toks[k][0]).trim() + ', ' + t.slice(toks[k][0]) + ')';
+  }
   cpIsGraphCmd(s) { return /^\s*(?:(?:quietly|qui|noisily|noi)\s*:?\s+)?(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|sts\s+graph|rvfplot|rvpplot|avplot|avplots|lvr2plot|cprplot|qnorm|pnorm|marginsplot|coefplot|ac|pac|corrgram|lowess|stem|dotplot|spikeplot|histogram)\b/i.test(String(s || '')); }
   cpAfter(n0, inner, graphOpened) {
     // build .141: marginsplot draws on the Regression page, step 7 (Predictions): the console closes on it as on any
@@ -215,13 +239,15 @@
     return items;
   }
   // command words for completion at the start of the line
-  cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'probit', 'oprobit', 'nbreg', 'glm', 'margins', 'marginsplot', 'predict', 'test', 'testparm', 'boottest', 'wildbootstrap', 'estat ic', 'estat gof', 'estat vif', 'estat hettest', 'estat ovtest', 'estat imtest', 'estat szroeter', 'linktest', 'dfbeta', 'estimates store', 'estimates restore', 'lrtest', 'rvfplot', 'lvr2plot', 'avplot', 'avplots', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help', 'power', 'ciwidth', 'lincom', 'tnbreg', 'tpoisson', 'roctab', 'brier', 'mkspline', 'areg', 'pwcompare', 'pwmean', 'anova',
+  cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'probit', 'oprobit', 'nbreg', 'glm', 'margins', 'marginsplot', 'predict', 'test', 'testparm', 'boottest', 'wildbootstrap', 'estat ic', 'estat gof', 'estat vif', 'estat hettest', 'estat ovtest', 'estat wcorrelation', 'estat imtest', 'estat szroeter', 'linktest', 'dfbeta', 'estimates store', 'estimates restore', 'lrtest', 'rvfplot', 'lvr2plot', 'avplot', 'avplots', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help', 'power', 'ciwidth', 'lincom', 'tnbreg', 'tpoisson', 'roctab', 'brier', 'mkspline', 'areg', 'pwcompare', 'pwmean', 'anova', 'hausman', 'estat mundlak',
     // build .154: the commands added since
-    'xtset', 'xtreg', 'qreg', 'mlogit', 'mixed', 'melogit', 'mepoisson', 'zip', 'zinb', 'sem', 'estat durbinalt', 'estat bgodfrey', 'estat archlm', 'estimates table', 'total', 'egen', 'encode', 'decode', 'sort', 'gsort', 'bysort', 'order', 'format', 'notes', 'compress', 'ds', 'lookfor', 'levelsof', 'assert', 'isid', 'duplicates report', 'duplicates list', 'duplicates drop', 'collapse', 'reshape long', 'reshape wide', 'preserve', 'restore', 'return list', 'ereturn list', 'misstable summarize', 'misstable patterns', 'ranksum', 'signrank', 'kwallis', 'prtest', 'bitest', 'sdtest', 'ci means', 'ci proportions', 'spearman', 'svy: mean', 'svy: tabulate', 'svy: regress', 'svy: logit', 'stset', 'stgen', 'sts list', 'sts graph', 'sts test', 'stcox', 'streg', 'tsline', 'tsfill', 'arima', 'newey', 'prais', 'corrgram', 'ac', 'pac', 'bootstrap', 'permute', 'cluster kmeans', 'factor', 'pca', 'rotate', 'lasso linear', 'lasso logit', 'elasticnet linear', 'lassoknots', 'lassocoef', 'splitsample', 'mi set', 'mi impute chained', 'mi estimate', 'fvset base', 'graph pie', 'graph dot', 'kdensity', 'lowess', 'qnorm']; }
+    'xtset', 'xtdescribe', 'xtsum', 'xttab', 'xttrans', 'xtline', 'xtreg', 'xttest0', 'xtpcse', 'xtgls', 'xtlogit', 'xtprobit', 'xtpoisson', 'clogit', 'xtgee', 'qreg', 'mlogit', 'mixed', 'melogit', 'mepoisson', 'zip', 'zinb', 'sem', 'estat durbinalt', 'estat bgodfrey', 'estat archlm', 'estimates table', 'total', 'egen', 'encode', 'decode', 'sort', 'gsort', 'bysort', 'order', 'format', 'notes', 'compress', 'ds', 'lookfor', 'levelsof', 'assert', 'isid', 'duplicates report', 'duplicates list', 'duplicates drop', 'collapse', 'reshape long', 'reshape wide', 'preserve', 'restore', 'return list', 'ereturn list', 'misstable summarize', 'misstable patterns', 'ranksum', 'signrank', 'kwallis', 'prtest', 'bitest', 'sdtest', 'ci means', 'ci proportions', 'spearman', 'svy: mean', 'svy: tabulate', 'svy: regress', 'svy: logit', 'stset', 'stgen', 'sts list', 'sts graph', 'sts test', 'stcox', 'streg', 'tsline', 'tsfill', 'dfuller', 'arima', 'newey', 'prais', 'corrgram', 'ac', 'pac', 'bootstrap', 'permute', 'cluster kmeans', 'factor', 'pca', 'rotate', 'lasso linear', 'lasso logit', 'elasticnet linear', 'lassoknots', 'lassocoef', 'splitsample', 'mi set', 'mi impute chained', 'mi estimate', 'fvset base', 'graph pie', 'graph dot', 'kdensity', 'lowess', 'qnorm']; }
   cpCompletions(v, pos) {
     const before = v.slice(0, pos), m = before.match(/([A-Za-z_][\w]*)$/); if (!m) return { tok: '', list: [] };
     const tok = m[1], first = !/\S\s/.test(before.replace(/^\s*[.]\s*/, '')), low = tok.toLowerCase();
     if (first) return { tok, list: this.cpVerbs().filter(c => c.startsWith(low) && c !== low).slice(0, 40).map(c => ({ name: c, sub: 'command' })) };
+    // build .155: the second word of a command (estat m → mundlak); the variables with an m were offered
+    const bt = before.replace(/^\s*[.]\s*/, '').replace(/\s+/g, ' ').toLowerCase(), two = this.cpVerbs().filter(c => c.startsWith(bt) && c !== bt); if (two.length) return { tok, list: two.slice(0, 40).map(c => ({ name: c.slice(bt.length - low.length), sub: 'command' })) };
     // build .139: the variable typed in full comes first (it was dropped after the list was cut to 7, so "tab interest" showed
     // only label matches and Tab replaced interest with the first of them); then names that start with the word, names
     // that contain it, and labels that contain it; up to 100, in a list that scrolls
@@ -313,14 +339,14 @@
       h('input', { className: 'cp-vq', type: 'search', placeholder: 'filter variables', 'aria-label': 'Filter variables', defaultValue: S.cpVarQ || '', onChange: e => { const v = e.target.value; clearTimeout(this._cpVqT); this._cpVqT = setTimeout(() => this.setState({ cpVarQ: v }), 150); } }),
       h('div', { className: 'cp-list' }, shown.map(c => h('button', { key: c.name, type: 'button', className: 'cp-var', title: (c.label || c.name) + ' — click to type it', onClick: () => this.cpInsert(c.name) }, h('span', null, c.name), h('em', null, c.label || '')))),
       h('p', { className: 'cp-hint' }, 'Click a name to type it at the cursor.'));
-    const doBox = S.cpDo ? h('div', { className: 'cp-do' }, h('textarea', { key: 'do' + (S.cpDoKey || 0), 'aria-label': 'Do-file', placeholder: '* several commands, one per line\nsummarize edad\ntabulate sexo', defaultValue: S.cpDoText || '', spellCheck: false, onChange: e => { this._cpDoText = e.target.value; } }),
+    const doBox = S.cpDo ? h('div', { className: 'cp-do' }, h('textarea', { key: 'do' + (S.cpDoKey || 0), 'aria-label': 'Do-file', placeholder: '* several commands, one per line\nsummarize edad\ntabulate sexo', defaultValue: S.cpDoText || '', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, onChange: e => { this._cpDoText = e.target.value; } }),
       h('div', { className: 'cp-dorow' }, btn('Run all', () => { const t = this._cpDoText != null ? this._cpDoText : (S.cpDoText || ''); this.setState({ cpDoText: t }); this.cpRunMany(t); }, 'Run every line in order', 'run'), btn('Close', () => this.setState({ cpDo: false, cpDoText: this._cpDoText != null ? this._cpDoText : S.cpDoText })), h('span', { className: 'cp-hint' }, 'Lines run one after another; * and // lines are comments; /// continues a line.'))) : null;
     const mid = h('div', { className: 'cp-mid' },
       h('div', { className: 'cp-res', ref: resRef, role: 'log', 'aria-live': 'polite', 'aria-label': 'Results' }, resRows.length ? resRows : h('div', { className: 'cp-empty big' }, h('b', null, 'Type a Stata command below and press Enter.'), h('br'), 'For example  summarize ' + ((cols.find(c => c.type === 'numeric') || {}).name || 'x') + '  or  tabulate ' + ((cols.find(c => c.type !== 'numeric') || cols[0] || {}).name || 'x') + '. Buttons on the page that run something print their command here too.')),
       doBox,
       sg ? h('div', { key: 'sug-' + sg.tok, className: 'cp-sug', role: 'listbox', 'aria-label': 'Suggestions: ' + sg.list.length }, sg.list.map((x, i) => { const on = i === Math.min(S.cpSugI || 0, sg.list.length - 1); return h('button', { key: x.name, type: 'button', role: 'option', 'aria-selected': on, className: on ? 'on' : '', onMouseDown: e => { e.preventDefault(); this.cpInsert(x.name, true); } }, h('span', null, x.name), h('em', null, on ? 'Tab · ' + x.sub : x.sub)); })) : null,
       h('div', { className: 'cp-cl' }, h('span', { className: 'cp-prompt' }, S.cpLoopN ? '  ' + (S.cpLoopN + 1) + '.' : prompt.trim()),
-        h('input', { ref: el => { this._cpIn = el; }, className: 'cp-in', type: 'text', autoComplete: 'off', spellCheck: false, 'aria-label': 'Command', placeholder: S.cpLoopN ? 'inside a loop: each line waits for } on a line of its own · Esc cancels the loop' : dial === 'r' ? 'Stata command (the console reads Stata and a few R calls)' : 'Stata command — e.g.  tabulate sexo  ·  ↑ ↓ earlier commands · Tab completes', onKeyDown: e => this.cpKey(e), onInput: () => this.cpSuggest(), onClick: () => this.cpSuggest(), onBlur: () => setTimeout(() => { if (this.state.cpSug) { this._cpSugKey = ''; this.setState({ cpSug: null }); } }, 150) }),
+        h('input', { ref: el => { this._cpIn = el; }, className: 'cp-in', type: 'text', autoComplete: 'off', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, 'aria-label': 'Command', placeholder: S.cpLoopN ? 'inside a loop: each line waits for } on a line of its own · Esc cancels the loop' : dial === 'r' ? 'Stata command (the console reads Stata and a few R calls)' : 'Stata command — e.g.  tabulate sexo  ·  ↑ ↓ earlier commands · Tab completes', onKeyDown: e => this.cpKey(e), onInput: () => this.cpSuggest(), onClick: () => this.cpSuggest(), onBlur: () => setTimeout(() => { if (this.state.cpSug) { this._cpSugKey = ''; this.setState({ cpSug: null }); } }, 150) }),
         h('div', { className: 'cp-mwrap' }, btn('Commands ▾', () => this.setState({ cpMenu: !S.cpMenu }), 'Pick a command to fill in'), menu),
         btn('Do-file', () => this.setState({ cpDo: !S.cpDo }), 'Several commands at once'),
         btn('Run', () => { const el = this._cpIn; if (!el) return; const v = el.value; el.value = ''; this.cpRun(v); }, 'Run the command (Enter)', 'run')));
@@ -337,7 +363,7 @@
     const ev = this.stataCond(whole); if (ev.error) return { err: ev.error };
     const expr = x => ({ v: '_expr', t: 'expr', expr: x, keep: true });
     if (/\|/.test(whole)) return { conds: [expr(whole)] };
-    const find = n => this.cxVarFind(n), unq = x => String(x).trim().replace(/^"(.*)"$/, '$1');
+    const find = n => { const v = this.cxVarFind(n); return v && this.ctDateNum && this.ctDateNum(v) ? '' : v; }, unq = x => String(x).trim().replace(/^"(.*)"$/, '$1');   // build .155: a date of a .dta file is a number in a condition
     const parts = []; let dep = 0, cur = '', q = false;
     for (const ch of whole) { if (ch === '"') q = !q; if (!q && ch === '(') dep++; if (!q && ch === ')') dep--; if (!q && ch === '&' && dep === 0) { parts.push(cur); cur = ''; } else cur += ch; }
     parts.push(cur);
@@ -517,7 +543,7 @@
   }
   // ---- build .105: typed commands that run on the Tests ▾ engine (the built-in engine, validated against R)
   // ranksum, signrank, kwallis, prtest / prtesti, bitest / bitesti, mcc, tab a b, exact, anova, pwmean, mlogit,
-  // probit, nbreg, qreg, mixed, melogit / mepoisson / menbreg, xtreg (after xtset), stset, sts, stcox, streg, pca,
+  // probit, nbreg, qreg, mixed, melogit / mepoisson / menbreg, stset, sts, stcox, streg, pca,
   // factor, rotate, misstable, cluster kmeans, duplicates report, bootstrap, and svy: mean / total / proportion /
   // tabulate (build .147: lasso and elasticnet moved to console-tests.js, in Stata's layout). Each fills its Tests page and runs it; the console prints the result once, under
   // the Stata command that reproduces it (which can carry options the engine always uses, e.g. vce(cluster id)).
@@ -540,9 +566,9 @@
     const v0 = ((body.match(/^[a-z]\w*/i) || [''])[0]).toLowerCase();
     // build .110: with 0 observations, commands that need data answer as Stata does (r(2000))
     { const ne = !svy && this.cqNoObs ? this.cqNoObs(body) : ''; if (ne) { this.setState({ mfCmdErr: ne, mfCmdOk: '' }); return true; } }
-    if (this._raw && this._raw.n === 0 && /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|pwcorr|cor|corr|correlate|ttest|oneway|anova|regress|reg|logit|logistic|ologit|probit|poisson|mlogit|nbreg|qreg|ranksum|kwallis|signrank|prtest|bitest|mcc|pwmean|histogram|hist|scatter|twoway|tw|graph|gr|line|tsline|kdensity|spearman|sdtest|swilk|ci|proportion|prop|mean|tabstat|table|xtreg|mixed|melogit|mepoisson|menbreg|stcox|streg|sts|stset|pca|factor|alpha|margins|cluster|lasso|elasticnet|bootstrap|levelsof|misstable|xtile|egen)$/.test(v0)) { this.setState({ mfCmdErr: 'no observations — the dataset has 0 observations; add them with  set obs 100  or type them in the Data Editor', mfCmdOk: '' }); return true; }
+    if (this._raw && this._raw.n === 0 && /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|pwcorr|cor|corr|correlate|ttest|oneway|anova|regress|reg|logit|logistic|ologit|probit|poisson|mlogit|nbreg|qreg|ranksum|kwallis|signrank|prtest|bitest|mcc|pwmean|histogram|hist|scatter|twoway|tw|graph|gr|line|tsline|kdensity|spearman|sdtest|swilk|ci|proportion|prop|mean|tabstat|table|xtreg|xtlogit|xtprobit|xtpoisson|xtgee|clogit|mixed|melogit|mepoisson|menbreg|stcox|streg|sts|stset|pca|factor|alpha|margins|cluster|lasso|elasticnet|bootstrap|levelsof|misstable|xtile|egen)$/.test(v0)) { this.setState({ mfCmdErr: 'no observations — the dataset has 0 observations; add them with  set obs 100  or type them in the Data Editor', mfCmdOk: '' }); return true; }
     if (!svy && v0 === 'xtset') { const mm = body.match(/^xtset\s+(\w+)\s+(\w+)/i), L = mm ? this.cxVarlist(mm[1] + ' ' + mm[2]) : null; if (L && !L.bad.length && L.vars.length === 2) this._cpXt = { id: L.vars[0], t: L.vars[1] }; return false; }
-    const ENG = /^(ranksum|signrank|kwallis|prtest|prtesti|bitest|bitesti|mcc|mcci|anova|pwmean|mlogit|probit|nbreg|qreg|mixed|xtmixed|melogit|mepoisson|menbreg|xtreg|stset|sts|stcox|streg|pca|factor|rotate|misstable|cluster|duplicates|bootstrap)$/;   // build .147: lasso and elasticnet run in console-tests.js (Stata's layout)
+    const ENG = /^(ranksum|signrank|kwallis|prtest|prtesti|bitest|bitesti|mcc|mcci|anova|pwmean|mlogit|probit|nbreg|qreg|mixed|xtmixed|melogit|mepoisson|menbreg|stset|sts|stcox|streg|pca|factor|rotate|misstable|cluster|duplicates|bootstrap)$/;   // build .147: lasso and elasticnet run in console-tests.js (Stata's layout)
     if (svy) { if (!/^(mean|total|proportion|prop|ta|tab|tabu|tabul|tabula|tabulat|tabulate)$/.test(v0)) return false; }
     else if (!ENG.test(v0)) return false;   // build .153: tabulate …, exact is printed by tabulate itself (src/console-tables.js)
     const fail = msg => { this.setState({ mfCmdErr: msg, mfCmdOk: '' }); return true; };
@@ -583,7 +609,7 @@
           const r = 'I(' + c.parts.map(p => p.f ? '(' + p.v + ' == ' + (typeof p.code === 'number' ? p.code : JSON.stringify(p.code)) + ')' : p.v).join(' * ') + ')';
           this._asDerived[c.name] = { col: c, r }; if (!vars.includes(c.name)) vars.push(c.name); } }
     };
-    const terms = toks => { this.ceFvCheck(toks, P.ifs);   /* build .153 */ const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t) || /^i?b(\d|\()\S*\./i.test(t)) && /^(mixed|xtmixed|xtreg|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
+    const terms = toks => { this.ceFvCheck(toks, P.ifs);   /* build .153 */ const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t) || /^i?b(\d|\()\S*\./i.test(t)) && /^(mixed|xtmixed|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
     const numArg = (x, what) => { const n = Number(x); if (!Number.isFinite(n)) throw new Error(what + ' must be a number'); return n; };
     if (svy) {
       if (!S.weightVar && !/^ta/.test(v0)) return fail('svy: ' + v0 + ' needs a sampling weight here:  svyset psu [pweight = w], strata(s)  — for equal weights,  generate byte one = 1  and  [pweight = one]');
@@ -676,21 +702,6 @@
           if (native) Object.assign(opts, { stata: true, intmethod: IM, intpoints: IM === 'laplace' ? 1 : ipts, intmethodTyped: !!O.intmethod, intpointsTyped: O.intpoints !== undefined });
           else if (!O.intmethod) note = 'note: fitted by the Laplace approximation, as  , intmethod(laplace); Stata\'s default (mvaghermite, 7 points) differs slightly'; }
         return this.cpEngRun(/mixed$/.test(v0) ? 'mixed' : 'glmm', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [id] }, opts, Object.assign(ctx, { treat: X.treat, note }));
-      }
-      case 'xtreg': {
-        only('fe', 're', 'vce', 'robust', 'cluster');
-        const xq = this.ctXt ? this.ctXt() : null, xt = this._cpXt || (xq && xq.u ? { id: xq.u, t: xq.t } : null); if (!xt) return fail('panel variable not set; use xtset varname ...\n  declare the panel first:  xtset id   or   xtset id year');   // build .154: xtset id alone is enough
-        if (T.length < 2) return fail('xtreg needs an outcome and at least one predictor');
-        this.ceNoText(T[0], v0); const y = V(T[0]), X = terms(T.slice(1)), fe = !!O.fe;
-        // build .122: Stata's xtreg — conventional standard errors unless vce(robust) / vce(cluster panelvar) (they were always
-        // clustered); re by Stata's Swamy–Arora; fe with Stata's average intercept and small-sample factor
-        const vc = String(O.vce || '').trim(), clv = O.cluster || (/^cl\w*\s+(\S+)/i.exec(vc) || [])[1], robust = !!(O.robust || /^r(o(b(u(st?)?)?)?)?$/i.test(vc) || clv);
-        if (vc && !robust && !/^(conventional|oim|ols)$/i.test(vc)) return fail('vce(' + vc + ') is not available with xtreg here — use vce(robust) or vce(cluster ' + xt.id + '). Nothing was run.');
-        if (clv && V(clv) !== xt.id) return fail('xtreg clusters by the panel variable here: vce(cluster ' + xt.id + '). Nothing was run.');
-        // build .147: xtreg, re vce(robust) / vce(cluster panelvar) runs (the sandwich on the GLS-transformed regression)
-        // build .142: the logged command carries the vce() that was typed (it always said vce(cluster id))
-        const vceText = vc || (O.robust ? 'robust' : clv ? 'cluster ' + clv : '');
-        return this.cpEngRun(fe ? 'panel_fe' : 'panel_re', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [xt.id], time: [xt.t || xt.id] }, { stata: true, robust, vceText, noTime: !xt.t }, Object.assign(ctx, { treat: X.treat, note: '' }));
       }
       case 'stset': return this.cpStset(body, P, O, fail);
       case 'sts': case 'stcox': case 'streg': {

@@ -26,6 +26,6 @@
       }
     }
   ],
-  "status": "gap",
-  "note": "xtprobit (GEE population-averaged) is not a console command."
+  "status": "ok",
+  "note": "The panel variable is the one the data file declares (xtset idcode year)."
 }

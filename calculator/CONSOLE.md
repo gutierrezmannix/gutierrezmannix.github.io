@@ -55,7 +55,7 @@ clustered panel errors, the Laplace approximation), that option is in the printe
 | `pwmean y, over(g) mcompare(tukey\|dunnett\|bonferroni\|noadjust)` | pairwise comparisons | |
 | `mlogit` · `probit` · `nbreg` · `qreg …, quantile(.25)` | the models (`i.x`, `c.x` work) | |
 | `mixed y x \|\| id: [z]` · `melogit` · `mepoisson` · `menbreg` | multilevel models | `mixed` is ML unless `, reml`; slopes use `covariance(unstructured)` |
-| `xtset id t` then `xtreg y x, fe` / `re` | panel models | errors clustered by id |
+| `xtset id t` then `xtreg y x, fe` / `re` | panel models | a model of the console since build .155; conventional errors unless `vce()` is typed |
 | `stset t, failure(d)` then `sts list` · `sts graph, by(g)` · `sts test g` · `stcox` · `streg …, distribution()` | survival | `stset` prints Stata's summary; the event must be 0/1 |
 | `pca` · `factor …, factors(k) [ml\|ipf]` · `rotate, varimax\|promax\|oblimin oblique` | PCA, factor analysis | |
 | `misstable summarize` · `duplicates report` · `cluster kmeans …, k(3)` | missing values, duplicates (Stata's table), k-means | |
@@ -209,6 +209,96 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .155 — panel data: `xtreg` and what follows it, `hausman`, `xtpcse`, `xtlogit` and the rest
+
+`xtreg` was handed to a page, so nothing worked after it. It is now a model of the console like `regress`, and the other
+panel commands of a comparative politics course have joined it. The pages of the Tests menu are unchanged.
+
+**The commands**
+
+| Area | Commands |
+|---|---|
+| Linear models | `xtreg` with `fe`, `re` (the default), `be`, `mle`, `cre` and `pa`; `vce(robust)`, `vce(cluster v)`; `theta`, `sa`, `wls` |
+| Tests | `hausman a b` for any two stored models, with `sigmamore`, `sigmaless`, `constant`, `df()`, `skipeqs()`, `force`; `xttest0`; `estat mundlak` |
+| Describing a panel | `xtsum`, `xttab`, `xttrans`, `xtdescribe` |
+| Many years, few countries | `xtpcse` (Beck and Katz's panel-corrected errors) with `correlation(ar1 \| psar1)`, `hetonly`, `independent`, `casewise`, `pairwise`; `xtgls` |
+| Yes/no and count outcomes | `xtlogit` (`re`, `fe`, `pa`), `xtprobit` (`re`, `pa`), `xtpoisson` (`re`, `normal`, `fe`, `pa`), `clogit`, `xtgee` with its families, links and correlations |
+| After each of them | `predict`, `test`, `testparm`, `lincom`, `margins`, `marginsplot`, `estimates store`/`restore`/`table`/`stats`, `estat ic` and `lrtest` where Stata has them, `_b[]`, `_se[]`, `e()`, `ereturn list`, and the command alone with another `level()` |
+
+Factor variables, interactions, `L.x` and `D.x` (also with gaps in the years), `if`, `in`, `by:`, `quietly` and do-files work as
+with other commands. Each model logs its R code, for the same rows. In R, `xtreg` (`fe`, `re`, `be`, `cre`) agrees to the last digit, the
+maximum-likelihood models to 3 to 6 digits (R stops elsewhere). Models with no close equivalent log a comment.
+
+**Rules worth knowing**
+
+- **`xtset id year` first.** Without it: `panel variable not set; use xtset varname ...`. `clogit, group(id)` does not need it.
+- **`fe` drops what never changes within a country** (region, colony), with Stata's note. `cre` keeps it.
+- **Tests after `fe` and `be` use t;** after the other models they use z.
+- **`margins, dydx(L.x)`** and `at(L.x = 5)` work after a model with lags. A lag in an interaction is a factor (`L.g#c.x`), as
+  any variable there; write `cL.x` for a continuous one.
+- **`vce(robust)` clusters on the panels** in all of these models, as Stata does. `vce(cluster region)` works when each country is
+  in one region, and stops when a country is in two.
+- **`hausman` refuses robust and clustered models,** as Stata does. `estat mundlak` after `xtreg, re` takes them.
+- **`predict, u` and `e`** give values for the rows of the model only; `xb` for every row that has the predictors.
+- **`xtlogit, fe` uses only the countries whose outcome changes,** and says how many it left out. It has no robust errors;
+  `clogit …, group(id) vce(robust)` gives the same coefficients with them.
+- **A plain `margins` uses Stata's default for each model:** the probability averaged over the country effects after
+  `xtlogit, re`; the probability with the effect at 0 after `xtlogit, fe`; the log of the count after `xtpoisson` (type
+  `margins, predict(nu0)` for counts).
+- **`xtpcse` with countries that miss years** uses only the years every country has, unless `pairwise` is typed.
+- **Random-effects logit and probit** use 12 integration points, as Stata does. With long panels compare
+  `intpoints(12)` with `intpoints(24)`.
+
+**What else follows Stata now, in every model**
+
+- **The notation of [U] 11.4.3:** `i.(a b)`, `a##(b c.x)`, `c.(x z)##i.g`, `i2.x`, `i(2/3).x`, `o.x`, `cL.x`, `iL.g`; `regress y a#b` without the
+  main effects.
+- **`if e(sample)`** in a new model means the rows of the model before.
+- **Estimation commands replace `r()`** with `r(level)` and `r(table)`: keep `r(mean)` in a scalar first. `xtset` leaves
+  `r(panelvar)`, `r(timevar)`, `r(balanced)` and the rest.
+- **Commands and options are written in small letters.** `Regress` is `command Regress is unrecognized`.
+- **An option without its argument is refused** (`xtreg y x, cluster`); it was ignored.
+- **`test x` when x was omitted** drops that constraint and says so.
+- **`_rc` after `capture`** is Stata's own code for the panel commands' refusals.
+- **`lrtest`** refuses two different commands or two outcomes, unless `force` is typed.
+- **`regress y x i.country` with more than 60 countries**, and three-way terms (`a##b##c`), in `regress`, `logit` and `poisson`.
+  `x*` and `a-b` work in their variable lists, and `noheader` leaves the header out.
+- **No rows left** (`regress y x if year > 3000`) stops with `no observations`, r(2000); it went on without a word.
+- **The dates of a `.dta` file** (`%td`, `%tm`, `%tc`) work in `xtset`, `L.x`, conditions, expressions and models.
+- **`assert`** reads scalars, `_b[]` and `e()`. `dfuller`, `corrgram` and `estat dwatson` take one panel of `xtset` data.
+- **`xtline`** draws every panel in order, with `if`, `in` and titles (at most 24 small graphs, or 40 lines with `overlay`; a
+  note names what is left out). `marginsplot, yline(0)` draws the line.
+
+**What the console says when a line does not run**
+
+- **Options typed without the comma** (`xtreg y x fe`), or an `if` after it: the message shows the line as it should be.
+- **A name one letter off:** `(did you mean  democ ?)`.
+- **A country-year that is there twice:** `duplicates list` first, then `duplicates drop`.
+- **Commands that are not here** (`reghdfe`, `xtabond`, `xttest3`, `xtserial`, `xtscc`, `xtunitroot`, `esttab`, `coefplot` …) say what to type
+  instead, or the R function.
+
+**Wrong results found on the way, and corrected.** They were wrong in the published builds too:
+
+- **Year and its square in one model, not centred** (`c.year##c.year`). Rounding left the standard errors wrong in the 2nd to 4th
+  digit in `probit`, `oprobit`, `nbreg` and `glm`, in `logit` and `poisson` with robust or clustered errors, and in `regress` with
+  two cluster variables; `glm` could stop without converging. All now agree with the same model with the year centred,
+  and with R. For `margins, at(year = …)` and `predict, stdp` centre the year still: they keep 3 to 4 digits on short panels.
+- **The random-effects page** logged `xtreg …, re` where its numbers are those of `re sa` (countries with different numbers of
+  years), and code of another model for effect "time". The page's numbers were right, and its code now gives them.
+- **`xtline, overlay`** drew only 10 countries, without saying so.
+
+**Differences from Stata that remain**
+
+- After `xtreg, cre` the correlation in the header, `corr(xit_vars*b, xt_means*γ)`, follows the formula in the manual (R agrees):
+  .3502 in the manual's example, where Stata prints .3941. The output says so. Nothing else depends on it.
+- `xtlogit, re` and `xtprobit, re` can differ in the 6th or 7th digit: Stata stops moving its integration points on the way,
+  and the calculator goes on until nothing changes.
+- The iteration log of the maximum-likelihood models is not printed.
+
+**Not available, each refused by name:** `vce(bootstrap)`, `vce(jackknife)` and `vce(dkraay)`; `absorb()` in `xtreg` (use `areg` or
+`fe`); weights with `re`, `xtpcse`, `xtgls` and the random-effects logit, probit and Poisson; `xtgls, corr(ar1)` with countries of
+different lengths; `xtcloglog`, `xtnbreg`, `xttobit`, `xtologit`, `xtivreg`, `xtabond`; Stata's table options (`cformat()`, `noci` …).
+
 ## Build .154 — the console against 1,183 commands run in Stata 19
 
 Part 5 of the check pack was run in Stata 19 on 22 December 2026: 374 cases, 1,183 commands. The console now agrees with
@@ -291,8 +381,8 @@ conditions, expressions, `by:`, new variables, macros.
 - `scatter y1 y2 x` drew y1 against y2 instead of against x, and `twoway (line y1 t) (line y2 t)` only the first line.
 
 **Not available:** `makespline`, `power, log`, `tabulate, matcell()`, `centile`, `clonevar`, `expand`,
-`rename item* it*`; `predict`, `test` and `margins` after `xtreg`, `mixed`, `melogit` and `sem`; `estimates store` after `xtreg`,
-and so `hausman`; `estat classification`, `xtlogit`, `ivregress`, `tobit`, `sktest`, `matrix`, `program define`; `by()` in
+`rename item* it*`; `predict`, `test` and `margins` after `mixed`, `melogit` and `sem` (after `xtreg`, with `hausman` and
+`xtlogit`: build .155); `estat classification`, `ivregress`, `tobit`, `sktest`, `matrix`, `program define`; `by()` in
 `histogram`. Each says so and runs nothing (`by()` is left out with a note). The words `NA` and `n/a` in a text column are
 read as missing by `tabulate`, where Stata counts them as text.
 

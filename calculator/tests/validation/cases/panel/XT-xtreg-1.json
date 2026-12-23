@@ -11,6 +11,114 @@
     "xtset idcode year",
     "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, be"
   ],
-  "status": "gap",
-  "note": "nlswork.dta is stored xtset idcode year; the xtset line is added because the calculator does not read the stored setting. The command cannot run as typed: (from build .122 abbreviations such as ln_w work) factor-variable interactions (c.age#c.age) and the single-level indicator 2.race are refused ('interactions (#) are not available with xtreg here'). Also missing: the between estimator (xtreg, be) — the option is refused. Stata: Number of obs 28,091, groups 4,697, R2 within .1591 between .4900 overall .3695, F(10,4686) = 450.23, sd(u_i + avg(e_i.)) = .3036114; grade .0607602 (.0020006), age .0323158 (.0087251), c.age#c.age -.0005997 (.0001429), ttl_exp .0138853 (.0056749), c.ttl_exp#c.ttl_exp .0007342 (.0003267), tenure .0698419 (.0060729), c.tenure#c.tenure -.0028756 (.0004098), 2.race -.0564167 (.0105131), not_smsa -.1860406 (.0112495), south -.0993378 (.010136), _cons .3339113 (.1210434)."
+  "status": "ok",
+  "note": "The numbers are those of the Stata 19 log of this command (the manual prints the same). xtset is added; the .dta file stores it too.",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "28,091",
+        "Number of groups": "4,697",
+        "Within": "0.1591",
+        "Between": "0.4900",
+        "Overall": "0.3695",
+        "min": "1",
+        "avg": "6.0",
+        "max": "15",
+        "F(10,4686)": "450.23",
+        "Prob > F": "0.0000",
+        "sd(u_i + avg(e_i.))": ".3036114"
+      },
+      "rows": {
+        "grade": [
+          ".0607602",
+          ".0020006",
+          "30.37",
+          "0.000",
+          ".0568382",
+          ".0646822"
+        ],
+        "age": [
+          ".0323158",
+          ".0087251",
+          "3.70",
+          "0.000",
+          ".0152105",
+          ".0494211"
+        ],
+        "c.age#c.age": [
+          "-.0005997",
+          ".0001429",
+          "-4.20",
+          "0.000",
+          "-.0008799",
+          "-.0003194"
+        ],
+        "ttl_exp": [
+          ".0138853",
+          ".0056749",
+          "2.45",
+          "0.014",
+          ".0027598",
+          ".0250108"
+        ],
+        "c.ttl_exp": [
+          ".0007342",
+          ".0003267",
+          "2.25",
+          "0.025",
+          ".0000936",
+          ".0013747"
+        ],
+        "tenure": [
+          ".0698419",
+          ".0060729",
+          "11.50",
+          "0.000",
+          ".0579361",
+          ".0817476"
+        ],
+        "c.tenure": [
+          "-.0028756",
+          ".0004098",
+          "-7.02",
+          "0.000",
+          "-.0036789",
+          "-.0020722"
+        ],
+        "Black": [
+          "-.0564167",
+          ".0105131",
+          "-5.37",
+          "0.000",
+          "-.0770272",
+          "-.0358061"
+        ],
+        "not_smsa": [
+          "-.1860406",
+          ".0112495",
+          "-16.54",
+          "0.000",
+          "-.2080949",
+          "-.1639862"
+        ],
+        "south": [
+          "-.0993378",
+          ".010136",
+          "-9.80",
+          "0.000",
+          "-.1192091",
+          "-.0794665"
+        ],
+        "_cons": [
+          ".3339113",
+          ".1210434",
+          "2.76",
+          "0.006",
+          ".0966093",
+          ".5712133"
+        ]
+      }
+    }
+  ]
 }

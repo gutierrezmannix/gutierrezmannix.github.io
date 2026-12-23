@@ -1,0 +1,69 @@
+{
+  "id": "XT-xtpcse-3",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtpcse",
+    "where": "Remarks and examples, example 3: panel-specific autocorrelation, rhotype(tscorr)",
+    "url": "https://www.stata.com/manuals/xtxtpcse.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/grunfeld.dta",
+  "commands": [
+    "xtset company year, yearly",
+    "xtpcse invest mvalue kstock, correlation(psar1) rhotype(tscorr)"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "200",
+        "Number of groups": "10",
+        "min": "20",
+        "avg": "20",
+        "max": "20",
+        "Estimated covariances": "55",
+        "Estimated autocorrelations": "10",
+        "Estimated coefficients": "3",
+        "R-squared": "0.8670",
+        "Wald chi2(2)": "444.53",
+        "Prob > chi2": "0.0000",
+        "rhos": ".5135627"
+      },
+      "rows": {
+        "mvalue": [
+          ".1052613",
+          ".0086018",
+          "12.24",
+          "0.000",
+          ".0884021",
+          ".1221205"
+        ],
+        "kstock": [
+          ".3386743",
+          ".0367568",
+          "9.21",
+          "0.000",
+          ".2666322",
+          ".4107163"
+        ],
+        "_cons": [
+          "-58.18714",
+          "12.63687",
+          "-4.60",
+          "0.000",
+          "-82.95496",
+          "-33.41933"
+        ],
+        "rhos =": [
+          ".5135627",
+          ".87017",
+          ".9023497",
+          ".63368",
+          ".8571502",
+          ".8752707"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "After the dots Stata prints the sixth panel's rho, not the last one's."
+}

@@ -1,0 +1,66 @@
+{
+  "id": "XT-xtgeepost-3b",
+  "area": "panel",
+  "source": {
+    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgee postestimation",
+    "where": "Remarks and examples, example 3: Poisson model with 400 airlines",
+    "url": "https://www.stata.com/manuals/xtxtgeepostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/airacc2.dta",
+  "commands": ["capture generate lnpm = ln(pmiles)", "xtset airline time", "xtgee i_cnt inprog, family(poisson) eform offset(lnpm) nolog", "estat wcorrelation", "xtgee i_cnt inprog, family(poisson) corr(unstructured) eform offset(lnpm) nolog", "estat wcorrelation"],
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "1,600",
+        "Number of groups": "400",
+        "min": "4",
+        "avg": "4.0",
+        "max": "4",
+        "Wald chi2(1)": "111.80",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "inprog": [".8915304", ".0096807", "-10.57", "0.000", ".8727571", ".9107076"],
+        "_cons": [".0071357", ".0000629", "-560.57", "0.000", ".0070134", ".0072601"]
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "r1": ["1"],
+        "r2": [".5291707", "1"],
+        "r3": [".5291707", ".5291707", "1"],
+        "r4": [".5291707", ".5291707", ".5291707", "1"]
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "Number of obs": "1,600",
+        "Number of groups": "400",
+        "min": "4",
+        "avg": "4.0",
+        "max": "4",
+        "Wald chi2(1)": "113.43",
+        "Scale parameter": "1",
+        "Prob > chi2": "0.0000"
+      },
+      "rows": {
+        "inprog": [".8914155", ".0096208", "-10.65", "0.000", ".8727572", ".9104728"],
+        "_cons": [".0071402", ".0000628", "-561.50", "0.000", ".0070181", ".0072645"]
+      }
+    },
+    {
+      "after": 5,
+      "rows": {
+        "r1": ["1"],
+        "r2": [".4733189", "1"],
+        "r3": [".5240576", ".5748868", "1"],
+        "r4": [".5139748", ".5048895", ".5840707", "1"]
+      }
+    }
+  ],
+  "status": "ok"
+}
