@@ -148,7 +148,7 @@ export function xtregStata(ctx) {
     out.Fu = ((ssrP - ssrW) / (G - 1)) / (ssrW / dfr); out.FuDf1 = G - 1; out.FuDf2 = dfr; out.FuP = D.pf(out.Fu, G - 1, dfr, false);
   } else {
     // between regression on the panel means (one row per panel), every term
-    const Xb = rowsOf([new Array(G).fill(1), ...slopesAll.map(j => xbars[j])]), fb = L.lsfit(Xb, ybar), ssrB = fb.resid.reduce((t, v) => t + v * v, 0), Kb = slopesAll.length + 1;
+    const Xb = rowsOf([new Array(G).fill(1), ...slopesAll.map(j => xbars[j])]), fb = L.lsfit(Xb, ybar), ssrB = fb.resid.reduce((t, v) => t + v * v, 0), Kb = fb.rank !== undefined ? fb.rank : fb.coef.filter(Number.isFinite).length;   // build .154: its rank: with i.time in a balanced panel the periods' means are constants (Stata's sigma_u)
     const Tbar = G / Tn.reduce((t, v) => t + 1 / v, 0), s2u = Math.max(0, ssrB / (G - Kb) - s2e / Tbar);
     const th = Tn.map(T => 1 - Math.sqrt(s2e / (T * s2u + s2e)));
     used = [0, ...slopesAll]; Xuse = rowsOf(used.map(j => cols[j].map((v, i) => v - th[gi[i]] * xbars[j][gi[i]])));
@@ -179,7 +179,7 @@ export function xtregStata(ctx) {
     return [nm, b[a], se, st, p, b[a] - crit * se, b[a] + crit * se, 0, vOf(j), lvOf(j)];
   });
   ctx.table('Stata xtreg', ['Term', 'b', 'se', 'stat', 'p', 'lo', 'hi', 'omitted', 'var', 'level'], rows);
-  out.depvar = ctx.y[0]; out.groupvar = ctx.subject[0];
+  out.depvar = ctx.y[0]; out.groupvar = ctx.subject[0]; out.level = lvl;   // build .153: the intervals' level, for the table's heading
   ctx.table('Stata xtreg header', ['Statistic', 'Value'], Object.entries(out).map(([kk, v]) => [kk, typeof v === 'number' ? v : String(v)]));
   ctx.used = n;
 }

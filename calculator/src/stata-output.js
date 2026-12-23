@@ -65,12 +65,12 @@
   // Console output as Stata and R print it (fixed width), for the t-test workspace.
   ttStataText(options,result,data){
     const S=this.state,paired=options.mode==='paired',groups=options.mode==='groups',lv=Number((100*(1-result.alpha)).toFixed(4));
-    const g=v=>{if(!Number.isFinite(v))return '.';if(v!==0&&(Math.abs(v)>=1e9||Math.abs(v)<1e-5))return v.toExponential(3).replace(/e([+-])(\d)$/,'e$10$2');for(let d=7;d>=1;d--){const t=Number(v.toPrecision(d)).toString().replace(/^(-?)0\./,'$1.');if(t.length<=9)return t;}return String(Math.round(v));};
+    const g=v=>Number.isFinite(v)?this.cqG0(v,9):'.';
     const n=v=>Number(v).toLocaleString('en-US'),R=(v,w)=>String(v).padStart(w),ab=v=>{v=String(v);return v.length>8?v.slice(0,6)+'~'+v.slice(-1):v;};
     const p4=v=>Number.isFinite(v)?v.toFixed(4):'.',dash='-'.repeat(78),mid='---------+'+'-'.repeat(68);
     const row=(label,d,ci)=>{const se=d.sd/Math.sqrt(d.n),cr=this._E.ttCritical(result.alpha,d.n-1);return R(ab(label),8)+' |'+R(n(d.n),8)+R(g(d.mean),12)+R(g(se),12)+R(g(d.sd),12)+R(g(d.mean-cr*se),12)+R(g(d.mean+cr*se),12);};
     const head=R(groups?'Group':'Variable',8)+' |     Obs        Mean    Std. err.   Std. dev.   ['+lv+'% conf. interval]';
-    const tails=(t,p,h,w0=33,w1=30)=>{const lo=t<0?p/2:1-p/2,hi=1-lo;return [h[0].padEnd(w0)+h[1].padEnd(w1)+h[2],' Pr(T < t) = '+p4(lo)+'         Pr(|T| > |t|) = '+p4(p)+'          Pr(T > t) = '+p4(hi)];};
+    const tails=(t,p,h)=>{const lo=t<0?p/2:1-p/2,hi=1-lo;return [this.tqHa(...h),' Pr(T < t) = '+p4(lo)+'         Pr(|T| > |t|) = '+p4(p)+'          Pr(T > t) = '+p4(hi)];};
     const L=[];
     if(groups){
       const gg=this.ttGroups(),flip=gg.flip,s=flip?-1:1,a=flip?data.b:data.a,b=flip?data.a:data.b,la=this.vlabel(S.ttG,gg.lo),lb=this.vlabel(S.ttG,gg.hi);
@@ -80,11 +80,11 @@
       L.push(('    diff = mean('+ab(la)+') - mean('+ab(lb)+')').padEnd(66)+'t = '+R(p4(t),8),options.equal?'H0: diff = 0'.padEnd(49)+'Degrees of freedom = '+R(result.df,8):'H0: diff = 0'.padEnd(33)+"Satterthwaite's degrees of freedom = "+R(this.cqG0(result.df,8),8),'',...tails(t,result.p,['    Ha: diff < 0','Ha: diff != 0','Ha: diff > 0']));
     }else if(paired){
       L.push('Paired t test',dash,head,mid,row(S.exploreVar,data.a),row(S.ttY2,data.b),mid,R('diff',8)+' |'+R(n(result.nA),8)+R(g(result.estimate),12)+R(g(result.se),12)+R(g(result.sd),12)+R(g(result.lo),12)+R(g(result.hi),12),dash);
-      L.push(('     mean(diff) = mean('+ab(S.exploreVar)+' - '+ab(S.ttY2)+')').padEnd(66)+'t = '+R(p4(result.t),8),' H0: mean(diff) = 0'.padEnd(49)+'Degrees of freedom = '+R(result.df,8),'',...tails(result.t,result.p,[' Ha: mean(diff) < 0','Ha: mean(diff) != 0','Ha: mean(diff) > 0'],30,30));
+      L.push(('     mean(diff) = mean('+ab(S.exploreVar)+' - '+ab(S.ttY2)+')').padEnd(66)+'t = '+R(p4(result.t),8),' H0: mean(diff) = 0'.padEnd(49)+'Degrees of freedom = '+R(result.df,8),'',...tails(result.t,result.p,[' Ha: mean(diff) < 0','Ha: mean(diff) != 0','Ha: mean(diff) > 0']));
     }else{
       const mu=this.ttMuNum();
       L.push('One-sample t test',dash,head,mid,row(S.exploreVar,data.a),dash);
-      L.push(('    mean = mean('+ab(S.exploreVar)+')').padEnd(66)+'t = '+R(p4(result.t),8),('H0: mean = '+g(mu)).padEnd(49)+'Degrees of freedom = '+R(result.df,8),'',...tails(result.t,result.p,['    Ha: mean < '+g(mu),'Ha: mean != '+g(mu),'Ha: mean > '+g(mu)],32,31));
+      L.push(('    mean = mean('+ab(S.exploreVar)+')').padEnd(66)+'t = '+R(p4(result.t),8),('H0: mean = '+g(mu)).padEnd(49)+'Degrees of freedom = '+R(result.df,8),'',...tails(result.t,result.p,['    Ha: mean < '+g(mu),'Ha: mean != '+g(mu),'Ha: mean > '+g(mu)]));
     }
     return L.join('\n');
   }

@@ -259,5 +259,5 @@ test('the Regression steps: outcome detection, model choice, panels by step, mar
   out = fit(c, { depVar: 'cnt', predictors: ['x2', 'inc_k'], regModel: 'poisson', rgModel: '', treat: {}, rgStep: 6 }); const t6 = text([out.rgEl, out.rgEl3]);
   assert.match(t6, /Enough cases/); assert.match(t6, /Pearson χ² \/ df = /);
   // the console runs a model and opens step 5
-  c.state.tab = 'one'; c.runCmdLine('regress y x2 i.grupo'); clearTimeout(c._mfOkT); assert.equal(c.state.rgStep, 5); assert.equal(c.state.tab, 'reg');
+  c.state.tab = 'one'; c.runCmdLine('encode grupo, generate(grupo_c)'); c.runCmdLine('regress y x2 i.grupo_c'); clearTimeout(c._mfOkT); assert.equal(c.state.rgStep, 5); assert.equal(c.state.tab, 'reg');
 });

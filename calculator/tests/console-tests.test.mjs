@@ -56,7 +56,8 @@ async function run(c, text) {
 // a table row's numbers (the text after its label and |)
 const rowNums = (text, label, nth = 1) => { for (const ln of text.split('\n')) { const i = ln.indexOf('|'); if (i < 0 || ln.slice(0, i).trim() !== label) continue; if (--nth) continue; return (ln.slice(i + 1).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number); } return null; };
 const after = (text, marker) => text.slice(text.lastIndexOf(marker));
-const coefRows = text => { const t = after(text, 'Coefficient  Std. err.'), out = []; for (const ln of t.split('\n').slice(2)) { if (/^-+$/.test(ln.trim())) break; const i = ln.indexOf('|'); if (i > 0) out.push({ lab: ln.slice(0, i).trim(), nums: (ln.slice(i + 1).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number) }); } return out; };
+const coefRows = text => coefRows0(text).filter(q => q.nums.length > 1);   // build .154: a category's name is a row without numbers
+const coefRows0 = text => { const t = after(text, 'Coefficient  Std. err.'), out = []; for (const ln of t.split('\n').slice(2)) { if (/^-+$/.test(ln.trim())) break; const i = ln.indexOf('|'); if (i > 0) out.push({ lab: ln.slice(0, i).trim(), nums: (ln.slice(i + 1).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number) }); } return out; };
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), what + ': ' + a + ' vs ' + b);
 // the page's logged Stata and its own result
 function pageOf(c, id, fields, options) { const info = c.asCatalog().find(i => i.id === id); c.asOpen(id); c.asSet({ fields }); if (options) c.asSet({ options }); const pk = c.asPacket(info, c.state.analysisPages[id]); return { stata: c.asCmdIf(info, pk).stata, res: E.gmRun(pk) }; }
@@ -69,8 +70,9 @@ test('the Lasso page: its logged code runs and gives its numbers, and R glmnet\'
   const lam = tab(P.res, 'Penalty selection', 'Lambda.1se')[0], co = tab(P.res, 'Penalized coefficients at lambda.1se', 's1'), rmse = tab(P.res, 'Holdout evaluation', 'RMSE')[0];
   // the selected lambda, its CV error and out-of-sample R-squared; R: cv.glmnet's lambda.1se = 0.47970748 (index 14), cvm 2.569
   const sel = rowNums(r.text, '* 14'); near(sel[0], lam, 1e-6, 'lambda'); near(lam, 0.47970748, 1e-7, 'R lambda.1se'); near(sel[3], 2.56879, 1e-5, 'CV error'); assert.equal(sel[1], 1, 'nonzero');
-  assert.match(r.text, /Lasso linear model {26}No\. of obs {8}= {8}120\n {44}No\. of covariates = {10}2\nSelection: Cross-validation {17}No\. of CV folds {3}= {10}5/);
-  assert.match(r.text, /\* lambda selected by the one-standard-error rule\./);
+  // build .154: the wording and the iteration log are those of Stata 19's own log (check pack, part 5)
+  assert.match(r.text, /Lasso linear model {26}No\. of obs {8}= {8}120\n {44}No\. of covariates = {10}2\nSelection: Cross-validation one s\.e\. rule {3}No\. of CV folds {3}= {10}5/); assert.match(r.text, /5-fold cross-validation with 100 lambdas \.\.\.\nGrid value 1: {5}lambda = 1\.607789 {3}no\. of nonzero coef\. = 0\nFolds: 1\.\.\.5 {3}CVF = 4\.872843\n/);
+  assert.match(r.text, /\* lambda selected by cross-validation one s\.e\. rule\./);
   near(rowNums(r.text, 'x1')[0], co[1], 1e-6, 'x1'); near(rowNums(r.text, '_cons')[0], co[0], 1e-6, '_cons'); assert.equal(co[2], 0); assert.equal(rowNums(r.text, 'x2'), null, 'x2 is not selected, so lassocoef leaves it out');
   near(co[1], 0.5589937, 1e-6, 'R x1'); near(co[0], 4.2374798, 1e-6, 'R _cons');
   // lassogof over(gm_split): MSE and R-squared in the training and holdout samples (R: 2.4767533 0.4873865 / 2.1495197 0.5910031)
@@ -91,7 +93,7 @@ test('the Ridge and Elastic net pages, and lasso logit (R glmnet)', async () => 
     const lam = tab(P.res, 'Penalty selection', 'Lambda.1se')[0], co = tab(P.res, 'Penalized coefficients at lambda.1se', 's1');
     const sel = r.text.split('\n').find(l => / selected lambda /.test(l)); near(Number(sel.split('|')[1].trim().split(/\s+/)[2]), lam, 1e-6, id + ' lambda');
     near(rowNums(r.text, 'x1')[0], co[1], 1e-6, id + ' x1'); near(rowNums(r.text, 'x2')[0], co[2], 1e-6, id + ' x2'); near(rowNums(r.text, '_cons')[0], co[0], 1e-6, id + ' _cons');
-    assert.match(r.text, new RegExp('alpha 1 of 1: alpha = ' + a + '\\n')); assert.match(r.text, /Elastic net linear model/); assert.match(r.text, /\* alpha and lambda selected by the one-standard-error rule\./);
+    assert.match(r.text, a ? /5-fold cross-validation with 100 lambdas/ : /Evaluating up to 100 lambdas in grid \.\.\.\nGrid value 1: {5}lambda = 1\.61e\+08 {3}no\. of nonzero coef\. = 2\n/); assert.match(r.text, /Elastic net linear model/); assert.match(r.text, /\* alpha and lambda selected by cross-validation one s\.e\. rule\./);
     assert.match(r.text, new RegExp('\\n' + a.toFixed(3) + ' {10}\\|\\n'));
   }
   // lasso logit: R cv.glmnet(binomial): lambda.1se 0.156058456 (index 3); coefficients -1.19552407, 0.07534128; deviances 1.183243, 1.326662
@@ -99,7 +101,7 @@ test('the Ridge and Elastic net pages, and lasso logit (R glmnet)', async () => 
   assert.deepEqual(r.errs, []); const sel = rowNums(r.text, '* 3'); near(sel[0], 0.156058456, 1e-6, 'logit lambda'); near(sel[2], 0.0083, 2e-4, 'dev. ratio'); near(sel[3], 1.225212, 1e-6, 'CV deviance');
   near(rowNums(r.text, 'x1')[0], 0.07534128, 1e-6, 'logit x1'); near(rowNums(r.text, '_cons')[0], -1.19552407, 1e-6, 'logit _cons');
   const gof = after(r.text, 'Penalized coefficients'); near(rowNums(gof, '1')[0], 1.183243, 1e-6, 'deviance 1'); near(rowNums(gof, '2')[0], 1.326662, 1e-6, 'deviance 2');
-  assert.match(r.text, / {9}\| {32}No\. of {6}Out-of- {13}\n/); assert.match(r.text, /dev\. ratio {5}deviance/);
+  assert.match(r.text, / {9}\| {32}No\. of {6}Out-of-\n/); assert.match(r.text, /dev\. ratio {5}deviance/);
 });
 
 test('splitsample: Stata\'s sample sizes, R\'s sample.int draws, and its options', async () => {
@@ -115,7 +117,7 @@ test('splitsample: Stata\'s sample sizes, R\'s sample.int draws, and its options
   r = await run(c, 'splitsample, generate(s2) rseed(1)'); assert.match(r.errs[0], /variable s2 already defined/);
   r = await run(c, 'splitsample, generate(s2, replace) values(0 7) rseed(1)\nsplitsample if id > 50, generate(s5) rseed(1)'); assert.deepEqual(r.errs, []); assert.deepEqual([...new Set(c._raw.cols[c._raw.names.indexOf('s2')].a)].sort(), [0, 7]);
   const s5 = c._raw.cols[c._raw.names.indexOf('s5')].a; assert.ok(Number.isNaN(s5[0]) && Number.isFinite(s5[60]), 'rows outside if are missing');
-  for (const [cmd, msg] of [['splitsample, nsplit(2)', /option generate\(\) required/], ['splitsample, generate(z) split(0.8 0.2) nsplit(2)', /may not be combined/], ['splitsample, generate(z) balance(id)', /balance\(\) is not available/], ['splitsample, generate(z) values(1 2 3)', /values\(\) needs 2 numbers/], ['splitsample, generate(z) percent', /percent may only be specified with option show/]]) {
+  for (const [cmd, msg] of [['splitsample, nsplit(2)', /option generate\(\) required/], ['splitsample, generate(z) split(0.8 0.2) nsplit(2)', /may not be combined/], ['splitsample, generate(z) rround', /rround is not available/], ['splitsample, generate(z) values(1 2 3)', /values\(\) needs 2 numbers/], ['splitsample, generate(z) percent', /percent must be specified with option show/]]) {
     r = await run(c, cmd); assert.match(r.errs[0] || '', msg, cmd);
   }
 });
@@ -131,12 +133,13 @@ test('markout: Stata\'s rules for missing numbers and string variables', async (
 
 test('lasso and elasticnet: what is not available says so', async () => {
   const c = await fresh();
-  for (const [cmd, msg] of [['lasso linear y x1', /two or more covariates/], ['elasticnet linear y x1 x2', /takes one alpha\(#\)/], ['lasso linear y x1 x2, folds(5)', /the folds go in selection\(\)/],
+  // build .154: one covariate, elasticnet's default alphas and stored names run (tests/step6-power.test.mjs)
+  for (const [cmd, msg] of [['elasticnet linear y x1 x2, alphas(2)', /alphas\(\) must contain numbers between 0 and 1/], ['lasso linear y x1 x2, folds(5)', /the folds go in selection\(\)/],
     ['lasso linear y x1 x2, selection(adaptive)', /selection\(adaptive\) is not available/], ['lasso probit bin x1 x2', /lasso probit is not available/], ['lasso linear y x1 x2 x1#x2', /interactions/],
-    ['lassocoef', /last estimates not found/], ['lasso linear y x1 x2, selection(cv, stopok)', /selection\(cv, stopok\) is not available/]]) { const r = await run(c, cmd); assert.match(r.errs[0] || '', msg, cmd); }
-  // i.x: R's model.matrix coding (the first level left out), named as Stata names a level
+    ['lassocoef', /last estimates \(\.\) not found/], ['lasso linear y x1 x2, selection(cv, stopok)', /selection\(cv, stopok\) is not available/]]) { const r = await run(c, cmd); assert.match(r.errs[0] || '', msg, cmd); }
+  // i.x: an indicator for every level, as in Stata 19's log (build .154; R's model.matrix leaves the first one out), under the variable's name
   const r = await run(c, 'lasso linear y i.ord x1 x2, selection(cv, folds(4)) rseed(3)\nlassocoef, display(coef, penalized)'); assert.deepEqual(r.errs, []);
-  assert.ok(rowNums(r.text, '2.ord') && rowNums(r.text, '4.ord') && !rowNums(r.text, '1.ord'));
+  assert.match(r.text, /No\. of covariates = {10}6/); assert.match(r.text, /\n {9}ord \|\n {10}\d  \| /);
 });
 
 test('the Multiple imputation page: its logged code gives its pooled estimates, and R mice\'s', async () => {
@@ -158,19 +161,19 @@ test('the Multiple imputation page: its logged code gives its pooled estimates, 
       near(val('Average RVI'), R.ravg, 1e-4, 'Average RVI'); near(val('Largest FMI'), R.fmi, 1e-4, 'Largest FMI');
       near(val('DF: {5}min'), R.df[0], 1e-4, 'df min'); near(val(' {8}avg'), R.df[1], 1e-4, 'df avg'); near(val(' {8}max'), R.df[2], 1e-4, 'df max');
       assert.match(r.text, /Model F test: {7}Equal FMI {19}F\( {3}3, {2}125\.8\) {3}= {6}86\.22/); assert.match(r.text, /Complete DF {7}= {8}146/);
-      assert.deepEqual(cr.map(q => q.lab), ['x1', '2.grp_c', '3.grp_c', '_cons']); assert.match(P.stata, /mi impute chained \(pmm, knn\(5\)\) y x1 \(mlogit\) grp_c, add\(20\) burnin\(10\) rseed\(1729\)/);
+      assert.deepEqual(cr.map(q => q.lab), ['x1', 'B', 'C', '_cons']); assert.match(r.text, /\n {7}grp_c \|\n/);   // build .154: the levels under the variable's name, as in Stata 19's log assert.match(P.stata, /mi impute chained \(pmm, knn\(5\)\) y x1 \(mlogit\) grp_c, add\(20\) burnin\(10\) rseed\(1729\)/);
     }
   }
 });
 
 test('mi: what is not available says so; a second model uses the same imputations', async () => {
   const c = await fresh(CSV_MI);
-  for (const [cmd, msg] of [['mi register imputed y', /data not mi set/], ['mi set wide\nmi set wide', /already mi set/], ['mi unset\nmi set wide\nmi register imputed y\nmi impute chained (regress) y = x2, add(5)', /\(regress\) is not available/],
+  for (const [cmd, msg] of [['mi register imputed y', /data not mi set/], ['mi set wide\nmi set wide', /already mi set/], ['mi unset\nmi set wide\nmi register imputed y\nmi impute chained (truncreg) y = x2, add(5)', /\(truncreg\) is not available/],
     ['mi impute chained (pmm) y = x2, add(5)', /knn\(5\)/], ['mi impute chained (pmm, knn(5)) y = x2', /add\(\) required/], ['mi impute chained (pmm, knn(5)) y = x1, add(5)', /missing values found in x1/],
-    ['mi impute chained (pmm, knn(5)) x1 = x2, add(5)', /x1 is not registered as imputed/], ['mi estimate: regress y x2', /no imputations/]]) { const r = await run(c, cmd); assert.match(r.errs[0] || '', msg, cmd); }
+    ['mi impute chained (pmm, knn(5)) x1 = x2, add(5)', /x1: must be registered as imputed; see mi register/], ['mi estimate: regress y x2', /no imputations/]]) { const r = await run(c, cmd); assert.match(r.errs[0] || '', msg, cmd); }
   let r = await run(c, 'mi register imputed x1\nmi impute chained (pmm, knn(5)) y x1 = x2, add(5) rseed(2)\nmi estimate, dots: regress y x1 x2\nmi estimate: ologit y x2'); assert.match(r.errs[0] || '', /runs regress, logit and poisson/);
   const first = rowNums(r.text, 'x2'); r = await run(c, 'mi estimate: regress y x1 x2'); assert.deepEqual(rowNums(r.text, 'x2'), first, 'the same imputations');
-  r = await run(c, 'mi estimate: regress y x1 w'); assert.match(r.errs[0] || '', /w is not in mi impute chained/);
+  // build .154: any variable of the data can enter the model (tests/step6-power.test.mjs)
   assert.match(r.text + (await run(c, 'mi estimate: regress y x2')).text, /Imputations {7}= {10}5/);
 });
 
@@ -193,8 +196,10 @@ test('cluster linkage and cluster generate: R hclust\'s groups for every linkage
   const R = { wardslinkage: ['1,1,1,2,2,2,1,1,3,3,3,1,2,1', '1,1,1,2,2,2,3,3,4,4,4,1,2,3'], averagelinkage: ['1,1,1,2,2,2,1,1,3,3,3,1,2,2', '1,1,1,2,2,2,1,1,3,3,3,1,2,4'], completelinkage: ['1,1,1,2,2,2,1,1,3,3,3,1,2,1', '1,1,1,2,2,2,3,3,4,4,4,1,2,3'],
     singlelinkage: ['1,1,1,2,2,2,1,1,3,3,3,1,2,1', '1,1,1,2,2,2,1,1,3,3,3,1,2,4'], centroidlinkage: ['1,1,1,2,2,2,1,1,3,3,3,1,2,2', '1,1,1,2,2,2,1,1,3,3,3,1,2,4'], medianlinkage: ['1,1,1,2,2,2,1,1,3,3,3,1,2,2', '1,1,1,2,2,2,1,1,3,3,3,1,2,4'],
     waveragelinkage: ['1,1,1,2,2,2,1,1,3,3,3,1,2,2', '1,1,1,2,2,2,1,1,3,3,3,1,2,4'] };
+  // build .154: Stata numbers the groups in the tree's order (P-hierarchical in the Stata 19 run); the groups are R's
+  const canon = a => { const id = new Map(); return Array.from(a, v => { if (!id.has(v)) id.set(v, id.size + 1); return id.get(v); }).join(','); };
   for (const [m, [k3, k4]] of Object.entries(R)) {
-    const c = await fresh(csv), ms = /^(ward)/.test(m) ? '' : ' measure(L2)', g = nm => Array.from(c._raw.cols[c._raw.names.indexOf(nm)].a).join(',');
+    const c = await fresh(csv), ms = /^(ward)/.test(m) ? '' : ' measure(L2)', g = nm => canon(c._raw.cols[c._raw.names.indexOf(nm)].a);
     let r = await run(c, 'cluster ' + m + ' x y, name(h)' + ms + '\ncluster generate g4 = groups(4), name(h)'); assert.deepEqual(r.errs, [], m); assert.equal(g('g4'), k4, m + ' k=4');
     r = await run(c, 'cluster generate g3 = groups(3)');
     // single linkage merges twice at 2.54951 at the 3-group cut: Stata's ties(error) refuses (R's cutree takes its merge order)
@@ -203,7 +208,7 @@ test('cluster linkage and cluster generate: R hclust\'s groups for every linkage
   }
   // cut(h) on complete linkage's heights (R: cutree(h = 6) gives four groups); the R code it logs
   const c = await fresh(csv), r = await run(c, 'cluster completelinkage x y\ncluster generate gc = cut(6)'); assert.deepEqual(r.errs, []);
-  assert.equal(Array.from(c._raw.cols[c._raw.names.indexOf('gc')].a).join(','), '1,1,1,2,2,2,3,3,4,4,4,1,2,3'); assert.match(r.r, /hclust\(dist\(na\.omit\(df\[c\("x", "y"\)\]\)\), method = "complete"\)/); assert.match(r.r, /cutree\(h, h = 6\)/);
+  assert.equal(canon(c._raw.cols[c._raw.names.indexOf('gc')].a), '1,1,1,2,2,2,3,3,4,4,4,1,2,3'); assert.match(r.r, /hclust\(dist\(na\.omit\(df\[c\("x", "y"\)\]\)\), method = "complete"\)/); assert.match(r.r, /cutree\(h, h = 6\)/);
   for (const [cmd, msg] of [['cluster generate z = groups(2), name(none)', /cluster none not found/], ['cluster completelinkage x y, measure(Gower)', /measure\(gower\) is not available/]]) { const q = await run(c, cmd); assert.match(q.errs[0] || '', msg, cmd); }
 });
 
@@ -213,6 +218,7 @@ test('permute with ttest: T(obs), the counts and the notes; rseed() and seed() b
   near(rowNums(r.text, 'diff')[0], m, 1e-6, 'T(obs) is the difference in means'); assert.equal(rowNums(r.text, 'diff')[2], 200);
   assert.match(r.text, /Notes: For lower one-sided test, c = #\{T <= T\(obs\)\} and p = p_lower = c\/n\.\n {7}For upper one-sided test/);
   const a = rowNums(r.text, 'diff')[1], r2 = await run(c, 'permute g diff = (r(mu_1) - r(mu_2)), reps(200) seed(5) nodots: ttest y, by(g)'); assert.equal(rowNums(r2.text, 'diff')[1], a, 'seed(5), the older name, gives the same draws');
-  const r3 = await run(c, 'permute g diff = (r(mu_1) - r(mu_2)), reps(100) rseed(5) nodots left: ttest y, by(g)'); assert.match(r3.text, /Note: For lower one-sided test/); assert.doesNotMatch(r3.text, /two-sided/);
-  const r4 = await run(c, 'permute g r(t), reps(100) strata(id): ttest y, by(g)'); assert.match(r4.errs[0] || '', /strata\(\) and saving\(\) are not/);
+  // build .153: left and right are not in Stata 19's permute ([R] permute, Syntax); strata() is available, saving() is not
+  const r3 = await run(c, 'permute g diff = (r(mu_1) - r(mu_2)), reps(100) rseed(5) nodots left: ttest y, by(g)'); assert.match(r3.errs[0] || '', /option left not allowed/);
+  const r4 = await run(c, 'permute g r(t), reps(100) saving(p): ttest y, by(g)'); assert.match(r4.errs[0] || '', /option saving\(\) is not available/);
 });

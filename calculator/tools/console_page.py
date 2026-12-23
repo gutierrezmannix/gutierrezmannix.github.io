@@ -48,6 +48,9 @@ def integrate_component(c):
     # build .134: time series in the console (tsset, L./D./F./S., newey, prais, arima, dfuller, corrgram, var, estat dwatson)
     ts = (ROOT / 'src' / 'console-ts.js').read_text()
     c = _between(c, '  // GM26 console ts begin', '  // GM26 console ts end', ts.rstrip(), '  descFor() {')
+    # build .153: survival-time data in the console (stset, sts list, sts test, stcox, streg)
+    st = (ROOT / 'src' / 'console-st.js').read_text()
+    c = _between(c, '  // GM26 console st begin', '  // GM26 console st end', st.rstrip(), '  descFor() {')
     # render values
     c = _one(c, "    out.isPredict = S.tab === 'predict'; if (out.isPredict) out.prEl = this.prRender();",
              "    out.isPredict = S.tab === 'predict'; if (out.isPredict) out.prEl = this.prRender();\n"
@@ -85,7 +88,7 @@ def integrate_component(c):
     # detail), weights apply to their own command, describe takes a varlist, tostring takes gen(), conditions
     # understand missing() / inlist() / inrange()
     c = _one(c, "if (v0 === 'mean' || v0 === 'tabstat' || toks.length !== 1 || O.detail || O.d || (this.cxBareNumeric(V(toks[0])) && (this.effMeta(V(toks[0])) || {}).treatAs !== 'numeric')) return this.cxRun(v0 === 'mean' ? 'mean' : v0 === 'tabstat' ? 'tabstat' : 'summarize', s, { done, fail }); const hint = this.cxTextNumberHint(V(toks[0])); if (hint) return fail(hint); verb = 'summarize'; vars = [toks[0]]; }",
-             "const hint = toks.length === 1 && V(toks[0]) ? this.cxTextNumberHint(V(toks[0])) : ''; if (hint) return fail(hint); return this.cxRun(v0 === 'mean' ? 'mean' : v0 === 'tabstat' ? 'tabstat' : 'summarize', s, { done, fail }); }",
+             "const hint = toks.length === 1 && V(toks[0]) ? this.cxTextNumberHint(V(toks[0])) : ''; if (hint) return fail(hint); return this.cxRun(v0 === 'mean' || v0 === 'total' ? 'mean' : v0 === 'tabstat' ? 'tabstat' : 'summarize', s, { done, fail }); }",
              'summarize in the console')
     c = _one(c, "      else if (vb === 'tab') { if (!toks.length) return fail('tabulate needs a variable');",
              "      else if (vb === 'tab') { if (toks.length === 1 && !opts.svy) return this.cxRun('tab1', s, { done, fail }); if (toks.length === 2 && opts.wt === 'fw' && !opts.svy) return this.cxRun('tab2', s, { done, fail }); if (!toks.length) return fail('tabulate needs a variable');", 'tabulate in the console')   # build .122: [fw=] two-way tables count with the raw weights
@@ -103,8 +106,7 @@ def integrate_component(c):
              "    if (opts.w) { if (opts.w !== S.weightVar) this._cxW = { prev: S.weightVar, prevAuto: S.weightAuto, val: opts.w }; patch.weightVar = opts.w; patch.weightAuto = false; }", 'weight per command')
     c = _one(c, "  stataConds(ifs) {\n    const raw = this._raw, out = [];", "  stataConds(ifs) {\n    if (this.cpConds) return this.cpConds(ifs);\n    const raw = this._raw, out = [];", 'conditions')
     c = _one(c, "        const cond = c.op === '==' ? {", "        const cond = c.t === 'expr' || c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? {", 'conditions to the subgroup')   # build .122: expression conditions pass whole
-    c = _one(c, "    if ((m = s.match(/^(destring|tostring)\\s+(.+?)(?:\\s*,.*)?$/i))) {",
-             "    if (/^tostring\\s.*\\bgen(?:erate)?\\s*\\(/i.test(s)) return this.cpTostringGen(s, varlist, fail, ok);\n    if ((m = s.match(/^(destring|tostring)\\s+(.+?)(?:\\s*,.*)?$/i))) {", 'tostring gen()')
+    # build .154: destring and tostring go straight to src/console-data.js (exDestring, exTostring)
     # build .133: generate / replace read their if through cpConds (which also reads missing()); the old anchor is gone
     if GEN_OLD in c:
         c = _one(c, GEN_OLD, GEN_INS + GEN_OLD, 'generate if missing()')
@@ -113,8 +115,8 @@ def integrate_component(c):
     c = _one(c, "    if (this.cxScopeIf(text)) return;\n", "    if (this.cxScopeIf(text)) return;\n    if (this.cqSvyScope && this.cqSvyScope(text)) return;\n", 'svyset weight scope')
     # build .105 / .106: typed commands that run on the Tests engine (ranksum, anova, mixed, stcox, pca …) and the
     # inspection and statistics commands of src/console-more.js (lookfor, levelsof, table, ci, swilk, egen …)
-    c = _one(c, "    if (this.runStataExtra(s)) return;\n    const low = {};",
-             "    if (this.cpEngine && this.cpEngine(s)) return;\n    if (this.cqRun && this.cqRun(s)) return;\n    if (this.runStataExtra(s)) return;\n    const low = {};", 'engine and more commands')
+    c = _one(c, "    if (this.runStataExtra(s)) return;\n",
+             "    if (this.cpEngine && this.cpEngine(s)) return;\n    if (this.cqRun && this.cqRun(s)) return;\n    if (this.runStataExtra(s)) return;\n", 'engine and more commands')
     return c
 
 

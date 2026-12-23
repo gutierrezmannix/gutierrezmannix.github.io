@@ -26,11 +26,12 @@
       this._semFitKey = fit.error ? null : key;
       this.setState({ semBusy: false, semFit: fit.error ? null : fit, semErr: fit.error || '' });
       if (fit.error) return noteErr(fit.error);
-      // the console shows the unstandardized table, so its Stata line leaves out  standardized
       (this._plotCmd || (this._plotCmd = {})).sem = { stata: spec.stata, r: spec.r };   // build .143: the path diagram in the Plots pane shows the model's syntax
-      const stata = spec.stata.replace(/ standardized\b/, '').replace(/,\n/, '\n');
+      // build .154: the page's line is the code it copies, sem … [standardized] and estat gof, stats(all), with the output of
+      // both; a typed sem prints its own table, and estat gof is typed after it, as in Stata
+      const std = S.semShow === 'std', stata = cmd || spec.stata; this._ceLast = { kind: 'sem', cmd: 'sem', fit };
       let tblStata = '', tblR = '';
-      try { tblStata = this.semStataText(fit); tblR = this.semRText(fit); } catch (e) {}
+      try { tblStata = this.semStataText(fit, std) + (cmd ? '' : '\n\n' + this.semGofText(fit, ['all'])); tblR = this.semRText(fit); } catch (e) {}
       if (cmd) { done(); this.cpArm('typed'); }
       this.pushLog({ t: 'sem', r: spec.r, stata, tbl: tblStata, tblStata, tblR, res: 'N = ' + this.fmtN(fit.N) + ' · CFI ' + this.fmt(fit.cfi, 3) + ' · RMSEA ' + this.fmt(this.state.dialect === 'r' ? fit.rmsea : fit.rmseaStata, 3) + ' · SRMR ' + this.fmt(fit.srmr, 3) });
     }, 30);
@@ -38,18 +39,19 @@
   // Stata-style  sem  output plus  estat gof  (unstandardized; variances get log-scale intervals, as Stata prints them)
   // build .132: Stata 19's layout: a label column 14 wide (79 in all), numbers as %9.0g, "std. err.", the variances
   // right against the bar with long names shortened (var(e.anom~67)), a thin rule between the equations of a block
-  semStataText(fit) {
-    const cap = s => s.charAt(0).toUpperCase() + s.slice(1), Fn = fit.factors.map(cap), Nm = fit.names, est = fit.est;
+  semStataText(fit, std) {
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1), Fn = fit.factors.map(cap), Nm = fit.names, X = fit.stx || {}, est = fit.est.map((r, k) => { const q = X.rows && X.rows[k]; if (!q) return r; const e = std ? q.std : q.est, s = std ? q.sse : q.se, z = e / s; return { ...r, fixed: r.fixed && !std, est: e, se: s, z, p: this._E.pZ(z), one: std && r.type === 'psi' && r.i === r.j && !fit.endo[r.i] }; }), chisq = X.rows ? X.chisq : fit.chisq;
     const g = v => this.stataCoef(v), pad = (s, w) => String(s).padStart(w);
     // Stata's abbreviation: the trailing digits (or the last letter) kept after the ~
     const abv = (s, n) => { s = String(s); if (s.length <= n) return s; const m = s.match(/\d+$/), suf = m && m[0].length <= n - 2 ? m[0] : s.slice(-1); return s.slice(0, n - 1 - suf.length) + '~' + suf; };
     // build .153: the label column is 13 wide when every label fits, else 14 (all 36 sem tables of the Stata 19 runs)
-    const vn = est.filter(r => r.type === 'theta').map(r => 'var(e.' + Nm[r.i] + ')').concat(est.filter(r => r.type === 'psi' && r.i === r.j).map(r => (fit.endo[r.i] ? 'var(e.' : 'var(') + Fn[r.i] + ')'), est.filter(r => r.type === 'psi' && r.i !== r.j).map(r => 'cov(' + Fn[r.j] + ',' + Fn[r.i] + ')'));
+    const vn = est.filter(r => r.type === 'theta').map(r => 'var(e.' + Nm[r.i] + ')').concat(est.filter(r => r.type === 'psi' && r.i === r.j).map(r => (fit.endo[r.i] ? 'var(e.' : 'var(') + Fn[r.i] + ')'), est.filter(r => r.type === 'psi' && r.i !== r.j).flatMap(r => { const c = ['cov(' + Fn[r.j] + ',', Fn[r.i] + ')']; return c.join('').length <= 13 ? [c.join('')] : c; }));   // build .154: a covariance too long for one line takes two, each against the bar
     const W = vn.some(t => t.length > 13) || Nm.concat(Fn).some(t => t.length > 12) ? 14 : 13;
     const lab = s => pad(abv(s, W - 1), W - 1) + ' |', vlab = (pre, nm) => pad(pre + abv(nm, W - pre.length - 1) + ')', W) + '|';
     const zc = v => !isFinite(v) ? '.' : v.toFixed(2), pc = v => !isFinite(v) ? '.' : v.toFixed(3);
-    const z975 = 1.959964;
+    const z975 = 1.959963984540054;
     const vals = (r, variance) => {
+      if (r.one) return pad('1', 11) + pad('.', 11) + ' '.repeat(17) + pad('.', 13) + pad('.', 12);
       const lo = variance ? (r.est > 0 ? r.est * Math.exp(-z975 * r.se / r.est) : NaN) : r.est - z975 * r.se, hi = variance ? (r.est > 0 ? r.est * Math.exp(z975 * r.se / r.est) : NaN) : r.est + z975 * r.se;
       return pad(g(r.est), 11) + pad(g(r.se), 11) + (variance ? ' '.repeat(17) : pad(zc(r.z), 9) + pad(pc(r.p), 8)) + pad(g(lo), 13) + pad(g(hi), 12);
     };
@@ -65,9 +67,9 @@
     // the log likelihood as %10.0g
     const g10 = v => { for (let k = 9; k >= 1; k--) { const t = String(Number(v.toPrecision(k))); if (t.length <= 10 && !/e/.test(t)) return t; } return v.toExponential(3); };
     L.push('Structural equation model' + pad('Number of obs = ' + this.fmtN(fit.N), 53), 'Estimation method: ' + ({ ml: 'ml', mlmv: 'mlmv', adf: 'adf' }[fit.method] || 'ml'), '');
-    if (isFinite(fit.ll)) L.push('Log likelihood = ' + g10(fit.ll), '');
-    let c = 0; est.filter(r => r.type === 'lam' && r.fixed).forEach(r => L.push(' (' + pad(++c, 2) + ')  [' + Nm[r.i] + ']' + Fn[r.f] + ' = 1'));
-    L.push('-'.repeat(W + 65), ' '.repeat(W) + '|' + (fit.method === 'adf' ? '' : ' '.repeat(17) + 'OIM'), ' '.repeat(W) + '| Coefficient  std. err.      z    P>|z|     [95% conf. interval]', bar);
+    if (isFinite(fit.ll)) L.push('Log likelihood = ' + g10(fit.ll), ''); else if (fit.method === 'adf') L.push('Discrepancy = ' + g10(chisq / fit.N).replace(/^0\./, '.'), '');
+    let c = 0; const mk = fit.est.filter(r => r.type === 'lam' && r.fixed); [...mk.filter(r => fit.endo[r.f]), ...mk.filter(r => !fit.endo[r.f])].forEach(r => L.push(' (' + pad(++c, 2) + ')  [' + Nm[r.i] + ']' + Fn[r.f] + ' = 1'));
+    L.push('-'.repeat(W + 65), ...(fit.method === 'adf' ? [] : [' '.repeat(W) + '|' + ' '.repeat(17) + 'OIM']), (std ? pad('Standardized ', W) : ' '.repeat(W)) + '| Coefficient  ' + (fit.method === 'adf' ? 'S' : 's') + 'td. err.      z    P>|z|     [95% conf. interval]', bar);
     const head = nm => ('  ' + abv(nm, W - 2)).padEnd(W) + '|';
     const betas = est.filter(r => r.type === 'beta');
     if (betas.length) {
@@ -82,14 +84,30 @@
     est.filter(r => r.type === 'psi' && r.i === r.j).forEach(r => L.push(vlab(fit.endo[r.i] ? 'var(e.' : 'var(', Fn[r.i]) + vals(r, true)));
     const cov = est.filter(r => r.type === 'psi' && r.i !== r.j);
     if (cov.length) { L.push(bar); cov.forEach(r => { const one = 'cov(' + Fn[r.j] + ',' + Fn[r.i] + ')';
-      if (one.length <= W) L.push(pad(one, W) + '|' + vals(r)); else L.push(('cov(' + abv(Fn[r.j], 9) + ',').padEnd(W) + '|', pad(abv(Fn[r.i], W - 1) + ')', W) + '|' + vals(r)); }); }
+      if (one.length <= W) L.push(pad(one, W) + '|' + vals(r)); else L.push(pad('cov(' + abv(Fn[r.j], 9) + ',', W) + '|', pad(abv(Fn[r.i], W - 1) + ')', W) + '|' + vals(r)); }); }
     L.push('-'.repeat(W + 65));
-    L.push(fit.df > 0 ? ('LR test of model vs. saturated: chi2(' + fit.df + ') = ' + fit.chisq.toFixed(2)).padEnd(W + 45) + 'Prob > chi2 = ' + fit.pv.toFixed(4) : 'LR test of model vs. saturated: chi2(0) = 0.00'.padEnd(W + 45) + 'Prob > chi2 = .');
-    L.push('', '-'.repeat(21) + '+' + '-'.repeat(11), 'Fit statistic'.padEnd(21) + '|      Value', '-'.repeat(21) + '+' + '-'.repeat(11));
-    const fr = (k, v, d) => L.push(k.padEnd(21) + '| ' + pad(isFinite(v) ? v.toFixed(d) : '.', 10));
-    fr('chi2_ms(' + fit.df + ')', fit.chisq, 3); if (fit.df > 0) fr('p > chi2', fit.pv, 3); fr('RMSEA', fit.rmseaStata, 3); fr('CFI', fit.cfi, 3); fr('TLI', fit.tli, 3); fr('SRMR', fit.srmr, 3);
-    L.push('-'.repeat(21) + '+' + '-'.repeat(11));
+    { const ts = (fit.method === 'adf' ? 'Discr.' : 'LR') + ' test of model vs. saturated: chi2(' + fit.df + ') = ' + (fit.df > 0 ? chisq : 0).toFixed(2), pr = 'Prob > chi2 = ' + (fit.df > 0 ? this._E.pChi2(chisq, fit.df).toFixed(4) : '.'); L.push(ts + pad(pr, W + 65 - ts.length)); }
     return L.join('\n');
+  }
+  // estat gof [, stats(chi2 rmsea ic indices residuals | all)] ([SEM] estat gof): Stata's own table, also after the page's Run
+  semGofText(fit, stats) {
+    const X = fit.stx || { chisq: fit.chisq, chi0: NaN, npar: NaN, cd: NaN }, D = this._E.gmLib.dist, pad = (s, w) => String(s).padStart(w), f3 = v => Number.isFinite(v) ? v.toFixed(3) : '.', on = k => stats.includes('all') || stats.includes(k), N = fit.N, df = fit.df, c = df > 0 ? X.chisq : 0, bar = '-'.repeat(21) + '+' + '-'.repeat(54), L = ['', '-'.repeat(76), 'Fit statistic        |      Value   Description'];
+    const pc = (x, d) => d > 0 ? this._E.pChi2(x, d) : NaN, row = (l, v, d) => L.push(pad(l, 20) + ' | ' + pad(f3(v), 10) + (d ? '   ' + d : '')), head = h => L.push(bar, h.padEnd(21) + '|');
+    // the bounds are the noncentralities at which chi2_ms is the 95th and the 5th percentile
+    const nc = p => { if (!(df > 0) || pc(c, df) >= 1 - p) return 0; let lo = 0, hi = Math.max(10, 4 * c); while (D.pnchisq(c, df, hi) > p) hi *= 2; for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; if (D.pnchisq(c, df, m) > p) lo = m; else hi = m; } return (lo + hi) / 2; }, rm = l => df > 0 ? Math.sqrt(l / ((N - 1) * df)) : 0;
+    const cen = Math.max(0, c - df), cen0 = Math.max(X.chi0 - X.df0, cen, 0), r = {};
+    if (on('chi2')) { head(fit.method === 'adf' ? 'Discrepancy' : 'Likelihood ratio'); row('chi2_ms(' + df + ')', c, 'model vs. saturated'); row('p > chi2', pc(c, df)); row('chi2_bs(' + X.df0 + ')', X.chi0, 'baseline vs. saturated'); row('p > chi2', pc(X.chi0, X.df0)); Object.assign(r, { p_bs: pc(X.chi0, X.df0), df_bs: X.df0, chi2_bs: X.chi0, ...(df > 0 ? { p_ms: pc(c, df) } : {}), df_ms: df, chi2_ms: c }); }
+    if (on('rmsea')) { const v = rm(cen), lb = rm(nc(0.95)), ub = rm(nc(0.05)), pcl = df > 0 ? 1 - D.pnchisq(c, df, (N - 1) * df * 0.0025) : 1; head('Population error'); row('RMSEA', v, 'Root mean squared error of approximation'); row('90% CI, lower bound', lb); row('upper bound', ub); row('pclose', pcl, 'Probability RMSEA <= 0.05'); Object.assign(r, { pclose: pcl, ub90_rmsea: ub, lb90_rmsea: lb, rmsea: v }); }
+    if (on('ic') && Number.isFinite(fit.ll)) { const k = X.npar, aic = -2 * fit.ll + 2 * k, bic = -2 * fit.ll + Math.log(N) * k; head('Information criteria'); row('AIC', aic, "Akaike's information criterion"); row('BIC', bic, 'Bayesian information criterion'); Object.assign(r, { bic, aic }); }
+    if (on('indices')) { const cfi = cen0 > 1.5e-8 ? 1 - cen / cen0 : 1, tli = df > 0 ? (X.chi0 / X.df0 - c / df) / (X.chi0 / X.df0 - 1) : 1; head('Baseline comparison'); row('CFI', cfi, 'Comparative fit index'); row('TLI', tli, 'Tucker\u2013Lewis index'); Object.assign(r, { tli, cfi }); }
+    if (on('residuals')) { const no = fit.method === 'mlmv' && fit.patterns > 1; head('Size of residuals'); if (!no) row('SRMR', fit.srmr, 'Standardized root mean squared residual'); row('CD', X.cd, 'Coefficient of determination'); Object.assign(r, { cd: X.cd, ...(no ? {} : { srmr: fit.srmr }) }); L.push('-'.repeat(76), ...(no ? ['Note: SRMR is not reported because of missing values.'] : [])); } else L.push('-'.repeat(76));
+    this._semGofR = r; return L.join('\n');
+  }
+  semEstat(s) {
+    const L = this._ceLast, m = s.match(/^estat\s+gof\s*(?:,\s*([\s\S]*))?$/i); if (!L || L.kind !== 'sem' || !L.fit || !m) return false;
+    const O = this.cxOpts(m[1] || ''), bad = Object.keys(O).find(k => !/^st(a(ts?)?)?$/.test(k)); if (bad) return this.ceFail('estat gof, ' + bad + ' is not available here');
+    const all = ['chi2', 'rmsea', 'ic', 'indices', 'residuals', 'all'], T = String(Object.values(O)[0] || 'chi2').trim().split(/\s+/).map(q => all.find(a => a === q || q.length >= 3 && a.startsWith(q)) || q), no = T.find(q => !all.includes(q)); if (no) return this.ceFail('estat gof, stats(' + no + ') is not one of chi2, rmsea, ic, indices, residuals and all');
+    const text = this.semGofText(L.fit, T); this._cpR = this._semGofR; return this.ceDone(s, text, 'fitMeasures(fit)', 'estat gof');
   }
   // lavaan-style  summary(fit, fit.measures = TRUE, standardized = TRUE)  with the Std.all column
   semRText(fit) {

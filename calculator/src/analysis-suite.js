@@ -102,7 +102,12 @@
   }
   // build .133: the method page shows the Stata command it logged, and the result in Stata's layout where the console has one
   asPush(styled,d){this._asLast={sig:this._asResult&&this._asResult.signature,stata:d.stata||'',tbl:styled?d.tbl||'':''};this.pushLog(d);}
-  asLog(info,packet,result,extra){try{const cmd=this.asCmdIf(info,packet,extra),lab=k=>result.labels?.[k]||k,txt=v=>v==null?'.':typeof v==='number'?(Number.isInteger(v)?String(v):Math.abs(v)>0&&Math.abs(v)<1e-4?v.toExponential(4):String(Number(v.toPrecision(7)))):this.asRelabel(String(v),result.labels||{}).replace(/-?\d+\.\d{7,}/g,m=>String(Number(Number(m).toPrecision(6))));
+  asLog(info,packet,result,extra){try{const cmd=this.asCmdIf(info,packet,extra),sv=(result.tables||[]).find(t=>t.title==='Stata svy header');
+    // build .154: a typed svy: … if c restricts the sample, as its table does; subpop() is written only for a result that kept the whole design
+    if(sv&&cmd.stata&&!sv.rows.some(r=>r[0]==='subN'&&r[1]!==''&&r[1]!=null))cmd.stata=cmd.stata.replace(/^svy, subpop\(if (.+)\): ([^,\n]*)(.*)$/gm,(m,c,b,t)=>'svy: '+b.trimEnd()+' if '+c+t);
+    const lab=k=>result.labels?.[k]||k,txt=v=>v==null?'.':typeof v==='number'?(Number.isInteger(v)?String(v):Math.abs(v)>0&&Math.abs(v)<1e-4?v.toExponential(4):String(Number(v.toPrecision(7)))):this.asRelabel(String(v),result.labels||{}).replace(/-?\d+\.\d{7,}/g,m=>String(Number(Number(m).toPrecision(6))));
+    /* build .154: a typed sts graph prints only the st settings, as Stata does; the curve is in the plot */
+    if(this._cvText&&info.id==='km'){const q=this._cvText;this._cvText=null;if(this._cpEngBusy){this.asPush(true,{t:'asx',id:info.id,title:info.title,stata:q.stata,r:cmd.r,stataIfDone:true,tbl:q.tbl,res:''});return;}}
     /* build .122: the header Stata prints above a maximum-likelihood fit, when the engine reports it (typed probit, mlogit) */
     const SH=(result.tables||[]).find(t=>t.title==='Stata header'),shv=k=>{const r=SH&&SH.rows.find(q=>q[0]===k);return r?r[1]:NaN;},shTitle={probit:'Probit regression',multinomial:'Multinomial logistic regression'}[info.id]||info.title;
     const head=SH?(()=>{const H=(l,k,v)=>l.padEnd(56)+k.padEnd(14)+'= '+String(v).padStart(6),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',nObs=result.analysisN||'';return [H(shTitle,'Number of obs',this.fmtN?this.fmtN(nObs):nObs),H('','LR chi2('+shv('df')+')',shv('LR chi2').toFixed(2)),H('','Prob > chi2',f4(shv('Prob > chi2'))),H('Log likelihood = '+Number(shv('Log likelihood').toPrecision(8)),'Pseudo R2',f4(shv('Pseudo R2'))),''].join('\n')+'\n';})():'';
@@ -145,14 +150,11 @@
   // build .123: mlogit as Stata prints it — the base outcome, one block per outcome, factor levels under their variable
   asMlogitText(result){const T=(result.tables||[]).find(t=>t.title==='Stata mlogit'),I=(result.tables||[]).find(t=>t.title==='Stata mlogit info');if(!T||!I)return '';
     const h={};I.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),nm=v=>this.asRelabel(String(v),result.labels),cut=t=>t.length>12?t.slice(0,10)+'~'+t.slice(-1):t,line='-'.repeat(13)+'+'+'-'.repeat(64),lv=Math.round(h.level*1000)/10;
-    const num=r=>R(G(r[4]),10)+R(G(r[5]),11)+R(Number.isFinite(r[6])?r[6].toFixed(2):'.',9)+R(Number.isFinite(r[7])?r[7].toFixed(3):'.',8)+R(G(r[8]),13)+R(G(r[9]),12);
     const out=['-'.repeat(78),R(cut(nm(h.depvar)),12)+' | '+(h.rrr?'       RRR ':'Coefficient')+'  Std. err.      z    P>|z|     ['+lv+'% conf. interval]'];
     const order=String(h.order||'').split('\u0001').filter(Boolean),outs=order.length?order:[h.base,...[...new Set(T.rows.map(r=>r[0]))]];
     for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(String(oc).slice(0,12).padEnd(12)+' |  (base outcome)');continue;}
-      out.push(String(oc).slice(0,12).padEnd(12)+' |');let f0=null;
-      for(const r of T.rows.filter(q=>String(q[0])===String(oc))){
-        if(r[2]){if(r[2]!==f0){f0=r[2];out.push(R('',12)+' |',R(cut(nm(r[2])),12)+' |');}out.push(R(String(r[3]).slice(0,11)+' ',12)+' | '+num(r));}
-        else{if(f0&&r[1]==='_cons')out.push(R('',12)+' |');f0=null;out.push(R(cut(nm(r[1])),12)+' | '+num(r));}}}
+      // build .154: the rows by the rules of every other table (asCoefRows): short forms, interactions, blank lines
+      out.push(String(oc).slice(0,12).padEnd(12)+' |',...this.asCoefRows(T.rows.filter(q=>String(q[0])===String(oc)).map(q=>[q[1]==='_cons'?'(Intercept)':q[1],...q.slice(4,10),q[2],q[3]]),12,nm,G));}
     out.push('-'.repeat(78));if(h.rrr)out.push('Note: _cons estimates baseline relative risk for each outcome.');return out.join('\n')+'\n';}
   asStText(result){const ST=(result.tables||[]).find(t=>t.title==='Stata st'),SH=(result.tables||[]).find(t=>t.title==='Stata st header');if(!ST||!SH)return '';
     const h={};SH.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),N=v=>this.fmtN?this.fmtN(v):String(v),nm=v=>this.asRelabel(String(v),result.labels),st=this._cpSt||{};
@@ -174,7 +176,7 @@
     const stat=h.stat||'mean',word={mean:'Mean',total:'Total',proportion:'Proportion'}[stat]||'Mean',lv=+(100*(Number(h.level)||0.95)).toFixed(2),logit=stat==='proportion';
     const rows=T.rows.map(r=>({v:nm(r[0]),l:r[1]==null?'':String(r[1]),b:r[2],se:r[3],lo:r[4],hi:r[5]}));
     const W=Math.max(13,...rows.map(r=>r.v.length+1),...rows.filter(r=>r.l!=='').map(r=>r.l.length+2)),TW=W+49;
-    const pop=v=>Math.abs(v-Math.round(v))<1e-6*Math.max(1,Math.abs(v))?N(Math.round(v)):this.stataG(v);
+    const pop=v=>this.cePop?this.cePop(v):N(Math.round(v));   // build .154: with commas, as the other svy tables
     const left=[['Number of strata',N(h.nStrata)],['Number of PSUs',N(h.nPSU)]],right=[['Number of obs',N(h.nObs)],['Population size',pop(Number(h.popsize))]];
     if(h.subN!==''&&h.subN!=null)right.push(['Subpop. no. obs',N(h.subN)],['Subpop. size',pop(Number(h.subSize))]);right.push(['Design df',N(h.degf)]);
     const lw=Math.max(...left.map(x=>x[1].length)),rw=Math.max(...right.map(x=>x[1].length)),rs=TW-(18+rw);
@@ -198,21 +200,38 @@
     const w=Math.max(...right.filter(r=>r[1]!=null).map(r=>r[1].length)),col=78-(18+w+1),ll=String(Number(Number(h.ll).toPrecision(8))).replace(/^(-?)0\./,'$1.');
     const left=['Mixed-effects '+(reml?'REML':'ML')+' regression','Group variable: '+nm(h.groupvar),'','','','','',(reml?'Log restricted-likelihood = ':'Log likelihood = ')+ll];
     const out=left.map((l,i)=>{const [k,v]=right[i];return l.padEnd(col)+(v==null?k:k.padEnd(17)+'='+R(v,w+1));});
-    // the fixed effects; a blank line around each factor-variable or interaction term, as Stata separates them
-    const row=(lab,r)=>lab+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(Number(r[3]).toFixed(2),9)+R(Number(r[4]).toFixed(3),8)+R(G(r[5]),13)+R(G(r[6]),12);
-    out.push('',dash,R(this.abbr(nm(h.depvar),12),12)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]','-------------+----------------------------------------------------------------');
-    const rows=T.rows.filter(r=>r[0]!=='(Intercept)').map(r=>({lab:nm(r[0]).replace(/:/g,'#'),r})),fv=x=>x.lab.includes('#');let prevFv=null;
-    for(const x of rows){const isFv=fv(x);if(prevFv!==null&&(isFv||prevFv))out.push('             |');
-      if(x.lab.length>12&&x.lab.includes('#')){const ps=x.lab.split('#');ps.slice(0,-1).forEach(q=>out.push(R(this.abbr(q,11)+'#',12)+' |'));out.push(row(R(this.abbr(ps[ps.length-1],12),12),x.r));}else out.push(row(R(this.abbr(x.lab,12),12),x.r));prevFv=isFv;}
-    const cons=T.rows.find(r=>r[0]==='(Intercept)');if(cons){if(prevFv)out.push('             |');out.push(row(R('_cons',12),cons));}
-    out.push(dash,'');
+    // the fixed effects: Stata's factor blocks (asCoefRows); the table is one column wider with an unstructured REML fit
+    const W=reml&&h.cov==='unstructured'?13:12,wd='-'.repeat(W+66);
+    out.push('',wd,R(this.abbr(nm(h.depvar),W),W)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]','-'.repeat(W+1)+'+'+'-'.repeat(64),...this.asCoefRows(T.rows,W,nm,G),wd,'');
     // the variance components
     const covName={identity:'Identity',independent:'Independent',unstructured:'Unstructured'}[h.cov]||h.cov,vrow=r=>R(nm(r[0]),28)+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(G(r[3]),14)+R(G(r[4]),12),sep='-----------------------------+------------------------------------------------';
     const res=VC.rows.filter(r=>r[0]!=='var(Residual)'),resid=VC.rows.find(r=>r[0]==='var(Residual)');
     out.push(dash,'  Random-effects parameters  |   Estimate   Std. err.     ['+lv+'% conf. interval]',sep,(nm(h.groupvar)+': '+covName).padEnd(29)+'|',...res.map(vrow),sep);if(resid)out.push(vrow(resid));out.push(dash);
-    const df=Number(h.lrDf),lr=Number(h.lr).toFixed(2),a=df===1?'LR test vs. linear model: chibar2(01) = '+lr:'LR test vs. linear model: chi2('+df+') = '+lr,b=df===1?'Prob >= chibar2 = '+f4(Number(h.lrP)):'Prob > chi2 = '+f4(Number(h.lrP));
+    const df=Number(h.lrDf),lr=this.asChi(Number(h.lr)),a=df===1?'LR test vs. linear model: chibar2(01) = '+lr:'LR test vs. linear model: chi2('+df+') = '+lr,b=df===1?'Prob >= chibar2 = '+f4(Number(h.lrP)):'Prob > chi2 = '+f4(Number(h.lrP));
     out.push(a+' '.repeat(Math.max(1,78-a.length-b.length))+b);if(df>1)out.push('','Note: LR test is conservative and provided only for reference.');
     return out.join('\n')+'\n';}
+  // build .154: the chi2 of an LR test as Stata prints it: two decimals, and 2.4e-04 when it is below 0.005 (not 0) or 10,000 and more
+  asChi(v){return !Number.isFinite(v)?'.':v===0||(v>0.005&&v<1e4)?v.toFixed(2):v.toExponential(1).replace(/e([+-])(\d)$/,'e$10$2');}
+  // build .154: the coefficient rows of mixed, melogit and mepoisson in Stata's blocks: the variable, then its levels; a blank line
+  // before a block (not the first) and after one with more than one level (the rules of the console's other tables)
+  // a level typed or declared one by one (ib3.x, fvset base 3 x: the columns 1.x and 2.x) goes under its variable, as Stata lists
+  // it: when the variable has several such rows, or the level a value label; a lone 2.x stays as it is
+  asLevelOf(lb,all){const m=/^(\d+)\.([^#.]+)$/.exec(lb);if(!m||!(this._asDerived||{})[lb])return null;const t=this.ceLevLab(m[2],Number(m[1]));return t!==m[1]||new Set(all.filter(x=>/^\d+\./.test(x)&&x.replace(/^\d+\./,'')===m[2])).size>1?[m[2],t]:null;}
+  // build .154: a sum of squares of ten digits or more in Stata's %10.0g, 1.7147e+09 (it showed 1714693830, or 3.81e+10)
+  ssE(v){return v.toExponential(4).replace(/e([+-])(\d)$/,'e$10$2');}
+  // build .154: an interaction with factor levels as in Stata: the variables on a line of their own (treat#female, treat#c.age), the
+  // levels under it (1 1, or Yes#No with value labels)
+  asIxOf(lb){const ps=String(lb).split('#');if(ps.length<2)return null;const f=ps.map(p=>/^(\d+)\.([^#.]+)$/.exec(p)),g=f.filter(Boolean);if(!g.length)return null;const L=g.map(m=>String(this.ceLevLab(m[2],Number(m[1]))));return [ps.map((p,i)=>f[i]?f[i][2]:p).join('#'),L.join(L.every((t,i)=>t===g[i][1])?' ':'#')];}
+  asCoefRows(rows,W,nm,G){const out=[],R=(v,w)=>String(v).padStart(w),BL=' '.repeat(W+1)+'|',ab=(s,w)=>s.length<=w?s:s.slice(0,w-2)+'..',items=[];
+    const row=(lab,r)=>lab+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(Number.isFinite(r[3])?r[3].toFixed(2):'.',9)+R(Number.isFinite(r[4])?r[4].toFixed(3):'.',8)+R(G(r[5]),13)+R(G(r[6]),12);
+    const lab=t=>{if(t.length<=W)return R(t,W);if(!t.includes('#'))return R(this.abbr(t,W),W);const ps=t.split('#');ps.slice(0,-1).forEach(q=>out.push(R(this.abbr(q,W-1)+'#',W+1)+'|'));return R(this.abbr(ps[ps.length-1],W),W);};
+    for(let r of rows.filter(r=>r[0]!=='(Intercept)')){const q0=r[8]?null:this.asLevelOf(nm(r[0]),rows.map(q=>nm(q[0])))||this.asIxOf(nm(r[0]));if(q0){r=r.slice();r[7]=q0[0];r[8]=q0[1];}const v=nm(r[7]!=null&&r[7]!==''?r[7]:r[0]).replace(/:/g,'#'),lev=r[8]||'';if(lev){const last=items[items.length-1];if(last&&last.block&&last.v===v)last.rows.push({lev,r});else items.push({block:true,v,rows:[{lev,r}]});}else items.push({block:false,v,r});}
+    let n0=0,after=false;const blank=()=>{if(n0&&out[out.length-1]!==BL)out.push(BL);};
+    // build .154: one level without a value label in Stata's short form (1.treat), as after regress, logit and the others
+    for(const it of items)if(it.block&&it.rows.length===1&&!it.v.includes('#')&&/^\d+$/.test(String(it.rows[0].lev))){it.block=false;it.v=it.rows[0].lev+'.'+it.v;it.r=it.rows[0].r;}
+    for(const it of items){const ix=it.v.includes('#');if(it.block||ix||after===true)blank();if(it.block){out.push(lab(it.v)+' |');it.rows.forEach(x=>out.push(row(R(ab(x.lev,W-1),W-1)+' ',x.r)));after=ix||it.rows.length>1?true:'one';}else{out.push(row(lab(it.v),it.r));after=ix;}n0++;}
+    const cons=rows.find(r=>r[0]==='(Intercept)');if(cons){if(after===true)blank();out.push(row(R('_cons',W),cons));}
+    return out;}
   // build .142: melogit / mepoisson (random intercept) in Stata 19's layout — header, fixed effects, var(_cons) in the
   // same table, the LR test against the model without the random intercept (src/engine/methods/multilevel.mjs, stataME)
   asMeText(result){const T=(result.tables||[]).find(t=>t.title==='Stata me'),VC=(result.tables||[]).find(t=>t.title==='Stata me variance components'),HH=(result.tables||[]).find(t=>t.title==='Stata me header');if(!T||!VC||!HH)return '';
@@ -220,38 +239,38 @@
     const lv=Math.round(Number(h.level)*1000)/10,pois=h.family==='poisson',HL=(l,k,v)=>l.padEnd(48)+(k?k.padEnd(18)+(v==null?'':'='+R(v,11)):'');
     const ll=String(Number(Number(h.ll).toPrecision(8))).replace(/^(-?)0\./,'$1.');
     const out=[HL('Mixed-effects '+(pois?'Poisson':'logistic')+' regression','Number of obs',N(h.N)),HL('Group variable: '+nm(h.groupvar),'Number of groups',N(h.G)),'',HL('','Obs per group:',null),HL('','              min',N(h.Tmin)),HL('','              avg',Number(h.Tavg).toFixed(1)),HL('','              max',N(h.Tmax)),'',
-      HL('Integration method: '+h.intmethod,'Integration pts.',String(h.intpoints)),'',HL('','Wald chi2('+h.waldDf+')',Number.isFinite(Number(h.wald))?Number(h.wald).toFixed(2):'.'),HL('Log likelihood = '+ll,'Prob > chi2',f4(Number(h.waldP)))].map(l=>l.replace(/\s+$/,''));
-    const dash='-'.repeat(79),sep='--------------+----------------------------------------------------------------',ab=(s,w)=>s.length<=w?s:s.slice(0,w-2)+'..';
-    const row=(lab,r)=>lab+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(Number(r[3]).toFixed(2),9)+R(Number(r[4]).toFixed(3),8)+R(G(r[5]),13)+R(G(r[6]),12);
-    out.push(dash,R(this.abbr(nm(h.depvar),13),13)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]',sep);
-    // Stata's factor blocks: the variable, then its levels; a blank line before a block (not first) and after one with
-    // more than one level (the rules of the console's other tables)
-    const BL='              |',items=[];for(const r of T.rows.filter(r=>r[0]!=='(Intercept)')){const v=nm(r[7]!=null?r[7]:r[0]).replace(/:/g,'#'),lev=r[8]||'';if(lev){const last=items[items.length-1];if(last&&last.block&&last.v===v)last.rows.push({lev,r});else items.push({block:true,v,rows:[{lev,r}]});}else items.push({block:false,v,r});}
-    let n0=0,after=false;const blank=()=>{if(n0&&out[out.length-1]!==BL)out.push(BL);};
-    for(const it of items){if(it.block||after===true)blank();if(it.block){out.push(R(this.abbr(it.v,13),13)+' |');it.rows.forEach(x=>out.push(row(R(ab(x.lev,12),12)+' ',x.r)));after=it.rows.length>1?true:'one';}else{out.push(row(R(this.abbr(it.v,13),13),it.r));after=false;}n0++;}
-    const cons=T.rows.find(r=>r[0]==='(Intercept)');if(cons){if(after===true)blank();out.push(row(R('_cons',13),cons));}
-    const vc=VC.rows[0];out.push(sep,nm(h.groupvar).padEnd(14)+'|',R('var(_cons)',14)+'|'+R(G(vc[1]),11)+R(G(vc[2]),11)+R('',17)+R(G(vc[3]),13)+R(G(vc[4]),12),dash);
-    const a='LR test vs. '+(pois?'Poisson':'logistic')+' model: chibar2(01) = '+Number(h.lr).toFixed(2),b='Prob >= chibar2 = '+f4(Number(h.lrP));out.push(a+' '.repeat(Math.max(1,78-a.length-b.length))+b);
+      h.intmethod==='laplace'?'Integration method: laplace':HL('Integration method: '+h.intmethod,'Integration pts.',String(h.intpoints)),'',HL('','Wald chi2('+h.waldDf+')',Number.isFinite(Number(h.wald))?Number(h.wald).toFixed(2):'.'),HL('Log likelihood = '+ll,'Prob > chi2',f4(Number(h.waldP)))].map(l=>l.replace(/\s+$/,''));
+    // build .154: the label column has 12 characters, 13 when a name or a value label is longer, as in the Stata 19 logs
+    const W=[nm(h.depvar),nm(h.groupvar),...T.rows.flatMap(r=>r[8]?[nm(r[7])]:[nm(r[0])])].some(t=>t.length>12&&!/[#:]/.test(t))||T.rows.some(r=>String(r[8]||'').length>11)?13:12,dash='-'.repeat(W+66),sep='-'.repeat(W+1)+'+'+'-'.repeat(64);
+    out.push(dash,R(this.abbr(nm(h.depvar),W),W)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]',sep,...this.asCoefRows(T.rows,W,nm,G));
+    const vc=VC.rows[0],zero=!Number.isFinite(vc[2]);out.push(sep,this.abbr(nm(h.groupvar),W+1).padEnd(W+1)+'|',R('var(_cons)',W+1)+'|'+R(G(vc[1]),11)+R(G(vc[2]),11)+R('',17)+R(G(vc[3]),13)+R(G(vc[4]),12),dash);
+    // a variance of 0 takes no degree of freedom: Stata's test is then chi2(0), without a p-value
+    const a='LR test vs. '+(pois?'Poisson':'logistic')+' model: '+(zero?'chi2(0)':'chibar2(01)')+' = '+this.asChi(zero?0:Number(h.lr)),b=zero?'Prob > chi2 =      .':'Prob >= chibar2 = '+f4(Number(h.lrP));out.push(a+' '.repeat(Math.max(1,78-a.length-b.length))+b);
+    if(zero)out.push('','Note: LR test is conservative and provided only for reference.');
     return out.join('\n')+'\n';}
   asXtregText(result){const XT=(result.tables||[]).find(t=>t.title==='Stata xtreg'),XH=(result.tables||[]).find(t=>t.title==='Stata xtreg header');if(!XT||!XH)return '';
     const h={};XH.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',N=v=>this.fmtN?this.fmtN(v):String(v),nm=v=>this.asRelabel(String(v),result.labels);
     const g8=v=>{let t=String(Number(v.toPrecision(8)));return t.replace(/^(-?)0\./,'$1.');},fe=h.kind==='fe',tt=fe,rob=Number.isFinite(h.clusters),HL=(l,k,v)=>l.padEnd(48)+k.padEnd(18)+'='+R(v,11);
-    const L=[];XT.rows.filter(r=>r[7]===1).forEach(r=>L.push('note: '+(r[9]?r[9]+'.'+nm(r[8]):nm(r[0]))+' omitted because of collinearity.'));
+    const L=[];const code=(v,t)=>{const vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[v];if(vl)for(const [k,x] of vl)if(String(x)===String(t))return k;return t;};   // build .154: the note names the level by its number, 2.grp
+    XT.rows.filter(r=>r[7]===1).forEach(r=>L.push('note: '+(r[9]?code(nm(r[8]),r[9])+'.'+nm(r[8]):nm(r[0]))+' omitted because of collinearity.'));
     L.push(HL(fe?'Fixed-effects (within) regression':'Random-effects GLS regression','Number of obs',N(h.N)),HL('Group variable: '+nm(h.groupvar),'Number of groups',N(h.G)),'',HL('R-squared:','Obs per group:','').replace(/=\s*$/,''),
       HL('     Within  = '+f4(h.r2w),'              min',N(h.Tmin)),HL('     Between = '+f4(h.r2b),'              avg',Number(h.Tavg).toFixed(1)),HL('     Overall = '+f4(h.r2o),'              max',N(h.Tmax)),'');
-    if(tt)L.push(HL('','F('+h.Fdf1+', '+h.Fdf2+')',Number(h.F).toFixed(2)),HL('corr(u_i, Xb) = '+Number(h.corr).toFixed(4),'Prob > F',f4(h.Fp)));
+    // build .154: more terms than clusters less one: Stata gives no F (as for regress, vce(cluster))
+    const lowF=rob&&h.Fdf1>=h.Fdf2;if(tt)L.push(HL('','F('+(lowF?Math.max(0,h.Fdf2-1):h.Fdf1)+', '+h.Fdf2+')',lowF?'.':Number(h.F).toFixed(2)),HL('corr(u_i, Xb) = '+Number(h.corr).toFixed(4),'Prob > F',lowF?'.':f4(h.Fp)));
     else L.push(HL('','Wald chi2('+h.waldDf+')',Number(h.wald).toFixed(2)),HL('corr(u_i, X) = 0 (assumed)','Prob > chi2',f4(h.waldP)));
-    if(rob)L.push(('(Std. err. adjusted for '+N(h.clusters)+' clusters in '+nm(h.groupvar)+')').padStart(78));
+    L.push('');if(rob)L.push(('(Std. err. adjusted for '+N(h.clusters)+' clusters in '+nm(h.groupvar)+')').padStart(78));
     const st=tt?'t':'z',dash='-'.repeat(78),row=(lab,r)=>r[7]===1?R(lab,12)+' |'+R('0',11)+'  (omitted)':R(lab,12)+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(Number(r[3]).toFixed(2),9)+R(Number(r[4]).toFixed(3),8)+R(G(r[5]),13)+R(G(r[6]),12);
-    L.push('',dash);if(rob)L.push('             |               Robust');L.push(R(this.abbr(nm(h.depvar),12),12)+' | Coefficient  '+(rob?'std. err.':'Std. err.')+'      '+st+'    P>|'+st+'|     [95% conf. interval]','-------------+----------------------------------------------------------------');
+    L.push(dash);if(rob)L.push('             |               Robust');L.push(R(this.abbr(nm(h.depvar),12),12)+' | Coefficient  '+(rob?'std. err.':'Std. err.')+'      '+st+'    P>|'+st+'|'+('['+(+(100*(Number(h.level)||0.95)).toFixed(2))+'% conf. interval]').padStart(25),'-------------+----------------------------------------------------------------');
     // build .153: laid out as every Stata coefficient table: a blank line around an interaction and before a factor, its
     // parts ending in # against the bar, and one typed level (2.race) as a block when it has a value label
     const BL='             |',top=L.length,blank=()=>{if(L.length>top&&L[L.length-1]!==BL)L.push(BL);};let blk='',nb=0,after=false;
-    XT.rows.forEach(r=>{if(r[0]==='(Intercept)')return;let fv=r[9]?nm(r[8]):'',fl=r[9]?String(r[9]):'';const lb=nm(r[0]),one=/^(\d+)\.([A-Za-z_]\w*)$/.exec(lb);
+    XT.rows.forEach(r=>{if(r[0]==='(Intercept)')return;let fv=r[9]?nm(r[8]):'',fl=r[9]?String(r[9]):'';const lb=nm(r[0]),one=/^(\d+)\.([A-Za-z_]\w*)$/.exec(lb);{const q0=fv?null:this.asLevelOf(lb,XT.rows.map(q=>nm(q[0])))||this.asIxOf(lb);if(q0){fv=q0[0];fl=q0[1];}}
       if(!fv&&one){const vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[one[2]],t=vl&&(vl.get(Number(one[1]))??vl.get(one[1]));if(t!=null){fv=one[2];fl=String(t);}}
-      if(fv){if(blk!==fv){blank();L.push(R(this.abbr(fv,12),12)+' |');blk=fv;nb=0;}L.push(row(R(fl.slice(0,10),11)+' ',r));nb++;after=nb>1;return;}
+      // build .154: one level without a value label in Stata's short form (1.treat), as after regress
+      if(fv&&/^\d+$/.test(fl)&&!fv.includes('#')&&XT.rows.filter(q=>q[9]?nm(q[8])===fv:nm(q[0]).endsWith('.'+fv)&&!nm(q[0]).includes('#')).length===1){if(after)blank();blk='';L.push(row(R(this.abbr(fl+'.'+fv,12),12),r));after=false;return;}
+      if(fv){if(blk!==fv){blank();const ps=fv.length>12&&fv.includes('#')?fv.split('#'):[fv];ps.slice(0,-1).forEach(q=>L.push(R(this.abbr(q,11)+'#',13)+'|'));L.push(R(this.abbr(ps[ps.length-1],12),12)+' |');blk=fv;nb=0;}L.push(row(R(fl.slice(0,10),11)+' ',r));nb++;after=nb>1||fv.includes('#');return;}
       const ix=lb.includes('#');if(ix||after)blank();blk='';if(ix&&lb.length>12){const ps=lb.split('#');ps.slice(0,-1).forEach(q=>L.push(R(this.abbr(q,11)+'#',13)+'|'));L.push(row(R(this.abbr(ps[ps.length-1],12),12),r));}else L.push(row(R(this.abbr(lb,12),12),r));after=ix;});
-    const c=XT.rows.find(r=>r[0]==='(Intercept)');if(c){if(after||nb&&blk)blank();L.push(row(R('_cons',12),c));}
+    const c=XT.rows.find(r=>r[0]==='(Intercept)');if(c){if(after)blank();L.push(row(R('_cons',12),c));}
     L.push('-------------+----------------------------------------------------------------',R('sigma_u',12)+' |'+R(g8(Number(h.sigma_u)),11),R('sigma_e',12)+' |'+R(g8(Number(h.sigma_e)),11),R('rho',12)+' |'+R(g8(Number(h.rho)),11)+'   (fraction of variance due to u_i)',dash);
     if(fe&&!rob)L.push(('F test that all u_i=0: F('+h.FuDf1+', '+h.FuDf2+') = '+Number(h.Fu).toFixed(2)).padEnd(61)+'Prob > F = '+f4(h.FuP));
     return L.join('\n');}
@@ -273,11 +292,13 @@
   // a group for a model: text is encoded, and numeric codes that are negative or not whole are numbered with egen group()
   // (factor variables take whole numbers of 0 or more). The new name keeps Stata's 32 characters and never takes the
   // name of a variable of the file; capture drop lets the lines run again in one do-file
-  stEnc(v){const m=this.effMeta?.(v)||{},num=m.type==='numeric';let bad=false;
+  // build .154: a variable dropped or collapsed away after the model keeps the code it had (the earlier line of the log was
+  // rewritten with encode, which Stata refuses for a numeric variable); one never seen is written as it was typed
+  stEnc(v){const m0=this.effMeta?.(v),K=this._stEncK||(this._stEncK=Object.create(null));if(!m0&&this._raw)return K[v]||{pre:[],v};const m=m0||{},num=m.type==='numeric';let bad=false;
     if(num&&this._raw){const a=(this.numCore?.(v)||{}).a;if(a)for(const x of a)if(Number.isFinite(x)&&(x<0||x!==Math.round(x))){bad=true;break;}}
-    if(num&&!bad)return {pre:[],v};
+    if(num&&!bad)return K[v]={pre:[],v};
     const own=t=>(this._raw?.names||[]).includes(t)&&!(this.state?.genTags||{})[t];let t=String(v).slice(0,30)+'_c';for(let k=2;own(t)&&k<99;k++)t=String(v).slice(0,29-String(k).length)+'_c'+k;
-    return {pre:['capture drop '+t,num?'egen '+t+' = group('+v+'), label':'encode '+v+', generate('+t+')'],v:t,num};}
+    return K[v]={pre:['capture drop '+t,num?'egen '+t+' = group('+v+'), label':'encode '+v+', generate('+t+')'],v:t,num};}
   // inlist() takes at most 9 text values after the variable (250 numbers): a longer list is split and joined with |
   stIn(v,vals,not){const n=vals.some(x=>/^"/.test(String(x)))?9:249,P=[];for(let i=0;i<vals.length;i+=n)P.push('inlist('+v+', '+vals.slice(i,i+n).join(', ')+')');return (not?'!':'')+(P.length>1?'('+P.join(' | ')+')':P[0]||'');}
   // a heading of a CSV or Excel file that is no Stata name (Household income, my-var, 2020) as the code writes it: the lines
@@ -307,6 +328,8 @@
     const en=k=>this.stEnc(nm(k)),enc=ks=>[...new Set(ks)].filter(k=>k&&cat(k)).flatMap(k=>en(k).pre),sv=k=>cat(k)?en(k).v:nm(k),iv=k=>cat(k)?'i.'+sv(k):sv(k),rf=k=>cat(k)&&!str(k)?'factor('+q(nm(k))+')':q(nm(k));
     const stPre=enc(pk),stX=pk.map(iv).join(' '),rX=pk.map(rf).join(' + '),rx=rX;
     const gk=(f.group||[])[0],sk=(f.subject||[])[0],yk=(f.y||[])[0],Gs=gk?sv(gk):'',Gr=gk?rf(gk):'',gEnc=enc([gk]),Ss=sk?sv(sk):'',sEnc=enc([sk]);
+    // build .153: bootstrap and permute resample every row in memory, missing or not (Stata warns about it); the page uses the complete rows, so its code says so
+    const hasNA=rs=>{const ks=rs.map(r=>(f[r]||[])[0]).filter(k=>k&&(packet.data?.[k]?.values||[]).some(x=>x===null||x===undefined||x===''||(typeof x==='number'&&Number.isNaN(x))));return ks.length?' if !missing('+ks.map(k=>str(k)?nm(k)+'_c':nm(k)).join(', ')+')':'';};
     const naD=ks=>'d <- na.omit(df['+J(ks)+'])',levelsOf=k=>dv(k).levels||[...new Set((dv(k).values||[]).filter(x=>x!=null).map(String))].sort((a,b)=>a<b?-1:a>b?1:0);
     const codeOf=(name,label)=>{const vm=this._raw?.vlabs?.[name];if(vm)for(const [k,l] of vm)if(String(l)===String(label))return this._E.numLab(k);return label;};
     // the level's code in the variable a model uses: the place in the sorted list when it was encoded or numbered
@@ -387,7 +410,9 @@
         // subjects without a value in every condition: the page leaves them out, so the program does too
         const part=[...n.values()].some(c=>c<K.size),A='anova '+Y+' '+Ss+' '+Gs+', repeated('+Gs+')';
         return [part?L(['* the page uses the subjects with a value in every condition ('+K.size+')','preserve',keepOk(Y,S,G),'egen rm_n = count('+Y+'), by('+S+')','keep if rm_n == '+K.size,...enc([gk,sk]),A,'restore']):L([...enc([gk,sk]),A]),L([naD([Y,S,G]),'d <- d[ave(seq_len(nrow(d)), '+col('d',S)+', FUN = length) == length(unique('+col('d',G)+')), ]','summary(aov('+q(Y)+' ~ factor('+q(G)+') + Error(factor('+q(S)+') / factor('+q(G)+')), data = d))'])];},
-      multinomial:()=>{const base=str(yk)?'1':minCode(Y);return [L([...enc([yk]),...stPre,so('mlogit '+sv(yk)+' '+stX+', baseoutcome('+base+')',lvS)]),'nnet::multinom('+(cat(yk)&&!str(yk)?'factor('+q(Y)+')':q(Y))+' ~ '+rX+', data = df)'];},
+      // build .154: the base that was used (it said baseoutcome(1) whatever was typed): the page's is the lowest code, the console's the most frequent outcome or the one typed
+      multinomial:()=>{const m0=str(yk)?'1':minCode(Y),lb=!str(yk)&&o.base!=null&&String(o.base)!==''?String(o.base):'',vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[Y],hit=lb&&vl&&vl.forEach?[...vl].find(([k,t])=>String(t)===lb):null,base=hit?String(hit[0]):lb||m0;
+        return [L([...enc([yk]),...stPre,so('mlogit '+sv(yk)+' '+stX+', baseoutcome('+base+')'+(o.rrr?' rrr':''),lvS)]),'nnet::multinom('+(base!==m0?'relevel(factor('+q(Y)+'), ref = '+JSON.stringify(base)+')':cat(yk)&&!str(yk)?'factor('+q(Y)+')':q(Y))+' ~ '+rX+', data = df)'];},
       probit:()=>{const lv=str(yk)?levelsOf(yk):null;return [L([lv?'generate byte '+Y+'_1 = '+Y+' == '+JSON.stringify(lv[1]||'')+' if '+Y+' != ""':null,...stPre,o.information==='observed'?'':'* the page\'s standard errors use the expected information (R\'s glm); Stata\'s probit uses the observed information, so they differ slightly',so('probit '+(lv?Y+'_1':Y)+' '+stX,lvS)]),'glm('+(lv?'factor('+q(Y)+')':q(Y))+' ~ '+rX+', family = binomial(link = "probit"), data = df)'];},
       negbin:()=>[L([...stPre,'* the page reports theta (R\'s glm.nb); Stata reports alpha = 1 / theta. glm.nb\'s standard errors treat theta as known, so Stata\'s differ slightly',so('nbreg '+Y+' '+stX,lvS)]),'MASS::glm.nb('+q(Y)+' ~ '+rX+', data = df)'],
       quantile:()=>[L([...stPre,'* the page\'s standard errors are R\'s nid (Hall–Sheather); Stata\'s qreg default assumes iid errors, so its SEs differ',so('qreg '+Y+' '+stX+', quantile('+(num('tau')??0.5)+')',lvS)]),'summary(quantreg::rq('+q(Y)+' ~ '+rX+', tau = '+(num('tau')??0.5)+', data = df), se = "nid")'],
@@ -403,13 +428,14 @@
       panel_dynamic:()=>{const Lg=Number(num('lags')??2);
         const st=['* xtabond2 is user-written: ssc install xtabond2',...stPre,...sEnc,'xtset '+Ss+' '+T,'xtabond2 '+Y+' L.'+Y+' '+stX+', gmm(L.'+Y+', laglimits(1 '+(Lg-1)+') collapse) iv('+stX+') noleveleq twostep robust'].join('\n');
         const r=['library(plm)','d <- na.omit(df[c('+[Y,...pk.map(k=>nm(k)),S,T].map(x=>JSON.stringify(x)).join(', ')+')])','X <- model.matrix(~ '+rX+', d)[, -1, drop = FALSE]; colnames(X) <- make.names(colnames(X), unique = TRUE)','pd <- pdata.frame(cbind(d, X), index = c('+JSON.stringify(S)+', '+JSON.stringify(T)+'))','m <- pgmm(as.formula(paste('+JSON.stringify(Y+' ~ lag('+Y+', 1) +')+', paste(colnames(X), collapse = " + "), '+JSON.stringify('| lag('+Y+', 2:'+Lg+')')+')), data = pd, effect = "individual", model = "twosteps", transformation = "d", collapse = TRUE)','summary(m, robust = TRUE)'].join('\n');return [st,r];},
-      mixed:()=>{const sl=o.randomSlope?nm(o.randomSlope):'';return [L([...stPre,...sEnc,so('mixed '+Y+' '+stX+' || '+Ss+':'+(sl?' '+sl+', covariance(unstructured)'+(o.reml===false?' mle':' reml'):(o.reml===false?', mle':', reml')),lvS)]),'summary(lme4::lmer('+q(Y)+' ~ '+rX+' + (1'+(sl?' + '+q(sl):'')+' | '+q(S)+'), data = df'+(o.reml===false?', REML = FALSE':'')+'))'];},
+      // build .154: covariance(independent), Stata's default, was written unstructured: another model than the one printed
+      mixed:()=>{const sl=o.randomSlope?nm(o.randomSlope):'';return [L([...stPre,...sEnc,so('mixed '+Y+' '+stX+' || '+Ss+':'+(sl?' '+sl+(o.covariance==='independent'?', covariance(independent)':', covariance(unstructured)')+(o.reml===false?' mle':' reml'):(o.reml===false?', mle':', reml')),lvS)]),'summary(lme4::lmer('+q(Y)+' ~ '+rX+(sl&&o.covariance==='independent'?' + (1 | '+q(S)+') + (0 + '+q(sl)+' | '+q(S)+')':' + (1'+(sl?' + '+q(sl):'')+' | '+q(S)+')')+', data = df'+(o.reml===false?', REML = FALSE':'')+'))'];},
       glmm:()=>{const fam=o.family||'binomial',sl=o.randomSlope?nm(o.randomSlope):'',re=' + (1'+(sl?' + '+q(sl):'')+' | '+q(S)+')';return [L([...stPre,...sEnc,o.stata&&!sl?so(({binomial:'melogit',poisson:'mepoisson',negbin:'menbreg'})[fam]+' '+Y+' '+stX+' || '+Ss+':',o.intmethodTyped?'intmethod('+o.intmethod+')':'',o.intpointsTyped?'intpoints('+o.intpoints+')':'',lvS):so(({binomial:'melogit',poisson:'mepoisson',negbin:'menbreg'})[fam]+' '+Y+' '+stX+' || '+Ss+':'+(sl?' '+sl+', covariance(unstructured) intmethod(laplace)':', intmethod(laplace)'),lvS)]),fam==='negbin'?'summary(lme4::glmer.nb('+q(Y)+' ~ '+rX+re+', data = df))':'summary(lme4::glmer('+q(Y)+' ~ '+rX+re+', data = df, family = '+fam+'))'];},
       panel_fe:()=>C.panel_x(true),panel_re:()=>C.panel_x(false),
       panel_x:fe=>{const eff=o.effects||'individual',tm=eff==='time'||eff==='twoways';
         // build .142: typed in the console (o.stata), the command is the one computed: conventional SEs unless vce() was typed
         const vceT=o.stata?(o.vceText?' vce('+o.vceText+')':''):' vce(cluster '+Ss+')';
-        const st=L([...stPre,...sEnc,'xtset '+Ss+' '+T,o.stata?'':'* the page\'s clustered SEs are plm\'s HC1 with G − 1 df'+(fe?'; Stata\'s small-sample factor differs slightly':'; Stata\'s xtreg, re reports z, not t'),fe&&eff==='time'?so('areg '+Y+' '+stX+', absorb('+T+')'+vceT,lvS):so('xtreg '+Y+' '+stX+(tm?' i.'+T:'')+', '+(fe?'fe':'re')+vceT,lvS)]);
+        const st=L([...stPre,...sEnc,'xtset '+Ss+(o.noTime?'':' '+T),o.stata?'':'* the page\'s clustered SEs are plm\'s HC1 with G − 1 df'+(fe?'; Stata\'s small-sample factor differs slightly':'; Stata\'s xtreg, re reports z, not t'),fe&&eff==='time'?so('areg '+Y+' '+stX+', absorb('+T+')'+vceT,lvS):so('xtreg '+Y+' '+stX+(tm?' i.'+T:'')+', '+(fe?'fe':'re')+vceT,lvS)]);
         const r=L(['library(plm)','pd <- pdata.frame(df, index = c('+JSON.stringify(S)+', '+JSON.stringify(T)+'))','m <- plm('+q(Y)+' ~ '+rX+', data = pd, model = "'+(fe?'within':'random')+'", effect = "'+eff+'")','lmtest::coeftest(m, vcov. = vcovHC(m, type = "HC1", cluster = "group"), df = length(unique(pd[['+JSON.stringify(S)+']])) - 1)']);return [st,r];},
       km:()=>[L([...gEnc,'stset '+T+', failure('+E+')',o.stata==='graph'?null:so('sts list'+(G?', by('+Gs+')':''),lvS),/* build .142: the page draws the curve, so the code draws it too; a typed sts graph logs only sts graph */o.stata==='list'||o.stata==='test'?null:'sts graph'+(G?', by('+Gs+')':''),G&&o.stata!=='graph'?'sts test '+Gs:null]),'survival::survfit(survival::Surv('+q(T)+', '+q(E)+') ~ '+(G?Gr:'1')+', data = df'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
       cox:()=>[L([...stPre,'stset '+T+', failure('+E+')',so('stcox '+stX+(o.stata?(o.tiesTyped?', '+o.ties:''):', efron'),o.stata&&o.hr===false?'nohr':'',lvS)]),'summary(survival::coxph(survival::Surv('+q(T)+', '+q(E)+') ~ '+rX+', data = df)'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
@@ -419,8 +445,8 @@
         return [L([fm==='minres'?'* GM26 extracts factors by minimum residual (psych::fa); Stata has no minres, so this uses iterated principal factors (ipf), the closest':null,mf<nf?'* '+nf+' factors cannot be estimated from '+p+' variables by maximum likelihood (no degrees of freedom are left), although R shows them; Stata fits '+mf:null,'factor '+V.join(' ')+', factors('+mf+')'+(fm==='ml'?' ml':' ipf'),rot!=='none'&&mf>1?'rotate, '+({oblimin:'oblimin oblique',promax:'promax(4) normalize',varimax:'varimax normalize'}[rot]||rot):null]),'psych::fa(na.omit(df['+J(V)+']), nfactors = '+nf+', rotate = "'+rot+'", fm = "'+fm+'")'];},
       bootstrap:()=>{const st=o.statistic||'mean',B=num('repetitions')||999,seed=num('seed')??1729,lv=Number((1-packet.alpha).toFixed(6)),lo=Number((packet.alpha/2).toFixed(6)),fn=st==='sd'?'sd':st;
         if((o.resample||'iid')==='block')return [null,'set.seed('+seed+')\nd <- na.omit(df[c('+JSON.stringify(Y)+', '+JSON.stringify(T)+')])\nb <- boot::tsboot(d[[1]][order(d[[2]])], '+fn+', R = '+B+', l = '+(num('blockLength')||4)+', sim = "fixed")\nquantile(b$t, c('+lo+', '+(1-lo)+'))'];
-        return ['bootstrap r('+({mean:'mean',median:'p50',sd:'sd'})[st]+'), reps('+B+') rseed('+seed+'): summarize '+Y+(st==='median'?', detail':'')+(o.stata?'':'\n'+so('estat bootstrap, percentile',lvS)),'set.seed('+seed+')\nb <- boot::boot(na.omit(df$'+q(Y)+'), function(a, i) '+fn+'(a[i]), R = '+B+')\nboot::boot.ci(b, conf = '+lv+', type = c("perc", "bca"))'];},
-      permutation:()=>{const B=num('repetitions')||9999,seed=num('seed')??1729,Ss2=one('strata');return [L([...gEnc,'permute '+Gs+' diff = (r(mu_1) - r(mu_2)), reps('+B+') rseed('+seed+')'+(Ss2?' strata('+Ss2+')':'')+': ttest '+Y+', by('+Gs+')','* the page uses coin\'s independence test; both permute the groups, so the p-values agree up to random variation']),L([naD([Y,G,...(Ss2?[Ss2]:[])]),'set.seed('+seed+')','coin::independence_test('+q(Y)+' ~ factor('+q(G)+')'+(Ss2?' | factor('+q(Ss2)+')':'')+', data = d, distribution = coin::approximate(nresample = '+B+'))'])];},
+        return ['bootstrap r('+({mean:'mean',median:'p50',sd:'sd'})[st]+'), reps('+B+') rseed('+seed+'): summarize '+Y+hasNA(['y'])+(st==='median'?', detail':'')+(o.stata?'':'\n'+so('estat bootstrap, percentile',lvS)),'set.seed('+seed+')\nb <- boot::boot(na.omit(df$'+q(Y)+'), function(a, i) '+fn+'(a[i]), R = '+B+')\nboot::boot.ci(b, conf = '+lv+', type = c("perc", "bca"))'];},
+      permutation:()=>{const B=num('repetitions')||9999,seed=num('seed')??1729,Ss2=one('strata');return [L([...gEnc,'permute '+Gs+' diff = (r(mu_1) - r(mu_2)), reps('+B+') rseed('+seed+')'+(Ss2?' strata('+Ss2+')':'')+': ttest '+Y+hasNA(['y','group'])+', by('+Gs+')','* the page uses coin\'s independence test; both permute the groups, so the p-values agree up to random variation']),L([naD([Y,G,...(Ss2?[Ss2]:[])]),'set.seed('+seed+')','coin::independence_test('+q(Y)+' ~ factor('+q(G)+')'+(Ss2?' | factor('+q(Ss2)+')':'')+', data = d, distribution = coin::approximate(nresample = '+B+'))'])];},
       // build .150: the planning pages log Stata's power commands (the console runs them: src/console-power.js). For means
       // and ANOVA, Stata's t and F tests compute what the page computes (pwr counts both tails, as Stata does) and Stata
       // rounds n up; for proportions and correlations Stata's tests differ from pwr's approximations, and a display line
@@ -538,7 +564,8 @@
   meansGroups(d){const M=this.memoView(),G=M['grp|'+d.g+'|'+d.y];if(!G)return null;const L=this.twoLevels(G);return L.length>=2&&!(L.length===2&&L.some(g=>g.n<2))?L:null;}
   // build .153: oneway's table, unless noanova, then its comparison tables (bonferroni, scheffe, sidak)
   meansOneway(d){return [d.noav?'':this.meansStataText(d),d.mcs?this.czOnewayMc(d.y,d.g,d.mcs):''].filter(Boolean).join('\n');}
-  meansStataText(d){const L=this.meansGroups(d);if(!L)return '';const E=this._E,R=(v,w)=>String(v).padStart(w),g=v=>this.stataG(v),n=v=>Number(v).toLocaleString('en-US'),p4=v=>Number.isFinite(v)?v.toFixed(4):'.',ab=v=>{v=String(v);return v.length>8?v.slice(0,6)+'~'+v.slice(-1):v;},dash='-'.repeat(78),mid='---------+'+'-'.repeat(68);
+  meansStataText(d){const t=this.meansText0(d);return /^ +Analysis of variance/.test(t)?t+this.tqBartlett(d):t;}   // build .154: Bartlett's test with weights and with one-case groups (src/console-tables.js)
+  meansText0(d){const L=this.meansGroups(d);if(!L)return '';const E=this._E,R=(v,w)=>String(v).padStart(w),g=v=>this.stataG(v),n=v=>Number(v).toLocaleString('en-US'),p4=v=>Number.isFinite(v)?v.toFixed(4):'.',ab=v=>{v=String(v);return v.length>8?v.slice(0,6)+'~'+v.slice(-1):v;},dash='-'.repeat(78),mid='---------+'+'-'.repeat(68);
     if(L.length===2&&d.w&&d.t!=='anova'){const [a,b]=L,T=E.wDiff(a,b);if(T.error)return T.error;const cr=E.critInv(this.alpha(),T.df),pct=Math.round((1-this.alpha())*100),hdr=(l,k,v)=>l.padEnd(48)+k.padEnd(18)+'='+R(v,11),gv=this.effMeta(d.g)&&this.effMeta(d.g).type==='numeric'?d.g:d.g.slice(0,28)+'_n';
       const row=(lab,b0,se)=>{const t=b0/se,p=E.pT(t,T.df);return lab+' |'+R(g(b0),11)+R(g(se),11)+R(t.toFixed(2),9)+R(Number.isFinite(p)?p.toFixed(3):'.',8)+R(g(b0-cr*se),13)+R(g(b0+cr*se),12);};
       return [hdr('Linear regression','Number of obs',n(T.N)),hdr('','F(1, '+T.df+')',T.F.toFixed(2)),hdr('','Prob > F',T.p.toFixed(4)),hdr('','R-squared',T.r2.toFixed(4)),hdr('','Root MSE',Number(T.rmse.toPrecision(5)).toString().replace(/^0\./,'.')),'',dash,'             |               Robust',R(this.abbr(d.y,12),12)+' | Coefficient  std. err.      t    P>|t|     ['+pct+'% conf. interval]','-------------+----------------------------------------------------------------',
@@ -548,9 +575,9 @@
       return ['Two-sample t test with unequal variances',dash,'   Group |     Obs        Mean    Std. err.   Std. dev.   [95% conf. interval]',mid,row(a),row(b),mid,row({label:'Combined',n:nC,mean:mC,sd:sdC}),mid,R('diff',8)+' |'+R('',8)+R(g(a.mean-b.mean),12)+R(g(se),12)+R('',12)+R(g(a.mean-b.mean-cr*se),12)+R(g(a.mean-b.mean+cr*se),12),dash,
         ('    diff = mean('+ab(a.label)+') - mean('+ab(b.label)+')').padEnd(66)+'t = '+R(p4(t),8),'H0: diff = 0'.padEnd(33)+"Satterthwaite's degrees of freedom = "+R(this.cqG0(T.df,8),8),'','    Ha: diff < 0'.padEnd(33)+'Ha: diff != 0'.padEnd(30)+'Ha: diff > 0',' Pr(T < t) = '+p4(tl)+'         Pr(|T| > |t|) = '+p4(T.p)+'          Pr(T > t) = '+p4(1-tl)].join('\n');}
     const N=L.reduce((t,x)=>t+x.n,0),k=L.length,SW=L.reduce((t,x)=>t+x.sw,0),gm=L.reduce((t,x)=>t+x.sw*x.mean,0)/SW,sc=d.w?N/SW:1,ssb=sc*L.reduce((t,x)=>t+x.sw*(x.mean-gm)**2,0),ssw=sc*L.reduce((t,x)=>t+x.ssw,0),F=(ssb/(k-1))/(ssw/(N-k)),pF=E.pF(F,k-1,N-k);
-    const bOk=!d.w&&L.every(x=>x.n>=2&&x.sd>0),sp=ssw/(N-k),bart=((N-k)*Math.log(sp)-L.reduce((t,x)=>t+(x.n-1)*Math.log(x.sd**2),0))/(1+(L.reduce((t,x)=>t+1/(x.n-1),0)-1/(N-k))/(3*(k-1))),pb=1-E.pChi2(bart,k-1);void pb;
+    const bOk=false,sp=ssw/(N-k),bart=((N-k)*Math.log(sp)-L.reduce((t,x)=>t+(x.n-1)*Math.log(x.sd**2),0))/(1+(L.reduce((t,x)=>t+1/(x.n-1),0)-1/(N-k))/(3*(k-1))),pb=1-E.pChi2(bart,k-1);void pb;
     const ss=v=>{if(!Number.isFinite(v))return '.';for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return g(v);},line='-'.repeat(72);
-    return ['                        Analysis of variance','    Source              SS         df      MS            F     Prob > F',line,'Between groups'.padEnd(20)+R(ss(ssb),10)+R(k-1,7)+R(ss(ssb/(k-1)),13)+R(Number.isFinite(F)?F.toFixed(2):'.',10)+R(p4(pF),11),' Within groups'.padEnd(20)+R(ss(ssw),10)+R(N-k,7)+R(ss(ssw/(N-k)),13),line,'    Total'.padEnd(20)+R(ss(ssb+ssw),10)+R(N-1,7)+R(ss((ssb+ssw)/(N-1)),13),...(bOk?['',"Bartlett's equal-variances test: chi2("+(k-1)+') = '+R(bart.toFixed(4),8)+'    Prob>chi2 = '+E.pChi2(bart,k-1).toFixed(3)]:[])].join('\n');}
+    return ['                        Analysis of variance','    Source              SS         df      MS            F     Prob > F',line,'Between groups'.padEnd(20)+R(ss(ssb),10)+R(k-1,7)+R(ss(ssb/(k-1)),13)+(ssw>0?R(Number.isFinite(F)?F.toFixed(2):'.',10)+R(p4(pF),11):''),' Within groups'.padEnd(20)+R(ss(ssw),10)+R(N-k,7)+R(ss(ssw/(N-k)),13),line,'    Total'.padEnd(20)+R(ss(ssb+ssw),10)+R(N-1,7)+R(ss((ssb+ssw)/(N-1)),13),...(bOk?['',"Bartlett's equal-variances test: chi2("+(k-1)+') = '+R(bart.toFixed(4),8)+'    Prob>chi2 = '+E.pChi2(bart,k-1).toFixed(3)]:[])].join('\n');}
   meansRText(d){const L=this.meansGroups(d);if(!L)return '';const E=this._E,f=(v,k)=>this.rFormat([v],k)[0].trim();
     if(L.length===2&&d.w&&d.t!=='anova'){const [a,b]=L,T=E.wDiff(a,b);if(T.error)return T.error;const pt=(b0,se)=>{const t=b0/se;return {b:b0,se,t,p:E.pT(t,T.df)};};
       return this.rCoefText(['(Intercept)','factor('+d.g+')'+b.label],[pt(a.mean,T.seCons),pt(T.diff,T.se)],'t');}
@@ -581,6 +608,7 @@
     for(const c of CO){if(used.has(c)||c.term==='(constant)')continue;if(!c.term.includes(' \u00d7 ')){out.push({kind:'x',v:c.term,c});continue;}
       const parts=c.term.split(' \u00d7 ').map(pt=>{const k=pt.indexOf(' = ');return k<0?{n:pt,l:null}:{n:pt.slice(0,k),l:pt.slice(k+3)};});
       const ik='ix:'+parts.map(q=>q.n).sort().join('#');if(parts.every(q=>q.l==null)){out.push({kind:'x',v:parts.map(q=>'c.'+q.n).join('#'),c,k:ik});continue;}
+      parts.sort((a,b)=>(a.l==null)-(b.l==null));   // build .154: the factors come first (race#c.age), as Stata names an interaction
       const head=parts.map(q=>q.l==null?'c.'+q.n:q.n).join('#'),lab=parts.filter(q=>q.l!=null).map(q=>q.l).join('#'),last=out[out.length-1];
       if(last&&last.kind==='f'&&last.v===head)last.levels.push({l:lab,c});else out.push({kind:'f',v:head,levels:[{l:lab,c}],k:ik});}
     // build .132: in the order the terms were typed (the console's d.ord), when it names every term of this model
@@ -589,48 +617,51 @@
   regStataText(d){const Mo=this.regModelFor(d);if(!Mo){const er=this.regErrFor?this.regErrFor(d):'';return er?'The model was not fitted: '+er:'';}const E=this._E,R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),ols=d.m==='ols',rob=d.vce&&(d.vce.type==='robust'||d.vce.type==='cluster'),cl=d.vce&&d.vce.type==='cluster';
     const svy=!!(d.vce&&d.vce.type==='svy');if(d.vce&&!rob&&!svy)return '';
     // build .122: level(#), odds ratios / IRR (eform), beta
-    const lev=d.level||95,al=1-lev/100,ef=!!d.eform&&!ols,bt=!!d.beta&&ols&&!rob,X=v=>ef?Math.exp(v):v,ciHead=('['+lev+'% conf. interval]').padStart(25);
-    const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>{for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return G(v);};
-    L.push(...this.omitNotes(Mo));if(L.length)L.push('');
+    const lev=d.level||d.lev0||95,al=1-lev/100,ef=!!d.eform&&!ols,bt=!!d.beta&&ols&&!cl&&!svy,/* build .153: set level (d.lev0) reaches these tables; beta with vce(robust) prints Beta, as [R] regress says */X=v=>ef?Math.exp(v):v,ciHead=('['+lev+'% conf. interval]').padStart(25);
+    const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>{if(Math.abs(v)>=999999999.5)return this.ssE(v);for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return G(v);};
+    // build .154: a level in the notes by its number, as Stata names it: note: 2.g omitted
+    {const code=(v,t)=>{const vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[v];if(vl)for(const [k,x] of vl)if(String(x)===String(t))return k;return t;};L.push(...this.omitNotes(Mo).map(t=>t.replace(/^note: (.+) omitted because/,(m,q)=>'note: '+q.split(' \u00d7 ').map(p=>{const k=p.indexOf(' = ');return k<0?p:code(p.slice(0,k),p.slice(k+3))+'.'+p.slice(0,k);}).join('#')+' omitted because')));}if(L.length)L.push('');
     // build .132: with analytic or sampling weights Stata first gives their total over the estimation sample
-    if(d.w&&!svy){const wa=(this.numVals(d.w)||{}).a,mk=this.mask(),cols=[d.y,...d.xs.map(x=>x.n)].map(v=>(this.numVals(v)||this.vals(v)||{}).a||[]);let sw=0,nn=0;
+    if(d.w&&!svy&&ols){const wa=(this.numVals(d.w)||{}).a,mk=this.mask(),cols=[d.y,...d.xs.map(x=>x.n)].map(v=>(this.numVals(v)||this.vals(v)||{}).a||[]);let sw=0,nn=0;
       if(wa){for(let i=0;i<wa.length;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]);if(!(w0>0)||cols.some(a=>a[i]==null||a[i]===''||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;sw+=w0;nn++;}
         if(nn===Mo.n){const r=Math.round(sw);L.unshift('(sum of wgt is '+(Math.abs(sw-r)<1e-9*Math.max(1,sw)?this.fmtN(r):String(Number(sw.toPrecision(9))).replace(/^(\d+)/,m=>this.fmtN(+m)))+')','');}}}// GM26 .76: Stata prints its omission notes above the output
     /* build .122: svy: regress / logit / ologit / poisson as Stata prints them (design-based F on design df, Linearized SEs) */
     if(svy){const raw=this._raw,mk=this.mask(),wv=d.w||this.state.weightVar,wi=raw.names.indexOf(wv),wa=wi>=0?raw.cols[wi].a:null,ya=(this.numVals(d.y)||this.vals(d.y)||{}).a||[],xc=d.xs.map(x=>(this.numVals(x.n)||this.vals(x.n)||{}).a||[]);
-      let pop=0;if(wa)for(let i=0;i<raw.n;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]),yv=ya[i];if(!(w0>0)||yv==null||(typeof yv==='number'&&!Number.isFinite(yv))||xc.some(a=>a[i]==null||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;pop+=w0;}
+      let pop=0;if(wa)for(let i=0;i<raw.n;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]),yv=ya[i];if(!(w0>0)||yv==null||(typeof yv==='number'&&!Number.isFinite(yv))||xc.some(a=>a[i]==null||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;pop+=w0;}if(!wa)pop=Mo.n;
       // build .132: as Stata lays it out — "(running regress on estimation sample)" first; the left values share one width,
       // the right block ends at column 78 with its values right-aligned to the widest
       const title={ols:'Linear regression',logistic:'Logistic regression',ologit:'Ordered logistic regression',poisson:'Poisson regression'}[d.m],Wd=Mo.wald||(ols?{kind:'F',stat:Mo.F,df1:Mo.df1,df2:Mo.df2,p:Mo.pModel}:null);
-      const lv2=[this.fmtN(Mo.vce&&Mo.vce.H||1),this.fmtN(Mo.vce&&Mo.vce.G||0)],rt=[['Number of obs',n],['Population size',this.fmtN(Math.round(pop))],['Design df',this.fmtN(Mo.vce?Mo.vce.df:dfT)]];
+      const lv2=[this.fmtN(Mo.vce&&Mo.vce.H||1),this.fmtN(Mo.vce&&Mo.vce.G||0)],rt=[['Number of obs',n],['Population size',this.cePop(pop)],['Design df',this.fmtN(Mo.vce?Mo.vce.df:dfT)]];
       if(Wd)rt.push(['F('+Wd.df1+', '+Wd.df2+')',Number(Wd.stat).toFixed(2)],['Prob > F',f4(Wd.p)]);if(ols)rt.push(['R-squared',f4(Mo.R2)]);
       const lw2=Math.max(...lv2.map(v=>v.length)),rw2=Math.max(...rt.map(x=>String(x[1]).length)),rs2=78-(18+rw2),lt=['Number of strata = '+R(lv2[0],lw2),'Number of PSUs   = '+R(lv2[1],lw2)];
       L.splice(0,0,'(running '+({ols:'regress',logistic:ef?'logistic':'logit',ologit:'ologit',poisson:'poisson'}[d.m]||d.m)+' on estimation sample)','');
       L.push('Survey: '+title,'',...rt.map((x,i)=>(lt[i]||'').padEnd(rs2)+x[0].padEnd(16)+'= '+R(x[1],rw2)),'');}
-    else if(ols&&!rob){const R2=(l,k,v)=>l+'   '+k.padEnd(16)+'='+R(v,10),ssm=Mo.sst-Mo.sse,top='-------------+----------------------------------';
-      L.push(R2('      Source |       SS           df       MS   ','Number of obs',n),R2(top,'F('+Mo.df1+', '+Mo.df2+')',Mo.F.toFixed(2)),R2('       Model |'+R(ss(ssm),12)+R(Mo.df1,10)+R(ss(ssm/Mo.df1),12),'Prob > F',f4(Mo.pModel)),R2('    Residual |'+R(ss(Mo.sse),12)+R(this.fmtN(Mo.df2),10)+R(ss(Mo.sse/Mo.df2),12),'R-squared',f4(Mo.R2)),R2(top,'Adj R-squared',f4(Mo.adjR2)),R2('       Total |'+R(ss(Mo.sst),12)+R(this.fmtN(Mo.df1+Mo.df2),10)+R(ss(Mo.sst/(Mo.df1+Mo.df2)),12),'Root MSE',String(Number(Mo.rmse.toPrecision(5))).replace(/^0\./,'.')),'');}
-    else if(ols){const H=(l,k,v)=>l.padEnd(48)+k.padEnd(18)+'='+R(v,11);L.push(H('Linear regression','Number of obs',n),H('','F('+Mo.df1+', '+Mo.df2+')',Number.isFinite(Mo.F)?Mo.F.toFixed(2):'.'),H('','Prob > F',f4(Mo.pModel)),H('','R-squared',f4(Mo.R2)),H('','Root MSE',String(Number(Mo.rmse.toPrecision(5))).replace(/^0\./,'.')),'');}
+    else if(ols&&!rob){const R2=(l,k,v)=>l+'   '+k.padEnd(16)+'='+R(v,10),wn=Mo.wn||1,ssm=(Mo.sst-Mo.sse)*wn,sse=Mo.sse*wn,sst=Mo.sst*wn,top='-------------+----------------------------------';
+      L.push(R2('      Source |       SS           df       MS   ','Number of obs',n),R2(top,'F('+Mo.df1+', '+Mo.df2+')',Mo.F.toFixed(2)),R2('       Model |'+R(ss(ssm),12)+R(Mo.df1,10)+R(ss(ssm/Mo.df1),12),'Prob > F',f4(Mo.pModel)),R2('    Residual |'+R(ss(sse),12)+R(this.fmtN(Mo.df2),10)+R(ss(sse/Mo.df2),12),'R-squared',f4(Mo.R2)),R2(top,'Adj R-squared',f4(Mo.adjR2)),R2('       Total |'+R(ss(sst),12)+R(this.fmtN(Mo.df1+Mo.df2),10)+R(ss(sst/(Mo.df1+Mo.df2)),12),'Root MSE',String(Number((Mo.rmse*Math.sqrt(Mo.wn||1)).toPrecision(5))).replace(/^0\./,'.')),'');}
+    else if(ols){const H=(l,k,v)=>l.padEnd(48)+k.padEnd(18)+'='+R(v,11),lowF=cl&&Mo.vce&&Mo.vce.G-1<Mo.coefs.length;   // build .154: no more clusters than coefficients: no model test
+      L.push(H('Linear regression','Number of obs',n),H('','F('+(lowF?Math.max(0,Mo.vce.G-2):Mo.df1)+', '+Mo.df2+')',Number.isFinite(Mo.F)&&!lowF?Mo.F.toFixed(2):'.'),H('','Prob > F',lowF?'.':f4(Mo.pModel)),H('','R-squared',f4(Mo.R2)),H('','Root MSE',String(Number((Mo.rmse*Math.sqrt(Mo.wn||1)).toPrecision(5))).replace(/^0\./,'.')),'');}
     else{const title={logistic:'Logistic regression',ologit:'Ordered logistic regression',poisson:'Poisson regression'}[d.m],H=(l,k,v)=>l.padEnd(56)+k.padEnd(14)+'= '+R(v,6),lr=2*(Mo.ll-Mo.llNull),k=Mo.coefs.filter(q=>q.term!=='(constant)').length;
       L.push(H(title,'Number of obs',n));if(!rob)L.push(H('','LR chi2('+k+')',lr.toFixed(2)),H('','Prob > chi2',f4(E.pChi2(lr,k))));
-      else if(Mo.wald){const Wd=Mo.wald;if(Wd.kind==='F')L.push(H('','F('+Wd.df1+', '+Wd.df2+')',Wd.stat.toFixed(2)),H('','Prob > F',f4(Wd.p)));else L.push(H('','Wald chi2('+Wd.df1+')',Wd.stat.toFixed(2)),H('','Prob > chi2',f4(Wd.p)));} /* build .122: as Stata, with robust / clustered SEs */ L.push(H((rob?'Log pseudolikelihood = ':'Log likelihood = ')+Number(Mo.ll.toPrecision(8)),'Pseudo R2',f4(Mo.mcfadden)),'');}
+      else if(Mo.wald){const Wd=Mo.wald;if(Wd.kind==='F')L.push(H('','F('+Wd.df1+', '+Wd.df2+')',Wd.stat.toFixed(2)),H('','Prob > F',f4(Wd.p)));else{const lowW=cl&&Mo.vce&&Mo.vce.G-1<Mo.coefs.length+(Mo.cuts||[]).length,a=H('','Wald chi2('+(lowW?Math.max(0,Mo.vce.G-1-(d.m==='ologit'?(Mo.cuts||[]).length:1)):Wd.df1)+')',lowW?'.':Wd.stat.toFixed(2)),pv=lowW?'.':f4(Wd.p);if(d.m==='poisson'&&d.w){L.push(a,H('Log pseudolikelihood = '+Number(Mo.ll.toPrecision(8)),'Prob > chi2',pv),'');}else L.push(a,H('','Prob > chi2',pv));}} /* build .122: as Stata, with robust / clustered SEs; build .154: poisson with pweights has no pseudo-R2 */ if(!(rob&&d.m==='poisson'&&d.w))L.push(H((rob?'Log pseudolikelihood = ':'Log likelihood = ')+Number(Mo.ll.toPrecision(8)),'Pseudo R2',f4(Mo.mcfadden)),'');}
     // build .122: the clusters of the estimation sample (rows the model used), as Stata counts them
     if(cl){let nG=Mo.vce&&Mo.vce.G;if(!nG){const G0=this.groupLab(d.vce.cl)||[],mk=this.mask();const set=new Set();G0.forEach((g,i)=>{if(g!=null&&g!==''&&(!mk||mk[i]))set.add(g);});nG=set.size;}L.push(('(Std. err. adjusted for '+this.fmtN(nG)+' clusters in '+d.vce.cl+')').padStart(78));}
-    const consC=Mo.coefs.find(q=>q.term==='(constant)'),row=(lab,c)=>c.omitted?lab+' |'+R(ef?'1':'0',11)+'  '+(c.omitted==='empty'?'(empty)':'(omitted)'):lab+' |'+R(G(X(c.b)),11)+R(G(ef?Math.exp(c.b)*c.se:c.se),11)+R(Number.isFinite(c.t)?c.t.toFixed(2):'.',9)+R(Number.isFinite(c.p)?c.p.toFixed(3):'.',8)+(bt?R(c===consC||!Number.isFinite(c.beta)?'.':G(c.beta),25):R(G(X(c.b-crit*c.se)),13)+R(G(X(c.b+crit*c.se)),12));
+    const consC=Mo.coefs.find(q=>q.term==='(constant)'),row=(lab,c)=>c.omitted?lab+' |'+R(ef?'1':'0',11)+'  '+(c.omitted==='empty'?'(empty)':'(omitted)'):lab+' |'+R(G(X(c.b)),11)+R(G(ef?Math.exp(c.b)*c.se:c.se),11)+R(this.ctZ?this.ctZ(c.t):c.t.toFixed(2),9)+R(Number.isFinite(c.p)?c.p.toFixed(3):'.',8)+(bt?R(c===consC||!Number.isFinite(c.beta)?'.':G(c.beta),25):R(G(X(c.b-crit*c.se)),13)+R(G(X(c.b+crit*c.se)),12));
     // build .132: factor variables and interactions as Stata lays them out — terms in the order typed (d.ord), a factor with
     // one unlabelled level shown as 1.x, interaction cells as "1 2" ("Female#2" when a value label is involved), a label of 13 characters widening the column by one (as
     // Stata's lstretch at line size 80) and longer interactions wrapped at #; blank lines before every factor block and
     // interaction and after it, except after a one-level factor followed by a plain variable (checked on all Stata 19 tables)
     const {out:out0,cons}=this.regRows(d,Mo),isIx=r=>r.v.includes('#'),shown=r=>r.levels.filter(q=>q.c),lone=r=>r.kind==='f'&&!isIx(r)&&shown(r).length===1&&/^-?\d+$/.test(String(shown(r)[0].l));
-    const out=out0.map(r=>lone(r)?{kind:'x',v:shown(r)[0].l+'.'+r.v,c:shown(r)[0].c,compact:true}:r),W=out.some(r=>r.v.length===13)?13:12,TW=W+66,BL=' '.repeat(W+1)+'|';
+    const out=out0.map(r=>lone(r)?{kind:'x',v:shown(r)[0].l+'.'+r.v,c:shown(r)[0].c,compact:true}:r),W0=out.some(r=>r.v.length===13||(r.v.length>13&&!isIx(r))||(r.kind!=='x'&&!isIx(r)&&shown(r).some(q=>String(q.l).length>11)))?13:12,W=this.ceIxWide?this.ceIxWide(out.filter(r=>r.kind!=='x'&&isIx(r)).flatMap(r=>shown(r).map(q=>String(q.l))),W0,2):W0,cutL=t=>t.length<W?t:t.slice(0,W-3)+'..',TW=W+66,BL=' '.repeat(W+1)+'|';
     L.push('-'.repeat(TW));if(rob)L.push(d.vce&&d.vce.hc?BL+'             Robust '+d.vce.hc.toUpperCase():BL+'               Robust');if(svy)L.push(BL+'             Linearized');L.push(R(this.abbr(d.m==='logistic'&&d.yOne?d.y.slice(0,30)+'_1':d.y,W),W)+' | '+(ef?(d.m==='poisson'?'       IRR ':'Odds ratio '):'Coefficient')+'  '+(rob||svy?'std. err.':'Std. err.')+'      '+(svy?'t':zc)+'    P>|'+(svy?'t':zc)+'|'+(bt?'                     Beta':ciHead),'-'.repeat(W+1)+'+'+'-'.repeat(64));
     {let n0=0,after=false;const blank=()=>{if(n0&&L[L.length-1]!==BL)L.push(BL);},wrap=(v,last)=>{const ps=v.split('#');ps.slice(0,-1).forEach(q=>L.push(R(this.abbr(q,W-1)+'#',W+1)+'|'));return R(this.abbr(ps[ps.length-1],W),W);};
       for(const r of out){const block=r.kind==='f'||(isIx(r)&&!r.compact);if(block||after===true)blank();
         if(r.kind==='x'){L.push(row(r.v.length>W&&isIx(r)?wrap(r.v):R(this.abbr(r.v,W),W),r.c));after=block;}
-        else{if(r.v.length>W&&isIx(r))L.push(wrap(r.v)+' |');else L.push(R(this.abbr(r.v,W),W)+' |');const lv=shown(r);lv.forEach(q=>L.push(row(R(String(isIx(r)&&String(q.l).split('#').every(x=>/^-?\d+$/.test(x))?String(q.l).split('#').join(' '):q.l).slice(0,W-2),W-1)+' ',q.c)));after=isIx(r)||lv.length>1?true:'one';}
+        else{if(r.v.length>W&&isIx(r))L.push(wrap(r.v)+' |');else L.push(R(this.abbr(r.v,W),W)+' |');const lv=shown(r);lv.forEach(q=>L.push(row(R(isIx(r)?String(String(q.l).split('#').every(x=>/^-?\d+$/.test(x))?String(q.l).split('#').join(' '):q.l).slice(0,W-2):cutL(String(q.l)),W-1)+' ',q.c)));after=isIx(r)||lv.length>1?true:'one';}
         n0++;}
-      if(cons){if(after)blank();L.push(row(R('_cons',W),cons));}}
+      if(cons){if(after===true)blank();L.push(row(R('_cons',W),cons));}}   // build .154: no blank line between a one-level factor and _cons
     if(Mo.cuts&&Mo.cuts.length){L.push('-'.repeat(W+1)+'+'+'-'.repeat(64));Mo.cuts.forEach((c,i)=>L.push(R('/cut'+(i+1),W)+' |'+R(G(c.b),11)+R(G(c.se),11)+R('',17)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12)));}
     L.push('-'.repeat(TW));
+    if(ef&&d.m==='ologit')L.push('Note: Estimates are transformed only in the first equation to odds ratios.');   // build .154
     if(ef&&cons&&d.m!=='ologit')L.push('Note: _cons estimates baseline '+(d.m==='poisson'?'incidence rate.':'odds.'));   // as Stata 17+
     return L.join('\n');}
   rCoefText(names,rows,stat){// lmtest's print.coeftest: printCoefmat(digits = 5)

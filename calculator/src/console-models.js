@@ -12,6 +12,7 @@
     if (/^mkspli(ne?)?$/.test(w0)) return this.czMkspline(s);
     if (w0 === 'areg') return this.czAreg(s);
     if (/^pwcomp(a(re?)?)?$/.test(w0)) return this.czPwcompare(s);
+    if (/^reg(r(e(ss?)?)?)?$/.test(w0) && /^\w+\s*(,\s*(level\([^)]*\)|nohead\w*)\s*)?$/.test(s)) { let e = null; try { e = this.ceE(() => {}); } catch (er) { e = null; } if (e && e.cmd === 'anova') { const OL = this.ceOptList(s.split(',')[1] || ''); return this.ceDone(s, this.ceShow(e, OL).join('\n'), 'summary(m)', 'regress · N = ' + this.fmtN(e.N)); } }   // build .154: regress alone after anova shows its coefficients
     return false;
   }
   czR(x, n) { return String(x).padStart(n); }
@@ -26,14 +27,66 @@
     if (!(lvl >= 10 && lvl <= 99.99)) return this.ceFail('level() takes a confidence level between 10 and 99.99');
     let est = L.k, v = 0; for (let a = 0; a < P; a++) { if (!L.g[a]) continue; est += L.g[a] * e.b[a]; for (let c = 0; c < P; c++) if (L.g[c]) v += L.g[a] * L.g[c] * e.V[a][c]; }
     const HD = { or: 'Odds ratio', irr: 'IRR', rrr: 'RRR', hr: 'Haz. ratio', shr: 'SHR', eform: 'exp(b)' }, eo = OL.find(o => HD[o.k]), ef = eo ? HD[eo.k] : e.cmd === 'logistic' && !OL.some(o => o.k === 'coef') ? 'Odds ratio' : '';
-    if (ef && L.k) return this.ceFail('additive constant term not allowed with ' + (eo ? eo.k : 'odds ratios') + ' option');
+    if (ef && L.k) return this.ceFail('additive constant term not allowed with ' + (eo ? eo.k : 'or') + ' option');
     const se = Math.sqrt(Math.max(0, v)), df = e.df_r > 0 ? e.df_r : 0, zc = df ? 't' : 'z', t = est / se, p = df ? this._E.pT(t, df) : this._E.pZ(t), cr = this._E.critInv(1 - lvl / 100, df), G = x => this.stataG(x), X = x => ef ? Math.exp(x) : x;
     const lo = est - cr * se, hi = est + cr * se, line = '-'.repeat(78), out = ['', ' ( 1)  ' + this.ceShowCon(e, L.g, L.k ? -L.k : 0, true), '', line,
       R(this.abbr(e.depvar, 12), 12) + ' | ' + (ef ? R(ef, 10) + ' ' : 'Coefficient') + '  Std. err.      ' + zc + '    P>|' + zc + '|' + ('[' + lvl + '% conf. interval]').padStart(25), '-------------+' + '-'.repeat(64)];
     if (!(se > 0)) out.push(R('(1)', 12) + ' |' + R(G(X(est)), 11) + '  (omitted)');
     else out.push(R('(1)', 12) + ' |' + R(G(X(est)), 11) + R(G(ef ? Math.exp(est) * se : se), 11) + R(t.toFixed(2), 9) + R(p.toFixed(3), 8) + R(G(X(lo)), 13) + R(G(X(hi)), 12));
-    out.push(line); this._cpR = Object.assign({ estimate: X(est), se: ef ? Math.exp(est) * se : se }, df ? { df } : {}, { [zc]: t, p, lb: X(lo), ub: X(hi), level: lvl });
+    out.push(line); this._cpR = Object.assign(df ? { df } : {}, { ub: X(hi), lb: X(lo), p, [zc]: t, level: lvl, se: ef ? Math.exp(est) * se : se, estimate: X(est) });
     return this.ceDone(s, out.join('\n'), 'car::linearHypothesis(m, ' + JSON.stringify(this.ceShowCon(e, L.g, L.k ? -L.k : 0)) + ')   # the estimate and its SE: multcomp::glht()', 'lincom · ' + this.fmt(X(est)));
+  }
+
+  // ---------- mlogit's results: e(b) with one equation per outcome ----------
+  // build .154: the Tests page fits and prints mlogit; for test, lincom, predict, margins and ereturn list the same model is
+  // fitted here by Newton's method to full convergence, with Stata's e(b): an equation per outcome named by its label, the
+  // base outcome's coefficients 0 and omitted ([R] mlogit, Methods and formulas)
+  // the outcome mlogit takes as its base when baseoutcome() is not typed: the most frequent one in the rows used ([R] mlogit); null = unknown
+  czMlogitBase(line) { try { const D = this.ceDesign(this.ceSpecOf(line), { cons: true, ycodes: true }), m = new Map(); for (const v of D.y) m.set(v, (m.get(v) || 0) + 1); let b = null; for (const v of [...m.keys()].sort((p, q) => p - q)) if (b === null || m.get(v) > m.get(b)) b = v; return b; } catch (er) { return null; } }
+  czMlogitLazy(line) { try { return this.czMlogitFit(line); } catch (er) { return null; } }
+  czMlogitFit(line) {
+    const sp = this.ceSpecOf(line), bo = sp.OL.find(o => o.k.length >= 4 && 'baseoutcome'.startsWith(o.k)), D = this.ceDesign(sp, { cons: true, ycodes: true }), ylev = [...new Set(D.y)].sort((a, b) => a - b), J = ylev.length, n = D.y.length; if (J < 2 || J > 50) throw new Error('outcome does not vary');
+    const yi = D.y.map(v => ylev.indexOf(v)), cnt = new Array(J).fill(0); yi.forEach(j => cnt[j]++); const base = bo ? ylev.indexOf(Number(String(bo.v).replace(/^#/, ''))) : cnt.indexOf(Math.max(...cnt)); if (base < 0) throw new Error('baseoutcome() not found');
+    const k = D.est.length, K = D.cols.length, eqs = ylev.map((_, j) => j).filter(j => j !== base), M = eqs.length * k, at = new Array(J).fill(-1); eqs.forEach((j, q) => { at[j] = q * k; });
+    const f = (th, wantH) => { let ll = 0; const g = new Float64Array(M), H = wantH ? Array.from({ length: M }, () => new Float64Array(M)) : null, eta = new Float64Array(J), p = new Float64Array(J);
+      for (let i = 0; i < n; i++) { const x = D.X[i]; let mx = 0; for (const j of eqs) { let t = 0; for (let a = 0; a < k; a++) t += x[a] * th[at[j] + a]; eta[j] = t; if (t > mx) mx = t; } eta[base] = 0; let s = 0; for (let j = 0; j < J; j++) { p[j] = Math.exp(eta[j] - mx); s += p[j]; } for (let j = 0; j < J; j++) p[j] /= s;
+        ll += eta[yi[i]] - mx - Math.log(s);
+        for (const j of eqs) { const r = (yi[i] === j ? 1 : 0) - p[j]; for (let a = 0; a < k; a++) g[at[j] + a] += r * x[a]; if (H) for (const l of eqs) { if (l > j) continue; const v = -p[j] * ((l === j ? 1 : 0) - p[l]); for (let a = 0; a < k; a++) { const u = v * x[a], row = H[at[j] + a]; if (u) for (let b = 0; b < k; b++) row[at[l] + b] += u * x[b]; } } } }
+      if (H) for (let a = 0; a < M; a++) for (let b = 0; b < a; b++) H[b][a] = H[a][b]; return { ll, g, H }; };
+    const th0 = new Float64Array(M), ic = D.est.findIndex(j => !D.cols[j].parts.length); if (ic >= 0) eqs.forEach(j => { th0[at[j] + ic] = Math.log(cnt[j] / cnt[base]); });
+    const fit = this.ceNewton(f, th0, 100); if (!fit.conv) throw new Error('convergence not achieved'); const iv = this.ceInvsym(fit.H.map(r => Array.from(r, v => -v)), 1e-14);
+    const cols = [], b = new Float64Array(J * K), V = Array.from({ length: J * K }, () => new Float64Array(J * K)), map = new Array(M), num = !(this._raw.vlabs && this._raw.vlabs[D.dep]), eqn = ylev.map(v => (num ? String(v) : String(this.ceLevLab(D.dep, v))).replace(/\s+/g, '_').slice(0, 32));
+    ylev.forEach((v, j) => D.cols.forEach((c, q) => cols.push({ ...c, name: c.name, eq: eqn[j], eqk: j, omit: j === base ? c.omit || 'o' : c.omit, ...(j === base && c.omit !== 'b' ? { show: c.name.split('#').map(z => /^\d+b?\./.test(z) ? z.replace(/^(\d+)\./, '$1o.') : /^c\./.test(z) ? 'co' + z.slice(1) : /^c?o\./.test(z) ? z : 'o.' + z).join('#') } : {}) })));
+    for (const j of eqs) D.est.forEach((q, a) => { map[at[j] + a] = j * K + q; }); map.forEach((r, a) => { b[r] = fit.th[a]; map.forEach((c, d) => { V[r][c] = iv.inv[a][d]; }); });
+    const ll0 = cnt.reduce((t, c) => t + c * Math.log(c / n), 0), lv = sp.OL.find(o => o.k === 'level' || o.k === 'l');
+    return { cmd: 'mlogit', title: 'Multinomial logistic regression', depvar: D.dep, cols, b, V, N: n, df_r: 0, ll: fit.ll, ll0, rank: iv.rank, family: 'mlogit', link: 'logit', J, K, ylev, base, eqn, ref: eqs[0] * K, sample: D.sample, w: null, wtype: '', vce: 'oim', vcetype: '', level: lv ? Number(lv.v) : 95, notes: D.notes, head: [], chi2: 2 * (fit.ll - ll0), chi2df: iv.rank - (ic >= 0 ? J - 1 : 0) };
+  }
+  // ereturn list after qreg, nbreg and mlogit: the numbers in the order they are stored, then the names Stata keeps ([R] qreg,
+  // nbreg and mlogit, Stored results; the order of the first two is the Stata 19 log's). e(ic), the number of iterations, is not there
+  czEret(r) {
+    let e = null; try { e = this.ceE(() => {}); } catch (er) { e = null; } if (!e || !/^(qreg|mlogit|nbreg)$/.test(e.cmd)) return r;
+    const o = {}, L = this._ceLast || {}, line = e.cmdline || L.line || r.cmdline, K = e.cols.length; (e.cmd === 'mlogit' ? Object.keys(this.cqEres()) : Object.keys(r)).forEach(k => { if (typeof r[k] === 'number') o[k] = r[k]; });
+    if (e.cmd === 'nbreg') { const rob = e.vcetype === 'Robust', v = { rank: e.rank, N: e.N, k: K, k_eq: 2, k_dv: 1, converged: 1, rc: 0, ...(e.G && e.G.length ? { N_clust: e.G[0] } : {}), ll: e.ll, k_eq_model: 1, ll_0: e.ll0, rank0: 2, df_m: e.chi2df, chi2: e.chi2, p: this._E.pChi2(e.chi2, e.chi2df), ll_c: e.ll_c, chi2_c: Number.isFinite(e.ll_c) ? Math.max(0, 2 * (e.ll - e.ll_c)) : NaN, alpha: e.alpha, k_aux: 1, r2_p: 1 - e.ll / e.ll0 }, wm = String(line || '').match(/\[\s*(\w)\w*\s*=\s*([^\]]+)\]/);
+      Object.keys(o).forEach(k => delete o[k]); Object.keys(v).forEach(k => { if (Number.isFinite(v[k])) o[k] = v[k]; });
+      return Object.assign(o, { ...(line ? { cmdline: line } : {}), cmd: 'nbreg', predict: 'nbreg_p', dispers: 'mean', ...(rob ? {} : { chi2_ct: 'LR' }), chi2type: rob || e.nocons ? 'Wald' : 'LR', deriv_useminbound: 'off', opt: 'moptimize', ...(e.wtype ? { wtype: e.wtype, ...(wm ? { wexp: '= ' + wm[2].trim() } : {}) } : {}), vce: e.vce, title: e.title, user: 'nbreg_lf', ml_method: 'e2', technique: 'nr', which: 'max', ...(rob ? { vcetype: 'Robust' } : {}), ...(e.clv && e.clv.length ? { clustvar: e.clv.join(' ') } : {}), depvar: e.depvar, properties: 'b V' }, { b: { rows: 1, cols: K }, V: { rows: K, cols: K }, ilog: { rows: 1, cols: 20 }, gradient: { rows: 1, cols: K } }, rob ? { V_modelbased: { rows: K, cols: K } } : {}); }
+    if (e.cmd === 'qreg') Object.assign(o, { cmd: 'qreg', ...(line ? { cmdline: line } : {}), predict: 'qreg_p', properties: 'b V', marginsnotok: 'stdp stddp residuals', vce: e.vce, ...(e.vce === 'robust' ? { vcetype: 'Robust' } : {}), denmethod: 'fitted', bwmethod: 'hsheather', depvar: e.depvar });
+    else Object.assign(o, { ...(line ? { cmdline: line } : {}), cmd: 'mlogit', predict: 'mlogit_p', marginsnotok: 'stdp stddp scores', baselab: e.eqn[e.base], eqnames: e.eqn.join(' '), chi2type: 'LR', title: e.title, vce: e.vce, depvar: e.depvar, properties: 'b V' });
+    return Object.assign(o, { b: { rows: 1, cols: K }, V: { rows: K, cols: K } }, e.cmd === 'mlogit' ? { out: { rows: 1, cols: e.J } } : {});
+  }
+  // the outcomes' probabilities at a row x of one equation, and x'b of each equation
+  czMlP(e, x) { const eta = new Float64Array(e.J); let mx = -Infinity; for (let j = 0; j < e.J; j++) { let t = 0; for (let a = 0; a < e.K; a++) if (x[a]) t += x[a] * e.b[j * e.K + a]; eta[j] = t; if (t > mx) mx = t; } const p = eta.map(t => Math.exp(t - mx)), s = p.reduce((a, b) => a + b, 0); return { p: p.map(v => v / s), eta }; }
+  // the outcome named in [eq] or outcome(): its label, its value or #k; -1 when there is none
+  czMlEq(e, t) { t = String(t).trim(); const m = t.match(/^#(\d+)$/); if (m) return Number(m[1]) <= e.J ? Number(m[1]) - 1 : -1; let j = e.eqn.indexOf(t.replace(/\s+/g, '_')); if (j < 0) j = e.ylev.findIndex(v => String(v) === t || String(this.ceLevLab(e.depvar, v)) === t); return j; }
+  // the constraints of  test varlist | [eq] | [eq]: varlist | [eq1=eq2] | [eq1=eq2]: varlist  after mlogit ([R] mlogit
+  // postestimation, example 5): a varlist alone is tested in every equation, [eq] alone tests all its coefficients but the constant
+  czMlTest(e, body) {
+    const P = e.cols.length, K = e.K, m = body.match(/^\[([^\]]+)\]\s*(?::\s*([\s\S]+))?$/), cons = []; if (!m && /[\[\]=()]/.test(body)) return null;
+    const con = (a, c) => { const g = new Float64Array(P); g[a] = 1; if (c >= 0) g[c] = -1; cons.push({ g, r: 0 }); };
+    const find = t => { const w = this.ceCanon(t), q = e.cols.slice(0, K).findIndex(c => c.parts.length ? this.ceCanon(c.name) === w : /^_cons$/.test(t)); if (q < 0) throw new Error(t + ' not found'); return q; };
+    const list = m && !m[2] ? e.cols.slice(0, K).map((c, q) => q).filter(q => e.cols[q].parts.length) : (m ? m[2] : body).trim().split(/\s+/).map(find);
+    if (!m) { for (const q of list) for (let j = 0; j < e.J; j++) con(j * K + q, -1); return cons; }
+    const eq = m[1].split('=').map(t => { const j = this.czMlEq(e, t); if (j < 0) throw new Error('equation [' + t.trim() + '] not found'); return j; });
+    if (eq.length === 1) list.forEach(q => con(eq[0] * K + q, -1)); else for (let a = 1; a < eq.length; a++) list.forEach(q => con(eq[0] * K + q, eq[a] * K + q)); return cons;
   }
 
   // ---------- tnbreg / tpoisson depvar indepvars [, ll(#) exposure() offset() vce() irr] ----------
@@ -49,7 +102,7 @@
     const D = this.ceDesign(sp, { cons: !nocons, extra: [...(off ? [off.a] : []), ...(llA ? [llA] : [])] }), offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null;
     if (D.y.some(v => v < 0 || v !== Math.round(v))) throw new Error(D.dep + ' must be a nonnegative count');
     const LL = D.rows.map(i => llA ? llA[i] : T0); if (LL.some(v => !(Number.isInteger(v) && v >= 0 && v <= 1000))) throw new Error('ll(' + T0 + ') must hold whole numbers of 0 or more');
-    if (D.y.some((v, i) => v <= LL[i])) throw new Error(D.dep + ' has values at or below the truncation point ll(' + T0 + ') — keep the rows above it with  if ' + D.dep + ' > ' + T0);
+    if (D.y.some((v, i) => v <= LL[i])) { const mn = Math.min(...D.y); throw new Error(llv ? D.dep + ' has values at or below the truncation point ll(' + T0 + ') — keep the rows above it with  if ' + D.dep + ' > ' + T0 : 'truncation value specified in ll() must be less than ' + mn + ', the smallest value in ' + D.dep + ' — keep the rows above it with  if ' + D.dep + ' > ' + T0); }   // Stata's message
     // one observation: ln f(y) - ln Pr(Y > ll), with its first and second derivatives in eta = x'b and (tnbreg) ln alpha.
     // The gamma functions are written as sums over the count, exact and stable when alpha is close to 0
     const lg = x => this.ceLgam(x), dg = x => this.ceDigam(x), tg = x => this.ceTrigam(x);
@@ -67,33 +120,38 @@
     const k = D.est.length, one = D.X.map(() => Float64Array.of(1)), D0 = { X: one, y: D.y, w: D.w };
     const fitP = this.ceNewton(mk(D.X, k, false), this.ceGlmFit(D, 'poisson', 'log', null, null, offR, 0).b, 300), b00 = nocons ? null : Float64Array.from(this.ceGlmFit(D0, 'poisson', 'log', null, null, offR, 0).b), fitP0 = nocons ? null : nb ? this.ceNewton(mk(one, 1, false), b00, 300) : mk(one, 1, false)(b00);   // Stata's tpoisson takes e(ll_0) at the ordinary Poisson mean (both examples of its manual entry)
     // the dispersion starts from several values: the likelihood can be flat far from the maximum
-    const best = (X, kk, b0) => { let r = null; for (const a of [0, -1, 1, -3]) { let q = null; try { q = this.ceNewton(mk(X, kk, true), [...b0, a], 300, th => th[kk] < -14); } catch (e) { continue; } if (q && q.conv && Number.isFinite(q.ll) && (!r || q.ll > r.ll + 1e-9)) r = q; } return r; };
+    const best = (X, kk, b0) => { let r = null; for (const a of [0, -1, 1, -3]) { let q = null; try { q = this.ceNewton(mk(X, kk, true), [...b0, a], 300, th => th[kk] < -20); } catch (e) { continue; } if (q && q.conv && Number.isFinite(q.ll) && (!r || q.ll > r.ll + 1e-9)) r = q; } return r; };
     const fit = nb ? best(D.X, k, fitP.th) : fitP, fit0 = nocons ? null : nb ? best(one, 1, fitP0.th) : fitP0; if (!fit || !fit.conv) throw new Error('convergence not achieved');
+    const zero = nb && fit.th[k] < -20; if (zero) this.ceAlpha0(fit.H);
     const N = D.w && sp.wt === 'fw' ? D.w.reduce((t, v) => t + v, 0) : D.y.length, mA = nb ? Math.exp(-fit.th[k]) : null;
-    const scores = D.X.map((x, i) => { let eta = offR ? offR[i] : 0; for (let j = 0; j < k; j++) eta += x[j] * fit.th[j]; const o = obs(D.y[i], eta, mA, LL[i]), w = D.w ? D.w[i] : 1, z = new Float64Array(k + (nb ? 1 : 0)); for (let j = 0; j < k; j++) z[j] = w * o.e * x[j]; if (nb) z[k] = w * o.l; return z; });
+    const scores = D.X.map((x, i) => { let eta = offR ? offR[i] : 0; for (let j = 0; j < k; j++) eta += x[j] * fit.th[j]; const o = obs(D.y[i], eta, mA, LL[i]), w = D.w ? D.w[i] : 1, z = new Float64Array(k + (nb ? 1 : 0)); for (let j = 0; j < k; j++) z[j] = w * o.e * x[j]; if (nb && !zero) z[k] = w * o.l; return z; });
     const vc = this.ceVce({ info: fit.H.map(r => Array.from(r, v => -v)), scores, sp, D, kind: 'oim', n: N, robFactor: N / (N - 1), clFactor: Gs => Gs / (Gs - 1) }), rob = vc.vce === 'robust' || vc.vce === 'cluster';
     const M = this.ceMakeE(D, fit.th, vc.V, nb ? [{ name: '/lnalpha', parts: null, eq: 'lnalpha', omit: '' }] : null);
-    const e = { cmd, title: nb ? 'Truncated negative binomial regression' : 'Truncated Poisson regression', depvar: D.dep, ...M, N, df_r: 0, ll: fit.ll, ll0: fit0 ? fit0.ll : NaN, rank: k + (nb ? 1 : 0), family: 'truncated', link: 'log', sample: D.sample, w: D.w ? D.wfull : null, wtype: sp.wt === 'fw' ? 'fweight' : sp.wt === 'pw' ? 'pweight' : sp.wt ? 'iweight' : '', vce: vc.vce, vcetype: rob ? 'Robust' : '', G: vc.G, clv: vc.clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: D.notes };
-    e.trunc = T0; e.condMean = (mu, i) => { const t = llA ? llA[i] : T0; if (!(t >= 0)) return NaN; let S = 0, M1 = 0; for (let j = 0; j <= t; j++) { const f = Math.exp(one1(j, Math.log(mu), mu, mA)[0]); S += f; M1 += j * f; } return (mu - M1) / (t === 0 ? -Math.expm1(one1(0, Math.log(mu), mu, mA)[0]) : 1 - S); };
+    const e = { cmd, title: nb ? 'Truncated negative binomial regression' : 'Truncated Poisson regression', depvar: D.dep, ...M, N, df_r: 0, ll: fit.ll, ll0: fit0 ? fit0.ll : NaN, rank: k + (nb && !zero ? 1 : 0), family: 'truncated', link: 'log', sample: D.sample, w: D.w ? D.wfull : null, wtype: sp.wt === 'fw' ? 'fweight' : sp.wt === 'pw' ? 'pweight' : sp.wt ? 'iweight' : '', vce: vc.vce, vcetype: rob ? 'Robust' : '', G: vc.G, clv: vc.clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: D.notes };
+    e.trunc = T0; e.condMean = (mu, i, la) => { const m1 = la === undefined ? mA : Math.exp(-la); const t = llA ? llA[i] : T0; if (!(t >= 0)) return NaN; let S = 0, M1 = 0; for (let j = 0; j <= t; j++) { const f = Math.exp(one1(j, Math.log(mu), mu, m1)[0]); S += f; M1 += j * f; } return (mu - M1) / (t === 0 ? -Math.expm1(one1(0, Math.log(mu), mu, m1)[0]) : 1 - S); };
     if (nb) e.alpha = 1 / mA; e.eform = this.ceOptGet(sp.OL, 'irr', 3) !== undefined ? 'IRR' : '';
-    if (rob) { const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = nocons ? k : k - 1; }
-    const R = this.czR, G = v => this.stataG(v), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', cs = (rob ? 'Wald' : 'LR') + ' chi2(' + e.chi2df + ')', pr = this._E.pChi2(e.chi2, e.chi2df), pl = (rob ? 'Log pseudolikelihood = ' : 'Log likelihood = ') + Number(e.ll.toPrecision(8)), r2 = f4(e.ll0 < 0 ? 1 - e.ll / e.ll0 : NaN);
-    if (nb) { const H = (l, a, v) => l.padEnd(56) + a.padEnd(14) + '= ' + R(v, 6); e.head = [H(e.title, 'Number of obs', this.fmtN(N)), H(llv ? 'Truncation points: ' + llv : 'Truncation point = ' + T0, cs, e.chi2.toFixed(2)), H('Dispersion: mean', 'Prob > chi2', f4(pr)), H(pl, 'Pseudo R2', r2), '']; }
-    else { const H = (l, a, v) => l.padEnd(49) + a.padEnd(17) + '=' + R(v, 11); e.head = [H(e.title, 'Number of obs', this.fmtN(N)), H('Limits: lower = ' + R(T0, 10), cs, e.chi2.toFixed(2)), H('        upper = ' + R('+inf', 10), 'Prob > chi2', f4(pr)), H(pl, 'Pseudo R2', r2), '']; }
+    e.nocons = nocons; if (rob || nocons) { const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; }
+    const R = this.czR, G = v => this.stataG(v), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', cs = (rob || nocons ? 'Wald' : 'LR') + ' chi2(' + e.chi2df + ')', pr = this._E.pChi2(e.chi2, e.chi2df), pl = (rob ? 'Log pseudolikelihood = ' : 'Log likelihood = ') + Number(e.ll.toPrecision(8)), r2 = f4(e.ll0 < 0 ? 1 - e.ll / e.ll0 : NaN);
+    if (nb) { const H = (l, a, v) => l.padEnd(56) + a.padEnd(14) + '= ' + R(v, 6); e.head = [H(e.title, 'Number of obs', this.fmtN(N)), H(llv ? 'Truncation points: ' + llv : 'Truncation point = ' + T0, cs, e.chi2.toFixed(2)), H('Dispersion: mean', 'Prob > chi2', f4(pr)), nocons ? pl : H(pl, 'Pseudo R2', r2), '']; }   // build .153: no pseudo-R2 without a constant
+    // build .154: the header as in the Stata 19 log: the limits 6 columns further in with robust errors; without a constant the block starts a line lower
+    else { const H = (l, a, v) => l.padEnd(48) + a.padEnd(18) + '=' + R(v, 11), g = ' '.repeat(rob ? 6 : 0), L1 = 'Limits:  ' + g + 'lower = ' + R(T0, 10), L2 = '         ' + g + 'upper = ' + R('+inf', 10), pl0 = (rob ? 'Log pseudolikelihood = ' : 'Log likelihood = ') + R(Number(e.ll.toPrecision(8)), 10);
+      e.head = nocons ? [e.title, H(L1, 'Number of obs', this.fmtN(N)), H(L2, cs, e.chi2.toFixed(2)), H(pl0, 'Prob > chi2', f4(pr)), ''] : [H(e.title, 'Number of obs', this.fmtN(N)), H(L1, cs, e.chi2.toFixed(2)), H(L2, 'Prob > chi2', f4(pr)), H(pl0, 'Pseudo R2', r2), '']; }
     if (e.vce === 'cluster' && e.G) e.clv.forEach((v, j) => e.head.push(('(Std. err. adjusted for ' + this.fmtN(e.G[j]) + ' clusters in ' + v + ')').padStart(78)));
     if (nb) { const ja = e.cols.length - 1, la = e.b[ja], sla = Math.sqrt(e.V[ja][ja]), cr = this._E.critInv(1 - lvl / 100, 0);
-      e.after = ['-------------+----------------------------------------------------------------', R('alpha', 12) + ' |' + R(G(Math.exp(la)), 11) + R(G(Math.exp(la) * sla), 11) + R('', 17) + R(G(Math.exp(la - cr * sla)), 13) + R(G(Math.exp(la + cr * sla)), 12)];
-      if (!rob && this.ceOptGet(sp.OL, 'nolrtest', 4) === undefined) { const lr = Math.max(0, 2 * (fit.ll - fitP.ll)), pv = lr > 0 ? this._E.pChi2(lr, 1) / 2 : 1; e.foot = ['LR test of alpha=0: chibar2(01) = ' + lr.toFixed(2) + ' '.repeat(Math.max(1, 21 - lr.toFixed(2).length)) + 'Prob >= chibar2 = ' + pv.toFixed(3)]; } }
+      e.after = this.ceAlphaRow(la, sla, cr);
+      if (!rob && this.ceOptGet(sp.OL, 'nolrtest', 4) === undefined) { const lr = Math.max(0, 2 * (fit.ll - fitP.ll)), pv = lr > 0 ? this._E.pChi2(lr, 1) / 2 : 1; e.foot = [this.ceLrAlpha(lr, pv, la)]; } }
     return this.ceFinish(s, e, nb ? '# the count part of pscl::hurdle(' + D.dep + ' ~ ' + this.ceRhs(D) + ', data = df, dist = "negbin"); Log(theta) = -/lnalpha' : '# the count part of pscl::hurdle(' + D.dep + ' ~ ' + this.ceRhs(D) + ', data = df, dist = "poisson")');
   }
 
   // the two variables of roctab and brier: a 0/1 outcome and a number, on the rows with both
   czTwo(s, cmd) {
-    const ci = this.cxTopComma(s), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, ''), im = body.match(/^([\s\S]*?)(?:\s+if\s+([\s\S]+))?$/i), T = im[1].trim().split(/\s+/).filter(Boolean);
-    if (/\[/.test(body)) throw new Error('weights with ' + cmd + ' are not available here'); if (T.length !== 2) throw new Error(cmd + ' takes two variables: the 0/1 outcome and ' + (cmd === 'brier' ? 'the forecast probability' : 'the rating or probability'));
+    const ci = this.cxTopComma(s), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), b0 = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, ''), wm = b0.match(/\[\s*([a-z]*)\s*=\s*([A-Za-z_]\w*)\s*\]/i), inm = this.ceInMask(b0), body = (wm ? b0.replace(wm[0], ' ') : b0).replace(inm ? inm.text : '\u0000', ' ').trim(), im = body.match(/^([\s\S]*?)(?:\s+if\s+([\s\S]+))?$/i), T = im[1].trim().split(/\s+/).filter(Boolean);
+    // build .154: roctab counts frequency weights (each row as often as its weight); brier takes none, as in Stata; in #/#
+    if (/\[/.test(body)) throw new Error('weight not understood; roctab takes [fweight=n]'); if (wm && cmd !== 'roctab') throw new Error('weights not allowed'); if (wm && !/^(f(w(e(i(g(h(ts?)?)?)?)?)?)?|freq\w*)?$/i.test(wm[1])) throw new Error(wm[1] + ' not allowed with roctab; it takes frequency weights: [fweight=n]');
+    const fw = wm ? this.cxVarFind(wm[2]) : null, fa = wm ? fw && this.ceNumA(fw) : null; if (wm && !fw) throw new Error('variable ' + wm[2] + ' not found'); if (T.length !== 2) throw new Error(cmd + ' takes two variables: the 0/1 outcome and ' + (cmd === 'brier' ? 'the forecast probability' : 'the rating or probability'));
     const V = T.map(v => { const r = this.cxVarFind(v); if (!r) throw new Error('variable ' + v + ' not found'); return r; }); let conds = []; if (im[2]) { const r = this.stataConds(im[2]); if (r.err) throw new Error(r.err); conds = r.conds; }
     const mk = this.cxMaskFor(conds), A = V.map(v => { const a = this.cxNum(v, mk); if (!a) throw new Error(v + ' is not numeric'); return a; }), y = [], x = [];
-    for (let i = 0; i < this._raw.n; i++) if (Number.isFinite(A[0][i]) && Number.isFinite(A[1][i])) { y.push(A[0][i]); x.push(A[1][i]); }
+    for (let i = 0; i < this._raw.n; i++) if ((!inm || inm.mk[i]) && Number.isFinite(A[0][i]) && Number.isFinite(A[1][i])) { const k = fa ? fa[i] : 1; if (!(k > 0)) continue; if (k !== Math.round(k)) throw new Error('may not use noninteger frequency weights'); if (y.length + k > 2e6) throw new Error('the frequency weights add up to more than 2,000,000 observations — too many here'); for (let q = 0; q < k; q++) { y.push(A[0][i]); x.push(A[1][i]); } }
     if (!y.length) throw new Error('no observations'); const lv = [...new Set(y)].sort((a, b) => a - b); if (lv.length !== 2 || lv[0] !== 0 || lv[1] !== 1) throw new Error(cmd === 'brier' ? V[0] + ' must be 0/1' : 'true status variable ' + V[0] + ' cannot take on ' + (lv.length < 2 ? 'only one value' : 'values other than 0 or 1'));
     return { O, V, y, x };
   }
@@ -102,7 +160,7 @@
     let q; try { q = this.czTwo(s, 'roctab'); } catch (e) { return this.ceFail(String(e.message || e)); }
     const { O, V, y, x } = q, R = this.czR, bad = Object.keys(O).find(k => !/^(detail|det|d|summary|sum|table|tab|binomial|bin|hanley|han|bamber|bam|level|l|graph|gr)$/.test(k)); if (bad) return this.ceFail('roctab, ' + bad + ' is not available here');
     if (O.graph || O.gr) return this.ceFail('roctab, graph: the ROC curve is drawn by Tests ▾ Classification check; roctab without graph prints its area');
-    const N = y.length, pos = x.filter((_, i) => y[i] === 1), neg = x.filter((_, i) => y[i] === 0), m = pos.length, n = neg.length, lvl = Number(O.level || O.l || 95), z = this._E.critInv(1 - lvl / 100, 0);
+    const N = y.length, pos = x.filter((_, i) => y[i] === 1), neg = x.filter((_, i) => y[i] === 0), m = pos.length, n = neg.length, lvl = Number(O.level || O.l || +(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2)), z = this._E.critInv(1 - lvl / 100, 0);
     // DeLong, DeLong and Clarke-Pearson (1988): each value's placement among the other group, by midranks
     const { r } = this.cqRank(x), rp = this.cqRank(pos).r, rn = this.cqRank(neg).r, ip = [], iq = []; y.forEach((v, i) => (v === 1 ? ip : iq).push(i));
     const V10 = ip.map((i, a) => (r[i] - rp[a]) / n), V01 = iq.map((i, a) => 1 - (r[i] - rn[a]) / m), area = V10.reduce((a, b) => a + b, 0) / m, vr = v => { const mu = v.reduce((a, b) => a + b, 0) / v.length; return v.reduce((a, b) => a + (b - mu) ** 2, 0) / (v.length - 1); };
@@ -116,13 +174,15 @@
       const Bnna = byy / (m * n * (n - 1)), Baan = bxx / (n * m * (m - 1)), Pne = 1 - tie / (m * n), A = area; se = Math.sqrt((Pne + (n - 1) * Bnna + (m - 1) * Baan - 4 * (m + n - 1) * (A - 0.5) ** 2) / (4 * (m - 1) * (n - 1))); l2 = 'Bamber'; }
     let lo = area - z * se, hi = area + z * se, cl = 'Asymptotic normal'; if (O.binomial || O.bin) { const D = this._E.gmLib.dist, k = Math.round(area * N), a = (1 - lvl / 100) / 2; lo = k === 0 ? 0 : D.qbeta(a, k, N - k + 1); hi = k === N ? 1 : D.qbeta(1 - a, k + 1, N - k); cl = 'Binomial exact'; }
     lo = Math.max(0, lo); hi = Math.min(1, hi); const out = [], vals = [...new Set(x)].sort((a, b) => a - b);
-    if (O.table || O.tab) { if (vals.length > 12) return this.ceFail('roctab, table: ' + V[1] + ' has ' + vals.length + ' values — too many columns to print'); const W = 10, lb = v => this.abbr(this.cqValText(V[1], v), W - 1), row = (l, f, t) => R(l, 11) + ' |' + vals.map(v => R(this.fmtN(f(v)), W)).join('') + ' |' + R(this.fmtN(t), 10);
-      out.push(R('', 11) + ' |' + ' '.repeat(Math.max(0, Math.floor((W * vals.length - V[1].length) / 2))) + V[1], R(this.abbr(V[0], 11), 11) + ' |' + vals.map(v => R(lb(v), W)).join('') + ' |' + R('Total', 10), '-'.repeat(12) + '+' + '-'.repeat(W * vals.length + 1) + '+' + '-'.repeat(10), row(this.cqValText(V[0], 0), v => neg.filter(u => u === v).length, n), row(this.cqValText(V[0], 1), v => pos.filter(u => u === v).length, m), '-'.repeat(12) + '+' + '-'.repeat(W * vals.length + 1) + '+' + '-'.repeat(10), row('Total', v => x.filter(u => u === v).length, N), '', ''); }
+    if (O.table || O.tab) { if (vals.length > 12) return this.ceFail('roctab, table: ' + V[1] + ' has ' + vals.length + ' values — too many columns to print'); // build .154: Stata's tabulate: the true status under its variable label (words wrapped at the column), counts 11 wide
+      const l0 = this.cqValText(V[0], 0), l1 = this.cqValText(V[0], 1), W = Math.min(16, Math.max(10, l0.length, l1.length)), lb = v => this.cqValText(V[1], v).slice(0, 9), ln = '-'.repeat(W + 1) + '+' + '-'.repeat(11 * vals.length) + '+' + '-'.repeat(10), row = (l, f, t) => R(l.slice(0, W), W) + ' |' + vals.map((v, j) => R(typeof f(v) === 'number' ? this.fmtN(f(v)) : f(v), j ? 11 : 10)).join('') + ' |' + R(typeof t === 'number' ? this.fmtN(t) : t, 10);
+      const ttl = String((this._raw.labels || [])[this._raw.names.indexOf(V[0])] || V[0]).split(/\s+/).reduce((a, w) => { const q = a[a.length - 1]; if (q && (q + ' ' + w).length <= W) a[a.length - 1] = q + ' ' + w; else a.push(w.slice(0, W)); return a; }, []).filter(Boolean), ct = V[1], cnt = (a, v) => a.reduce((t, u) => t + (u === v), 0);
+      ttl.slice(0, -2).forEach(t => out.push(R(t, W) + ' |')); out.push(R(ttl.length > 1 ? ttl[ttl.length - 2] : '', W) + ' |' + ' '.repeat(Math.max(0, Math.ceil((11 * vals.length - ct.length) / 2))) + ct, row(ttl[ttl.length - 1], lb, 'Total'), ln, row(l0, v => cnt(neg, v), n), row(l1, v => cnt(pos, v), m), ln, row('Total', v => cnt(x, v), N), '', ''); }
     if (O.detail || O.det || O.d) {
-      const P = v => (100 * v).toFixed(2) + '%', rows = [...vals.map(v => ['( >= ' + this.cqValText(V[1], v) + ' )', u => u >= v]), ['(  > ' + this.cqValText(V[1], vals[vals.length - 1]) + ' )', () => false]].map(([l, f]) => { const a = pos.filter(f).length / m, b = 1 - neg.filter(f).length / n, c = (a * m + b * n) / N, lp = a / (1 - b), ln = (1 - a) / b; return l.padEnd(12) + R(P(a), 14) + R(P(b), 14) + R(P(c), 13) + R(1 - b > 0 ? lp.toFixed(4) : '', 13) + R(b > 0 ? ln.toFixed(4) : '', 13); });
+      const P = v => (100 * v).toFixed(2) + '%', c7 = v => { const t = this.cqValText(V[1], v); return t.length > 7 ? t.slice(0, 5) + '..' : t; }, rows = [...vals.map(v => ['( >= ' + c7(v) + ' )', u => u >= v]), ['( >  ' + c7(vals[vals.length - 1]) + ' )', () => false]].map(([l, f]) => { const a = pos.filter(f).length / m, b = 1 - neg.filter(f).length / n, c = (a * m + b * n) / N, lp = a / (1 - b), ln = (1 - a) / b; return l.padEnd(14) + R(P(a), 11) + R(P(b), 14) + R(P(c), 13) + R(1 - b > 0 ? lp.toFixed(4) : '', 13) + R(b > 0 ? ln.toFixed(4) : '', 13); });
       if (rows.length > 400) return this.ceFail('roctab, detail: ' + V[1] + ' has ' + this.fmtN(vals.length) + ' values — too many cutpoints to print');
-      out.push('', 'Detailed report of sensitivity and specificity', '-'.repeat(79), R('Correctly', 53), 'Cutpoint      Sensitivity   Specificity   classified          LR+          LR-', '-'.repeat(79), ...rows, '-'.repeat(79), '', ''); }
-    out.push('                      ROC       ' + l2.padEnd(12) + cl.padStart(24), '           Obs       area     ' + (l2 ? 'std. err.' : lab) + '      [' + lvl + '% conf. interval]', '     ' + '-'.repeat(60), R(this.fmtN(N), 14) + R(area.toFixed(4), 11) + R(se.toFixed(4), 13) + R(lo.toFixed(5), 15) + R(hi.toFixed(5), 12));
+      out.push('', 'Detailed report of sensitivity and specificity', '-'.repeat(78), R('Correctly', 52), 'Cutpoint      Sensitivity   Specificity   classified          LR+          LR-', '-'.repeat(78), ...rows, '-'.repeat(78), '', ''); }
+    out.push('                      ROC      ' + l2.padEnd(6) + ' '.repeat(cl[0] === 'B' ? 11 : 9) + cl, '           Obs       area     ' + (l2 ? 'std. err.' : lab) + '      [' + lvl + '% conf. interval]', '     ' + '-'.repeat(60), R(this.fmtN(N), 14) + R(area.toFixed(4), 11) + R(se.toFixed(4), 13) + R(lo.toFixed(5), 15) + R(hi.toFixed(5), 12));
     this._cpR = { N, area, se, lb: lo, ub: hi, level: lvl };
     return this.ceDone(s, out.join('\n'), 'pROC::ci.auc(pROC::roc(df$' + V[0] + ', df$' + V[1] + ', direction = "<"))', 'ROC area = ' + area.toFixed(4));
   }
@@ -130,31 +190,34 @@
   czBrier(s) {
     let q; try { q = this.czTwo(s, 'brier'); } catch (e) { return this.ceFail(String(e.message || e)); }
     const { O, V, y, x: f } = q, R = this.czR, gk = Object.keys(O).find(k => /^g(r(o(up?)?)?)?$/.test(k)), bad = Object.keys(O).find(k => k !== gk); if (bad) return this.ceFail('brier, ' + bad + ' is not available here');
-    if (f.some(v => v < 0 || v > 1)) return this.ceFail(V[1] + ' must be between 0 and 1'); const K = gk ? Number(O[gk]) : 10; if (!(Number.isInteger(K) && K >= 2 && K <= 1000)) return this.ceFail('group() takes a whole number of 2 or more');
+    if (f.some(v => v < 0 || v > 1)) return this.ceFail('second variable must be probability — ' + V[1] + ' has values below 0 or above 1'); const K = gk ? Number(O[gk]) : 10; if (!(Number.isInteger(K) && K >= 2 && K <= 1000)) return this.ceFail('group() takes a whole number of 2 or more');
     const N = y.length, mean = a => a.reduce((t, v) => t + v, 0) / a.length, S = g => y.reduce((t, v, i) => t + g(v, f[i], i), 0) / N, d = mean(y), fb = mean(f), f1 = mean(f.filter((_, i) => y[i] === 1)), f0 = mean(f.filter((_, i) => y[i] === 0)), m = y.filter(v => v === 1).length, n = N - m;
     const st = this._E.descNum(Float64Array.from(f), null), cut = Array.from({ length: K - 1 }, (_, k) => this.cxPct(st, (k + 1) / K)), grp = f.map(v => { let k = 0; while (k < cut.length && v > cut[k]) k++; return k; }), gs = new Map(); grp.forEach((g, i) => { const o = gs.get(g) || { n: 0, f: 0, d: 0 }; o.n++; o.f += f[i]; o.d += y[i]; gs.set(g, o); });
     const gl = [...gs.values()].map(o => ({ n: o.n, f: o.f / o.n, d: o.d / o.n })), GS = h => gl.reduce((t, o) => t + o.n * h(o), 0) / N;
     const brier = S((a, b) => (a - b) ** 2), Eb = S((a, b) => b * (1 - b)), Vb = S((a, b) => b * (1 - b) * (1 - 2 * b) ** 2) / N, z = (brier - Eb) / Math.sqrt(Vb), up = v => 1 - this.cqPhi(v), oiv = d * (1 - d), vf = S((a, b) => (b - fb) ** 2), vmin = (f1 - f0) ** 2 * oiv, cov2 = 2 * (f1 - f0) * oiv;
     const { r, ties } = this.cqRank(f), W = r.reduce((t, v, i) => t + (y[i] === 1 ? v : 0), 0), area = (W - m * (m + 1) / 2) / (m * n), vW = m * n * (N + 1) / 12 - (N > 1 ? m * n * ties / (12 * N * (N - 1)) : 0), pr = up((W - m * (N + 1) / 2) / Math.sqrt(vW)), corr = cov2 / 2 / Math.sqrt(vf * oiv);
-    const bs = S((a, b, i) => { const o = gs.get(grp[i]); return (a - o.f / o.n) ** 2; }), sand = GS(o => o.d * (1 - o.d)), mur = GS(o => (o.d - d) ** 2), rs = GS(o => (o.d - o.f) ** 2), rl = (fb - d) ** 2, L = (l, v, p) => l.padEnd(29) + R(v.toFixed(4), 7) + (p === undefined ? '' : '  p = ' + p.toFixed(4));
-    this._cpR = { p_roc: pr, roc_area: area, z, p: up(z), brier, brier_s: bs, sanders: sand, oiv, murphy: mur, relinsm: rs, Var_f: vf, Var_fex: vf - vmin, Var_fmin: vmin, relinla: rl, cov_2f: cov2 };
+    const bs = S((a, b, i) => { const o = gs.get(grp[i]); return (a - o.f / o.n) ** 2; }), sand = GS(o => o.d * (1 - o.d)), mur = GS(o => (o.d - d) ** 2), rs = GS(o => (o.d - o.f) ** 2), rl = (fb - d) ** 2, f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', L = (l, v, p) => l.padEnd(29) + R(f4(v), 7) + (p === undefined ? '' : '  p = ' + R(f4(p), 6));
+    this._cpR = { p_roc: pr, roc_area: area, p: up(z), z, brier, brier_s: bs, sanders: sand, oiv, murphy: mur, relinsm: rs, Var_f: vf, Var_fex: vf - vmin, Var_fmin: vmin, relinla: rl, cov_2f: cov2 };
     return this.ceDone(s, ['', L('Mean probability of outcome', d), L('                 of forecast', fb), '', L('Correlation', corr), L('ROC area', area, pr), '', L('Brier score', brier), L('Spiegelhalter\'s z-statistic', z, up(z)), L('Sanders-modified Brier score', bs), L('Sanders resolution', sand), L('Outcome index variance', oiv), L('Murphy resolution', mur), L('Reliability-in-the-small', rs), L('Forecast variance', vf), L('Excess forecast variance', vf - vmin), L('Minimum forecast variance', vmin), L('Reliability-in-the-large', rl), L('2*Forecast-Outcome-Covar', cov2)].join('\n'), 'with(na.omit(df[c("' + V[0] + '", "' + V[1] + '")]), mean((' + V[1] + ' - ' + V[0] + ')^2))   # the Brier score', 'Brier score = ' + brier.toFixed(4));
   }
   // ---------- mkspline: linear splines at given knots or in # pieces, and restricted cubic splines ----------
   czMkspline(s) {
-    const ci = this.cxTopComma(s), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, ''), im = body.match(/^([^=]+)=\s*([A-Za-z_]\w*)(?:\s+if\s+([\s\S]+))?\s*$/i), raw = this._raw, E = this._E;
+    const ci = this.cxTopComma(s), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), b0 = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, ''), inm = this.ceInMask(b0), body = inm ? b0.replace(inm.text, ' ') : b0, im = body.match(/^([^=]+)=\s*([A-Za-z_]\w*)(?:\s+if\s+([\s\S]+))?\s*$/i), raw = this._raw, E = this._E;
     if (!im) return this.ceFail('mkspline: use  mkspline stub = x, cubic nknots(4)   ·   mkspline stub 4 = x   ·   mkspline x1 20 x2 40 x3 = x');
     const bad = Object.keys(O).find(k => !/^(cubic|cub|c|nknots|nk|knots|k|marginal|m|pctile|p|displayknots|dis|d)$/.test(k)); if (bad) return this.ceFail('mkspline, ' + bad + ' is not available here');
     const v = this.cxVarFind(im[2]); if (!v) return this.ceFail('variable ' + im[2] + ' not found'); let conds = []; if (im[3]) { const r = this.stataConds(im[3]); if (r.err) return this.ceFail(r.err); conds = r.conds; }
-    const mk = this.cxMaskFor(conds), a = this.cxNum(v, mk); if (!a) return this.ceFail(v + ' is not numeric'); const xs = Array.from(a).filter(Number.isFinite); if (!xs.length) return this.ceFail('no observations');
-    const st = E.descNum(Float64Array.from(xs), null), pc = p => this.cxPct(st, p), L = im[1].trim().split(/\s+/), cubic = !!(O.cubic || O.cub || O.c), marg = !!(O.marginal || O.m); let names, F, kn;
+    let mk = this.cxMaskFor(conds); if (inm) { const m2 = mk ? Uint8Array.from(mk) : new Uint8Array(raw.n).fill(1); for (let i = 0; i < raw.n; i++) m2[i] &= inm.mk[i]; mk = m2; }   // build .154: in #/#
+    const a0 = this.cxNum(v, mk); if (!a0) return this.ceFail(v + ' is not numeric'); const a = inm ? Float64Array.from(a0, (x, i) => mk[i] ? x : NaN) : a0, xs = Array.from(a).filter(Number.isFinite); if (!xs.length) return this.ceFail('no observations');
+    // build .154: Stata takes these percentiles as its centile command does, between the order statistics around (n + 1)p
+    const st = E.descNum(Float64Array.from(xs), null), sx = xs.slice().sort((p, q) => p - q), pc = p => { const h = p * (sx.length + 1), k = Math.floor(h + 1e-10); return k < 1 ? sx[0] : k >= sx.length ? sx[sx.length - 1] : sx[k - 1] + (h - k) * (sx[k] - sx[k - 1]); }, L = im[1].trim().split(/\s+/), cubic = !!(O.cubic || O.cub || O.c), marg = !!(O.marginal || O.m); let names, F, kn;
     if (cubic) {
       if (L.length !== 1) return this.ceFail('mkspline, cubic takes one stub:  mkspline ' + L[0] + ' = ' + v + ', cubic'); const ks = O.knots || O.k, nk = O.nknots || O.nk;
       if (ks) { try { kn = this.cqNumlist(String(ks)).map(Number); } catch (e) { return this.ceFail(e.message); } if (nk && Number(nk) !== kn.length) return this.ceFail('nknots() and knots() must give the same number of knots'); }
-      else { const PC = { 3: [10, 50, 90], 4: [5, 35, 65, 95], 5: [5, 27.5, 50, 72.5, 95], 6: [5, 23, 41, 59, 77, 95], 7: [2.5, 18.33, 34.17, 50, 65.83, 81.67, 97.5] }[nk ? Number(nk) : 5]; if (!PC) return this.ceFail('nknots() must be between 3 and 7'); kn = PC.map(p => pc(p / 100)); const so = xs.slice().sort((p, q) => p - q); if (so.length >= 10) { kn[0] = Math.max(kn[0], so[4]); kn[kn.length - 1] = Math.min(kn[kn.length - 1], so[so.length - 5]); } }
-      if (kn.length < 3) return this.ceFail('a restricted cubic spline needs at least 3 knots'); if (kn.some((k, i) => i && !(k > kn[i - 1]))) return this.ceFail('knots() must be in increasing order; ' + v + ' may have too few different values for this many knots');
+      else { const PC = { 3: [10, 50, 90], 4: [5, 35, 65, 95], 5: [5, 27.5, 50, 72.5, 95], 6: [5, 23, 41, 59, 77, 95], 7: [2.5, 18.33, 34.17, 50, 65.83, 81.67, 97.5] }[nk ? Number(nk) : 5]; if (!PC) return this.ceFail('Restricted cubic splines with ' + nk + ' knots at default values not implemented. Number of knots specified in nknots() must be between 3 and 7.'); kn = PC.map(p => pc(p / 100)); const so = xs.slice().sort((p, q) => p - q); if (so.length >= 10) { kn[0] = Math.max(kn[0], so[4]); kn[kn.length - 1] = Math.min(kn[kn.length - 1], so[so.length - 5]); } }
+      if (kn.length < 3) return this.ceFail('a restricted cubic spline needs at least 3 knots'); if (ks ? kn.some((k, i) => i && !(k > kn[i - 1])) : !(kn[kn.length - 1] > kn[kn.length - 2] && kn[0] < kn[kn.length - 1])) return this.ceFail('Knots must be in increasing order.' + (ks ? '' : ' ' + v + ' has too few different values for this many knots'));   // equal default knots are kept, as in Stata
       // V1 = x; V(i+1) = [(x - ki)+^3 - {(x - k(n-1))+^3 (kn - ki) - (x - kn)+^3 (k(n-1) - ki)}/(kn - k(n-1))] / (kn - k1)^2
-      const n = kn.length, p3 = u => u > 0 ? u * u * u : 0, kN = kn[n - 1], kM = kn[n - 2], den = (kN - kn[0]) ** 2; names = Array.from({ length: n - 1 }, (_, i) => L[0] + (i + 1)); F = Array.from({ length: n - 1 }, (_, i) => i === 0 ? x => x : x => (p3(x - kn[i - 1]) - (p3(x - kM) * (kN - kn[i - 1]) - p3(x - kN) * (kM - kn[i - 1])) / (kN - kM)) / den);
+      // build .154: each x - k is held in a float before it is cubed: Stata's variables, and regress on them, to the last digit
+      const n = kn.length, p3 = w => { const u = Math.fround(w); return u > 0 ? u * u * u : 0; }, kN = kn[n - 1], kM = kn[n - 2], den = (kN - kn[0]) ** 2; names = Array.from({ length: n - 1 }, (_, i) => L[0] + (i + 1)); F = Array.from({ length: n - 1 }, (_, i) => i === 0 ? x => x : x => (p3(x - kn[i - 1]) - (p3(x - kM) * (kN - kn[i - 1]) - p3(x - kN) * (kM - kn[i - 1])) / (kN - kM)) / den);
     } else {
       if (L.length === 2 && /^\d+$/.test(L[1])) { const g = +L[1]; if (g < 2 || g > 50) return this.ceFail('mkspline stub #: # must be 2 or more'); kn = Array.from({ length: g - 1 }, (_, i) => O.pctile || O.p ? pc((i + 1) / g) : st.mn + (st.mx - st.mn) * (i + 1) / g); names = Array.from({ length: g }, (_, i) => L[0] + (i + 1)); }
       else { if (L.length % 2 === 0 || L.some((t, i) => i % 2 ? !Number.isFinite(Number(t)) : !/^[A-Za-z_]\w*$/.test(t))) return this.ceFail('mkspline: names and knots alternate:  mkspline x1 20 x2 40 x3 = x'); names = L.filter((_, i) => i % 2 === 0); kn = L.filter((_, i) => i % 2).map(Number); }
@@ -162,9 +225,10 @@
       F = names.map((_, i) => marg ? (i === 0 ? x => x : x => Math.max(0, x - kn[i - 1])) : i === 0 ? x => Math.min(x, kn[0]) : i === kn.length ? x => Math.max(0, x - kn[i - 1]) : x => Math.max(Math.min(x, kn[i]), kn[i - 1]) - kn[i - 1]);
     }
     for (const nm of names) { if (!/^[A-Za-z_]\w{0,31}$/.test(nm)) return this.ceFail(nm + ' invalid name'); if (raw.names.includes(nm)) return this.ceFail('variable ' + nm + ' already defined'); }
-    names.forEach((nm, i) => this.addDerivedCol(nm, { k: 'n', a: Float64Array.from(a, x => Number.isFinite(x) ? F[i](x) : NaN) }, '', 'gen')); this.clearMemo(); if (this.cqSetType) names.forEach(nm => this.cqSetType(nm, 'double'));
-    this._cpR = { N_knots: kn.length }; const G = x => this.stataG(x), R = this.czR; let text = '';
-    if (O.displayknots || O.dis || O.d) { const w = kn.map(k => Math.max(9, G(k).length) + 1); text = [' '.repeat(13) + '|' + kn.map((_, i) => R('knot' + (i + 1), w[i])).join(' '), '-'.repeat(13) + '+' + '-'.repeat(w.reduce((t, x) => t + x + 1, 0)), R(this.abbr(v, 12), 12) + ' |' + kn.map((k, i) => R(G(k), w[i])).join(' ')].join('\n'); }
+    const ends = i => '(' + (i === 0 ? '.' : this.stataG(kn[i - 1])) + ',' + (marg || i === kn.length ? '.' : this.stataG(kn[i])) + ')';   // the label of a linear piece: x1: (3,6.5)
+    names.forEach((nm, i) => this.addDerivedCol(nm, { k: 'n', a: Float64Array.from(a, x => Number.isFinite(x) ? F[i](x) : NaN) }, cubic ? '' : v + ': ' + ends(i), 'gen')); this.clearMemo(); if (this.cqSetType) names.forEach(nm => this.cqSetType(nm, 'float'));   // build .154: float, as Stata stores them
+    this._cpR = { N_knots: kn.length, knots: { r: 1, c: kn.length, rows: 1, cols: kn.length, m: [kn.slice()] } }; const G = x => this.stataG(x), R = this.czR; let text = '';
+    if (O.displayknots || O.dis || O.d) { const B = []; for (let q = 0; q < kn.length; q += 6) { const K = kn.slice(q, q + 6); B.push('', ' '.repeat(13) + '|' + K.map((_, i) => R('knot' + (q + i + 1), 10) + ' ').join(''), '-'.repeat(13) + '+' + '-'.repeat(11 * K.length), R(this.abbr(v, 12), 12) + ' |' + K.map(k => R(G(k), 10) + ' ').join('')); } text = B.map(l => l.trimEnd()).join('\n'); }   // six knots to a block
     return this.ceDone(s, text, cubic ? '# the same fits as splines::ns(' + v + ', knots = c(' + kn.slice(1, -1).join(', ') + '), Boundary.knots = c(' + kn[0] + ', ' + kn[kn.length - 1] + ')), in another basis (Hmisc::rcspline.eval, norm = 2)' : names.map((nm, i) => 'df$' + nm + ' <- ' + (marg ? (i === 0 ? 'df$' + v : 'pmax(0, df$' + v + ' - ' + kn[i - 1] + ')') : i === 0 ? 'pmin(df$' + v + ', ' + kn[0] + ')' : i === kn.length ? 'pmax(0, df$' + v + ' - ' + kn[i - 1] + ')' : 'pmax(pmin(df$' + v + ', ' + kn[i] + '), ' + kn[i - 1] + ') - ' + kn[i - 1])).join('\n'), names.join(', ') + ' created');
   }
   // ---------- areg depvar indepvars, absorb(var) [vce() level(#)] ([R] areg) ----------
@@ -204,10 +268,10 @@
     if (vc.vce === 'ols') vc.V = f.inv.map(r => Float64Array.from(r, v => v * s2));
     const M = this.ceMakeE(D, b, vc.V), rob = vc.vce !== 'ols', wf = w ? (() => { const a = new Float64Array(this._raw.n); D.rows.forEach((i, q) => { a[i] = w[q]; }); return a; })() : null;
     const e = { cmd: 'areg', title: 'Linear regression, absorbing indicators', depvar: D.dep, ...M, N, df_r: vc.G ? Math.min(...vc.G) - 1 : dfR, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: wf, wtype: wt === 'fw' ? 'fweight' : wt === 'pw' ? 'pweight' : wt ? 'aweight' : '', vce: vc.vce, vcetype: rob ? 'Robust' : '', G: vc.G, clv: vc.clv, level: lvl, notes: D.notes, rss, mss: tss - rss, rmse: Math.sqrt(s2) };
-    e.ll = -0.5 * N * (Math.log(2 * Math.PI) + Math.log(rss / N) + 1); e.ll0 = -0.5 * N * (Math.log(2 * Math.PI) + Math.log(tss / N) + 1);
+    e.ll = -0.5 * N * (Math.log(2 * Math.PI) + Math.log(rss / N) + 1); { let tw = 0; Y.forEach((v, i) => { tw += wi(i) * (v - yb) ** 2; }); e.ll0 = -0.5 * N * (Math.log(2 * Math.PI) + Math.log(tw / N) + 1); }   // build .154: Stata's null model of areg keeps the absorbed groups
     e.absorb = { v: av, eff: new Map(gk.map((g, q) => [g, gy[q] - xg[q].reduce((t, v, j) => t + v * b[j], 0)])) };   // predict, d: the group's own intercept less _cons
-    const wa = this.ceWaldAll(e), F = wa.q ? wa.W / wa.q : NaN, Fa = (f0.rss - rss) / dfA / s2, f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', rm = String(Number(Math.sqrt(s2).toPrecision(5)));
-    const right = [['Number of obs', this.fmtN(N)], ['No. of categories', this.fmtN(m)], ['F(' + wa.q + ', ' + this.fmtN(e.df_r) + ')', Number.isFinite(F) ? F.toFixed(2) : '.'], ['Prob > F', f4(E.pF(F, wa.q, e.df_r))], ['R-squared', f4(r2)], ['Adj R-squared', f4(ar2)], ['Root MSE', rm.replace(/^0\./, '.')]], rw = Math.max(6, ...right.map(x => x[1].length)), left = [e.title, 'Absorbed variable: ' + this.abbr(av, 24)];
+    const wa = this.ceWaldAll(e), F = wa.q ? wa.W / wa.q : NaN, Fa = (f0.rss - rss) / dfA / s2, f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', rm = Math.sqrt(s2).toFixed(4);
+    const right = [['Number of obs', this.fmtN(N)], ['No. of categories', this.fmtN(m)], ['F(' + wa.q + ', ' + this.fmtN(e.df_r) + ')', Number.isFinite(F) ? F.toFixed(2) : '.'], ['Prob > F', f4(E.pF(F, wa.q, e.df_r))], ['R-squared', f4(r2)], ['Adj R-squared', f4(ar2)], ['Root MSE', rm]], rw = Math.max(6, ...right.map(x => x[1].length)), left = [e.title, 'Absorbed variable: ' + this.abbr(av, 24)];
     e.head = [...right.map((x, q) => (left[q] || '').padEnd(58 - rw) + x[0].padEnd(18) + '= ' + R(x[1], rw)), ''];
     if (vc.G) vc.clv.forEach((v, j) => e.head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[j]) + ' clusters in ' + v + ')').padStart(78)));
     if (wt === 'aw' || wt === 'pw') { const t = D.w.reduce((a, v) => a + v, 0); if (wt === 'aw') e.head.unshift('(sum of wgt is ' + (Math.abs(t - Math.round(t)) < 1e-9 * Math.abs(t) ? this.fmtN(Math.round(t)) : String(Number(t.toPrecision(9)))) + ')', ''); }
@@ -236,84 +300,140 @@
       return { j, i, c, se, t, p, lo: c - crit * se, hi: c + crit * se };
     });
   }
-  // the tables: o = { rows (of czPairs), lab (levels), g (the factor), y (the outcome's label or ''), mc, lvl, show ('effects' |
-  // 'pv' | 'ci' | ''), sort, z, means: { M, se, mean } or null }
+  // the tables: o = { rows (of czPairs), lab (levels), g (the factor), y (the outcome's label or ''), eq (the equation's name or ''),
+  // mc, lvl, alpha, show ('effects' | 'pv' | 'ci' | ''), sort, groups, z, means: { M, se, crit, mean } or null }
+  // build .154: Stata 19's own columns: an interval without the tests stands one place further in, a label column as wide as its
+  // labels need while the line keeps 79 characters (29 with intervals, 13 with intervals and tests), a longer label cut with ..
   czPairTable(o) {
     const R = this.czR, G = v => this.stataG(v), ML = { noadjust: 'Unadjusted', bonferroni: 'Bonferroni', sidak: 'Sidak', scheffe: 'Scheffe', tukey: 'Tukey', snk: 'SNK', duncan: 'Duncan', dunnett: 'Dunnett' }[o.mc], out = [], zc = o.z ? 'z' : 't';
-    const cen = (s, w) => { const l = Math.max(0, Math.floor((w - s.length) / 2)); return (' '.repeat(l) + s).padEnd(w); }, ciH = '     [' + o.lvl + '% conf. interval]', gl = R(this.abbr(o.g, 12), 12);
-    if (o.mc !== 'noadjust' && o.rows) out.push('', '---------------------------', '             |    Number of', '             |  comparisons', '-------------+-------------', gl + ' |' + R(this.fmtN(o.rows.length), 13), '---------------------------');
-    if (o.means) { const line = '-'.repeat(63), sp0 = '             |' + ' '.repeat(23);
-      out.push('', line, (sp0 + '     ' + cen('Unadjusted', 20)).replace(/\s+$/, ''), R(this.abbr(o.y, 12), 12) + ' |' + R(o.means.mean, 11) + '   Std. err.' + ciH, '-------------+' + '-'.repeat(49), gl + ' |');
-      o.lab.forEach((x, j) => { const m = o.means.M[j], se = o.means.se[j], c = o.means.crit; out.push(R(this.abbr(x, 11), 11) + '  |' + R(G(m), 11) + R(G(se), 11) + R(G(m - c * se), 13) + R(G(m + c * se), 12)); }); out.push(line); }
+    const cen = (t, w) => ' '.repeat(Math.max(0, Math.floor((w - t.length) / 2))) + t, ciH = '     [' + o.lvl + '% conf. interval]', cut = (t, w) => t.length <= w ? t : t.slice(0, w - 2) + '..', mxl = Math.max(...o.lab.map(t => t.length)), g = o.g;
+    const top = (W, body, l1, l2) => { const line = '-'.repeat(W + 2 + body); out.push('', line, ...(l1 ? [' '.repeat(W + 1) + '|' + l1] : []), R(cut(o.y, W), W) + ' |' + l2, '-'.repeat(W + 1) + '+' + '-'.repeat(body), ...(o.eq ? [cut(o.eq, W + 1).padEnd(W + 1) + '|'] : []), R(cut(g, W), W) + ' |'); return line; };
+    if (o.mc !== 'noadjust' && (o.show || o.groups)) { const W = Math.max(12, g.length), line = '-'.repeat(W + 15), sp0 = ' '.repeat(W + 1) + '|'; out.push('', line, sp0 + '    Number of', sp0 + '  comparisons', '-'.repeat(W + 1) + '+' + '-'.repeat(13), ...(o.eq ? [o.eq.padEnd(W + 1) + '|'] : []), R(g, W) + ' |' + R(this.fmtN(o.rows.length), 13), line); }
+    const ord = o.means ? o.means.M.map((_, j) => j) : []; if (o.sort) ord.sort((p, q) => o.means.M[p] - o.means.M[q]);
+    if (o.means && !o.means.hide) { const W = Math.max(12, Math.min(29, Math.max(mxl + 1, g.length))), line = top(W, 48, ' '.repeat(23) + '     ' + cen('Unadjusted', 20), R(o.means.mean, 11) + '   Std. err.' + ciH);
+      ord.forEach(j => { const m = o.means.M[j], se = o.means.se[j], c = o.means.crit; out.push(R(cut(o.lab[j], W - 1), W - 1) + '  |' + R(G(m), 11) + R(G(se), 11) + R(G(m - c * se), 14) + R(G(m + c * se), 12)); }); out.push(line); }
+    if (o.groups) { const { M, se } = o.means, let0 = this.czGroups(M, o.rows, o.alpha), nl = let0.n, gw = Math.max(10, nl + 1), W = Math.max(12, Math.min(29, Math.max(mxl + 1, g.length))), line = top(W, 22 + gw, R(ML, 22 + gw), R(o.means.mean, 11) + '   Std. err.' + R('groups', 9));
+      ord.forEach(j => out.push(R(cut(o.lab[j], W - 1), W - 1) + '  |' + R(G(M[j]), 11) + R(G(se[j]), 11) + R(let0.t[j], gw))); out.push(line);
+      const words = ('Note: ' + (o.means.mean === 'Mean' ? 'Means' : 'Margins') + ' sharing a letter in the group label are not significantly different at the ' + +(100 * o.alpha).toFixed(2) + '% level.').split(' '), note = ['']; for (const w of words) { const q = note[note.length - 1]; if (q && (q + ' ' + w).length > line.length) note.push('      ' + w); else note[note.length - 1] = q ? q + ' ' + w : w; } out.push(...note); }
     if (o.show) {
-      const ab = x => this.abbr(x, 11), rows = o.sort ? o.rows.slice().sort((p, q) => p.c - q.c) : o.rows, full = rows.map(q => o.lab[q.j] + ' vs ' + o.lab[q.i]), mx = Math.max(...full.map(t => t.length)), rest = o.show === 'effects' ? 66 : o.show === 'ci' ? 51 : 41;
-      // a table without the test columns leaves room for "A vs B" on one line; else a long pair is written on three lines
-      const W = mx + 1 <= 12 ? 12 : mx + 1 + rest <= 78 ? mx + 1 : 12, wide = W + rest, x0 = W - 12, line = '-'.repeat(wide);
-      let l1 = ' '.repeat(W + 1) + '|' + ' '.repeat(23); if (o.show !== 'ci') l1 = l1.padEnd(46 + x0 - Math.floor(ML.length / 2)) + ML; if (o.show !== 'pv') l1 = l1.padEnd(53 + x0 + (o.show === 'ci' ? -16 : 0)) + '     ' + cen(ML, 20);
-      out.push('', line, l1.replace(/\s+$/, ''), R(this.abbr(o.y, W), W) + ' |   Contrast   Std. err.' + (o.show !== 'ci' ? '      ' + zc + '    P>|' + zc + '|' : '') + (o.show !== 'pv' ? ciH : ''), '-'.repeat(W + 1) + '+' + '-'.repeat(wide - W - 2), R(this.abbr(o.g, W), W) + ' |');
-      rows.forEach((q, r) => { const nums = R(G(q.c), 11) + R(G(q.se), 11) + (o.show !== 'ci' ? R(Number.isFinite(q.t) ? q.t.toFixed(2) : '.', 9) + R(Number.isFinite(q.p) ? q.p.toFixed(3) : '.', 8) : '') + (o.show !== 'pv' ? R(G(q.lo), 13) + R(G(q.hi), 12) : '');
-        if (full[r].length < W) out.push(R(full[r], W - 1) + '  |' + nums); else out.push(R(ab(o.lab[q.j]), W - 1) + '  |', R('vs', W - 1) + '  |', R(ab(o.lab[q.i]), W - 1) + '  |' + nums); });
+      const rows = o.sort ? o.rows.slice().sort((p, q) => p.c - q.c) : o.rows, ps = t => t.includes('#') ? '(' + t + ')' : t, full = rows.map(q => ps(o.lab[q.j]) + ' vs ' + ps(o.lab[q.i])), mx = Math.max(...full.map(t => t.length)), body = o.show === 'effects' ? 64 : o.show === 'ci' ? 48 : 39, maxW = 77 - body;
+      // "A vs B" on one line where the table stays within 79 characters; else a long pair is written on three lines
+      const W = Math.max(12, Math.min(maxW, Math.max(g.length, mx + 1 <= maxW ? mx + 1 : mxl + 1)));
+      let l1 = ' '.repeat(23); if (o.show !== 'ci') l1 = l1.padEnd(33 - Math.ceil(ML.length / 2)) + ML; if (o.show !== 'pv') l1 = l1.padEnd(o.show === 'ci' ? 28 : 44) + cen(ML, 20);
+      const line = top(W, body, l1, '   Contrast   Std. err.' + (o.show !== 'ci' ? '      ' + zc + '    P>|' + zc + '|' : '') + (o.show !== 'pv' ? ciH : ''));
+      rows.forEach((q, r) => { const nums = R(G(q.c), 11) + R(G(q.se), 11) + (o.show !== 'ci' ? R(Number.isFinite(q.t) ? q.t.toFixed(2) : '.', 9) + R(Number.isFinite(q.p) ? q.p.toFixed(3) : '.', 8) : '') + (o.show !== 'pv' ? R(G(q.lo), o.show === 'ci' ? 14 : 13) + R(G(q.hi), 12) : ''), ab = t => R(cut(ps(t), W - 1), W - 1) + '  |';
+        if (full[r].length < W) out.push(R(full[r], W - 1) + '  |' + nums); else out.push(ab(o.lab[q.j]), R('vs', W - 1) + '  |', ab(o.lab[q.i]) + nums); });
       out.push(line);
     }
     return out;
+  }
+  // build .154: pwcompare, groups: a letter for every set of margins, next to one another in size, of which no two differ at the
+  // level; the letters go to the largest sets first, then by size of the margins (the examples of [R] pwcompare and pwmean)
+  czGroups(M, rows, alpha) {
+    const k = M.length, o = M.map((_, j) => j).sort((p, q) => M[p] - M[q]), pv = new Map(); rows.forEach(q => { pv.set(q.j + ',' + q.i, q.p); pv.set(q.i + ',' + q.j, q.p); });
+    let sets = []; for (let a = 0; a < k; a++) { let b = a; while (b + 1 < k && o.slice(a, b + 1).every(j => !(pv.get(j + ',' + o[b + 1]) <= alpha))) b++; if (b > a && !(sets.length && sets[sets.length - 1].b >= b)) sets.push({ a, b }); }
+    sets = sets.map((q, i) => ({ ...q, i })).sort((p, q) => (q.b - q.a) - (p.b - p.a) || p.i - q.i); const t = M.map((_, j) => { const r = o.indexOf(j); return sets.map((q, i) => r >= q.a && r <= q.b ? String.fromCharCode(65 + i % 26) : ' ').join(''); });
+    return { n: sets.length, t };
   }
   // pwcompare factor [, mcompare() effects cieffects pveffects cimargins sort level(#)] after a model ([R] pwcompare): the
   // factor's margins with the other factors balanced, and every difference between them
   czPwcompare(s) {
     let msg = ''; const e = this.ceE(m => { msg = m; }); if (!e || !e.b || e.minimal) return this.ceFail(msg || 'pwcompare after ' + (e ? e.cmd : 'that model') + ' is not available here. Nothing was run.');
     const ci = this.cxTopComma(s), OL = this.ceOptList(ci >= 0 ? s.slice(ci + 1) : ''), body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, '').trim(), has = r => OL.some(o => r.test(o.k));
-    const bad = OL.find(o => !/^(mcomp(a(re?)?)?|eff(e(c(ts?)?)?)?|cieff(e(c(ts?)?)?)?|pveff(e(c(ts?)?)?)?|cimargins?|sort|level|asbal(anced)?)$/.test(o.k)); if (bad) return this.ceFail('pwcompare, ' + bad.k + (bad.v === true ? '' : '()') + ' is not available here (mcompare(), effects, cieffects, pveffects, cimargins, sort and level() are). Nothing was run.');
-    if (!body || /\s|#|\|/.test(body)) return this.ceFail('pwcompare takes one factor variable of the model here:  pwcompare group, effects. Nothing was run.');
-    let p; try { p = this.ceParseTerms([/\./.test(body) ? body : 'i.' + body])[0].parts[0]; } catch (er) { return this.ceFail(String(er.message || er)); }
-    const v = p.v, own = e.cols.filter(c => c.parts && c.parts.some(q => q.v === v)); if (!own.some(c => c.parts.some(q => q.f && q.v === v))) return this.ceFail(v + ' is not a factor variable of the last model');
-    if (own.some(c => c.parts.some(q => !q.f))) return this.ceFail(v + ' interacts with a continuous variable in the model: its differences depend on that variable. Use  margins ' + v + ', at(…)  instead. Nothing was run.');
-    if (e.family === 'ordinal') return this.ceFail('pwcompare after ' + e.cmd + ' is not available here. Nothing was run.');
+    const bad = OL.find(o => !/^(mcomp(a(re?)?)?|eff(e(c(ts?)?)?)?|cieff(e(c(ts?)?)?)?|pveff(e(c(ts?)?)?)?|cimargins?|gr(o(u(ps?)?)?)?|sort|level|asbal(anced)?)$/.test(o.k)); if (bad) return this.ceFail('pwcompare, ' + bad.k + (bad.v === true ? '' : '()') + ' is not available here (mcompare(), effects, cieffects, pveffects, cimargins, groups, sort and level() are). Nothing was run.');
+    if (!body || /\s|##|\|/.test(body)) return this.ceFail('pwcompare takes one term of the model here:  pwcompare group, effects  or  pwcompare a#b. Nothing was run.');
+    let tp; try { tp = this.ceParseTerms([/#/.test(body) || /\./.test(body) ? body : 'i.' + body])[0].parts; } catch (er) { return this.ceFail(String(er.message || er)); }
+    // build .154: a term may be an interaction of factors (its cells are compared); a factor that also interacts with a continuous
+    // variable is compared where that variable is 0, as Stata's marginal linear predictions are
+    const p = tp[0], vs = tp.map(q => q.v), v = vs.join('#'), own = e.cols.filter(c => c.parts && c.parts.some(q => vs.includes(q.v))); if (tp.some(q => !q.f || !own.some(c => c.parts.some(r => r.f && r.v === q.v)))) return this.ceFail(v + ' is not a factor variable of the last model');
+    const atZero = own.some(c => c.parts.some(q => !q.f));
+    if (e.family === 'ordinal' || e.family === 'mlogit') return this.ceFail('pwcompare after ' + e.cmd + ' is not available here. Nothing was run.');
     const mc = this.czMcName((OL.find(o => /^mcomp/.test(o.k)) || {}).v); if (!mc) return this.ceFail('mcompare(' + OL.find(o => /^mcomp/.test(o.k)).v + ') is not a method pwcompare knows: noadjust, bonferroni, sidak, scheffe, tukey, snk, duncan or dunnett');
     if (/^(tukey|snk|duncan|dunnett)$/.test(mc) && (!/^(regress|anova)$/.test(e.cmd) || e.vce !== 'ols')) return this.ceFail('mcompare(' + mc + ') is allowed only after regress and anova without vce(robust) or vce(cluster)');
     const lvO = OL.find(o => o.k === 'level'), lvl = lvO ? Number(lvO.v) : +(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2); if (!(lvl >= 10 && lvl <= 99.99)) return this.ceFail('level() takes a confidence level between 10 and 99.99');
-    const levOf = x => { const a = this.ceFac(x).a, t = new Set(); for (let i = 0; i < a.length; i++) if (e.sample[i] && this.ceOk(a[i])) t.add(a[i]); return [...t].sort((q, r) => typeof q === 'number' && typeof r === 'number' ? q - r : String(q) < String(r) ? -1 : 1); }, cache = {}, L = x => cache[x] || (cache[x] = levOf(x)), lev = L(v), k = lev.length;
+    const levOf = x => { const a = this.ceFac(x).a, t = new Set(); for (let i = 0; i < a.length; i++) if (e.sample[i] && this.ceOk(a[i])) t.add(a[i]); return [...t].sort((q, r) => typeof q === 'number' && typeof r === 'number' ? q - r : String(q) < String(r) ? -1 : 1); }, cache = {}, L = x => cache[x] || (cache[x] = levOf(x)), lev = vs.reduce((t, x) => t.flatMap(a => L(x).map(b => [...a, b])), [[]]), k = lev.length;
     if (k < 2) return this.ceFail(v + ' has one level in the estimation sample');
     if (own.some(c => c.parts.length > 1 && c.empty) || own.some(c => c.parts.length > 1 && c.omit === 'o')) return this.ceFail('pwcompare: a combination of ' + v + ' with another factor has no observations, so its margins are not estimable. Nothing was run.');
-    const contX = e.cols.some(c => c.parts && c.parts.some(q => !q.f)), cim = has(/^cimarg/); if (cim && contX) return this.ceFail('pwcompare, cimargins with continuous predictors in the model is not available here (use margins ' + v + '). Nothing was run.');
+    const contX = e.cols.some(c => c.parts && c.parts.some(q => !q.f)), cim = has(/^cimarg/), grp = has(/^gr/); if ((cim || grp) && contX) return this.ceFail('pwcompare, ' + (cim ? 'cimargins' : 'groups') + ' with continuous predictors in the model is not available here (use margins ' + v + '). Nothing was run.');
     // the margins as combinations of the coefficients: the factor at a level, every other factor's levels weighing the same
-    const P = e.cols.length, Lm = lev.map(x => { const g = new Float64Array(P); e.cols.forEach((c, r) => { if (!c.parts || c.omit || c.parts.some(q => !q.f)) return; g[r] = c.parts.reduce((t, q) => t * (q.v === v ? (q.code === x ? 1 : 0) : 1 / L(q.v).length), 1); }); return g; });
+    const P = e.cols.length, Lm = lev.map(x => { const g = new Float64Array(P); e.cols.forEach((c, r) => { if (!c.parts || c.omit || c.parts.some(q => !q.f)) return; g[r] = c.parts.reduce((t, q) => { const at = vs.indexOf(q.v); return t * (at >= 0 ? (q.code === x[at] ? 1 : 0) : 1 / L(q.v).length); }, 1); }); return g; });
     const M = Lm.map(g => g.reduce((t, q, r) => t + q * e.b[r], 0)), seOf = g => Math.sqrt(Math.max(0, this.ceQuad(e.V, g))), df = e.df_r > 0 ? e.df_r : 0;
-    let base = lev.indexOf(this.ceBaseOf(e, v, lev)); if (p.base != null) { base = p.base === 'first' ? 0 : p.base === 'last' ? k - 1 : p.base[0] === '#' ? Number(p.base.slice(1)) - 1 : lev.indexOf(Number(p.base)); if (!(base >= 0 && base < k)) return this.ceFail('level ' + p.base + ' of ' + v + ' not found in the estimation sample'); } if (base < 0) base = 0;
-    const alpha = 1 - lvl / 100, rows = this.czPairs({ M, se: (j, i) => seOf(Lm[j].map((q, r) => q - Lm[i][r])), df, mc, alpha, base }), show = has(/^eff/) ? 'effects' : has(/^pveff/) ? 'pv' : cim && !has(/^cieff/) ? '' : 'ci', lab = lev.map(x => this.ceLevLab(v, x));
-    const out = ['', 'Pairwise comparisons of marginal linear predictions', '', 'Margins: asbalanced', ...this.czPairTable({ rows: show ? rows : null, lab, g: v, y: '', mc, lvl, show, sort: has(/^sort$/), z: !df, means: cim ? { M, se: Lm.map(seOf), crit: this._E.critInv(alpha, df), mean: 'Margin' } : null })];
+    const lev0 = L(p.v), bs = x => (x < 0 || vs.length > 1 ? 0 : x); let base = bs(lev0.indexOf(this.ceBaseOf(e, p.v, lev0))); if (p.base != null && vs.length === 1) { base = p.base === 'first' ? 0 : p.base === 'last' ? k - 1 : p.base[0] === '#' ? Number(p.base.slice(1)) - 1 : lev0.indexOf(Number(p.base)); if (!(base >= 0 && base < k)) return this.ceFail('level ' + p.base + ' of ' + v + ' not found in the estimation sample'); } if (base < 0) base = 0;
+    const alpha = 1 - lvl / 100, rows = this.czPairs({ M, se: (j, i) => seOf(Lm[j].map((q, r) => q - Lm[i][r])), df, mc, alpha, base }), show = has(/^eff/) ? 'effects' : has(/^pveff/) ? 'pv' : (cim || grp) && !has(/^cieff/) ? '' : 'ci', lab = lev.map(x => x.map((c, j) => this.ceLevLab(vs[j], c)).join('#'));
+    const out = ['', 'Pairwise comparisons of marginal linear predictions', '', 'Margins: asbalanced', ...this.czPairTable({ rows, lab, g: v, y: '', eq: /^(regress|anova|areg)$/.test(e.cmd) ? '' : e.depvar, mc, lvl, alpha, show, groups: grp, sort: has(/^sort$/), z: !df, means: cim || grp ? { M, se: Lm.map(seOf), crit: this._E.critInv(alpha, df), mean: 'Margin', hide: !cim } : null })];
     this._cpR = Object.assign({ k_terms: 1, level: lvl }, df ? { df_r: df } : {});
-    return this.ceDone(s, out.join('\n'), 'pairs(emmeans::emmeans(m, ~ ' + v + ')' + (mc === 'dunnett' ? '' : ', adjust = "' + ({ noadjust: 'none', bonferroni: 'bonferroni', sidak: 'sidak', scheffe: 'scheffe', tukey: 'tukey' }[mc] || 'none') + '"') + ')' + (mc === 'dunnett' ? '   # against one control: emmeans::contrast(…, "trt.vs.ctrl", adjust = "mvt")' : ''), 'pwcompare ' + v + ' · ' + rows.length + ' comparisons');
+    return this.ceDone(s, out.join('\n'), 'pairs(emmeans::emmeans(m, ~ ' + vs.join(' * ') + ')' + (mc === 'dunnett' ? '' : ', adjust = "' + ({ noadjust: 'none', bonferroni: 'bonferroni', sidak: 'sidak', scheffe: 'scheffe', tukey: 'tukey' }[mc] || 'none') + '"') + ')' + (mc === 'dunnett' ? '   # against one control: emmeans::contrast(…, "trt.vs.ctrl", adjust = "mvt")' : ''), 'pwcompare ' + v + ' · ' + rows.length + ' comparisons' + (atZero ? ', at 0 of the continuous variable it interacts with (at another value: margins ' + v + ', at(…))' : ''));
   }
 
   // ---------- anova with covariates and interactions (anova y a##c.x, anova y a##b c.x) ([R] anova) ----------
   // partial sums of squares: each term's columns (factors in effect coding, so a main effect averages over the levels of the
   // factors it interacts with) tested in the full model, as Stata does; with a#c.x in the model, a is compared at x = 0
   czAnova(s, toks) {
-    const sp = this.ceSpecOf(s), R = this.czR; if (sp.wv) throw new Error('weights are not available with this anova here. Nothing was run.');
+    const f = this.czAnovaFit(s), { e, T, tss, rss, K, dfR, D } = f, txt = this.asAnovaText(T, tss - rss, K - 1, rss, dfR); this._ceE = e; this._ceLast = { kind: 'ce', cmd: 'anova' }; this._cpR = null;
+    return this.ceDone(s, (e.sumw ? '(sum of wgt is ' + e.sumw + ')\n' : '') + txt.replace(/\n+$/, ''), 'options(contrasts = c("contr.sum", "contr.poly"))\ncar::Anova(lm(' + D.dep + ' ~ ' + D.terms.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') + ', data = df' + (D.w ? ', weights = w' : '') + '), type = "III")', 'Analysis of variance · N = ' + this.fmtN(e.N));
+  }
+  // build .154: the sums of squares with their terms, kept in e() for test after anova and for regress, which shows the same model;
+  // analytic and frequency weights
+  czAnovaFit(s) {
+    const sp = this.ceSpecOf(s); if (sp.wt === 'pw' || sp.wt === 'iw') throw new Error((sp.wt === 'pw' ? 'p' : 'i') + 'weights not allowed');
     const pre = t => t.split(/(##?)/).map(q => /^#/.test(q) || /^[a-z]+\w*\./i.test(q) ? q : 'i.' + q).join('');
     sp.toks = [sp.toks[0], ...sp.toks.slice(1).flatMap(t => /[*?~]|^[A-Za-z_]\w*-[A-Za-z_]\w*$/.test(t) ? this.cxVarlist(t).vars : [t]).map(pre)]; sp.OL = [];
-    const D = this.ceDesign(sp, { cons: true }), n = D.y.length, terms = D.terms, lv = {}, f2 = v => this.ceFac(v).a;
+    const D = this.ceDesign(sp, { cons: true }), n = D.y.length, terms = D.terms, lv = {}, f2 = v => this.ceFac(v).a, sw = D.w ? D.w.reduce((t, v) => t + v, 0) : n, W = D.w ? Float64Array.from(D.w, v => sp.wt === 'fw' ? v : v * n / sw) : null, wi = i => W ? W[i] : 1, N = sp.wt === 'fw' ? sw : n;
     for (const t of terms) for (const p of t.parts) if (p.f && !lv[p.v]) { const st = new Set(D.rows.map(i => f2(p.v)[i])); lv[p.v] = [...st].sort((a, b) => typeof a === 'number' && typeof b === 'number' ? a - b : String(a) < String(b) ? -1 : 1); }
     const cols = [{ t: -1, f: () => 1 }]; terms.forEach((t, ti) => { let cs = [() => 1]; for (const p of t.parts) { const old = cs; if (!p.f) { const a = this.ceNumA(p.v); cs = old.map(g => i => g(i) * a[i]); } else { const a = f2(p.v), L = lv[p.v], last = L[L.length - 1]; cs = L.slice(0, -1).flatMap(x => old.map(g => i => g(i) * (a[i] === x ? 1 : a[i] === last ? -1 : 0))); } } cs.forEach(f => cols.push({ t: ti, f })); });
-    const K = cols.length, qr = this._E.lsqQR(K), Z = D.rows.map(i => Float64Array.from(cols, c => c.f(i))); Z.forEach((x, i) => qr.add(x, D.y[i], 1)); const q = qr.solve(1e-10);
+    const K = cols.length, qr = this._E.lsqQR(K), Z = D.rows.map(i => Float64Array.from(cols, c => c.f(i))); Z.forEach((x, i) => qr.add(x, D.y[i], wi(i))); const q = qr.solve(1e-10);
     if (q.aliased && q.aliased.length) throw new Error('this design has empty cells or terms that repeat one another; partial sums of squares for it are not available here. Nothing was run.');
-    let yb = 0; D.y.forEach(v => { yb += v / n; }); let rss = 0, tss = 0; Z.forEach((x, i) => { let t = D.y[i]; for (let j = 0; j < K; j++) t -= x[j] * q.b[j]; rss += t * t; tss += (D.y[i] - yb) ** 2; });
-    const dfR = n - K; if (!(dfR > 0)) throw new Error('insufficient observations'); const s2 = rss / dfR;
+    let yb = 0; D.y.forEach((v, i) => { yb += wi(i) * v / N; }); let rss = 0, tss = 0; Z.forEach((x, i) => { let t = D.y[i]; for (let j = 0; j < K; j++) t -= x[j] * q.b[j]; rss += wi(i) * t * t; tss += wi(i) * (D.y[i] - yb) ** 2; });
+    const dfR = N - K; if (!(dfR > 0)) throw new Error('insufficient observations'); const s2 = rss / dfR;
     const T = terms.map((t, ti) => { const js = cols.map((c, j) => j).filter(j => cols[j].t === ti), iv = this.ceInvsym(js.map(a => js.map(b => q.inv[a][b])), 1e-12); let ss = 0; js.forEach((a, x) => js.forEach((b, y) => { ss += q.b[a] * iv.inv[x][y] * q.b[b]; })); const F = ss / js.length / s2; return [t.parts.map(p => p.v).join('#'), ss, js.length, F, this._E.pF(F, js.length, dfR)]; });
-    const e = this.czAnovaE(s, sp, D);
-    const txt = this.asAnovaText(T, tss - rss, K - 1, rss, dfR); this._ceE = e; this._ceLast = { kind: 'ce', cmd: 'anova' }; this._cpR = null;
-    return this.ceDone(s, txt.replace(/\n+$/, ''), 'options(contrasts = c("contr.sum", "contr.poly"))\ncar::Anova(lm(' + D.dep + ' ~ ' + terms.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') + ', data = df), type = "III")', 'Analysis of variance · N = ' + this.fmtN(n));
+    const e = this.czAnovaE(s, sp, D, W, N); e.aov = { T, terms: terms.map(t => t.parts.map(p => p.v)) };
+    if (sp.wt && sp.wt !== 'fw') e.sumw = (v => Number.isInteger(v) ? this.fmtN(v) : this.stataG(v))(Number(sw.toPrecision(Math.max(4, Math.floor(Math.log10(sw)) + 1))));   // build .154: anova prints the sum in 6 columns (228.1, 5,419), regress with 9 digits
+    return { e, T, tss, rss, K, dfR, D };
   }
-  // the model behind an anova as e(), for pwcompare, margins, lincom and predict
-  czAnovaE(s, sp, D) {
-    const k = D.est.length, n = D.y.length, qr = this._E.lsqQR(k); D.X.forEach((x, i) => qr.add(x, D.y[i], 1)); const q = qr.solve(1e-11); let rss = 0, yb = 0, tss = 0; D.y.forEach(v => { yb += v / n; });
-    D.X.forEach((x, i) => { let t = D.y[i]; for (let j = 0; j < k; j++) t -= x[j] * q.b[j]; rss += t * t; tss += (D.y[i] - yb) ** 2; }); const s2 = rss / (n - k);
-    return { cmd: 'anova', title: 'Analysis of variance', depvar: D.dep, ...this.ceMakeE(D, Float64Array.from(q.b), q.inv.map(r => Float64Array.from(r, v => v * s2))), N: n, df_r: n - k, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: null, wtype: '', vce: 'ols', vcetype: '', level: 95, notes: [], rss, mss: tss - rss, rmse: Math.sqrt(s2), ll: -0.5 * n * (Math.log(2 * Math.PI) + Math.log(rss / n) + 1), ll0: -0.5 * n * (Math.log(2 * Math.PI) + Math.log(tss / n) + 1) };
+  // the model behind an anova as e(), for pwcompare, margins, lincom, predict and regress
+  czAnovaE(s, sp, D, W, N) {
+    const k = D.est.length, n = N || D.y.length, wi = i => W ? W[i] : 1, qr = this._E.lsqQR(k); D.X.forEach((x, i) => qr.add(x, D.y[i], wi(i))); const q = qr.solve(1e-11); let rss = 0, yb = 0, tss = 0; D.y.forEach((v, i) => { yb += wi(i) * v / n; });
+    D.X.forEach((x, i) => { let t = D.y[i]; for (let j = 0; j < k; j++) t -= x[j] * q.b[j]; rss += wi(i) * t * t; tss += wi(i) * (D.y[i] - yb) ** 2; }); const s2 = rss / (n - k);
+    const e = { cmd: 'anova', title: 'Analysis of variance', depvar: D.dep, ...this.ceMakeE(D, Float64Array.from(q.b), q.inv.map(r => Float64Array.from(r, v => v * s2))), N: n, df_r: n - k, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: W ? (() => { const a = new Float64Array(this._raw.n); D.rows.forEach((i, r) => { a[i] = W[r]; }); return a; })() : null, wtype: sp.wt === 'fw' ? 'fweight' : sp.wt ? 'aweight' : '', vce: 'ols', vcetype: '', level: 95, notes: [], rss, mss: tss - rss, rmse: Math.sqrt(s2), ll: -0.5 * n * (Math.log(2 * Math.PI) + Math.log(rss / n) + 1), ll0: -0.5 * n * (Math.log(2 * Math.PI) + Math.log(tss / n) + 1) };
+    e.head = this.ceAovHead(e.mss, rss, k - 1, n - k, n); return e;
   }
   // an anova fitted by the Tests page: its e() is worked out when a later command asks for it
-  czAnovaLazy(cmdline) {
-    try { const sp = this.ceSpecOf(cmdline); if (sp.wv) return null; const pre = t => t.split(/(##?)/).map(q => /^#/.test(q) || /^[a-z]+\w*\./i.test(q) ? q : 'i.' + q).join(''); sp.OL = [];
-      sp.toks = [sp.toks[0], ...sp.toks.slice(1).flatMap(t => /[*?~]|^[A-Za-z_]\w*-[A-Za-z_]\w*$/.test(t) ? this.cxVarlist(t).vars : [t]).map(pre)]; return this.czAnovaE(cmdline, sp, this.ceDesign(sp, { cons: true })); } catch (er) { return null; }
+  czAnovaLazy(cmdline) { try { return this.czAnovaFit(cmdline).e; } catch (er) { return null; } }
+  // build .154: test term after anova prints the term's row of the anova table ([R] anova postestimation); false: not whole terms
+  czAnovaTest(s, e) {
+    const body = s.replace(/^\w+\s*/, '').trim(); if (!e.aov || !body || /[=(),\[\]]|\d\.|\bo\./.test(body)) return false;
+    const T = body.split(/\s+/), key = t => t.split('#').map(q => this.cxVarFind(q.replace(/^[ic]\./i, '')) || q).sort().join('#'), hit = T.map(t => e.aov.terms.findIndex(p => p.slice().sort().join('#') === key(t))); if (hit.some(j => j < 0)) throw new Error(T[hit.findIndex(j => j < 0)] + ' is not a term of the last anova: ' + e.aov.T.map(t => t[0]).join(', '));
+    if (T.length > 1) throw new Error('test after anova takes one term at a time here:  test ' + T[0] + '. Nothing was run.');
+    const t = e.aov.T[hit[0]], all = this.asAnovaText([t], e.mss, e.rank - 1, e.rss, e.df_r).split('\n'), at = all.findIndex(l => /^\s+Source \|/.test(l)), pick = r => all.find(l => l.startsWith(r)), nm = String(t[0]).padStart(24) + ' |', re = 'Residual'.padStart(24) + ' |';
+    this._cpR = { p: t[4], F: t[3], df: t[2], ss: t[1], rss: e.rss, df_r: e.df_r };
+    return this.ceDone(s, ['', all[at], all[at + 1], pick(nm), pick(re)].join('\n'), '# the row of ' + t[0] + ' in car::Anova(m, type = "III")', 'test ' + t[0]);
+  }
+
+  // ---------- misstable summarize | patterns [varlist] [if], all showzeros frequency asis ([R] misstable) ----------
+  // build .154: Stata's own tables (they were the Missing-data page's)
+  czMisstable(s) {
+    const raw = this._raw, R = this.czR, G = v => this.stataG(v), P = this.cxSplit(s), O = this.cxOpts(P.opt), T = P.toks, sub = String(T[0] || '').toLowerCase();
+    const sum = /^sum(m(a(r(i(ze?)?)?)?)?)?$/.test(sub), pat = /^pat(t(e(r(ns?)?)?)?)?$/.test(sub); if (!sum && !pat) return this.ceFail('misstable: use  misstable summarize [varlist]  or  misstable patterns [varlist]' + (/^(tree|nest)/.test(sub) ? ' (' + sub + ' is not available here)' : '') + '. Nothing was run.');
+    const okO = sum ? ['all', 'showzeros'] : ['frequency', 'freq', 'asis', 'bypatterns', 'bypat'], bad = Object.keys(O).find(k => !okO.includes(k)); if (bad) return this.ceFail('misstable ' + sub + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.');
+    const L = T.length > 1 ? this.cxVarlist(T.slice(1).join(' ')) : { vars: raw.names.slice(), bad: [] }; if (L.bad.length) return this.ceFail('variable ' + L.bad[0] + ' not found');
+    let conds = []; if (P.ifs) { const r = this.stataConds(P.ifs); if (r.err) return this.ceFail(r.err); conds = r.conds; }
+    const mk = this.cxMaskFor(conds), rows = []; for (let i = 0; i < raw.n; i++) if (!mk || mk[i]) rows.push(i);
+    const num = L.vars.filter(v => { const c = raw.cols[raw.names.indexOf(v)]; return c && c.k === 'n'; }), A = num.map(v => { const a = this.ceNumA(v), u = new Set(); let m = 0, lo = Infinity, hi = -Infinity; for (const i of rows) { const x = a[i]; if (!Number.isFinite(x)) { m++; continue; } u.add(x); if (x < lo) lo = x; if (x > hi) hi = x; } return { v, a, m, u: u.size, lo, hi, n: rows.length - m }; }), miss = A.filter(q => q.m), out = [];
+    const rr = 'colSums(is.na(df[c(' + num.map(v => JSON.stringify(v)).join(', ') + ')]))';
+    if (sum) {
+      const show = O.all ? A : miss; if (!show.length) return this.ceDone(s, '(variables nonmissing or string)', rr, 'misstable summarize');
+      const c = v => v ? this.fmtN(v) : O.showzeros ? '0' : '', q9 = v => R(v > 500 ? '>500' : this.fmtN(v), 7);
+      out.push(' '.repeat(63) + 'Obs<.', ' '.repeat(48) + '+' + '-'.repeat(30), ' '.repeat(15) + '|' + ' '.repeat(32) + '| Unique', '      Variable |     Obs=.     Obs>.     Obs<.  | values        Min         Max', '  -------------+--------------------------------+' + '-'.repeat(30));
+      for (const x of show) out.push(R(this.abbr(x.v, 12), 14) + ' |' + R(c(x.m), 10) + R(c(0), 10) + R(c(x.n), 10) + '  |' + q9(x.u) + R(x.n ? G(x.lo) : '', 11) + R(x.n ? G(x.hi) : '', 12)); out.push('  ' + '-'.repeat(77));
+      return this.ceDone(s, out.join('\n'), rr, 'misstable summarize · ' + miss.length + ' of ' + num.length + ' with missing values');
+    }
+    if (!miss.length) return this.ceDone(s, '(no missing values)', rr, 'misstable patterns');
+    const V = O.asis ? miss : miss.slice().sort((a, b) => a.m - b.m), cnt = new Map(); for (const i of rows) { const k = V.map(q => Number.isFinite(q.a[i]) ? 1 : 0).join(''); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const fq = !!(O.frequency || O.freq), all1 = '1'.repeat(V.length), by = O.bypatterns || O.bypat, zeros = k => k.split('0').length - 1, pt = [...cnt.entries()].filter(e => e[0] !== all1).sort((a, b) => by ? zeros(a[0]) - zeros(b[0]) || b[1] - a[1] : b[1] - a[1] || (a[0] < b[0] ? 1 : -1)), full = cnt.get(all1) || 0, n = rows.length;
+    const pc = k => { const v = 100 * k / n; return k && v < 1 ? '<1' : String(Math.round(v)); }, val = (k, pct) => fq ? this.fmtN(k) : pc(k) + (pct ? '%' : ''), cell = k => k.split('').map(x => '  ' + x).join(''), W = Math.max(13, 3 * V.length + 4), line = '  ------------+' + '-'.repeat(W), row = (k, m, pct) => (fq ? R(val(k), 11) + '   ' : R(val(k, pct), pct ? 10 : 9) + (pct ? '    ' : '     ')) + '|' + m;
+    out.push('    Missing-value patterns', '      (1 means complete)', '', '              |   Pattern', (fq ? '  Frequency   ' : '    Percent   ') + '|' + V.map((_, j) => R(j + 1, 3)).join(''), line, row(full, cell(all1), true), '              |', ...pt.map(e => row(e[1], cell(e[0]))), line, row(n, '', true), '');
+    let ln = '  Variables are  '; V.forEach((q, j) => { const t = '(' + (j + 1) + ') ' + q.v; if (ln.length + t.length + 2 > 78) { out.push(ln.replace(/\s+$/, '')); ln = ' '.repeat(17); } ln += t + '  '; }); out.push(ln.replace(/\s+$/, ''));
+    return this.ceDone(s, out.join('\n'), 'mice::md.pattern(df[c(' + V.map(q => JSON.stringify(q.v)).join(', ') + ')])', 'misstable patterns · ' + (pt.length + (full ? 1 : 0)) + ' patterns');
   }
 
   // oneway y g, bonferroni scheffe sidak: the row mean less the column mean over its adjusted p-value ([R] oneway)
@@ -322,7 +442,7 @@
     for (let i = 0; i < this._raw.n; i++) { if (!Number.isFinite(a[i]) || !this.ceOk(ga[i])) continue; let q = st.get(ga[i]); if (!q) st.set(ga[i], q = { n: 0, s: 0, ss: 0 }); q.n++; q.s += a[i]; }
     const lev = [...st.keys()].sort((p, q) => typeof p === 'number' && typeof q === 'number' ? p - q : String(p) < String(q) ? -1 : 1), k = lev.length; if (k < 2) return '';
     let sse = 0, N = 0; for (const q of st.values()) N += q.n; for (let i = 0; i < this._raw.n; i++) { if (!Number.isFinite(a[i]) || !this.ceOk(ga[i])) continue; const q = st.get(ga[i]); sse += (a[i] - q.s / q.n) ** 2; }
-    const df = N - k, mse = sse / df, M = lev.map(x => st.get(x).s / st.get(x).n), n = lev.map(x => st.get(x).n), vl = v => (this._raw.labels || [])[this._raw.names.indexOf(v)] || v, lab = lev.map(x => this.abbr(this.ceLevLab(g, x), 8)), cen = t => ' '.repeat(Math.max(0, Math.floor((80 - t.length) / 2))) + t, out = [];
+    const df = N - k, mse = sse / df, M = lev.map(x => st.get(x).s / st.get(x).n), n = lev.map(x => st.get(x).n), vl = v => (this._raw.labels || [])[this._raw.names.indexOf(v)] || v, cut8 = (x, t) => t.length <= 8 ? t : typeof x === 'number' ? t.slice(0, 8) : t.slice(0, 6) + '..', lab = lev.map(x => cut8(x, this.ceLevLab(g, x))), cen = t => ' '.repeat(Math.max(0, Math.ceil((76 - t.length) / 2))) + t, out = [];   // build .154: Stata cuts a value label at 8 letters, a text with ..
     const f6 = v => String(Number(v.toPrecision(6))).replace(/^(-?)0\./, '$1.');
     for (const mc of kinds) {
       const P = new Map(this.czPairs({ M, se: (j, i) => Math.sqrt(mse * (1 / n[j] + 1 / n[i])), df, mc, alpha: 0.05 }).map(q => [q.j + ',' + q.i, q]));

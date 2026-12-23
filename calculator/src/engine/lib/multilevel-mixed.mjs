@@ -70,6 +70,8 @@ export function glmmFamily(name, theta = null) {
 }
 // One pwrssUpdate from linear predictor eta0 (resp$updateMu(lp0)), with offset (X beta in the second stage) and
 // u0 = beta0 = 0 as in glmer; uOnly = Laplace stage (nAGQ = 1), joint (u, beta) = nAGQ = 0 stage. Returns the Laplace value.
+// build .154: in plain words (lme4 says "(maxstephalfit) PIRLS step-halvings failed …" and "pwrssUpdate did not converge …")
+const NOCONV = 'The multilevel model did not converge. With menbreg this happens when the counts vary no more than a Poisson model allows — try mepoisson. With other models: rescale large predictors or drop the random slope.';
 export function pirls(S, fam, th, offset, eta0, uOnly, { tol = 1e-7, maxit = 100 } = {}) {
   const { n, p, q, G, X, y, Zr, grp } = S, T = thetaT(th, q), A = new Float64Array(n * q);
   for (let i = 0; i < n; i++) for (let a = 0; a < q; a++) { let s = 0; for (let k = a; k < q; k++) s += T[k][a] * Zr[i][k]; A[i * q + a] = s; } // Λ'z
@@ -110,11 +112,11 @@ export function pirls(S, fam, th, offset, eta0, uOnly, { tol = 1e-7, maxit = 100
     if (Number.isNaN(pdev) || pdev > oldpdev) {
       for (let k = 0; k < 20 && (Number.isNaN(pdev) || pdev > oldpdev); k++) { for (let a = 0; a < G * q; a++) delu[a] = (olddelu[a] + delu[a]) / 2; if (!uOnly) for (let a = 0; a < p; a++) delb[a] = (olddelb[a] + delb[a]) / 2; pdev = lin(); }
       if (Number.isNaN(pdev)) throw new Error('PIRLS loop resulted in NaN value');
-      if (pdev - oldpdev > tol) throw new Error('(maxstephalfit) PIRLS step-halvings failed to reduce deviance in pwrssUpdate');
+      if (pdev - oldpdev > tol) throw new Error(NOCONV);
     }
     oldpdev = pdev;
   }
-  if (!cvgd) throw new Error('pwrssUpdate did not converge in (maxit) iterations');
+  if (!cvgd) throw new Error(NOCONV);
   let aic = 0; for (let i = 0; i < n; i++) aic += fam.aic(y[i], mu[i]);
   let sqrL = 0; for (let k = 0; k < G * q; k++) sqrL += delu[k] * delu[k];
   const u = () => Array.from({ length: G }, (_, j) => Array.from(delu.subarray(j * q, j * q + q)));

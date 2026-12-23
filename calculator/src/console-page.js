@@ -15,7 +15,10 @@
   cpClose() { this.setState({ cpOpen: false }); }
   // the view on screen, printed once (the Print in console button above each page)
   cpPrintView() { const d = this.descFor(); if (!d) { this.flash('Nothing on this page to print yet'); return; } this.cpArm('page'); this.setState({ conSig: '' }); this.flash('Printed in the console'); }
-  cpNote(cmd, msg, kind, raw) { const inner = this._cpInner > 0, run = !inner && cmd ? this._cpRunId : 0, typed = run ? this._cpRunText : ''; this.setState(s => ({ cpErrs: [...(s.cpErrs || []), { at: s.conLog.length, cmd, msg: msg || '', kind: kind || 'note', inner, raw: raw || '', run, typed }].slice(-300) })); }
+  // build .154: names are read as Stata reads them, capitals included; when the same name exists in other capitals, say so
+  cpCase(msg) { { const t = /^(?:variable\s+)?([ldfs]\d*)\.([\p{L}_][\p{L}\p{M}\p{N}_]*) not found$/iu.exec(String(msg || '')); if (t && this._raw && this._raw.names.includes(t[2])) return msg + '\n(this command takes no ' + t[1] + '. here: make the variable first, for example  gen ' + t[1].toLowerCase() + '_' + t[2] + ' = ' + t[1] + '.' + t[2] + ')'; }
+    const raw = this._raw, m = /^(?:variable\s+)?([\p{L}_][\p{L}\p{M}\p{N}_]*) not found$/u.exec(String(msg || '')); if (!m || !raw) return msg; const lc = m[1].toLowerCase(), o = raw.names.filter(x => x !== m[1] && x.toLowerCase() === lc); if (!o.length && this.stBadNames) o.push(...this.stBadNames().filter(x => x[1].toLowerCase() === lc).map(x => x[1])); return o.length ? msg + '\n(capital and small letters count: the data have ' + o.join(' and ') + (m[1] === lc && !/\.(dta|z?sav)$/i.test(this.state.fileName || '') ? '; rename *, lower  puts all names in small letters' : '') + ')' : msg; }
+  cpNote(cmd, msg, kind, raw) { if (kind === 'err') { this._cqErrN = (this._cqErrN || 0) + 1; msg = this.cpCase(msg); } const inner = this._cpInner > 0, run = !inner && cmd ? this._cpRunId : 0, typed = run ? this._cpRunText : ''; this.setState(s => ({ cpErrs: [...(s.cpErrs || []), { at: s.conLog.length, cmd, msg: msg || '', kind: kind || 'note', inner, raw: raw || '', run, typed }].slice(-300) })); }
   // build .111: a result of a typed command carries the command as typed (Review and the do-file show it, as Stata's)
   cpTag(entry) { const src = entry.src || this.cpSrc(); return src === 'typed' && this._cpRunText && !entry.typed ? { ...entry, typed: this._cpRunText, run: this._cpRunId } : entry; }
   cpTabName(t) { return ({ one: 'Univariate', two: 'Bivariate', corr: 'Correlation matrix', ttest: 't-tests', reg: 'Regression', plots: 'Charts', sem: 'SEM', ergm: 'Networks', text: 'Text analysis', predict: 'Predict', ts: 'Time series', data: 'Data', browse: 'Browse', analysis: 'Tests', maps: 'Maps' })[t] || 'the page'; }
@@ -25,19 +28,27 @@
     if (!inner) { const ty = String(text || '').replace(/^\s*[.>]\s*/, '').trim(); if (ty) { this._cpRunId = (this._cpRunId || 0) + 1; this._cpRunText = ty; } }
     if (inner) { this._cpInner = (this._cpInner || 0) + 1; const t0 = then; let fired = false; then = () => { if (fired) return; fired = true; this._cpInner = Math.max(0, (this._cpInner || 1) - 1); if (t0) t0(); }; }
     let s = String(text || '').replace(/^\s*[.>]\s*/, '').trim(); if (!s) { if (then) then(); return; }
+    // build .154: the last regress / logit is kept as e() before this line changes the rows in use (ereturn list and e(sample) after regress … if found no model)
+    if (this._ceLast && this._ceLast.kind === 'reg' && !this._ceLast.e) { try { this.ceE(); } catch (e) {} }
     if (!inner) { this._cpHist = (this._cpHist || []).concat([s]).slice(-300); this._cpHi = null; }
     const n0 = this.state.conLog.length; this._cpTyping = Date.now();
     // build .106: loops, macros, display, quietly / capture / by, housekeeping (src/console-more.js)
-    if (this.cqPre && !/^(\*|\/\/)/.test(s)) { if (!this._cqLoop) s = s.replace(/\/\*.*?\*\//g, ' ').replace(/\s+\/\/(?!\/).*$/, '').trim(); const pre = this.cqPre(s, then); if (pre === true) return; s = pre; if (!s) { if (then) then(); return; } }
+    if (this.cqPre && !/^(\*|\/\/)/.test(s)) { if (!this._cqLoop) s = this.cpNoComment(s); const pre = this.cqPre(s, then); if (pre === true) return; s = this.cdFvText(pre).replace(/^gr(?:a|ap|aph)?\s+(?:twoway|two|tw)\s+/i, 'twoway '); if (!s) { if (then) then(); return; } }
     else if (this._cqLoop && this.cqPre) { if (this.cqPre(s, then) === true) return; }
     if (/^(\*|\/\/)/.test(s)) { this.cpNote(s, '', 'comment'); if (then) then(); return; }
     if (/^(cls|clear\s+results)$/i.test(s)) { this.setState({ conFrom: this.state.conLog.length }); if (then) then(); return; }
-    if (/^(browse|br|edit|ed|help|h|search)\b/i.test(s)) this.setState({ cpOpen: false });
+    if (/^(browse|br|edit|ed|help|h)\b/i.test(s)) this.setState({ cpOpen: false });
     const plotSig0 = this.cqPlotSig ? this.cqPlotSig() : ''; let graphOpened = false;
     // build .145: a graph typed here is the command the Plots pane shows under the chart it opens (for a few seconds)
-    if (this.cpIsGraphCmd(s)) this._cpTypedGraph = { s, at: Date.now() };
+    if (this.cpIsGraphCmd(s)) {
+      if (this._mainEl && this.plotFlush) this.plotFlush();   // the graph before is kept under its own command
+      this._cpTypedGraph = { s, at: Date.now(), all: !!(this._cpBatch || inner) };
+      if ((this._cpBatch || inner) && this._mainEl && this.plotFlush) { const t2 = then; then = () => this.cpPlotKeep(t2); }   // build .154: in a do-file or a loop the next line waits until the Plots pane has the graph
+    }
     this.setState({ mfCmdErr: '', mfCmdOk: '' }, () => {
-      try { this.runCmdLine(s); } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e) }); }
+      // build .153: generate, replace, egen, assert and drop / keep if under by …: see the groups while they run
+      const bn = this._byNext; this._byNext = null; if (bn) { this._byCtx = bn.ctx; this._byShown = bn.shown; }
+      try { this.runCmdLine(s); } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e) }); } finally { if (bn) { this._byCtx = null; this._byShown = null; } }
       // build .153: goes on as soon as the command says it is done (ok) or refuses; it waited 90 ms every time, so a loop of 280
       // commands took half a minute. A graph, a command that opens a page and one that says nothing still get the full wait
       const t1 = Date.now(), graph = this.cpIsGraphCmd(s), quick = () => { const S = this.state; return !graph && !this._cpEngBusy && S.tab !== 'plots' && (!!S.mfCmdErr || (!!S.mfCmdOk && (!armed() || S.conLog.length > n0) && !(Date.now() < Math.max(this._cpWaitUntil || 0, this._cpAfterT || 0)))); }, armed = () => this._cpArm && Date.now() - this._cpArm < 3000; if (armed()) this._cpPaged = true;   // a page fits the model: the next line reads its results after one more drawing
@@ -92,22 +103,75 @@
     this.setState({ cpOpen: false, mfNav: '', menu: '' }, () => { if (this.cqChartSync) this.cqChartSync(); try { window.scrollTo(0, 0); } catch (e) {} });
     this.flash((d.t === 'plot' ? this.cpCmdOf(d, 'stata').split('\n').pop() : this._cpRunText || 'Graph') + ' — Ctrl+K returns to the console');
   }
+  // build .154: a do-file of five graphs left two in the Plots pane: the next line changed the chart before it was kept
+  cpPlotKeep(f) {
+    const t0 = Date.now(), w = () => { const on = Object.keys(this._plotF || {}).length; if (!on && Date.now() - t0 < 700) { setTimeout(w, 15); return; } setTimeout(() => { this.plotFlush(); if (f) f(); }, on ? 60 : 0); };
+    this.setState({}, w);   // the chart is drawn with the next drawing of the page
+  }
   // several lines in order (the do-file box): comments are echoed, /// joins a line to the next
+  // build .154: a comment between /* and */ that runs over several lines (the header of most do-files) is taken out before
+  // the lines are read; one inside a line stays for that line's own reading. Not in quotes, after // or on a * line
+  cpBlockComments(text) {
+    let out = '', i = 0, q = false, bol = true; const t = String(text || ''); if (!/\/\*/.test(t)) return t;
+    while (i < t.length) {
+      const ch = t[i];
+      if (ch === '\n') { q = false; bol = true; out += ch; i++; continue; }
+      if (!q && (bol && ch === '*' || ch === '/' && t[i + 1] === '/' && (bol || /\s/.test(t[i - 1])))) { const j = t.indexOf('\n', i), e = j < 0 ? t.length : j; out += t.slice(i, e); i = e; continue; }
+      if (!q && ch === '/' && t[i + 1] === '*') { let d = 1, j = i + 2; while (j < t.length && d) { if (t[j] === '/' && t[j + 1] === '*') { d++; j += 2; } else if (t[j] === '*' && t[j + 1] === '/') { d--; j += 2; } else j++; } const c = t.slice(i, j); out += /\n/.test(c) ? ' ' : c; i = j; bol = false; continue; }
+      if (ch === '"') q = !q; if (!/\s/.test(ch)) bol = false; out += ch; i++;
+    }
+    return out;
+  }
+  // build .154: commands about the last model, and display: the model's own if is not theirs (the log had "test x if c", "predict p if c")
+  cpAfterFit(s) { return /^(?:(?:quietly|qui|capture|cap|noisily|noi)\s+)*(di|dis|disp|displ|displa|display|test|testparm|lincom|nlcom|predict|margins|marginsplot|pwcompare|contrast|estat|est|esti|estim|estima|estimat|estimate|estimates|lrtest|linktest|dfbeta|rvfplot|rvpplot|lvr2plot|avplots?|boottest|scalar|return|ereturn)\b/i.test(String(s || '')); }
+  // build .154: a line without its comments, /* … */ and // …; the same signs inside quotes are text (display "a // b" was cut)
+  cpNoComment(s) {
+    let o = '', q = false; for (let i = 0; i < s.length; i++) { const ch = s[i];
+      if (!q && ch === '/' && s[i + 1] === '*') { const j = s.indexOf('*/', i + 2); if (j > 0) { o += ' '; i = j + 1; continue; } }
+      if (!q && ch === '/' && s[i + 1] === '/' && i > 0 && /\s/.test(s[i - 1])) break; if (ch === '"') q = !q; o += ch; } return o.trim();
+  }
+  // build .154: where /// ends a line that goes on in the next one: what follows it is a comment (reg y x1 /// the controls), which
+  // was read as part of the command. Not in quotes, nor after //
+  cpJoinAt(l) {
+    if (/^\s*\*/.test(l)) { const m = /\s\/\/\/$/.exec(l); return m ? m.index + 1 : -1; } let q = false;
+    for (let i = 0; i < l.length; i++) { if (l[i] === '"') q = !q; else if (!q && l[i] === '/' && l[i + 1] === '/' && (i === 0 || /\s/.test(l[i - 1]))) return l[i + 2] === '/' && l[i + 3] !== '/' ? i : -1; } return -1;
+  }
+  // build .154: #delimit ; … #delimit cr: the lines up to a ; are one command, and the ends of the lines count as blanks
+  cpDelimit(text) {
+    if (!/^[ \t]*#[ \t]*d/im.test(text)) return text; const out = []; let semi = false, buf = '', q = false;
+    for (const l of String(text).split(/\r?\n/)) {
+      const m = l.match(/^\s*#\s*d(?:e|el|eli|elim|elimi|elimit)?\s*(;|cr)?\s*;?\s*$/i); if (m) { if (buf.trim()) out.push(buf.trim()); buf = ''; q = false; semi = m[1] === ';'; continue; } if (!semi) { out.push(l); continue; }
+      for (let i = 0; i < l.length; i++) { const ch = l[i]; if (!q && ch === '/' && l[i + 1] === '/' && (i === 0 || /\s/.test(l[i - 1]))) break; if (ch === '"') q = !q; if (ch === ';' && !q) { if (buf.trim()) out.push(buf.trim()); buf = ''; } else buf += ch; } buf += ' ';
+    }
+    if (buf.trim()) out.push(buf.trim()); return out.join('\n');
+  }
+  // build .154: lines copied from a Stata log: after ". " the lines that begin with > go on with the command, and the numbers
+  // of a loop's lines (  2. ) are not part of them. When the copy holds output too (tables, r(198);), only the commands run
+  cpFromLog(text) {
+    if (!/^\. \S/m.test(text)) return text; const L = String(text).split(/\r?\n/), log = /^(\. |\s*(name|log):\s)/.test(L.find(l => l.trim() && !/^\s*-+\s*$/.test(l)) || '') && L.some(l => /^\s*-{20,}\s*$|^\s*-{4,}\+-{4,}|^r\(\d+\);/.test(l)), out = []; let dot = false, dep = 0, left = 0;
+    for (const l of L) { let m;
+      if (/^\.(\s|$)/.test(l)) { out.push(l.slice(1).replace(/^ /, '')); dot = true; dep = Math.max(0, dep) + (this.cqBraces ? this.cqBraces(l) : 0); }
+      else if (dot && (m = /^>( ?)(.*)$/.exec(l))) { const p = out.pop(), k = this.cpJoinAt(p); out.push(k >= 0 ? p.slice(0, k) + ' ' + m[2] : p + m[2]); dep += this.cqBraces ? this.cqBraces(m[2]) : 0; }
+      else if (dot && dep > 0 && (m = /^\s{1,3}\d+\.(?:\s(.*))?$/.exec(l))) { out.push(m[1] || ''); dep += this.cqBraces ? this.cqBraces(m[1] || '') : 0; }
+      else { if (l.trim()) dot = false; if (!log) out.push(l); else if (l.trim()) left++; } }
+    if (left) this.cpNote('', 'note: a Stata log was pasted — its ' + left + ' line' + (left === 1 ? '' : 's') + ' of output are left out, the commands run', 'note'); return out.join('\n');
+  }
   cpRunMany(text) {
-    const lines = []; let buf = '';
-    for (const raw of String(text || '').split(/\r?\n/)) { const l = raw.replace(/\s+$/, ''); if (/\s\/\/\/\s*$/.test(l) || /^\/\/\/$/.test(l.trim())) { buf += l.replace(/\/\/\/\s*$/, ' '); continue; } lines.push(buf + l); buf = ''; }
+    text = this.cpFromLog(text); this._cpCleared = false; const lines = []; let buf = '';
+    for (const raw of this.cpDelimit(this.cpBlockComments(text)).split(/\r?\n/)) { const l = raw.replace(/\s+$/, ''), k = this.cpJoinAt(l); if (k >= 0) { buf += l.slice(0, k) + ' '; continue; } lines.push(buf + l); buf = ''; }
     if (buf) lines.push(buf);
     const todo = lines.map(l => l.trim()).filter(Boolean); let i = 0;
-    this._cpBatch = true; this._cpBatchPlot = null; this._cpBatchN = { ok: 0, err: 0, last: '' };
+    const pres0 = !!this._cdPres, unPres = () => { if (this._cdPres && !pres0 && this.cdAutoRestore) this.cdAutoRestore(); };   // build .153: what a do-file preserved comes back when it ends, also after an error
+    this._cqExit = false; this._cqIf = null; this._cqMute = 0; this._cpBatch = true; this._cpBatchPlot = null; this._cpBatchN = { ok: 0, err: 0, last: '' };
     const bell = (stopAt) => { const n = this._cpBatchN; this._cpBatchN = null; if (!n || !this.notePush) return; this.notePush(stopAt ? 'Do-file stopped at line ' + stopAt + ' of ' + todo.length + (n.last ? ': ' + (n.last.length > 140 ? n.last.slice(0, 137) + '…' : n.last) : '') : 'Do-file ran ' + todo.length + ' line' + (todo.length === 1 ? '' : 's') + (n.err ? ' (' + n.err + ' captured error' + (n.err === 1 ? '' : 's') + ')' : ''), stopAt ? 'err' : 'ok'); };
     // build .133: as Stata, a do-file stops at the first error (capture keeps a line's error from stopping it)
     const nErr = () => (this.state.cpErrs || []).filter(e => e.kind === 'err').length;
-    const finish = () => { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); this._cpBatch = false; bell(0); if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; };
+    const finish = () => { if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel('program error: the loop is not closed — add } on a line of its own'); if (this._cqDispBuf) { const b = this._cqDispBuf; this._cqDispBuf = ''; this.cqPrint('display', b); } unPres(); this._cqExit = false; this._cpBatch = false; bell(0); if (this._cpBatchPlot) this.cpShowGraph(this._cpBatchPlot); this._cpBatchPlot = null; };
     const next = () => {
-      if (i >= todo.length) return finish();
+      if (i >= todo.length || this._cqExit) return finish();
       const l = todo[i++], e0 = nErr();
       this.cpRun(l, () => this.cpTick(() => {
-        if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); this._cpBatch = false; bell(i); if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
+        if (nErr() > e0 && !this._cqLoop) { const left = todo.length - i; this._cpBatchPlot = null; this.cpNote('', 'end of do-file' + (left ? ' — stopped at the error above; ' + left + ' later line' + (left === 1 ? '' : 's') + ' did not run' : ''), 'err'); unPres(); this._cpBatch = false; bell(i); if (this._cqLoop && this.cqLoopCancel) this.cqLoopCancel(''); return; }
         next();
       }));
     };
@@ -118,19 +182,21 @@
   cpTick(f) {
     const paged = this._cpPaged, t0 = Date.now(); this._cpPaged = false;
     const ready = () => { const L = this._ceLast; if (!L || L.kind !== 'reg') return true; try { const C = this._rgCtx; return !!(C && C.M && C.M.error) || !!this.ceE(); } catch (e) { return true; } };
-    const go = () => { const t = Date.now() - t0; if (!paged || (t >= 60 && ready()) || t > 4000) f(); else setTimeout(go, 15); };
+    // build .154: a model's table is written into its log entry before the next line runs; a later fit or restore left the entry empty
+    const keep = () => { try { (this.state.conLog || []).slice(-4).forEach(d => { if (d.t === 'reg' && !d.tblStata) this.conTable(d, 'stata'); }); } catch (e) {} };
+    const go = () => { const t = Date.now() - t0; if (!paged || (t >= 60 && ready()) || t > 4000) { if (paged) keep(); f(); } else setTimeout(go, 15); };
     this.setState({}, () => setTimeout(go, 0));
   }
   // text of the session for Copy / Save log (.log) and the commands alone for Save do-file (.do)
   cpLogText(items, dial) {
-    return items.map(it => it.err ? (it.err.cmd ? '. ' + it.err.cmd + (it.err.msg ? '\n' : '') : '') + (it.err.msg || '') : this.cpCmdOf(it.d, dial).split('\n').map(l => (dial === 'r' ? '> ' : '. ') + l).join('\n') + (this.cpTblOf(it.d, dial) ? '\n\n' + this.cpTblOf(it.d, dial) : it.d.res ? '\n' + it.d.res : '')).join('\n\n');
+    return items.map(it => it.err ? (it.err.cmd ? '. ' + it.err.cmd + (it.err.msg ? '\n' : '') : '') + (it.err.msg || '') : this.cpCmdOf(it.d, dial).split('\n').map(l => (dial === 'r' ? '> ' : '. ') + l).join('\n') + (this.cpTblOf(it.d, dial) ? '\n\n' + this.cpTblOf(it.d, dial) : it.d.res && !/^predict \w/.test(it.d.res) ? '\n' + it.d.res : '')).join('\n\n');
   }
   // the do-file: what was typed or run from the page, in order; a loop as typed; not the commands a loop or by-group ran
   cpDoFileText(items, dial) {
     const seen = new Set(), out = [];
     for (const it of items) {
-      if (it.err) { const e = it.err; if (e.kind === 'err' || e.inner || !e.cmd) continue; if (e.run && seen.has(e.run) && !e.raw) continue; if (e.run) seen.add(e.run); out.push(e.raw || (dial === 'r' ? e.cmd : e.typed || e.cmd)); continue; }
-      const d = it.d; if (d.src === 'inner') continue;
+      if (it.err) { const e = it.err; if (e.kind === 'err' || e.inner || !e.cmd) continue; if (e.run && seen.has(e.run) && !e.raw) continue; if (e.run) seen.add(e.run); const x = e.raw || e.typed || e.cmd; out.push(dial === 'r' ? x.split('\n').map(l => e.kind === 'comment' ? '# ' + l.replace(/^\s*(\*|\/\/)\s?/, '') : '# Stata: ' + l).join('\n') : x); continue; }   // build .154: in the R script these Stata lines are comments (R stopped at the first one)
+      const d = it.d; if (d.src === 'inner' && dial !== 'r') continue;   // … and what a loop or by …: ran follows, one R line for each
       // build .119: a typed command the page ran with the active weight is saved as it ran ([aw=w]), so the do-file
       // gives the same numbers; the R line says when it is unweighted
       const st = this.cpCmdOf(d, 'stata'), wm = /\[(?:aw|pw|fw|iw|aweight|pweight|fweight)\s*=\s*([^\]\s]+)\]/.exec(st || '');
@@ -149,11 +215,13 @@
     return items;
   }
   // command words for completion at the start of the line
-  cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'probit', 'oprobit', 'nbreg', 'glm', 'margins', 'marginsplot', 'predict', 'test', 'testparm', 'boottest', 'wildbootstrap', 'estat ic', 'estat gof', 'estat vif', 'estat hettest', 'estat ovtest', 'estat imtest', 'estat szroeter', 'linktest', 'dfbeta', 'estimates store', 'estimates restore', 'lrtest', 'rvfplot', 'lvr2plot', 'avplot', 'avplots', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help', 'power', 'ciwidth', 'lincom', 'tnbreg', 'tpoisson', 'roctab', 'brier', 'mkspline', 'areg', 'pwcompare', 'pwmean', 'anova']; }
+  cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'probit', 'oprobit', 'nbreg', 'glm', 'margins', 'marginsplot', 'predict', 'test', 'testparm', 'boottest', 'wildbootstrap', 'estat ic', 'estat gof', 'estat vif', 'estat hettest', 'estat ovtest', 'estat imtest', 'estat szroeter', 'linktest', 'dfbeta', 'estimates store', 'estimates restore', 'lrtest', 'rvfplot', 'lvr2plot', 'avplot', 'avplots', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help', 'power', 'ciwidth', 'lincom', 'tnbreg', 'tpoisson', 'roctab', 'brier', 'mkspline', 'areg', 'pwcompare', 'pwmean', 'anova',
+    // build .154: the commands added since
+    'xtset', 'xtreg', 'qreg', 'mlogit', 'mixed', 'melogit', 'mepoisson', 'zip', 'zinb', 'sem', 'estat durbinalt', 'estat bgodfrey', 'estat archlm', 'estimates table', 'total', 'egen', 'encode', 'decode', 'sort', 'gsort', 'bysort', 'order', 'format', 'notes', 'compress', 'ds', 'lookfor', 'levelsof', 'assert', 'isid', 'duplicates report', 'duplicates list', 'duplicates drop', 'collapse', 'reshape long', 'reshape wide', 'preserve', 'restore', 'return list', 'ereturn list', 'misstable summarize', 'misstable patterns', 'ranksum', 'signrank', 'kwallis', 'prtest', 'bitest', 'sdtest', 'ci means', 'ci proportions', 'spearman', 'svy: mean', 'svy: tabulate', 'svy: regress', 'svy: logit', 'stset', 'stgen', 'sts list', 'sts graph', 'sts test', 'stcox', 'streg', 'tsline', 'tsfill', 'arima', 'newey', 'prais', 'corrgram', 'ac', 'pac', 'bootstrap', 'permute', 'cluster kmeans', 'factor', 'pca', 'rotate', 'lasso linear', 'lasso logit', 'elasticnet linear', 'lassoknots', 'lassocoef', 'splitsample', 'mi set', 'mi impute chained', 'mi estimate', 'fvset base', 'graph pie', 'graph dot', 'kdensity', 'lowess', 'qnorm']; }
   cpCompletions(v, pos) {
     const before = v.slice(0, pos), m = before.match(/([A-Za-z_][\w]*)$/); if (!m) return { tok: '', list: [] };
     const tok = m[1], first = !/\S\s/.test(before.replace(/^\s*[.]\s*/, '')), low = tok.toLowerCase();
-    if (first) return { tok, list: this.cpVerbs().filter(c => c.startsWith(low) && c !== low).slice(0, 7).map(c => ({ name: c, sub: 'command' })) };
+    if (first) return { tok, list: this.cpVerbs().filter(c => c.startsWith(low) && c !== low).slice(0, 40).map(c => ({ name: c, sub: 'command' })) };
     // build .139: the variable typed in full comes first (it was dropped after the list was cut to 7, so "tab interest" showed
     // only label matches and Tab replaced interest with the first of them); then names that start with the word, names
     // that contain it, and labels that contain it; up to 100, in a list that scrolls
@@ -269,49 +337,24 @@
     const ev = this.stataCond(whole); if (ev.error) return { err: ev.error };
     const expr = x => ({ v: '_expr', t: 'expr', expr: x, keep: true });
     if (/\|/.test(whole)) return { conds: [expr(whole)] };
-    const find = n => raw.names.find(x => x.toLowerCase() === String(n).toLowerCase()), unq = x => String(x).trim().replace(/^"(.*)"$/, '$1');
+    const find = n => this.cxVarFind(n), unq = x => String(x).trim().replace(/^"(.*)"$/, '$1');
     const parts = []; let dep = 0, cur = '', q = false;
     for (const ch of whole) { if (ch === '"') q = !q; if (!q && ch === '(') dep++; if (!q && ch === ')') dep--; if (!q && ch === '&' && dep === 0) { parts.push(cur); cur = ''; } else cur += ch; }
     parts.push(cur);
     for (const p0 of parts.map(p => p.trim()).filter(Boolean)) {
-      let m, v, mt;
-      if ((m = p0.match(/^(!|~)?\s*missing\(\s*([A-Za-z_]\w*)\s*\)$/i)) && (v = find(m[2]))) { mt = this.effMeta(v); out.push({ v, t: 'op', op: m[1] ? '!=' : '==', val: '.', cat: !mt || mt.treatAs !== 'numeric' }); continue; }
-      if ((m = p0.match(/^inlist\(\s*([A-Za-z_]\w*)\s*,(.+)\)$/i)) && (v = find(m[1])) && !/(^|,)\s*\.\s*(,|$)/.test(m[2]) && !/""/.test(m[2])) { mt = this.effMeta(v); const isNum = !!mt && mt.treatAs === 'numeric'; out.push({ v, t: 'in', vals: m[2].split(',').map(unq).map(x => /^-?\d+(\.\d+)?$/.test(x) && !isNum ? String(this.vlabel(v, parseFloat(x))) : x) }); continue; }
+      let m, v, mt; const xt = nm => { const j = raw.names.indexOf(nm); return j >= 0 && !!raw.cols[j].x; };   // build .153: . and .a … are told apart where the data have them
+      // build .154: if s == "" and if s == "NA" compare the text itself, as Stata does: the page reads "", NA, n/a and null as missing, and found no row
+      const txt = /^(\.|na|n\/a|null|)$/i, naTxt = nm => { const j = raw.names.indexOf(nm); return j >= 0 && raw.cols[j].k !== 'n' && Array.prototype.some.call(raw.cols[j].a, x => x && txt.test(x)); };
+      if ((m = p0.match(/^(!|~)?\s*missing\(\s*([A-Za-z_]\w*)\s*\)$/i)) && (v = find(m[2])) && !naTxt(v)) { mt = this.effMeta(v); out.push({ v, t: 'op', op: m[1] ? '!=' : '==', val: '.', cat: !mt || mt.treatAs !== 'numeric' }); continue; }
+      if ((m = p0.match(/^inlist\(\s*([A-Za-z_]\w*)\s*,(.+)\)$/i)) && (v = find(m[1])) && !/(^|,)\s*\.[a-z]?\s*(,|$)/.test(m[2]) && !/\d\.\d/.test(m[2]) && !xt(v) && !/""/.test(m[2]) && !m[2].split(',').some(x => /^\s*"/.test(x) && txt.test(unq(x)))) { mt = this.effMeta(v); const isNum = !!mt && mt.treatAs === 'numeric'; out.push({ v, t: 'in', vals: m[2].split(',').map(unq).map(x => /^-?\d+(\.\d+)?$/.test(x) && !isNum ? String(this.vlabel(v, parseFloat(x))) : x) }); continue; }
       if ((m = p0.match(/^inrange\(\s*([A-Za-z_]\w*)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)$/i)) && (v = find(m[1]))) { out.push({ v, t: 'rng', lo: m[2], hi: m[3] }); continue; }
-      const c = p0.match(/^([A-Za-z_]\w*)\s*(==|<=|<|=)\s*("[^"]*"|-?\d+(?:\.\d+)?|\.)$/);
-      if (c && (v = find(c[1]))) { mt = this.effMeta(v); out.push({ v, t: 'op', op: c[2] === '=' ? '==' : c[2], val: unq(c[3]), cat: !mt || mt.treatAs !== 'numeric' }); continue; }
+      const c = p0.match(/^([A-Za-z_]\w*)\s*(==|<=|<)\s*("[^"]*"|-?\d+|\.)$/);
+      if (c && (v = find(c[1])) && !(c[3][0] === '"' && (c[2] !== '==' || txt.test(unq(c[3])) || /^"\s|\s"$/.test(c[3]))) && !(c[3] === '.' && xt(v)) && !(c[3][0] !== '"' && c[3] !== '.' && !this.exWhole(v))) { mt = this.effMeta(v); out.push({ v, t: 'op', op: c[2] === '=' ? '==' : c[2], val: unq(c[3]), cat: !mt || mt.treatAs !== 'numeric' }); continue; }
       out.push(expr(p0));
     }
     return { conds: out };
   }
-  // describe in Stata 17's layout; with a varlist only those variables (and no dataset header), as in Stata
-  cpDescribe(d) {
-    const raw = this._raw, S = this.state, hid = S.hiddenVars || [];
-    const cols = d.vars ? d.vars.map(v => S.cols.find(c => c.name === v)).filter(Boolean) : S.cols.filter(c => !hid.includes(c.name));
-    const L = (s, w) => { s = String(s); return s.length >= w ? s.slice(0, w - 2) + '~ ' : s + ' '.repeat(w - s.length); };
-    const typeOf = name => this.cqStorage(name);   // build .133: one storage rule for describe, codebook and save
-    const vl = name => raw.vlabs && raw.vlabs[name] && raw.vlabs[name].size ? name : '';
-    let o = '';
-    if (d.simple) return cols.map(c => c.name).join('  ');   // build .133: describe, simple lists the names
-    const head = 'Contains data' + (S.fileName && /\.dta$/i.test(S.fileName) ? ' from ' + S.fileName : '') + '\n Observations: ' + this.fmtN(this.obsN()).padStart(14) + '\n    Variables: ' + this.fmtN(cols.length).padStart(14) + '\n';
-    if (d.short) return head + 'Sorted by: ';   // build .133: describe, short — the header alone, as Stata
-    if (!d.vars) o += head + '-'.repeat(79) + '\n';
-    o += 'Variable      Storage   Display    Value\n    name         type    format    label      Variable label\n' + '-'.repeat(79) + '\n';
-    for (const c of cols) { const [ty, fm] = typeOf(c.name); o += L(c.name, 16) + L(ty, 8) + L(fm, 11) + L(vl(c.name), 11) + (c.label || raw.labels[raw.names.indexOf(c.name)] || '') + '\n'; }
-    return o + '-'.repeat(79);
-  }
-  // tostring x, gen(x_s): a new text copy, the original stays as it is
-  cpTostringGen(s, varlist, fail, ok) {
-    const m = s.match(/^tostring\s+(.+?)\s*,(.*)$/i); if (!m) return fail('tostring: use  tostring x, gen(x_s)');
-    const L = varlist(m[1]); if (L.bad.length) return fail('variable ' + L.bad[0] + ' not found');
-    const names = String((m[2].match(/\bgen(?:erate)?\s*\(\s*([^)]*)\)/i) || [])[1] || '').trim().split(/\s+/).filter(Boolean);
-    if (names.length !== L.vars.length) return fail('tostring: gen() needs one new name for each variable');
-    const raw = this._raw, E = this._E;
-    for (const nm of names) { if (!/^[A-Za-z_]\w{0,31}$/.test(nm)) return fail(nm + ' is not a valid name'); if (raw.names.some(x => x.toLowerCase() === nm.toLowerCase())) return fail('variable ' + nm + ' already defined'); }
-    L.vars.forEach((v, j) => { const i = raw.names.indexOf(v), c = raw.cols[i]; const a = c.k === 'n' ? Array.from(c.a, x => Number.isFinite(x) ? String(E.numLab(x)) : '') : Array.from(c.a, x => x == null ? '' : String(x)); this.addDerivedCol(names[j], { k: 's', a }, raw.labels[i] || '', 'gen'); });
-    this.clearMemo(); this.stataLog(s, names.join(' ') + ' generated as str');
-    ok(s); return true;
-  }
+  cpDescribe(d) { return this.tqDescribe(d); }   // build .154: src/console-tables.js
   // ---- build .104: every page function prints its Stata command
   // a page's own command (and table) into the console, once, marked as coming from the page
   cpPrint(o) { if (!o || !(o.stata || o.r)) return; this.pushLog({ t: 'stata', stata: o.stata || '* (no Stata command for this)', r: o.r || '# (no R code for this)', tbl: o.tbl || '', res: o.res || '' }); this.flash('Printed in the console'); }
@@ -500,37 +543,28 @@
     if (this._raw && this._raw.n === 0 && /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|pwcorr|cor|corr|correlate|ttest|oneway|anova|regress|reg|logit|logistic|ologit|probit|poisson|mlogit|nbreg|qreg|ranksum|kwallis|signrank|prtest|bitest|mcc|pwmean|histogram|hist|scatter|twoway|tw|graph|gr|line|tsline|kdensity|spearman|sdtest|swilk|ci|proportion|prop|mean|tabstat|table|xtreg|mixed|melogit|mepoisson|menbreg|stcox|streg|sts|stset|pca|factor|alpha|margins|cluster|lasso|elasticnet|bootstrap|levelsof|misstable|xtile|egen)$/.test(v0)) { this.setState({ mfCmdErr: 'no observations — the dataset has 0 observations; add them with  set obs 100  or type them in the Data Editor', mfCmdOk: '' }); return true; }
     if (!svy && v0 === 'xtset') { const mm = body.match(/^xtset\s+(\w+)\s+(\w+)/i), L = mm ? this.cxVarlist(mm[1] + ' ' + mm[2]) : null; if (L && !L.bad.length && L.vars.length === 2) this._cpXt = { id: L.vars[0], t: L.vars[1] }; return false; }
     const ENG = /^(ranksum|signrank|kwallis|prtest|prtesti|bitest|bitesti|mcc|mcci|anova|pwmean|mlogit|probit|nbreg|qreg|mixed|xtmixed|melogit|mepoisson|menbreg|xtreg|stset|sts|stcox|streg|pca|factor|rotate|misstable|cluster|duplicates|bootstrap)$/;   // build .147: lasso and elasticnet run in console-tests.js (Stata's layout)
-    const TAB = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab2)$/;
     if (svy) { if (!/^(mean|total|proportion|prop|ta|tab|tabu|tabul|tabula|tabulat|tabulate)$/.test(v0)) return false; }
-    else if (!ENG.test(v0) && !(TAB.test(v0) && /,.*\bexact\b/i.test(body))) return false;
+    else if (!ENG.test(v0)) return false;   // build .153: tabulate …, exact is printed by tabulate itself (src/console-tables.js)
     const fail = msg => { this.setState({ mfCmdErr: msg, mfCmdOk: '' }); return true; };
     if (this._asBusy || this._cpEngBusy) return fail('The Tests engine is still running the last command — wait a moment and run this one again');
     try { return this.cpEngineParse(body, v0, svy, fail); } catch (e) { return fail(String(e && e.message || e)); }
   }
   cpEngineParse(body, v0, svy, fail) {
     const S = this.state, raw = this._raw;
-    if (v0 === 'bootstrap') {
-      const b = body.match(/^bootstrap\s+(?:\w+\s*=\s*)?r\(\s*(mean|p50|sd)\s*\)\s*(?:,([^:]*))?:\s*su(?:m|mm|mma|mmar|mmari|mmariz|mmarize)?\s+(\S+)(?:\s+if\s+([^,]+?))?\s*(?:,\s*(\w+))?\s*$/i);
-      if (!b) return fail('bootstrap: use  bootstrap r(mean), reps(999) rseed(1729): summarize y   (r(mean), r(p50) with , detail, or r(sd))');
-      const O = this.cxOpts(b[2] || ''), stat = { mean: 'mean', p50: 'median', sd: 'sd' }[b[1].toLowerCase()];
-      if (stat === 'median' && !/^d/i.test(b[5] || '')) return fail('r(p50) needs  summarize ' + b[3] + ', detail');
-      const sv = O.rseed !== undefined ? O.rseed : O.seed, reps = O.reps !== undefined ? Number(O.reps) : 999, seed = sv !== undefined ? Number(sv) : 1729;   // build .147: rseed() is Stata 19's name; seed() the older one
-      if (!(Number.isInteger(reps) && reps >= 50)) return fail('reps() takes a whole number of 50 or more');
-      // build .142: what estat bootstrap needs to name the command and the statistic
-      this._cpBoot = { cmd: 'summarize ' + this.cpVar(b[3]) + (b[5] ? ', ' + b[5] : ''), exp: 'r(' + b[1].toLowerCase() + ')' };
-      return this.cpEngRun('bootstrap', { y: [this.cpVar(b[3])] }, { statistic: stat, repetitions: reps, seed, stata: true }, { ifs: b[4] || '', O });
-    }
+    if (v0 === 'bootstrap') return this.cdGuard(() => this.ckBootstrap(body));   // build .153: console-tests.js — any statistic of ten commands, Stata's defaults and output
     // mixed models: the random part after ||
     let rePart = '';
     if (/^(mixed|xtmixed|melogit|mepoisson|menbreg)$/.test(v0)) { const k = body.indexOf('||'); if (k < 0) return fail(v0 + ' needs the group after ||, e.g.  ' + v0 + ' y x || id:'); rePart = body.slice(k + 2).trim(); body = body.slice(0, k).trim(); }
     const P = this.cxSplit(body), O = this.cxOpts(P.opt), T = P.toks, V = t => this.cpVar(t), one = t => (t ? V(t) : null);
     let reOpts = {}; if (rePart) { const ci = rePart.indexOf(','); if (ci >= 0) { reOpts = this.cxOpts(rePart.slice(ci + 1)); rePart = rePart.slice(0, ci).trim(); } Object.assign(O, reOpts); }
     const ctx = { ifs: P.ifs, O };
-    if (P.wt && !svy && v0 !== 'mcc') return fail(v0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']  (for survey weights: svyset, then svy: …)');
+    if (P.wt && !svy && v0 !== 'mcc' && !(v0 === 'anova' && O.repeated === undefined)) return fail(v0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']  (for survey weights: svyset, then svy: …)');
     if (/\sin\s+-?\d/.test(body)) return fail('in ranges are not available with ' + v0 + ' here — use if');
     // build .111: these five are computed and printed as Stata does (src/console-more.js)
     if (!svy && this.cqTests && /^(ranksum|kwallis|signrank|prtest|bitest)$/.test(v0)) return this.cqTests(body, v0, fail);
-    const only = (...allowed) => { const k = Object.keys(O).find(k => !['level', 'nolog', 'noheader', 'nohead', ...allowed].some(a => a === k || (k.length >= 3 && a.startsWith(k)))); if (k) throw new Error('option ' + k + ' not allowed with ' + v0 + ' here'); };
+    const only = (...allowed) => { const k = Object.keys(O).find(k => !['level', 'nolog', 'noheader', 'nohead', ...allowed].some(a => a === k || (k.length >= 3 && a.startsWith(k)))); if (k) throw new Error('option ' + k + ' not allowed with ' + v0 + ' here');
+      // build .154: an abbreviated option counts under its full name (mixed …, cov(un) was read and then fitted as independent)
+      for (const k of Object.keys(O)) { if (allowed.includes(k)) continue; const a = allowed.find(a => k.length >= 3 && a.startsWith(k)); if (a && O[a] === undefined) O[a] = O[k]; } };
     const list = toks => { const L = this.cxVarlist(toks.join(' ')); if (L.bad.length) throw new Error('variable ' + L.bad[0] + ' not found'); return L.vars; };
     // factor-variable terms: i.x categorical, c.x continuous; interactions only where the method fits them
     // build .122: as in Stata, a bare variable stored as numbers is continuous (a labelled 0/1 entered as a factor); a base
@@ -538,36 +572,31 @@
     // build .124: factor-variable terms — an interaction (a#b, a##b, c.age#c.age) or a single level (2.race) becomes a
     // derived column named as Stata names it (1.south#c.year, 2.race), computed from its parts when the model runs
     const fvTerms = (toks, vars, treat) => {
-      const all = this.ceParseTerms(toks.map(t => /#|^\d+\.|^[ic]\./i.test(t) ? t : (this._raw.cols[this._raw.names.indexOf(this.cxVarFind(t) || t)] || {}).k === 'n' ? t : 'i.' + t));
+      const all = this.ceParseTerms(toks.map(t => /#|^\d+\.|^[ic]\.|^i?bn?[\d(.]/i.test(t) && /[.#]/.test(t) ? t : (this._raw.cols[this._raw.names.indexOf(this.cxVarFind(t) || t)] || {}).k === 'n' ? t : 'i.' + t));
       const mk = this.mask(), N0 = this._raw.n, smp = new Uint8Array(N0);
       for (let i = 0; i < N0; i++) { if (mk && !mk[i]) continue; let ok = true; for (const t of all) for (const p of t.parts) { const x = p.f ? this.ceFac(p.v).a[i] : this.ceNumA(p.v)[i]; if (!this.ceOk(x) || (typeof x === 'number' && !Number.isFinite(x))) ok = false; } if (ok) smp[i] = 1; }
       const { cols } = this.ceColumns(all, smp); this._asDerived = this._asDerived || {};
       // in the order typed: a main effect stays a variable (i.x a factor), any other term its derived columns
       for (const t of all) {
-        if (t.parts.length === 1 && !t.parts[0].only) { const p = t.parts[0]; if (!vars.includes(p.v)) vars.push(p.v); treat[p.v] = p.f ? 'categorical' : 'numeric'; continue; }
+        if (t.parts.length === 1 && !t.parts[0].only && t.parts[0].base == null) { const p = t.parts[0]; if (!vars.includes(p.v)) vars.push(p.v); treat[p.v] = p.f ? 'categorical' : 'numeric'; continue; }
         for (const c of cols) { if (c.term !== t || c.omit) continue;
           const r = 'I(' + c.parts.map(p => p.f ? '(' + p.v + ' == ' + (typeof p.code === 'number' ? p.code : JSON.stringify(p.code)) + ')' : p.v).join(' * ') + ')';
           this._asDerived[c.name] = { col: c, r }; if (!vars.includes(c.name)) vars.push(c.name); } }
     };
-    const terms = toks => { const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t)) && /^(mixed|xtmixed|xtreg|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
+    const terms = toks => { this.ceFvCheck(toks, P.ifs);   /* build .153 */ const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t) || /^i?b(\d|\()\S*\./i.test(t)) && /^(mixed|xtmixed|xtreg|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
     const numArg = (x, what) => { const n = Number(x); if (!Number.isFinite(n)) throw new Error(what + ' must be a number'); return n; };
     if (svy) {
-      if (!S.weightVar) return fail('Declare the survey design first:  svyset psu [pweight = w], strata(s)');
+      if (!S.weightVar && !/^ta/.test(v0)) return fail('svy: ' + v0 + ' needs a sampling weight here:  svyset psu [pweight = w], strata(s)  — for equal weights,  generate byte one = 1  and  [pweight = one]');
       const design = { weight: [S.weightVar] }; if (S.svyPsu) design.psu = [S.svyPsu]; if (S.svyStrata) design.strata = [S.svyStrata];
+      if (/^ta/.test(v0)) return this.cqGuard(() => this.tqSvyTab(body, 'svy: ' + body));   // build .153: one-way and two-way, in Stata's layout
       only('over');
-      if (/^ta/.test(v0) && P.toks.length !== 2) return false;
-      if (/^ta/.test(v0)) {
-        if (T.length === 2) return this.cpEngRun('survey_test', Object.assign({ y: [V(T[0])], group: [V(T[1])] }, design), { surveyTest: 'categorical', estsample: true }, Object.assign(ctx, { treat: { [S.weightVar]: 'numeric' } }));
-        return false; // one variable: the weighted table (as before)
-      }
       if (O.over) return fail('svy: ' + v0 + ', over() is not available here — for two groups use  svy: mean y  if group == …  one group at a time, or Tests ▾ → Survey inference');
       const vars = list(T); if (!vars.length) return fail('svy: ' + v0 + ' needs a variable');
       // build .122: the weight is a number (a weight with few distinct values was read as a category: "weights must be
       // positive"); the design is Stata's estimation sample (estsample)
-      const treat = Object.assign(/^prop/.test(v0) ? Object.fromEntries(vars.map(v => [v, 'categorical'])) : {}, { [S.weightVar]: 'numeric' });
+      const treat = Object.assign(Object.fromEntries(vars.map(v => [v, /^prop/.test(v0) ? 'categorical' : 'numeric'])), { [S.weightVar]: 'numeric' });   // build .154: svy: mean of a labelled 0/1 variable is its mean, one row, as in Stata
       return this.cpEngRun('survey_desc', Object.assign({ variables: vars }, design), { surveyStat: v0 === 'total' ? 'total' : /^prop/.test(v0) ? 'proportion' : 'mean', estsample: true }, Object.assign(ctx, { treat }));
     }
-    if (/^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab2)$/.test(v0)) { if (T.length !== 2) return fail('tabulate …, exact takes two variables'); return this.cpEngRun('fisher', { group: [V(T[0])], group2: [V(T[1])] }, {}, ctx); }
     switch (v0) {
       case 'ranksum': case 'kwallis': { only('by', 'porder', 'exact'); const y = T.length === 1 ? V(T[0]) : null, g = one(O.by); if (!y || !g) return fail(v0 + ': use  ' + v0 + ' y, by(group)'); return this.cpEngRun(v0 === 'ranksum' ? 'mannwhitney' : 'kruskal', { y: [y], group: [g] }, {}, ctx); }
       case 'signrank': { only(); const mm = T.join(' ').match(/^(\S+)\s*=\s*(\S+)$/); if (!mm) return fail('signrank: use  signrank before = after'); if (/^-?[\d.]+$/.test(mm[2])) return fail('signrank here compares two variables (signrank before = after); for one variable against a number use  gen d = y - ' + mm[2] + '  then  signrank d = …'); return this.cpEngRun('signedrank', { y: [V(mm[1])], y2: [V(mm[2])] }, {}, ctx); }
@@ -592,7 +621,9 @@
         if (T.length < 2) return fail('anova: use  anova y a b   or   anova y a##b   or   anova y a c.x');
         // build .147: repeated(rvar) for the one-way within-subjects design: anova y subject rvar, repeated(rvar)
         if (O.repeated !== undefined) { const d = this.ckRepeatedSpec ? this.ckRepeatedSpec(T, O) : { err: 'repeated() is not available here' }; if (d.err) return fail(d.err);
-          return this.cpEngRun('factorial', { y: [d.y], factors: d.facs }, { ss: 'III', interactions: false }, Object.assign({}, ctx, { after: () => this.ckRepeatedLog(d) })); }
+          return this.cpEngRun('factorial', { y: [d.y], factors: d.facs }, { ss: 'III', interactions: false }, Object.assign({}, ctx, { line: body, after: () => this.ckRepeatedLog(d) })); }
+        this.ceFvCheck(T.slice(1), P.ifs, true);   // build .153
+        if (P.wt) return this.czAnova(body, T);   // build .154: anova with weights
         const y = V(T[0]), facs = [], cov = []; let hash = false;
         for (const t of T.slice(1)) { if (/#/.test(t)) hash = true; for (const part of t.split(/##|#/)) { const mm = part.match(/^(?:(i|ib\w*|c)\.)?(.+)$/i), isC = (mm[1] || '').toLowerCase() === 'c'; for (const v of list([mm[2]])) { if (isC) { if (!cov.includes(v)) cov.push(v); } else if (!facs.includes(v)) facs.push(v); } } }
         if (!facs.length) return fail('anova needs at least one categorical factor');
@@ -604,27 +635,29 @@
       case 'pwmean': return this.cqPwmean(body, fail);
       case 'mlogit': case 'probit': case 'nbreg': case 'qreg': {
         if (v0 === 'qreg') only('quantile'); else if (v0 === 'mlogit') only('baseoutcome', 'rrr'); else only();
+        if (v0 === 'mlogit' && T.length) this._cpMlLine = body;   // build .154: for e() (src/console-models.js)
         // build .123: mlogit replay (mlogit, rrr) shows the last fit again with the display options
         if (v0 === 'mlogit' && !T.length) { const L = this._cpMlLast; if (!L) return fail('mlogit needs an outcome and at least one predictor');
           const bad = Object.keys(O).find(k => !/^(rrr|level|nolog)$/.test(k)); if (bad) return fail('replaying mlogit takes only display options (rrr, level()); option ' + bad + ' needs the variables again');
           T.push(...L.T); const disp = { rrr: O.rrr, level: O.level }; Object.keys(O).forEach(k => delete O[k]); Object.assign(O, L.O); delete O.rrr; delete O.level; if (disp.rrr) O.rrr = true; if (disp.level !== undefined) O.level = disp.level; }
         if (v0 === 'mlogit') this._cpMlLast = { T: T.slice(), O: Object.assign({}, O) };
         if (T.length < 2) return fail(v0 + ' needs an outcome and at least one predictor');
-        const y = V(T[0]), X = terms(T.slice(1)), opts = {};
+        this.ceNoText(T[0], v0); const y = V(T[0]), X = terms(T.slice(1)), opts = {};
         if (v0 === 'qreg') { const q = O.quantile !== undefined ? numArg(O.quantile, 'quantile()') : 0.5, tau = q >= 1 ? q / 100 : q; if (!(tau > 0 && tau < 1)) return fail('quantile() takes a number between 0 and 1 (or 1 and 99)'); opts.tau = tau; }
         // build .122: Stata's conventions — probit's observed-information SEs, mlogit fitted to full convergence
         if (v0 === 'probit') opts.information = 'observed'; if (v0 === 'mlogit') opts.tight = true; if (v0 === 'probit' || v0 === 'mlogit') opts.stataHead = true;
         if (v0 === 'mlogit') { const bo = Object.keys(O).find(k => k.length >= 4 && 'baseoutcome'.startsWith(k)); if (bo) { const bv = String(O[bo]).trim(), code = Number(bv); if (O[bo] === true || bv === '' || !Number.isFinite(code)) return fail('baseoutcome() takes the outcome\'s numeric value, e.g. base(2)');
             const vl = this._raw.vlabs && this._raw.vlabs[y]; opts.base = vl && vl.has && vl.has(code) ? vl.get(code) : String(code); }
+          else { const code = this.czMlogitBase(this._cpMlLine), vl = this._raw.vlabs && this._raw.vlabs[y]; if (code !== null && Number.isFinite(code)) opts.base = vl && vl.has && vl.has(code) ? vl.get(code) : String(code); }   // build .154: as in Stata, the most frequent outcome is the base (it was the lowest code)
           if (O.rrr) opts.rrr = true; }
-        return this.cpEngRun({ mlogit: 'multinomial', probit: 'probit', nbreg: 'negbin', qreg: 'quantile' }[v0], { y: [y], predictors: X.vars.filter(v => v !== y) }, opts, Object.assign(ctx, { treat: X.treat }));
+        return this.cpEngRun({ mlogit: 'multinomial', probit: 'probit', nbreg: 'negbin', qreg: 'quantile' }[v0], { y: [y], predictors: X.vars.filter(v => v !== y) }, opts, Object.assign(ctx, { treat: X.treat }, v0 === 'mlogit' ? { line: this._cpMlLine } : {}));
       }
       case 'mixed': case 'xtmixed': case 'melogit': case 'mepoisson': case 'menbreg': {
         only('reml', 'mle', 'ml', 'covariance', 'intmethod', 'intpoints', 'stddeviations', 'variance');
         const re = rePart.match(/^(\w+)\s*:\s*(.*)$/); if (!re) return fail(v0 + ': write the group as  || id:   (e.g.  ' + v0 + ' y x || id:)');
         const id = V(re[1]), sl = re[2].trim().split(/\s+/).filter(Boolean); if (sl.length > 1) return fail('one random slope at most here:  || id: x');
         if (T.length < 2) return fail(v0 + ' needs an outcome and at least one predictor');
-        const y = V(T[0]), X = terms(T.slice(1)), slope = sl.length ? V(sl[0]) : '';
+        this.ceNoText(T[0], v0); const y = V(T[0]), X = terms(T.slice(1)), slope = sl.length ? V(sl[0]) : '';
         if (slope && !X.vars.includes(slope)) return fail('put ' + slope + ' in the fixed part too:  ' + v0 + ' ' + T.join(' ') + ' ' + slope + ' || ' + id + ': ' + slope);
         // build .122: Stata's default covariance for a random slope is independent (it was always fitted unstructured);
         // mixed fits either; the GLMMs fit unstructured only, so they need it typed. intmethod: Laplace only (others refused)
@@ -646,9 +679,9 @@
       }
       case 'xtreg': {
         only('fe', 're', 'vce', 'robust', 'cluster');
-        const xt = this._cpXt || (S.tsU && S.tsT ? { id: S.tsU, t: S.tsT } : null); if (!xt) return fail('declare the panel first:  xtset id year');
+        const xq = this.ctXt ? this.ctXt() : null, xt = this._cpXt || (xq && xq.u ? { id: xq.u, t: xq.t } : null); if (!xt) return fail('panel variable not set; use xtset varname ...\n  declare the panel first:  xtset id   or   xtset id year');   // build .154: xtset id alone is enough
         if (T.length < 2) return fail('xtreg needs an outcome and at least one predictor');
-        const y = V(T[0]), X = terms(T.slice(1)), fe = !!O.fe;
+        this.ceNoText(T[0], v0); const y = V(T[0]), X = terms(T.slice(1)), fe = !!O.fe;
         // build .122: Stata's xtreg — conventional standard errors unless vce(robust) / vce(cluster panelvar) (they were always
         // clustered); re by Stata's Swamy–Arora; fe with Stata's average intercept and small-sample factor
         const vc = String(O.vce || '').trim(), clv = O.cluster || (/^cl\w*\s+(\S+)/i.exec(vc) || [])[1], robust = !!(O.robust || /^r(o(b(u(st?)?)?)?)?$/i.test(vc) || clv);
@@ -657,7 +690,7 @@
         // build .147: xtreg, re vce(robust) / vce(cluster panelvar) runs (the sandwich on the GLS-transformed regression)
         // build .142: the logged command carries the vce() that was typed (it always said vce(cluster id))
         const vceText = vc || (O.robust ? 'robust' : clv ? 'cluster ' + clv : '');
-        return this.cpEngRun(fe ? 'panel_fe' : 'panel_re', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [xt.id], time: [xt.t] }, { stata: true, robust, vceText }, Object.assign(ctx, { treat: X.treat, note: '' }));
+        return this.cpEngRun(fe ? 'panel_fe' : 'panel_re', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [xt.id], time: [xt.t || xt.id] }, { stata: true, robust, vceText, noTime: !xt.t }, Object.assign(ctx, { treat: X.treat, note: '' }));
       }
       case 'stset': return this.cpStset(body, P, O, fail);
       case 'sts': case 'stcox': case 'streg': {
@@ -689,15 +722,12 @@
       case 'pca': return this.cqPca(body, fail);
       case 'factor': return this.cqFactor(body, fail);
       case 'rotate': return this.cqRotate(body, fail);
-      case 'misstable': { only('all', 'showzeros'); const sub = (T[0] || '').toLowerCase(); if (!/^(sum|summ|summa|summar|summari|summariz|summarize|pat|patt|patte|patter|pattern|patterns)$/.test(sub)) return fail('misstable: use  misstable summarize [varlist]'); const vars = T.length > 1 ? list(T.slice(1)) : raw.names.slice(); return this.cpEngRun('missing', { variables: vars }, {}, ctx); }
+      case 'misstable': { if (this.czMisstable) return this.czMisstable(body); only('all', 'showzeros'); const sub = (T[0] || '').toLowerCase(); if (!/^(sum|summ|summa|summar|summari|summariz|summarize|pat|patt|patte|patter|pattern|patterns)$/.test(sub)) return fail('misstable: use  misstable summarize [varlist]'); const vars = T.length > 1 ? list(T.slice(1)) : raw.names.slice(); return this.cpEngRun('missing', { variables: vars }, {}, ctx); }
       case 'cluster': {
         const sub = (T[0] || '').toLowerCase();
-        // build .147: hierarchical linkage and cluster generate (src/console-tests.js)
-        if (!/^(k|km|kmeans)$/.test(sub) && this.ckRun && this.ckRun('cluster ' + body.replace(/^\w+\s*/, ''), 'cluster')) return true;
-        if (!/^(k|km|kmeans)$/.test(sub)) return fail('cluster: use  cluster kmeans x1 x2 x3, k(3), a linkage (cluster wardslinkage x1 x2, name(h)) or  cluster generate g = groups(3)');
-        only('k', 'name', 'generate', 'start', 'measure'); const vars = list(T.slice(1)); if (!vars.length) return fail('cluster kmeans needs variables');
-        const k = O.k !== undefined ? numArg(O.k, 'k()') : NaN; if (!(Number.isInteger(k) && k >= 2)) return fail('cluster kmeans needs k(#), a whole number of 2 or more');
-        return this.cpEngRun('kmeans', { variables: vars }, { clusters: k, standardize: false }, Object.assign(ctx, { note: 'note: the variables are used as they are (not standardized), as in Stata; starting centres differ, so cluster numbers can differ' }));
+        // build .147: hierarchical linkage and cluster generate; build .154: k-means and k-medians too, with the groups in a variable (src/console-tests.js)
+        if (this.ckRun && this.ckRun('cluster ' + body.replace(/^\w+\s*/, ''), 'cluster')) return true;
+        return fail('cluster: use  cluster kmeans x1 x2 x3, k(3), a linkage (cluster wardslinkage x1 x2, name(h)) or  cluster generate g = groups(3)');
       }
       case 'duplicates': { if (this.cdDup && !/^(r|re|rep|repo|repor|report)$/i.test(T[0] || '')) return this.cdGuard(() => this.cdDup(body));   // build .145
         only(); const sub = (T[0] || '').toLowerCase(); if (!/^(r|re|rep|repo|repor|report)$/.test(sub)) return fail('duplicates ' + sub + ' is not available here — use  duplicates report [varlist]'); return this.cpDupReport(T.length > 1 ? list(T.slice(1)) : null, P.ifs, body); }
@@ -714,13 +744,15 @@
     const tbl = ['Duplicates in terms of ' + (vars ? vars.join(' ') : 'all variables'), '', line, '   Copies | Observations       Surplus', '----------+---------------------------', ...rows.map(([c, o]) => String(c).padStart(9) + ' | ' + f(o).padStart(12) + f(o - o / c).padStart(14)), line].join('\n');
     const cols = 'df[c(' + keys.map(v => JSON.stringify(v)).join(', ') + ')]';
     this.pushLog({ t: 'stata', stata: s.replace(/^duplicates\s+\w+/i, 'duplicates report'), r: 'n <- ave(seq_len(nrow(df)), ' + cols + ', FUN = length)\ntable(copies = n)', tbl, res: '' });
-    this.setState({ mfCmdOk: '✓ duplicates report' }); return true;
+    this._cpR = { unique_value: cnt.size, N: [...cnt.values()].reduce((a, b) => a + b, 0) }; this.setState({ mfCmdOk: '✓ duplicates report' }); return true;
   }
   cpVar(t) { const L = this.cxVarlist(String(t || '')); if (L.bad.length || L.vars.length !== 1) throw new Error(L.vars.length > 1 ? t + ' names several variables; give one' : 'variable ' + (L.bad[0] || t) + ' not found'); return L.vars[0]; }
   // fill the method's Tests page and run it; the result is logged by asLog (once), the note after it
   cpEngRun(id, fields, options, x) {
     // build .124: an estimation command replaces the last estimates (e()); tests and descriptives leave them, as in Stata
     if (/^(multinomial|negbin|quantile|mixed|glmm|panel_fe|panel_re|cox|survreg|ancova|factorial)$/.test(id)) this._ceLast = { kind: 'eng', cmd: { multinomial: 'mlogit', negbin: 'nbreg', quantile: 'qreg', mixed: 'mixed', glmm: 'melogit', panel_fe: 'xtreg', panel_re: 'xtreg', cox: 'stcox', survreg: 'streg', ancova: 'anova', factorial: 'anova' }[id] || id, ic: /^(multinomial|mixed|glmm)$/.test(id), line: x && x.line || '' };
+    // build .154: e() is worked out now, on the data of the fit: a restore or keep in the next line would change them (large files: when it is asked for)
+    if (x && x.line && /^(multinomial|ancova|factorial)$/.test(id) && this._ceLast && this._ceLast.kind === 'eng' && this._raw && this._raw.n <= (id === 'multinomial' ? 3000 : 20000)) { try { this.ceE(() => {}); } catch (er) {} }
     const S = this.state, info = this.asCatalog().find(q => q.id === id); if (!info) { this.setState({ mfCmdErr: 'This method is not available in this build' }); return true; }
     x = x || {}; const O = x.O || {}, patch = {};
     if (x.ifs) { const r = this.cpIfPatch(x.ifs); if (r.err) { this.setState({ mfCmdErr: r.err }); return true; } patch.subg = r.subg; }

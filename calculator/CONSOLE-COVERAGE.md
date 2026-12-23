@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.152)
+# Console coverage: the code behind every button (builds .142–.154)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -26,7 +26,7 @@ file tracks, for Stata first (R comes later):
   manuals ([PSS-2], [PSS-3], [PSS-4]: 40 examples), and their fractional sample sizes are R's.
 - **A browser check of the graphs** (build .142, run by hand): each graph command typed in the console, and each
   graph-drawing page, checked for its plot in the Plots pane and the command shown under it (section 5).
-- **Stata 19 itself**: the Stata-manual examples (`tests/validation`, `VALIDATION.md`) and the four check packs run
+- **Stata 19 itself**: the Stata-manual examples (`tests/validation`, `VALIDATION.md`) and the five check packs run
   in Stata 19 (`tests/stata-cert`).
 
 ## 1. Summary
@@ -240,26 +240,16 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    - build .152, done: planned contrasts, the classification check, hurdle, natural spline and robust regression; for
      them the console learned `lincom`, `tnbreg`, `tpoisson`, `roctab`, `brier` and `mkspline` (`CONSOLE.md`). The GAM and
      the decision tree, which have no Stata command, keep an explained comment that names what comes closest.
-6. **Step 6, the pack is out:** `tests/stata-cert/gm26_certify_part5.do` (374 cases, 1,183 commands: every manual case no
-   run had seen, 161 written cases in `part5-cases.json`, and the code of every live page and chart in
-   `part5-pages.json`, from `make-pages.mjs`). Four reviewers read every command against the manuals first. What they
-   found wrong in the calculator is corrected in builds .153 (page code, layouts) and .154 (the console). When the two
-   files come back, `compare.mjs` compares numbers and layout. It covers the two checks from build .146: a value on a histogram bar's edge
-   (`twoway__histogram_gen mpg, width(5) start(10) gen(h x) freq`, listed) and kdensity's points
-   (`kdensity weight, generate(x d)`, the first and last x); and from build .147: the layouts of `lasso`, `lassocoef`,
-   `lassogof`, the `mi impute chained` summary and `splitsample …, show`, `zinb` when alpha goes to 0, `anova …,
-   repeated()` when a subject misses a level, and whether
-   Stata 19 still takes `seed()` in `bootstrap` and `permute`; and from build .148: the wording of `tsset` on a string
-   variable (r(109)), `isid` with a missing value, `assert …, null` with no observations, and `mvdecode`'s lines for a
-   name longer than 12 characters; and from build .149: `newey` on a series with a gap, without and with `force` (the
-   message, and the standard errors on a small example), since Stata 19's manual no longer documents `force`; and
-   from build .150: the spacing of `power`'s output (the width of the labels, the two columns of `pairedmeans`, the
-   spaces around "versus", the "Actual sample sizes" block when n() does not split evenly), the labels with
-   `knownsd`/`knownsds` ("z test", "Paired z test") and of `twoproportions`' `ratio()`, `rrisk()` and `rdiff()`
-   rows, and Stata's message for a fractional n() without `nfractional`; and from build .151: the five pages' code run as
-   it is logged (Welch, Friedman, Games–Howell, pairwise with Holm, goodness of fit), `invtukeyprob()`'s last digits,
-   and the spacing of `return list` and `ereturn list`; and from build .152: `mkspline …, cubic nknots(4) displayknots` on
-   auto.dta (the knots with fewer than 100 observations, and the table's layout), `tpoisson`'s LR chi2 with `exposure()`,
-   the message of `tnbreg` for a count at the truncation point, `roctab …, table`, `lincom` with a constant added, and
-   the five pages' code run as it is logged (contrasts, classification, hurdle, spline, robust).
+6. **Step 6, done:** `tests/stata-cert/gm26_certify_part5.do` (374 cases, 1,183 commands: every manual case no run had
+   seen, 161 written cases in `part5-cases.json`, and the code of every live page and chart in `part5-pages.json`, from
+   `make-pages.mjs`) was run in Stata 19 on 22 December 2026. Builds .153 (page code, layouts) and .154 (the console)
+   correct what the review and the run found. The code of every page and chart in the pack runs in both, and
+   prints the same up to digits that are explained. 68 steps of the 1,183 still differ, each with its reason in
+   `known-differences.json` (`VALIDATION.md`). The checks
+   that earlier builds left for a real Stata (bars' edges, `kdensity`'s points, the layouts of `lasso`, `mi`, `power`
+   and `mkspline`, `newey` with gaps, the wording of errors) were part of it and are settled.
 7. **Step 7:** the same coverage for R.
+
+Gaps that courses would notice, for a later build: `predict`, `test`, `margins`, `estimates store` and `hausman` after `xtreg`
+(and `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`); `centile`, `clonevar`, `expand`, `sktest`; `estat classification`
+and `lroc`; `ivregress`, `tobit`, `xtlogit`; `histogram, by()`; `matrix` and `program define`.

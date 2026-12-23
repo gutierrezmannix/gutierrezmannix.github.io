@@ -96,9 +96,9 @@ test('console: estat, predict, dfbeta, linktest, estimates store, lrtest, plots'
   r = await V.run(c, 'estat imtest'); assert.match(r.text, /  Heteroskedasticity \|      18\.86     10    0\.0420/);
   r = await V.run(c, 'estat ovtest'); assert.match(r.text, /F\(3, 66\) =   7\.77\nProb > F = 0\.0002/);
   for (const [cmd, nm, ref] of [['predict cd, cooksd', 'cd', R.A.cooksd], ['predict lev, leverage', 'lev', R.A.h], ['predict rs, rstudent', 'rs', R.A.rstudent], ['predict rst, rstandard', 'rst', R.A.rstandard], ['predict dfw, dfbeta(weight)', 'dfw', R.A.dfbetas.map(x => x[1])], ['predict dff, dfbeta(1.foreign#c.mpg)', 'dff', R.A.dfbetas.map(x => x[4])], ['predict cr, covratio', 'cr', R.A.covratio], ['predict wd, welsch', 'wd', R.A.welsch]]) {
-    r = await V.run(c, cmd); assert.ok(!r.error, cmd + ': ' + r.error); assert.ok(maxRel(Array.from(c.ceNumA(nm)), ref) < 1e-8, cmd);
+    r = await V.run(c, cmd); assert.ok(!r.error, cmd + ': ' + r.error); assert.ok(maxRel(Array.from(c.ceNumA(nm)), ref.map(Math.fround)) < 1e-7, cmd);   // build .154: predict stores a float, as Stata
   }
-  r = await V.run(c, 'dfbeta'); assert.match(r.text, /_dfbeta_1: DFBETA weight[\s\S]*_dfbeta_4: DFBETA 1\.foreign#c\.mpg/); assert.ok(maxRel(Array.from(c.ceNumA('_dfbeta_3')), R.A.dfbetas.map(x => x[3])) < 1e-8);
+  r = await V.run(c, 'dfbeta'); assert.match(r.text, /_dfbeta_1: DFBETA weight[\s\S]*_dfbeta_4: DFBETA 1\.foreign#c\.mpg/); assert.ok(maxRel(Array.from(c.ceNumA('_dfbeta_3')), R.A.dfbetas.map(x => Math.fround(x[3]))) < 1e-7);
   // lrtest: the full model against price on weight (R: lmtest::lrtest)
   await V.run(c, 'estimates store full'); await V.run(c, 'regress price weight');
   r = await V.run(c, 'lrtest full .'); assert.ok(!r.error, r.error); assert.match(r.text, new RegExp('Assumption: \\. nested within full\\n\\n LR chi2\\(3\\) =  ' + R.lr.chi2.toFixed(2)));

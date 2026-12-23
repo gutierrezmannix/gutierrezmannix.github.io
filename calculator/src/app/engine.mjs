@@ -279,17 +279,19 @@ const DTA_CUT = 'this Stata file is damaged or incomplete (it ends before its da
 // build .133: write a Stata .dta file (format 118, Stata 14 and later): numbers keep the narrowest type that holds them
 // exactly (byte, int, long; float for a column read as float; double otherwise), text is str# (strL past 2045 bytes),
 // variable labels, value labels (under their set's name), extended missing values .a-.z and dates read from a .dta
-// (%td, %tc, %tm) go back as Stata dates. opt: { idx (columns to write), rows (mask), label (dataset label) }.
+// (%td, %tc, %tm) go back as Stata dates. opt: { idx (columns to write), rows (mask), order (the rows, in the order to
+// write them), label (dataset label) }. Build .154: display formats (format price %9.2fc), the dataset's label and the notes
+// go into the file too; they were lost.
 export function writeDTA(raw, opt = {}) {
   const enc = new TextEncoder(), idx = opt.idx || raw.names.map((_, i) => i), mk = opt.rows || null;
-  const rows = []; for (let r = 0; r < raw.n; r++) if (!mk || mk[r]) rows.push(r);
+  const rows = [], nr = opt.order ? opt.order.length : raw.n; for (let k = 0; k < nr; k++) { const r = opt.order ? opt.order[k] : k; if (!mk || mk[r]) rows.push(r); }
   const N = rows.length, K = idx.length;
   if (K > 32767) throw new Error('a .dta file holds at most 32,767 variables');
   // Stata names: letters, digits and _, not starting with a digit, at most 32 characters, unique
   const used = new Set(), names = idx.map(i => { let nm = String(raw.names[i]).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_]/g, '_'); if (!/^[A-Za-z_]/.test(nm)) nm = '_' + nm; nm = nm.slice(0, 32) || 'v'; let k = 1, base = nm; while (used.has(nm)) { const sfx = '_' + (++k); nm = base.slice(0, 32 - sfx.length) + sfx; } used.add(nm); return nm; });
   const E1960 = Date.UTC(1960, 0, 1);
   const spec = idx.map((i, j) => {
-    const col = raw.cols[i], nm = raw.names[i], fmt0 = raw.fmts && raw.fmts[nm] ? String(raw.fmts[nm]) : '';
+    const col = raw.cols[i], nm = raw.names[i], fmt0 = raw.fmts && raw.fmts[nm] ? String(raw.fmts[nm]) : '', vf = String(raw.vfmts && raw.vfmts[nm] || '');
     if (col.k !== 'n') {
       // a Stata date read as text goes back as the number Stata keeps, with its format
       const kind = /^%-?t?d/.test(fmt0) && !/^%-?t[cCwmqhy]/.test(fmt0) ? 'd' : /^%-?t[cC]/.test(fmt0) ? 'c' : /^%-?tm/.test(fmt0) ? 'm' : '';
@@ -301,7 +303,7 @@ export function writeDTA(raw, opt = {}) {
       }
       const strs = rows.map(r => { const v = col.a[r]; return v == null ? '' : String(v); }), bytes = strs.map(s => enc.encode(s));
       const w = bytes.reduce((m, b) => Math.max(m, b.length), 1);
-      return w > 2045 ? { num: false, strl: true, bytes, type: 32768, fmt: '%9s' } : { num: false, bytes, type: w, fmt: '%' + Math.min(w, 2045) + 's' };
+      return w > 2045 ? { num: false, strl: true, bytes, type: 32768, fmt: '%9s' } : { num: false, bytes, type: w, fmt: /^%-?\d{1,4}s$/.test(vf) ? vf : '%' + Math.min(w, 2045) + 's' };
     }
     const a = col.a, x = col.x || null; let allInt = true, lo = Infinity, hi = -Infinity;
     for (const r of rows) { const v = a[r]; if (!Number.isFinite(v)) continue; if (v !== Math.round(v)) allInt = false; if (v < lo) lo = v; if (v > hi) hi = v; }
@@ -309,7 +311,7 @@ export function writeDTA(raw, opt = {}) {
     const f32 = a instanceof Float32Array;
     let type = allInt && lo >= -127 && hi <= 100 ? 65530 : allInt && lo >= -32767 && hi <= 32740 ? 65529 : allInt && lo >= -2147483647 && hi <= 2147483620 ? 65528 : f32 ? 65527 : 65526;
     { const st = raw.stype && raw.stype[nm], fit = { byte: allInt && lo >= -127 && hi <= 100, int: allInt && lo >= -32767 && hi <= 32740, long: allInt && lo >= -2147483647 && hi <= 2147483620, float: true, double: true }, T = { byte: 65530, int: 65529, long: 65528, float: 65527, double: 65526 }; if (st && fit[st]) type = T[st]; }   // build .133: keep the type Stata had (generate makes float)
-    const fmt = /^%/.test(fmt0) ? fmt0 : type === 65526 ? '%10.0g' : type === 65528 ? '%12.0g' : type === 65527 ? '%9.0g' : '%8.0g';
+    const fmt = /^%/.test(fmt0) ? fmt0 : /^%-?(0?\d+\.\d+[gfe]c?|t[cCdwmqhy]\S{0,40})$/.test(vf) ? vf : type === 65526 ? '%10.0g' : type === 65528 ? '%12.0g' : type === 65527 ? '%9.0g' : '%8.0g';
     return { num: true, a, x, type, fmt };
   });
   const size = s => s.type === 65526 ? 8 : s.type === 65527 || s.type === 65528 ? 4 : s.type === 65529 ? 2 : s.type === 65530 ? 1 : s.type === 32768 ? 8 : s.type;
@@ -325,7 +327,7 @@ export function writeDTA(raw, opt = {}) {
   let len = 0; const at = () => len, add = u => { parts.push(u); len += u.length; }, addS = s => add(enc.encode(s));
   const map = new Array(14).fill(0);
   addS('<stata_dta><header><release>118</release><byteorder>LSF</byteorder><K>'); add(u16(K)); addS('</K><N>'); add(u64(N)); addS('</N><label>');
-  const dl = fixed(opt.label || '', 81), dlen = dl.indexOf(0) < 0 ? 80 : dl.indexOf(0); add(u16(dlen)); add(dl.subarray(0, dlen));
+  const dl = fixed(opt.label || raw.dlabel || '', 81), dlen = dl.indexOf(0) < 0 ? 80 : dl.indexOf(0); add(u16(dlen)); add(dl.subarray(0, dlen));
   const d = opt.now || new Date(), MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = v => String(v).padStart(2, '0');
   const ts = p2(d.getDate()) + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
   addS('</label><timestamp>'); add(Uint8Array.of(17)); addS(ts); addS('</timestamp></header>');
@@ -336,7 +338,10 @@ export function writeDTA(raw, opt = {}) {
   map[5] = at(); addS('<formats>'); spec.forEach(s => add(fixed(s.fmt, 57))); addS('</formats>');
   map[6] = at(); addS('<value_label_names>'); lblOf.forEach(n => add(fixed(n, 129))); addS('</value_label_names>');
   map[7] = at(); addS('<variable_labels>'); idx.forEach(i => add(fixed(raw.labels && raw.labels[i] || '', 321))); addS('</variable_labels>');
-  map[8] = at(); addS('<characteristics></characteristics>');
+  map[8] = at(); addS('<characteristics>'); for (const [k, v] of Object.entries(opt.chars || {})) { const tx = enc.encode(String(v)); addS('<ch>'); add(u32(258 + tx.length + 1)); add(fixed('_dta', 129)); add(fixed(k, 129)); add(tx); add(Uint8Array.of(0)); addS('</ch>'); }
+  { const ch = (v, k, x) => { const tx = enc.encode(String(x)); addS('<ch>'); add(u32(258 + tx.length + 1)); add(fixed(v, 129)); add(fixed(k, 129)); add(tx); add(Uint8Array.of(0)); addS('</ch>'); };
+    for (const [v, L] of Object.entries(raw.notes || {})) { const j = v === '_dta' ? -1 : idx.findIndex(i => raw.names[i] === v); if ((v !== '_dta' && j < 0) || !(L && L.length)) continue; const o = j < 0 ? '_dta' : names[j]; ch(o, 'note0', Math.max(...L.map(z => z[0]))); L.forEach(z => ch(o, 'note' + z[0], z[1])); } }
+  addS('</characteristics>');
   map[9] = at(); addS('<data>');
   const DM = 8.98846567431158e307, FM = 1.7014118346046923e38, MISS = { 65530: 101, 65529: 32741, 65528: 2147483621 };
   const body = new Uint8Array(rowLen * N), dv = new DataView(body.buffer), gso = [];
@@ -377,6 +382,14 @@ export async function parseDTA(buf, prog) {
 function dtaX(col, N, r, k) { if (k >= 1 && k <= 26) (col.x || (col.x = new Uint8Array(N)))[r] = k; }
 export const dtaXCode = k => 2147483621 + k;
 export const dtaXName = k => '.' + String.fromCharCode(96 + k);
+// build .154: what the file says about itself, for describe and notes: the data's label, when it was saved, the variables
+// it is sorted by, its notes (the characteristics note1, note2 … of the data or of a variable), and the data's other
+// characteristics (how it was tsset, xtset or stset when it was saved)
+function dtaAbout(names, label, stamp, sorted, chars) {
+  const notes = Object.create(null); for (const [v, k, x] of chars) { const m = /^note([1-9]\d*)$/.exec(k); if (m && (v === '_dta' || names.includes(v))) (notes[v] = notes[v] || []).push([+m[1], x]); } for (const v of Object.keys(notes)) notes[v].sort((a, b) => a[0] - b[0]);
+  const own = {}; for (const [v, k, x] of chars) if (v === '_dta' && !/^note\d/.test(k)) own[k] = x;
+  const by = []; for (const j of sorted) { if (!(j >= 1 && j <= names.length)) break; by.push(names[j - 1]); } return { dlabel: label.trim(), dstamp: stamp.trim(), sortBy: by.length ? by : null, notes, chars: Object.keys(own).length ? { _dta: own } : {} };
+}
 async function dtaRead(buf, prog) {
   const u8 = new Uint8Array(buf), dv = new DataView(buf);
   const asc = (s, e) => { let r = ''; for (let i = s; i < Math.min(e, u8.length); i++) r += String.fromCharCode(u8[i]); return r; };
@@ -394,16 +407,17 @@ async function dtaRead(buf, prog) {
   // UTF-8: UTF-8 is used when it is valid, Windows-1252 otherwise
   const d8 = new TextDecoder('utf-8', { fatal: true }), d1252 = new TextDecoder('windows-1252');
   const dec = { decode: b => { for (let i = 0; i < b.length; i++) if (b[i] > 127) { try { return d8.decode(b); } catch (e) { return d1252.decode(b); } } return d1252.decode(b); } };
+  const upTo = (a, w) => { let e = a; while (e < a + w && u8[e] !== 0) e++; return dec.decode(u8.subarray(a, e)); }, dlab = upTo(10, W.dl), dst = upTo(10 + W.dl, 18), chars = [];
   let p = 10 + W.dl + 18;
   const types = []; for (let i = 0; i < K; i++) types.push(u8[p + i]); p += K;
   if (ver <= 110) for (let i = 0; i < K; i++) { const t = types[i]; types[i] = { 98: 251, 105: 252, 108: 253, 102: 254, 100: 255 }[t] || (t >= 128 ? t - 127 : t); }
   const rdA = (width, count) => { const out = []; for (let i = 0; i < count; i++) { const a = p + i * width; let e = a; const cap = a + width; while (e < cap && u8[e] !== 0) e++; out.push(dec.decode(u8.subarray(a, e))); } p += width * count; return out; };
   const names = rdA(W.nm, K);
-  p += 2 * (K + 1);
+  const srt = []; for (let i = 0; i <= K; i++) srt.push(dv.getUint16(p + 2 * i, le)); p += 2 * (K + 1);
   const fmts = rdA(W.fmt, K);
   const lblNames = rdA(W.lbl, K);
   const varLabels = rdA(W.vl, K);
-  if (ver >= 105) while (p + 1 + W.ex <= u8.length) { const dt = u8[p]; const len = W.ex === 2 ? dv.getInt16(p + 1, le) : dv.getInt32(p + 1, le); p += 1 + W.ex; if (dt === 0 && len === 0) break; p += len; }
+  if (ver >= 105) while (p + 1 + W.ex <= u8.length) { const dt = u8[p]; const len = W.ex === 2 ? dv.getInt16(p + 1, le) : dv.getInt32(p + 1, le); p += 1 + W.ex; if (dt === 0 && len === 0) break; if (dt === 1 && len > 2 * W.nm && p + len <= u8.length) chars.push([upTo(p, W.nm), upTo(p + W.nm, W.nm), upTo(p + 2 * W.nm, len - 2 * W.nm)]); p += len; }
   const size = t => t === 255 ? 8 : t === 254 ? 4 : t === 253 ? 4 : t === 252 ? 2 : t === 251 ? 1 : t;
   const colOff = []; let rowLen = 0; for (let i = 0; i < K; i++) { colOff.push(rowLen); rowLen += size(types[i]); }
   const dAt = p;
@@ -447,7 +461,8 @@ async function dtaRead(buf, prog) {
   } catch (e) { /* value labels are optional */ }
   const vlabs = Object.create(null), vlabNames = Object.create(null); names.forEach((nm, i) => { if (lblNames[i] && vmaps[lblNames[i]]) { vlabs[nm] = vmaps[lblNames[i]]; vlabNames[nm] = lblNames[i]; } });   // build .117: the label set's own name, for  label list name
   dtaDates(cols, fmts, N);
-  return { names, labels: varLabels, cols, vlabs, vlabNames, n: N };
+  const STY = { 255: 'double', 254: 'float', 253: 'long', 252: 'int', 251: 'byte' }, stype = {}, vfmts = {}; names.forEach((nm, i) => { stype[nm] = STY[types[i]] || 'str' + types[i]; if (/^%/.test(fmts[i])) vfmts[nm] = fmts[i]; });   // build .154: the older releases' types and formats too
+  return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, stype, vfmts, ...dtaAbout(names, dlab, dst, srt, chars) };
 }
 
 // build .136: releases 117-119 (Stata 13 and later) are read section by section through src.bytes(from, to), from an
@@ -502,7 +517,12 @@ async function dta117(src, prog) {
   // build .125: each variable's Stata date format (%td, %tm, %tc …), by name, so a timeline can read dates kept as numbers
   const fmtList = rdFixed(skipTag(m8, offs[5]), rel >= 118 ? 57 : 49, K), fmts = {}; names.forEach((nm, i) => { if (/^%-?(t[dcCwmqhy]|d)/.test(fmtList[i])) fmts[nm] = fmtList[i]; });
   // build .133: each variable's own storage type and display format, so describe and codebook show what the file holds
-  const STY = { 65526: 'double', 65527: 'float', 65528: 'long', 65529: 'int', 65530: 'byte' }, stype = {}, vfmts = {}; names.forEach((nm, i) => { if (STY[types[i]]) stype[nm] = STY[types[i]]; if (/^%/.test(fmtList[i])) vfmts[nm] = fmtList[i]; });
+  const STY = { 65526: 'double', 65527: 'float', 65528: 'long', 65529: 'int', 65530: 'byte' }, stype = {}, vfmts = {}; names.forEach((nm, i) => { stype[nm] = STY[types[i]] || (types[i] === 32768 ? 'strL' : 'str' + types[i]); if (/^%/.test(fmtList[i])) vfmts[nm] = fmtList[i]; });
+  const about = (() => {
+    const at = (tag, w) => { const i = head0.indexOf('<' + tag + '>'); if (i < 0) return ''; const q = i + tag.length + 2, n = w === 2 ? hdv.getUint16(q, le) : h8[q]; return dec.decode(h8.subarray(q + w, q + w + n)); }, head0 = asc(h8, 0, Math.min(h8.length, 1200)), srt = []; { const q = skipTag(m8, offs[4]); for (let i = 0; i <= K; i++) srt.push(rel >= 119 ? mdv.getUint32(q + 4 * i, le) : mdv.getUint16(q + 2 * i, le)); }
+    const chars = [], up = (a, w) => { let e = a; while (e < a + w && m8[e] !== 0) e++; return dec.decode(m8.subarray(a, e)); }; { let q = skipTag(m8, offs[8]); while (q + 8 < offs[9] && asc(m8, q, q + 4) === '<ch>') { const n = mdv.getUint32(q + 4, le), a = q + 8; if (a + n > offs[9]) break; if (n > 2 * W.name) chars.push([up(a, W.name), up(a + W.name, W.name), up(a + 2 * W.name, n - 2 * W.name)]); q = a + n + 5; } }
+    return dtaAbout(names, at('label', rel >= 118 ? 2 : 1), at('timestamp', 1), srt, chars);
+  })();
   const size = t => t === 65526 ? 8 : t === 65527 ? 4 : t === 65528 ? 4 : t === 65529 ? 2 : t === 65530 ? 1 : t === 32768 ? 8 : t;
   const colOff = []; let rowLen = 0; for (let i = 0; i < K; i++) { colOff.push(rowLen); rowLen += size(types[i]); }
   const dAt = skipTag(m8, offs[9]);
@@ -591,7 +611,7 @@ async function dta117(src, prog) {
   // Stata dates are numbers with a display format: %td days, %tc / %tC milliseconds and %tm months since 1960. They are
   // read as dates (2019-01-02, 2019-01-02 07:30:00, 2019-01), as Excel dates are, so time charts and text over time find them.
   dtaDates(cols, fmtList, N);
-  return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, fmts, stype, vfmts };
+  return { names, labels: varLabels, cols, vlabs, vlabNames, n: N, fmts, stype, vfmts, ...about };
 }
 
 // ---------- SPSS .sav / .zsav ----------
@@ -1324,7 +1344,7 @@ function regressCore(ya, preds, w, vce) {
     vceInfo = { type: vce.type, df: dfv, G: sv.G, H: sv.H, single: sv.single };
   }
   if (!Vout) Vout = inv.map(r => Float64Array.from(r, v => v * sigma2));
-  return { vce: vceInfo, dfT: vceInfo ? vceInfo.df : dfE, V: Vout, coefs, n: cnt, dropped: N - cnt, R2, adjR2, F: Fo, df1: df1o, df2: df2o, pModel: pF(Fo, df1o, df2o), refs, sst: SST, sse: SSE, rmse: Math.sqrt(sigma2), diag: { fitted, resid, skew, het } };
+  return { vce: vceInfo, dfT: vceInfo ? vceInfo.df : dfE, V: Vout, coefs, n: cnt, dropped: N - cnt, R2, adjR2, F: Fo, df1: df1o, df2: df2o, pModel: pF(Fo, df1o, df2o), refs, sst: SST, sse: SSE, rmse: Math.sqrt(sigma2), wn: cnt / sw, diag: { fitted, resid, skew, het } };
 }
 
 // ---------- probable-missing-code detection (for charts) ----------
@@ -1548,13 +1568,13 @@ const FORMULA_FN = { ln: Math.log, log: Math.log, log10: Math.log10, sqrt: Math.
   missing: (...a) => (a.some(x => Number.isNaN(x)) ? 1 : 0),
   cond: (a, b, c, d) => (d !== undefined && Number.isNaN(a)) ? d : (a !== 0 ? b : c),
   inlist: (x, ...a) => (a.some(v => v === x || (Number.isNaN(v) && Number.isNaN(x))) ? 1 : 0),
-  inrange: (x, a, b) => { const lo = Number.isNaN(a) ? -Infinity : a, hi = Number.isNaN(b) ? Infinity : b, z = Number.isNaN(x) ? Infinity : x; return z >= lo && z <= hi ? 1 : 0; },
+  inrange: (x, a, b) => { const lo = Number.isNaN(a) ? -Infinity : a, hi = Number.isNaN(b) ? Infinity : b; return !Number.isNaN(x) && x >= lo && x <= hi ? 1 : 0; },
   mod: (x, y) => (Number.isNaN(x) || Number.isNaN(y) || y === 0 ? NaN : x - y * Math.floor(x / y)),
   max: stMax, min: stMin, rowmax: stMax, rowmin: stMin,
   autocode: (x, n, lo, hi) => { if (Number.isNaN(x) || !(n >= 1)) return NaN; const w = (hi - lo) / n; if (x <= lo) return lo + w; for (let k = 1; k <= n; k++) if (x <= lo + k * w) return lo + k * w; return hi; },
   invlogit: x => 1 / (1 + Math.exp(-x)), logit: x => Math.log(x / (1 - x)),
   normal: x => (Number.isNaN(x) ? NaN : pzBoth(x)[0]), invnormal: x => (!(x > 0 && x < 1) ? NaN : x === 0.5 ? 0 : x > 0.5 ? critInv(2 * (1 - x), 0) : -critInv(2 * x, 0)), normalden: x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI),
-  exp1: Math.expm1, ln1p: Math.log1p, comb: (n, k) => { if (!(n >= k && k >= 0)) return NaN; let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); }, lnfactorial: n => { let r = 0; for (let i = 2; i <= n; i++) r += Math.log(i); return r; },
+  exp1: Math.expm1, ln1p: Math.log1p, comb: (n, k) => { if (!(n >= k && k >= 0)) return NaN; let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); }, lnfactorial: n => { if (!(n >= 0 && Number.isInteger(n))) return NaN; let r = 0; for (let i = 2; i <= n; i++) r += Math.log(i); return r; },
   float: x => Math.fround(x) };
 // how many arguments each function takes: [fewest, most] (Infinity = any number)
 const FORMULA_ARGS = { round: [1, 2], missing: [1, Infinity], cond: [3, 4], inlist: [2, Infinity], inrange: [3, 3], mod: [2, 2], max: [1, Infinity], min: [1, Infinity], rowmax: [1, Infinity], rowmin: [1, Infinity], autocode: [4, 4], comb: [2, 2] };
@@ -2580,7 +2600,7 @@ export function semFit(cols, names, spec) {
       const v = trAB(pt.R, Dij) - trAB(pt.M[j], pt.M[i]) + trAB(pt.M[j], N2[i]) + trAB(N2[j], pt.M[i]);
       H[i][j] = H[j][i] = v; }
     const Hi = mInv(H); if (!Hi) return null;
-    return { th: th1, conv: ok, se: th1.map((_, k) => Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN) };
+    return { th: th1, conv: ok, se: th1.map((_, k) => Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN), V: Hi.map(r => Array.from(r, v => 2 * v / N)) };
   };
   // FIML over the missing-data patterns: x = [theta (q), mu (p)]; per pattern f = log|S_oo| + tr(S_oo^-1 W), W = C + d d'
   const sub = (A, o) => o.map(a => Float64Array.from(o, c => A[a][c]));
@@ -2615,9 +2635,9 @@ export function semFit(cols, names, spec) {
     for (const P2 of pt.per) { for (let i = 0; i < q; i++) P2.o.forEach((a, t) => { H[i][q + a] += 2 * P2.w * P2.MSid[i][t]; H[q + a][i] = H[i][q + a]; });
       P2.o.forEach((a, t) => P2.o.forEach((c, u) => { H[q + a][q + c] += 2 * P2.w * P2.Si[t][u]; })); }
     const Hi = mInv(H); if (!Hi) return null;
-    return { x, conv: ok, se: Array.from({ length: nP }, (_, k) => Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN) };
+    return { x, conv: ok, se: Array.from({ length: nP }, (_, k) => Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN), V: Hi.map(r => Array.from(r, v => 2 * v / N)) };
   };
-  let opt, th, Fmin, se, chisq, chi0, nuEst = null, nuSe = null, conv;
+  let opt, th, Fmin, se, chisq, chi0, nuEst = null, nuSe = null, conv, Vj = null, sta = null;   // build .154: Vj: the covariance matrix of the parameters and intercepts, for the standardized table's errors
   const df0 = p * (p - 1) / 2;
   if (method === 'ml') {
     opt = bfgs(Fml, x0, 600); th = opt.x; Fmin = Math.max(0, opt.f); conv = opt.converged;
@@ -2627,7 +2647,7 @@ export function semFit(cols, names, spec) {
     // Sig_ij are central differences of the model (exact for loadings and variances, where Sig is a polynomial). It
     // used a second difference of a numerical gradient (SEs off in the 4th-5th digit) and stopped near 1e-6.
     const pol = mlPolish(Array.from(th));
-    if (pol) { th = pol.th; Fmin = Math.max(0, Fml(th)); conv = conv || pol.conv; opt = { x: th, f: Fmin, converged: conv }; se = pol.se; }
+    if (pol) { th = pol.th; Fmin = Math.max(0, Fml(th)); conv = conv || pol.conv; opt = { x: th, f: Fmin, converged: conv }; se = pol.se; const Sg = build(th).Sig; Vj = Array.from({ length: q + p }, (_, i) => Float64Array.from({ length: q + p }, (_, j) => i < q && j < q ? pol.V[i][j] : i >= q && j >= q ? Sg[i - q][j - q] / N : 0)); }
     else { const Hi = mInv(hess(Fml, th)); se = th.map((_, k) => Hi && Hi[k][k] > 0 ? Math.sqrt(2 * Hi[k][k] / N) : NaN); }
     chisq = N * Fmin; let ld0 = 0; for (let i = 0; i < p; i++) ld0 += Math.log(S[i][i]); chi0 = N * (ld0 - logdetS);
   } else if (method === 'adf') {
@@ -2666,6 +2686,13 @@ export function semFit(cols, names, spec) {
         const Dc = (e, k) => k < p ? (e === k ? 1 : 0) : (e >= p ? D[e - p][k - p] : 0);
         const WD = Array.from({ length: T }, (_, e) => Float64Array.from({ length: nPar }, (_, k) => { let u = 0; for (let t = 0; t < T; t++) { const dv = Dc(t, k); if (dv) u += Wf[e][t] * dv; } return u; }));
         const Info = Array.from({ length: nPar }, (_, i) => Float64Array.from({ length: nPar }, (_, j) => { let u = 0; for (let e = 0; e < T; e++) { const dv = Dc(e, i); if (dv) u += dv * WD[e][j]; } return u; }));
+        // build .154: Stata's sem, method(adf) ([SEM] Methods and formulas): the covariances with divisor N, the statistic N F, and
+        // standard errors from the observed information of F(means, covariances) - second derivatives of the model included
+        { const c = (N - 1) / N, ts = Array.from(th, (v, k) => P[k].type === 'psi' || P[k].type === 'theta' ? v * c : v), sg2 = sig(ts), r2 = SN && vech.map(([a, b], e) => SN[a][b] - sg2[e]), nu2 = mean.map((mk, a) => { let u = 0; for (let e = 0; e < K; e++) { let w = 0; for (let t = 0; t < K; t++) w += W[e][t] * r2[t]; u += G3[a][e] * w; } return mk - u; });
+          const rf = mean.map((mk, a) => mk - nu2[a]).concat(r2), u = Wf.map(rw => rw.reduce((a, v, e) => a + v * rf[e], 0)), D2 = jac(ts), Df = (e, k) => k < q ? (e >= p ? D2[e - p][k] : 0) : (e === k - q ? 1 : 0), nT = q + p, WD2 = Array.from({ length: T }, (_, e) => Float64Array.from({ length: nT }, (_, k) => { let v = 0; for (let t = 0; t < T; t++) { const d = Df(t, k); if (d) v += Wf[e][t] * d; } return v; }));
+          const H = Array.from({ length: nT }, (_, i) => Float64Array.from({ length: nT }, (_, j) => { let v = 0; for (let e = 0; e < T; e++) { const d = Df(e, i); if (d) v += d * WD2[e][j]; } return v; })), at = (i, di, j, dj) => { const x = ts.slice(); x[i] += di; x[j] += dj; return sig(x); };
+          for (let i = 0; i < q; i++) for (let j = 0; j <= i; j++) { const hi = 1e-3 * Math.max(1, Math.abs(ts[i])), hj = 1e-3 * Math.max(1, Math.abs(ts[j])), a = at(i, hi, j, hj), b = at(i, hi, j, -hj), e2 = at(i, -hi, j, hj), d = at(i, -hi, j, -hj); let v = 0; if (a && b && e2 && d) for (let e = 0; e < K; e++) v += u[p + e] * (a[e] - b[e] - e2[e] + d[e]) / (4 * hi * hj); H[i][j] -= v; if (i !== j) H[j][i] -= v; }
+          const Hi2 = mInv(H); if (Hi2) sta = { th: ts, nu: nu2, V: Hi2.map(r => Array.from(r, v => v / N)) }; }
         const Ii = mInv(Info); nuSe = Array.from({ length: p }, (_, k) => Ii && Ii[k][k] > 0 ? Math.sqrt(Ii[k][k] / n1) : NaN);
       } else nuSe = mean.map(() => NaN);
     }
@@ -2680,7 +2707,7 @@ export function semFit(cols, names, spec) {
     opt = bfgs(Fm, Float64Array.from(xs), 900); conv = opt.converged;
     // build .123: Fisher scoring on the analytic FIML gradient to full precision, then the analytic observed Hessian
     // (Stata's OIM) — it stopped near 1e-4 relative before (var(X) 94.06076 vs 94.04629)
-    let xx = opt.x, seAll = null; { const pol = mlmvPolish(Array.from(xx)); if (pol) { xx = pol.x; conv = conv || pol.conv; opt = { x: xx, f: Fm(xx), converged: conv }; seAll = pol.se; } }
+    let xx = opt.x, seAll = null; { const pol = mlmvPolish(Array.from(xx)); if (pol) { xx = pol.x; conv = conv || pol.conv; opt = { x: xx, f: Fm(xx), converged: conv }; seAll = pol.se; Vj = pol.V; } }
     th = Array.from(xx).slice(0, q);
     const Fsat = Fpat(emS, emMu);
     Fmin = Math.max(0, opt.f - Fsat);
@@ -2720,7 +2747,19 @@ export function semFit(cols, names, spec) {
   const heywood = est.some(r => (r.type === 'theta' || (r.type === 'psi' && r.i === r.j)) && r.est < 0);
   const r2Lat = Array.from({ length: m }, (_, i) => endo[i] ? 1 - (est.find(r => r.type === 'psi' && r.i === i && r.j === i) || { est: 0 }).est / Phi[i][i] : NaN);
   const improper = heywood || r2Lat.some(v => isFinite(v) && (v < 0 || v > 1)) || est.some(r => r.type === 'beta' && isFinite(r.std) && Math.abs(r.std) > 1) || est.some(r => r.type === 'lam' && isFinite(r.std) && Math.abs(r.std) > 1.0001) || est.some(r => r.type === 'psi' && r.i !== r.j && isFinite(r.std) && Math.abs(r.std) > 1.0001);
-  return { method, ll, improper, N, dropped: n0 - N, patterns: pats ? pats.length : 1, p, q, df, chisq, pv, cfi: Math.min(1, Math.max(0, cfi)), tli, rmsea, rmseaStata, srmr, est, converged: conv, heywood, endo, r2Lat, names, factors: spec.factors.map(f => f.name), phi: Phi };
+  // build .154: what Stata's sem and estat gof print and the page does not show: the standardized estimates' standard errors (the
+  // delta method on the parameters and intercepts), the coefficient of determination, the baseline chi2; for ADF, Stata's own estimates
+  const rowsAt = (x, wantStd) => { const t2 = x.slice(0, q), b = build(t2), sL = i => Math.sqrt(Math.max(0, b.Phi[i][i])), at = (ty, f) => { const k = P.findIndex(pr => pr.type === ty && f(pr)); return k < 0 ? NaN : t2[k]; };
+    return est.map(r => { const v = r.fixed ? 1 : r.type === 'nu' ? x[q + r.i] + pm[r.i] : t2[P.findIndex(pr => pr.type === r.type && pr.i === r.i && pr.j === r.j && pr.f === r.f && pr.from === r.from && pr.to === r.to)]; if (!wantStd) return v;
+      return r.type === 'lam' ? v * sL(r.f) / Math.sqrt(b.Sig[r.i][r.i]) : r.type === 'beta' ? v * sL(r.from) / sL(r.to) : r.type === 'psi' ? (r.i === r.j ? (endo[r.i] ? v / b.Phi[r.i][r.i] : 1) : v / (sL(r.i) * sL(r.j))) : r.type === 'nu' ? v / Math.sqrt(b.Sig[r.i][r.i]) : v / b.Sig[r.i][r.i]; }); };
+  const jx = sta ? sta.th.concat(sta.nu) : Array.from(th).concat(Array.from(nuEst || mean)), Vx = sta ? sta.V : Vj; let sx = null;
+  if (Vx) { const J = jx.map((v, k) => { const h = 1e-5 * Math.max(1, Math.abs(v)), a = jx.slice(), b = jx.slice(); a[k] += h; b[k] -= h; const u = rowsAt(a, true), w = rowsAt(b, true); return u.map((z, i) => (z - w[i]) / (2 * h)); }), e0 = rowsAt(jx, false), s0 = rowsAt(jx, true);
+    sx = est.map((r, i) => { let v = 0; for (let a = 0; a < jx.length; a++) if (J[a][i]) for (let b = 0; b < jx.length; b++) if (J[b][i]) v += J[a][i] * Vx[a][b] * J[b][i]; const k = r.fixed ? -1 : r.type === 'nu' ? q + r.i : P.findIndex(pr => pr.type === r.type && pr.i === r.i && pr.j === r.j && pr.f === r.f && pr.from === r.from && pr.to === r.to);
+      return { est: sta ? e0[i] : r.est, se: k < 0 ? NaN : sta ? (Vx[k][k] > 0 ? Math.sqrt(Vx[k][k]) : NaN) : r.se, std: s0[i], sse: v > 1e-20 ? Math.sqrt(v) : NaN }; }); }
+  const adfC = method === 'adf' ? (N - 1) / N : 1, bC = build(jx.slice(0, q)), eL = Array.from({ length: m }, (_, i) => i).filter(i => endo[i]), Ly = Array.from({ length: p + eL.length }, (_, i) => Float64Array.from({ length: p + eL.length }, (_, j) => { const cL = (a, l) => { let u = 0; for (let f = 0; f < m; f++) u += bC.Lam[a][f] * bC.Phi[f][l]; return u; }; return i < p && j < p ? bC.Sig[i][j] : i < p ? cL(i, eL[j - p]) : j < p ? cL(j, eL[i - p]) : bC.Phi[eL[i - p]][eL[j - p]]; }));
+  let ldP = 0; P.forEach((pr, k) => { if (pr.type === 'theta' || pr.type === 'psi' && pr.i === pr.j && endo[pr.i]) ldP += Math.log(jx[k]); }); const Lc = mChol(Ly); let ldS = 0; if (Lc) for (let i = 0; i < Lc.length; i++) ldS += 2 * Math.log(Lc[i][i]);
+  const stx = { rows: sx, chisq: chisq * adfC, chi0: chi0 * adfC, df0, npar: q + p, cd: Lc ? 1 - Math.exp(ldP - ldS) : NaN };
+  return { method, ll, improper, N, stx, dropped: n0 - N, patterns: pats ? pats.length : 1, p, q, df, chisq, pv, cfi: Math.min(1, Math.max(0, cfi)), tli, rmsea, rmseaStata, srmr, est, converged: conv, heywood, endo, r2Lat, names, factors: spec.factors.map(f => f.name), phi: Phi };
 }
 
 export function semDiagram(R, fit, o) {
@@ -3208,7 +3247,7 @@ export function tsAnalyze(o) {
   if (!series.length) return { error: 'no rows with both a time value and an outcome value' };
   // build .149: with o.allowGaps (the tab's "Fit with the gaps", Stata's newey …, force) missing periods stay missing:
   // the trend still counts them, lags and changes across a gap are missing (Stata's L. and D.), the Newey–West sums
-  // run over the observed periods in time order, and the tests that need consecutive periods are left out
+  // use the pairs of observed periods (build .154), and the tests that need consecutive periods are left out
   if (!o.allowGaps && series.some(s => s.pts.some((p,i) => i > 0 && p.t - s.pts[i-1].t !== (o.step || 1)))) return { error: 'Missing calendar periods: this estimator requires a contiguous observed range. Gaps are never treated as adjacent periods.' };
   if (o.avg && series.length > 1) { const m = new Map(); series.forEach(s => s.pts.forEach(p => { const c = m.get(p.t) || [0, 0]; c[0] += p.y; c[1]++; m.set(p.t, c); })); series = [{ u: 'average of ' + series.length, pts: [...m.entries()].map(([t, c]) => ({ t, y: c[0] / c[1] })).sort((a, b) => a.t - b.t), avg: true }]; }
   series.forEach(s => { if (o.transform === 'diff' || o.transform === 'pct') { const out = []; for (let k = 1; k < s.pts.length; k++) { const a = s.pts[k - 1], b = s.pts[k]; if (b.t - a.t !== (o.step || 1)) continue; const v = o.transform === 'diff' ? b.y - a.y : (a.y !== 0 ? 100 * (b.y / a.y - 1) : NaN); if (isFinite(v)) out.push({ t: b.t, y: v }); } s.pts = out; } });
@@ -3257,7 +3296,9 @@ export function tsAnalyze(o) {
   } else {
     const L = Math.max(1, Math.floor(4 * Math.pow(n / 100, 2 / 9))); seType = 'Newey\u2013West (lag ' + L + ')';
     for (let i = 0; i < n; i++) for (let r = 0; r < P; r++) for (let c = 0; c < P; c++) meat[r][c] += res[i] * res[i] * X[i][r] * X[i][c];
-    for (let l = 1; l <= L; l++) { const wl = 1 - l / (L + 1); for (let i = l; i < n; i++) { const f = wl * res[i] * res[i - l]; for (let r = 0; r < P; r++) for (let c = 0; c < P; c++) meat[r][c] += f * (X[i][r] * X[i - l][c] + X[i - l][r] * X[i][c]); } }
+    // build .154: the pairs of periods l steps apart, looked up by time (a gap leaves out its pairs), as Stata 19's newey …, force
+    const atT = new Map(meta.map((m, i) => [m.t, i])), stp = o.step || 1;
+    for (let l = 1; l <= L; l++) { const wl = 1 - l / (L + 1); for (let i = 0; i < n; i++) { const q = atT.get(meta[i].t - l * stp); if (q === undefined) continue; const f = wl * res[i] * res[q]; for (let r = 0; r < P; r++) for (let c = 0; c < P; c++) meat[r][c] += f * (X[i][r] * X[q][c] + X[q][r] * X[i][c]); } }
     for (let r = 0; r < P; r++) for (let c = 0; c < P; c++) meat[r][c] *= n / (n - P);
   }
   const Vc = Ai.map((row, r) => Ai[0].map((_, c) => { let s2 = 0; for (let k = 0; k < P; k++) for (let j = 0; j < P; j++) s2 += Ai[r][k] * meat[k][j] * Ai[j][c]; return s2; }));
@@ -4434,7 +4475,8 @@ export function cbHistBins(d, nb, o = {}) {
   if (!(wd > 0)) { wd = 1; k = 1; }
   if (k > 2000) throw Error('That makes ' + k + ' bars: give a larger width().');
   bins = Array.from({ length: k }, (_, i) => ({ a: s + wd * i, b: s + wd * (i + 1), c: 0 }));
-  for (let i = 0; i < d.n; i++) { let bi = Math.floor((d.xs[i] - s) / wd + 1e-9); if (bi >= k) bi = k - 1; if (bi < 0) bi = 0; bins[bi].c += d.ws[i]; }
+  // build .154: a value on an edge goes where the division puts it, as in Stata (0.3 / 0.1 is a hair under 3: the bar below)
+  for (let i = 0; i < d.n; i++) { let bi = Math.floor((d.xs[i] - s) / wd); if (bi >= k) bi = k - 1; if (bi < 0) bi = 0; bins[bi].c += d.ws[i]; }
   bins.spec = { discrete: false, start: s, width: wd, k, rule: !nb && !wd0 };
   return bins;
 }
@@ -4489,15 +4531,15 @@ export function cbNormalPts(mean, sd, xs, scale = 1) { return xs.map(x => ({ x, 
 // exactly at 400 evenly spaced ranks (the line joins them).
 export function cbLowessStata(px, py, o = {}) {
   const ord = Array.from(px.keys()).sort((a, b) => px[a] - px[b] || a - b), N = ord.length; if (N < 2) return [];
-  const x = Float64Array.from(ord, i => px[i]), y = Float64Array.from(ord, i => py[i]), bw = +o.bw > 0 ? Math.min(1, +o.bw) : 0.8;
-  const k = Math.max(0, Math.floor((N * bw - 0.5) / 2)), at = N <= 3000 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: 400 }, (_, j) => Math.round(j * (N - 1) / 399));
+  const x = Float64Array.from(ord, i => px[i]), y = Float64Array.from(ord, i => py[i]), bw = +o.bw > 0 ? Math.min(1, +o.bw) : 0.8, all = o.all || N <= 3000;
+  const k = Math.max(0, Math.floor((N * bw - 0.5) / 2)), at = all ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: 400 }, (_, j) => Math.round(j * (N - 1) / 399));
   return at.map(i => {
     const lo = Math.max(0, i - k), hi = Math.min(N - 1, i + k), D = 1.0001 * Math.max(x[hi] - x[i], x[i] - x[lo]);
-    let sw = 0, sx = 0, sy = 0; const wj = new Float64Array(hi - lo + 1);
-    for (let j = lo; j <= hi; j++) { const w = o.noweight || !(D > 0) ? 1 : (1 - (Math.abs(x[j] - x[i]) / D) ** 3) ** 3; wj[j - lo] = w; sw += w; sx += w * x[j]; sy += w * y[j]; }
-    const mx = sx / sw, my = sy / sw; if (o.mean) return { x: x[i], y: my };
-    let sxx = 0, sxy = 0; for (let j = lo; j <= hi; j++) { const w = wj[j - lo], dx = x[j] - mx; sxx += w * dx * dx; sxy += w * dx * (y[j] - my); }
-    return { x: x[i], y: sxx > 1e-12 * Math.max(1, mx * mx) * sw ? my + sxy / sxx * (x[i] - mx) : my };
+    // build .154: one pass, measured from x[i] and y[i] (20,000 rows took half a minute)
+    const x0 = x[i], y0 = y[i], flat = o.noweight || !(D > 0), q = flat ? 0 : 1 / D; let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let j = lo; j <= hi; j++) { const dx = x[j] - x0, dy = y[j] - y0; let w = 1; if (!flat) { const u = (dx < 0 ? -dx : dx) * q, t = 1 - u * u * u; w = t * t * t; } const wx = w * dx; sw += w; sx += wx; sy += w * dy; sxx += wx * dx; sxy += wx * dy; }
+    const mx = sx / sw, my = sy / sw; if (o.mean) return { x: x0, y: y0 + my }; const vxx = sxx - sx * mx, vxy = sxy - sx * my, m0 = x0 + mx;
+    return { x: x0, y: y0 + (vxx > 1e-12 * Math.max(1, m0 * m0) * sw ? my - vxy / vxx * mx : my) };
   });
 }
 // build .146: qnorm and pnorm ([R] Diagnostic plots): x₍ᵢ₎ against μ + σ·Φ⁻¹(i/(N+1)), and Φ((x₍ᵢ₎ − μ)/σ) against i/(N+1)
@@ -5863,7 +5905,7 @@ export function tsPrepare(o) {
   if (!out.valid) out.error = 'No complete periods with an observed outcome remain.';
   else if (out.offGrid) out.error = 'Some observed periods are not a multiple of the time step (' + step + ') apart. Choose a time step of 1 under More data preparation.';
   // build .149: o.allowGaps (the "Fit with the gaps" choice) fits the observed periods and leaves the others missing
-  else if (out.gaps && !o.allowGaps) out.error = out.gaps + ' missing period(s) inside the analysis range. Gaps remain missing, never zero. Fill them with values you choose under “Missing periods” below, choose a contiguous range using the period limits, or choose “Fit with the gaps” there (as Stata’s newey …, force: Newey–West then treats the observed periods as consecutive).';
+  else if (out.gaps && !o.allowGaps) out.error = out.gaps + ' missing period(s) inside the analysis range. Gaps remain missing, never zero. Fill them with values you choose under “Missing periods” below, choose a contiguous range using the period limits, or choose “Fit with the gaps” there (as Stata’s newey …, force: Newey–West then uses the pairs of periods that are both observed).';
   if (o.average && perUnit.size > 1) { const spans = [...perUnit.values()].map(a => a.join(',')); if (spans.some(a => a !== spans[0])) out.error = 'Averaging units requires matching observed periods. Choose a common complete date range first.'; }
   return out;
 }
@@ -6216,11 +6258,14 @@ export function tsScripts(c, prep, res) {
   }
   if (S.tsAr1) { st.push('gen double ' + lag + ' = L.' + y); rr.push(gapFit ? 'd$' + lag + ' <- ' + prevR(y) + '   # missing after a gap, as Stata\'s L.' : 'd$' + lag + ' <- ave(d$' + y + ',d$' + u + ',FUN=function(x)c(NA_real_,head(x,-1)))'); terms.push(lag); }
   const L = Number((res.seType.match(/lag (\d+)/) || [0,1])[1]);
-  // build .149: with missing periods newey needs force (Stata: "… is not regularly spaced -- use the force option"); its
-  // Newey–West sums then run over the observed periods in time order, as the tab's and R's NeweyWest() on the rows do
-  if (gapFit && !res.pooled) { st.push('* missing periods stay missing; force: the Newey–West sums treat the observed periods as consecutive'); rr.push('# missing periods stay missing; NeweyWest() runs over the observed periods in order, as Stata\'s newey …, force'); }
+  // build .149: with missing periods newey needs force (Stata: "… is not regularly spaced"). Build .154, from the Stata 19
+  // run: its Newey–West sums then use only the pairs of periods exactly 1, 2, … apart, so a gap leaves out its pairs (the
+  // tab does the same); R's NeweyWest() would take the rows as consecutive, so the script has the sums written out
+  const gapNW = gapFit && !res.pooled;
+  if (gapNW) { st.push('* missing periods stay missing; force: the Newey–West sums use the pairs of periods 1, 2, … apart that are both observed'); rr.push('# missing periods stay missing; the Newey–West sums use the pairs of periods 1, 2, … apart that are both observed, as Stata\'s newey …, force',
+    'gmts_nw <- function(m, time, L, step = 1) { X <- model.matrix(m); s <- X * resid(m); S <- crossprod(s); for (l in seq_len(L)) { j <- match(time - l * step, time); k <- which(!is.na(j)); G <- crossprod(s[k,,drop=FALSE], s[j[k],,drop=FALSE]); S <- S + (1 - l/(L + 1)) * (G + t(G)) }; B <- solve(crossprod(X)); B %*% S %*% B * nrow(X)/(nrow(X) - ncol(X)) }'); }
   st.push((res.pooled ? 'regress ' : 'newey ') + y + ' ' + terms.map(x => 'c.' + x).join(' ') + (res.pooled ? ' i.' + u + ', vce(cluster ' + u + ')' : ', lag(' + L + ')' + (gapFit ? ' force' : '')), 'restore');
-  rr.push('library(sandwich); library(lmtest)', 'm <- lm(' + y + ' ~ ' + terms.join(' + ') + (res.pooled ? ' + factor(' + u + ')' : '') + ',data=d,na.action=na.omit)', 'coeftest(m, vcov. = ' + (res.pooled ? 'vcovCL(m,cluster=~' + u + ',type="HC1",cadjust=TRUE), df=' + (res.nUnits-1) : 'NeweyWest(m,lag=' + L + ',prewhite=FALSE,adjust=TRUE)') + ')', '})');
+  rr.push('library(sandwich); library(lmtest)', 'm <- lm(' + y + ' ~ ' + terms.join(' + ') + (res.pooled ? ' + factor(' + u + ')' : '') + ',data=d,na.action=na.omit)', 'coeftest(m, vcov. = ' + (res.pooled ? 'vcovCL(m,cluster=~' + u + ',type="HC1",cadjust=TRUE), df=' + (res.nUnits-1) : gapNW ? 'gmts_nw(m, d[names(resid(m)), "' + t + '"], ' + L + (stp > 1 ? ', ' + stp : '') + ')' : 'NeweyWest(m,lag=' + L + ',prewhite=FALSE,adjust=TRUE)') + ')', '})');
   const rx = x => x.replace(/\b([dgb])\$([A-Za-z_][A-Za-z0-9_]*)/g,(_,obj,key)=>obj+'[['+q(key)+']]');
   // The console shows the key lines only; the full script goes to the .do / .R download and "Stata / R script".
   const about = 'trend / interrupted time series of ' + setup.yv + ' over ' + setup.tv + (setup.uv ? ', units ' + setup.uv : '') + (prep.collapse ? ', records collapsed (' + prep.collapse + ')' : '') + ' — full script under "Stata / R script"';
@@ -6482,7 +6527,7 @@ export function tsdFromDays(codes, to) {
 // GM26 time-series dates end
 
 // GM26 analysis engine begin
-// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 1ce62bdd55da621f) — do not edit.
+// GENERATED by tools/engine/bundle.mjs from src/engine (source hash c6ec3203dc54797e) — do not edit.
 const GMEngineFactory = function () {
 "use strict";
 const __m = {};
@@ -8804,7 +8849,7 @@ function imputeHandler(ctx) {
 return { imputeHandler, mice, miceFit, multinom };
 })();
 __m["lib/predictive-glmnet.mjs"] = (function () {
-// glmnet 4.1-8 port (dense x, unit weights, no offset, standardize = TRUE, intercept = TRUE): the gaussian
+// glmnet 4.1-8 port (dense x, unit weights or observation weights scaled to add up to 1 (build .154), no offset, standardize = TRUE, intercept = TRUE): the gaussian
 // "covariance" path solver (elnet1 / glmnetpp gaussian_cov), the two-class logistic path solver (lognet2n /
 // glmnetpp binomial_two_class), lambda sequence and path-stopping rules, fix.lam, lambda.interp, and
 // cv.glmnet (fold ids from R's RNG, buildPredmat with lambda alignment, cvcompute/cvstats/getOptcv).
@@ -8817,24 +8862,25 @@ const jerrMsg = n => 'from glmnet C++ code (error code ' + n + '); ' + (n === 77
 // lambda for path point m (0-based), as ElnetPathBase::initialize_point
 function nextLambda(st, m, beta, absg, ju) {
   let alm0 = st.lam, alm = alm0;
-  if (m > 1) alm *= st.alf;
+  if (st.ulam) alm = st.ulam[m];   // the caller's own lambdas (flmin = 1), as glmnet(lambda = )
+  else if (m > 1) alm *= st.alf;
   else if (m === 0) alm = BIGL;
   else { alm0 = 0; for (let j = 0; j < absg.length; j++) if (ju[j]) alm0 = Math.max(alm0, Math.abs(absg[j])); alm0 /= Math.max(beta, 1e-3); alm = alm0 * st.alf; }
   st.lam = alm; return { alm, alm0 };
 }
 
 // gaussian: X columns (Float64Array per variable), y
-function elnetCov(cols0, y0, beta, flmin, nlam, thr, maxit) {
+function elnetCov(cols0, y0, beta, flmin, nlam, thr, maxit, ulam, ow) {
   const no = y0.length, ni = cols0.length, ju = chkvars(cols0);
   if (!ju.some(Boolean)) throw new GlmnetError(jerrMsg(7777));
-  const w = 1 / no, v = Math.sqrt(w), x = cols0.map(c => Float64Array.from(c)), xm = new Float64Array(ni), xs = new Float64Array(ni), xv = new Float64Array(ni), y = Float64Array.from(y0);
-  for (let j = 0; j < ni; j++) { if (!ju[j]) continue; const c = x[j]; let s = 0; for (let i = 0; i < no; i++) s += c[i] * w; xm[j] = s; for (let i = 0; i < no; i++) c[i] = v * (c[i] - s); xv[j] = dot(c, c); xs[j] = Math.sqrt(xv[j]); }
+  const w = ow || new Float64Array(no).fill(1 / no), v = w.map(Math.sqrt), x = cols0.map(c => Float64Array.from(c)), xm = new Float64Array(ni), xs = new Float64Array(ni), xv = new Float64Array(ni), y = Float64Array.from(y0);
+  for (let j = 0; j < ni; j++) { if (!ju[j]) continue; const c = x[j]; let s = 0; for (let i = 0; i < no; i++) s += c[i] * w[i]; xm[j] = s; for (let i = 0; i < no; i++) c[i] = v[i] * (c[i] - s); xv[j] = dot(c, c); xs[j] = Math.sqrt(xv[j]); }
   for (let j = 0; j < ni; j++) { if (!ju[j]) continue; const c = x[j]; for (let i = 0; i < no; i++) c[i] /= xs[j]; xv[j] = 1; }
-  let ym = 0; for (let i = 0; i < no; i++) ym += y[i] * w; for (let i = 0; i < no; i++) y[i] = v * (y[i] - ym);
+  let ym = 0; for (let i = 0; i < no; i++) ym += y[i] * w[i]; for (let i = 0; i < no; i++) y[i] = v[i] * (y[i] - ym);
   const ys = Math.sqrt(dot(y, y)); for (let i = 0; i < no; i++) y[i] /= ys;
   const g = new Float64Array(ni); for (let j = 0; j < ni; j++) if (ju[j]) g[j] = dot(x[j], y);
   const clLo = new Float64Array(ni), clHi = new Float64Array(ni); for (let j = 0; j < ni; j++) { clLo[j] = -BIGL / ys * xs[j]; clHi[j] = BIGL / ys * xs[j]; }
-  const omb = 1 - beta, st = { lam: 0, alf: flmin < 1 ? Math.pow(Math.max(EPS, flmin), 1 / (nlam - 1)) : 1 };
+  const omb = 1 - beta, st = { lam: 0, alf: flmin < 1 ? Math.pow(Math.max(EPS, flmin), 1 / (nlam - 1)) : 1, ulam: ulam ? ulam.map(l => l / ys) : null };
   const a = new Float64Array(ni), mm = new Int32Array(ni), ia = [], c = [], mnl = Math.min(MNLAM, nlam);
   let rsq = 0, nlp = 0, iz = false; const out = { alm: [], ca: [], rsq: [], nin: [] };
   const upd = (k, ab, dem, full) => {
@@ -8879,10 +8925,10 @@ function elnetCov(cols0, y0, beta, flmin, nlam, thr, maxit) {
 }
 
 // binomial (two classes): y = indicator of the second factor level
-function lognet2(cols0, y, beta, flmin, nlam, thr, maxit) {
+function lognet2(cols0, y, beta, flmin, nlam, thr, maxit, ulam, ow) {
   const no = y.length, ni = cols0.length, ju = chkvars(cols0);
   if (!ju.some(Boolean)) throw new GlmnetError(jerrMsg(7777));
-  const w = new Float64Array(no).fill(1 / no), x = cols0.map(c => Float64Array.from(c)), xm = new Float64Array(ni), xs = new Float64Array(ni);
+  const w = ow || new Float64Array(no).fill(1 / no), x = cols0.map(c => Float64Array.from(c)), xm = new Float64Array(ni), xs = new Float64Array(ni);
   for (let j = 0; j < ni; j++) { if (!ju[j]) continue; const c = x[j]; xm[j] = dot(w, c); for (let i = 0; i < no; i++) c[i] -= xm[j]; let s = 0; for (let i = 0; i < no; i++) s += w[i] * (c[i] * c[i]); xs[j] = Math.sqrt(s); for (let i = 0; i < no; i++) c[i] /= xs[j]; }
   const clLo = xs.map(s => -BIGL * s), clHi = xs.map(s => BIGL * s);
   const fmax = Math.log(1 / PMIN - 1), fmin = -fmax, vmin = (1 + PMIN) * PMIN * (1 - PMIN), omb = 1 - beta;
@@ -8895,7 +8941,7 @@ function lognet2(cols0, y, beta, flmin, nlam, thr, maxit) {
   let dev0 = dev1; for (let i = 0; i < no; i++) { if (y[i] > 0) dev0 += w[i] * y[i] * Math.log(y[i]); if (y[i] < 1) dev0 += w[i] * (1 - y[i]) * Math.log(1 - y[i]); }
   const shr = thr * dev0, ga = new Float64Array(ni), ixx = new Uint8Array(ni), mm = new Int32Array(ni), ia = [];
   for (let j = 0; j < ni; j++) if (ju[j]) ga[j] = Math.abs(dot(r, x[j]));
-  const st = { lam: 0, alf: flmin < 1 ? Math.pow(Math.max(EPS, flmin), 1 / (nlam - 1)) : 1 }, mnl = Math.min(MNLAM, nlam);
+  const st = { lam: 0, alf: flmin < 1 ? Math.pow(Math.max(EPS, flmin), 1 / (nlam - 1)) : 1, ulam }, mnl = Math.min(MNLAM, nlam);
   let nlp = 0, dlx = 0; const out = { alm: [], ca: [], a0: [], dev: [] };
   const dev2 = () => { let s = 0; for (let i = 0; i < no; i++) { const pi = Math.min(Math.max(PMIN, q[i]), 1 - PMIN); s -= w[i] * (y[i] * Math.log(pi) + (1 - y[i]) * Math.log(1 - pi)); } return s; };
   const upd = (k, al1, al2, full) => {
@@ -8948,10 +8994,11 @@ function lognet2(cols0, y, beta, flmin, nlam, thr, maxit) {
 const fixLam = lam => { if (lam.length > 2) { const l = lam.map(Math.log); lam = lam.slice(); lam[0] = Math.exp(2 * l[1] - l[2]); } return lam; };
 
 // glmnet(x, y, family, alpha): X rows (n × p)
-function glmnet(X, y, { family = 'gaussian', alpha = 1, nlambda = 100, thresh = 1e-7, maxit = 100000, warn = () => {} } = {}) {
+function glmnet(X, y, { family = 'gaussian', alpha = 1, nlambda = 100, thresh = 1e-7, maxit = 100000, lambdas = null, weights = null, warn = () => {} } = {}) {
+  const sw = weights ? weights.reduce((t, v) => t + v, 0) : 0, ow = weights ? Float64Array.from(weights, v => v / sw) : null;
   const nobs = X.length, nvars = X[0] ? X[0].length : 0;
   if (nvars <= 1) throw new GlmnetError('x should be a matrix with 2 or more columns');
-  const flmin = nobs < nvars ? 1e-2 : 1e-4, cols = Array.from({ length: nvars }, (_, j) => Float64Array.from(X, r => r[j]));
+  if (lambdas) nlambda = lambdas.length; const flmin = lambdas ? 1 : nobs < nvars ? 1e-2 : 1e-4, cols = Array.from({ length: nvars }, (_, j) => Float64Array.from(X, r => r[j]));
   let fit;
   if (family === 'binomial') {
     const lv = [...new Set(y)].sort((a, b) => a - b), cnt = lv.map(l => y.filter(v => v === l).length), minc = Math.min(...cnt);
@@ -8959,13 +9006,13 @@ function glmnet(X, y, { family = 'gaussian', alpha = 1, nlambda = 100, thresh = 
     if (minc < 8) warn('one multinomial or binomial class has fewer than 8  observations; dangerous ground');
     if (lv.length < 2) throw new GlmnetError('incorrect number of dimensions');
     if (lv.length > 2) throw new GlmnetError('More than two classes; use multinomial family instead in call to glmnet');
-    fit = lognet2(cols, Float64Array.from(y, v => v === lv[1] ? 1 : 0), alpha, flmin, nlambda, thresh, maxit);
+    fit = lognet2(cols, Float64Array.from(y, v => v === lv[1] ? 1 : 0), alpha, flmin, nlambda, thresh, maxit, lambdas, ow);
   } else {
     let ym = 0; for (const v of y) ym += v; ym /= nobs; let nd = 0; for (const v of y) nd += (v - ym) ** 2;
     if (nd === 0) throw new GlmnetError('y is constant; gaussian glmnet fails at standardization step');
-    fit = elnetCov(cols, y, alpha, flmin, nlambda, thresh, maxit);
+    fit = elnetCov(cols, y, alpha, flmin, nlambda, thresh, maxit, lambdas, ow);
   }
-  fit.lambda = fixLam(fit.lambda); fit.family = family; fit.nvars = nvars;
+  if (!lambdas) fit.lambda = fixLam(fit.lambda); fit.family = family; fit.nvars = nvars;
   return fit;
 }
 // R's approx(x, y, v) with x increasing (rule = 1, v inside range)
@@ -8990,14 +9037,14 @@ const linkPredict = (coef, X) => X.map(r => { let s = coef[0]; for (let j = 0; j
 
 const wmean = (a, w) => { let s = 0, sw = 0; for (let i = 0; i < a.length; i++) if (!Number.isNaN(a[i])) { s += a[i] * w[i]; sw += w[i]; } return s / sw; };
 // cv.glmnet(x, y, family, alpha, nfolds) with the default type.measure (mse | binomial deviance)
-function cvGlmnet(X, y, { family = 'gaussian', alpha = 1, nfolds = 10, rng, warn = () => {} } = {}) {
-  const N = X.length, rep = Array.from({ length: N }, (_, i) => (i % nfolds) + 1), foldid = rng.sample(rep);
+function cvGlmnet(X, y, { family = 'gaussian', alpha = 1, nfolds = 10, rng, foldid = null, lambdas = null, weights = null, warn = () => {} } = {}) {
+  const N = X.length; if (!foldid) foldid = rng.sample(Array.from({ length: N }, (_, i) => (i % nfolds) + 1));
   if (nfolds < 3) throw new GlmnetError('nfolds must be bigger than 3; nfolds=10 recommended');
-  const full = glmnet(X, y, { family, alpha, warn }), lambda = full.lambda, nl = lambda.length;
+  const full = glmnet(X, y, { family, alpha, lambdas, weights, warn }), lambda = full.lambda, nl = lambda.length;
   const predmat = Array.from({ length: N }, () => new Array(nl).fill(NaN));
   for (let f = 1; f <= nfolds; f++) {
     const tr = [], te = []; foldid.forEach((g, i) => (g === f ? te : tr).push(i));
-    const fit = glmnet(tr.map(i => X[i]), tr.map(i => y[i]), { family, alpha, warn });
+    const fit = glmnet(tr.map(i => X[i]), tr.map(i => y[i]), { family, alpha, lambdas, weights: weights ? tr.map(i => weights[i]) : null, warn });
     lambda.forEach((s, j) => { const cf = coefAt(fit, s), p = linkPredict(cf, te.map(i => X[i])); te.forEach((i, t) => { predmat[i][j] = p[t]; }); });
   }
   let cvraw;
@@ -9009,16 +9056,16 @@ function cvGlmnet(X, y, { family = 'gaussian', alpha = 1, nfolds = 10, rng, warn
   if (N / nfolds < 3) { warn('Option grouped=FALSE enforced in cv.glmnet, since < 3 observations per fold'); grouped = false; }
   let mat, wts, Ncnt;
   if (grouped) {
-    mat = []; wts = []; for (let f = 1; f <= nfolds; f++) { const idx = foldid.map((g, i) => g === f ? i : -1).filter(i => i >= 0); wts.push(idx.length); mat.push(lambda.map((_, j) => { const a = idx.map(i => cvraw[i][j]).map(v => Number.isFinite(v) ? v : NaN); return wmean(a, a.map(() => 1)); })); }
+    mat = []; wts = []; for (let f = 1; f <= nfolds; f++) { const idx = foldid.map((g, i) => g === f ? i : -1).filter(i => i >= 0); wts.push(weights ? idx.reduce((t, i) => t + weights[i], 0) : idx.length); mat.push(lambda.map((_, j) => { const a = idx.map(i => cvraw[i][j]).map(v => Number.isFinite(v) ? v : NaN); return wmean(a, weights ? idx.map(i => weights[i]) : a.map(() => 1)); })); }
     Ncnt = nfolds;
-  } else { mat = cvraw.map(r => r.map(v => Number.isFinite(v) ? v : v)); wts = new Array(N).fill(1); Ncnt = N; }
+  } else { mat = cvraw.map(r => r.map(v => Number.isFinite(v) ? v : v)); wts = weights ? Array.from(weights) : new Array(N).fill(1); Ncnt = N; }
   let cvm = lambda.map((_, j) => wmean(mat.map(r => r[j]), wts)), cvsd = lambda.map((_, j) => Math.sqrt(wmean(mat.map(r => (r[j] - cvm[j]) ** 2), wts) / (Ncnt - 1)));
   let lam = lambda.slice(); const keep = cvsd.map(v => !Number.isNaN(v));
   if (keep.some(k => !k)) { lam = lam.filter((_, i) => keep[i]); cvm = cvm.filter((_, i) => keep[i]); cvsd = cvsd.filter((_, i) => keep[i]); }
   const cvmin = Math.min(...cvm.filter(v => !Number.isNaN(v)));
   const lambdaMin = Math.max(...lam.filter((_, i) => cvm[i] <= cvmin)), idmin = lam.indexOf(lambdaMin), semin = cvm[idmin] + cvsd[idmin];
   const lambda1se = Math.max(...lam.filter((_, i) => cvm[i] <= semin));
-  return { fit: full, lambda: lam, cvm, cvsd, lambdaMin, lambda1se, name: family === 'binomial' ? 'Binomial Deviance' : 'Mean-Squared Error' };
+  return { fit: full, foldid, lambda: lam, cvm, cvsd, lambdaMin, lambda1se, name: family === 'binomial' ? 'Binomial Deviance' : 'Mean-Squared Error' };
 }
 
 
@@ -10444,6 +10491,8 @@ function glmmFamily(name, theta = null) {
 }
 // One pwrssUpdate from linear predictor eta0 (resp$updateMu(lp0)), with offset (X beta in the second stage) and
 // u0 = beta0 = 0 as in glmer; uOnly = Laplace stage (nAGQ = 1), joint (u, beta) = nAGQ = 0 stage. Returns the Laplace value.
+// build .154: in plain words (lme4 says "(maxstephalfit) PIRLS step-halvings failed …" and "pwrssUpdate did not converge …")
+const NOCONV = 'The multilevel model did not converge. With menbreg this happens when the counts vary no more than a Poisson model allows — try mepoisson. With other models: rescale large predictors or drop the random slope.';
 function pirls(S, fam, th, offset, eta0, uOnly, { tol = 1e-7, maxit = 100 } = {}) {
   const { n, p, q, G, X, y, Zr, grp } = S, T = thetaT(th, q), A = new Float64Array(n * q);
   for (let i = 0; i < n; i++) for (let a = 0; a < q; a++) { let s = 0; for (let k = a; k < q; k++) s += T[k][a] * Zr[i][k]; A[i * q + a] = s; } // Λ'z
@@ -10484,11 +10533,11 @@ function pirls(S, fam, th, offset, eta0, uOnly, { tol = 1e-7, maxit = 100 } = {}
     if (Number.isNaN(pdev) || pdev > oldpdev) {
       for (let k = 0; k < 20 && (Number.isNaN(pdev) || pdev > oldpdev); k++) { for (let a = 0; a < G * q; a++) delu[a] = (olddelu[a] + delu[a]) / 2; if (!uOnly) for (let a = 0; a < p; a++) delb[a] = (olddelb[a] + delb[a]) / 2; pdev = lin(); }
       if (Number.isNaN(pdev)) throw new Error('PIRLS loop resulted in NaN value');
-      if (pdev - oldpdev > tol) throw new Error('(maxstephalfit) PIRLS step-halvings failed to reduce deviance in pwrssUpdate');
+      if (pdev - oldpdev > tol) throw new Error(NOCONV);
     }
     oldpdev = pdev;
   }
-  if (!cvgd) throw new Error('pwrssUpdate did not converge in (maxit) iterations');
+  if (!cvgd) throw new Error(NOCONV);
   let aic = 0; for (let i = 0; i < n; i++) aic += fam.aic(y[i], mu[i]);
   let sqrL = 0; for (let k = 0; k < G * q; k++) sqrL += delu[k] * delu[k];
   const u = () => Array.from({ length: G }, (_, j) => Array.from(delu.subarray(j * q, j * q + q)));
@@ -10818,7 +10867,7 @@ function xtregStata(ctx) {
     out.Fu = ((ssrP - ssrW) / (G - 1)) / (ssrW / dfr); out.FuDf1 = G - 1; out.FuDf2 = dfr; out.FuP = D.pf(out.Fu, G - 1, dfr, false);
   } else {
     // between regression on the panel means (one row per panel), every term
-    const Xb = rowsOf([new Array(G).fill(1), ...slopesAll.map(j => xbars[j])]), fb = L.lsfit(Xb, ybar), ssrB = fb.resid.reduce((t, v) => t + v * v, 0), Kb = slopesAll.length + 1;
+    const Xb = rowsOf([new Array(G).fill(1), ...slopesAll.map(j => xbars[j])]), fb = L.lsfit(Xb, ybar), ssrB = fb.resid.reduce((t, v) => t + v * v, 0), Kb = fb.rank !== undefined ? fb.rank : fb.coef.filter(Number.isFinite).length;   // build .154: its rank: with i.time in a balanced panel the periods' means are constants (Stata's sigma_u)
     const Tbar = G / Tn.reduce((t, v) => t + 1 / v, 0), s2u = Math.max(0, ssrB / (G - Kb) - s2e / Tbar);
     const th = Tn.map(T => 1 - Math.sqrt(s2e / (T * s2u + s2e)));
     used = [0, ...slopesAll]; Xuse = rowsOf(used.map(j => cols[j].map((v, i) => v - th[gi[i]] * xbars[j][gi[i]])));
@@ -10849,7 +10898,7 @@ function xtregStata(ctx) {
     return [nm, b[a], se, st, p, b[a] - crit * se, b[a] + crit * se, 0, vOf(j), lvOf(j)];
   });
   ctx.table('Stata xtreg', ['Term', 'b', 'se', 'stat', 'p', 'lo', 'hi', 'omitted', 'var', 'level'], rows);
-  out.depvar = ctx.y[0]; out.groupvar = ctx.subject[0];
+  out.depvar = ctx.y[0]; out.groupvar = ctx.subject[0]; out.level = lvl;   // build .153: the intervals' level, for the table's heading
   ctx.table('Stata xtreg header', ['Statistic', 'Value'], Object.entries(out).map(([kk, v]) => [kk, typeof v === 'number' ? v : String(v)]));
   ctx.used = n;
 }
@@ -10969,8 +11018,16 @@ const varCorrRows = (grp, names, Sig, sigma2) => {
 // residual), with the fixed effects profiled out (ML) or the restricted likelihood (REML), from a Richardson-extrapolated
 // numerical Hessian; then the delta method. Intervals: log scale for variances, normal for covariances. LR test: the
 // deviance at theta = 0 is the linear model's (chibar2(01) with one variance component, else chi2(k), conservative).
+// build .154: each column's variable and level, so the console prints Stata's factor blocks; an interaction gives grp#c.x and
+// its levels ("1 2", or "B#C" when one is a label)
+function termLevel(des, j) {
+  const names = des.names, tl = des.termLabels || [], a = des.assign ? des.assign[j] : 0, t = a > 0 ? tl[a - 1] || '' : '', nm = names[j]; if (!t || nm === t) return [nm, ''];
+  if (!t.includes(':')) return nm.startsWith(t) ? [t, nm.slice(t.length)] : [nm, ''];
+  const T = t.split(':'), N = nm.split(':'); if (T.length !== N.length || !T.every((v, i) => N[i].startsWith(v))) return [nm, ''];
+  const lv = T.map((v, i) => N[i].slice(v.length)), L = lv.filter(Boolean); return [T.map((v, i) => (lv[i] ? '' : 'c.') + v).join('#'), L.join(L.length > 1 && L.every(x => /^\d+$/.test(x)) ? ' ' : '#')];
+}
 function stataMixed(ctx, o) {
-  const { S, reml, th, fit, s2, V, q, slope, indep, des, n, p, G, gf, opt, f0, ntheta, yname, sub } = o, lvl = ctx.level || 0.95, zc = D.qnorm(1 - (1 - lvl) / 2);
+  const { S, m0, s0, reml, th, fit, s2, V, q, slope, indep, des, n, p, G, gf, opt, f0, ntheta, yname, sub } = o, lvl = ctx.level || 0.95, zc = D.qnorm(1 - (1 - lvl) / 2);
   const covk = !slope ? 'identity' : indep ? 'independent' : 'unstructured', T = thetaT(th, q), Sig = L.scale(L.mul(T, L.t(T)), s2);
   const sd = Array.from({ length: q }, (_, a) => Math.sqrt(Sig[a][a])), rho = covk === 'unstructured' ? Sig[1][0] / (sd[0] * sd[1]) : 0;
   // a variance on the boundary (0) is held there, with the correlation, and the information is taken over the rest
@@ -10982,19 +11039,26 @@ function stataMixed(ctx, o) {
     const D2 = (i, j, h) => { if (i === j) { const a = x.slice(), b = x.slice(); a[i] += h; b[i] -= h; return (f(a) - 2 * fx + f(b)) / (h * h); }
       const e = (si, sj) => { const z = x.slice(); z[i] += si * h; z[j] += sj * h; return f(z); }; return (e(1, 1) - e(1, -1) - e(-1, 1) + e(-1, -1)) / (4 * h * h); };
     for (let i = 0; i < k; i++) for (let j = i; j < k; j++) { const h = 2e-3, v = (4 * D2(i, j, h / 2) - D2(i, j, h)) / 3; H[i][j] = H[j][i] = v; } return H; };
-  let C = null; try { const sub = z => { const ph = phi0.slice(); free.forEach((i, a) => { ph[i] = z[a]; }); return m2ll(ph); };
+  // build .154: with a correlation of 1 or -1 the likelihood is flat in atanh(corr): Stata prints missing standard errors
+  const flat = covk === 'unstructured' && 1 - Math.abs(rho) < 1e-7;
+  let C = null; if (!flat) try { const sub = z => { const ph = phi0.slice(); free.forEach((i, a) => { ph[i] = z[a]; }); return m2ll(ph); };
     const H = hess(sub, free.map(i => phi0[i])); if (H.every(r => r.every(Number.isFinite))) { const Cs = L.scale(L.inv(H), 2);
       if (Cs.every((r, a) => r[a] > 0)) { C = phi0.map(() => phi0.map(() => NaN)); free.forEach((i, a) => free.forEach((j, b) => { C[i][j] = Cs[a][b]; })); } } } catch (e) { C = null; }
-  const vrow = (label, i) => { const v = Math.exp(2 * phi0[i]), se = C ? 2 * v * Math.sqrt(C[i][i]) : NaN, sl = se / v; return [label, v, se, v * Math.exp(-zc * sl), v * Math.exp(zc * sl)]; };
+  // build .154: the information is taken on the scaled (and centred) slope variable; the variances and the covariance are
+  // carried back to its own scale, x = m0 + s0 z, with the delta method
+  const k0 = m0 / s0, S00 = Sig[0][0], S10 = q > 1 ? Sig[1][0] : 0, S11 = q > 1 ? Sig[1][1] : 0, dr = q > 1 && covk === 'unstructured' && sd.every(v => v > 1e-12) ? sd[0] * sd[1] * (1 - rho * rho) : 0;
+  const d00 = [2 * S00, 0, 0, 0], d11 = [0, 2 * S11, 0, 0], d10 = [S10, S10, dr, 0], mix = (a, b, c) => d00.map((v, i) => a * v + b * d10[i] + c * d11[i]);
+  const qse = g => { if (!C) return NaN; let t = 0; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (g[a] && g[b]) t += g[a] * C[a][b] * g[b]; return Math.sqrt(t); };
+  const vrow = (label, v, se) => { const sl = se / v; return v > 0 ? [label, v, se, v * Math.exp(-zc * sl), v * Math.exp(zc * sl)] : [label, 0, NaN, NaN, NaN]; };
   const re = [];
-  if (slope) re.push(vrow('var(' + slope + ')', 1));
-  re.push(vrow('var(_cons)', 0));
-  if (covk === 'unstructured') { const c = Sig[1][0], g = [c, c, sd[0] * sd[1] * (1 - rho * rho), 0]; let qf = NaN; if (C) { qf = 0; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) qf += g[a] * C[a][b] * g[b]; } const se = Math.sqrt(qf); re.push(['cov(' + slope + ',_cons)', c, se, c - zc * se, c + zc * se]); }
-  re.push(vrow('var(Residual)', kE));
+  if (slope) re.push(vrow('var(' + slope + ')', S11 / (s0 * s0), qse(mix(0, 0, 1 / (s0 * s0)))));
+  re.push(vrow('var(_cons)', S00 - 2 * k0 * S10 + k0 * k0 * S11, qse(mix(1, -2 * k0, k0 * k0))));
+  if (covk === 'unstructured') { const c = (S10 - k0 * S11) / s0, se = dr ? qse(mix(0, 1 / s0, -k0 / s0)) : NaN; re.push(['cov(' + slope + ',_cons)', c, se, c - zc * se, c + zc * se]); }
+  { const v = Math.exp(2 * phi0[kE]); re.push(vrow('var(Residual)', v, C ? 2 * v * Math.sqrt(C[kE][kE]) : NaN)); }
   ctx.table('Stata mixed variance components', ['Parameter', 'Estimate', 'Std. err.', 'Lower', 'Upper'], re);
   // the fixed effects: z and normal intervals, as Stata
-  const names = des.names, se = V.map((r, i) => Math.sqrt(r[i])), rows = names.map((nm, j) => { const b = fit.beta[j], z = b / se[j]; return [nm, b, se[j], z, 2 * D.pnorm(-Math.abs(z)), b - zc * se[j], b + zc * se[j]]; });
-  ctx.table('Stata mixed', ['Term', 'b', 'se', 'z', 'p', 'lo', 'hi'], rows);
+  const names = des.names, se = V.map((r, i) => Math.sqrt(r[i])), rows = names.map((nm, j) => { const b = fit.beta[j], z = b / se[j]; return [nm, b, se[j], z, 2 * D.pnorm(-Math.abs(z)), b - zc * se[j], b + zc * se[j], ...termLevel(des, j)]; });
+  ctx.table('Stata mixed', ['Term', 'b', 'se', 'z', 'p', 'lo', 'hi', 'var', 'level'], rows);
   const js = names.map((nm, j) => j).filter(j => names[j] !== '(Intercept)'); let W = NaN;
   if (js.length) { try { const Vs = js.map(a => js.map(b => V[a][b])), bs = js.map(a => fit.beta[a]), z = L.solve(Vs, bs); W = z.reduce((t, v, a) => t + v * bs[a], 0); } catch (e) { W = NaN; } }
   const Tn = new Array(G).fill(0); for (const c of gf.codes) if (c >= 0) Tn[c]++;
@@ -11018,7 +11082,7 @@ function gaussHermite(n) {
   return { x, w };
 }
 function stataME(ctx, o) {
-  const { des, y, gf, G, fam, n, sub, yname, start } = o, X = des.X, p = X[0].length, lvl = ctx.level || 0.95, zc = D.qnorm(1 - (1 - lvl) / 2);
+  const { des, aff, y, gf, G, fam, n, sub, yname, start } = o, X = aff ? aff.X : des.X, p = X[0].length, lvl = ctx.level || 0.95, zc = D.qnorm(1 - (1 - lvl) / 2);
   const meth = String(ctx.opt('intmethod', 'mvaghermite')), q = meth === 'laplace' ? 1 : Math.max(1, Math.round(Number(ctx.opt('intpoints', 7)) || 7));
   const GH = gaussHermite(q), lg = fam === 'poisson' ? y.map(v => D.lgamma(v + 1)) : null;
   const members = Array.from({ length: G }, () => []); gf.codes.forEach((c, i) => { if (c >= 0) members[c].push(i); });
@@ -11031,7 +11095,7 @@ function stataME(ctx, o) {
     for (const M of members) {
       if (!M.length) continue;
       const h = b => { let t = -b * b / (2 * v) - 0.5 * Math.log(2 * Math.PI * v); for (const i of M) t += ll1(i, eta0[i] + b); return t; };
-      let b = 0; for (let it = 0; it < 100; it++) { let g = -b / v, H = -1 / v; for (const i of M) { const [d1, d2] = dd1(i, eta0[i] + b); g += d1; H -= d2; } const st = g / H; b -= st; if (Math.abs(st) < 1e-12) break; }
+      let b = 0; for (let it = 0; it < 100; it++) { let g = -b / v, H = -1 / v; for (const i of M) { const [d1, d2] = dd1(i, eta0[i] + b); g += d1; H -= d2; } let st = g / H; const h0 = h(b); for (let k = 0; k < 40 && !(h(b - st) >= h0 - 1e-12 * (1 + Math.abs(h0))); k++) st /= 2; b -= st; if (Math.abs(st) < 1e-12) break; }   // build .154: a step that passes the mode is halved (a rare outcome and a large variance sent it off to infinity)
       let c = b, sc; { let H = 1 / v; for (const i of M) H += dd1(i, eta0[i] + b)[1]; sc = 1 / Math.sqrt(H); }
       if (meth === 'ghermite') { c = 0; sc = sig; }
       const terms = (c0, s0) => GH.x.map((x, k) => Math.log(GH.w[k]) + x * x + Math.log(Math.SQRT2 * s0) + h(c0 + Math.SQRT2 * s0 * x));
@@ -11048,11 +11112,13 @@ function stataME(ctx, o) {
     return tot;
   };
   // Newton–Raphson from the Laplace estimates, step halving on a fall in the log likelihood
-  const grad = (f, x) => x.map((_, i) => { const hh = 1e-5 * Math.max(1, Math.abs(x[i])), a = x.slice(), b2 = x.slice(); a[i] += hh; b2[i] -= hh; return (f(a) - f(b2)) / (2 * hh); });
-  const hess = (f, x) => { const k = x.length, H = Array.from({ length: k }, () => new Array(k).fill(0)), fx = f(x);
+  // build .154: on the standardized predictors the steps are wide and extrapolated (h, h/2, h/4): with a variance near 0 the likelihood
+  // is almost flat in ln sd, and the rounding noise of narrow steps reached the sixth digit of the standard errors
+  const grad = (f, x) => x.map((_, i) => { const D1 = hh => { const a = x.slice(), b2 = x.slice(); a[i] += hh; b2[i] -= hh; return (f(a) - f(b2)) / (2 * hh); }; return aff ? (4 * D1(1e-3) - D1(2e-3)) / 3 : D1(1e-5 * Math.max(1, Math.abs(x[i]))); });
+  const hess = (f, x, last) => { const k = x.length, H = Array.from({ length: k }, () => new Array(k).fill(0)), fx = f(x);
     const D2 = (i, j, hh) => { if (i === j) { const a = x.slice(), b2 = x.slice(); a[i] += hh; b2[i] -= hh; return (f(a) - 2 * fx + f(b2)) / (hh * hh); }
       const e = (si, sj) => { const zz = x.slice(); zz[i] += si * hh; zz[j] += sj * hh; return f(zz); }; return (e(1, 1) - e(1, -1) - e(-1, 1) + e(-1, -1)) / (4 * hh * hh); };
-    for (let i = 0; i < k; i++) for (let j = i; j < k; j++) { const hh = 2e-3, v = (4 * D2(i, j, hh / 2) - D2(i, j, hh)) / 3; H[i][j] = H[j][i] = v; } return H; };
+    for (let i = 0; i < k; i++) for (let j = i; j < k; j++) { const hh = aff ? 0.04 : 2e-3, d2 = D2(i, j, hh / 2), a1 = (4 * d2 - D2(i, j, hh)) / 3, v = aff && last ? (16 * (4 * D2(i, j, hh / 4) - d2) / 3 - a1) / 15 : a1; H[i][j] = H[j][i] = v; } return H; };
   let th = start.slice(); if (!Number.isFinite(th[p]) || th[p] < Math.log(1e-3)) th[p] = Math.log(0.3);
   let ll = loglik(th);
   for (let it = 0; it < 100; it++) {
@@ -11060,11 +11126,13 @@ function stataME(ctx, o) {
     let t = 1, moved = false; for (let k = 0; k < 40; k++) { const cand = th.map((v, i) => v - t * st[i]), lc = loglik(cand); if (Number.isFinite(lc) && lc >= ll - 1e-12) { th = cand; moved = Math.abs(lc - ll) > 0 || t < 1; ll = lc; break; } t /= 2; }
     if (!moved || Math.max(...st.map(Math.abs)) < 1e-9) break;
   }
-  const Hf = hess(loglik, th); let C = null; try { C = L.inv(Hf).map(r => r.map(v => -v)); } catch (e) { C = null; }
-  const beta = th.slice(0, p), sig = Math.exp(th[p]), names = des.names, se = beta.map((_, j) => C ? Math.sqrt(C[j][j]) : NaN);
-  // each column's variable and level (a factor's indicator), so the console prints Stata's factor blocks
-  const tl = des.termLabels || [], vl = j => { const a = des.assign ? des.assign[j] : 0, t = a > 0 ? tl[a - 1] || '' : ''; return !t || t.includes(':') || names[j] === t || !names[j].startsWith(t) ? [names[j], ''] : [t, names[j].slice(t.length)]; };
-  ctx.table('Stata me', ['Term', 'b', 'se', 'z', 'p', 'lo', 'hi', 'var', 'level'], names.map((nm, j) => { const b = beta[j], z = b / se[j]; return [nm, b, se[j], z, 2 * D.pnorm(-Math.abs(z)), b - zc * se[j], b + zc * se[j], ...vl(j)]; }));
+  const Hf = hess(loglik, th, true); let C = null; const edge = Math.exp(2 * th[p]) < 1e-6 || !(-Hf[p][p] > 1e-5);
+  // build .153: a variance at its lower limit, 0: the likelihood is flat in ln sd, and inverting the whole matrix spoiled
+  // the standard errors of the coefficients; the model is then the one without the random intercept, and so are they
+  try { if (edge) { const B = L.inv(Hf.slice(0, p).map(r => r.slice(0, p))); C = Hf.map((r, i) => r.map((_, j) => i < p && j < p ? -B[i][j] : NaN)); } else C = L.inv(Hf).map(r => r.map(v => -v)); } catch (e) { C = null; }
+  if (aff && C) { const B = L.mul(L.mul(aff.A, C.slice(0, p).map(r => r.slice(0, p))), L.t(aff.A)); C = C.map((r, i) => r.map((v, j) => i < p && j < p ? B[i][j] : v)); }
+  const beta = aff ? aff.b(th.slice(0, p)) : th.slice(0, p), sig = Math.exp(th[p]), names = des.names, se = beta.map((_, j) => C ? Math.sqrt(C[j][j]) : NaN);
+  ctx.table('Stata me', ['Term', 'b', 'se', 'z', 'p', 'lo', 'hi', 'var', 'level'], names.map((nm, j) => { const b = beta[j], z = b / se[j]; return [nm, b, se[j], z, 2 * D.pnorm(-Math.abs(z)), b - zc * se[j], b + zc * se[j], ...termLevel(des, j)]; }));
   const vv = sig * sig, sl = C ? 2 * Math.sqrt(C[p][p]) : NaN;
   ctx.table('Stata me variance components', ['Parameter', 'Estimate', 'Std. err.', 'Lower', 'Upper'], [['var(_cons)', vv, vv * sl, vv * Math.exp(-zc * sl), vv * Math.exp(zc * sl)]]);
   const js = names.map((nm, j) => j).filter(j => names[j] !== '(Intercept)'); let W = NaN;
@@ -11104,31 +11172,44 @@ register(['mixed', 'glmm'], ctx => {
     else need(y.every(v => v >= 0), "negative values not allowed for the 'Poisson' family");
     need(!y.every(v => v === y[0]), 'Response is constant');
   }
-  const S = mixedSetup(des.X, y, zmm.X, gf.codes, G), lower = thetaLower(q), ntheta = S.ntheta, p = des.names.length;
+  // build .154: for the console's melogit, mepoisson and menbreg the predictors are standardized for the search and the results carried
+  // back, b = A b*: with an income in thousands the search did not converge (Stata's does)
+  const aff = ctx.id === 'glmm' && ctx.opt('stata', false) ? (() => { const c0 = des.names.indexOf('(Intercept)'), P = des.names.length, m = new Array(P).fill(0), sd = new Array(P).fill(1); for (let j = 0; j < P; j++) if (j !== c0) { let a = 0, b = 0; for (const r of des.X) a += r[j] / n; if (c0 < 0) a = 0; for (const r of des.X) b += (r[j] - a) ** 2 / n; m[j] = a; sd[j] = Math.sqrt(b) || 1; }
+    return { X: des.X.map(r => r.map((v, j) => (v - m[j]) / sd[j])), b: z => { const o = z.map((v, j) => v / sd[j]); if (c0 >= 0) o[c0] = z[c0] - z.reduce((t, v, j) => j === c0 ? t : t + v * m[j] / sd[j], 0); return o; }, A: des.names.map((_, i) => des.names.map((_2, j) => i === j ? 1 / sd[j] : i === c0 ? -m[j] / sd[j] : 0)) }; })() : null;
+  const S = mixedSetup(aff ? aff.X : des.X, y, zmm.X, gf.codes, G), lower = thetaLower(q), ntheta = S.ntheta, p = des.names.length;
   scaleWarn(ctx, des.X);
   const formula = yname + ' ~ ' + ctx.x.join(' + ') + ' + (' + term + ')';
   let m;
   if (ctx.id === 'mixed') {
-    const reml = ctx.opt('reml', true) === true, f0 = lmmDeviance(S, reml);
+    const reml = ctx.opt('reml', true) === true;
     // build .122: covariance 'independent' (Stata's default for a random slope; R's (1 | g) + (0 + x | g)): the
     // intercept–slope covariance is held at 0, i.e. theta = [a, 0, b]; 'unstructured' (lme4's default) frees it
-    const indep = !!slope && ctx.opt('covariance', 'unstructured') === 'independent', ex = z => indep ? [z[0], 0, z[1]] : z, f = z => f0(ex(z));
+    const indep = !!slope && ctx.opt('covariance', 'unstructured') === 'independent', ex = z => indep ? [z[0], 0, z[1]] : z;
+    // build .154: a random slope is fitted with its variable scaled (and centred, when the covariance is free: the same model),
+    // from several starting points, and its variances are carried back at the end. On the variable as it is, calendar years
+    // (2001, 2002 …) or ages stopped far short or did not converge, and one start could end at a variance of 0 that is not the maximum
+    const xs = slope && q === 2 ? zmm.X.map(r => r[1]) : null, mx = xs && !indep ? xs.reduce((t, v) => t + v, 0) / xs.length : 0, sx = xs ? Math.sqrt(xs.reduce((t, v) => t + (v - mx) ** 2, 0) / xs.length) : 1, sc = xs && sx > 0;
+    const Sf = sc ? mixedSetup(des.X, y, zmm.X.map(r => [1, (r[1] - mx) / sx]), gf.codes, G) : S, f0 = lmmDeviance(Sf, reml), f = z => f0(ex(z));
     const lowZ = indep ? [0, 0] : lower, opt = minimize(f, indep ? [1, 1] : thetaStart(q), lowZ);
+    if (sc) { const gr = [0.03, 0.1, 0.3, 1, 3], cand = []; for (const a of gr) for (const b of gr) for (const r of indep ? [0] : [-0.6, 0, 0.6]) { const z = indep ? [a, b] : [a, r * b, b * Math.sqrt(1 - r * r)], v = f(z); if (Number.isFinite(v)) cand.push([v, z]); }
+      cand.sort((p1, p2) => p1[0] - p2[0]); const st = cand.slice(0, 1); { const o = cand.find(c => c[1].some((v, i) => Math.abs(v - cand[0][1][i]) > 0.5)); if (o) st.push(o); }
+      for (const [, z0] of st) { const o2 = minimize(f, z0, lowZ); if (o2.value < opt.value - 1e-9) { opt.par = o2.par; opt.value = o2.value; } } }
     // Stata's mixed iterates to full convergence; the console asks for Newton steps from the optimizer's answer (tight)
     if (ctx.opt('tight', false)) { let z = opt.par.slice(), fz = opt.value;
       for (let it = 0; it < 30; it++) { const dd = deriv12(f, z, fz, 1e-5); let st; try { st = L.solve(dd.Hessian, dd.gradient); } catch (e) { break; } const zn = z.map((v, i) => Math.max(lowZ[i], v - st[i])), fn = f(zn); if (!(fn <= fz + 1e-9 * Math.abs(fz))) break;   /* the deviance is flat to rounding there: a Newton step that keeps it is taken */ const small = st.every((v, i) => Math.abs(v) < 1e-11 * (1 + Math.abs(z[i]))); z = zn; fz = fn; if (small) break; }
       opt.par = z; opt.value = fz; }
-    const th = ex(opt.par), fit = lmmFit(S, th, reml);
+    const th = ex(opt.par), fit = lmmFit(Sf, th, reml);
     need(!!fit, 'Downdated VtV is not positive definite');
     const msgs = checkConv(deriv12(f, opt.par, opt.value), opt.par, lowZ, indep ? 2 : ntheta);
     const s2 = fit.sigma2, V = L.scale(L.cholInv(L.mul(fit.RX, L.t(fit.RX))), s2), T = thetaT(th, q);
-    const vc = varCorrRows(sub, znames, L.scale(L.mul(T, L.t(T)), s2), s2);
+    const TA = sc ? [T[0].map((v, i) => v - mx / sx * T[1][i]), T[1].map(v => v / sx)] : T;   // the slope's variable back on its own scale
+    const vc = varCorrRows(sub, znames, L.scale(L.mul(TA, L.t(TA)), s2), s2);
     m = mixedModel({ n, des, beta: fit.beta, se: V.map((r, i) => Math.sqrt(r[i])), lmm: true, msgs, th, lower, vc, logLik: -opt.value / 2, dfLL: p + ntheta - (indep ? 1 : 0) + 1, pred: fit.fitted, sub, G,
       header: [reml ? "Linear mixed model fit by REML ['lmerMod']" : "Linear mixed model fit by maximum likelihood  ['lmerMod']", 'Formula: ' + formula, (reml ? 'REML criterion at convergence: ' : 'Deviance: ') + fmtSig(opt.value, 6)] });
     ctx.note(NOTE_MIXED);
     if (!slope) ctx.table('Intraclass correlation', ['ICC'], [[vc[0][3] / (vc[0][3] + vc[1][3])]]);
     // printed after the random-effect variances (m.mixedHook); a failure there leaves the lme4-style tables in place
-    m.stata = c2 => stataMixed(c2, { S, reml, th, fit, s2, V, T, q, slope, indep, des, n, p, G, gf, opt, f0, ntheta, yname, sub });
+    m.stata = c2 => stataMixed(c2, { S: Sf, m0: sc ? mx : 0, s0: sc ? sx : 1, reml, th, fit, s2, V, T, q, slope, indep, des, n, p, G, gf, opt, f0, ntheta, yname, sub });
   } else {
     const lowerAll = [...lower, ...new Array(p).fill(-Infinity)];
     // a glmer fit: stage 1 (nAGQ = 0, bobyqa → exact minimum) over theta, then lme4's Nelder_Mead on the Laplace
@@ -11179,9 +11260,10 @@ register(['mixed', 'glmm'], ctx => {
       nbTheta = Math.exp(lastT); res = finish(last); famLabel = 'Negative Binomial(' + fmtSig(nbTheta, 4) + ')  ( log )';
     }
     const th = res.par.slice(0, ntheta), T = thetaT(th, q), vc = varCorrRows(sub, znames, L.mul(T, L.t(T)), null);
-    m = mixedModel({ n, des, beta: res.par.slice(ntheta), se: res.V.map((r, i) => Math.sqrt(r[i])), lmm: false, msgs: res.msgs, th, lower, vc, logLik: -res.value / 2, dfLL: p + ntheta + (nbTheta === null ? 0 : 1), pred: res.full.mu, sub, G,
+    const bz = res.par.slice(ntheta), Vz = aff ? L.mul(L.mul(aff.A, res.V), L.t(aff.A)) : res.V;
+    m = mixedModel({ n, des, beta: aff ? aff.b(bz) : bz, se: Vz.map((r, i) => Math.sqrt(r[i])), lmm: false, msgs: res.msgs, th, lower, vc, logLik: -res.value / 2, dfLL: p + ntheta + (nbTheta === null ? 0 : 1), pred: res.full.mu, sub, G,
       header: ['Generalized linear mixed model fit by maximum likelihood (Laplace Approximation) [glmerMod]', ' Family: ' + famLabel, 'Formula: ' + formula] });
-    if (ctx.opt('stata', false) && !slope && fam !== 'negbin') m.stata = c2 => stataME(c2, { des, y, gf, G, fam, n, sub, yname, start: [...res.par.slice(ntheta), Math.log(Math.max(1e-8, Math.abs(th[0])))] });
+    if (ctx.opt('stata', false) && !slope && fam !== 'negbin') m.stata = c2 => stataME(c2, { des, aff, y, gf, G, fam, n, sub, yname, start: [...res.par.slice(ntheta), Math.log(Math.max(1e-8, Math.abs(th[0])))] });
     ctx.note(NOTE_MIXED);
   }
   fitout(ctx, m);
@@ -11205,7 +11287,7 @@ function mixedModel(o) {
 
 // ---------- panels ----------
 register(['panel_fe', 'panel_re', 'panel_dynamic'], ctx => {
-  prelude(ctx); uniqueCheck(ctx);
+  prelude(ctx); if (!ctx.opt('noTime', false)) uniqueCheck(ctx);   // build .154: noTime = the panel variable alone (xtset id), for xtreg
   if (ctx.id === 'panel_dynamic') pgmmFit(ctx); else if (ctx.opt('stata', false)) xtregStata(ctx); else panelFit(ctx);   // build .122: Stata's xtreg (console)
 });
 

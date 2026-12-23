@@ -38,7 +38,7 @@ ROOT = TOOLS.parent
 APP = ROOT / 'src' / 'app'
 PAGE = ROOT / 'index.html'
 ENGINE = '7f0c6180-e6c1-4faf-bd4a-6b2fddc15715'
-BUILD = '2026-12-22.153'
+BUILD = '2026-12-22.154'
 LANGS = ['es', 'en', 'pt', 'fr']
 SCRIPT = r'<script type="__bundler/{}">(.*?)</script>'
 COMPONENT = re.compile(r'(<script type="text/x-dc"[^>]*>)(.*?)(</script>)', re.S)
@@ -172,8 +172,9 @@ def integrate(template, component, engine):
     # GM26 .109: and the scrolling Data Editor (src/browse-scroll.js, its CSS in the fluid-workspace block)
     # build .144: and the Plots pane's editor (src/plot-editor.js); build .145: the console's data commands (src/console-data.js);
     # build .147: the refused Tests ▾ pages' commands (src/console-tests.js); build .150: power and ciwidth (src/console-power.js);
-    # build .152: lincom, tnbreg, tpoisson, roctab, brier and mkspline (src/console-models.js)
-    for f, b0, b1 in (('chart-suite.js', '  // GM26 chart suite begin', '  // GM26 chart suite end'), ('ts-simple.js', '  // GM26 time-series setup begin', '  // GM26 time-series setup end'), ('browse-scroll.js', '  // GM26 scrolling browser begin', '  // GM26 scrolling browser end'), ('plot-editor.js', '  // GM26 plot editor begin', '  // GM26 plot editor end'), ('console-data.js', '  // GM26 console data begin', '  // GM26 console data end'), ('console-tests.js', '  // GM26 console tests begin', '  // GM26 console tests end'), ('console-power.js', '  // GM26 console power begin', '  // GM26 console power end'), ('console-models.js', '  // GM26 console models begin', '  // GM26 console models end'),
+    # build .152: lincom, tnbreg, tpoisson, roctab, brier and mkspline (src/console-models.js); build .153: tables and
+    # descriptives (src/console-tables.js)
+    for f, b0, b1 in (('chart-suite.js', '  // GM26 chart suite begin', '  // GM26 chart suite end'), ('ts-simple.js', '  // GM26 time-series setup begin', '  // GM26 time-series setup end'), ('browse-scroll.js', '  // GM26 scrolling browser begin', '  // GM26 scrolling browser end'), ('plot-editor.js', '  // GM26 plot editor begin', '  // GM26 plot editor end'), ('console-data.js', '  // GM26 console data begin', '  // GM26 console data end'), ('console-tests.js', '  // GM26 console tests begin', '  // GM26 console tests end'), ('console-power.js', '  // GM26 console power begin', '  // GM26 console power end'), ('console-models.js', '  // GM26 console models begin', '  // GM26 console models end'), ('console-tables.js', '  // GM26 console tables begin', '  // GM26 console tables end'),
                       # build .153: these two were not refreshed, so an edit to the first never reached the page
                       ('stata-output.js', '  // GM26 Stata output order begin', '  // GM26 Stata output order end'), ('sem-run.js', '  // GM26 SEM run begin', '  // GM26 SEM run end')):
         body = (ROOT / 'src' / f).read_text().rstrip()

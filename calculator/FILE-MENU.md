@@ -117,3 +117,10 @@ Reloading closes the data that is open, together with its edits, results, charts
   Changes you made may not be saved"). That box now appears whenever a dataset is open, not only after edits.
 - The new-version notice reminds you to save the session before reloading.
 - Test: `tests/reload-e2e.cjs`.
+
+**Build .154.** Files are written in the order `sort` left. In the console, `save` and `export delimited` write the
+observations in memory, that is, what `drop` and `keep` left, as in Stata; File → Save data as CSV and Save data as
+Stata still keep every row, because Undo brings the dropped ones back. A saved session (and the copy kept in the browser)
+also keeps the order of the rows, storage types, formats, notes, names of value labels and what `xtset`, `tsset`,
+`stset` and `svyset` said. A second file starts with an empty console: errors typed for the first one stayed in it, and
+after Clear the first results of the second file did not show.

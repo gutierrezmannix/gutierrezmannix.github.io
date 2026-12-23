@@ -202,6 +202,64 @@ Part 5 (`make-pack.mjs --part5 <folder>`) runs whole programs as well as single 
 interaction and `oneway`'s comparison tables are checked against the numbers printed in the Stata 19 manual
 (`tests/step6-new.test.mjs`).
 
+### Build .154: part 5 in Stata 19
+
+Part 5 (`gm26_certify_part5.do`) was run in Stata 19 on 22 December 2026: 374 cases, 1,183 commands. They are data
+management, tables, power, resampling, lasso, multiple imputation, the newer models, survival, time series, the code of
+every Tests page and chart, and commands that Stata refuses. The log and the results are in `tests/stata-cert/results/`.
+
+| | Build .153 | Build .154 |
+|---|---|---|
+| Printed numbers that differ (of 18,312) | 883 | 270 |
+| Lines laid out or worded differently (of 15,975) | 4,054 | 46 |
+| Commands refused here that Stata runs | 172 | 1 |
+| Commands run here that Stata refuses | 36 | 4 |
+
+The 68 steps behind the last column are listed in `known-differences.json` under `part5`, each with its reason:
+
+- **Stata stops its iterations a little before the maximum**, so digits from the 6th on differ. Where this is the reason
+  given, R's fully converged fit gives the calculator's number (`nbreg`, `tnbreg`, `tpoisson`, `ologit`, `mixed`,
+  `melogit`, `arima`, `sem`).
+- **Nothing to estimate:** with alpha or a variance at 0, the value printed for ln(alpha) or its standard error is
+  only where the iterations stopped.
+- **The 16th digit** of a double in `return list` and `ereturn list`; float rounding in `brier` and `roctab`.
+- **Dunnett's critical value**, where Stata's table is off in the 6th digit (build .153).
+- **Files:** headings stay as they are in the file; Stata's import read one of the CSV files with a colon as separator.
+- **Spearman's rho with a constant variable:** Stata prints 1.0000; the calculator prints a dot, as Stata's own `pwcorr`
+  does.
+- **`power, log`** shows the steps of Stata's solver, which the calculator does not use.
+
+56 commands that use random numbers (`bootstrap`, `permute`, lasso's folds, imputations) are run but their numbers are not
+compared: Stata draws others.
+
+`tests/stata-cert-part5.test.mjs` runs the 374 cases in about a minute and a half. It fails on a difference that is not
+listed, and on a listed one that is gone. `share.mjs` runs a share of the cases in a process of its own.
+
+A second check ran about 35 scripts (2,500 command lines) in builds .153 and .154 side by side, to find what the new build
+did worse. Its findings are fixed and are tests now (`tests/step6-hunt.test.mjs`); it also found the older errors listed
+in `CONSOLE.md`.
+
+A last check looked where no Stata run had been, on made-up data:
+
+- **Statistics:** about 200 models of 20 commands against R (`lm`, `glm`, `MASS`, `nnet`, `survival`, `lme4`, `lavaan`,
+  `survey`, `pscl`, `quantreg`, `plm`), about 1,500 numbers, and what the commands after a model read when another model
+  came between. The R code kept beside 23 models was run in R.
+- **Do-files:** 48 do-files of political science, statistics, psychology, public health and economics courses, about 1,900
+  lines, with the abbreviations and typing errors students make.
+- **Browser:** the 130 pages of the Tests menu, 92 steps on the other tabs and 65 in Charts and the Plots pane in both
+  builds. Pages, code and figures are the same, except for `mixed` at a variance of 0, the SEM fit table and the lines of a
+  factor with two levels, which now are as in the Stata log.
+
+What it found is fixed and tested (`tests/step6-final*.test.mjs`). Four layouts follow from the manuals or from similar output,
+not from a Stata log, and belong in the next check pack: formats narrower than the number, `xtreg, fe vce(cluster)` with
+more terms than clusters, long labels in the rows of an interaction, and the header of `regress y` alone. So does `mixed`
+with a random slope on calendar years that are not centred, with independent covariances, where the maximum can be at a
+variance of 0.
+
+The standard errors of `melogit` and `mepoisson` come from wide, extrapolated differences: with a variance near 0, narrow
+steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
+computation in 40-digit arithmetic.
+
 ### Build .134: time series in the console
 
 `tsset` / `xtset`, the operators `L.` `F.` `D.` `S.`, `newey`, `prais`, `arima`, `dfuller`, `corrgram`, `var` and

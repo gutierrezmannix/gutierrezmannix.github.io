@@ -63,7 +63,7 @@ test('mkspline: restricted cubic splines fit as splines::ns, linear splines as p
 test('bad input is refused with a reason, and nothing is changed', async () => {
   const c = await data(MT), bad = async (cmd, re) => { const r = await run(c, cmd); assert.match(r.error, re, cmd); };
   await bad('lincom hp', /last estimates not found/); await ok(c, 'quietly regress mpg wt hp'); await bad('lincom wt = hp', /no = sign/); await bad('lincom wt/hp', /not possible with test/); await bad('lincom wt - nosuch', /nosuch not found/);
-  await bad('tpoisson carb wt, ll(1)', /at or below the truncation point ll\(1\)/); await bad('tnbreg mpg wt', /nonnegative count/); await bad('tnbreg carb wt, dispersion(constant)', /not available here/); await bad('tpoisson carb wt, ll(nosuch)', /variable nosuch not found/);
-  await bad('roctab mpg hp', /cannot take on values other than 0 or 1/); await bad('brier am hp', /must be between 0 and 1/); await bad('mkspline s = hp, cubic nknots(9)', /between 3 and 7/); await bad('mkspline a 3 b 2 c = hp', /increasing order/); await bad('mkspline mp 2 = nosuch', /variable nosuch not found/);
+  await bad('tpoisson carb wt, ll(1)', /truncation value specified in ll\(\) must be less than 1, the smallest value in carb/); await bad('tnbreg mpg wt', /nonnegative count/); await bad('tnbreg carb wt, dispersion(constant)', /not available here/); await bad('tpoisson carb wt, ll(nosuch)', /variable nosuch not found/);
+  await bad('roctab mpg hp', /cannot take on values other than 0 or 1/); await bad('brier am hp', /second variable must be probability/); await bad('mkspline s = hp, cubic nknots(9)', /between 3 and 7/); await bad('mkspline a 3 b 2 c = hp', /increasing order/); await bad('mkspline mp 2 = nosuch', /variable nosuch not found/);
   assert.deepEqual(c._raw.names, ['mpg', 'cyl', 'hp', 'wt', 'am', 'carb'], 'no variable was made');
 });

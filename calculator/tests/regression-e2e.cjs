@@ -1,7 +1,7 @@
 // Regression in a real browser, offline (build .64): NODE_PATH=$(npm root -g) node calculator/tests/regression-e2e.cjs
 // Runs models from the console on tests/data/regression-numerics.csv and checks what the page shows: small
-// coefficients with their digits, the collinearity error naming the variable, a text yes/no outcome modeled as "sí"
-// with Stata code that recodes it, [pw=] with robust SEs, the margins chart under robust SEs, the Settings → Stars
+// coefficients with their digits, the collinearity error naming the variable, a text yes/no outcome refused in the console and
+// modeled on the page as "sí" with Stata code that recodes it, [pw=] with robust SEs, the margins chart under robust SEs, the Settings → Stars
 // choice, and the correlation matrix's plot card following the variables. GM26_SHOTS=dir saves screenshots.
 const { chromium } = require('playwright'); const { pickBy } = require('./e2e-pick.cjs'); const path = require('path'), fs = require('fs');
 (async () => {
@@ -25,21 +25,26 @@ const { chromium } = require('playwright'); const { pickBy } = require('./e2e-pi
   if (shots) await p.screenshot({ path: path.join(shots, 'reg-ols.png'), fullPage: true });
   await cmd('regress y inc inc_k x2');
   t = await main(); check(/note: inc_k omitted because of collinearity\./.test(t) && /inc_k\s*\n?\s*0\s*\n?\s*\(omitted\)/.test(t) && !/R-SQUARED\s*-/.test(t), 'income in pesos and thousands: inc_k left out as Stata (0 (omitted) and its note), no impossible R²');
-  await cmd('logit esi x2 i.grupo');
-  t = await main(); check(/P\(ESI = "sí"\)/.test(t) && /those of grupo = A/.test(t), 'text outcome: models "sí"; categories compared with grupo = A');
+  // build .154: i. takes no text variable, as in Stata; the message says how to make the numbers
+  // a text outcome is refused in the console too, with the line that makes it 0/1; the Regression page takes it and logs that line
+  await cmd('logit esi x2'); t = await p.evaluate(() => document.body.innerText); check(/no observations/.test(t) && /generate byte esi_1 = \(esi == "sí"\) if !missing\(esi\)/.test(t), 'logit with a text outcome is refused, with the line that makes it 0/1');
+  await cmd('generate byte esi_1 = (esi == "sí") if !missing(esi)'); await cmd('logit esi_1 x2 i.grupo'); t = await p.evaluate(() => document.body.innerText); check(/grupo: {1,2}string variables may not be used as factor variables/.test(t) && /encode grupo, generate\(grupo_c\)/.test(t), 'i. on a text variable is refused, with the encode line to use');
+  await cmd('encode grupo, generate(grupo_c)'); await cmd('logit esi_1 x2 i.grupo_c'); if (await p.locator('section.cp').isVisible().catch(() => false)) { await p.locator('.mf-cpbtn').click(); await p.waitForTimeout(600); }
+  await p.locator('.rg-bar button').filter({ hasText: 'Model & outcome' }).click(); await p.waitForTimeout(600); await pickBy(p, p, 'Outcome', 'esi'); await p.waitForTimeout(500); await p.locator('.rg-bar button').filter({ hasText: 'Results' }).click(); await p.waitForTimeout(500); await p.getByRole('button', { name: 'Run the model' }).first().click(); await p.waitForTimeout(2000);
+  t = await main(); check(/P\(ESI = "sí"\)/.test(t) && /those of grupo_c = A/.test(t), 'text outcome: models "sí"; categories compared with grupo_c = A');
   await p.locator('summary', { hasText: /Stata output/ }).first().click().catch(() => {}); await p.waitForTimeout(300);
   const log = await p.evaluate(() => document.body.innerText);
   check(/generate byte esi_1 = \(esi == "sí"\) if !missing\(esi\)/.test(log) && /logit esi_1 x2 i\.grupo_c/.test(log), 'the Stata code recodes the outcome before logit');
   if (shots) await p.screenshot({ path: path.join(shots, 'reg-logit.png'), fullPage: true });
   await cmd('regress y x2 inc_k [pw=w]');
   t = await main(); check(/ROBUST \(HC1\) SEs/.test(t) && /\.23(7[5-9]|8[0-4])\d*/.test(t), '[pw=]: robust SEs (x2 .238, as Stata)');
-  await cmd('regress y x2 i.grupo, vce(robust)');
+  await cmd('regress y x2 i.grupo_c, vce(robust)');
   if (await p.locator('section.cp').isVisible().catch(() => false)) { await p.locator('.mf-cpbtn').click(); await p.waitForTimeout(600); } // back from the console page to the model (build .103)
   await p.getByRole('button', { name: /Predictions/ }).first().click(); await p.waitForTimeout(1500);
   await p.locator('input[aria-label="From"]').fill('-2'); await p.locator('input[aria-label="From"]').press('Enter');
   await p.locator('input[aria-label="To"]').fill('2'); await p.locator('input[aria-label="To"]').press('Enter');
   await p.locator('input[aria-label="Every"]').fill('0.5'); await p.locator('input[aria-label="Every"]').press('Enter'); await p.waitForTimeout(800);
-  await pickBy(p, p, 'Margins lines by', 'grupo'); await p.waitForTimeout(1500);
+  await pickBy(p, p, 'Margins lines by', 'grupo_c'); await p.waitForTimeout(1500);
   t = await main();
   check(/margins grupo_c, at\(x2=\(-2\(0\.5\)2\)\)/.test(t) && /The margins table · 27 rows/i.test(t) && /P>\|t\|/i.test(t), 'step 7: margins at x2 = -2(0.5)2 by grupo, 27 rows, t statistics after regress');
   check(await p.locator('svg[aria-label*="by x2"]').first().locator('polyline').count() === 3, 'the marginsplot draws one line per group'); // the Plots panel shows a second copy (preview)

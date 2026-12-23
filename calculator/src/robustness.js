@@ -24,7 +24,7 @@
   }
   rbColName(R, k) { const c = R.cols.find(q => q.key === k); return !c ? k : k === 'cr1' ? 'clustered' : k === 'wild' ? 'the wild bootstrap' : k === 'svy' ? 'the survey design' : c.label.replace(/^Robust/, 'robust').replace(/^Classical/, 'classical'); }
   rbList(R, ks) { const n = ks.map(k => this.rbColName(R, k)); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
-  rbMine() { const S = this.state; return { classical: 'classical', robust: S.regHC === 'hc3' ? 'hc3' : 'hc1', cluster: 'cr1', svy: 'svy' }[S.regVce || 'classical'] || 'classical'; }
+  rbMine() { const S = this.state; return { classical: 'classical', robust: S.regHC === 'hc3' && !S.weightVar ? 'hc3' : 'hc1', cluster: 'cr1', svy: 'svy' }[S.regVce || 'classical'] || 'classical'; }
   rbPanel(now, out) {
     const h = React.createElement, S = this.state, ctx = this._rgCtx, M = ctx && ctx.M;
     if (!out.regRan || !M || M.error) return null;
@@ -97,7 +97,9 @@
     const num = R.rows.map(r => r.term).filter(t => !/ = | × /.test(t));
     const st = ['* Robustness: the same model, its standard errors computed ' + cols.length + ' ways', 'preserve'];
     if (cl) st.push('keep if !missing(' + cl + ')   // every column on the same rows');
-    cols.filter(c => c.key !== 'wild').forEach(c => { st.push(cmd(c.key, 'stata'), 'estimates store ' + c.key); if (c.key === 'cr1' && W) st.push('* the wild cluster bootstrap (ssc install boottest), after the clustered fit', (num.length ? 'boottest ' + num.map(t => '{' + t + '}').join(' ') : 'boottest {term}') + ', cluster(' + cl + ') reps(' + W.B + ') weighttype(' + W.type + ') seed(' + W.seed + ') nograph' + (R.rows.some(r => / = | × /.test(r.term)) ? '   // a category or interaction: name it as Stata does, e.g. {2.region}' : '')); });
+    // build .153: the lines that make a numeric copy of a text variable (encode …) are written once; a second encode stops with r(110)
+    const seen = new Set(), once = t => t.split('\n').filter(l => { if (!/^(encode|capture drop|generate byte)\s/.test(l)) return true; if (seen.has(l)) return false; seen.add(l); return true; }).join('\n');
+    cols.filter(c => c.key !== 'wild').forEach(c => { st.push(once(cmd(c.key, 'stata')), 'estimates store ' + c.key); if (c.key === 'cr1' && W) st.push('* the wild cluster bootstrap (ssc install boottest), after the clustered fit', (num.length ? 'boottest ' + num.map(t => '{' + t + '}').join(' ') : 'boottest {term}') + ', cluster(' + cl + ') reps(' + W.B + ') weighttype(' + W.type + ') seed(' + W.seed + ') nograph' + (R.rows.some(r => / = | × /.test(r.term)) ? '   // a category or interaction: name it as Stata does, e.g. {2.region}' : '')); });
     st.push('estimates table ' + cols.filter(c => c.key !== 'wild').map(c => c.key).join(' ') + ', b se p', 'restore');
     const rc = cmd('classical', 'r'), rr = ['# Robustness: the same model, its standard errors computed ' + cols.length + ' ways', 'library(sandwich); library(lmtest)'];
     if (cl) rr.push('df <- df[!is.na(df$' + cl + '), ]   # every column on the same rows');

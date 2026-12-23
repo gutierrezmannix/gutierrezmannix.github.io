@@ -111,7 +111,7 @@ def integrate_component(c):
 """, 'addRows snapshot')
     # Save as CSV: hidden variables are left out only on purpose, and the save is confirmed
     # (build .133: saveCsv(withHidden, name) takes a file name from the console's export delimited; already applied then)
-    if 'saveCsv(withHidden, name) {' not in c:
+    if 'saveCsv(withHidden, name' not in c:
       c = _one(c, """  saveCsv() {
     this._dirty = false; this.setState({ dirty: false });
     const raw = this._raw, hid = new Set(this.state.hiddenVars || []);""", """  saveCsv(withHidden) {
@@ -172,10 +172,12 @@ def integrate_component(c):
              """      data: 'Prepare data before analysis in three jobs: FIX A VARIABLE (rename it, say what it measures, choose whether it holds groups or numbers, write what each code means and change values in one table, change values only where a condition is true, delete), MAKE A NEW VARIABLE (pick a recipe: yes/no 0/1, groups from a number, a scale from several questions with Cronbach\\u2019s alpha, a calculation, copy and recode, or blank) and CHOOSE WHAT TO USE (which rows go into analyses, which variables show in the lists). Every change can be undone; Save data can keep only the rows in use.',""", 'help text')
     # Stata/R commands: a number variable read as categories is compared with numbers (democrat == 1, not == "1")
     c = _one(c, """    const m = this.effMeta(c.v), isCat = !m || m.treatAs !== 'numeric';
-    const q = x => isCat ? '"' + x + '"' : x;""", """    const m = this.effMeta(c.v), isCat = !m || m.treatAs !== 'numeric', ci = this._raw ? this._raw.names.indexOf(c.v) : -1, numStore = ci >= 0 && this._raw.cols[ci].k === 'n';
+    const q = x => isCat ? '"' + x + '"' : x;""", """    const m = this.effMeta(c.v), isCat = !m || m.treatAs !== 'numeric', ci = this._raw ? this._raw.names.indexOf(c.v) : -1, K = this._cndK || (this._cndK = Object.create(null)); if (ci >= 0) K[c.v] = { n: this._raw.cols[ci].k === 'n', l: this._raw.vlabs && this._raw.vlabs[c.v] };
+    // build .154: a variable dropped or collapsed away since keeps the type it had; one not met before counts as a number when compared with one (the log had  if first == "0")
+    const numStore = K[c.v] ? K[c.v].n : true;
     const bare = x => numStore && (x === '.' || (String(x).trim() !== '' && isFinite(Number(x))));
     // build .88: a value label (Sur) is written as its code (3): Stata and R (read_dta / read_sav) keep the codes
-    const vl = numStore && this._raw.vlabs && this._raw.vlabs[c.v], code = x => { if (vl && !bare(x)) for (const [k, l] of vl) if (String(l) === String(x)) return this._E.numLab(k); return x; };
+    const vl = numStore && K[c.v] && K[c.v].l, code = x => { if (vl && !bare(x)) for (const [k, l] of vl) if (String(l) === String(x)) return this._E.numLab(k); return x; };
     const q = x => { x = code(x); return isCat && !bare(x) ? '"' + x + '"' : x; };""", 'condExpr quoting')
     c = _one(c, """    return c.v + ' ' + c.op + ' ' + (c.cat ? '"' + c.val + '"' : c.val);
   }

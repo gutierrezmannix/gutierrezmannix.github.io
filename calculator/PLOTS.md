@@ -141,3 +141,8 @@ base graphics, and plots with no graph command.
   scroll;
 - no console errors.
 
+
+Build .154: a do-file or a loop with several graphs leaves all of them in the pane (the next line waits, a fifth of a
+second as a rule, until the graph is kept; before, the first and the last remained), and histograms of two variables typed
+one after the other are two plots. The same graph typed again with other options, and options changed on the Charts page,
+still update the plot in place.

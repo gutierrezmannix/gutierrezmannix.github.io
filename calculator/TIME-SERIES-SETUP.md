@@ -194,17 +194,19 @@ fielded.
   - A lag (AR1) or a change from last period right after a gap is missing, as with Stata's `L.` and `D.`, so that
     period drops out of the model. Before, the AR1 lag and the changes were taken from the row above, which a gap
     would have made wrong; with no gaps they are the same.
-  - The Newey–West standard errors treat the observed periods as consecutive across a gap. That is what Stata's
-    `newey …, force` and R's `NeweyWest()` on the rows do. Pooled units (clustered by unit) need no such choice.
+  - The Newey–West standard errors use the pairs of periods that are both observed and 1, 2, … periods apart (since
+    build .154: a run of Stata 19 showed that `newey …, force` does this; it does not treat the periods on either side
+    of a gap as neighbours, as R's `NeweyWest()` on the rows would). Pooled units (clustered by unit) need no such
+    choice.
   - Durbin–Watson, Ljung–Box, ACF/PACF and ADF need consecutive periods. They are not shown, and each place says why.
   - The chart's data line breaks at a missing period; the model line continues.
   - The results line and the interpretation say how many periods are missing and how they were handled.
 - **The logged code.**
   - Stata: `newey …, lag(#) force`, after a comment saying what `force` does. Without `force`, Stata (and the console)
-    stops: "gmts_time is not regularly spaced -- use the force option to override". Stata 19's manual no longer lists
+    stops: "gmts_time is not regularly spaced". Stata 19's manual no longer lists
     `force`, but the option still exists.
   - R: the lag and the changes are looked up by time (`match()` on unit and period), so they are missing after a gap;
-    `NeweyWest()` runs on the rows.
+    the Newey–West sums are written out (`gmts_nw()`), because `NeweyWest()` cannot see the gap.
   - Checked on five setups: the level, AR1 with an event, the change from last period, the % change with AR1, and a
     pooled state panel. In each, the console gives the tab's estimates and standard errors to every printed digit, and
     R gives them too.

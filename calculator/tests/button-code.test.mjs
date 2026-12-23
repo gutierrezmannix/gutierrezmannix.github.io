@@ -76,7 +76,7 @@ const EXPECT = {
   mannwhitney: R, signedrank: R, kruskal: R, friedman: R,   // build .151: gof, friedman, welch_anova, gameshowell, pairwise
   welch_anova: R, factorial: R, ancova: R, repeated: R, tukey: R, gameshowell: R, dunnett: R, contrasts: R, pairwise: R,
   multinomial: R, probit: R, negbin: R, hurdle: R, zeroinfl: R, robustreg: R, quantile: R, spline: R, gam: CM,   // build .152: contrasts, hurdle, robustreg, spline, classification; gam and tree have no Stata command
-  mixed: R, glmm: R, panel_fe: R, panel_re: R, panel_dynamic: /"xtabond2" is not a Stata command/,
+  mixed: R, glmm: R, panel_fe: R, panel_re: R, panel_dynamic: /command xtabond2 is unrecognized/,
   decompose: CM, naive: CM, snaive: CM, drift: CM, ets: CM, arima: CM, sarima: CM, tsreg: CM, ardl: CM, var: CM, vecm: CM, breaks: CM, countts: CM,
   km: R, cox: R, survreg: R, pca: R, efa: R,
   bootstrap: R, permutation: R, power_t: R, power_prop: R, power_corr: R, power_anova: R, precision: R,   // build .150: power, ciwidth
@@ -100,7 +100,7 @@ const AGREE = {
   gof: r => [...col(r, 'Test', 'Statistic').map(v => [v, 6]), ...col(r, 'Counts', 'Expected').map(v => [v, 3])], friedman: r => [...col(r, 'Test', 'Statistic').map(v => [v, 4]), ...col(r, 'Test', 'P').map(v => [v, 4])],
   welch_anova: r => [...col(r, 'Test', 'Statistic').map(v => [v, 5]), ...col(r, 'Test', 'P').map(v => [v, 2]), ...r.tables.find(t => t.title === 'Test').rows.map(q => [Number(String(q[1]).split(',')[1]), 5])],
   gameshowell: r => ['Difference', 'DF', 'P.adjusted', 'Lower', 'Upper'].flatMap(k => col(r, 'Games–Howell simultaneous comparisons', k).map(v => [v, k === 'P.adjusted' ? 2 : 4])),
-  pairwise: r => r.tables.find(t => t.title === 'Adjusted pairwise p-values').rows.flat().filter(v => typeof v === 'number').map(v => [v, 7]),
+  pairwise: r => r.tables.find(t => t.title === 'Adjusted pairwise p-values').rows.flat().filter(v => typeof v === 'number').map(v => [v, v < 1e-3 ? 4 : 6]),   // build .154: list shows a double in %10.0g, as Stata: .00389086, 2.264e-06
   // build .152: lincom, tnbreg, mkspline, roctab, brier, and Huber's weights by repeated regress
   contrasts: r => ['Estimate', 'SE', 'P.adjusted'].flatMap(k => col(r, 'Planned contrasts', k).map(v => [v, 5])),
   classification: r => [...col(r, 'Classification performance', 'Value').map(v => [v, 4]), ...r.tables.find(t => t.title === 'Confusion matrix').rows.flat().filter(v => typeof v === 'number').map(v => [v, 3])],
@@ -109,7 +109,8 @@ const AGREE = {
   robustreg: r => [...col(r, 'Coefficients', 'Value').map(v => [v, 4]), ...col(r, 'Coefficients', 'Std. Error').map(v => [v, 3])],   // R's rlm stops a little earlier (accuracy 1e-4)
   // build .147: the pages that ran on the Tests engine only
   repeated: r => [...col(r, 'Repeated-measures ANOVA', 'F value').map(v => [v, 2]), ...['GG eps', 'HF eps', 'Pr(>F)', 'Pr(>F[GG])'].flatMap(k => col(r, 'Repeated-measures ANOVA', k)).map(v => [v, 3])],
-  zeroinfl: r => [...col(r, 'count component', 'Estimate'), ...col(r, 'zero component', 'Estimate')].map(v => [v, 4]), panel_re: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]),
+  zeroinfl: r => [...col(r, 'count component', 'Estimate').slice(0, 3), ...col(r, 'zero component', 'Estimate')].map(v => [v, 3]),   // no overdispersion here: R stops at theta = e^11.9, Stata goes on towards the Poisson limit
+  panel_re: r => col(r, 'Panel-clustered inference', 'Estimate').map(v => [v, 4]),
   impute: r => [...col(r, 'Rubin-pooled estimates', 'estimate'), ...col(r, 'Rubin-pooled estimates', 'std.error')].map(v => [v, 4]),   // each coefficient's df only with dftable in Stata
   hierarchical: r => { const k = col(r, 'Cluster membership', 'Cluster'), n = new Map(); k.forEach(v => n.set(v, (n.get(v) || 0) + 1)); return [...n.values()].map(v => [v, 3]); },
   // build .150: Stata's N per group is the page's n rounded up; at a given n, Stata's t and F powers are the page's, and for
@@ -155,8 +156,8 @@ test('every chart type: its Print-in-console Stata runs in the console (or is a 
     dot: [{ x: 'grp' }, R], paired: [{ x: 'y', y: 'y2' }, R], slope: [{ x: 'grp', lo: 'y', y: 'y2' }, R], dumbbell: [{ x: 'grp', lo: 'y', y: 'y2' }, R],   // build .146: graph dot, pcspike
     qnorm: [{ x: 'y' }, R], pnorm: [{ x: 'y' }, R], ac: [{ x: 'y' }, R], pac: [{ x: 'y', yw: true }, R],   // build .146 (ac and pac on the data tsset by t)
     line: [{ x: 't', y: 'y', group: 'grp' }, R], area: [{ x: 't', y: 'y' }, R], panel: [{ x: 'time', y: 'y', group: 'id' }, R],   // build .145: preserve, collapse, restore
-    violin: [{ x: 'grp', y: 'y' }, /"vioplot" is not a Stata command/], hexbin: [{ x: 'x1', y: 'y' }, /"hexplot" is not a Stata command/], corrmap: [{ vars: ['y', 'x1', 'x2'] }, /"matrix" is not a Stata command/],
-    heatmap: [{ x: 'grp', group: 'grp2', y: 'y' }, /"heatplot" is not a Stata command/],
+    violin: [{ x: 'grp', y: 'y' }, /command vioplot is unrecognized/], hexbin: [{ x: 'x1', y: 'y' }, /command hexplot is unrecognized/], corrmap: [{ vars: ['y', 'x1', 'x2'] }, /command matrix is unrecognized/],
+    heatmap: [{ x: 'grp', group: 'grp2', y: 'y' }, /command heatplot is unrecognized/],
   };
   const c = await fresh(), problems = []; c.state = { ...c.state, tsT: 't', tsU: '' };
   const one = async ([id, [cfg, want]]) => {

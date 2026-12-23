@@ -209,6 +209,93 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .154 — the console against 1,183 commands run in Stata 19
+
+Part 5 of the check pack was run in Stata 19 on 22 December 2026: 374 cases, 1,183 commands. The console now agrees with
+it, step by step, except for 68 steps that are listed with their reasons in `tests/stata-cert/known-differences.json`
+(`VALIDATION.md`). What that changed:
+
+**Rules the console now follows, as Stata does**
+
+- **Text variables in models:** a text variable is refused, as a factor (`regress y i.party`, `anova`) and as an outcome or
+  predictor (`regress y party`: `no observations`), with the line to type: `encode`, `destring`, or for the outcome of `logit` a
+  `generate byte … = (party == "yes")`. `regress`, `logit`, `ologit`, `poisson` and `mixed` took it as groups before. The
+  Regression page still takes text groups and text outcomes, and logs those lines.
+- **Capitals count in names.** `summarize age` does not find `Age`; the message says which name exists.
+- **`generate` and `predict` store floats** (about 7 digits) unless `generate double` is typed. `replace` keeps the
+  variable's type.
+- **`preserve` inside a do-file** is undone when the do-file ends.
+- **`newey …, force` with gaps** pairs periods by time: two observed periods on either side of a gap are not neighbours.
+- **`svy:` needs a design:** without `svyset` it is refused; `svyset _n` and a design without weights work.
+- **`display "a" + "b"`** is refused; `display ("a" + "b")` works. `forvalues` over an empty range runs zero times.
+- **`stset, failure(v)`:** every value but 0 and missing is a failure. `cluster generate` numbers the groups in the
+  order of the tree.
+- **`anova, repeated()`** with a missing cell prints the epsilons.
+
+**Do-files as courses hand them out and as students type them** (`tests/step6-final-tsst.test.mjs`)
+
+- **`clear all`** and the `use`, `sysuse` or `import` of the file that is open are noted in a do-file, which goes on with the
+  data as they are. Another file still stops it: files are opened with File → Open another dataset.
+- **Set-up lines** (`cd`, `ssc install`, `set mem`, `graph export`, `graph close` …) are noted and the do-file goes on.
+- **`///` with a comment after it**, `#delimit ;`, `//` inside quotes, and lines copied from a Stata log (`. `, `> `, the
+  numbers of a loop; the output between them is left out).
+- **`rename *, lower`** (`upper`, `proper`) gives the names `import delimited` gives in Stata.
+- **`regress y`**, `logit y`, `probit y`, `poisson y`: the model with the constant alone. **`estimates stats m1 m2`**.
+- **Stata's short names**: `regr`, `cou`, `desc`, `so`, `te`, `on`, `enc`, `sc`, `la de`, `vif`, `hettest`; `graph twoway …`.
+- **A command the console does not have** says what to use instead, or the word it looks like (`did you mean  summarize ?`).
+- **Graphs of several variables**: `twoway (line y1 t) (line y2 t)` and `line y1 y2 t` draw a line for each. What a graph
+  leaves out is named under the command.
+- **Formats too narrow for the number**: `%4.3f` shows 0.517.
+
+**Headings that are not Stata names** (`Household income`, `2020`, `my-var`) stay on the screen as they are in the file.
+Commands know them by the name the logged code writes (`Household_income`) and by the one `import delimited` gives
+(`Householdincome`, `v2`, `myvar`); `ds` and `foreach` hand on the second. Names with accents and ñ work everywhere:
+conditions, expressions, `by:`, new variables, macros.
+
+**New commands and options**
+
+| Area | New |
+|---|---|
+| Data | `list` with all its options, its display format and `L.` `D.` operators; `describe`, `notes`, `compress`, `ds`, `codebook` as Stata prints them; `reshape` without arguments and `reshape error`; `recode` with every rule; `tin()`, `twithin()`; date formats such as `%tdDD/NN/CCYY` |
+| Tables | `table` with several row variables, totals and statistics; `tabstat` and `mean`/`total` with `over()`, `level()` and weights (and `test`, `lincom` after them); `svy: tabulate`'s columns |
+| Models | `fvset base`; a chosen base (`ib3.x`, `ib(last).x`) in every model; `pwcompare, groups` (models of factors only) and `pwcompare a#b`; `test` after `anova`; `qreg, vce(robust)`; `margins, noesample`; `ereturn list` with Stata's names after `regress`, `anova`, `nbreg`, `qreg`, `mlogit` |
+| After `mlogit`, `ologit`, `oprobit` | `lincom [Prepaid]male, rrr`; `test [Prepaid=Uninsure]`; `predict p1-p5`; `margins, predict(outcome(2))`, also with `dydx()` and `at()` |
+| After `pca`, `factor`, `arima` | `predict pc1 pc2` and `predict f1 f2` (also after `rotate`, and `bartlett`) make the scores; `predict` after `arima` is one step ahead with the ARMA terms, with `y`, `residuals`, `yresiduals`, `mse`, `structural` and `dynamic()` |
+| Base of `mlogit` | without `baseoutcome()` the most frequent outcome, as Stata (it was the lowest code) |
+| SEM | `estat gof, stats(all)`; `sem, standardized` with standard errors; `method(adf)`; `cov(A*B@0)` |
+| Time series, survival | `tsset`/`xtset` alone, `delta(1 hour)`; `prais`, `arima` and `corrgram` with gaps; `estat durbinalt`, `bgodfrey`, `archlm`; `stgen`; `sts list, at()` |
+| Lasso, imputation, clusters | Stata's path, rounding and layout for `lasso` and `elasticnet` (also with `iweights`); `lassoknots`; `splitsample, balance()`; `mi impute monotone`; `cluster kmeans` makes the group variable; `cluster drop` |
+| Power | Stata 19's layout; lists of values give the table; contrasts, group weights and group sizes in `power oneway` |
+| Graph numbers | `twoway__histogram_gen`; `generate()` in `kdensity`, `lowess`, `ac`, `pac`; `twoway (scatter …) (lfit …)` with the same `if` in each |
+| Do-files | comments over several lines (`/* … */`); `quietly { }`, `capture { }` with `noisily` inside; `tokenize` |
+
+**Wrong results found on the way, and corrected.** They were wrong in the published builds too:
+
+- `mixed` with a random slope could stop before the maximum (now `lme4`'s values), and so could `melogit` with a rare
+  outcome; `cov(un)`, `rob` and `clus()` were read and then ignored;
+- `if s == ""` and `if s == "NA"` found no rows on a text variable;
+- `svy: mean` of a variable with value labels gave a row for each label instead of its mean;
+- opening another file kept the first file's `svyset`, `stset` and `xtset`;
+- a value on the edge between two bars of a histogram could be counted in the wrong bar (0.3 with bars of 0.1);
+- `regress … [aw=w]` with missing values in the model scaled the weights over all rows: the coefficients were right, the
+  residual sum of squares and the Root MSE were not (also on the Regression page);
+- `mixed` with a random slope on calendar years, and `melogit` with a predictor in thousands, did not converge or stopped
+  far from the maximum;
+- `estat vif`, `regress` alone, `predict` and `test` could answer with an earlier regression after another model
+  (`xtreg`, `mixed`, `pca`, `svy: mean` …); they now read the last model, or say that it has none;
+- `predict` after `arima` gave the constant in every row;
+- `save` and `export delimited` after `drop` or `keep` wrote all the rows, and in the file's order after `sort`;
+- the code kept beside a model was not always the model printed: `mlogit` with another base, `mixed` (it said
+  `covariance(unstructured)`), robust `ologit` in R; and a model's `if` was added to the `test`, `predict` and `display`
+  lines after it;
+- `scatter y1 y2 x` drew y1 against y2 instead of against x, and `twoway (line y1 t) (line y2 t)` only the first line.
+
+**Not available:** `makespline`, `power, log`, `tabulate, matcell()`, `centile`, `clonevar`, `expand`,
+`rename item* it*`; `predict`, `test` and `margins` after `xtreg`, `mixed`, `melogit` and `sem`; `estimates store` after `xtreg`,
+and so `hausman`; `estat classification`, `xtlogit`, `ivregress`, `tobit`, `sktest`, `matrix`, `program define`; `by()` in
+`histogram`. Each says so and runs nothing (`by()` is left out with a note). The words `NA` and `n/a` in a text column are
+read as missing by `tabulate`, where Stata counts them as text.
+
 ## Build .153 — tables laid out as in Stata's own logs; `areg`, `pwcompare`, more `anova`; do-files run faster
 
 **Layout.** The four Stata 19 logs in `tests/stata-cert/results/` were compared with the console line by line, not only

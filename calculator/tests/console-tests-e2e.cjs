@@ -34,7 +34,7 @@ const { chromium } = require('playwright'); const path = require('path'), os = r
   check(/markout gm_ok y x1 x2/.test(code) && /lassogof, over\(gm_split\)/.test(code), 'the Lasso page logs markout … lassogof');
   let e = await runDo(code); check(!e.length, 'its code runs in the console' + (e.length ? ': ' + e.join(' | ') : ''));
   let txt = await consoleText(); if (shots) await p.screenshot({ path: path.join(shots, 'lasso-console.png') });
-  check(/Lasso linear model/.test(txt) && /selected lambda/.test(txt) && /lambda selected by the one-standard-error rule/.test(txt), 'the console shows Stata\'s lasso table');
+  check(/Lasso linear model/.test(txt) && /selected lambda/.test(txt) && /lambda selected by cross-validation one s\.e\. rule/.test(txt), 'the console shows Stata\'s lasso table');
   check(/Penalized coefficients/.test(txt) && /gm_split/.test(txt), 'and lassogof over the split');
   check(/\bgm_split\b/.test(await names()) && /\bgm_split\b/.test(await varList()), 'gm_split is in the data and the Variables list');
   await p.evaluate(() => window.__c.setState({ tab: 'browse', browseMode: 'data' })); await p.waitForTimeout(900);
@@ -53,7 +53,7 @@ const { chromium } = require('playwright'); const path = require('path'), os = r
   check(page.every(v => shown.includes(window_g(v))), 'the pooled estimates are the page\'s (' + page.map(window_g).join(', ') + ')');
 
   // repeated-measures anova; cluster linkage and generate
-  e = await runDo('anova y id time, repeated(time)'); check(e.some(x => /keep the complete ones: {2}bysort id: egen n = count\(y\)/.test(x)), 'with a subject missing a level, the epsilons are refused, saying how to keep the complete subjects');
+  e = await runDo('anova y id time, repeated(time)'); txt = await consoleText(); check(!e.length && /Greenhouse-Geisser epsilon/.test(txt), 'with a subject missing a level, the epsilons are printed too, as Stata 19 does (S5-mod-anova)' + (e.length ? ': ' + e.join(' | ') : ''));
   e = await runDo('bysort id: egen n = count(y)\nanova y id time if n == 4, repeated(time)'); txt = await consoleText();
   check(!e.length && /Greenhouse-Geisser epsilon/.test(txt) && /Huynh-Feldt epsilon/.test(txt) && /Box's conservative epsilon/.test(txt), 'anova …, repeated() prints the epsilons' + (e.length ? ': ' + e.join(' | ') : ''));
   e = await runDo('cluster wardslinkage x1 x2, name(h)\ncluster generate g3 = groups(3)\ntabulate g3');

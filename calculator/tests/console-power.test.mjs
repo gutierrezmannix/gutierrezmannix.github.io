@@ -86,21 +86,24 @@ test('fractional sample sizes are R\'s, and the layout is Stata\'s', async () =>
   assert.match(r.log[0].r, /^power\.t\.test\(power = 0\.8, delta = 0\.3, sd = 1, sig\.level = 0\.05, strict = TRUE\)/);
   // two columns for the optional values of pairedmeans; a total that does not split evenly reports the sizes used
   const p = (await run('power pairedmeans 111 106.71, corr(0.285) sd1(13.85) sd2(12.95)')).log[0].tbl;
-  assert.match(p, /\n        alpha =    0\.0500            ma1 =  111\.0000\n/); assert.match(p, /\n           da =   -4\.2900           corr =    0\.2850\n         sd_d =   16\.0403\n/);
+  // build .154: no gap between the columns, and two spaces before (difference), as in Stata 19's own log (check pack, part 5)
+  assert.match(p, /\n        alpha =    0\.0500          ma1 =  111\.0000\n/); assert.match(p, /\n           da =   -4\.2900         corr =    0\.2850\n         sd_d =   16\.0403\n/);
   const o = (await run('power twomeans 0 1, n(31)')).log[0].tbl;
   assert.match(o, /Study parameters:\n\n        alpha =    0\.0500\n            N =        31\n        delta/); assert.match(o, /Actual sample sizes:\n\n            N =        30\n  N per group =        15\n/);
-  assert.match((await run('power twoproportions 0.015 0.001')).log[0].tbl, /delta =   -0\.0140   \(difference\)\n[\s\S]*N =     1,270\n/);
+  assert.match((await run('power twoproportions 0.015 0.001')).log[0].tbl, /delta =   -0\.0140  \(difference\)\n[\s\S]*N =     1,270\n/);
   // r() holds the results
   const s = await run('power twomeans 0 .5\ndisplay r(N) " " r(N1) " " r(power)');
   assert.equal(s.log[1].tbl, '128 64 .8');
 });
 
 test('what the console does not compute says so, and nothing is printed', async () => {
-  const cases = [['power', /a method is required/], ['power logrank 0.5', /power logrank is not available here/], ['power twomeans 0 (.5 .6)', /a list of values in parentheses/],
-    ['power twomeans 0 .5, table', /option table is not available here/], ['power twomeans 0 .5, n(100) power(.9)', /computes the effect size, which is not available here/],
-    ['power onemean 0 .5, n(20.5)', /n\(\) must contain integers; specify nfractional/], ['power twomeans 0 .5, bogus(3)', /option bogus not allowed/], ['power twomeans 0', /alternative value is required/],
-    ['power twoproportions .5 .6, test(fisher)', /test\(fisher\) is not available here/], ['power oneway 1 2 3, onesided', /onesided not allowed/],
-    ['ciwidth twomeans, width(1)', /ciwidth twomeans is not available here/], ['ciwidth onemean, width(1)', /probwidth\(\) is required/], ['power pairedmeans 1 2', /sddiff\(\) or corr\(\) is required/]];
+  // build .154: the messages are Stata 19's (check pack, part 5)
+  const cases = [['power', /a method is required/], ['power logrank 0.5', /power logrank is not available here/],
+    // build .153: lists, table and the effect size run now (tests/step6-power.test.mjs); graph does not
+    ['power twomeans 0 (.5 .6), graph', /option graph is not available here/], ['power twomeans 0 .5, n(100) power(.9)', /together compute the effect size/],
+    ['power onemean 0 .5, n(20.5)', /option n\(\) must contain positive integers/], ['power twomeans 0 .5, bogus(3)', /option bogus not allowed/], ['power twomeans 0', /experimental-group mean is required to compute sample size/],
+    ['power twoproportions .5 .6, test(fisher)', /test\(fisher\) computes the power only/], ['power oneway 1 2 3, onesided', /onesided not allowed/],
+    ['ciwidth twomeans, width(1)', /ciwidth twomeans is not available here/], ['ciwidth onemean, width(1)', /both options width\(\) and probwidth\(\) are required to compute sample size/], ['power pairedmeans 1 2', /one of corr\(\) or sddiff\(\) must be specified/]];
   for (const [cmd, re] of cases) { const r = await run(cmd); assert.ok(r.errs.some(e => re.test(e)), cmd + ' → ' + JSON.stringify(r.errs)); assert.equal(r.log.length, 0, cmd); }
 });
 

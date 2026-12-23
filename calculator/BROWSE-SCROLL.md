@@ -11,3 +11,5 @@ The shell's desktop maximum-width cap is removed. The workspace has 12px desktop
 Build: `python3 calculator/tools/build.py`
 
 Focused checks: `node calculator/tests/browse-scroll.test.mjs`
+
+Build .154: after `sort`, `gsort` or `bysort` the table shows the rows in the new order, as `list` does, and numbers them from 1; before, it kept the file's order. The values are not moved, so saved filters, fitted models and Undo keep their rows; Undo of the last change brings back the order it had.

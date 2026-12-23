@@ -87,7 +87,7 @@ test('the timeline charts\' Stata code runs: dates, keep, collapse, encode, xtse
   assert.deepEqual(r.errs, []); assert.equal(c._raw.n, 60, 'restored'); assert.ok(!c._raw.names.includes('_time'));
   assert.equal(c.state.plotKind, 'line', 'xtline …, overlay drew the lines by group'); assert.equal(c.state.csPages.line.group, 'party_c');
   // without restore: the collapsed data, one row per month and party, _time a %tm date Charts reads as months
-  const c2 = await fresh(CSV); await run(c2, code.replace(/\nrestore\s*$/, ''));
+  const c2 = await fresh(CSV); await run(c2, code.replace(/^preserve$/m, '').replace(/\nrestore\s*$/, ''));   // build .154: a do-file that ends with the data preserved gives them back, as in Stata ([P] preserve), so preserve is left out too
   // (in these rows each party answers every other month: D in odd months, R in even ones)
   assert.equal(c2._raw.n, 6); assert.deepEqual(col(c2, '_time'), [720, 721, 722, 723, 724, 725]); assert.deepEqual(col(c2, 'party'), ['D', 'R', 'D', 'R', 'D', 'R']);
   assert.equal(c2.cbDateFmt('_time'), 'm'); assert.equal(c2.cbDateOf('_time').kind, 'month');

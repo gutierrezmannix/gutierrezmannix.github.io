@@ -64,7 +64,7 @@ test('keep / drop if: conditions add up, and the earlier simple filter still com
 });
 
 test('keep / drop if: clear errors for what Stata would refuse', async () => {
-  for (const [cmd, re] of [['keep if z > 1', /"z" is not a variable/], ['keep if (x > 1', /not closed/], ['keep if g', /cannot be a text value/], ['keep if x > ', /ends too early/], ['keep if inrange(x, 1)', /three values/]]) {
+  for (const [cmd, re] of [['keep if z > 1', /^z not found/], ['keep if (x > 1', /too few '\)' or '\]'/], ['keep if g', /cannot be a text value/], ['keep if x > ', /ends too early/], ['keep if inrange(x, 1)', /three values/]]) {
     const c = await page(); const o = await run(c, cmd);
     assert.match(o.error, re, cmd); assert.equal(kept(c), 8, cmd + ' changes nothing');
   }

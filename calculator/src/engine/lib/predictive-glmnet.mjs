@@ -1,4 +1,4 @@
-// glmnet 4.1-8 port (dense x, unit weights, no offset, standardize = TRUE, intercept = TRUE): the gaussian
+// glmnet 4.1-8 port (dense x, unit weights or observation weights scaled to add up to 1 (build .154), no offset, standardize = TRUE, intercept = TRUE): the gaussian
 // "covariance" path solver (elnet1 / glmnetpp gaussian_cov), the two-class logistic path solver (lognet2n /
 // glmnetpp binomial_two_class), lambda sequence and path-stopping rules, fix.lam, lambda.interp, and
 // cv.glmnet (fold ids from R's RNG, buildPredmat with lambda alignment, cvcompute/cvstats/getOptcv).
@@ -11,24 +11,25 @@ const jerrMsg = n => 'from glmnet C++ code (error code ' + n + '); ' + (n === 77
 // lambda for path point m (0-based), as ElnetPathBase::initialize_point
 function nextLambda(st, m, beta, absg, ju) {
   let alm0 = st.lam, alm = alm0;
-  if (m > 1) alm *= st.alf;
+  if (st.ulam) alm = st.ulam[m];   // the caller's own lambdas (flmin = 1), as glmnet(lambda = )
+  else if (m > 1) alm *= st.alf;
   else if (m === 0) alm = BIGL;
   else { alm0 = 0; for (let j = 0; j < absg.length; j++) if (ju[j]) alm0 = Math.max(alm0, Math.abs(absg[j])); alm0 /= Math.max(beta, 1e-3); alm = alm0 * st.alf; }
   st.lam = alm; return { alm, alm0 };
 }
 
 // gaussian: X columns (Float64Array per variable), y
-function elnetCov(cols0, y0, beta, flmin, nlam, thr, maxit) {
+function elnetCov(cols0, y0, beta, flmin, nlam, thr, maxit, ulam, ow) {
   const no = y0.length, ni = cols0.length, ju = chkvars(cols0);
   if (!ju.some(Boolean)) throw new GlmnetError(jerrMsg(7777));
-  const w = 1 / no, v = Math.sqrt(w), x = cols0.map(c => Float64Array.from(c)), xm = new Float64Array(ni), xs = new Float64Array(ni), xv = new Float64Array(ni), y = Float64Array.from(y0);
-  for (let j = 0; j < ni; j++) { if (!ju[j]) continue; const c = x[j]; let s = 0; for (let i = 0; i < no; i++) s += c[i] * w; xm[j] = s; for (let i = 0; i < no; i++) c[i] = v * (c[i] - s); xv[j] = dot(c, c); xs[j] = Math.sqrt(xv[j]); }
+  const w = ow || new Float64Array(no).fill(1 / no), v = w.map(Math.sqrt), x = cols0.map(c => Float64Array.from(c)), xm = new Float64Array(ni), xs = new Float64Array(ni), xv = new Float64Array(ni), y = Float64Array.from(y0);
+  for (let j = 0; j < ni; j++) { if (!ju[j]) continue; const c = x[j]; let s = 0; for (let i = 0; i < no; i++) s += c[i] * w[i]; xm[j] = s; for (let i = 0; i < no; i++) c[i] = v[i] * (c[i] - s); xv[j] = dot(c, c); xs[j] = Math.sqrt(xv[j]); }
   for (let j = 0; j < ni; j++) { if (!ju[j]) continue; const c = x[j]; for (let i = 0; i < no; i++) c[i] /= xs[j]; xv[j] = 1; }
-  let ym = 0; for (let i = 0; i < no; i++) ym += y[i] * w; for (let i = 0; i < no; i++) y[i] = v * (y[i] - ym);
+  let ym = 0; for (let i = 0; i < no; i++) ym += y[i] * w[i]; for (let i = 0; i < no; i++) y[i] = v[i] * (y[i] - ym);
   const ys = Math.sqrt(dot(y, y)); for (let i = 0; i < no; i++) y[i] /= ys;
   const g = new Float64Array(ni); for (let j = 0; j < ni; j++) if (ju[j]) g[j] = dot(x[j], y);
   const clLo = new Float64Array(ni), clHi = new Float64Array(ni); for (let j = 0; j < ni; j++) { clLo[j] = -BIGL / ys * xs[j]; clHi[j] = BIGL / ys * xs[j]; }
-  const omb = 1 - beta, st = { lam: 0, alf: flmin < 1 ? Math.pow(Math.max(EPS, flmin), 1 / (nlam - 1)) : 1 };
+  const omb = 1 - beta, st = { lam: 0, alf: flmin < 1 ? Math.pow(Math.max(EPS, flmin), 1 / (nlam - 1)) : 1, ulam: ulam ? ulam.map(l => l / ys) : null };
   const a = new Float64Array(ni), mm = new Int32Array(ni), ia = [], c = [], mnl = Math.min(MNLAM, nlam);
   let rsq = 0, nlp = 0, iz = false; const out = { alm: [], ca: [], rsq: [], nin: [] };
   const upd = (k, ab, dem, full) => {
@@ -73,10 +74,10 @@ function elnetCov(cols0, y0, beta, flmin, nlam, thr, maxit) {
 }
 
 // binomial (two classes): y = indicator of the second factor level
-function lognet2(cols0, y, beta, flmin, nlam, thr, maxit) {
+function lognet2(cols0, y, beta, flmin, nlam, thr, maxit, ulam, ow) {
   const no = y.length, ni = cols0.length, ju = chkvars(cols0);
   if (!ju.some(Boolean)) throw new GlmnetError(jerrMsg(7777));
-  const w = new Float64Array(no).fill(1 / no), x = cols0.map(c => Float64Array.from(c)), xm = new Float64Array(ni), xs = new Float64Array(ni);
+  const w = ow || new Float64Array(no).fill(1 / no), x = cols0.map(c => Float64Array.from(c)), xm = new Float64Array(ni), xs = new Float64Array(ni);
   for (let j = 0; j < ni; j++) { if (!ju[j]) continue; const c = x[j]; xm[j] = dot(w, c); for (let i = 0; i < no; i++) c[i] -= xm[j]; let s = 0; for (let i = 0; i < no; i++) s += w[i] * (c[i] * c[i]); xs[j] = Math.sqrt(s); for (let i = 0; i < no; i++) c[i] /= xs[j]; }
   const clLo = xs.map(s => -BIGL * s), clHi = xs.map(s => BIGL * s);
   const fmax = Math.log(1 / PMIN - 1), fmin = -fmax, vmin = (1 + PMIN) * PMIN * (1 - PMIN), omb = 1 - beta;
@@ -89,7 +90,7 @@ function lognet2(cols0, y, beta, flmin, nlam, thr, maxit) {
   let dev0 = dev1; for (let i = 0; i < no; i++) { if (y[i] > 0) dev0 += w[i] * y[i] * Math.log(y[i]); if (y[i] < 1) dev0 += w[i] * (1 - y[i]) * Math.log(1 - y[i]); }
   const shr = thr * dev0, ga = new Float64Array(ni), ixx = new Uint8Array(ni), mm = new Int32Array(ni), ia = [];
   for (let j = 0; j < ni; j++) if (ju[j]) ga[j] = Math.abs(dot(r, x[j]));
-  const st = { lam: 0, alf: flmin < 1 ? Math.pow(Math.max(EPS, flmin), 1 / (nlam - 1)) : 1 }, mnl = Math.min(MNLAM, nlam);
+  const st = { lam: 0, alf: flmin < 1 ? Math.pow(Math.max(EPS, flmin), 1 / (nlam - 1)) : 1, ulam }, mnl = Math.min(MNLAM, nlam);
   let nlp = 0, dlx = 0; const out = { alm: [], ca: [], a0: [], dev: [] };
   const dev2 = () => { let s = 0; for (let i = 0; i < no; i++) { const pi = Math.min(Math.max(PMIN, q[i]), 1 - PMIN); s -= w[i] * (y[i] * Math.log(pi) + (1 - y[i]) * Math.log(1 - pi)); } return s; };
   const upd = (k, al1, al2, full) => {
@@ -142,10 +143,11 @@ function lognet2(cols0, y, beta, flmin, nlam, thr, maxit) {
 const fixLam = lam => { if (lam.length > 2) { const l = lam.map(Math.log); lam = lam.slice(); lam[0] = Math.exp(2 * l[1] - l[2]); } return lam; };
 
 // glmnet(x, y, family, alpha): X rows (n × p)
-export function glmnet(X, y, { family = 'gaussian', alpha = 1, nlambda = 100, thresh = 1e-7, maxit = 100000, warn = () => {} } = {}) {
+export function glmnet(X, y, { family = 'gaussian', alpha = 1, nlambda = 100, thresh = 1e-7, maxit = 100000, lambdas = null, weights = null, warn = () => {} } = {}) {
+  const sw = weights ? weights.reduce((t, v) => t + v, 0) : 0, ow = weights ? Float64Array.from(weights, v => v / sw) : null;
   const nobs = X.length, nvars = X[0] ? X[0].length : 0;
   if (nvars <= 1) throw new GlmnetError('x should be a matrix with 2 or more columns');
-  const flmin = nobs < nvars ? 1e-2 : 1e-4, cols = Array.from({ length: nvars }, (_, j) => Float64Array.from(X, r => r[j]));
+  if (lambdas) nlambda = lambdas.length; const flmin = lambdas ? 1 : nobs < nvars ? 1e-2 : 1e-4, cols = Array.from({ length: nvars }, (_, j) => Float64Array.from(X, r => r[j]));
   let fit;
   if (family === 'binomial') {
     const lv = [...new Set(y)].sort((a, b) => a - b), cnt = lv.map(l => y.filter(v => v === l).length), minc = Math.min(...cnt);
@@ -153,13 +155,13 @@ export function glmnet(X, y, { family = 'gaussian', alpha = 1, nlambda = 100, th
     if (minc < 8) warn('one multinomial or binomial class has fewer than 8  observations; dangerous ground');
     if (lv.length < 2) throw new GlmnetError('incorrect number of dimensions');
     if (lv.length > 2) throw new GlmnetError('More than two classes; use multinomial family instead in call to glmnet');
-    fit = lognet2(cols, Float64Array.from(y, v => v === lv[1] ? 1 : 0), alpha, flmin, nlambda, thresh, maxit);
+    fit = lognet2(cols, Float64Array.from(y, v => v === lv[1] ? 1 : 0), alpha, flmin, nlambda, thresh, maxit, lambdas, ow);
   } else {
     let ym = 0; for (const v of y) ym += v; ym /= nobs; let nd = 0; for (const v of y) nd += (v - ym) ** 2;
     if (nd === 0) throw new GlmnetError('y is constant; gaussian glmnet fails at standardization step');
-    fit = elnetCov(cols, y, alpha, flmin, nlambda, thresh, maxit);
+    fit = elnetCov(cols, y, alpha, flmin, nlambda, thresh, maxit, lambdas, ow);
   }
-  fit.lambda = fixLam(fit.lambda); fit.family = family; fit.nvars = nvars;
+  if (!lambdas) fit.lambda = fixLam(fit.lambda); fit.family = family; fit.nvars = nvars;
   return fit;
 }
 // R's approx(x, y, v) with x increasing (rule = 1, v inside range)
@@ -184,14 +186,14 @@ export const linkPredict = (coef, X) => X.map(r => { let s = coef[0]; for (let j
 
 const wmean = (a, w) => { let s = 0, sw = 0; for (let i = 0; i < a.length; i++) if (!Number.isNaN(a[i])) { s += a[i] * w[i]; sw += w[i]; } return s / sw; };
 // cv.glmnet(x, y, family, alpha, nfolds) with the default type.measure (mse | binomial deviance)
-export function cvGlmnet(X, y, { family = 'gaussian', alpha = 1, nfolds = 10, rng, warn = () => {} } = {}) {
-  const N = X.length, rep = Array.from({ length: N }, (_, i) => (i % nfolds) + 1), foldid = rng.sample(rep);
+export function cvGlmnet(X, y, { family = 'gaussian', alpha = 1, nfolds = 10, rng, foldid = null, lambdas = null, weights = null, warn = () => {} } = {}) {
+  const N = X.length; if (!foldid) foldid = rng.sample(Array.from({ length: N }, (_, i) => (i % nfolds) + 1));
   if (nfolds < 3) throw new GlmnetError('nfolds must be bigger than 3; nfolds=10 recommended');
-  const full = glmnet(X, y, { family, alpha, warn }), lambda = full.lambda, nl = lambda.length;
+  const full = glmnet(X, y, { family, alpha, lambdas, weights, warn }), lambda = full.lambda, nl = lambda.length;
   const predmat = Array.from({ length: N }, () => new Array(nl).fill(NaN));
   for (let f = 1; f <= nfolds; f++) {
     const tr = [], te = []; foldid.forEach((g, i) => (g === f ? te : tr).push(i));
-    const fit = glmnet(tr.map(i => X[i]), tr.map(i => y[i]), { family, alpha, warn });
+    const fit = glmnet(tr.map(i => X[i]), tr.map(i => y[i]), { family, alpha, lambdas, weights: weights ? tr.map(i => weights[i]) : null, warn });
     lambda.forEach((s, j) => { const cf = coefAt(fit, s), p = linkPredict(cf, te.map(i => X[i])); te.forEach((i, t) => { predmat[i][j] = p[t]; }); });
   }
   let cvraw;
@@ -203,15 +205,15 @@ export function cvGlmnet(X, y, { family = 'gaussian', alpha = 1, nfolds = 10, rn
   if (N / nfolds < 3) { warn('Option grouped=FALSE enforced in cv.glmnet, since < 3 observations per fold'); grouped = false; }
   let mat, wts, Ncnt;
   if (grouped) {
-    mat = []; wts = []; for (let f = 1; f <= nfolds; f++) { const idx = foldid.map((g, i) => g === f ? i : -1).filter(i => i >= 0); wts.push(idx.length); mat.push(lambda.map((_, j) => { const a = idx.map(i => cvraw[i][j]).map(v => Number.isFinite(v) ? v : NaN); return wmean(a, a.map(() => 1)); })); }
+    mat = []; wts = []; for (let f = 1; f <= nfolds; f++) { const idx = foldid.map((g, i) => g === f ? i : -1).filter(i => i >= 0); wts.push(weights ? idx.reduce((t, i) => t + weights[i], 0) : idx.length); mat.push(lambda.map((_, j) => { const a = idx.map(i => cvraw[i][j]).map(v => Number.isFinite(v) ? v : NaN); return wmean(a, weights ? idx.map(i => weights[i]) : a.map(() => 1)); })); }
     Ncnt = nfolds;
-  } else { mat = cvraw.map(r => r.map(v => Number.isFinite(v) ? v : v)); wts = new Array(N).fill(1); Ncnt = N; }
+  } else { mat = cvraw.map(r => r.map(v => Number.isFinite(v) ? v : v)); wts = weights ? Array.from(weights) : new Array(N).fill(1); Ncnt = N; }
   let cvm = lambda.map((_, j) => wmean(mat.map(r => r[j]), wts)), cvsd = lambda.map((_, j) => Math.sqrt(wmean(mat.map(r => (r[j] - cvm[j]) ** 2), wts) / (Ncnt - 1)));
   let lam = lambda.slice(); const keep = cvsd.map(v => !Number.isNaN(v));
   if (keep.some(k => !k)) { lam = lam.filter((_, i) => keep[i]); cvm = cvm.filter((_, i) => keep[i]); cvsd = cvsd.filter((_, i) => keep[i]); }
   const cvmin = Math.min(...cvm.filter(v => !Number.isNaN(v)));
   const lambdaMin = Math.max(...lam.filter((_, i) => cvm[i] <= cvmin)), idmin = lam.indexOf(lambdaMin), semin = cvm[idmin] + cvsd[idmin];
   const lambda1se = Math.max(...lam.filter((_, i) => cvm[i] <= semin));
-  return { fit: full, lambda: lam, cvm, cvsd, lambdaMin, lambda1se, name: family === 'binomial' ? 'Binomial Deviance' : 'Mean-Squared Error' };
+  return { fit: full, foldid, lambda: lam, cvm, cvsd, lambdaMin, lambda1se, name: family === 'binomial' ? 'Binomial Deviance' : 'Mean-Squared Error' };
 }
 export { GlmnetError };

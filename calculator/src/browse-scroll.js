@@ -1,15 +1,16 @@
   // GM26 scrolling browser begin
   browseIndex() {
-    const raw = this._raw, mask = this.conds().length ? this.mask() : null;
+    // build .154: the rows in the order sort, gsort or bysort left, as list shows them (order: null = the file's own)
+    const raw = this._raw, mask = this.conds().length ? this.mask() : null, order = this.exOrder ? this.exOrder() : null;
     const old = this._browseIndex;
-    if (old && old.raw === raw && old.n === raw.n && old.mask === mask) return old;
+    if (old && old.raw === raw && old.n === raw.n && old.mask === mask && old.order === order) return old;
     let rows = null;
     if (mask) {
       let count = 0; for (let i = 0; i < raw.n; i++) if (mask[i]) count++;
       rows = new Uint32Array(count);
-      for (let i = 0, j = 0; i < raw.n; i++) if (mask[i]) rows[j++] = i;
-    }
-    return this._browseIndex = { raw, n: raw.n, mask, rows, count: rows ? rows.length : raw.n, extra: rows ? 0 : 1 };
+      for (let i = 0, j = 0; i < raw.n; i++) { const r = order ? order[i] : i; if (mask[r]) rows[j++] = r; }
+    } else if (order) rows = order;
+    return this._browseIndex = { raw, n: raw.n, mask, order, rows, count: rows ? rows.length : raw.n, extra: mask ? 0 : 1 };
   }
   browseWindow(count, cols, top, left, height, width) {
     const rh = 28, hh = 30, cw = 96, nw = 60;
@@ -55,7 +56,8 @@
       this._browseTarget = target;
       const g = this._browseGeometry;
       if (g) {
-        el.scrollTop = g.maxLogical ? Math.min(g.maxTop, (this.state.bRow || 0) * g.rh * g.maxTop / g.maxLogical) : 0;
+        const bi = this.browseIndex(), bRow = this.state.bRow || 0, at = bRow && bi.rows ? Math.max(0, bi.rows.indexOf(bRow)) : bRow;   // where that row is after sort, or among the rows shown
+        el.scrollTop = g.maxLogical ? Math.min(g.maxTop, at * g.rh * g.maxTop / g.maxLogical) : 0;
         el.scrollLeft = Math.max(0, (this.state.bCol || 0) * g.cw);
         this.browseSchedule();
       }
@@ -81,7 +83,7 @@
     if (this.browseSaveDraft() === false) return false;
     const ix = this.browseIndex(), cols = this._browseColumns, el = this._browseEl, g = this._browseGeometry;
     if (!el || !g || pos < 0 || pos >= ix.count + ix.extra || col < 0 || col >= cols.length) return false;
-    const r = ix.rows ? ix.rows[pos] : pos;
+    const r = ix.rows && pos < ix.count ? ix.rows[pos] : pos;
     this._focusNext = r + ':' + cols[col].idx;
     const bodyH = Math.max(1, el.clientHeight - g.hh);
     let y = g.logical;
@@ -111,9 +113,11 @@
       headers.push(h('div', { key: c.name, role: 'columnheader', 'aria-colindex': ci + 2, className: 'mf-browse-gc' }, h('button', { type: 'button', title: 'Edit ' + c.name + ' in Data', style: { left: g.nw + ci * g.cw }, onClick: () => { this.browseSaveDraft(); this.openColPanel(c.name); this.setState({ tab: 'data' }); } }, c.name)));
     }
     nodes.push(h('div', { key: 'head', role: 'row', 'aria-rowindex': 1, className: 'mf-browse-head' }, h('div', { className: 'mf-browse-number', role: 'columnheader' }, 'Row'), ...headers));
+    // build .154: the numbers are the observations' (_n, in 1/5, list): counted again after sort and after drop or keep
+    const P = this.obsPos ? this.obsPos() : null;
     // no visible variables: no empty rows under the message (build .109)
     for (let pos = g.first; columns.length && pos < g.end; pos++) {
-      const r = ix.rows ? ix.rows[pos] : pos, isNew = pos >= ix.count;
+      const r = ix.rows && pos < ix.count ? ix.rows[pos] : pos, isNew = pos >= ix.count, num1 = P && !isNew ? P.pos[r] || r + 1 : r + 1;
       const cells = visible.map((c, k) => {
         const ci = g.colFirst + k, col = raw.cols[c.idx], v = col.a[r], num = col.k === 'n';
         const missing = num ? !Number.isFinite(v) : v == null || v === '';
@@ -121,7 +125,7 @@
         const label = !missing && num && raw.vlabs && raw.vlabs[c.name] ? raw.vlabs[c.name].get(v) : '';
         const draft = this._browseDraft;
         return h('div', { key: ck + '|' + (S.dver || 0), role: 'gridcell', 'aria-colindex': ci + 2, className: 'mf-browse-gc' }, h('input', { className: 'mf-browse-cell', 'data-ck': ck,
-          'aria-label': c.name + ', row ' + (r + 1) + (isNew ? ' (new observation)' : ''),
+          'aria-label': c.name + ', row ' + num1 + (isNew ? ' (new observation)' : ''),
           defaultValue: draft && draft.ck === ck ? draft.value : value, placeholder: isNew ? '' : missing ? '.' : undefined,
           title: label ? value + ' — ' + label : value, spellCheck: false,
           style: { left: g.nw + ci * g.cw, textAlign: num ? 'right' : 'left', color: !num ? 'var(--cB0342C, #B0342C)' : label ? 'var(--c194F39, #1D5443)' : undefined },
@@ -142,10 +146,10 @@
       });
       nodes.push(h('div', { key: 'row-' + r, className: 'mf-browse-row' + (isNew ? ' mf-browse-new' : ''), role: 'row', 'aria-rowindex': pos + 2, title: isNew ? 'Type here to add observation ' + (r + 1) : undefined,
         style: { top: g.hh + g.top + pos * g.rh - g.logical } },
-        h('div', { className: 'mf-browse-number', role: 'rowheader' }, String(r + 1)), ...cells));
+        h('div', { className: 'mf-browse-number', role: 'rowheader' }, String(num1)), ...cells));
     }
-    if (columns.length && !ix.rows && !raw.n) nodes.push(h('div', { key: 'none', className: 'mf-browse-empty', role: 'status', style: { marginTop: g.hh + g.rh + 16 } }, ['No observations yet. Type in row 1 to add the first one, or type ', h('code', { key: 'o' }, 'set obs 100'), ' in the Console to make 100 empty observations.']));
-    if (!columns.length || (!ix.count && ix.rows)) nodes.push(h('div', { key: 'empty', className: 'mf-browse-empty', role: 'status' }, !columns.length ? ['Your dataset has no visible variables yet. Create one under Data → New variable, or type ', h('code', { key: 'n' }, 'generate name = .'), ' (a number) or ', h('code', { key: 's' }, 'generate name = ""'), ' (text) in the Console. Hidden variables come back under Edit data.'] : 'No rows match the current subgroup. Change or clear the subgroup to browse the data.'));
+    if (columns.length && !ix.mask && !raw.n) nodes.push(h('div', { key: 'none', className: 'mf-browse-empty', role: 'status', style: { marginTop: g.hh + g.rh + 16 } }, ['No observations yet. Type in row 1 to add the first one, or type ', h('code', { key: 'o' }, 'set obs 100'), ' in the Console to make 100 empty observations.']));
+    if (!columns.length || (!ix.count && ix.mask)) nodes.push(h('div', { key: 'empty', className: 'mf-browse-empty', role: 'status' }, !columns.length ? ['Your dataset has no visible variables yet. Create one under Data → New variable, or type ', h('code', { key: 'n' }, 'generate name = .'), ' (a number) or ', h('code', { key: 's' }, 'generate name = ""'), ' (text) in the Console. Hidden variables come back under Edit data.'] : 'No rows match the current subgroup. Change or clear the subgroup to browse the data.'));
     if (!this._browseRef) this._browseRef = node => {
       if (this._browseEl === node) return;
       if (this._browseRO) { this._browseRO.disconnect(); this._browseRO = null; }

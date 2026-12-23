@@ -138,7 +138,7 @@ export function tsPrepare(o) {
   if (!out.valid) out.error = 'No complete periods with an observed outcome remain.';
   else if (out.offGrid) out.error = 'Some observed periods are not a multiple of the time step (' + step + ') apart. Choose a time step of 1 under More data preparation.';
   // build .149: o.allowGaps (the "Fit with the gaps" choice) fits the observed periods and leaves the others missing
-  else if (out.gaps && !o.allowGaps) out.error = out.gaps + ' missing period(s) inside the analysis range. Gaps remain missing, never zero. Fill them with values you choose under “Missing periods” below, choose a contiguous range using the period limits, or choose “Fit with the gaps” there (as Stata’s newey …, force: Newey–West then treats the observed periods as consecutive).';
+  else if (out.gaps && !o.allowGaps) out.error = out.gaps + ' missing period(s) inside the analysis range. Gaps remain missing, never zero. Fill them with values you choose under “Missing periods” below, choose a contiguous range using the period limits, or choose “Fit with the gaps” there (as Stata’s newey …, force: Newey–West then uses the pairs of periods that are both observed).';
   if (o.average && perUnit.size > 1) { const spans = [...perUnit.values()].map(a => a.join(',')); if (spans.some(a => a !== spans[0])) out.error = 'Averaging units requires matching observed periods. Choose a common complete date range first.'; }
   return out;
 }
@@ -491,11 +491,14 @@ export function tsScripts(c, prep, res) {
   }
   if (S.tsAr1) { st.push('gen double ' + lag + ' = L.' + y); rr.push(gapFit ? 'd$' + lag + ' <- ' + prevR(y) + '   # missing after a gap, as Stata\'s L.' : 'd$' + lag + ' <- ave(d$' + y + ',d$' + u + ',FUN=function(x)c(NA_real_,head(x,-1)))'); terms.push(lag); }
   const L = Number((res.seType.match(/lag (\d+)/) || [0,1])[1]);
-  // build .149: with missing periods newey needs force (Stata: "… is not regularly spaced -- use the force option"); its
-  // Newey–West sums then run over the observed periods in time order, as the tab's and R's NeweyWest() on the rows do
-  if (gapFit && !res.pooled) { st.push('* missing periods stay missing; force: the Newey–West sums treat the observed periods as consecutive'); rr.push('# missing periods stay missing; NeweyWest() runs over the observed periods in order, as Stata\'s newey …, force'); }
+  // build .149: with missing periods newey needs force (Stata: "… is not regularly spaced"). Build .154, from the Stata 19
+  // run: its Newey–West sums then use only the pairs of periods exactly 1, 2, … apart, so a gap leaves out its pairs (the
+  // tab does the same); R's NeweyWest() would take the rows as consecutive, so the script has the sums written out
+  const gapNW = gapFit && !res.pooled;
+  if (gapNW) { st.push('* missing periods stay missing; force: the Newey–West sums use the pairs of periods 1, 2, … apart that are both observed'); rr.push('# missing periods stay missing; the Newey–West sums use the pairs of periods 1, 2, … apart that are both observed, as Stata\'s newey …, force',
+    'gmts_nw <- function(m, time, L, step = 1) { X <- model.matrix(m); s <- X * resid(m); S <- crossprod(s); for (l in seq_len(L)) { j <- match(time - l * step, time); k <- which(!is.na(j)); G <- crossprod(s[k,,drop=FALSE], s[j[k],,drop=FALSE]); S <- S + (1 - l/(L + 1)) * (G + t(G)) }; B <- solve(crossprod(X)); B %*% S %*% B * nrow(X)/(nrow(X) - ncol(X)) }'); }
   st.push((res.pooled ? 'regress ' : 'newey ') + y + ' ' + terms.map(x => 'c.' + x).join(' ') + (res.pooled ? ' i.' + u + ', vce(cluster ' + u + ')' : ', lag(' + L + ')' + (gapFit ? ' force' : '')), 'restore');
-  rr.push('library(sandwich); library(lmtest)', 'm <- lm(' + y + ' ~ ' + terms.join(' + ') + (res.pooled ? ' + factor(' + u + ')' : '') + ',data=d,na.action=na.omit)', 'coeftest(m, vcov. = ' + (res.pooled ? 'vcovCL(m,cluster=~' + u + ',type="HC1",cadjust=TRUE), df=' + (res.nUnits-1) : 'NeweyWest(m,lag=' + L + ',prewhite=FALSE,adjust=TRUE)') + ')', '})');
+  rr.push('library(sandwich); library(lmtest)', 'm <- lm(' + y + ' ~ ' + terms.join(' + ') + (res.pooled ? ' + factor(' + u + ')' : '') + ',data=d,na.action=na.omit)', 'coeftest(m, vcov. = ' + (res.pooled ? 'vcovCL(m,cluster=~' + u + ',type="HC1",cadjust=TRUE), df=' + (res.nUnits-1) : gapNW ? 'gmts_nw(m, d[names(resid(m)), "' + t + '"], ' + L + (stp > 1 ? ', ' + stp : '') + ')' : 'NeweyWest(m,lag=' + L + ',prewhite=FALSE,adjust=TRUE)') + ')', '})');
   const rx = x => x.replace(/\b([dgb])\$([A-Za-z_][A-Za-z0-9_]*)/g,(_,obj,key)=>obj+'[['+q(key)+']]');
   // The console shows the key lines only; the full script goes to the .do / .R download and "Stata / R script".
   const about = 'trend / interrupted time series of ' + setup.yv + ' over ' + setup.tv + (setup.uv ? ', units ' + setup.uv : '') + (prep.collapse ? ', records collapsed (' + prep.collapse + ')' : '') + ' — full script under "Stata / R script"';

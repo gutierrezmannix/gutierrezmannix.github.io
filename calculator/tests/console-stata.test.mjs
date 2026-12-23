@@ -66,8 +66,10 @@ test('two-way tabulate, correlate, pwcorr and the pooled t-test print what Stata
 
 test('numeric predictors typed without i. are continuous; factor levels in code order', async () => {
   const c = await setup();
-  c.runCmdLine('regress y x i.g'); clearTimeout(c._mfOkT);
-  assert.equal(c.state.treat.x, 'numeric'); assert.equal(c.state.treat.g, 'categorical');
+  // build .154: Stata takes no text variable with i. (r(109)); encode makes the numbers
+  c.runCmdLine('regress y x i.g'); clearTimeout(c._mfOkT); assert.match(c.state.mfCmdErr, /^g:  string variables may not be used as factor variables/); run(c, 'encode g, generate(gc)');
+  c.runCmdLine('regress y x i.gc'); clearTimeout(c._mfOkT);
+  assert.equal(c.state.treat.x, 'numeric'); assert.equal(c.state.treat.gc, 'categorical');
   c.runCmdLine('regress y z'); clearTimeout(c._mfOkT); assert.equal(c.state.treat.z, 'numeric', 'z (read as categories) is a slope when typed without i.');
   const labelled = await setup('v,y\n0,1\n4,2\n4,3\n4,5\n2,4\n2,6'); labelled._raw.vlabs.v = new Map([[0, 'None'], [2, 'Ambiguous'], [4, 'Yes']]);
   assert.deepEqual(labelled.descOrder('v', [{ label: 'Yes' }, { label: 'Ambiguous' }, { label: 'None' }]).map(r => r.label), ['None', 'Ambiguous', 'Yes']);
@@ -75,13 +77,14 @@ test('numeric predictors typed without i. are continuous; factor levels in code 
 
 test('destring follows Stata: refuses text without force; dpcomma and ignore() read commas', async () => {
   const c = await setup('a,b,t\n"1,5","1,234",x\n"2,25","12,000",y\n"3,0","5",z');
-  c.runCmdLine('destring a, replace'); clearTimeout(c._mfOkT); assert.match(c.state.mfCmdErr, /nonnumeric characters/); assert.match(c.state.mfCmdErr, /dpcomma/); assert.equal(c._raw.cols[0].k, 's', 'nothing changed');
+  // build .154: a note, not an error (S5-dat-19 in the Stata 19 run: "a: contains nonnumeric characters; no replace", r(0))
+  run(c, 'destring a, replace'); assert.match(c.state.conLog.at(-1).tbl, /^a: contains nonnumeric characters; no replace\n/); assert.match(c.state.conLog.at(-1).tbl, /dpcomma/); assert.equal(c._raw.cols[0].k, 's', 'nothing changed');
   run(c, 'destring a, replace dpcomma'); assert.deepEqual(Array.from(c._raw.cols[0].a), [1.5, 2.25, 3]);
   const d = c.state.conLog.at(-1); assert.equal(c.cmdText(d, 'stata'), 'destring a, replace dpcomma'); assert.equal(c.cmdText(d, 'r'), 'df$a <- as.numeric(sub(",", ".", df$a, fixed = TRUE))');
   run(c, 'destring b, generate(b2) ignore(",")'); assert.deepEqual(Array.from(c._raw.cols[c._raw.names.indexOf('b2')].a), [1234, 12000, 5]);
-  c.runCmdLine('destring t, replace'); clearTimeout(c._mfOkT); assert.match(c.state.mfCmdErr, /force/);
-  run(c, 'destring t, replace force'); assert.ok(Array.from(c._raw.cols[2].a).every(Number.isNaN));
-  c.runCmdLine('destring a, replace'); clearTimeout(c._mfOkT); assert.match(c.state.mfCmdErr, /already numeric/);
+  run(c, 'destring t, replace'); assert.equal(c.state.conLog.at(-1).tbl, 't: contains nonnumeric characters; no replace');
+  run(c, 'destring t, replace force'); assert.ok(Array.from(c._raw.cols[c._raw.names.indexOf('t')].a).every(Number.isNaN)); assert.deepEqual(c._raw.names, ['a', 'b', 'b2', 't']);   // the new variable stands after its source
+  run(c, 'destring a, replace'); assert.equal(c.state.conLog.at(-1).tbl, 'a already numeric; no replace');
 });
 
 test('files: decimal commas in semicolon files, scripts that read them, and missing-value codes', async () => {
@@ -165,19 +168,21 @@ test('build .105: typed Stata commands fill and run their Tests page', async () 
   // build .111: ranksum and kwallis are computed in the console, as Stata prints them (no Tests page)
   let n0 = ran.length; assert.equal(await go('ranksum y, by(g)'), ''); assert.equal(ran.length, n0); assert.match(c.state.conLog.at(-1).tbl, /Wilcoxon rank-sum/);
   assert.equal(await go('kwallis y, by(g)'), ''); assert.match(c.state.conLog.at(-1).tbl, /Kruskal–Wallis/);
-  assert.equal(await go('anova y g##hi'), ''); assert.equal(last().id, 'factorial'); assert.deepEqual(last().page.fields.factors, ['g', 'hi']); assert.deepEqual(last().page.options, { ss: 'III', interactions: true });
-  assert.equal(await go('anova y g c.x'), ''); assert.equal(last().id, 'ancova'); assert.deepEqual(last().page.fields, { y: ['y'], group: ['g'], covariates: ['x'] });
-  assert.equal(await go('mlogit g x z'), ''); assert.equal(last().id, 'multinomial'); assert.deepEqual(last().page.fields.predictors, ['x', 'z']);
+  assert.match(await go('anova y g##hi'), /string variables may not be used as factor variables/); await go('encode g, generate(gc)'); await go('encode hi, generate(hc)');   // build .154
+  assert.equal(await go('anova y gc##hc'), ''); assert.equal(last().id, 'factorial'); assert.deepEqual(last().page.fields.factors, ['gc', 'hc']); assert.deepEqual(last().page.options, { ss: 'III', interactions: true });
+  assert.equal(await go('anova y gc c.x'), ''); assert.equal(last().id, 'ancova'); assert.deepEqual(last().page.fields, { y: ['y'], group: ['gc'], covariates: ['x'] });
+  assert.match(await go('mlogit g x z'), /^no observations\n\(g is text/); assert.equal(await go('mlogit gc x z'), ''); assert.equal(last().id, 'multinomial'); assert.deepEqual(last().page.fields.predictors, ['x', 'z']);
   // build .142: qreg is fitted in the console as Stata does (no Tests page)
   { const n0 = ran.length; assert.equal(await go('qreg y x, quantile(25)'), ''); assert.equal(ran.length, n0); assert.match(c.state.conLog.at(-1).tbl, /\.25 Quantile regression/); }
   assert.equal(await go('mixed y x || g:'), ''); assert.equal(last().id, 'mixed'); assert.deepEqual(last().page.fields.subject, ['g']); assert.equal(last().page.options.reml, false);
-  assert.equal(await go('tab g hi, exact'), ''); assert.equal(last().id, 'fisher');
+  { const n0 = ran.length; assert.equal(await go('tab g hi, exact'), ''); assert.equal(ran.length, n0); assert.match(c.state.conLog.at(-1).tbl, /Fisher's exact =/); }   // build .154: in the console, under the table
   // build .122: prtesti prints Stata's z test in the console (it opened the Tests page's prop.test, with Wilson's interval)
   assert.equal(await go('prtesti 100 0.4 0.5'), ''); { const tb = c.state.conLog.at(-1).tbl; assert.match(tb, /One-sample test of proportion/); assert.match(tb, /z = +-2\.0000/); assert.match(tb, /\.3039818 +\.4960182/); }
   // build .122: x > 3 is true for a missing x in Stata, so it is kept as a Stata expression (the page's own x > 3 is not)
-  assert.equal(await go('mlogit g x if x > 3'), ''); assert.equal(last().subg.all.at(-1).t, 'expr'); assert.equal(last().subg.all.at(-1).expr, 'x > 3');
+  assert.equal(await go('mlogit gc x if x > 3'), ''); assert.equal(last().subg.all.at(-1).t, 'expr'); assert.equal(last().subg.all.at(-1).expr, 'x > 3');
   assert.match(await go('xtreg y x'), /xtset/); assert.match(await go('stcox x'), /stset/);
-  assert.match(await go('stset y, failure(z)'), /coded 0\/1/); assert.match(await go('kwallis y [aw=x], by(g)'), /unweighted/);
+  assert.equal(await go('stset y, failure(z)'), '');   // build .154: any value but 0 and missing is a failure, as in Stata
+  assert.match(await go('kwallis y [aw=x], by(g)'), /unweighted/);
   assert.match(await go('rotate, varimax'), /factor first/);
   const n = ran.length; assert.equal(await go('duplicates report g'), ''); assert.equal(ran.length, n);
   assert.match(c.state.conLog.at(-1).tbl, /Copies \| Observations\s+Surplus/);

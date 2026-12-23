@@ -56,7 +56,7 @@ test('if conditions, replace, count and keep take text functions', async () => {
   await gen(c, 'generate y = 1 if strlen(s) > 12'); assert.deepEqual(col(c, 'y').map(v => Number.isNaN(v) ? null : v), [null, 1, null, null]);
   await gen(c, 'replace s = upper(s) if id == 1'); assert.equal(col(c, 's')[0], 'THIS IS THIS');
   await gen(c, 'replace s = s + "!" in 2/3'); assert.deepEqual(col(c, 's').slice(1, 3), ['café con leche!', '!']);
-  const kp = await gen(c, 'keep if strlen(s) > 1'); assert.match(kp.text, /3 of 4/);
+  const kp = await gen(c, 'keep if strlen(s) > 1'); assert.match(kp.text, /\(1 observation deleted\)/);   // build .154: Stata's line
 });
 
 test('wrong types and unknown functions give Stata-style messages and change nothing', async () => {

@@ -645,7 +645,8 @@
     const idx = raw.names.map((n, i) => i).filter(i => !hid.has(raw.names[i]));
     const q = s => /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     const lines = [idx.map(i => q(raw.names[i])).join(',')]; let nOut = 0;
-    for (let r = 0; r < raw.n; r++) { if (mk && !mk[r]) continue; nOut++; lines.push(idx.map(i => { const c = raw.cols[i], v = c.a[r]; return c.k === 'n' ? this.numberText(v) : q(String(v == null ? '' : v)); }).join(',')); }
+    const at = this.exOrder();   // build .154: in the order sort left
+    for (let k = 0; k < raw.n; k++) { const r = at ? at[k] : k; if (mk && !mk[r]) continue; nOut++; lines.push(idx.map(i => { const c = raw.cols[i], v = c.a[r]; return c.k === 'n' ? this.numberText(v) : q(String(v == null ? '' : v)); }).join(',')); }
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
     a.download = (this.state.fileName || 'my-dataset').replace(/\.(csv|dta|tsv|txt|tab|xlsx|xlsm|xls|json)$/i, '').replace(/\.gm26$/i, '') + '.csv'; a.click();

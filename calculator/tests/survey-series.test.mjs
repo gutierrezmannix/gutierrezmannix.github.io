@@ -102,14 +102,14 @@ test('console: mvdecode changes only the variables listed and says so as Stata d
   const c = await fresh(), col = v => c._raw.cols[c._raw.names.indexOf(v)].a, n999 = v => Array.from(col(v)).filter(x => x === 999).length;
   assert.equal(n999('wall'), 97); assert.equal(n999('right_track'), 57);
   const r = await run(c, 'mvdecode wall state, mv(999)');
-  assert.deepEqual(r.errs, []); assert.equal(r.text, '        wall: 97 missing values\n       state: string variable ignored');
+  assert.deepEqual(r.errs, []); assert.equal(r.text, '        wall: 97 missing values generated\n       state: string variable ignored');
   assert.equal(n999('wall'), 0); assert.equal(n999('right_track'), 57, 'right_track keeps its 999s');
   const r2 = await run(c, 'mvdecode right_track if state == "TX", mv(999=.a)'); assert.match(r2.text, /right_track: \d+ missing values?/);
   c.undo(); c.undo(); assert.equal(n999('wall'), 97); assert.equal(n999('right_track'), 57, 'each ↶ Undo gives back its own step, also for a column an earlier snapshot shared');
   // the same for replace (before .148 the second variable stayed changed after two Undos)
   await run(c, 'replace wall = . if wall == 999'); await run(c, 'replace right_track = . if right_track == 999');
   assert.equal(n999('wall') + n999('right_track'), 0); c.undo(); assert.equal(n999('right_track'), 57); c.undo(); assert.equal(n999('wall'), 97); assert.equal(n999('right_track'), 57);
-  const r3 = await run(c, 'mvdecode _all, mv(999)'); assert.deepEqual(r3.errs, []); assert.equal(c.state.missingCodes, '999', 'mvdecode _all keeps the every-variable setting');
+  const r3 = await run(c, 'mvdecode _all, mv(999)'); assert.deepEqual(r3.errs, []); assert.match(r3.text, /^ +wall: 97 missing values generated$/m); assert.equal(n999('wall') + n999('right_track'), 0, 'mvdecode _all changes every variable, as in Stata (build .154)');
 });
 
 test('console: list shows dates in their formats; assert and isid answer as Stata does', async () => {
@@ -120,10 +120,10 @@ test('console: list shows dates in their formats; assert and isid answer as Stat
   r = await run(c, 'assert wall == 1'); assert.equal(r.errs[0], '625 contradictions in 1,200 observations\nassertion is false');
   r = await run(c, 'assert wall == 1, rc0'); assert.deepEqual(r.errs, []); assert.match(r.text, /625 contradictions in 1,200 observations\nassertion is false/);
   r = await run(c, 'assert wall < 3 if wall != 999\nbysort state: assert weight < 5'); assert.deepEqual(r.errs, []);
-  r = await run(c, 'bysort state: assert _N > 1'); assert.match(r.errs[0], /not available here yet/);
+  r = await run(c, 'bysort state: assert _N > 1'); assert.deepEqual(r.errs, []); r = await run(c, 'bysort state: assert _n == 1'); assert.match(r.errs[0], /^\d+ contradictions in \d+ by-groups\nassertion is false$/);   // build .154
   r = await run(c, 'isid response_id'); assert.deepEqual(r.errs, []);
   r = await run(c, 'isid state'); assert.equal(r.errs[0], 'variable state does not uniquely identify the observations');
-  r = await run(c, 'isid state ns_source_wave'); assert.equal(r.errs[0], 'variables state ns_source_wave do not uniquely identify the observations');
+  r = await run(c, 'isid state ns_source_wave'); assert.equal(r.errs[0], 'variables state and ns_source_wave do not uniquely identify the observations');
   r = await run(c, 'replace wall = . if wall == 999\nisid wall'); assert.equal(r.errs[0], 'variable wall should never be missing');
   // a failing assert stops the do-file, as in Stata
   r = await run(c, 'assert weight > 1\ngen never = 1'); assert.ok(!c._raw.names.includes('never'));
@@ -198,9 +198,11 @@ test('Time series tab: weeks with no survey — fit with the gaps, as Stata\'s n
   const GAP = survey([5, 12]);
   let { c, L, coefs } = await tab(SHARE, '', GAP);
   assert.match(c.state.tsRunMsg, /^Not run: 2 missing period\(s\) inside the analysis range[\s\S]*choose “Fit with the gaps” there/);
+  // build .154: standard errors from the pairs of periods that are both observed, as Stata 19's newey …, force prints
+  // (S5-ts-newey, S5-ts-tab-yeargap); the references are R 4 running the script the page logs
   const cases = [
-    [{ ...SHARE, tsGapFit: true }, [[0.4268882, 0.0247701], [0.0090017, 0.0021003]]],
-    [{ ...SHARE, tsGapFit: true, tsAr1: true, tsEv: '2019-10-03' }, [[0.6439657, 0.1201416], [0.0065587, 0.0068528], [-0.0207681, 0.0787281], [0.0133105, 0.0074192], [-0.4130316, 0.2894989]]],
+    [{ ...SHARE, tsGapFit: true }, [[0.4268882, 0.0271584], [0.0090017, 0.0021786]]],   // build .154: the sums pair periods by time, as Stata 19 does (S5-ts-newey); checked in R by hand
+    [{ ...SHARE, tsGapFit: true, tsAr1: true, tsEv: '2019-10-03' }, [[0.6439657, 0.1192625], [0.0065587, 0.0058455], [-0.0207681, 0.0795569], [0.0133105, 0.0072662], [-0.4130316, 0.2683891]]],
     [{ ...SHARE, tsGapFit: true, tsTr: 'diff' }, null],
     [{ ...SHARE, tsGapFit: true, tsTr: 'pct', tsAr1: true }, null],
     [{ ...SHARE, tsGapFit: true, tsU: 'state', tsAll: true }, null]

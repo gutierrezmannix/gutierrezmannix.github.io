@@ -123,7 +123,8 @@ export function cbHistBins(d, nb, o = {}) {
   if (!(wd > 0)) { wd = 1; k = 1; }
   if (k > 2000) throw Error('That makes ' + k + ' bars: give a larger width().');
   bins = Array.from({ length: k }, (_, i) => ({ a: s + wd * i, b: s + wd * (i + 1), c: 0 }));
-  for (let i = 0; i < d.n; i++) { let bi = Math.floor((d.xs[i] - s) / wd + 1e-9); if (bi >= k) bi = k - 1; if (bi < 0) bi = 0; bins[bi].c += d.ws[i]; }
+  // build .154: a value on an edge goes where the division puts it, as in Stata (0.3 / 0.1 is a hair under 3: the bar below)
+  for (let i = 0; i < d.n; i++) { let bi = Math.floor((d.xs[i] - s) / wd); if (bi >= k) bi = k - 1; if (bi < 0) bi = 0; bins[bi].c += d.ws[i]; }
   bins.spec = { discrete: false, start: s, width: wd, k, rule: !nb && !wd0 };
   return bins;
 }
@@ -178,15 +179,15 @@ export function cbNormalPts(mean, sd, xs, scale = 1) { return xs.map(x => ({ x, 
 // exactly at 400 evenly spaced ranks (the line joins them).
 export function cbLowessStata(px, py, o = {}) {
   const ord = Array.from(px.keys()).sort((a, b) => px[a] - px[b] || a - b), N = ord.length; if (N < 2) return [];
-  const x = Float64Array.from(ord, i => px[i]), y = Float64Array.from(ord, i => py[i]), bw = +o.bw > 0 ? Math.min(1, +o.bw) : 0.8;
-  const k = Math.max(0, Math.floor((N * bw - 0.5) / 2)), at = N <= 3000 ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: 400 }, (_, j) => Math.round(j * (N - 1) / 399));
+  const x = Float64Array.from(ord, i => px[i]), y = Float64Array.from(ord, i => py[i]), bw = +o.bw > 0 ? Math.min(1, +o.bw) : 0.8, all = o.all || N <= 3000;
+  const k = Math.max(0, Math.floor((N * bw - 0.5) / 2)), at = all ? Array.from({ length: N }, (_, i) => i) : Array.from({ length: 400 }, (_, j) => Math.round(j * (N - 1) / 399));
   return at.map(i => {
     const lo = Math.max(0, i - k), hi = Math.min(N - 1, i + k), D = 1.0001 * Math.max(x[hi] - x[i], x[i] - x[lo]);
-    let sw = 0, sx = 0, sy = 0; const wj = new Float64Array(hi - lo + 1);
-    for (let j = lo; j <= hi; j++) { const w = o.noweight || !(D > 0) ? 1 : (1 - (Math.abs(x[j] - x[i]) / D) ** 3) ** 3; wj[j - lo] = w; sw += w; sx += w * x[j]; sy += w * y[j]; }
-    const mx = sx / sw, my = sy / sw; if (o.mean) return { x: x[i], y: my };
-    let sxx = 0, sxy = 0; for (let j = lo; j <= hi; j++) { const w = wj[j - lo], dx = x[j] - mx; sxx += w * dx * dx; sxy += w * dx * (y[j] - my); }
-    return { x: x[i], y: sxx > 1e-12 * Math.max(1, mx * mx) * sw ? my + sxy / sxx * (x[i] - mx) : my };
+    // build .154: one pass, measured from x[i] and y[i] (20,000 rows took half a minute)
+    const x0 = x[i], y0 = y[i], flat = o.noweight || !(D > 0), q = flat ? 0 : 1 / D; let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let j = lo; j <= hi; j++) { const dx = x[j] - x0, dy = y[j] - y0; let w = 1; if (!flat) { const u = (dx < 0 ? -dx : dx) * q, t = 1 - u * u * u; w = t * t * t; } const wx = w * dx; sw += w; sx += wx; sy += w * dy; sxx += wx * dx; sxy += wx * dy; }
+    const mx = sx / sw, my = sy / sw; if (o.mean) return { x: x0, y: y0 + my }; const vxx = sxx - sx * mx, vxy = sxy - sx * my, m0 = x0 + mx;
+    return { x: x0, y: y0 + (vxx > 1e-12 * Math.max(1, m0 * m0) * sw ? my - vxy / vxx * mx : my) };
   });
 }
 // build .146: qnorm and pnorm ([R] Diagnostic plots): x₍ᵢ₎ against μ + σ·Φ⁻¹(i/(N+1)), and Φ((x₍ᵢ₎ − μ)/σ) against i/(N+1)

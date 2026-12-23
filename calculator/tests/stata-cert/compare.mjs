@@ -173,9 +173,9 @@ export async function compareCase(cs, run) {
       // full precision: e(b) and the standard errors where the calculator keeps e() for this step
       const sb = st.filter(x => x.kind === 'b'); let e = null; try { e = c.ceE ? c.ceE() : null; } catch (er) { e = null; }
       if (sb.length && e && e.cols && e.b && !r.error) {
-        const name = n => n.replace(/^[^:/]+:(?=[^:]*$)/, ''), at = new Map(e.cols.map((q, j) => [q.name, j])), d = [];
+        const name = n => n.replace(/^[^:/]+:(?=[^:]*$)/, ''), at = new Map([...e.cols.map((q, j) => [q.name, j]), ...e.cols.map((q, j) => [q.name, j]).filter(([, j]) => !e.cols[j].eq), ...e.cols.map((q, j) => [q.eq + ':' + q.name, j]).filter(([, j]) => e.cols[j].eq)]), d = [];
         for (const x of sb) { if (/^(sigma|ARMA\w*):/.test(x.name)) continue;   // build .135: arima's ancillary equations (the console's e() keeps the regression part)
-          const j = at.get(name(x.name)); if (j == null || !Number.isFinite(x.v)) continue; const se = st.find(q => q.kind === 'se' && q.name === x.name);
+          const j = at.get(at.has(x.name) ? x.name : name(x.name)); if (j == null || !Number.isFinite(x.v)) continue; const se = st.find(q => q.kind === 'se' && q.name === x.name);
           const scale = Math.max(Math.abs(x.v), se && Number.isFinite(se.v) ? se.v : 0, 1e-12);   // a coefficient of 0 is measured against its standard error
           d.push({ name: x.name, b: Math.abs(e.b[j] - x.v) / scale, se: se && e.V && Number.isFinite(se.v) && se.v > 0 ? Math.abs(Math.sqrt(Math.max(0, e.V[j][j])) - se.v) / se.v : NaN }); }
         if (d.length) step.exact = { n: d.length, of: sb.length, maxB: Math.max(...d.map(q => q.b)), maxSE: Math.max(...d.map(q => q.se).filter(Number.isFinite), 0), worst: d.sort((p, q) => q.b - p.b)[0] };

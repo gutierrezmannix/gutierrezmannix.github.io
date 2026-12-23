@@ -65,8 +65,8 @@ test('histogram: Stata\'s bars on the auto data ([R] histogram), discrete, width
   assert.deepEqual([m.binSpec.k, m.binSpec.start, m.binSpec.width], [7, 10, 5]); assert.ok(near(m.bins.reduce((t, b) => t + b.c, 0), 100));
   // mpg 15, 20, 25 … sit on edges: they count in the bar to their right; 41 (the maximum) in the last bar
   const want = [0, 0, 0, 0, 0, 0, 0]; MPG.forEach(v => { want[Math.min(6, Math.floor((v - 10) / 5))]++; }); assert.deepEqual(m.bins.map(b => Math.round(b.c * 74 / 100)), want);
-  r = await run(c, 'histogram mpg, bin(5) width(2)'); assert.ok(m = (() => { try { model(c); return null; } catch (e) { return e.message; } })(), 'bin() and width() together is an error'); assert.match(m, /may not be combined/);
-  r = await run(c, 'histogram mpg, start(15)'); assert.match((() => { try { model(c); return ''; } catch (e) { return e.message; } })(), /start\(\) must be less than or equal to the smallest value/);
+  r = await run(c, 'histogram mpg, bin(5) width(2)'); assert.match(r.errs.join(), /options bins\(\) and width\(\) may not be combined/);
+  r = await run(c, 'histogram mpg, start(15)'); assert.match(r.errs.join(), /option start\(\) may not be larger than minimum of mpg/);
   // the code the page prints: Stata's own options; R with the same breaks
   r = await run(c, 'histogram mpg, discrete frequency normal'); const k = c.cpChartCmd('hist', page0(c));
   assert.equal(k.stata, 'histogram mpg, frequency discrete normal'); assert.match(k.r, /breaks = seq\(11\.5, 41\.5, length\.out = 31\), closed = "left"/); assert.match(k.r, /dnorm\(z, mean\(df\$mpg, na\.rm = TRUE\), sd\(df\$mpg, na\.rm = TRUE\)\) \* 74,/);
@@ -108,7 +108,7 @@ test('kdensity: the auto data\'s half-width ([R] kdensity: 295.7504), kdensity\'
   r = await run(c, 'kdensity weight, kernel(foo)'); assert.match(r.errs.join(), /kernel\(foo\) invalid/);
   r = await run(c, 'kdensity weight, by(mpg)'); assert.match(r.errs.join(), /option by\(\) not allowed/);
   r = await run(c, 'kdensity weight [pw=mpg]'); assert.match(r.errs.join(), /pweights not allowed/);
-  r = await run(c, 'kdensity weight, generate(x d)'); assert.match(r.errs.join(), /generate\(\) is not available here/);
+  r = await run(c, 'kdensity weight, generate(x d)'); assert.deepEqual(r.errs, []); assert.ok(near(c._raw.cols[c._raw.names.indexOf('x')].a[0], 1464.24958496, 1e-9), 'the points are kept in the new variables');
 });
 
 test('kdensity if and weights apply to that command only; twoway kdensity, by() draws a curve per group', async () => {
@@ -135,7 +135,7 @@ test('lowess: Stata\'s running-line smoother ([R] lowess, Methods and formulas),
     assert.ok(got.every((v, i) => near(v, want[i], 1e-10)), cmd + ': the smoothed values');
   }
   let r = await run(c, 'twoway (scatter y x) (lowess y x), by(g)'); assert.equal(page0(c).group, 'g'); assert.equal(model(c).series.length, 2);
-  r = await run(c, 'lowess y x, logit'); assert.match(r.errs.join(), /lowess, logit is not available here/);
+  r = await run(c, 'lowess y x, logit'); assert.match(r.errs.join(), /lowess, logit is not drawn here/);
   r = await run(c, 'lowess y x, bwidth(1.5)'); assert.match(r.errs.join(), /bwidth\(\) must be greater than 0 and at most 1/);
   r = await run(c, 'lowess y'); assert.match(r.errs.join(), /lowess needs two variables/);
   r = await run(c, 'lowess y g'); assert.match(r.errs.join(), /string variables not allowed/);
@@ -173,7 +173,7 @@ test('ac and pac: corrgram\'s numbers, Bartlett\'s bands and ±z/√n, lags(), l
   assert.deepEqual(c.cpChartCmd('pac', page0(c)).stata.split('\n'), ['tsset t', 'pac y, lags(6) yw']);
   // a confidence level set in Settings goes into the code (Stata's default is 95)
   c.setState({ alphaSel: '0.1' }); assert.deepEqual(c.cpChartCmd('ac', { x: 'y' }).stata.split('\n'), ['tsset t', 'ac y, level(90)']); c.setState({ alphaSel: '' });
-  r = await run(c, 'ac y, generate(r)'); assert.match(r.errs.join(), /generate\(\) is not available here/);
+  r = await run(c, 'ac y, generate(r)'); assert.deepEqual(r.errs, []); assert.ok(near(c._raw.cols[c._raw.names.indexOf('r')].a[0], ac[0], 1e-12), 'lag 1 in the first row');
   r = await run(c, 'ac y, yw'); assert.match(r.errs.join(), /option yw not allowed/);
   r = await run(c, 'corrgram y, lags(4) yw'); assert.deepEqual(r.errs, [], 'corrgram, yw runs now');
 });

@@ -53,7 +53,8 @@ test('no note when the type already holds the values', async () => {
   await run(c, 'generate x = age/3');
   assert.doesNotMatch(await run(c, 'replace x = x/7'), /was float/, 'float stays float, as in Stata');
   const csv = await V.open(Buffer.from('a\n1\n2\n'), 'plain.csv');
-  assert.doesNotMatch(await run(csv, 'replace a = a/2'), /now/, 'a CSV column has no stored type to change');
+  // build .154: a CSV column has the type import delimited gives it (S5-dat-1 in the Stata 19 run: "variable a was byte now float")
+  assert.match(await run(csv, 'replace a = a/2'), /variable a was byte now float\n\(2 real changes made\)/);
   assert.deepEqual(col(csv, 'a'), [0.5, 1]);
 });
 

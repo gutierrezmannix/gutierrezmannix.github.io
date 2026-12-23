@@ -12,7 +12,8 @@
     "sem (Affective -> a2 a1@1 a3 a4 a5) (Cognitive -> c2 c1@1 c3 c4 c5)",
     "sem (Affective -> a3 a1@1 a2 a4 a5) (Cognitive -> c3 c1@1 c2 c4 c5)",
     "sem (Affective -> a4 a1@1 a2 a3 a5) (Cognitive -> c4 c1@1 c2 c3 c5)",
-    "sem (Affective -> a5 a1@1 a2 a3 a4) (Cognitive -> c5 c1@1 c2 c3 c4)"
+    "sem (Affective -> a5 a1@1 a2 a3 a4) (Cognitive -> c5 c1@1 c2 c3 c4)",
+    "estat gof, stats(all)"
   ],
   "expect": [
     {
@@ -24,24 +25,6 @@
         "Prob > chi2": "0.0000"
       },
       "rows": {
-        "chi2_ms(34)": [
-          "88.879"
-        ],
-        "p > chi2": [
-          "0.000"
-        ],
-        "RMSEA": [
-          "0.087"
-        ],
-        "CFI": [
-          "0.977"
-        ],
-        "TLI": [
-          "0.970"
-        ],
-        "SRMR": [
-          "0.022"
-        ],
         "Affective": [
           "1"
         ],
@@ -355,8 +338,46 @@
           ]
         }
       }
+    },
+    {
+      "after": 5,
+      "rows": {
+        "chi2_ms(34)": [
+          "88.879"
+        ],
+        "p > chi2": [
+          "0.000"
+        ],
+        "RMSEA": [
+          "0.087"
+        ],
+        "CFI": [
+          "0.977"
+        ],
+        "TLI": [
+          "0.970"
+        ],
+        "SRMR": [
+          "0.022"
+        ],
+        "chi2_bs(45)": [
+          "2467.161"
+        ],
+        "90% CI, lower bound": [
+          "0.065"
+        ],
+        "upper bound": [
+          "0.109"
+        ],
+        "pclose": [
+          "0.004"
+        ],
+        "CD": [
+          "0.995"
+        ]
+      }
     }
   ],
   "status": "ok",
-  "note": "From build .123 the calculator reaches the fully converged ML solution (estimates within ~1e-11 and standard errors within ~1e-9 relative: Fisher scoring on the analytic gradient, then the analytic observed information, Stata's OIM); every printed digit agrees. Earlier notes: Stata stopped iterating early here: its printed error variances and covariance are up to 14 units of the 7th digit from the fully converged ML solution (e.g. var(e.c4) 224.1994 vs 224.20076; var(e.a3) 154.9507 vs 154.95147; one Newton step from Stata's printed values reaches the same optimum, |gradient| 1e-15), so those rows carry \"converged\" values. The calculator is also about 1e-6 short of convergence on some variances (var(e.a4) 496.4604 vs 496.45916) and its standard errors are off by up to 8e-6 relative (SE var(e.a1) 43.79105 vs 43.791393). RMSEA: Stata divides by N - 1 (0.0866 -> 0.087), the calculator by N as lavaan does (0.0864 -> 0.086). Not checked: chi2_bs(45) 2467.161, RMSEA 90% CI .065-.109, pclose .004, AIC 19120.770, BIC 19191.651, CD .995 (the calculator does not print them; estat gof is not a console command). Labels: the calculator truncates var(Affective) to var(Affecti~ where Stata prints var(Affect~e). The calculator also prints _cons rows (means 0 in the synthetic data); Stata has none because the SSD has no means. The manual fits this model to summary statistics data (SSD: N, means, standard deviations and correlations or covariances), which the calculator cannot open. The csv here is synthetic raw data built from that SSD (scratch gen.R: QR-orthonormalized random columns times the Cholesky factor of the covariance), whose N, means and covariances (divisor N - 1) equal the SSD to about 1e-10. ML sem uses only those moments, so Stata's results apply unchanged. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
+  "note": "From build .154 estat gof, stats(all) is its own command after sem and prints Stata's whole table (it was a short one under the sem output); the last command checks it. AIC and BIC are not checked: the manual fits summary statistics without means, so it counts 21 parameters, and the csv here has the 10 means too. From build .123 the calculator reaches the fully converged ML solution (estimates within ~1e-11 and standard errors within ~1e-9 relative: Fisher scoring on the analytic gradient, then the analytic observed information, Stata's OIM); every printed digit agrees. Earlier notes: Stata stopped iterating early here: its printed error variances and covariance are up to 14 units of the 7th digit from the fully converged ML solution (e.g. var(e.c4) 224.1994 vs 224.20076; var(e.a3) 154.9507 vs 154.95147; one Newton step from Stata's printed values reaches the same optimum, |gradient| 1e-15), so those rows carry \"converged\" values. The calculator is also about 1e-6 short of convergence on some variances (var(e.a4) 496.4604 vs 496.45916) and its standard errors are off by up to 8e-6 relative (SE var(e.a1) 43.79105 vs 43.791393). RMSEA: Stata divides by N - 1 (0.0866 -> 0.087), the calculator by N as lavaan does (0.0864 -> 0.086). Labels: the calculator truncates var(Affective) to var(Affecti~ where Stata prints var(Affect~e). The calculator also prints _cons rows (means 0 in the synthetic data); Stata has none because the SSD has no means. The manual fits this model to summary statistics data (SSD: N, means, standard deviations and correlations or covariances), which the calculator cannot open. The csv here is synthetic raw data built from that SSD (scratch gen.R: QR-orthonormalized random columns times the Cholesky factor of the covariance), whose N, means and covariances (divisor N - 1) equal the SSD to about 1e-10. ML sem uses only those moments, so Stata's results apply unchanged. Later commands fit the same model with another item listed first (the anchor keeps @1), so that the runner, which reads the first row with a given label, finds that item's loading, _cons and error variance. Needs the runner to wait for the SEM fit: the console starts it 80 ms + 30 ms after the command (setTimeout, not in c._jobs), so run() must also wait while c._cpWaitUntil > Date.now(); without that only the first sem of a fresh page is reliably captured."
 }
