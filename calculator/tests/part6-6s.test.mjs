@@ -31,3 +31,13 @@ test('a square made by hand is recognized: the note names both variables to make
   assert.match(t, /^note: year2 omitted because of collinearity\.\n {6}\(year is far from 0, so its square nearly repeats it\. To keep both,\n {7}centre year first:\n {11}generate t = year - 2005\n {11}generate t2 = t\^2\n {7}and use t and t2 in place of year and year2\)$/m);
   await ok(c, 'generate t = year - 2005'); await ok(c, 'generate t2 = t^2'); assert.doesNotMatch(await ok(c, 'logit d x t t2'), /omitted|far from/);
 });
+
+test('the pages of the Tests menu say in their Stata code that Stata leaves out a year or its square, or may do so', async () => {
+  const c = await fresh(); await ok(c, 'generate double year2 = year^2'); await ok(c, 'generate double c2 = (year - 2005)^2'); await ok(c, 'generate double treatyear = sex*year');
+  const code = (id, predictors, more) => { const info = c.asCatalog().find(i => i.id === id); assert.ok(info, id); c.asOpen(id); c.asSet({ fields: { y: ['d'], predictors, ...more } }); return c.asCmdIf(info, c.asPacket(info, c.state.analysisPages[id])).stata; };
+  for (const [id, cmd, more] of [['probit', 'probit', {}], ['panel_re', 'xtreg', { subject: ['id'], time: ['year'] }], ['negbin', 'nbreg', {}], ['multinomial', 'mlogit', {}]]) {
+    assert.match(code(id, ['x', 'year', 'year2'], more), new RegExp("^\\* Stata's " + cmd + ' leaves out year2 here \\(nearly collinear'), id);
+    assert.match(code(id, ['sex', 'year', 'treatyear'], more), new RegExp("^\\* Stata's " + cmd + ' may leave out treatyear here'), id);
+    assert.doesNotMatch(code(id, ['x', 'year', 'c2'], more), /leaves? out/, id); }
+  assert.doesNotMatch(code('panel_fe', ['x', 'year', 'year2'], { subject: ['id'], time: ['year'] }), /leaves? out/);
+});
