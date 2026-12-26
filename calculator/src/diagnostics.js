@@ -240,9 +240,16 @@
     }
     if (sub === 'dir') {
       // Stata 19's layout: name, command, dependent variable, the columns of e(b) and the title
-      const R = (x, w) => String(x).padStart(w), L = (x, w) => String(x).padEnd(w), line = '-'.repeat(64);
-      const rows = [...E0.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, v]) => R(this.abbr(k, 12), 12) + ' | ' + L(v.e.cmd2 || v.e.cmd, 7) + R(this.abbr(v.e.depvar || '', 12), 12) + R(v.npar != null ? v.npar : (v.e.cols || []).length, 11) + '  ' + this.dgTitle(v.e));
-      return this.ceDone(s, ['', line, '             |           Dependent  Number of        ', '        Name | Command    variable     param.  Title ', '-------------+' + '-'.repeat(50), ...rows, line].join('\n'), 'ls()', 'estimates dir');
+      // build .156: in the order they were stored; a title of more than 33 characters goes on below, and the lines are as wide as the titles (S6-table:9)
+      const R = (x, w) => String(x).padStart(w), L = (x, w) => String(x).padEnd(w), T = [...E0.values()].map(v => this.dgTitle(v.e)), tw = Math.min(33, Math.max(6, ...T.map(t => t.length))), line = '-'.repeat(47 + tw), wrap = t => { const o = ['']; t.split(' ').forEach(w => { const q = o[o.length - 1]; if (q && (q + ' ' + w).length > 33) o.push(w); else o[o.length - 1] = q ? q + ' ' + w : w; }); return o; };
+      const rows = [...E0.entries()].flatMap(([k, v], i) => { const t = wrap(T[i]); return [R(this.abbr(k, 12), 12) + ' | ' + L(v.e.cmd2 || v.e.cmd, 7) + R(this.abbr(v.e.depvar || '', 12), 12) + R(v.npar != null ? v.npar : (v.e.cols || []).length, 11) + '  ' + t[0], ...t.slice(1).map(x => ' '.repeat(13) + '|' + ' '.repeat(33) + x)]; });
+      return this.ceDone(s, ['', line, '             |           Dependent  Number of        ', '        Name | Command    variable     param.  Title ', '-------------+' + '-'.repeat(33 + tw), ...rows, line].join('\n'), 'ls()', 'estimates dir');
+    }
+    // build .156: estimates replay [names]: each model's output again under its name; the active results stay as they are
+    if (/^rep(l(ay?)?)?$/.test(sub)) {
+      const nms = (rest ? rest.split(/\s+/) : ['.']).flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? [...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k)) : [n]), out = [], line = '-'.repeat(80); if (rest.includes(',')) return this.ceFail('estimates replay takes only the names of stored models here'); if (!nms.length) return this.ceFail('no stored models: store one with  estimates store name');
+      for (const n of nms) { let e = null; if (n === '.') { e = this.ceE(m => this.ceFail(m)); if (!e) return true; } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); e = it.e; } const nm = n === '.' ? this.dgNameOf(e) : n; out.push('', line, nm ? 'Model ' + nm : 'Active results', line, ...(L => L[0] === '' ? L : ['', ...L])(this.dgAgain(e))); }
+      return this.ceDone(s, out.join('\n'), nms.map(n => 'summary(' + (n === '.' ? 'm' : n) + ')').join('; '), 'estimates replay');
     }
     if (/^tab(l(e)?)?$/.test(sub)) return this.dgEstTable(s, rest);
     // build .154: estimates stats m1 m2: the information criteria side by side, estat ic's table with a row for each model
@@ -252,13 +259,23 @@
       const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), 'AIC(' + nms.filter(k => k !== '.').join(', ') + ')', 'estimates stats'); }
     if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
     if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
-    return this.ceFail('estimates ' + sub + ' is not available here (store, restore, table, stats, dir, drop and clear are)' + (sub === 'replay' ? '\n(to see a stored model again:  estimates restore name  and then its command alone, for example  xtreg)' : ''));
+    return this.ceFail('estimates ' + sub + ' is not available here (store, restore, replay, table, stats, dir, drop and clear are)');
+  }
+  // the name a model is stored under, the last one if there are several ('' when it is not stored); Stata calls the active results by it
+  dgNameOf(e) { const h = [...(this._dgEst || new Map()).entries()].reverse().find(([, v]) => v.e === e); return h ? h[0] : ''; }
+  // the lines a model's command alone prints, for a model that need not be the active one
+  dgAgain(e) {
+    const keep = [this._ceE, this._ceLast, this._dgInf, this._cpR], L = []; let bad = '';
+    this.pushLog = o => { L.push(o.tbl || ''); }; this.setState = o => { if (o && o.mfCmdErr) bad = o.mfCmdErr; }; this._ceE = e; this._ceLast = { kind: 'ce', cmd: e.cmd };
+    try { if (this.ceRun(e.cmd2 || e.cmd) === false) bad = 'x'; } catch (er) { bad = 'x'; } finally { delete this.pushLog; delete this.setState; [this._ceE, this._ceLast, this._dgInf, this._cpR] = keep; }
+    return (bad || !L.join('').trim() ? this.ceShow({ ...e, notes: [] }, []) : L.join('\n').split('\n'));
   }
   // build .154: estimates table [names] [, b() se() t() p() star stats() keep() drop() eform varlabel title()] ([R] estimates table): the
   // stored models side by side, a coefficient's statistics under one another, 13 columns to a model
   dgEstTable(s, rest) {
     const ci = this.cxTopComma(rest), O = this.cxOpts(ci >= 0 ? rest.slice(ci + 1) : ''), names0 = (ci >= 0 ? rest.slice(0, ci) : rest).trim().split(/\s+/).filter(Boolean), E0 = this._dgEst || new Map(), R = (x, w) => String(x).padStart(w);
     const bad = Object.keys(O).find(k => !/^(b|se|t|p|star|stats|stat|stfmt|keep|drop|eform|varlabel|title|varwidth|modelwidth)$/.test(k)); if (bad) return this.ceFail('estimates table, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was printed.');
+    { const q = ['b', 'se', 't', 'p', 'stfmt'].find(k => O[k] !== undefined && O[k] !== true && !/^%-?0?\d+(\.\d+)?[efg]c?$/.test(String(O[k]).trim())); if (q) return this.ceFail('invalid %format\n(' + q + '(' + O[q] + '): a number format such as %9.3f)'); }   // build .156: the format sets the width of the columns
     if (O.star !== undefined && (O.se !== undefined || O.t !== undefined || O.p !== undefined)) return this.ceFail('option star may not be combined with options se, t, or p');
     let names = names0.flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? (q => q.length ? q : [n])([...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k))) : [n]); const Ms = []; if (!names.length) names = ['.'];
     for (const n of names) { if (n === '.') { const e = this.ceE(m => this.ceFail(m)); if (!e) return true; Ms.push({ n: 'Active', e }); } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); Ms.push({ n, e: it.e }); } }
@@ -273,21 +290,28 @@
     const pick = t => String(t).trim().split(/\s+/).flatMap(x => { const v = x.replace(/^i\./i, ''), hit = list.filter(r => r.k === v || (r.c.parts || []).length === 1 && r.c.parts[0].v === v || r.c.name === v); if (!hit.length) throw new Error('coefficient ' + x + ' not found'); return hit; });
     try { if (O.keep) list = pick(O.keep); if (O.drop) { const d = new Set(pick(O.drop)); list = list.filter(r => !d.has(r)); } } catch (er) { return this.ceFail(String(er.message || er)); }
     const ef = O.eform !== undefined; if (ef) list = list.filter(r => r.k !== '_cons');
-    const vw = Math.max(5, Number(O.varwidth) || this.ceIxWide(list.filter(r => (r.c.parts || []).length > 1 && !r.c.eq).map(r => r.c.parts.filter(p => p.f).map(p => this.ceLevLab(p.v, p.code)).join('#')).filter(Boolean), 12, 2)), mw = Math.max(5, Number(O.modelwidth) || 12), cw = mw + (star ? 4 : 1), pad = star ? 5 : 2, F = (k, d) => { const f = O[k]; return f !== undefined && f !== true ? v => this.cqFmt(v, String(f).trim()).trim() : d; };
+    const vw = Math.max(5, Number(O.varwidth) || this.ceIxWide(list.filter(r => (r.c.parts || []).length > 1 && !r.c.eq).map(r => r.c.parts.filter(p => p.f).map(p => this.ceLevLab(p.v, p.code)).join('#')).filter(Boolean), 12, 2)),
+      // build .156: a column is as wide as its widest format and 3 more (%10.0g: 13), and 3 more again with stars; the statistics take the format of b()
+      fw = Math.max(...['b', 'se', 't', 'p', 'stfmt'].map(k => { const q = /^%-?0?(\d+)/.exec(String(O[k] === undefined || O[k] === true ? k === 'b' ? '%10.0g' : '' : O[k]).trim()); return q ? +q[1] : 0; })), mw = Math.max(5, Number(O.modelwidth) || fw + 2), pad = star ? 5 : 2, cw = Math.max(fw + 1, mw - 1) + pad, F = (k, d) => { const f = O[k]; return f !== undefined && f !== true ? v => this.cqFmt(v, String(f).trim()).trim() : d; };
     const g10 = v => this.cqG0(v, 10), fb = F('b', g10), fse = F('se', g10), ft = F('t', v => v.toFixed(2)), fp = F('p', v => v.toFixed(4)), stat = [['b', fb], ...(O.se !== undefined ? [['se', fse]] : []), ...(O.t !== undefined ? [['t', ft]] : []), ...(O.p !== undefined ? [['p', fp]] : [])];
     const cell = (r, what, f) => Ms.map(m => { const j = r.cell.get(m), e = m.e; if (j === undefined) return ' '.repeat(cw); if (e.cols[j].omit) return (R(what === 'b' ? '(omitted)' : '', cw - pad) + ' '.repeat(pad)); const b = e.b[j], se = Math.sqrt(Math.max(0, e.V[j][j])), t = b / se, p = e.df_r > 0 ? this._E.pT(t, e.df_r) : this._E.pZ(t), v = what === 'b' ? (ef ? Math.exp(b) : b) : what === 'se' ? (ef ? Math.exp(b) * se : se) : what === 't' ? t : p;
       return R(Number.isFinite(v) ? f(v) : '.', cw - pad) + (star ? '*'.repeat(star.filter(q => p < q).length) : '').padEnd(pad); }).join('');
-    const line = '-'.repeat(vw + 2 + cw * Ms.length), sep = '-'.repeat(vw + 1) + '+' + '-'.repeat(cw * Ms.length), BL = ' '.repeat(vw + 1) + '|', cen = t => { const w = cw - pad, x = Math.max(0, Math.floor((w - t.length) / 2)); return (' '.repeat(x) + t).padEnd(cw); };
+    const line = '-'.repeat(vw + 2 + cw * Ms.length), sep = '-'.repeat(vw + 1) + '+' + '-'.repeat(cw * Ms.length), BL = ' '.repeat(vw + 1) + '|', cen = t => { const w = cw - 1, x = Math.max(0, Math.floor((w - t.length) / 2)); return (' '.repeat(x) + t).padEnd(cw); };
     const labOf = v => O.varlabel !== undefined ? (this._raw.labels || [])[this._raw.names.indexOf(v)] || v : v, out = ['', ...(O.title ? [String(O.title).replace(/^"|"$/g, '')] : []), line, R('Variable', vw) + ' |' + Ms.map(m => cen(this.abbr(m.n, mw))).join(''), sep]; let grp = null, n0 = 0;
     const put = (lab, r) => stat.forEach(([w, f], q) => out.push((q ? BL : lab + '|') + cell(r, w, f)));
-    for (const r of list) { const ps = (r.c.parts || []).slice().sort((a, b) => (b.f ? 1 : 0) - (a.f ? 1 : 0)), fac = !r.c.eq && ps.some(p => p.f), ix = ps.length > 1, g = fac ? ps.map(p => (p.f ? '' : 'c.') + p.v).join('#') : null;
+    // build .156: as in a coefficient table: one level shown and no value label is 1.colony, and x, L.x, L2.x stand under x
+    const lone = r => { const c = r.c, p = (c.parts || [])[0]; return !c.eq && c.parts && c.parts.length === 1 && p.f && this.ceLevLab(p.v, p.code) === String(p.code) && list.filter(q => !q.c.eq && (q.c.parts || []).length === 1 && q.c.parts[0].f && q.c.parts[0].v === p.v).length === 1; }, tsv = r => { const c = r && r.c; if (!c || c.eq || (c.parts || []).length !== 1 || c.parts[0].f) return null; const v = c.parts[0].v; return (this.ctSplit && this.ctSplit(v)) || { v, level: '--.', plain: true }; };
+    for (let ri = 0; ri < list.length; ri++) { const r = list[ri];
+      if (lone(r)) { if (grp !== null && n0 && out[out.length - 1] !== BL) out.push(BL); grp = null; put(R(this.abbr(this.fvName(r.c.parts[0].v, r.c.parts[0].code), vw), vw) + ' ', r); n0++; continue; }
+      { const b0 = tsv(r); if (b0) { let j = ri + 1; while (j < list.length && tsv(list[j]) && tsv(list[j]).v === b0.v) j++; const g = list.slice(ri, j); if (g.some(q => !tsv(q).plain)) { if (n0 && out[out.length - 1] !== BL) out.push(BL); out.push(R(this.abbr(labOf(b0.v), vw), vw) + ' |'); g.forEach(q => put(R(tsv(q).level, vw) + ' ', q)); grp = ''; n0++; ri = j - 1; continue; } } }
+      const ps = (r.c.parts || []).slice().sort((a, b) => (b.f ? 1 : 0) - (a.f ? 1 : 0)), fac = !r.c.eq && ps.some(p => p.f), ix = ps.length > 1, g = fac ? ps.map(p => p.f ? p.v : this.fvName(p.v)).join('#') : null;
       if (g !== null) { if (g !== grp) { if (n0 && out[out.length - 1] !== BL) out.push(BL); const q = g.split('#'); if (g.length > vw) { q.slice(0, -1).forEach(x => out.push(R(this.abbr(x, vw - 1) + '#', vw + 1) + '|')); out.push(R(this.abbr(q[q.length - 1], vw), vw) + ' |'); } else out.push(R(ix ? g : this.abbr(labOf(g), vw), vw) + ' |'); }
         const lv = ps.filter(p => p.f).map(p => this.ceLevLab(p.v, p.code)); put(R(lv.join(lv.length > 1 && lv.every(x => /^-?\d+$/.test(x)) ? ' ' : '#').slice(0, vw - 2), vw - 1) + '  ', r); grp = g; n0++; continue; }
       if (grp !== null || ix) { if (n0 && out[out.length - 1] !== BL) out.push(BL); } if (rank(r) === 3 && n0 && !list.slice(0, list.indexOf(r)).some(q => rank(q) === 3)) out.push(sep);
-      grp = ix ? '' : null; put(R(this.abbr(ps.length === 1 ? labOf(ps[0].v) : ix ? ps.map(p => 'c.' + p.v).join('#') : r.k, vw), vw) + ' ', r); n0++; }
-    const st = O.stats !== undefined ? O.stats : O.stat; if (st !== undefined && st !== true) { const keep = this._ceE, kl = this._ceLast, fst = F('stfmt', g10); out.push(sep);
+      grp = ix ? '' : null; put(R(this.abbr(ps.length === 1 ? labOf(ps[0].v) : ix ? ps.map(p => this.fvName(p.v)).join('#') : r.k, vw), vw) + ' ', r); n0++; }
+    const st = O.stats !== undefined ? O.stats : O.stat; if (st !== undefined && st !== true) { const keep = this._ceE, kl = this._ceLast, fst = O.stfmt === undefined ? fb : F('stfmt', g10); out.push(sep);
       const S = Ms.map(m => { this._ceE = m.e; this._ceLast = { kind: 'ce', cmd: m.e.cmd }; const o = this.cqEres(), k = this.ceIcDf(m.e); if (Number.isFinite(m.e.ll)) { o.aic = -2 * m.e.ll + 2 * k; o.bic = -2 * m.e.ll + Math.log(m.e.N) * k; } return o; }); this._ceE = keep; this._ceLast = kl;
-      String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
+      String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? k === 'N' ? g10(o[k]) : fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
     out.push(line); const lg = star ? 'Legend: ' + star.map((v, k) => '*'.repeat(k + 1) + ' p<' + String(v).replace(/^0/, k || v ? '' : '')).join('; ') : stat.length > 1 ? 'Legend: ' + stat.map(q => q[0]).join('/') : ''; if (lg) out.push(lg.padStart(line.length));
     this._cpR = { names: names.join(' ') };
     return this.ceDone(s, out.map(l => l.replace(/\s+$/, '')).join('\n'), 'modelsummary::modelsummary(list(' + Ms.map(m => m.n + ' = ' + (m.n === 'Active' ? 'm' : m.n)).join(', ') + '))', 'estimates table · ' + Ms.length + ' model' + (Ms.length === 1 ? '' : 's'));

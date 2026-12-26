@@ -171,6 +171,11 @@
  "part6": {
   "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
   "numbers": {
+   "S6-hausman:6": "r(chi2) differs in the 13th digit: the difference of two variance matrices is inverted, which costs some digits; the printed table agrees.",
+   "S6-other:6": "Convergence: the coefficients agree to 1e-8 and the standard errors to 1e-4, as when Stata takes the information matrix one Newton step before the maximum (where the coefficients agree to 1e-15 so do the errors). At the maximum they are, in R too, .80568542 for lgdp, 7.4262035 for _cons and .89875126 for /sigma_u, as printed here.",
+   "S6-other:12": "Convergence: the coefficients agree to 1e-8 and the standard errors to 1e-4, as when Stata takes the information matrix one Newton step before the maximum (where the coefficients agree to 1e-15 so do the errors). At the maximum they are, in R too, .80718376 for lgdp, 7.5080397 for _cons and .90958681 for /sigma_u, as printed here.",
+   "S6-zero:6": "Convergence, as in S6-other:6: Stata's standard errors are 5e-5 from the closed forms sigma_e/sqrt(2N) = .1188091 for /sigma_e and sigma_e/sqrt(N) = .1680214 for /sigma_u, which the calculator prints.",
+   "S6-zero:8": "The outcome is a within residual, so its panel means are 0 but for rounding errors of 1e-16: the between coefficients (3e-18), their t statistics and the R2 describe that rounding, which no two programs share.",
    "S6-logit-re:17": "The last digits (12th and later) of stored results of a maximum likelihood fit.",
    "S6-logit-re:18": "The robust standard error of ln(sigma2_u) in xtlogit, re differs by 2 in a million (1.638298, here 1.638295): Stata takes the scores of the panels by numerical derivatives, the calculator exactly.",
    "S6-poisson:16": "e(chi2) of xtpoisson, re vce(robust) in the 7th digit: Stata's robust variance of ln(alpha), 20 times too large, makes the matrix it inverts nearly singular.",
@@ -182,10 +187,16 @@
    "S6-stored:2": "ereturn list shows 16 digits: e(chi2) differs from the 13th on, by rounding."
   },
   "exact": {
+   "S6-other:6": "Convergence of the information matrix of xtreg, mle (see numbers).",
+   "S6-other:12": "Convergence of the information matrix of xtreg, mle (see numbers).",
+   "S6-zero:6": "Convergence of the information matrix of xtreg, mle (see numbers).",
+   "S6-zero:8": "Coefficients of 3e-18 and 2e-16: rounding errors (see numbers).",
    "S6-logit-re:18": "The robust standard error of ln(sigma2_u), as for the printed numbers.",
    "S6-year2:11": "Rounding in Stata: X'X with the year, its square and a constant is nearly singular, so three standard errors differ by 3e-5 of themselves. R with the year centred gives 13.920613, .0034662837 and 13976.1756, which is what the calculator prints."
   },
   "lines": {
+   "S6-fe:22": "e(r2_a), e(ll) and e(corr) differ only in the 16th digit of a double, where Stata's last digits are zeros and are not printed.",
+   "S6-re:12": "Four numbers differ only in the 15th or 16th digit of a double, where the last digit is a zero and is not printed.",
    "S6-logit-re:17": "The last digits of stored results, as for the numbers.",
    "S6-poisson:16": "The last digits of stored results, as for the numbers.",
    "S6-gee2:13": "The last digits of stored results, as for the numbers.",

@@ -86,8 +86,8 @@ test('predict and margins: each model\'s own default, the delta-method errors of
   await ok(c, 'predict double q0, pr0(0)'); await ok(c, 'predict double q1, pr0(1,.)'); await ok(c, 'generate double qq = q0 + q1'); near(await mean('qq'), 1, 1e-12, 'pr0(0) and pr0(1,.) add to 1'); await ok(c, 'predict double r0, iru0'); await ok(c, 'predict double r1, nu0'); await ok(c, 'generate double r2 = r1/pop - r0'); near(1 + await mean('r2'), 1, 1e-12, 'nu0 is iru0 times the exposure');
   // the gamma model and the fixed-effects one predict the index by default
   await ok(c, 'quietly xtpoisson events gdp polity, exposure(pop)'); assert.match(await ok(c, 'margins'), /^Expression: Linear prediction, predict\(\)$/m); await ok(c, 'quietly xtlogit war gdp polity oil, fe'); assert.match(await ok(c, 'predict double pc if e(sample)'), /\(option pc1 assumed; probability of success given one success within group\)/); await ok(c, 'egen double sp = total(pc), by(country)'); await ok(c, 'summarize sp if e(sample)'); near(await val(c, 'r(min)'), 1, 1e-9, 'pc1 adds to 1 in each group');
-  // oil has no coefficient in the fixed-effects model: the mean prediction cannot be estimated, the effect of gdp on the index can
-  assert.match(await ok(c, 'margins'), /Pr\(war\|fixed effect is 0\), predict\(pu0\)[\s\S]*\(not estimable\)/); assert.match(await ok(c, 'margins, dydx(gdp) predict(xb)'), /gdp \| {2}-\.3532522 {3}\.2224403/);
+  // oil has no coefficient in the fixed-effects model: it stays at its mean, so the mean prediction has a value (build .156, S6-omitted:12); at another value it has none
+  assert.match(await ok(c, 'margins'), /Pr\(war\|fixed effect is 0\), predict\(pu0\)[\s\S]*_cons \| +\.\d/); assert.match(await ok(c, 'margins, at(oil=1)'), /\(not estimable\)/); assert.match(await ok(c, 'margins, dydx(gdp) predict(xb)'), /gdp \| {2}-\.3532522 {3}\.2224403/);
   await ok(c, 'quietly xtlogit war gdp polity, pa'); assert.match(await ok(c, 'predict mu1'), /\(option mu assumed; Pr\(war != 0\)\)/); const t = await ok(c, 'margins'); assert.match(t, /^Model VCE: Conventional$/m); assert.match(t, /^Expression: Pr\(war != 0\), predict\(\)$/m);
 });
 
