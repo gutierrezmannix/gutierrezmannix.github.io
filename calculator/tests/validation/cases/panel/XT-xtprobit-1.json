@@ -35,21 +35,9 @@
         "/lnsig2u": [".6103616", ".0458783", ".5204418", ".7002814"],
         "sigma_u": ["1.35687", ".0311255", "1.297217", "1.419267"],
         "rho": [".6480233", ".0104643", ".6272511", ".6682502"]
-      },
-      "converged": {
-        "rows": {
-          "age": [".0082964", null, null, null, "-.0082847", ".0248776"],
-          "1.south": ["-1.584399", null, null, null, "-2.286994", "-.8818039"],
-          "year": ["-.0039851", null, null, null, "-.0213111", ".0133409"],
-          "_cons": ["-1.668221", ".4751832", null, null, "-2.599563", "-.7368785"],
-          "1.not_smsa": ["-.1396582", null, null, null, "-.2299241", "-.0493923"],
-          "/lnsig2u": [".6103689", null, ".5204489", ".7002889"],
-          "sigma_u": [null, null, "1.297221", "1.419273"],
-          "rho": [".6480249", null, ".6272527", ".6682518"]
-        }
       }
     }
   ],
   "status": "ok",
-  "note": "Stata fixes the points of the adaptive quadrature once the log likelihood changes by less than 1e-6 of itself ([XT] xtlogit, xtprobit, Methods and formulas), and the moment at which it does so could not be reproduced: its coefficients differ from the fully converged ones in the 6th or 7th digit (at most 0.0002 of a standard error). The converged values are from R: the same 12-point adaptive quadrature written out, points at the mean and standard deviation of each panel's effect, to the fixed point (tolerance 1e-10). The log likelihood is the same, and the same Newton steps give the iteration log of the source (-10807.712, -10599.332, -10552.287, -10552.225)."
+  "note": "The converged coefficients differ from these in the 6th or 7th digit (R, the same 12-point adaptive quadrature to its fixed point: age .0082964, _cons -1.668221, /lnsig2u .6103689): Stata keeps the points of the quadrature once the log likelihood changes by less than 1e-6 of itself. The calculator takes the same steps (build .156, xlMax in src/console-xtl.js)."
 }

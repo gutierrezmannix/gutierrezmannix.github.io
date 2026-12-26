@@ -35,22 +35,9 @@
         "/lnsig2u": ["1.749366", ".0470017", "1.657245", "1.841488"],
         "sigma_u": ["2.398116", ".0563577", "2.290162", "2.511158"],
         "rho": [".6361098", ".0108797", ".6145307", ".6571548"]
-      },
-      "converged": {
-        "rows": {
-          "age": [".0156736", null, null, null, "-.0137054", null],
-          "grade": [null, null, null, null, ".0524963", null],
-          "not_smsa": ["-.2511875", ".0823510", null, null, "-.4125925", "-.0897824"],
-          "1.south": [null, ".6413119", null, null, null, null],
-          "year": ["-.0068608", null, null, null, "-.0375491", ".0238275"],
-          "_cons": ["-3.009332", ".8414993", null, null, "-4.658640", "-1.360024"],
-          "/lnsig2u": ["1.749359", ".0470021", "1.657237", "1.841481"],
-          "sigma_u": ["2.398106", ".0563580", "2.290152", "2.511150"],
-          "rho": [".6361080", null, ".6145287", ".6571533"]
-        }
       }
     }
   ],
   "status": "ok",
-  "note": "Stata fixes the points of the adaptive quadrature once the log likelihood changes by less than 1e-6 of itself ([XT] xtlogit, xtprobit, Methods and formulas), and the moment at which it does so could not be reproduced: its coefficients differ from the fully converged ones in the 6th or 7th digit (at most 0.0002 of a standard error). The converged values are from R: the same 12-point adaptive quadrature written out, points at the mean and standard deviation of each panel's effect, to the fixed point (tolerance 1e-10)."
+  "note": "The converged coefficients differ from these in the 6th or 7th digit (R, the same 12-point adaptive quadrature to its fixed point: age .0156736, _cons -3.009332, /lnsig2u 1.749359): Stata keeps the points of the quadrature once the log likelihood changes by less than 1e-6 of itself. The calculator takes the same steps (build .156, xlMax in src/console-xtl.js)."
 }

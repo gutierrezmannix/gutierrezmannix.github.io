@@ -26,11 +26,12 @@ const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(1e
 const fits = async (c, cmd, co, ee = {}, tol = 1e-7, ts = 1e-6) => { const t = await ok(c, cmd); for (const [k, [b, s]] of Object.entries(co)) { near(await val(c, '_b[' + k + ']'), b, tol, cmd + ' ' + k); if (s) near(await val(c, '_se[' + k + ']'), s, ts, cmd + ' SE of ' + k); } for (const [k, v] of Object.entries(ee)) near(await val(c, 'e(' + k + ')'), v, 1e-8, cmd + ' e(' + k + ')'); return t; };
 const panel = async () => { const c = await data(T); await ok(c, 'xtset country year'); return c; };
 
+// build .156: the calculator stops where Stata does, a little before the last digit of the maximum (S6-logit-re, S6-m-union)
 test('random effects: glmer and the quadrature written out in R', async () => {
   const c = await panel();
-  await fits(c, 'xtlogit war gdp polity oil', { _cons: [-0.195675487, 0.570616284], gdp: [-0.588731228, 0.144380159], polity: [0.159051688, 0.0369142649], oil: [1.43943884, 0.45312202], '/lnsig2u': [-1.04997465, 0.717459816] }, { ll: -150.224333, ll_c: -153.455922, N: 345, N_g: 15, n_quad: 12 }, 1e-7, 3e-6);
-  await fits(c, 'xtprobit war gdp polity oil', { _cons: [-0.151750532, 0.315959694], gdp: [-0.329685255, 0.0778565845], polity: [0.0895176773, 0.0204056376], oil: [0.856438183, 0.249634899], '/lnsig2u': [-2.27980817, 0.745828935] }, { ll: -150.210778, ll_c: -152.780661 }, 1e-7, 3e-6);
-  await fits(c, 'xtpoisson events gdp polity oil, exposure(pop) normal', { _cons: [-2.64226336, 0.323927026], gdp: [-0.170012322, 0.0583942158], polity: [0.0655186842, 0.0108345392], oil: [0.150780399, 0.345058269], '/lnsig2u': [-0.950706068, 0.420230545] }, { ll: -462.592364, ll_c: -524.100899 }, 1e-7, 3e-6);
+  await fits(c, 'xtlogit war gdp polity oil', { _cons: [-0.195675487, 0.570616284], gdp: [-0.588731228, 0.144380159], polity: [0.159051688, 0.0369142649], oil: [1.43943884, 0.45312202], '/lnsig2u': [-1.04997465, 0.717459816] }, { ll: -150.224333, ll_c: -153.455922, N: 345, N_g: 15, n_quad: 12 }, 2e-6, 5e-6);
+  await fits(c, 'xtprobit war gdp polity oil', { _cons: [-0.151750532, 0.315959694], gdp: [-0.329685255, 0.0778565845], polity: [0.0895176773, 0.0204056376], oil: [0.856438183, 0.249634899], '/lnsig2u': [-2.27980817, 0.745828935] }, { ll: -150.210778, ll_c: -152.780661 }, 2e-6, 5e-6);
+  await fits(c, 'xtpoisson events gdp polity oil, exposure(pop) normal', { _cons: [-2.64226336, 0.323927026], gdp: [-0.170012322, 0.0583942158], polity: [0.0655186842, 0.0108345392], oil: [0.150780399, 0.345058269], '/lnsig2u': [-0.950706068, 0.420230545] }, { ll: -462.592364, ll_c: -524.100899 }, 2e-6, 5e-6);
   // the gamma random effect: the closed-form likelihood maximized by nlm() in R
   await fits(c, 'xtpoisson events gdp polity oil, exposure(pop)', { gdp: [-0.17045171, 0.059074], polity: [0.0656228468, 0.010836], oil: [0.110215903, 0.32699], '/lnalpha': [-1.02627987, 0.38646] }, { ll: -462.692151 }, 1e-5, 1e-4);
 });
@@ -41,7 +42,8 @@ test('fixed effects: survival::clogit exact, fixest::fepois, and the robust vari
   assert.match(t, /^note: multiple positive outcomes within groups encountered\.\nnote: 1 group \(24 obs\) omitted because of all positive or\n {6}all negative outcomes\.\nnote: oil omitted because of no within-group variance\.$/m);
   assert.match(t, /^ {9}oil \| {10}0 {2}\(omitted\)$/m);
   await fits(c, 'clogit war gdp polity, group(country) vce(robust)', { gdp: [b.gdp[0], 0.238109851], polity: [b.polity[0], 0.0272742437] }); await fits(c, 'clogit war gdp polity, strata(country)', b);
-  await fits(c, 'xtpoisson events gdp polity, exposure(pop) fe', { gdp: [-0.171149421, 0.0664333553], polity: [0.0652389175, 0.0108886279] }); await fits(c, 'xtpoisson events gdp polity, exposure(pop) fe vce(robust)', { gdp: [-0.171149421, 0.0671832377], polity: [0.0652389175, 0.0111528616] });
+  const adj = Math.sqrt(14 / 15);   // build .156: fixest corrects by G/(G - 1), Stata's xtpoisson, fe does not (S6-poisson 12)
+  await fits(c, 'xtpoisson events gdp polity, exposure(pop) fe', { gdp: [-0.171149421, 0.0664333553], polity: [0.0652389175, 0.0108886279] }); await fits(c, 'xtpoisson events gdp polity, exposure(pop) fe vce(robust)', { gdp: [-0.171149421, 0.0671832377 * adj], polity: [0.0652389175, 0.0111528616 * adj] });
 });
 
 test('the conditional likelihood in long panels: 400 periods, half of them events', async () => {
@@ -55,13 +57,14 @@ test('the conditional likelihood in long panels: 400 periods, half of them event
 
 test('population-averaged models: the estimating equations written out in R', async () => {
   const c = await panel(), ex = { _cons: [-0.126452802, 0.521924987], gdp: [-0.536321746, 0.136601313], polity: [0.146646631, 0.0337210251], oil: [1.20366676, 0.418350844] };
-  let t = await fits(c, 'xtlogit war gdp polity oil, pa', ex, {}, 1e-5, 1e-6); assert.match(t, /^Iteration 1: {2}Tolerance = \.\d+$/m); assert.match(await ok(c, 'estat wcorrelation, compact'), /correlation: \.0510829/);
+  let t = await fits(c, 'xtlogit war gdp polity oil, pa', ex, {}, 1e-5, 1e-6); assert.match(t, /^Iteration 1: {2}Tolerance = \.\d+$/m); assert.match(await ok(c, 'estat wcorrelation, compact'), /correlation: \.05108286$/m);
   await fits(c, 'xtlogit war gdp polity oil, pa vce(robust) nolog', { _cons: [-0.126452802, 0.589447501], gdp: [-0.536321746, 0.13789431], oil: [1.20366676, 0.476764643] }, {}, 1e-5, 1e-6);
-  await fits(c, 'xtgee war gdp polity oil, family(binomial) corr(ar1) force', { _cons: [-0.0380482264, 0.438829954], gdp: [-0.583354062, 0.120101222], polity: [0.136630625, 0.0349027633], oil: [1.29949097, 0.327379106] }, {}, 1e-6, 1e-6);
-  await fits(c, 'xtpoisson events gdp polity oil, exposure(pop) pa corr(ar1) force', { _cons: [-2.57562432, 0.165817796], gdp: [-0.120290258, 0.0376959259], polity: [0.0685982341, 0.011896821], oil: [0.0837785766, 0.121647507] }, {}, 1e-6, 1e-6);
+  // build .156: the AR(1) correlation is the mean product of neighbours over the mean square, as the Stata 19 run shows (S6-gee 2, 3)
+  await fits(c, 'xtgee war gdp polity oil, family(binomial) corr(ar1) force', { _cons: [-0.0371314284, 0.439777335], gdp: [-0.583537620, 0.120370775], polity: [0.136508135, 0.0349542726], oil: [1.29887636, 0.328087853] }, {}, 1e-6, 1e-6);
+  await fits(c, 'xtpoisson events gdp polity oil, exposure(pop) pa corr(ar1) force', { _cons: [-2.57591901, 0.166575624], gdp: [-0.120131301, 0.0378603574], polity: [0.0686599027, 0.0119256050], oil: [0.0833315356, 0.122225799] }, {}, 1e-6, 1e-6);
   await fits(c, 'xtgee gdp polity oil, vce(robust)', { _cons: [3.93893057, 0.589212727], polity: [-0.0179726706, 0.0329072638], oil: [-0.874239078, 0.761007986] }, {}, 1e-6, 1e-6);
   // corr(ar1) without force leaves out the countries with a gap, and says so
-  t = await ok(c, 'xtgee war gdp, family(binomial) corr(ar1)'); assert.match(t, /note: observations not equally spaced\n {6}modal spacing is delta year = 1 unit\n {6}\d+ groups omitted from estimation/); assert.match(t, /^Group and time vars: country year/m); assert.match(t, /^Correlation: AR\(1\)/m);
+  t = await ok(c, 'xtgee war gdp, family(binomial) corr(ar1)'); assert.match(t, /note: {2}observations not equally spaced\n {7}modal spacing is delta year = 1 unit\n {7}\d+ groups omitted from estimation/); assert.match(t, /^Group and time vars: country year/m); assert.match(t, /^Correlation: AR\(1\)/m);
   // independent observations: the coefficients of logit; the standard errors of logit, vce(cluster) but for nothing
   await ok(c, 'xtlogit war gdp polity, pa corr(independent) vce(robust)'); const b = await val(c, '_b[gdp]'), se = await val(c, '_se[gdp]'); await ok(c, 'quietly logit war gdp polity, vce(cluster country)'); near(b, await val(c, '_b[gdp]'), 1e-9, 'logit'); near(se, await val(c, '_se[gdp]'), 1e-8, 'logit, vce(cluster)');
 });
@@ -75,9 +78,9 @@ test('frequency weights are repeated panels', async () => {
 
 test('predict and margins: each model\'s own default, the delta-method errors of R', async () => {
   const c = await panel(); await ok(c, 'quietly xtlogit war gdp polity oil'); assert.match(await ok(c, 'predict xb1'), /\(option xb assumed; linear prediction\)/);
-  const mean = async v => { await ok(c, 'summarize ' + v); return val(c, 'r(mean)'); }; await ok(c, 'predict double p1, pr'); near(await mean('p1'), 0.252711771, 1e-8, 'pr: integrated over the random effect'); await ok(c, 'predict double p0, pu0'); near(await mean('p0'), 0.24556214, 1e-7, 'pu0'); await ok(c, 'predict double s1, stdp'); near(await mean('s1'), 0.432550019, 1e-6, 'stdp');
+  const mean = async v => { await ok(c, 'summarize ' + v); return val(c, 'r(mean)'); }; await ok(c, 'predict double p1, pr'); near(await mean('p1'), 0.252711771, 1e-6, 'pr: integrated over the random effect'); await ok(c, 'predict double p0, pu0'); near(await mean('p0'), 0.24556214, 1e-6, 'pu0'); await ok(c, 'predict double s1, stdp'); near(await mean('s1'), 0.432550019, 5e-6, 'stdp');
   const mg = async (cmd, m, se) => { const t = await ok(c, cmd), row = t.split('\n').find(l => /\|\s+-?[\d.]+\s+\.\d+\s+-?[\d.]+\s+\d\.\d{3}/.test(l)).split('|')[1].trim().split(/\s+/).map(Number); near(row[0], m, 3e-6, cmd); near(row[1], se, 1e-5, cmd + ' SE'); return t; };
-  assert.match(await mg('margins', 0.252711771, 0.0298510168), /^Expression: Pr\(war=1\), predict\(pr\)$/m); await mg('margins, dydx(gdp)', -0.0796132004, 0.0178311716); assert.match(await mg('margins, dydx(gdp) predict(pu0)', -0.0811430526, 0.0181321363), /Pr\(war=1 assuming u_i=0\), predict\(pu0\)/);
+  assert.match(await mg('margins', 0.252711771, 0.0298510168), /^Expression: Pr\(war=1\), predict\(pr\)$/m); await mg('margins, dydx(gdp)', -0.0796132004, 0.0178311716); assert.match(await mg('margins, dydx(gdp) predict(pu0)', -0.0811430526, 0.0181321363), /Pr\(war=1 \| u_i=0\), predict\(pu0\)/);
   await ok(c, 'quietly xtlogit war gdp polity i.oil'); await mg('margins, dydx(oil)', 0.203572879, 0.0627122853); await ok(c, 'quietly xtprobit war gdp polity oil'); await mg('margins', 0.254398694, 0.0289279321); await mg('margins, dydx(polity)', 0.0211880296, 0.00446103153);
   await ok(c, 'quietly xtpoisson events gdp polity oil, exposure(pop) normal'); await mg('margins', 1.35409257, 0.250777158); await mg('margins, dydx(gdp)', -0.230212423, 0.0928418603); assert.match((await run(c, 'predict nn, pr')).error, /^option pr not allowed\n\(after xtpoisson, re: xb, stdp, n, nu0, iru0, pr0\(#\)\)/);
   await ok(c, 'predict double q0, pr0(0)'); await ok(c, 'predict double q1, pr0(1,.)'); await ok(c, 'generate double qq = q0 + q1'); near(await mean('qq'), 1, 1e-12, 'pr0(0) and pr0(1,.) add to 1'); await ok(c, 'predict double r0, iru0'); await ok(c, 'predict double r1, nu0'); await ok(c, 'generate double r2 = r1/pop - r0'); near(1 + await mean('r2'), 1, 1e-12, 'nu0 is iru0 times the exposure');
@@ -113,7 +116,7 @@ test('factor variables, interactions, lags, if, in, by and do-files', async () =
   assert.match(await ok(c, 'xtlogit war gdp if country > 3'), /Number of groups = {5}12/); assert.match(await ok(c, 'xtlogit war gdp in 1/100'), /Number of groups = {6}5/); assert.equal(((await ok(c, 'bysort oil: xtlogit war gdp')).match(/^Random-effects logistic regression {10}/gm) || []).length, 2);
   const c2 = await data(T), r = await runDo(c2, '* a do-file\nxtset country year\nquietly xtlogit war gdp polity, fe\nestimates store fe\nforeach v of varlist gdp polity {\n  xtlogit war `v\', pa nolog\n}\nxtpoisson events gdp /// the control\n  polity, exposure(pop) irr\npredict n0, nu0\n'); assert.equal(r.error, ''); assert.equal((r.text.match(/GEE population-averaged model/g) || []).length, 2); assert.match(r.text, /IRR/);
   // one panel, a panel of one row, a variance of zero
-  assert.match(await ok(c, 'xtlogit war gdp if country == 3'), /chibar2\(01\) = 0\.00 +Prob >= chibar2 = 1\.000/); t = await ok(c, 'xtpoisson events gdp if country < 5 | year == 1990, fe'); assert.match(t, /note: 10 groups \(10 obs\) omitted because of only one obs per group/);
+  assert.match(await ok(c, 'xtlogit war gdp if country == 3'), /chibar2\(01\) = 0\.00 +Prob >= chibar2 = 1\.000/); t = await ok(c, 'xtpoisson events gdp if country < 5 | year == 1990, fe'); assert.match(t, /note: 10 groups \(10 obs\) dropped because of only one obs per group/);
   // an indicator that separates the outcomes within the groups: a large coefficient with a huge standard error, as Stata reports it
   await ok(c, 'generate byte sep = 0'); await ok(c, 'replace sep = 1 if war == 1 & country == 5'); await ok(c, 'xtlogit war gdp sep, fe'); const bs = await val(c, '_b[sep]'), ss = await val(c, '_se[sep]'); assert.ok(bs > 8 && bs < 40 && ss > 20, 'separation: ' + bs + ' ' + ss); assert.ok(Math.abs(await val(c, '_b[gdp]')) < 2);
   assert.match(await ok(c, 'xtlogit war gdp polity, lrmodel'), /LR chi2\(2\)/); assert.match(await ok(c, 'xtlogit war gdp, noconstant'), /Wald chi2\(1\)/); assert.match(await ok(c, 'xtlogit war'), /Wald chi2\(0\) {5}= {6}\./);
