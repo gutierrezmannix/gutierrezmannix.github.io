@@ -609,7 +609,7 @@
           const r = 'I(' + c.parts.map(p => p.f ? '(' + p.v + ' == ' + (typeof p.code === 'number' ? p.code : JSON.stringify(p.code)) + ')' : p.v).join(' * ') + ')';
           this._asDerived[c.name] = { col: c, r }; if (!vars.includes(c.name)) vars.push(c.name); } }
     };
-    const terms = toks => { this.ceFvCheck(toks, P.ifs);   /* build .153 */ const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t) || /^i?b(\d|\()\S*\./i.test(t)) && /^(mixed|xtmixed|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
+    const terms = toks => { this.ceFvCheck(toks, P.ifs);   /* build .153 */ const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t) || /^i?b(\d|\()\S*\./i.test(t)) && /^(mixed|xtmixed|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); this.cpRmDrop(v0, toks, P, T[0], vars); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); this.cpRmDrop(v0, toks, P, T[0], vars); return { vars, treat }; };
     const numArg = (x, what) => { const n = Number(x); if (!Number.isFinite(n)) throw new Error(what + ' must be a number'); return n; };
     if (svy) {
       if (!S.weightVar && !/^ta/.test(v0)) return fail('svy: ' + v0 + ' needs a sampling weight here:  svyset psu [pweight = w], strata(s)  — for equal weights,  generate byte one = 1  and  [pweight = one]');
@@ -772,12 +772,23 @@
     let wNote = ''; if (S.weightVar && !/^survey_/.test(id) && info.group !== 'Data management' && x.mode !== 'summary') { this._cxW = { prev: S.weightVar, prevAuto: S.weightAuto, val: '' }; patch.weightVar = ''; patch.weightAuto = false; wNote = 'note: unweighted, as in Stata — the weight ' + S.weightVar + ' applies to svy: commands'; }
     if (patch.subg || patch.treat || patch.alphaSel || 'weightVar' in patch) this.clearMemo();
     const pages = Object.assign({}, S.analysisPages || {}); pages[id] = { fields, options: options || {}, inputMode: x.mode || 'raw' };
-    this._cpEngBusy = true; this._cpEngErr = ''; this._cpEngNote = [x.note, wNote].filter(Boolean).join('\n');
+    const om = this._cpOmitN; this._cpOmitN = null; this._cpOmit = om && /^(multinomial|mixed|glmm)$/.test(id) ? om : null;
+    this._cpEngBusy = true; this._cpEngErr = ''; this._cpEngNote = [this._cpOmit ? this._cpOmit.notes.join('\n') : '', x.note, wNote].filter(Boolean).join('\n');
     this.setState(Object.assign(patch, { tab: 'analysis', analysisId: id, analysisSub: 'Setup', analysisPages: pages, analysisError: '', mfMobile: 'analysis', mfNav: '', menu: '', mfCmdErr: '' }), () => {
       // build .147: x.after runs once the page has logged its result (anova, repeated() adds its table under it)
-      Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; if (!this._cpEngErr && x.after) { try { x.after(); } catch (e) { this._cpEngErr = String(e && e.message || e); } } this._cpEngBusy = false; });
+      Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; if (!this._cpEngErr && x.after) { try { x.after(); } catch (e) { this._cpEngErr = String(e && e.message || e); } } this._cpEngBusy = false; this._cpOmit = null; });
     });
     return true;
+  }
+  // build .156: mixed, melogit, mepoisson, menbreg and mlogit run _rmcoll first, as logit does: a number, a square or a product that
+  // (nearly) repeats the terms before it leaves the model, with Stata's note, and stands in the table as 0 (omitted)
+  cpRmDrop(cmd, toks, P, y, vars) {
+    this._cpOmitN = null; if (!/^(mixed|xtmixed|melogit|mepoisson|menbreg|mlogit)$/.test(cmd)) return; let D;
+    try { D = this.ceDesign({ toks: [y, ...toks], ifs: P.ifs, inm: P.inr ? { mk: this.cdRows('', P.inr) } : null, wt: '', wv: '', OL: [], opt: '' }, { rm: true, cons: true, ycodes: cmd === 'mlogit' }); } catch (er) { return; }
+    const key = c => c.parts.some(p => p.f) ? c.parts.map(p => p.f ? p.v : this.fvName(p.v)).join('#') : c.parts.length === 1 ? c.parts[0].v : c.parts.map(p => this.fvName(p.v)).join('#'), out = [];
+    D.cols.forEach((c, j) => { if (c.omit !== 'o' || c.empty || c.parts.some(p => p.f)) return; const nm = key(c), k = vars.indexOf(nm); if (k < 0) return; vars.splice(k, 1); out.push({ v: nm, prev: D.cols.slice(0, j).map(key) }); });
+    if (out.length && !vars.length) throw new Error(cmd + ' needs at least one predictor');
+    if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || out.some(o => t === 'note: ' + o.v + ' omitted because of collinearity.')) };
   }
   // stset: remembers the time and event for sts / stcox / streg and prints Stata's summary
   cpStset(body, P, O, fail) {

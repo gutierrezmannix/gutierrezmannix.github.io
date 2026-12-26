@@ -149,13 +149,13 @@
   // likelihood on Stata's scale, hazard ratios or coefficients, the ancillary block /ln_p, p, 1/p), from the engine's tables
   // build .123: mlogit as Stata prints it — the base outcome, one block per outcome, factor levels under their variable
   asMlogitText(result){const T=(result.tables||[]).find(t=>t.title==='Stata mlogit'),I=(result.tables||[]).find(t=>t.title==='Stata mlogit info');if(!T||!I)return '';
-    const h={};I.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),nm=v=>this.asRelabel(String(v),result.labels),cut=t=>t.length>12?t.slice(0,10)+'~'+t.slice(-1):t,line='-'.repeat(13)+'+'+'-'.repeat(64),lv=Math.round(h.level*1000)/10;
-    const out=['-'.repeat(78),R(cut(nm(h.depvar)),12)+' | '+(h.rrr?'       RRR ':'Coefficient')+'  Std. err.      z    P>|z|     ['+lv+'% conf. interval]'];
+    const h={};I.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),nm=v=>this.asRelabel(String(v),result.labels),cr=T.rows.map(q=>[q[1]==='_cons'?'(Intercept)':q[1],...q.slice(4,10),q[2],q[3]]),W=this.asCoefW(cr,nm),cut=t=>t.length>W?t.slice(0,W-2)+'~'+t.slice(-1):t,line='-'.repeat(W+1)+'+'+'-'.repeat(64),lv=Math.round(h.level*1000)/10;
+    const out=['-'.repeat(W+66),R(cut(nm(h.depvar)),W)+' | '+(h.rrr?'       RRR ':'Coefficient')+'  Std. err.      z    P>|z|     ['+lv+'% conf. interval]'];
     const order=String(h.order||'').split('\u0001').filter(Boolean),outs=order.length?order:[h.base,...[...new Set(T.rows.map(r=>r[0]))]];
-    for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(String(oc).slice(0,12).padEnd(12)+' |  (base outcome)');continue;}
+    for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(String(oc).slice(0,W).padEnd(W)+' |  (base outcome)');continue;}
       // build .154: the rows by the rules of every other table (asCoefRows): short forms, interactions, blank lines
-      out.push(String(oc).slice(0,12).padEnd(12)+' |',...this.asCoefRows(T.rows.filter(q=>String(q[0])===String(oc)).map(q=>[q[1]==='_cons'?'(Intercept)':q[1],...q.slice(4,10),q[2],q[3]]),12,nm,G));}
-    out.push('-'.repeat(78));if(h.rrr)out.push('Note: _cons estimates baseline relative risk for each outcome.');return out.join('\n')+'\n';}
+      out.push(String(oc).slice(0,W).padEnd(W)+' |',...this.asCoefRows(cr.filter((q,i)=>String(T.rows[i][0])===String(oc)),W,nm,G));}
+    out.push('-'.repeat(W+66));if(h.rrr)out.push('Note: _cons estimates baseline relative risk for each outcome.');return out.join('\n')+'\n';}
   asStText(result){const ST=(result.tables||[]).find(t=>t.title==='Stata st'),SH=(result.tables||[]).find(t=>t.title==='Stata st header');if(!ST||!SH)return '';
     const h={};SH.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),N=v=>this.fmtN?this.fmtN(v):String(v),nm=v=>this.asRelabel(String(v),result.labels),st=this._cpSt||{};
     const lv=Math.round(h.level*1000)/10,ll=String(Number(h.ll.toPrecision(8))).replace(/^(-?)0\./,'$1.'),risk=Number.isInteger(+h.risk.toPrecision(10))?N(+h.risk.toPrecision(10)):String(+h.risk.toPrecision(7)),line='-'.repeat(13)+'+'+'-'.repeat(64);
@@ -201,7 +201,7 @@
     const left=['Mixed-effects '+(reml?'REML':'ML')+' regression','Group variable: '+nm(h.groupvar),'','','','','',(reml?'Log restricted-likelihood = ':'Log likelihood = ')+ll];
     const out=left.map((l,i)=>{const [k,v]=right[i];return l.padEnd(col)+(v==null?k:k.padEnd(17)+'='+R(v,w+1));});
     // the fixed effects: Stata's factor blocks (asCoefRows); the table is one column wider with an unstructured REML fit
-    const W=reml&&h.cov==='unstructured'?13:12,wd='-'.repeat(W+66);
+    const W=reml&&h.cov==='unstructured'?13:this.asCoefW(T.rows,nm,[nm(h.depvar)]),wd='-'.repeat(W+66);
     out.push('',wd,R(this.abbr(nm(h.depvar),W),W)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]','-'.repeat(W+1)+'+'+'-'.repeat(64),...this.asCoefRows(T.rows,W,nm,G),wd,'');
     // the variance components
     const covName={identity:'Identity',independent:'Independent',unstructured:'Unstructured'}[h.cov]||h.cov,vrow=r=>R(nm(r[0]),28)+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(G(r[3]),14)+R(G(r[4]),12),sep='-----------------------------+------------------------------------------------';
@@ -221,15 +221,20 @@
   ssE(v){return v.toExponential(4).replace(/e([+-])(\d)$/,'e$10$2');}
   // build .154: an interaction with factor levels as in Stata: the variables on a line of their own (treat#female, treat#c.age), the
   // levels under it (1 1, or Yes#No with value labels)
-  asIxOf(lb){const ps=String(lb).split('#');if(ps.length<2)return null;const f=ps.map(p=>/^(\d+)\.([^#.]+)$/.exec(p)),g=f.filter(Boolean);if(!g.length)return null;const L=g.map(m=>String(this.ceLevLab(m[2],Number(m[1]))));return [ps.map((p,i)=>f[i]?f[i][2]:p).join('#'),L.join(L.every((t,i)=>t===g[i][1])?' ':'#')];}
+  asIxOf(lb){const ps=String(lb).split('#');if(ps.length<2)return null;const f=ps.map(p=>/^(\d+)\.([^#.]+)$/.exec(p)),g=f.filter(Boolean);if(!g.length)return null;const L=g.map(m=>String(this.ceLevLab(m[2],Number(m[1]))));return [ps.map((p,i)=>f[i]?f[i][2]:p).join('#'),L.join('#'),L];}
+  // build .156: the width of the label column: 12 characters, 13 when a name, a level's label or the levels of an interaction ask for it
+  asCoefW(rows,nm,more){const om=this._cpOmit?this._cpOmit.rows.map(o=>o.v):[],long=t=>t.length===13||(t.length>13&&!t.includes('#'));
+    return (more||[]).some(t=>String(t).length>12)||om.some(long)||rows.some(r=>{if(r[0]==='(Intercept)')return false;const q=r[8]?null:this.asLevelOf(nm(r[0]),rows.map(z=>nm(z[0])))||this.asIxOf(nm(r[0])),v=(q?q[0]:nm(r[7]!=null&&r[7]!==''?r[7]:r[0])).replace(/:/g,'#'),ls=q?q[2]||[q[1]]:r[8]?[String(r[8])]:[];return long(v)||(ls.length>1?this.ceIxLong(ls):ls.length===1&&String(ls[0]).length>11);})?13:12;}
   asCoefRows(rows,W,nm,G){const out=[],R=(v,w)=>String(v).padStart(w),BL=' '.repeat(W+1)+'|',ab=(s,w)=>s.length<=w?s:s.slice(0,w-2)+'..',items=[];
     const row=(lab,r)=>lab+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(Number.isFinite(r[3])?r[3].toFixed(2):'.',9)+R(Number.isFinite(r[4])?r[4].toFixed(3):'.',8)+R(G(r[5]),13)+R(G(r[6]),12);
     const lab=t=>{if(t.length<=W)return R(t,W);if(!t.includes('#'))return R(this.abbr(t,W),W);const ps=t.split('#');ps.slice(0,-1).forEach(q=>out.push(R(this.abbr(q,W-1)+'#',W+1)+'|'));return R(this.abbr(ps[ps.length-1],W),W);};
-    for(let r of rows.filter(r=>r[0]!=='(Intercept)')){const q0=r[8]?null:this.asLevelOf(nm(r[0]),rows.map(q=>nm(q[0])))||this.asIxOf(nm(r[0]));if(q0){r=r.slice();r[7]=q0[0];r[8]=q0[1];}const v=nm(r[7]!=null&&r[7]!==''?r[7]:r[0]).replace(/:/g,'#'),lev=r[8]||'';if(lev){const last=items[items.length-1];if(last&&last.block&&last.v===v)last.rows.push({lev,r});else items.push({block:true,v,rows:[{lev,r}]});}else items.push({block:false,v,r});}
+    for(let r of rows.filter(r=>r[0]!=='(Intercept)')){const q0=r[8]?null:this.asLevelOf(nm(r[0]),rows.map(q=>nm(q[0])))||this.asIxOf(nm(r[0]));if(q0){r=r.slice();r[7]=q0[0];r[8]=q0[1];r[9]=q0[2];}const v=nm(r[7]!=null&&r[7]!==''?r[7]:r[0]).replace(/:/g,'#'),lev=r[8]||'';if(lev){const last=items[items.length-1];if(last&&last.block&&last.v===v)last.rows.push({lev,r});else items.push({block:true,v,rows:[{lev,r}]});}else items.push({block:false,v,r});}
+    // build .156: the terms Stata leaves out keep their place:  0  (omitted)
+    if(this._cpOmit)for(const o of this._cpOmit.rows){let at=-1;items.forEach((it,k)=>{if(o.prev.includes(it.v))at=k;});items.splice(at+1,0,{block:false,v:o.v,om:true});}
     let n0=0,after=false;const blank=()=>{if(n0&&out[out.length-1]!==BL)out.push(BL);};
     // build .154: one level without a value label in Stata's short form (1.treat), as after regress, logit and the others
     for(const it of items)if(it.block&&it.rows.length===1&&!it.v.includes('#')&&/^\d+$/.test(String(it.rows[0].lev))){it.block=false;it.v=it.rows[0].lev+'.'+it.v;it.r=it.rows[0].r;}
-    for(const it of items){const ix=it.v.includes('#');if(it.block||ix||after===true)blank();if(it.block){out.push(lab(it.v)+' |');it.rows.forEach(x=>out.push(row(R(ab(x.lev,W-1),W-1)+' ',x.r)));after=ix||it.rows.length>1?true:'one';}else{out.push(row(lab(it.v),it.r));after=ix;}n0++;}
+    for(const it of items){const ix=it.v.includes('#');if(it.block||ix||after===true)blank();if(it.block){out.push(lab(it.v)+' |');const pd=this.cePadW(it.rows.map(x=>x.r[9]||[x.lev]));it.rows.forEach(x=>{if(x.r[9]&&x.r[9].length>1){const z=this.ceIxLab(x.r[9],W,pd);out.push(...z.pre,row(z.lab.slice(0,-1),x.r));}else out.push(row(R(ab(x.lev,W-1),W-1)+' ',x.r));});after=ix||it.rows.length>1?true:'one';}else{out.push(it.om?lab(it.v)+' |'+R('0',11)+'  (omitted)':row(lab(it.v),it.r));after=ix;}n0++;}
     const cons=rows.find(r=>r[0]==='(Intercept)');if(cons){if(after===true)blank();out.push(row(R('_cons',W),cons));}
     return out;}
   // build .142: melogit / mepoisson (random intercept) in Stata 19's layout — header, fixed effects, var(_cons) in the
@@ -241,7 +246,7 @@
     const out=[HL('Mixed-effects '+(pois?'Poisson':'logistic')+' regression','Number of obs',N(h.N)),HL('Group variable: '+nm(h.groupvar),'Number of groups',N(h.G)),'',HL('','Obs per group:',null),HL('','              min',N(h.Tmin)),HL('','              avg',Number(h.Tavg).toFixed(1)),HL('','              max',N(h.Tmax)),'',
       h.intmethod==='laplace'?'Integration method: laplace':HL('Integration method: '+h.intmethod,'Integration pts.',String(h.intpoints)),'',HL('','Wald chi2('+h.waldDf+')',Number.isFinite(Number(h.wald))?Number(h.wald).toFixed(2):'.'),HL('Log likelihood = '+ll,'Prob > chi2',f4(Number(h.waldP)))].map(l=>l.replace(/\s+$/,''));
     // build .154: the label column has 12 characters, 13 when a name or a value label is longer, as in the Stata 19 logs
-    const W=[nm(h.depvar),nm(h.groupvar),...T.rows.flatMap(r=>r[8]?[nm(r[7])]:[nm(r[0])])].some(t=>t.length>12&&!/[#:]/.test(t))||T.rows.some(r=>String(r[8]||'').length>11)?13:12,dash='-'.repeat(W+66),sep='-'.repeat(W+1)+'+'+'-'.repeat(64);
+    const W=[nm(h.depvar),nm(h.groupvar),...T.rows.flatMap(r=>r[8]?[nm(r[7])]:[nm(r[0])])].some(t=>t.length>12&&!/[#:]/.test(t))||T.rows.some(r=>String(r[8]||'').length>11)?13:this.asCoefW(T.rows,nm),dash='-'.repeat(W+66),sep='-'.repeat(W+1)+'+'+'-'.repeat(64);
     out.push(dash,R(this.abbr(nm(h.depvar),W),W)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]',sep,...this.asCoefRows(T.rows,W,nm,G));
     const vc=VC.rows[0],zero=!Number.isFinite(vc[2]);out.push(sep,this.abbr(nm(h.groupvar),W+1).padEnd(W+1)+'|',R('var(_cons)',W+1)+'|'+R(G(vc[1]),11)+R(G(vc[2]),11)+R('',17)+R(G(vc[3]),13)+R(G(vc[4]),12),dash);
     // a variance of 0 takes no degree of freedom: Stata's test is then chi2(0), without a p-value

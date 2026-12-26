@@ -93,7 +93,7 @@
 
   // ---------- factor-variable terms ----------
   // build .155: the rest of Stata's notation ([U] 11.4.3) written out in the plain terms ceParseTerms reads: i2.x is 2.x; i(2 3).x and
-  // i(2/3).x are 2.x 3.x; i.(a b) is i.a i.b; a##(b c.x) is a##b a##c.x; c.(x z)##i.g; cL.x, Lc.x and c.L.x are one thing, and so are
+  // i(2/3).x are i(2,3).x, whose lowest level is the base (build .156); i.(a b) is i.a i.b; a##(b c.x) is a##b a##c.x; c.(x z)##i.g; cL.x, Lc.x and c.L.x are one thing, and so are
   // iL.g, Li.g and i.L.g; L.g in an interaction is a factor (# implies i.)
   fvExpand(body) {
     const src = String(body); if (!/[()#.]/.test(src)) return src;
@@ -105,7 +105,7 @@
       while (r) {
         if ((m = r.match(/^i?(\d+)/))) { P.f = true; P.lv = [Number(m[1])]; }
         else if ((m = r.match(/^i?o(\d+|\([\d\s/]+\))?/))) P.o = m[1] ? nl(m[1]) : true;
-        else if ((m = r.match(/^i(\([\d\s/,]+\))/))) { P.f = true; P.lv = nl(m[1]); }
+        else if ((m = r.match(/^i(\([\d\s/,]+\))/))) { P.f = true; P.lv = [...new Set(nl(m[1]))]; P.set = P.lv.length > 1; }
         else if ((m = r.match(/^i?(b(?:n|\d+|\([^)]*\)))/))) { P.f = true; P.base = m[1]; }
         else if ((m = r.match(/^i/))) P.f = true; else if ((m = r.match(/^c/))) P.c = true;
         else if ((m = r.match(/^([lfds])(\d+|\([\d\s/]+\))?/))) { const L = m[1].toUpperCase(), k = !m[2] ? [1] : /^\(/.test(m[2]) ? nl(m[2]) : [Number(m[2])]; P.ts = P.ts.flatMap(z => k.map(n => z + (n === 1 ? L : L + n))); }
@@ -117,7 +117,7 @@
       const vs = /^\(.*\)$/.test(v) ? cut(v.slice(1, -1), /\s/).filter(Boolean).flatMap(names) : names(v), ts = P.ts.some(Boolean); if (vs.some(x => /[#.(]/.test(x))) throw new Error(t + ': inside these parentheses only variable names are read here');
       if (ts && !P.c && (P.f || ix) && P.ts.some(z => /[DS]/.test(z))) throw new Error('the D. and S. operators may not be combined with factor variables\n(for the numbers themselves write c., for example  c' + P.ts[0] + '.' + vs[0] + ')');
       const pre = P.o ? 'o.' : P.c ? 'c.' : P.base ? 'i' + P.base.replace(/\s+/g, '') + '.' : P.f || ix && ts ? 'i.' : '';
-      return vs.flatMap(x => P.ts.map(z => (z ? z + '.' : '') + x)).flatMap(x => P.lv ? P.lv.map(k => k + '.' + x) : [pre + x]);
+      return vs.flatMap(x => P.ts.map(z => (z ? z + '.' : '') + x)).flatMap(x => P.set ? ['i(' + P.lv.join(',') + ').' + x] : P.lv ? P.lv.map(k => k + '.' + x) : [pre + x]);
     };
     // one token: the product of its factors; a group that holds interactions is written out term by term
     const term = (t, inner) => {
@@ -145,7 +145,7 @@
       else if ((m = t.match(/^i\.(.+)$/i))) { p.f = true; t = m[1]; }
       else if ((m = t.match(/^i?bn\.(.+)$/i))) { p.f = true; p.bn = true; t = m[1]; }
       else if ((m = t.match(/^i?b\(\s*([#@]?\d+|first|last|freq)\s*\)\.(.+)$/i)) || (m = t.match(/^i?b(\d+)\.(.+)$/i))) { p.f = true; p.base = m[1].toLowerCase().replace('@', '#'); t = m[2]; }
-      else if ((m = t.match(/^i\(([\d\s]+)\)\.(.+)$/i))) { p.f = true; p.bn = true; p.only = m[1].trim().split(/\s+/).map(Number); t = m[2]; }
+      else if ((m = t.match(/^i\(([\d\s,]+)\)\.(.+)$/i))) { p.f = true; p.only = [...new Set(m[1].trim().split(/[\s,]+/).map(Number))].sort((a, b) => a - b); if (p.only.length > 1) p.own = true; else p.bn = true; t = m[2]; }   // build .156: i(2/3).x is the levels 2 and 3 with the lowest of them as the base (2b.x 3.x in the run); i2.x stays one column
       else if ((m = t.match(/^(\d+)\.(.+)$/))) { p.f = true; p.bn = true; p.only = [Number(m[1])]; t = m[2]; }
       else if (this.ctRef && /^(?:[LFDS]\d*)+\.[A-Za-z_]\w*$/i.test(t)) { p.f = false; p.v = this.ctRef(t); return p; }   // build .134: time-series operators
       else if (/^[a-z]+\./i.test(t)) throw new Error(t + ': the prefix ' + t.split('.')[0] + '. is not available here (use i., c., ib#., ibn. or #.)');
@@ -162,7 +162,7 @@
         if (new Set(ps.map(p => p.v)).size < ps.length && ps.some((p, i) => ps.findIndex(q => q.v === p.v) !== i && (p.f || ps.find(q => q.v === p.v).f))) throw new Error(tk + ': a factor times itself is not a model term — for a square write c.' + ps[0].v + '#c.' + ps[0].v);
         if (!full) { push(ps); continue; }
         const n = ps.length, subs = []; for (let mk = 1; mk < (1 << n); mk++) subs.push(ps.filter((_, i) => mk & (1 << i)));
-        subs.sort((a, b) => a.length - b.length).forEach(push); continue;
+        subs.forEach(push); continue;   // build .156: a##b##c in Stata's order: a b a#b c a#c b#c a#b#c
       }
       if (/[*?~]|^_all$/.test(tk) || /^[A-Za-z_]\w*-[A-Za-z_]\w*$/.test(tk)) { const L = this.cxVarlist(tk); if (L.bad.length) throw new Error('variable ' + L.bad[0] + ' not found'); L.vars.forEach(v => push([{ v, f: false, base: null, bn: false, only: null }])); continue; }
       push([part(tk, false)]);
@@ -208,6 +208,8 @@
       if (!levels.length) throw new Error(p.v + ' has no values in the estimation sample');
       fac[p.v] = { levels, base: levels[0], a: F.a, num: F.num };
     }
+    // build .156: i(2/3).x: the lowest level typed that the sample holds is the base, unless the variable is also there with all its levels
+    for (const t of terms) for (const p of t.parts) if (p.own && !terms.some(q => q.parts.some(r => r.f && r.v === p.v && !r.only))) { const b = p.only.find(c => fac[p.v].levels.includes(c)); if (b !== undefined && !fac[p.v].own) { fac[p.v].base = b; fac[p.v].own = true; } }
     // ib#. / ib(first|last|freq).: the base level (the first such prefix of a variable sets it)
     for (const t of terms) for (const p of t.parts) if (p.f && p.base != null && !fac[p.v].baseSet) {
       const L = fac[p.v].levels; let b;
@@ -438,7 +440,7 @@
   }
   // the coefficients of a varlist in factor-variable notation (testparm): every estimated column of each term
   ceParmCols(e, toks) {
-    toks = toks.map(t => t.replace(/^i\(([^)]*)\)\./i, (m0, nl) => 'i(' + this.ceNumlist(nl.replace(/(\d+)\/(\d+)/g, '$1/$2')).join(' ') + ').'));
+    toks = toks.map(t => t.replace(/^i\(([^)]*)\)\./i, (m0, nl) => 'i(' + this.ceNumlist(nl.replace(/,/g, ' ')).join(' ') + ').'));
     const inModel = v => e.cols.some(c => c.parts && c.parts.some(p => p.v === v));
     toks = toks.flatMap(t => { if (/[*?~]/.test(t) || /^[A-Za-z_]\w*-[A-Za-z_]\w*$/.test(t)) { const L = this.cxVarlist(t); if (L.bad.length) throw new Error('variable ' + L.bad[0] + ' not found'); return L.vars.filter(inModel); } return [t]; });
     const none = t => new Error('no such variables;\nthe specified varlist does not identify any testable coefficients' + (t ? '\n(' + t + ')' : '')); if (!toks.length) throw none('none of them is in the model');

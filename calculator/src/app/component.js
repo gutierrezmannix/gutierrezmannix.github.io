@@ -2062,13 +2062,13 @@ class Component extends DCLogic {
   // likelihood on Stata's scale, hazard ratios or coefficients, the ancillary block /ln_p, p, 1/p), from the engine's tables
   // build .123: mlogit as Stata prints it — the base outcome, one block per outcome, factor levels under their variable
   asMlogitText(result){const T=(result.tables||[]).find(t=>t.title==='Stata mlogit'),I=(result.tables||[]).find(t=>t.title==='Stata mlogit info');if(!T||!I)return '';
-    const h={};I.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),nm=v=>this.asRelabel(String(v),result.labels),cut=t=>t.length>12?t.slice(0,10)+'~'+t.slice(-1):t,line='-'.repeat(13)+'+'+'-'.repeat(64),lv=Math.round(h.level*1000)/10;
-    const out=['-'.repeat(78),R(cut(nm(h.depvar)),12)+' | '+(h.rrr?'       RRR ':'Coefficient')+'  Std. err.      z    P>|z|     ['+lv+'% conf. interval]'];
+    const h={};I.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),nm=v=>this.asRelabel(String(v),result.labels),cr=T.rows.map(q=>[q[1]==='_cons'?'(Intercept)':q[1],...q.slice(4,10),q[2],q[3]]),W=this.asCoefW(cr,nm),cut=t=>t.length>W?t.slice(0,W-2)+'~'+t.slice(-1):t,line='-'.repeat(W+1)+'+'+'-'.repeat(64),lv=Math.round(h.level*1000)/10;
+    const out=['-'.repeat(W+66),R(cut(nm(h.depvar)),W)+' | '+(h.rrr?'       RRR ':'Coefficient')+'  Std. err.      z    P>|z|     ['+lv+'% conf. interval]'];
     const order=String(h.order||'').split('\u0001').filter(Boolean),outs=order.length?order:[h.base,...[...new Set(T.rows.map(r=>r[0]))]];
-    for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(String(oc).slice(0,12).padEnd(12)+' |  (base outcome)');continue;}
+    for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(String(oc).slice(0,W).padEnd(W)+' |  (base outcome)');continue;}
       // build .154: the rows by the rules of every other table (asCoefRows): short forms, interactions, blank lines
-      out.push(String(oc).slice(0,12).padEnd(12)+' |',...this.asCoefRows(T.rows.filter(q=>String(q[0])===String(oc)).map(q=>[q[1]==='_cons'?'(Intercept)':q[1],...q.slice(4,10),q[2],q[3]]),12,nm,G));}
-    out.push('-'.repeat(78));if(h.rrr)out.push('Note: _cons estimates baseline relative risk for each outcome.');return out.join('\n')+'\n';}
+      out.push(String(oc).slice(0,W).padEnd(W)+' |',...this.asCoefRows(cr.filter((q,i)=>String(T.rows[i][0])===String(oc)),W,nm,G));}
+    out.push('-'.repeat(W+66));if(h.rrr)out.push('Note: _cons estimates baseline relative risk for each outcome.');return out.join('\n')+'\n';}
   asStText(result){const ST=(result.tables||[]).find(t=>t.title==='Stata st'),SH=(result.tables||[]).find(t=>t.title==='Stata st header');if(!ST||!SH)return '';
     const h={};SH.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),N=v=>this.fmtN?this.fmtN(v):String(v),nm=v=>this.asRelabel(String(v),result.labels),st=this._cpSt||{};
     const lv=Math.round(h.level*1000)/10,ll=String(Number(h.ll.toPrecision(8))).replace(/^(-?)0\./,'$1.'),risk=Number.isInteger(+h.risk.toPrecision(10))?N(+h.risk.toPrecision(10)):String(+h.risk.toPrecision(7)),line='-'.repeat(13)+'+'+'-'.repeat(64);
@@ -2114,7 +2114,7 @@ class Component extends DCLogic {
     const left=['Mixed-effects '+(reml?'REML':'ML')+' regression','Group variable: '+nm(h.groupvar),'','','','','',(reml?'Log restricted-likelihood = ':'Log likelihood = ')+ll];
     const out=left.map((l,i)=>{const [k,v]=right[i];return l.padEnd(col)+(v==null?k:k.padEnd(17)+'='+R(v,w+1));});
     // the fixed effects: Stata's factor blocks (asCoefRows); the table is one column wider with an unstructured REML fit
-    const W=reml&&h.cov==='unstructured'?13:12,wd='-'.repeat(W+66);
+    const W=reml&&h.cov==='unstructured'?13:this.asCoefW(T.rows,nm,[nm(h.depvar)]),wd='-'.repeat(W+66);
     out.push('',wd,R(this.abbr(nm(h.depvar),W),W)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]','-'.repeat(W+1)+'+'+'-'.repeat(64),...this.asCoefRows(T.rows,W,nm,G),wd,'');
     // the variance components
     const covName={identity:'Identity',independent:'Independent',unstructured:'Unstructured'}[h.cov]||h.cov,vrow=r=>R(nm(r[0]),28)+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(G(r[3]),14)+R(G(r[4]),12),sep='-----------------------------+------------------------------------------------';
@@ -2134,15 +2134,20 @@ class Component extends DCLogic {
   ssE(v){return v.toExponential(4).replace(/e([+-])(\d)$/,'e$10$2');}
   // build .154: an interaction with factor levels as in Stata: the variables on a line of their own (treat#female, treat#c.age), the
   // levels under it (1 1, or Yes#No with value labels)
-  asIxOf(lb){const ps=String(lb).split('#');if(ps.length<2)return null;const f=ps.map(p=>/^(\d+)\.([^#.]+)$/.exec(p)),g=f.filter(Boolean);if(!g.length)return null;const L=g.map(m=>String(this.ceLevLab(m[2],Number(m[1]))));return [ps.map((p,i)=>f[i]?f[i][2]:p).join('#'),L.join(L.every((t,i)=>t===g[i][1])?' ':'#')];}
+  asIxOf(lb){const ps=String(lb).split('#');if(ps.length<2)return null;const f=ps.map(p=>/^(\d+)\.([^#.]+)$/.exec(p)),g=f.filter(Boolean);if(!g.length)return null;const L=g.map(m=>String(this.ceLevLab(m[2],Number(m[1]))));return [ps.map((p,i)=>f[i]?f[i][2]:p).join('#'),L.join('#'),L];}
+  // build .156: the width of the label column: 12 characters, 13 when a name, a level's label or the levels of an interaction ask for it
+  asCoefW(rows,nm,more){const om=this._cpOmit?this._cpOmit.rows.map(o=>o.v):[],long=t=>t.length===13||(t.length>13&&!t.includes('#'));
+    return (more||[]).some(t=>String(t).length>12)||om.some(long)||rows.some(r=>{if(r[0]==='(Intercept)')return false;const q=r[8]?null:this.asLevelOf(nm(r[0]),rows.map(z=>nm(z[0])))||this.asIxOf(nm(r[0])),v=(q?q[0]:nm(r[7]!=null&&r[7]!==''?r[7]:r[0])).replace(/:/g,'#'),ls=q?q[2]||[q[1]]:r[8]?[String(r[8])]:[];return long(v)||(ls.length>1?this.ceIxLong(ls):ls.length===1&&String(ls[0]).length>11);})?13:12;}
   asCoefRows(rows,W,nm,G){const out=[],R=(v,w)=>String(v).padStart(w),BL=' '.repeat(W+1)+'|',ab=(s,w)=>s.length<=w?s:s.slice(0,w-2)+'..',items=[];
     const row=(lab,r)=>lab+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(Number.isFinite(r[3])?r[3].toFixed(2):'.',9)+R(Number.isFinite(r[4])?r[4].toFixed(3):'.',8)+R(G(r[5]),13)+R(G(r[6]),12);
     const lab=t=>{if(t.length<=W)return R(t,W);if(!t.includes('#'))return R(this.abbr(t,W),W);const ps=t.split('#');ps.slice(0,-1).forEach(q=>out.push(R(this.abbr(q,W-1)+'#',W+1)+'|'));return R(this.abbr(ps[ps.length-1],W),W);};
-    for(let r of rows.filter(r=>r[0]!=='(Intercept)')){const q0=r[8]?null:this.asLevelOf(nm(r[0]),rows.map(q=>nm(q[0])))||this.asIxOf(nm(r[0]));if(q0){r=r.slice();r[7]=q0[0];r[8]=q0[1];}const v=nm(r[7]!=null&&r[7]!==''?r[7]:r[0]).replace(/:/g,'#'),lev=r[8]||'';if(lev){const last=items[items.length-1];if(last&&last.block&&last.v===v)last.rows.push({lev,r});else items.push({block:true,v,rows:[{lev,r}]});}else items.push({block:false,v,r});}
+    for(let r of rows.filter(r=>r[0]!=='(Intercept)')){const q0=r[8]?null:this.asLevelOf(nm(r[0]),rows.map(q=>nm(q[0])))||this.asIxOf(nm(r[0]));if(q0){r=r.slice();r[7]=q0[0];r[8]=q0[1];r[9]=q0[2];}const v=nm(r[7]!=null&&r[7]!==''?r[7]:r[0]).replace(/:/g,'#'),lev=r[8]||'';if(lev){const last=items[items.length-1];if(last&&last.block&&last.v===v)last.rows.push({lev,r});else items.push({block:true,v,rows:[{lev,r}]});}else items.push({block:false,v,r});}
+    // build .156: the terms Stata leaves out keep their place:  0  (omitted)
+    if(this._cpOmit)for(const o of this._cpOmit.rows){let at=-1;items.forEach((it,k)=>{if(o.prev.includes(it.v))at=k;});items.splice(at+1,0,{block:false,v:o.v,om:true});}
     let n0=0,after=false;const blank=()=>{if(n0&&out[out.length-1]!==BL)out.push(BL);};
     // build .154: one level without a value label in Stata's short form (1.treat), as after regress, logit and the others
     for(const it of items)if(it.block&&it.rows.length===1&&!it.v.includes('#')&&/^\d+$/.test(String(it.rows[0].lev))){it.block=false;it.v=it.rows[0].lev+'.'+it.v;it.r=it.rows[0].r;}
-    for(const it of items){const ix=it.v.includes('#');if(it.block||ix||after===true)blank();if(it.block){out.push(lab(it.v)+' |');it.rows.forEach(x=>out.push(row(R(ab(x.lev,W-1),W-1)+' ',x.r)));after=ix||it.rows.length>1?true:'one';}else{out.push(row(lab(it.v),it.r));after=ix;}n0++;}
+    for(const it of items){const ix=it.v.includes('#');if(it.block||ix||after===true)blank();if(it.block){out.push(lab(it.v)+' |');const pd=this.cePadW(it.rows.map(x=>x.r[9]||[x.lev]));it.rows.forEach(x=>{if(x.r[9]&&x.r[9].length>1){const z=this.ceIxLab(x.r[9],W,pd);out.push(...z.pre,row(z.lab.slice(0,-1),x.r));}else out.push(row(R(ab(x.lev,W-1),W-1)+' ',x.r));});after=ix||it.rows.length>1?true:'one';}else{out.push(it.om?lab(it.v)+' |'+R('0',11)+'  (omitted)':row(lab(it.v),it.r));after=ix;}n0++;}
     const cons=rows.find(r=>r[0]==='(Intercept)');if(cons){if(after===true)blank();out.push(row(R('_cons',W),cons));}
     return out;}
   // build .142: melogit / mepoisson (random intercept) in Stata 19's layout — header, fixed effects, var(_cons) in the
@@ -2154,7 +2159,7 @@ class Component extends DCLogic {
     const out=[HL('Mixed-effects '+(pois?'Poisson':'logistic')+' regression','Number of obs',N(h.N)),HL('Group variable: '+nm(h.groupvar),'Number of groups',N(h.G)),'',HL('','Obs per group:',null),HL('','              min',N(h.Tmin)),HL('','              avg',Number(h.Tavg).toFixed(1)),HL('','              max',N(h.Tmax)),'',
       h.intmethod==='laplace'?'Integration method: laplace':HL('Integration method: '+h.intmethod,'Integration pts.',String(h.intpoints)),'',HL('','Wald chi2('+h.waldDf+')',Number.isFinite(Number(h.wald))?Number(h.wald).toFixed(2):'.'),HL('Log likelihood = '+ll,'Prob > chi2',f4(Number(h.waldP)))].map(l=>l.replace(/\s+$/,''));
     // build .154: the label column has 12 characters, 13 when a name or a value label is longer, as in the Stata 19 logs
-    const W=[nm(h.depvar),nm(h.groupvar),...T.rows.flatMap(r=>r[8]?[nm(r[7])]:[nm(r[0])])].some(t=>t.length>12&&!/[#:]/.test(t))||T.rows.some(r=>String(r[8]||'').length>11)?13:12,dash='-'.repeat(W+66),sep='-'.repeat(W+1)+'+'+'-'.repeat(64);
+    const W=[nm(h.depvar),nm(h.groupvar),...T.rows.flatMap(r=>r[8]?[nm(r[7])]:[nm(r[0])])].some(t=>t.length>12&&!/[#:]/.test(t))||T.rows.some(r=>String(r[8]||'').length>11)?13:this.asCoefW(T.rows,nm),dash='-'.repeat(W+66),sep='-'.repeat(W+1)+'+'+'-'.repeat(64);
     out.push(dash,R(this.abbr(nm(h.depvar),W),W)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]',sep,...this.asCoefRows(T.rows,W,nm,G));
     const vc=VC.rows[0],zero=!Number.isFinite(vc[2]);out.push(sep,this.abbr(nm(h.groupvar),W+1).padEnd(W+1)+'|',R('var(_cons)',W+1)+'|'+R(G(vc[1]),11)+R(G(vc[2]),11)+R('',17)+R(G(vc[3]),13)+R(G(vc[4]),12),dash);
     // a variance of 0 takes no degree of freedom: Stata's test is then chi2(0), without a p-value
@@ -10239,7 +10244,7 @@ class Component extends DCLogic {
           const r = 'I(' + c.parts.map(p => p.f ? '(' + p.v + ' == ' + (typeof p.code === 'number' ? p.code : JSON.stringify(p.code)) + ')' : p.v).join(' * ') + ')';
           this._asDerived[c.name] = { col: c, r }; if (!vars.includes(c.name)) vars.push(c.name); } }
     };
-    const terms = toks => { this.ceFvCheck(toks, P.ifs);   /* build .153 */ const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t) || /^i?b(\d|\()\S*\./i.test(t)) && /^(mixed|xtmixed|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); return { vars, treat }; };
+    const terms = toks => { this.ceFvCheck(toks, P.ifs);   /* build .153 */ const vars = [], treat = {}; if (toks.some(t => /#/.test(t) || /^\d+\./.test(t) || /^i?b(\d|\()\S*\./i.test(t)) && /^(mixed|xtmixed|melogit|mepoisson|menbreg|qreg|mlogit|stcox|streg)$/.test(v0)) { fvTerms(toks, vars, treat); if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); this.cpRmDrop(v0, toks, P, T[0], vars); return { vars, treat }; } for (const t of toks) { if (/#/.test(t)) throw new Error('interactions (#) are not available with ' + v0 + ' here'); if (/^(ib\w+|b\w+|bn|\d+)\./i.test(t)) throw new Error(t + ': choosing the base level is not available here — i.' + t.replace(/^[^.]*\./, '') + ' uses the lowest level as the base. Nothing was run.'); const mm = t.match(/^(?:(i|c)\.)?(.+)$/i), pre = (mm[1] || '').toLowerCase(); for (const v of list([mm[2]])) { if (!vars.includes(v)) vars.push(v); treat[v] = pre === 'c' ? 'numeric' : pre === 'i' ? 'categorical' : (this._raw.cols[this._raw.names.indexOf(v)] || {}).k === 'n' ? 'numeric' : 'categorical'; } } if (!vars.length) throw new Error(v0 + ' needs at least one predictor'); this.cpRmDrop(v0, toks, P, T[0], vars); return { vars, treat }; };
     const numArg = (x, what) => { const n = Number(x); if (!Number.isFinite(n)) throw new Error(what + ' must be a number'); return n; };
     if (svy) {
       if (!S.weightVar && !/^ta/.test(v0)) return fail('svy: ' + v0 + ' needs a sampling weight here:  svyset psu [pweight = w], strata(s)  — for equal weights,  generate byte one = 1  and  [pweight = one]');
@@ -10402,12 +10407,23 @@ class Component extends DCLogic {
     let wNote = ''; if (S.weightVar && !/^survey_/.test(id) && info.group !== 'Data management' && x.mode !== 'summary') { this._cxW = { prev: S.weightVar, prevAuto: S.weightAuto, val: '' }; patch.weightVar = ''; patch.weightAuto = false; wNote = 'note: unweighted, as in Stata — the weight ' + S.weightVar + ' applies to svy: commands'; }
     if (patch.subg || patch.treat || patch.alphaSel || 'weightVar' in patch) this.clearMemo();
     const pages = Object.assign({}, S.analysisPages || {}); pages[id] = { fields, options: options || {}, inputMode: x.mode || 'raw' };
-    this._cpEngBusy = true; this._cpEngErr = ''; this._cpEngNote = [x.note, wNote].filter(Boolean).join('\n');
+    const om = this._cpOmitN; this._cpOmitN = null; this._cpOmit = om && /^(multinomial|mixed|glmm)$/.test(id) ? om : null;
+    this._cpEngBusy = true; this._cpEngErr = ''; this._cpEngNote = [this._cpOmit ? this._cpOmit.notes.join('\n') : '', x.note, wNote].filter(Boolean).join('\n');
     this.setState(Object.assign(patch, { tab: 'analysis', analysisId: id, analysisSub: 'Setup', analysisPages: pages, analysisError: '', mfMobile: 'analysis', mfNav: '', menu: '', mfCmdErr: '' }), () => {
       // build .147: x.after runs once the page has logged its result (anova, repeated() adds its table under it)
-      Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; if (!this._cpEngErr && x.after) { try { x.after(); } catch (e) { this._cpEngErr = String(e && e.message || e); } } this._cpEngBusy = false; });
+      Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; if (!this._cpEngErr && x.after) { try { x.after(); } catch (e) { this._cpEngErr = String(e && e.message || e); } } this._cpEngBusy = false; this._cpOmit = null; });
     });
     return true;
+  }
+  // build .156: mixed, melogit, mepoisson, menbreg and mlogit run _rmcoll first, as logit does: a number, a square or a product that
+  // (nearly) repeats the terms before it leaves the model, with Stata's note, and stands in the table as 0 (omitted)
+  cpRmDrop(cmd, toks, P, y, vars) {
+    this._cpOmitN = null; if (!/^(mixed|xtmixed|melogit|mepoisson|menbreg|mlogit)$/.test(cmd)) return; let D;
+    try { D = this.ceDesign({ toks: [y, ...toks], ifs: P.ifs, inm: P.inr ? { mk: this.cdRows('', P.inr) } : null, wt: '', wv: '', OL: [], opt: '' }, { rm: true, cons: true, ycodes: cmd === 'mlogit' }); } catch (er) { return; }
+    const key = c => c.parts.some(p => p.f) ? c.parts.map(p => p.f ? p.v : this.fvName(p.v)).join('#') : c.parts.length === 1 ? c.parts[0].v : c.parts.map(p => this.fvName(p.v)).join('#'), out = [];
+    D.cols.forEach((c, j) => { if (c.omit !== 'o' || c.empty || c.parts.some(p => p.f)) return; const nm = key(c), k = vars.indexOf(nm); if (k < 0) return; vars.splice(k, 1); out.push({ v: nm, prev: D.cols.slice(0, j).map(key) }); });
+    if (out.length && !vars.length) throw new Error(cmd + ' needs at least one predictor');
+    if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || out.some(o => t === 'note: ' + o.v + ' omitted because of collinearity.')) };
   }
   // stset: remembers the time and event for sts / stcox / streg and prints Stata's summary
   cpStset(body, P, O, fail) {
@@ -17233,7 +17249,7 @@ class Component extends DCLogic {
 
   // ---------- factor-variable terms ----------
   // build .155: the rest of Stata's notation ([U] 11.4.3) written out in the plain terms ceParseTerms reads: i2.x is 2.x; i(2 3).x and
-  // i(2/3).x are 2.x 3.x; i.(a b) is i.a i.b; a##(b c.x) is a##b a##c.x; c.(x z)##i.g; cL.x, Lc.x and c.L.x are one thing, and so are
+  // i(2/3).x are i(2,3).x, whose lowest level is the base (build .156); i.(a b) is i.a i.b; a##(b c.x) is a##b a##c.x; c.(x z)##i.g; cL.x, Lc.x and c.L.x are one thing, and so are
   // iL.g, Li.g and i.L.g; L.g in an interaction is a factor (# implies i.)
   fvExpand(body) {
     const src = String(body); if (!/[()#.]/.test(src)) return src;
@@ -17245,7 +17261,7 @@ class Component extends DCLogic {
       while (r) {
         if ((m = r.match(/^i?(\d+)/))) { P.f = true; P.lv = [Number(m[1])]; }
         else if ((m = r.match(/^i?o(\d+|\([\d\s/]+\))?/))) P.o = m[1] ? nl(m[1]) : true;
-        else if ((m = r.match(/^i(\([\d\s/,]+\))/))) { P.f = true; P.lv = nl(m[1]); }
+        else if ((m = r.match(/^i(\([\d\s/,]+\))/))) { P.f = true; P.lv = [...new Set(nl(m[1]))]; P.set = P.lv.length > 1; }
         else if ((m = r.match(/^i?(b(?:n|\d+|\([^)]*\)))/))) { P.f = true; P.base = m[1]; }
         else if ((m = r.match(/^i/))) P.f = true; else if ((m = r.match(/^c/))) P.c = true;
         else if ((m = r.match(/^([lfds])(\d+|\([\d\s/]+\))?/))) { const L = m[1].toUpperCase(), k = !m[2] ? [1] : /^\(/.test(m[2]) ? nl(m[2]) : [Number(m[2])]; P.ts = P.ts.flatMap(z => k.map(n => z + (n === 1 ? L : L + n))); }
@@ -17257,7 +17273,7 @@ class Component extends DCLogic {
       const vs = /^\(.*\)$/.test(v) ? cut(v.slice(1, -1), /\s/).filter(Boolean).flatMap(names) : names(v), ts = P.ts.some(Boolean); if (vs.some(x => /[#.(]/.test(x))) throw new Error(t + ': inside these parentheses only variable names are read here');
       if (ts && !P.c && (P.f || ix) && P.ts.some(z => /[DS]/.test(z))) throw new Error('the D. and S. operators may not be combined with factor variables\n(for the numbers themselves write c., for example  c' + P.ts[0] + '.' + vs[0] + ')');
       const pre = P.o ? 'o.' : P.c ? 'c.' : P.base ? 'i' + P.base.replace(/\s+/g, '') + '.' : P.f || ix && ts ? 'i.' : '';
-      return vs.flatMap(x => P.ts.map(z => (z ? z + '.' : '') + x)).flatMap(x => P.lv ? P.lv.map(k => k + '.' + x) : [pre + x]);
+      return vs.flatMap(x => P.ts.map(z => (z ? z + '.' : '') + x)).flatMap(x => P.set ? ['i(' + P.lv.join(',') + ').' + x] : P.lv ? P.lv.map(k => k + '.' + x) : [pre + x]);
     };
     // one token: the product of its factors; a group that holds interactions is written out term by term
     const term = (t, inner) => {
@@ -17285,7 +17301,7 @@ class Component extends DCLogic {
       else if ((m = t.match(/^i\.(.+)$/i))) { p.f = true; t = m[1]; }
       else if ((m = t.match(/^i?bn\.(.+)$/i))) { p.f = true; p.bn = true; t = m[1]; }
       else if ((m = t.match(/^i?b\(\s*([#@]?\d+|first|last|freq)\s*\)\.(.+)$/i)) || (m = t.match(/^i?b(\d+)\.(.+)$/i))) { p.f = true; p.base = m[1].toLowerCase().replace('@', '#'); t = m[2]; }
-      else if ((m = t.match(/^i\(([\d\s]+)\)\.(.+)$/i))) { p.f = true; p.bn = true; p.only = m[1].trim().split(/\s+/).map(Number); t = m[2]; }
+      else if ((m = t.match(/^i\(([\d\s,]+)\)\.(.+)$/i))) { p.f = true; p.only = [...new Set(m[1].trim().split(/[\s,]+/).map(Number))].sort((a, b) => a - b); if (p.only.length > 1) p.own = true; else p.bn = true; t = m[2]; }   // build .156: i(2/3).x is the levels 2 and 3 with the lowest of them as the base (2b.x 3.x in the run); i2.x stays one column
       else if ((m = t.match(/^(\d+)\.(.+)$/))) { p.f = true; p.bn = true; p.only = [Number(m[1])]; t = m[2]; }
       else if (this.ctRef && /^(?:[LFDS]\d*)+\.[A-Za-z_]\w*$/i.test(t)) { p.f = false; p.v = this.ctRef(t); return p; }   // build .134: time-series operators
       else if (/^[a-z]+\./i.test(t)) throw new Error(t + ': the prefix ' + t.split('.')[0] + '. is not available here (use i., c., ib#., ibn. or #.)');
@@ -17302,7 +17318,7 @@ class Component extends DCLogic {
         if (new Set(ps.map(p => p.v)).size < ps.length && ps.some((p, i) => ps.findIndex(q => q.v === p.v) !== i && (p.f || ps.find(q => q.v === p.v).f))) throw new Error(tk + ': a factor times itself is not a model term — for a square write c.' + ps[0].v + '#c.' + ps[0].v);
         if (!full) { push(ps); continue; }
         const n = ps.length, subs = []; for (let mk = 1; mk < (1 << n); mk++) subs.push(ps.filter((_, i) => mk & (1 << i)));
-        subs.sort((a, b) => a.length - b.length).forEach(push); continue;
+        subs.forEach(push); continue;   // build .156: a##b##c in Stata's order: a b a#b c a#c b#c a#b#c
       }
       if (/[*?~]|^_all$/.test(tk) || /^[A-Za-z_]\w*-[A-Za-z_]\w*$/.test(tk)) { const L = this.cxVarlist(tk); if (L.bad.length) throw new Error('variable ' + L.bad[0] + ' not found'); L.vars.forEach(v => push([{ v, f: false, base: null, bn: false, only: null }])); continue; }
       push([part(tk, false)]);
@@ -17348,6 +17364,8 @@ class Component extends DCLogic {
       if (!levels.length) throw new Error(p.v + ' has no values in the estimation sample');
       fac[p.v] = { levels, base: levels[0], a: F.a, num: F.num };
     }
+    // build .156: i(2/3).x: the lowest level typed that the sample holds is the base, unless the variable is also there with all its levels
+    for (const t of terms) for (const p of t.parts) if (p.own && !terms.some(q => q.parts.some(r => r.f && r.v === p.v && !r.only))) { const b = p.only.find(c => fac[p.v].levels.includes(c)); if (b !== undefined && !fac[p.v].own) { fac[p.v].base = b; fac[p.v].own = true; } }
     // ib#. / ib(first|last|freq).: the base level (the first such prefix of a variable sets it)
     for (const t of terms) for (const p of t.parts) if (p.f && p.base != null && !fac[p.v].baseSet) {
       const L = fac[p.v].levels; let b;
@@ -17578,7 +17596,7 @@ class Component extends DCLogic {
   }
   // the coefficients of a varlist in factor-variable notation (testparm): every estimated column of each term
   ceParmCols(e, toks) {
-    toks = toks.map(t => t.replace(/^i\(([^)]*)\)\./i, (m0, nl) => 'i(' + this.ceNumlist(nl.replace(/(\d+)\/(\d+)/g, '$1/$2')).join(' ') + ').'));
+    toks = toks.map(t => t.replace(/^i\(([^)]*)\)\./i, (m0, nl) => 'i(' + this.ceNumlist(nl.replace(/,/g, ' ')).join(' ') + ').'));
     const inModel = v => e.cols.some(c => c.parts && c.parts.some(p => p.v === v));
     toks = toks.flatMap(t => { if (/[*?~]/.test(t) || /^[A-Za-z_]\w*-[A-Za-z_]\w*$/.test(t)) { const L = this.cxVarlist(t); if (L.bad.length) throw new Error('variable ' + L.bad[0] + ' not found'); return L.vars.filter(inModel); } return [t]; });
     const none = t => new Error('no such variables;\nthe specified varlist does not identify any testable coefficients' + (t ? '\n(' + t + ')' : '')); if (!toks.length) throw none('none of them is in the model');
@@ -19842,7 +19860,7 @@ class Component extends DCLogic {
   ctStored(u, t, d, fmt, text) {
     const r = {}, inM = this.ctIn(), rng = v => { const a = this.numCore(v), z = [Infinity, -Infinity]; if (a) for (let i = 0; i < a.a.length; i++) { const x = a.a[i]; if (inM(i) && Number.isFinite(x)) { if (x < z[0]) z[0] = x; if (x > z[1]) z[1] = x; } } return z; };
     if (u) [r.imin, r.imax] = rng(u); if (t) { [r.tmin, r.tmax] = rng(t); r.tdelta = d; r.gaps = /, but with /.test(text) ? 1 : 0; } if (u) r.panelvar = u;
-    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['generic', '']; Object.assign(r, { timevar: t, tdeltas: this.ctUnit(fmt, d), tmins: this.ctFmtTime(r.tmin, fmt), tmaxs: this.ctFmtTime(r.tmax, fmt), tsfmt: fmt || '%9.0g', unit: U[0], unit1: U[1] }); }
+    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['', '.']; Object.assign(r, { timevar: t, tdeltas: this.ctUnit(fmt, d), tmins: this.ctFmtTime(r.tmin, fmt), tmaxs: this.ctFmtTime(r.tmax, fmt), tsfmt: fmt || '%9.0g', ...(U[0] ? { unit: U[0] } : {}), unit1: U[1] }); }   // build .156: without a time format r(unit1) is "." and there is no r(unit)
     if (u) r.balanced = (/\((strongly balanced|weakly balanced|unbalanced|balanced)\)/.exec(text) || ['', ''])[1]; this._cpR = r;
   }
   // words set in lines of at most w characters, the later lines indented
@@ -20824,7 +20842,7 @@ class Component extends DCLogic {
     const c = vm ? vm[1] : cO !== undefined && cO !== true ? String(cO).trim() : ''; let v = ''; if (c) { v = this.cxVarFind(c); if (!v) throw new Error('variable ' + c + ' not found'); } else if (rob && st.id) v = st.id; return { on: !!c || rob, v };
   }
   // the design of a model on _t: the terms typed, on the st records
-  cvDesign(sp, cons, extra, cut) { const q = Object.assign({}, sp, { toks: ['_t', ...sp.toks], wt: '', wv: '', OL: [] }); return this.ceDesign(q, { cons, cutCons: !!cut, extra }); }
+  cvDesign(sp, cons, extra, cut) { const q = Object.assign({}, sp, { toks: ['_t', ...sp.toks], wt: '', wv: '', OL: [] }); return this.ceDesign(q, { rm: true, cons, cutCons: !!cut, extra }); }
   // the linear prediction of the main equation (tvc and ancillary equations are not part of it)
   cvXb(e, i) { let s = e.offset ? e.offset[i] : 0; e.cols.forEach((c, j) => { if (c.omit || !c.parts || c.eq || !e.b[j]) return; s += this.ceColVal(c, i) * e.b[j]; }); return s; }
   // subjects, failures and time at risk of the estimation sample

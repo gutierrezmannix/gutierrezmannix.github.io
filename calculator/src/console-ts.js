@@ -196,7 +196,7 @@
   ctStored(u, t, d, fmt, text) {
     const r = {}, inM = this.ctIn(), rng = v => { const a = this.numCore(v), z = [Infinity, -Infinity]; if (a) for (let i = 0; i < a.a.length; i++) { const x = a.a[i]; if (inM(i) && Number.isFinite(x)) { if (x < z[0]) z[0] = x; if (x > z[1]) z[1] = x; } } return z; };
     if (u) [r.imin, r.imax] = rng(u); if (t) { [r.tmin, r.tmax] = rng(t); r.tdelta = d; r.gaps = /, but with /.test(text) ? 1 : 0; } if (u) r.panelvar = u;
-    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['generic', '']; Object.assign(r, { timevar: t, tdeltas: this.ctUnit(fmt, d), tmins: this.ctFmtTime(r.tmin, fmt), tmaxs: this.ctFmtTime(r.tmax, fmt), tsfmt: fmt || '%9.0g', unit: U[0], unit1: U[1] }); }
+    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['', '.']; Object.assign(r, { timevar: t, tdeltas: this.ctUnit(fmt, d), tmins: this.ctFmtTime(r.tmin, fmt), tmaxs: this.ctFmtTime(r.tmax, fmt), tsfmt: fmt || '%9.0g', ...(U[0] ? { unit: U[0] } : {}), unit1: U[1] }); }   // build .156: without a time format r(unit1) is "." and there is no r(unit)
     if (u) r.balanced = (/\((strongly balanced|weakly balanced|unbalanced|balanced)\)/.exec(text) || ['', ''])[1]; this._cpR = r;
   }
   // words set in lines of at most w characters, the later lines indented

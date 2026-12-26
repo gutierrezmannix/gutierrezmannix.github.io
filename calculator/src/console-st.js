@@ -360,7 +360,7 @@
     const c = vm ? vm[1] : cO !== undefined && cO !== true ? String(cO).trim() : ''; let v = ''; if (c) { v = this.cxVarFind(c); if (!v) throw new Error('variable ' + c + ' not found'); } else if (rob && st.id) v = st.id; return { on: !!c || rob, v };
   }
   // the design of a model on _t: the terms typed, on the st records
-  cvDesign(sp, cons, extra, cut) { const q = Object.assign({}, sp, { toks: ['_t', ...sp.toks], wt: '', wv: '', OL: [] }); return this.ceDesign(q, { cons, cutCons: !!cut, extra }); }
+  cvDesign(sp, cons, extra, cut) { const q = Object.assign({}, sp, { toks: ['_t', ...sp.toks], wt: '', wv: '', OL: [] }); return this.ceDesign(q, { rm: true, cons, cutCons: !!cut, extra }); }
   // the linear prediction of the main equation (tvc and ancillary equations are not part of it)
   cvXb(e, i) { let s = e.offset ? e.offset[i] : 0; e.cols.forEach((c, j) => { if (c.omit || !c.parts || c.eq || !e.b[j]) return; s += this.ceColVal(c, i) * e.b[j]; }); return s; }
   // subjects, failures and time at risk of the estimation sample

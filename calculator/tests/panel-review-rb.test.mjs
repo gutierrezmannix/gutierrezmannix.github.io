@@ -19,22 +19,25 @@ const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(1e
 
 // year and its square, not centred: the same model as with t = year - 2004, whose coefficients and variances give those of year exactly
 // (b_year = b_t - 4008 b_tt). The standard errors were wrong in the second to fourth digit
+// build .156: from calendar years (1 - R2 of the square 1e-6) Stata's _rmcoll leaves the square out in all of these but regress, xtreg fe and
+// xtpcse, so the years are counted from 1800 here (3e-5: kept, and still hard on the arithmetic)
 test('year and year squared: the standard errors of the same model with the years counted from 2004', async () => {
-  const c = await fresh(); await ok(c, 'generate double t = year - 2004'); const M = [], Q = ' x c.year##c.year', add = (a, b) => M.push([a, b]);
+  const c = await fresh(); await ok(c, 'generate double t = year - 2004'); await ok(c, 'generate double z = year - 1800'); const M = [], Q = ' x c.z##c.z', add = (a, b) => M.push([a, b]);
   for (const o of [', re vce(robust)', ', re vce(cluster region)', ', mle', ', mle vce(robust)', ', cre vce(robust)', ', pa', ', pa vce(robust)', ', fe vce(robust)']) add('xtreg y' + Q, o);
   for (const o of [', re', ', re vce(robust)', ', fe', ', pa vce(robust)']) add('xtlogit war' + Q, o); add('xtprobit war' + Q, ', re vce(robust)'); add('xtprobit war' + Q, ', pa');
   for (const o of [', re', ', re vce(robust)', ', normal', ', fe vce(robust)', ', pa vce(robust)']) add('xtpoisson strikes' + Q, o); add('clogit war' + Q, ', group(cid) vce(robust)'); add('xtpcse y' + Q, ', hetonly'); add('xtpcse y' + Q, ', pairwise');
   // the commands of the cross-section share the variance code
-  add('logit war' + Q, ', vce(cluster cid)'); add('probit war' + Q, ''); add('probit war' + Q, ', vce(robust)'); add('poisson strikes' + Q, ', vce(robust)'); add('nbreg strikes' + Q, ''); add('oprobit level' + Q, ', vce(cluster cid)'); add('glm strikes' + Q, ', family(poisson) vce(robust)'); add('regress y' + Q, ', vce(cluster cid year)');
+  add('logit war' + Q, ', vce(cluster cid)'); add('probit war' + Q, ''); add('probit war' + Q, ', vce(robust)'); add('poisson strikes' + Q, ', vce(robust)'); add('nbreg strikes' + Q, ''); add('oprobit level' + Q, ', vce(cluster cid)'); add('glm strikes' + Q, ', family(poisson) vce(robust)'); add('regress y' + Q, ', vce(cluster cid region)');   // build .156: by cid and year the matrix has a negative eigenvalue, and what Stata keeps of it depends on the origin of z
+ 
   for (const [m, o] of M) {
-    await ok(c, m + o); const g = [await val(c, '_se[year]'), await val(c, '_se[c.year#c.year]'), await val(c, '_b[x]'), await val(c, '_se[x]'), await val(c, '_b[year]')];
-    await ok(c, (m + o).replace(/c\.year##c\.year/, 'c.t##c.t')); await ok(c, 'lincom t - 4008*c.t#c.t'); const se = await val(c, 'r(se)'), b = await val(c, 'r(estimate)'); near(g[0], se, 1e-5, m + o + ' se year'); near(g[4], b, 2e-5, m + o + ' b year');
+    await ok(c, m + o); const g = [await val(c, '_se[z]'), await val(c, '_se[c.z#c.z]'), await val(c, '_b[x]'), await val(c, '_se[x]'), await val(c, '_b[z]')];
+    await ok(c, (m + o).replace(/c\.z##c\.z/, 'c.t##c.t')); await ok(c, 'lincom t - 408*c.t#c.t'); const se = await val(c, 'r(se)'), b = await val(c, 'r(estimate)'); near(g[0], se, 1e-5, m + o + ' se year'); near(g[4], b, 2e-5, m + o + ' b year');
     near(g[1], await val(c, '_se[c.t#c.t]'), 1e-5, m + o + ' se year2'); near(g[2], await val(c, '_b[x]'), 1e-6, m + o + ' b x'); near(g[3], await val(c, '_se[x]'), 1e-6, m + o + ' se x');
   }
 });
 
 test('xtreg, re sa: sigma_u does not depend on the year the time trend is counted from', async () => {
-  const c = await fresh(); await ok(c, 'generate double t = year - 2004'); await ok(c, 'xtreg y x c.year##c.year, re sa'); const g = [await val(c, 'e(sigma_u)'), await val(c, '_b[x]'), await val(c, 'e(chi2)')];
+  const c = await fresh(); await ok(c, 'generate double t = year - 2004'); await ok(c, 'generate double z = year - 1800'); await ok(c, 'xtreg y x c.z##c.z, re sa'); const g = [await val(c, 'e(sigma_u)'), await val(c, '_b[x]'), await val(c, 'e(chi2)')];
   await ok(c, 'xtreg y x c.t##c.t, re sa'); near(g[0], await val(c, 'e(sigma_u)'), 1e-7, 'sigma_u'); near(g[1], await val(c, '_b[x]'), 1e-7, 'b x'); near(g[2], await val(c, 'e(chi2)'), 1e-6, 'chi2');
 });
 
