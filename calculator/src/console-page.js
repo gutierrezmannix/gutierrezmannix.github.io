@@ -773,7 +773,7 @@
     if (patch.subg || patch.treat || patch.alphaSel || 'weightVar' in patch) this.clearMemo();
     const pages = Object.assign({}, S.analysisPages || {}); pages[id] = { fields, options: options || {}, inputMode: x.mode || 'raw' };
     const om = this._cpOmitN; this._cpOmitN = null; this._cpOmit = om && /^(multinomial|mixed|glmm)$/.test(id) ? om : null;
-    this._cpEngBusy = true; this._cpEngErr = ''; this._cpEngNote = [this._cpOmit ? this._cpOmit.notes.join('\n') : '', x.note, wNote].filter(Boolean).join('\n');
+    this._cpEngBusy = true; this._cpEngErr = ''; const cn = this._cpCloseN; this._cpCloseN = ''; this._cpEngNote = [this._cpOmit ? this._cpOmit.notes.join('\n') : /^(multinomial|mixed|glmm)$/.test(id) ? cn : '', x.note, wNote].filter(Boolean).join('\n');
     this.setState(Object.assign(patch, { tab: 'analysis', analysisId: id, analysisSub: 'Setup', analysisPages: pages, analysisError: '', mfMobile: 'analysis', mfNav: '', menu: '', mfCmdErr: '' }), () => {
       // build .147: x.after runs once the page has logged its result (anova, repeated() adds its table under it)
       Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; if (!this._cpEngErr && x.after) { try { x.after(); } catch (e) { this._cpEngErr = String(e && e.message || e); } } this._cpEngBusy = false; this._cpOmit = null; });
@@ -783,13 +783,14 @@
   // build .156: mixed, melogit, mepoisson, menbreg and mlogit run _rmcoll first, as logit does: a number, a square or a product that
   // (nearly) repeats the terms before it leaves the model, with Stata's note, and stands in the table as 0 (omitted)
   cpRmDrop(cmd, toks, P, y, vars) {
-    this._cpOmitN = null; if (!/^(mixed|xtmixed|melogit|mepoisson|menbreg|mlogit)$/.test(cmd)) return; let D;
+    this._cpOmitN = null; this._cpCloseN = ''; if (!/^(mixed|xtmixed|melogit|mepoisson|menbreg|mlogit)$/.test(cmd)) return; let D;
     try { D = this.ceDesign({ toks: [y, ...toks], ifs: P.ifs, inm: P.inr ? { mk: this.cdRows('', P.inr) } : null, wt: '', wv: '', OL: [], opt: '' }, { rm: true, cons: true, ycodes: cmd === 'mlogit' }); } catch (er) { return; }
     const key = c => c.parts.some(p => p.f) ? c.parts.map(p => p.f ? p.v : this.fvName(p.v)).join('#') : c.parts.length === 1 ? c.parts[0].v : c.parts.map(p => this.fvName(p.v)).join('#'), out = [];
     // a cell of an interaction (no rows in it, or collinear) keeps its line among the others of its term: at, how many lines come before it there
     const cell = c => c.parts.map(p => this.fvName(p.v, p.f ? p.code : undefined)).join('#'), said = new Set();
     D.cols.forEach((c, j) => { if (c.omit !== 'o') return; const f = c.parts.some(p => p.f), nm = f ? cell(c) : key(c), k = vars.indexOf(nm); if (k < 0 || f && c.parts.length < 2) return; vars.splice(k, 1); said.add(nm);
       out.push({ v: key(c), prev: D.cols.slice(0, j).map(key), empty: !!c.empty, ...(f ? { ls: c.parts.filter(p => p.f).map(p => String(this.ceLevLab(p.v, p.code))), at: D.cols.slice(0, j).filter(q => q.omit !== 'b' && q.term === c.term).length } : {}) }); });
+    if (!out.length && D.close.length) this._cpCloseN = D.notes.filter(t => /^ /.test(t)).join('\n');
     if (out.length && !vars.length) throw new Error(cmd + ' needs at least one predictor');
     if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || said.has((/^note: (\S+) (?:omitted|identifies)/.exec(t) || [])[1])) };
   }

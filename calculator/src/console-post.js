@@ -1007,39 +1007,49 @@
     // build .156: a cell of an interaction that holds no row of the sample: "identifies no observations", and (empty) in the table
     const notes = this.ceEmpty(cols, rows);
     const nears = [], cand2 = ordC.filter(j => j < 0 || !cols[j].omit), al = o.rm ? this.ceRmcoll(cand2, cols, rows, w) : this.ceSpan(cand2, cols, rows, w); let near = '';
-    for (const a of al) { const j = cand2[a]; if (j < 0) continue; cols[j].omit = 'o'; notes.push('note: ' + cols[j].name + ' omitted because of collinearity.'); if (al.near && al.near.includes(a)) { cols[j].near = true; nears.push(cols[j].name); } if (cols[j].near && !near) near = this.ceNearHint(cols[j], rows); }
+    for (const a of al) { const j = cand2[a]; if (j < 0) continue; cols[j].omit = 'o'; notes.push('note: ' + cols[j].name + ' omitted because of collinearity.'); if (al.near && al.near.includes(a)) { cols[j].near = true; nears.push(cols[j].name); } if (cols[j].near && !near) near = this.ceNearHint(cols[j], rows, cols); }
+    const close = (al.close || []).map(a => cols[cand2[a]].name); if (!near && close.length) near = this.ceNearHint(cols[cand2[al.close[0]]], rows, cols, close);
     if (near) notes.push(near);
     cols.forEach(c => { if (c.omit === 'o' && c.parts.length) c.name = this.fvOname(c.name); });
     const est = cols.map((c, j) => j).filter(j => !cols[j].omit);
     const X = rows.map(i => Float64Array.from(est, j => this.ceColVal(cols[j], i)));
     const yv = Float64Array.from(rows, i => Number(y[i])), wv = w ? Float64Array.from(rows, i => w[i]) : null;
-    return { dep, terms, cols, est, rows, X, y: yv, yraw: y, w: wv, wfull: w, sample, notes, nS, near: nears };
+    return { dep, terms, cols, est, rows, X, y: yv, yraw: y, w: wv, wfull: w, sample, notes, nS, near: nears, close };
   }
   // the columns (their places in js) that repeat earlier ones; j < 0 is the constant
   ceSpan(js, cols, rows, w) { const qr = this._E.lsqQR(js.length); for (const i of rows) qr.add(js.map(j => j < 0 ? 1 : this.ceColVal(cols[j], i)), 0, w ? w[i] : 1); return qr.solve(1e-9).aliased || []; }
   // build .156: _rmcoll, which logit, probit, poisson, xtreg re, xtlogit and Stata's other models by maximum likelihood or GLS run first, is
-  // stricter than regress: it sweeps the cross products of the predictors less their means, and a predictor with less than 1e-5 of its
-  // variance left once the earlier ones are out counts as collinear (the Stata 19 run: a calendar year and its square, 2.6e-6 left, lose
-  // the square; the smallest share it kept is 9.3e-4). Without a constant the means stay. near: the ones regress would have kept
+  // stricter than regress. One fact is known (the Stata 19 run): a year and its square over 1996-2020 lose the square. Of the square 2.6e-6 of
+  // the variance is left, and 1.3e-10 of the sum of squares. The smallest shares Stata kept are 9.3e-4 and 1.3e-5. Two rules fit: less than
+  // 1e-5 of the variance, or less than 1e-9 of the sum of squares (the means not taken out; 1e-9 is the tolerance of Stata's matrix inversion:
+  // W. Gould, Statalist, 9 July 2003). They disagree on  i.treated##c.year  over 20 years or less, whose slope only the first would drop. So a
+  // term leaves the model only where both rules say so. near: the ones regress would have kept; close: kept, but with less than 1e-4 of the variance
   ceRmcoll(js, cols, rows, w) {
-    const cons = js.some(j => j < 0 || !cols[j].parts.length), n = rows.length, out = [], near = [], Q = []; let sw = 0; const wi = rows.map(i => { const v = w ? w[i] : 1; sw += v; return Math.sqrt(v); });
+    const cons = js.some(j => j < 0 || !cols[j].parts.length), n = rows.length, out = [], near = [], close = [], Q = []; let sw = 0; const wi = rows.map(i => { const v = w ? w[i] : 1; sw += v; return Math.sqrt(v); });
     js.forEach((j, a) => {
       if (j < 0 || !cols[j].parts.length) return; const v = new Float64Array(n); let m = 0, s0 = 0; rows.forEach((i, r) => { v[r] = this.ceColVal(cols[j], i); m += wi[r] * wi[r] * v[r]; }); m = cons ? m / sw : 0;
       let raw = 0; for (let r = 0; r < n; r++) { raw += (v[r] * wi[r]) ** 2; v[r] = (v[r] - m) * wi[r]; s0 += v[r] * v[r]; }
       if (!(s0 > 1e-18 * raw)) { out.push(a); return; }
       for (let g = 0; g < 2; g++) for (const q of Q) { let t = 0; for (let r = 0; r < n; r++) t += q[r] * v[r]; for (let r = 0; r < n; r++) v[r] -= t * q[r]; }
       let s = 0; for (let r = 0; r < n; r++) s += v[r] * v[r];
-      if (!(s > 1e-5 * s0)) { out.push(a); if (s > 1e-18 * raw && s > 1e-12 * s0) near.push(a); return; }
+      if (!(s > 1e-5 * s0) && !(s > 1e-9 * raw)) { out.push(a); if (s > 1e-18 * raw && s > 1e-12 * s0) near.push(a); return; }
+      if (s < 1e-4 * s0) close.push(a);
       s = Math.sqrt(s); for (let r = 0; r < n; r++) v[r] /= s; Q.push(v);
     });
-    out.near = near; return out;
+    out.near = near; out.close = close; return out;
   }
-  // a line of the calculator's own under Stata's note: how to keep a square or a product that is nearly collinear
-  ceNearHint(c, rows) {
-    const nums = [...new Set(c.parts.filter(p => !p.f).map(p => p.v))], v = nums.find(x => /^\w+$/.test(x) && rows.some(i => this.ceNumA(x)[i] !== 0) && (() => { let m = 0, s = 0; const a = this.ceNumA(x); for (const i of rows) m += a[i]; m /= rows.length; for (const i of rows) s += (a[i] - m) ** 2; return Math.abs(m) > 5 * Math.sqrt(s / rows.length); })());
-    if (!v || c.parts.length < 2) return '      (nearly collinear with the terms before it: Stata\'s regress keeps it, this command does not)';
-    let m = 0; const a = this.ceNumA(v); for (const i of rows) m += a[i]; m = Number((m / rows.length).toPrecision(4)); const t = this._raw.names.includes('t') ? v + '_c' : 't';
-    return '      (' + v + ' is far from 0, so its square or product nearly repeats it; to keep\n       both, centre it first:  generate ' + t + ' = ' + v + ' - ' + (m < 0 ? '(' + m + ')' : m) + ')';
+  // a line of the calculator's own under Stata's note: how to keep a square or a product that is nearly collinear. A square made by hand
+  // (generate year2 = year^2) is recognized. kept: the names of the terms that stay here but that Stata may leave out
+  ceNearHint(c, rows, cols, kept) {
+    const mean = x => { let m = 0; const a = this.ceNumA(x); for (const i of rows) m += a[i]; return m / rows.length; }, far = x => { if (!/^\w+$/.test(x)) return false; const a = this.ceNumA(x), m = mean(x); let s = 0; for (const i of rows) s += (a[i] - m) ** 2; return s > 0 && Math.abs(m) > 5 * Math.sqrt(s / rows.length); };
+    let v = '', k = 0; if (c.parts.length > 1) v = [...new Set(c.parts.filter(p => !p.f).map(p => p.v))].find(far) || '';
+    else { const x = this.ceNumA(c.parts[0].v), ps = [...new Set((cols || []).filter(q => q !== c && q.parts.length === 1 && !q.parts[0].f).map(q => q.parts[0].v))]; for (const u of ps) { const a = this.ceNumA(u); k = [2, 3].find(e => rows.every(i => Math.abs(x[i] - a[i] ** e) <= 1e-6 * Math.abs(x[i]))) || 0; if (k && far(u)) { v = u; break; } } }
+    const wrap = s => { const L = ['      (']; for (const w of s.split(' ')) { const l = L[L.length - 1]; if ((l + ' ' + w).length > 78) L.push('       ' + w); else L[L.length - 1] = /\($/.test(l) ? l + w : l + ' ' + w; } return L.join('\n'); };
+    const what = kept ? kept.slice(0, 2).join(' and ') + (kept.length > 2 ? ' and others' : '') + (kept.length > 1 ? ' nearly repeat' : ' nearly repeats') + ' the terms before ' + (kept.length > 1 ? 'them' : 'it') : '', may = kept ? ' and Stata may leave ' + (kept.length > 1 ? 'them' : 'it') + ' out' : '';
+    if (!v) return wrap(kept ? what + ',' + may : 'it is nearly the same as the terms before it together; regress keeps such a term, this command does not') + ')';
+    const m = Number(mean(v).toPrecision(4)), t = this._raw.names.includes('t') ? v + '_c' : 't', x = c.parts[0].v;
+    return wrap(kept ? v + ' is far from 0, so ' + what + ',' + may + '. To be safe, centre ' + v + ' first:' : v + ' is far from 0, so its ' + (k === 2 ? 'square' : k === 3 ? 'cube' : 'square or product') + ' nearly repeats it. To keep both, centre ' + v + ' first:')
+      + '\n           generate ' + t + ' = ' + v + ' - ' + (m < 0 ? '(' + m + ')' : m) + (k ? '\n           generate ' + t + k + ' = ' + t + '^' + k : '') + '\n' + wrap('and use ' + t + (k ? ' and ' + t + k : '') + ' in place of ' + v + (k ? ' and ' + x : '')).replace('(', ' ') + ')';
   }
   // the cells without a row: marked in cols; returns Stata's notes
   ceEmpty(cols, rows) {
@@ -1785,7 +1795,7 @@
   // build .133: what Stata says when it cannot fit a logit, poisson or ologit (r(2000) and friends); '' when it can
   cePageCheck(s, W) {
     let sp, D; try { sp = this.ceSpecOf(s); D = this.ceDesign(sp, { rm: true, cons: true }); } catch (er) { return /^no observations$/.test(String(er && er.message)) ? 'no observations' : ''; }
-    if (D.cols.some(c => c.near)) return 'console';   // build .156: Stata leaves out a term that the page's model would keep
+    if (D.cols.some(c => c.near) || D.close.length) return 'console';   // build .156: Stata leaves out a term that the page's model would keep, or may do so
     const y = Array.from(D.y);
     if (W === 'ologit') return new Set(y).size < 2 ? 'outcome does not vary' : '';
     if (W === 'poisson') return y.some(v => v < 0) ? D.dep + ' must be greater than or equal to zero' : '';

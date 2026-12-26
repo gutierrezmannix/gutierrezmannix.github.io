@@ -1,0 +1,33 @@
+// Build .156, review of the rules shared by all models: collinearity where two rules fit the one known fact, the notes about it, contrast, tables.
+// node --test calculator/tests/part6-6s.test.mjs   Made-up data (24 units, 1996 to 2015, gaps); reference numbers from R 4.3.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { open, run, runDo } from './validation/runner.mjs';
+
+function panel() {
+  let s = 20156; const u = () => { s = (s * 48271) % 2147483647; return s / 2147483647; }, z = () => Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()), r = (v, d) => String(+v.toFixed(d)), L = ['id,year,y,x,arm,sex,site,d,k,three'];
+  for (let i = 1; i <= 24; i++) { const a = 0.7 * z(), site = 1 + i % 6; for (let t = 1996; t <= 2015; t++) { if (u() < 0.12) continue; const x = z() + 0.3 * a, arm = 1 + Math.floor(u() * u() * 3), sex = u() < 0.4 ? 1 : 0, y = 3 + a + 0.6 * x + 0.5 * arm - 0.4 * sex + 0.3 * arm * sex + 0.04 * (t - 2005) + z(), l = 0.4 * x + 0.3 * arm - 1 + 0.5 * a, d = Math.log(1 / u() - 1) < l ? 1 : 0, m = Math.exp(0.2 + 0.2 * x); let k = 0, p = Math.exp(-m), q = u(); while (q > p && k < 30) { q -= p; k++; p *= m / k; } L.push([i, t, r(y, 3), r(x, 3), arm, sex, site, d, k, 1 + (l > -0.6) + (l > 0.2 && u() < 0.7 ? 1 : 0)].join(',')); } }
+  return L.join('\n') + '\n';
+}
+const CSV = panel(), ok = async (c, cmd) => { const r = await run(c, cmd); assert.equal(r.error, '', cmd); return r.text + (r.notes ? '\n' + r.notes : ''); };
+const fresh = async () => { const c = await open(Buffer.from(CSV), 'six.csv'); await ok(c, 'xtset id year'); return c; };
+const no = async (c, cmd, re) => { const r = await run(c, cmd); assert.match(r.error, re, cmd); assert.doesNotMatch(r.error, /undefined|is not a function|Cannot read|NaN/, cmd); };
+const val = async (c, ex) => Number((await ok(c, 'display %21.0g ' + ex)).trim().split('\n')[0]);
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b)), what + ': ' + a + ' for ' + b);
+// the numbers of a table's rows whose label matches
+const rowsOf = (t, re) => t.split('\n').filter(l => /\|/.test(l) && re.test(l.split('|')[0])).map(l => l.split('|')[1].trim().split(/\s+/).map(Number));
+test('a slope that differs by group stays in the model over 20 years; the note says that Stata may leave it out and how to centre', async () => {
+  const c = await fresh(); await ok(c, 'generate double cy = year - 2005');
+  for (const [m, o] of [['logit d', ''], ['probit d', ''], ['poisson k', ''], ['ologit three', ''], ['glm y', ''], ['xtreg y', ', re'], ['xtreg y', ', mle'], ['xtlogit d', ''], ['mlogit three', ''], ['mixed y', ' || id:']]) {
+    const t = await ok(c, m + ' x i.sex##c.year' + o); assert.doesNotMatch(t, /omitted/, m); assert.match(t, /year is far from 0, so 1\.sex#c\.year nearly repeats the terms before\s+it,\s+and Stata\s+may leave it out\. To be safe, centre year first:\n {11}generate t = year - 2005\n {7}and use t in place of year\)/, m);
+    const u = await ok(c, m + ' x i.sex##c.cy' + o); assert.doesNotMatch(u, /omitted|far from 0/, m); }
+  // the same model as with the year centred (R: glm(d ~ x + sex * year, binomial))
+  await ok(c, 'logit d x i.sex##c.year'); const b = await val(c, '_b[1.sex#c.year]'), s = await val(c, '_se[1.sex#c.year]'); near(b, 0.05479136361, 1e-6, 'b'); near(s, 0.0378551686018, 1e-6, 'se');
+  for (const m of ['regress y x i.sex##c.year', 'xtreg y x i.sex##c.year, fe']) assert.doesNotMatch(await ok(c, m), /far from 0|omitted/, m);
+});
+
+test('a square made by hand is recognized: the note names both variables to make', async () => {
+  const c = await fresh(); await ok(c, 'generate double year2 = year^2'); const t = await ok(c, 'logit d x year year2');
+  assert.match(t, /^note: year2 omitted because of collinearity\.\n {6}\(year is far from 0, so its square nearly repeats it\. To keep both,\n {7}centre year first:\n {11}generate t = year - 2005\n {11}generate t2 = t\^2\n {7}and use t and t2 in place of year and year2\)$/m);
+  await ok(c, 'generate t = year - 2005'); await ok(c, 'generate t2 = t^2'); assert.doesNotMatch(await ok(c, 'logit d x t t2'), /omitted|far from/);
+});
