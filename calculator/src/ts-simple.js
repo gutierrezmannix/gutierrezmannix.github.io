@@ -237,7 +237,7 @@
     }else{
       const K=res.fe?res.P+res.nUnits:res.P,rmse=Math.sqrt(res.sse/(res.n-K));
       out.push(hdr('Linear regression','Number of obs',this.fmtN(res.n)));if(!res.fe)out.push(hdr('','R-squared',res.r2.toFixed(4)));
-      out.push(hdr('','Root MSE',Number(rmse.toPrecision(5)).toString().replace(/^0\./,'.')),'',('(Std. err. adjusted for '+res.nUnits+' clusters in '+p+'unit)').padStart(78));
+      out.push(hdr('','Root MSE',this.ceRmse(rmse)),'',('(Std. err. adjusted for '+res.nUnits+' clusters in '+p+'unit)').padStart(78));
     }
     const row=(lab,c)=>lab+' |'+R(G(c.b),11)+R(G(c.se),11)+R(!Number.isFinite(c.t)?'.':Math.abs(c.t)>=99999.995?c.t.toExponential(1).replace(/e\+?(-?)(\d+)$/,(m,g,d)=>'e'+(g||'+')+d.padStart(2,'0')):c.t.toFixed(2),9)+R(Number.isFinite(c.p)?c.p.toFixed(3):'.',8)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12);
     out.push('------------------------------------------------------------------------------','             |'+(res.pooled?'               Robust':'             Newey-West'),R(this.abbr(dep,12),12)+' | Coefficient  std. err.      t    P>|t|     ['+pct+'% conf. interval]','-------------+----------------------------------------------------------------');

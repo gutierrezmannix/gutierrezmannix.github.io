@@ -41,3 +41,18 @@ test('the pages of the Tests menu say in their Stata code that Stata leaves out 
     assert.doesNotMatch(code(id, ['x', 'year', 'c2'], more), /leaves? out/, id); }
   assert.doesNotMatch(code('panel_fe', ['x', 'year', 'year2'], { subject: ['id'], time: ['year'] }), /leaves? out/);
 });
+
+test('margins and pwcompare take chosen levels, i(2/3).x; contrast points to r(2 3).x; pwcompare, or exponentiates', async () => {
+  const c = await fresh(), rows = t => rowsOf(t, /^ +\S+ +$/).filter(r => r.length > 4); await ok(c, 'regress y x i.site');
+  const all = await ok(c, 'margins site'), some = await ok(c, 'margins i(2/4).site'); assert.deepEqual(rows(some), rows(all).slice(1, 4)); assert.equal(some.match(/^ +site \|$/gm).length, 1, 'one block');
+  assert.deepEqual(rows(await ok(c, 'margins i(2 9).site')), rows(all).slice(1, 2)); await no(c, 'margins i(8 9).site', /level 8 9 of site not found in the estimation sample/);
+  // the pairs among the levels 2, 3 and 4 only; the adjustment counts three comparisons
+  const pw = await ok(c, 'pwcompare i(2/4).site, effects mcompare(bonferroni)'), P = rowsOf(pw, / vs /); assert.equal(P.length, 3); await ok(c, 'lincom 3.site - 2.site'); near(P[0][0], await val(c, 'r(estimate)'), 1e-6, 'pair'); near(P[0][3], Math.min(1, 3 * await val(c, 'r(p)')), 1e-2, 'p');
+  await no(c, 'pwcompare 2.site', /there are not two of these levels/); await no(c, 'contrast i(2/4).site', /contrast r\(2 3 4\)\.site {2}compares these levels with the base/); await no(c, 'margins r.site', /\(contrast r\.site, effects {2}makes this comparison/);
+  await ok(c, 'logit d x i.arm'); const b = rowsOf(await ok(c, "pwcompare arm, effects"), / vs /), o = rowsOf(await ok(c, 'pwcompare arm, effects or'), / vs /); near(o[0][0], Math.exp(b[0][0]), 1e-6, 'odds ratio'); near(o[0][1], Math.exp(b[0][0]) * b[0][1], 1e-6, 'se'); near(o[0][4], Math.exp(b[0][4]), 1e-6, 'limit');
+});
+
+test('estimates table: varlabel writes the labels out, and a number longer than its format widens its column', async () => {
+  const c = await fresh(); await ok(c, 'label variable x "Schooling of the parents"'); await ok(c, 'regress y x i.sex'); await ok(c, 'estimates store a'); const t = await ok(c, 'estimates table a, b(%4.3f) se varlabel');
+  assert.match(t, /^ {2}Schooling of the parents \| +0\.\d{3}$/m); assert.match(t, /^ +Constant \|/m); assert.doesNotMatch(t, /_cons|\|-?\d/); assert.match(await ok(c, 'estimates table a'), /^ +_cons \|/m);
+});
