@@ -110,6 +110,17 @@
         mx = Math.max(mx, Math.abs(q)); d[i] += q; e[i] = z[i]; } if (mx <= 4e-15 * top || it > 200 && mx <= 1e-11 * top) break; }
     return { u, d, e };
   }
+  // a remark of the console's own in lines of 78 characters; \u00a0 holds words together
+  xtWrap(t) { const o = []; let l = ''; t.split(' ').forEach(w => { if ((l + ' ' + w).length > 78) { o.push(l); l = ' ' + w; } else l = l ? l + ' ' + w : w; }); return [...o, l].map(v => v.replace(/\u00a0/g, ' ')); }
+  // how many effects the panels and the absorbed variables have together (all), and the absorbed variables alone (abs): the rank of their
+  // indicators. With two variables, their levels less the number of connected sets; with more, elimination on the cross products
+  xtAbsRank(p, L) {
+    const n = p.gi.length, sets = (a, b) => { const r = Int32Array.from({ length: a.G + b.G }, (_, i) => i), f = i => { while (r[i] !== i) i = r[i] = r[r[i]]; return i; }; let c = a.G + b.G; for (let i = 0; i < n; i++) { const u = f(a.gi[i]), v = f(a.G + b.gi[i]); if (u !== v) { r[u] = v; c--; } } return c; };
+    const rank = A => { if (!A.length) return 1; if (A.length === 1) return A[0].G; if (A.length === 2) return A[0].G + A[1].G - sets(A[0], A[1]); const big = A.slice().sort((a, b) => b.G - a.G), q = big[0], R = big.slice(1), at = []; let m = 0; R.forEach(g => { at.push(m); m += g.G; }); if (m > 1500) return A.reduce((t, g) => t + g.G, 0) - A.length + 1;
+      const cn = new Float64Array(q.G), T = Array.from({ length: q.G }, () => new Map()), S = Array.from({ length: m }, () => new Float64Array(m)); for (let i = 0; i < n; i++) { cn[q.gi[i]]++; const J = R.map((g, z) => at[z] + g.gi[i]); J.forEach(j => { T[q.gi[i]].set(j, (T[q.gi[i]].get(j) || 0) + 1); J.forEach(l => { S[j][l]++; }); }); }
+      T.forEach((t, g) => { for (const [j, a] of t) for (const [l, b] of t) S[j][l] -= a * b / cn[g]; }); return q.G + this.ceInvsym(S, 1e-9).rank; };
+    return { all: rank([p, ...L]), abs: rank(L) };
+  }
   // the variables of absorb(): a varlist, then the method (halperin or cimmino: the same estimates by other steps)
   xtAbsVars(sp, id) {
     const o = this.ceOptGet(sp.OL, 'absorb', 3); if (o === undefined) return []; const t = String(o), ci = t.indexOf(','), m = ci >= 0 ? t.slice(ci + 1).trim() : ''; if (m && !/^(halperin|cimmino)$/.test(m)) throw new Error('option ' + m.split(/[\s(]/)[0] + ' not allowed\n(absorb(varlist, halperin) or absorb(varlist, cimmino); both give the same estimates)');
@@ -238,10 +249,15 @@
     if (ab) { x.abs = ab.L.map(g => ({ v: g.v, G: g.G })); x.apm = /,\s*cimmino\b/.test(String(this.ceOptGet(c.sp.OL, 'absorb', 3))) ? 'cimmino' : 'halperin'; const at = vc.kind === 'cluster' ? e.head.length - 1 : e.head.length; e.head.splice(at, 0, '-'.repeat(26), 'Absorbed variable | Levels', '-'.repeat(18) + '+-------', ...x.abs.map(g => this.abbr(g.v, 17).padStart(17) + ' |' + this.fmtN(g.G).padStart(7)), '-'.repeat(26)); }
     if (noui) x.F_f = x.p_f = NaN;
     if (vc.kind !== 'cluster' && G > 1 && !noui) e.foot = [('F test that all u_i=0: F(' + (G - 1) + ', ' + dfe + ') = ' + (Number.isFinite(Ff) ? Ff.toFixed(2) : '.')).padEnd(61) + 'Prob > F = ' + (Number.isFinite(x.p_f) ? x.p_f.toFixed(4) : '.')];
-    if (ab && e.foot) { // Stata's F compares with a regression without the absorbed variables too, yet counts only the panels: the test that keeps them, for the reader
-      const q = this.xtLsR([...f.on.map(a => this.xtAbsProj(p.X[a], ab.L, w))], this.xtAbsProj(p.y, ab.L, w), w, 1e-12), F2 = (q.rss - f.rss) / (G - 1) / s2; x.F_f2 = F2;
-      e.foot.push('(this test, Stata\'s, leaves out ' + ab.L.map(g => g.v).join(' and ') + ' together with the panels; with ' + (ab.L.length > 1 ? 'them' : ab.L[0].v) + ' in', ' both models the panels have  F(' + (G - 1) + ', ' + dfe + ') = ' + (Number.isFinite(F2) ? F2.toFixed(2) : '.') + ',  Prob > F = ' + (Number.isFinite(F2) ? E.pF(F2, G - 1, dfe).toFixed(4) : '.') + ')'); }
-    if (ab && vc.kind === 'cluster') e.foot = ['(the finite-sample factor of these standard errors counts the ' + this.fmtN(ax) + ' effects of', ' ' + ab.L.map(g => g.v).join(' and ') + ', as R\'s fixest does)'];
+    // the effects of the absorbed variables that the panels and the variables before them do not give already: Stata's degrees of freedom take
+    // them for independent unless dfabsorb is typed ([R] areg, Methods and formulas)
+    const A = ab ? this.xtAbsRank(p, ab.L) : null, dup = ab ? ax - (A.all - G) : 0;
+    if (ab && e.foot && k + ax) { // Stata's F compares with a regression without the absorbed variables too, yet counts only the panels: the test that keeps them, for the reader
+      const q = this.xtLsR([...f.on.map(a => this.xtAbsProj(p.X[a], ab.L, w))], this.xtAbsProj(p.y, ab.L, w), w, 1e-12), d1 = A.all - A.abs, d2 = dfe + dup, F2 = d1 > 0 ? (q.rss - f.rss) / d1 / (f.rss / d2) : NaN; x.F_f2 = F2;
+      e.foot.push(...this.xtWrap('(this test, Stata\'s, leaves out ' + ab.L.map(g => g.v).join(' and ') + ' together with the panels; with ' + (ab.L.length > 1 ? 'them' : ab.L[0].v) + ' in both models the panels have F(' + d1 + ',\u00a0' + d2 + ')\u00a0=\u00a0' + (Number.isFinite(F2) ? F2.toFixed(2) : '.') + ', Prob\u00a0>\u00a0F\u00a0=\u00a0' + (Number.isFinite(F2) ? E.pF(F2, d1, d2).toFixed(4) : '.') + ')')); }
+    if (dup > 0) e.dupA = this.xtWrap('(the effects of ' + ab.L.map(g => g.v).join(' and ') + ' overlap with those of the panels' + (ab.L.length > 1 ? ' or with each other' : '') + ', and ' + this.fmtN(dup) + (dup === 1 ? ' degree of freedom is' : ' degrees of freedom are') + ' taken twice, as in Stata. ' + (A.all === G ? 'Without absorb() the coefficients are the same and the standard errors are right)' : 'Counted once, every standard error would be multiplied by ' + Math.sqrt(vc.kind === 'cluster' ? (N - K - ax) / (N - K - ax + dup) : dfe / (dfe + dup)).toFixed(4) + '; that is what Stata\'s option dfabsorb is for, which is not available here)'));
+    if (ab && vc.kind === 'cluster') e.foot = ['(the finite-sample factor of these standard errors counts the ' + this.fmtN(ax) + ' effects of', ' ' + ab.L.map(g => g.v).join(' and ') + ', as R\'s fixest does)']; if (e.dupA) e.foot = [...(e.foot || []), ...e.dupA];
+    if (!k && G > 1) e.foot = [...(e.foot || []), ...this.xtWrap('(without predictors there is no R-squared between: what Stata prints, and the console copies, comes from rounding errors)')];
     // for margins: an omitted predictor is, within the panels, a constant plus the others (its overall mean is estimable, another value is not)
     e._alias = js.map((j, a) => [j, a]).filter(([, a]) => !f.on.includes(a)).map(([j, a]) => { const r = this.xtLsR(f.on.map(z => p.dX[z]), p.dX[a], w, 1e-12), bb = r.on.map((z, q2) => [D.est[z], r.b[q2]]).filter(z => Math.abs(z[1]) > 1e-9), m = p.xb[a] - bb.reduce((t, [r2j, v]) => t + v * p.xb[js.indexOf(r2j)], 0); return { j, a: [...bb, [jc, m]], c0: 0 }; });
     // with clusters Stata keeps the rank of V without the constant, df_m as that rank less 1, and the root mean squared error of least squares on the deviations
