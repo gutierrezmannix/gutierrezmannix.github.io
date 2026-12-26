@@ -878,6 +878,35 @@ index fc320ba..dd7adef 100644
  // build .153: Stata's lines without an identical one in the calculator's output, and the calculator's lines left over.
  // A line whose only difference is the digits of a number, in the same columns, is counted apart (digits): the numbers are
  // compared by compareText, with the explained differences of known-differences.json
+diff --git a/calculator/tests/stata-cert/known-differences.json b/calculator/tests/stata-cert/known-differences.json
+index 1ec135c..16d9fca 100644
+--- a/calculator/tests/stata-cert/known-differences.json
++++ b/calculator/tests/stata-cert/known-differences.json
+@@ -170,9 +170,21 @@
+  },
+  "part6": {
+   "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
+-  "numbers": {},
+-  "exact": {},
+-  "lines": {},
++  "numbers": {
++   "S6-logit-re:17": "The last digits (12th and later) of stored results of a maximum likelihood fit.",
++   "S6-logit-re:18": "The robust standard error of ln(sigma2_u) in xtlogit, re differs by 2 in a million (1.638298, here 1.638295): Stata takes the scores of the panels by numerical derivatives, the calculator exactly.",
++   "S6-poisson:16": "e(chi2) of xtpoisson, re vce(robust) in the 7th digit: Stata's robust variance of ln(alpha), 20 times too large, makes the matrix it inverts nearly singular.",
++   "S6-gee2:6": "xtgee, corr(unstructured) that does not converge: after 100 steps with a matrix that is no correlation matrix one entry differs in the 7th digit.",
++   "S6-gee2:13": "e(chi2) of xtgee in the 12th digit."
++  },
++  "exact": {
++   "S6-logit-re:18": "The robust standard error of ln(sigma2_u), as for the printed numbers."
++  },
++  "lines": {
++   "S6-logit-re:17": "The last digits of stored results, as for the numbers.",
++   "S6-poisson:16": "The last digits of stored results, as for the numbers.",
++   "S6-gee2:13": "The last digits of stored results, as for the numbers."
++  },
+   "refused": {},
+   "accepted": {}
+  }
 diff --git a/calculator/tests/validation/cases/panel/XT-xtlogit-1.json b/calculator/tests/validation/cases/panel/XT-xtlogit-1.json
 index b4045f5..f4539de 100644
 --- a/calculator/tests/validation/cases/panel/XT-xtlogit-1.json
