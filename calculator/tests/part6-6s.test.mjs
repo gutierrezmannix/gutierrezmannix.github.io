@@ -56,3 +56,9 @@ test('estimates table: varlabel writes the labels out, and a number longer than 
   const c = await fresh(); await ok(c, 'label variable x "Schooling of the parents"'); await ok(c, 'regress y x i.sex'); await ok(c, 'estimates store a'); const t = await ok(c, 'estimates table a, b(%4.3f) se varlabel');
   assert.match(t, /^ {2}Schooling of the parents \| +0\.\d{3}$/m); assert.match(t, /^ +Constant \|/m); assert.doesNotMatch(t, /_cons|\|-?\d/); assert.match(await ok(c, 'estimates table a'), /^ +_cons \|/m);
 });
+
+test('svy: logit, poisson and ologit leave the square of a year out as logit does; svy: regress keeps it', async () => {
+  const c = await fresh(); await ok(c, 'svyset id'); for (const m of ['logit d', 'poisson k', 'ologit three']) { const t = await ok(c, 'svy: ' + m + ' x c.year##c.year'); assert.match(t, /note: c\.year#c\.year omitted because of collinearity\./, m); assert.match(t, /^c\.year#c\.year \| +0 {2}\(omitted\)$/m, m); assert.match(t, /Design df +=/, m); }
+  assert.doesNotMatch(await ok(c, 'svy: regress y x c.year##c.year'), /omitted/); await ok(c, 'svy: logit d x c.year##c.year'); const b = await val(c, '_b[x]'), s = await val(c, '_se[x]'); await ok(c, 'svy: logit d x year'); near(await val(c, '_b[x]'), b, 1e-7, 'b'); near(await val(c, '_se[x]'), s, 1e-6, 'se');
+  await ok(c, 'regress y i.arm##c.x'); await no(c, 'contrast x', /x is continuous in the model\n\(test x {2}tests its slope; {2}contrast group#c\.x {2}tests whether its slope differs/);
+});

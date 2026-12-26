@@ -1721,7 +1721,7 @@
     if (/^(xt(reg|logit|probit|poisson|gee|pcse|gls)|areg|qreg|mixed|newey|prais|anova)$/.test(w0)) return this.ceFail(w0 + ' is not supported by svy with vce(linearized)\n(see help svy estimation in Stata for the commands that are; here svy: takes regress, logit, logistic, probit, poisson, ologit, oprobit, mean, total and proportion)');   // build .155
     const over = /^(mean|total)$/.test(W || '') && /,.*\bover\s*\(/i.test(cmd), page = /^(regress|logit|logistic|poisson|ologit)$/.test(W || '');
     let eOnly = false;
-    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here
+    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd)) && !(page && W !== 'regress' && this.ceSvyNear(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here; build .156: and a model Stata's logit would fit without a term
     // the Tests page's method prints these; the means and totals go to e() for test and lincom, and a proportion clears the older model there
     if (eOnly) { if (/^prop/.test(w0)) this._ceLast = { kind: 'svy', cmd: 'svy: proportion' }; if (!/^(mean|total)$/.test(W || '')) return false; }
     if (!W) return this.ceFail('svy, ' + (PO[0] || { k: 'subpop' }).k + '(): ' + (w0 || '…') + ' is not available here (regress, logit, logistic, probit, poisson, ologit, oprobit, mean and total are). Nothing was run.');
@@ -1741,6 +1741,8 @@
       const r = W === 'regress' ? this.ceFitLS(s, sp) : /^o(logit|probit)$/.test(W) ? this.ceFitOrd(s, sp, W.slice(1)) : this.ceFitML(s, sp, W); return r;
     } catch (er) { if (eOnly) return false; return this.ceFail(String(er && er.message || er)); }
   }
+  // whether _rmcoll leaves a term out of this logit, poisson or ologit, or may do so (a year and its square)
+  ceSvyNear(cmd) { try { const D = this.ceDesign(this.ceSpecOf(cmd), { rm: true, cons: true, ycodes: true }); return D.near.length + D.close.length > 0; } catch (er) { return false; } }
   // the design left once the rows used by the estimator are known (rows: the members with complete data): the sample, its
   // strata and PSUs; and the variance of a sum of scores over that design
   ceSvyDesign(o, rows) {

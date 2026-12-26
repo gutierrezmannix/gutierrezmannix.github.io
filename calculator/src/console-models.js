@@ -425,7 +425,7 @@
       const cut = []; { let d = 0, t = ''; for (const ch of body) { if (/[({]/.test(ch)) d++; if (/[)}]/.test(ch)) d--; if (/\s/.test(ch) && !d) { if (t) cut.push(t); t = ''; } else t += ch; } if (d) throw new Error('the parentheses or braces do not match'); if (t) cut.push(t); }
       const nameOf = t => [t.lhs.map(p => p.v).join('#'), ...t.cv.map(v => this.fvName(v))].join('#') + (t.nest ? t.nest + t.rhs.map(p => p.v).join('#') : ''), T = [];
       for (const tk of cut) for (const t of this.czCoTerm(tk.replace(/\s*([@|]|#+)\s*/g, '$1'), find)) {
-        for (const p of [...t.lhs, ...t.rhs]) if (!facs.includes(p.v)) throw new Error(cts.has(p.v) ? p.v + ' is continuous in the model: write c.' + p.v + ' for its slope, as in  contrast group#c.' + p.v : 'factor ' + p.v + ' not found in list of covariates');
+        for (const p of [...t.lhs, ...t.rhs]) if (!facs.includes(p.v)) throw new Error(cts.has(p.v) ? p.v + ' is continuous in the model\n(test ' + p.v + '  tests its slope;  contrast group#c.' + p.v + '  tests whether its slope differs between the groups)' : 'factor ' + p.v + ' not found in list of covariates');
         for (const v of t.cv) if (!cts.has(v)) throw new Error('covariate ' + v + ' not found in list of covariates');
         t.key = nameOf(t); const last = T[T.length - 1]; if (t.user && last && last.user && last.key === t.key) { last.user.push(...t.user); continue; } T.push(t);
       }

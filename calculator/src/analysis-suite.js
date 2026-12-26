@@ -704,7 +704,7 @@
   // with an observed cluster; classical lm / glm print the coeftest() table.
   // build .156: the terms of this page's logit, ologit or poisson that Stata's own command leaves out as nearly collinear (a calendar year and
   // its square: ceRmcoll in src/console-post.js), which the page keeps (out), and those it may leave out (may)
-  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign||(d.vce&&d.vce.type==='svy'))return {out:[],may:[]};const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return {out:[],may:[]};
+  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign)return {out:[],may:[]};const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return {out:[],may:[]};
     const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v={out:[],may:[]};
     try{const D=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true});v={out:D.near,may:D.close};}catch(e){}this._regNear={k,v};return v;}
   regFix(s,d,dial){if(d.t!=='reg'||!s)return s;
