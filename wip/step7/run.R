@@ -1,0 +1,6 @@
+# run.R h.json k n out.json: runs share k of n of the collected R code, each piece in its own process-like environment, and keeps output and error
+a<-commandArgs(TRUE); suppressPackageStartupMessages(library(jsonlite)); d<-fromJSON(a[1],simplifyVector=FALSE); k<-as.integer(a[2]); n<-as.integer(a[3]); Q<-c(lapply(d$pages,function(x)c(x,kind='page')),lapply(d$charts,function(x)c(x,kind='chart'))); out<-list(); pdf(NULL)
+for(i in seq_along(Q)) if(i%%n==k){ x<-Q[[i]]; if(!nzchar(x$r)||all(grepl('^\\s*(#|$)',strsplit(x$r,'\n')[[1]]))){out[[length(out)+1]]<-list(id=x$id,kind=x$kind,status='comment');next}
+ env<-new.env(parent=globalenv()); f<-tempfile(fileext='.csv'); writeLines(if(x$id=='impute')d$mi else d$csv,f); assign('df',read.csv(f),env); t0<-proc.time()[3]; err<-''; warn<-character(); o<-tryCatch(capture.output(withCallingHandlers({ex<-parse(text=x$r); for(e in ex){v<-withVisible(eval(e,env)); if(v$visible)print(v$value)}},warning=function(w){warn<<-c(warn,conditionMessage(w));invokeRestart('muffleWarning')},message=function(m)invokeRestart('muffleMessage')),type='output'),error=function(e){err<<-conditionMessage(e);character()})
+ out[[length(out)+1]]<-list(id=x$id,kind=x$kind,status=if(nzchar(err))'error' else 'ran',err=err,out=paste(o,collapse='\n'),warn=unique(warn),sec=unname(proc.time()[3]-t0)) }
+writeLines(toJSON(out,auto_unbox=TRUE),a[4])
