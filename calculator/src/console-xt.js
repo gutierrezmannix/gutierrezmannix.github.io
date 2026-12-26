@@ -161,7 +161,7 @@
     return { kind: 'cluster', v, typed };
   }
   xtFit(sp, model, id) {
-    const vc = this.xtVce(sp, model, id), nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, abv = model === 'fe' ? this.xtAbsVars(sp, id) : [], D = this.ceDesign(sp, { cons: !nocons, extra: [this.ceFac(id).a, ...abv.map(v => this.ceFac(v).a)] }), lvl = this.ceLevelOf(sp), n = D.y.length; if (n < 2) throw new Error('insufficient observations');
+    const vc = this.xtVce(sp, model, id), nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, abv = model === 'fe' ? this.xtAbsVars(sp, id) : [], D = this.ceDesign(sp, { cons: !nocons, extra: [this.ceFac(id).a, ...abv.map(v => this.ceFac(v).a)], rm: model !== 'fe' }), lvl = this.ceLevelOf(sp), n = D.y.length; if (n < 2) throw new Error('insufficient observations');
     let w = D.w; const p0 = this.xtGroups(id, D.rows);
     if (w) { const m = new Map(); D.rows.forEach((r, i) => { const g = p0.gi[i]; if (!m.has(g)) m.set(g, w[i]); else if (m.get(g) !== w[i]) throw new Error('weight must be constant within ' + id); }); if (sp.wt === 'aw' || sp.wt === 'pw') { const t = w.reduce((a, v) => a + v, 0); w = Float64Array.from(w, v => v * n / t); } }
     let keys = null, Gc = 0; if (vc.kind === 'cluster') { const a = this.ceFac(vc.v).a; keys = D.rows.map(i => a[i]); if (vc.v !== id) { const m = new Map(); keys.forEach((k, i) => { const g = p0.gi[i]; if (!m.has(g)) m.set(g, k); else if (m.get(g) !== k) throw new Error('panels are not nested within clusters\n(each ' + id + ' must lie in one ' + vc.v + ' at all times)'); }); } Gc = new Set(keys).size; }
@@ -263,7 +263,7 @@
       for (let a = 0; a < k; a++) for (let d = 0; d < k; d++) M[a][d] += xu[a] * xu[d]; }
     return O.var(this.ceSand(B, M, 1));
   }
-  xtOrderNotes(D) { const at = t => { const m = /^note: (\S+) omitted/.exec(t), k = v => v.replace(/(^|#)(\d*)c?o\./g, (z, a, d) => a + (d ? d + '.' : '')).replace(/(^|#)c\./g, '$1'), i = m ? D.cols.findIndex(c => k(c.name) === k(m[1])) : -1; return i < 0 ? -1 : i; }; D.notes = D.notes.map((t, i) => [t, at(t), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(q => q[0]); }
+  xtOrderNotes(D) { const at = t => { const m = /^note: (\S+) omitted/.exec(t), k = v => v.replace(/(^|#)(\d*)c?o\./g, (z, a, d) => a + (d ? d + '.' : '')).replace(/(^|#)c\./g, '$1'), i = m ? D.cols.findIndex(c => k(c.name) === k(m[1])) : -1; return i < 0 ? -1 : i; }; const L = []; D.notes.forEach(t => { if (/^ /.test(t) && L.length) L[L.length - 1][0].push(t); else L.push([[t], at(t), L.length]); }); D.notes = L.sort((a, b) => a[1] - b[1] || a[2] - b[2]).flatMap(q => q[0]); }   // build .156: the lines under a note stay with it
 
   // the variance components of re and cre: sigma_e from the within regression, sigma_u from the regression of the panel means
   // (sa: Swamy and Arora's for unbalanced panels, by Baltagi and Chang)
@@ -406,7 +406,7 @@
         if (!k) continue; if (!F.length && !N.length) { tot += k; continue; } let s = 0; for (const i of rows) { let x = 1; for (const [a, z] of F) { const q = a[i]; if (!this.ceOk(q)) return NaN; if (q !== z) { x = 0; break; } } if (x) for (const a of N) x *= a[i]; s += wOf(i) * x; } tot += k * s / sum(rows); } return tot; };
     const col = (j, rows, over, ms, dv) => { const c = e.cols[j]; if (dv && !c.parts.some(p => !p.f && p.v === dv)) return 0; const k = id(rows) + '|' + j + '|' + (dv || '') + '|' + c.parts.map(p => over[p.v] !== undefined ? over[p.v] : ms.F[p.v] || ms.C[p.v] !== undefined ? id(ms) : '*').join('#'); if (!memo.has(k)) memo.set(k, one(c, rows, over, ms, dv)); return memo.get(k); };
     return (rows, over, ms, dv) => { const g = new Float64Array(P); let m = 0; for (let j = 0; j < P; j++) { const c = e.cols[j]; if (c.omit || !c.parts) continue; const v = col(j, rows, over, ms, dv); if (!Number.isFinite(v)) return null; g[j] = v; m += v * e.b[j]; }
-      const gap = alias.map(q => { let t = col(q.j, rows, over, ms, dv) - (dv ? 0 : q.c0 || 0); for (const [r, a] of q.a) t -= a * g[r]; return t; }); return { m, g, n: e.wtype === 'fweight' ? sum(rows) : rows.length, gap }; };
+      const gap = alias.map(q => { let t = col(q.j, rows, over, ms, dv) - (dv ? 0 : q.c0 || 0); for (const [r, a] of q.a) t -= a * g[r]; return t; }).concat(alias.map(q => col(q.j, rows, over, ms, dv))); return { m, g, n: e.wtype === 'fweight' ? sum(rows) : rows.length, gap }; };
   }
 
   // ---------- predict ----------

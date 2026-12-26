@@ -171,6 +171,15 @@
  "part6": {
   "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
   "numbers": {
+   "R-hausman-2:4": "Convergence tolerance of mlogit: R's glm on the same 338 rows gives .45910723582 for male, as printed here.",
+   "R-hausman-2:5": "The same mlogit fit, stopped a little early by Stata: .4591072 in R and here, .4591074 in Stata.",
+   "S6-year2:6": "Convergence tolerance of xtlogit's adaptive quadrature: ln(sigma2_u) and what follows from it differ in the 6th digit.",
+   "S6-year2:9": "The matrix of the two-way clusters has the eigenvalues -5.4e8, -.001 and 2e-13 (worked out with 50 digits), so its positive part is lost in rounding: the standard errors Stata prints are that rounding, and the calculator prints 0 with a line that says so.",
+   "S6-year2:10": "Convergence tolerance: R's maximum is ln(alpha) = -2.29145968 with the standard error .46173123, as printed here.",
+   "S6-154-mixed:0": "The variance of the constant goes to 0 (R's lme4 gives the same log likelihood with it at 0): Stata stops at 4.76e-06, the calculator at the bound.",
+   "S6-154-mixed:1": "Convergence tolerance: R's lme4 gives 34336.8625, -17.4146518 and 9.7649208, as printed here to 5 digits; the slope on uncentred years makes Stata stop early.",
+   "S6-154-mixed:3": "Convergence tolerance: R's lme4 gives 42.6618796 and 9.7639347, as printed here.",
+   "S6-154-mixed:4": "Convergence tolerance: R's lme4 gives 42.6227479, .3358471 and 9.7649208, as printed here.",
    "S6-hausman:6": "r(chi2) differs in the 13th digit: the difference of two variance matrices is inverted, which costs some digits; the printed table agrees.",
    "S6-other:6": "Convergence: the coefficients agree to 1e-8 and the standard errors to 1e-4, as when Stata takes the information matrix one Newton step before the maximum (where the coefficients agree to 1e-15 so do the errors). At the maximum they are, in R too, .80568542 for lgdp, 7.4262035 for _cons and .89875126 for /sigma_u, as printed here.",
    "S6-other:12": "Convergence: the coefficients agree to 1e-8 and the standard errors to 1e-4, as when Stata takes the information matrix one Newton step before the maximum (where the coefficients agree to 1e-15 so do the errors). At the maximum they are, in R too, .80718376 for lgdp, 7.5080397 for _cons and .90958681 for /sigma_u, as printed here.",
@@ -187,6 +196,9 @@
    "S6-stored:2": "ereturn list shows 16 digits: e(chi2) differs from the 13th on, by rounding."
   },
   "exact": {
+   "S6-year2:9": "The same rounding: Stata's standard errors are not reproducible.",
+   "S6-year2:10": "Convergence tolerance of nbreg, as for its printed numbers.",
+   "S6-year2:6": "Convergence tolerance of xtlogit, as for its printed numbers.",
    "S6-other:6": "Convergence of the information matrix of xtreg, mle (see numbers).",
    "S6-other:12": "Convergence of the information matrix of xtreg, mle (see numbers).",
    "S6-zero:6": "Convergence of the information matrix of xtreg, mle (see numbers).",
@@ -195,6 +207,8 @@
    "S6-year2:11": "Rounding in Stata: X'X with the year, its square and a constant is nearly singular, so three standard errors differ by 3e-5 of themselves. R with the year centred gives 13.920613, .0034662837 and 13976.1756, which is what the calculator prints."
   },
   "lines": {
+   "S6-year2:9": "The three coefficient rows, whose standard errors are rounding in Stata and 0 here.",
+   "S6-154-mixed:0": "The row of var(_cons): 4.76e-06 with a standard error in Stata, 0 without one here.",
    "S6-fe:22": "e(r2_a), e(ll) and e(corr) differ only in the 16th digit of a double, where Stata's last digits are zeros and are not printed.",
    "S6-re:12": "Four numbers differ only in the 15th or 16th digit of a double, where the last digit is a zero and is not printed.",
    "S6-logit-re:17": "The last digits of stored results, as for the numbers.",
