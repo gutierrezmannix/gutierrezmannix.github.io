@@ -424,7 +424,7 @@
   ctSampleLine(S) { return 'Sample: ' + this.ctFmtTime(S.t0, S.fmt) + ' thru ' + this.ctFmtTime(S.t1, S.fmt) + (S.gaps ? ', but with gaps' : ''); }
   ctF4(v) { return Number.isFinite(v) ? v.toFixed(4) : '.'; }
   // Wald test that the coefficients js are zero
-  ctWald(b, V, js) { if (!js.length) return { W: 0, q: 0 }; const Q = js.map(a => js.map(c => V[a][c])), iv = this.ceInvsym(Q, 1e-12); let W = 0; js.forEach((a, x) => js.forEach((c, y) => { W += b[a] * iv.inv[x][y] * b[c]; })); return { W, q: iv.rank }; }
+  ctWald(b, V, js) { if (!js.length) return { W: 0, q: 0 }; const Q = js.map(a => js.map(c => V[a][c])), iv = this.ceInvP(Q, 1e-12); let W = 0; js.forEach((a, x) => js.forEach((c, y) => { W += b[a] * iv.inv[x][y] * b[c]; })); return { W, q: iv.rank }; }
 
   // the tests of one series take a model fitted on one panel (regress y x if id == 1), as in Stata (build .155)
   ctOnePanel(I, sm) { if (!I.ua) return; let k; for (let i = 0; i < I.N; i++) if (sm[i]) { if (k === undefined) k = I.ua[i]; else if (I.ua[i] !== k) throw new Error('sample may not include multiple panels'); } }
