@@ -1,0 +1,334 @@
+[
+ {
+  "id": "S7-fe-resid",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "what predict, residuals gives after xtreg",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "quietly xtreg turnout democ lgdp trade, fe\npredict double r, residuals\npredict double e, e\npredict double ue, ue\nsummarize r e ue"
+   },
+   {
+    "do": "quietly xtreg turnout democ lgdp trade, re\npredict double r2, residuals\npredict double ue2, ue\nsummarize r2 ue2"
+   },
+   "quietly xtreg turnout democ lgdp trade, be",
+   "predict double r3, residuals",
+   "quietly xtreg turnout democ lgdp trade, mle",
+   "predict double r4, residuals",
+   "summarize r3 r4"
+  ]
+ },
+ {
+  "id": "S7-fe-post",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "t or z after fe in pwcompare, contrast and lincom",
+  "commands": [
+   "quietly xtset cid year",
+   "quietly xtreg turnout democ i.regime, fe",
+   "pwcompare regime, effects",
+   "contrast regime",
+   "contrast r.regime, effects",
+   "lincom 2.regime - 3.regime",
+   "margins r.regime",
+   "quietly areg turnout democ i.regime, absorb(cid)",
+   "margins, dydx(democ)",
+   "quietly regress turnout democ i.regime, vce(cluster cid)",
+   "contrast regime"
+  ]
+ },
+ {
+  "id": "S7-absorb",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "xtreg, fe absorb(): clusters, options, predictions",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ lgdp, fe absorb(year) vce(cluster cid)",
+   "xtreg turnout democ lgdp, fe absorb(year) nouitest",
+   "xtreg turnout democ lgdp, fe nosigmau",
+   {
+    "do": "quietly xtreg turnout democ lgdp, fe absorb(year)\npredict double d, d\npredict double xbd, xbd\npredict double ue, ue\npredict double u, u\npredict double e, e\npredict double xbu, xbu\nsummarize d xbd ue u e xbu"
+   },
+   "xtreg turnout democ lgdp, fe absorb(year region)",
+   "xtreg turnout democ lgdp trade, fe vce(hc2 region)"
+  ]
+ },
+ {
+  "id": "S7-mle",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "the standard errors of xtreg, mle at a tight tolerance",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "xtreg turnout democ lgdp trade, mle\ndisplay %21.0g _se[lgdp]"
+   },
+   {
+    "do": "xtreg turnout democ lgdp trade, mle tolerance(1e-10) ltolerance(1e-12) nrtolerance(1e-12)\ndisplay %21.0g _se[lgdp]"
+   }
+  ]
+ },
+ {
+  "id": "S7-omitted",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "margins after fixed-effects models of counts and yes/no outcomes with an omitted predictor",
+  "commands": [
+   "quietly xtset cid year",
+   "quietly xtpoisson protests democ colony, fe",
+   "margins",
+   "margins, at(colony = 1)",
+   "margins, over(colony)",
+   "margins, dydx(colony)",
+   "quietly xtlogit conflict democ colony, fe",
+   "margins",
+   "margins, dydx(*)"
+  ]
+ },
+ {
+  "id": "S7-stored",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "widths of estimates dir, replay and table",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "estimates clear\nquietly xtreg turnout democ, fe\nestimates store a"
+   },
+   "estimates dir",
+   {
+    "do": "quietly logit conflict democ\nestimates store b"
+   },
+   "estimates dir",
+   "estimates replay",
+   "estimates replay a",
+   "estimates table a b, modelwidth(8)",
+   "estimates table a b, b(%7.4f) se(%7.4f) p stats(N ll)"
+  ]
+ },
+ {
+  "id": "S7-oldnames",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "i() and iis",
+  "commands": [
+   "quietly xtset cid year",
+   "xtreg turnout democ, fe i(region)",
+   "iis region",
+   "xtset",
+   "quietly xtset cid year",
+   {
+    "do": "quietly xtreg turnout democ, be\nereturn list"
+   }
+  ]
+ },
+ {
+  "id": "S7-pcse",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "xtpcse: np1 with gaps, weights, stored results",
+  "commands": [
+   "quietly xtset cid year",
+   "xtpcse turnout democ lgdp trade if cid != 15, correlation(ar1) np1",
+   "xtpcse turnout democ lgdp trade if cid != 15, correlation(psar1) np1",
+   {
+    "do": "quietly xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)\nereturn list"
+   },
+   {
+    "do": "quietly xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), correlation(psar1)\nereturn list"
+   },
+   "generate w = 1 + mod(cid, 4)",
+   {
+    "do": "xtpcse turnout democ lgdp [aw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), correlation(ar1)\nereturn list"
+   },
+   {
+    "do": "xtpcse turnout democ lgdp [aw=w] if cid != 15, hetonly\nereturn list"
+   },
+   "xtpcse turnout democ lgdp [iw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "xtpcse turnout democ lgdp [w=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "quietly xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "margins, predict(xb)"
+  ]
+ },
+ {
+  "id": "S7-gls",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "xtgls: iterations, AIC, weights, more countries than years",
+  "commands": [
+   "quietly xtset cid year",
+   "xtgls turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(heteroskedastic) igls iterate(5)",
+   "display e(rc)",
+   "quietly xtgls turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(heteroskedastic) igls nolog",
+   "estat ic",
+   "xtgls turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12) & year < 2001, panels(correlated) igls",
+   {
+    "do": "quietly xtgls turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), corr(ar1)\nereturn list"
+   },
+   {
+    "do": "quietly xtgls turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), corr(psar1)\nereturn list"
+   },
+   "generate w = 1 + mod(cid, 4)",
+   "xtgls turnout democ lgdp [aw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
+   "xtgls turnout democ lgdp [aw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(heteroskedastic)"
+  ]
+ },
+ {
+  "id": "S7-describe",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "xtdescribe with narrow patterns",
+  "commands": [
+   "quietly xtset cid year",
+   "xtdescribe, width(14)",
+   "xtdescribe, width(10)",
+   "xtdescribe, width(5)"
+  ]
+ },
+ {
+  "id": "S7-gamma",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "xtpoisson with gamma effects: robust and clustered errors, the Hessian on the way",
+  "commands": [
+   "quietly xtset cid year",
+   "xtpoisson protests democ lgdp, vce(robust)",
+   "xtpoisson protests democ lgdp, vce(cluster region)",
+   "test democ lgdp",
+   "xtpoisson protests democ lgdp, trace hessian",
+   "poisson turnout democ, nolog",
+   "nbreg turnout democ, nolog"
+  ]
+ },
+ {
+  "id": "S7-collin",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "the threshold in logit: as they are, far from 0, centred, and with other scales",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "generate double u = _n\ngenerate double w = 2*mod(_n, 2) - 1\ngenerate double u0 = u - 171.5\nlocal i = 0\nforeach r in 1e-3 3e-4 1e-4 5e-5 3e-5 2e-5 1.4e-5 1e-5 7e-6 5e-6 4e-6 3e-6 2e-6 1e-6 3e-7 1e-7 1e-8 {\n    local i = `i' + 1\n    generate double v`i' = u + sqrt(9747*`r')*w\n    generate double z`i' = v`i' + 100000\n    generate double c`i' = v`i' - 171.5\n}"
+   },
+   "summarize u v1 v17",
+   "logit conflict u v1, nolog",
+   "logit conflict u v17, nolog",
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly logit conflict u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly logit conflict u z`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly logit conflict u0 c`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly logit conflict v`i' u\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly logit conflict u0 c`i', noconstant\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly regress turnout u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   }
+  ]
+ },
+ {
+  "id": "S7-collin-cmds",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "the same predictors in the other commands: which of them leave v out",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "generate double u = _n\ngenerate double w = 2*mod(_n, 2) - 1\ngenerate double u0 = u - 171.5\nlocal i = 0\nforeach r in 1e-3 3e-4 1e-4 5e-5 3e-5 2e-5 1.4e-5 1e-5 7e-6 5e-6 4e-6 3e-6 2e-6 1e-6 3e-7 1e-7 1e-8 {\n    local i = `i' + 1\n    generate double v`i' = u + sqrt(9747*`r')*w\n    generate double z`i' = v`i' + 100000\n    generate double c`i' = v`i' - 171.5\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly probit conflict u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly poisson protests u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly nbreg protests u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly glm turnout u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly glm conflict u v`i', family(binomial)\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly ologit regime u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly oprobit regime u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly mlogit regime u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtreg turnout u v`i', re\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtreg turnout u v`i', re sa\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtreg turnout u v`i', be\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtreg turnout u v`i', mle\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtreg turnout u v`i', fe\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtreg turnout u v`i', pa\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtlogit conflict u v`i', re\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtlogit conflict u v`i', fe\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtpoisson protests u v`i', fe\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly clogit conflict u v`i', group(cid)\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly areg turnout u v`i', absorb(cid)\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly mixed turnout u v`i' || cid:\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   }
+  ]
+ },
+ {
+  "id": "S7-collin-year",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "a year and its square over 25, 50 and 100 years, and what the hint suggests",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "generate double t = year - 1996\ngenerate double y50 = 1970 + 2*t\ngenerate double y100 = 1920 + 4*t\ngenerate double c50 = y50 - 1995"
+   },
+   "logit conflict c.y50##c.y50, nolog",
+   "logit conflict c.y100##c.y100, nolog",
+   "logit conflict c.c50##c.c50, nolog",
+   "xtreg turnout c.y50##c.y50, re",
+   "xtreg turnout c.y100##c.y100, re",
+   "glm turnout c.year##c.year",
+   "mixed turnout c.year##c.year || cid:, nolog",
+   "ologit regime c.year##c.year, nolog",
+   "mlogit regime c.year##c.year, nolog",
+   "poisson protests c.year##c.year, nolog",
+   "_rmcoll c.year##c.year",
+   "return list"
+  ]
+ }
+]
