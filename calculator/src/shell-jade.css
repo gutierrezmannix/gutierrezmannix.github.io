@@ -72,8 +72,11 @@
 .mf-work button:hover { filter: brightness(.98); }
 .mf-work button:focus-visible, .mf-work input:focus-visible, .mf-work select:focus-visible, .mf-work textarea:focus-visible,
 .mf-work [role="button"]:focus-visible, .mf-top button:focus-visible {
-  outline: 3px solid var(--c194F39, #1D5443) !important; outline-offset: 3px; position: relative;
+  outline: 3px solid var(--c194F39, #1D5443) !important; outline-offset: 3px;
 }
+/* The ring lies above its neighbours, but only where nothing else places the element (:where has no weight): the cells of
+   the Data editor and the names above them are placed by hand, and a click moved them down one row (since 23 October) */
+:where(.mf-work button:focus-visible, .mf-work input:focus-visible, .mf-work select:focus-visible, .mf-work textarea:focus-visible, .mf-work [role="button"]:focus-visible, .mf-top button:focus-visible) { position: relative; }
 .mf-col-data { gap: 12px; }
 .mf-col-data > aside, .mf-dock:not(:has(.mf-rail)), .mf-data-information {
   border: 1px solid var(--cD9D2C4, #A6B1A2) !important; border-radius: 12px !important;
