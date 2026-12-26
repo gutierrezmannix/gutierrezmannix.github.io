@@ -1,8 +1,53 @@
+diff --git a/calculator/src/analysis-suite.js b/calculator/src/analysis-suite.js
+index f90112f..a06e693 100644
+--- a/calculator/src/analysis-suite.js
++++ b/calculator/src/analysis-suite.js
+@@ -438,11 +438,12 @@
+         // build .155: the page's random effects are plm's: with panels of different lengths that is Swamy and Arora's estimator, which
+         // Stata has under sa (the coefficients differed). Random effects of the years need the years as the panels: the code had
+         // random effects of the units and indicators for the years, another model
+-        const uneven=g=>{const ks=[yk,...pk,sk,(f.time||[])[0]].filter(k=>k&&packet.data?.[k]),A=ks.map(k=>dv(k).values||[]),G0=dv(g).values||[],n=new Map(),no=x=>x==null||x===''||(typeof x==='number'&&Number.isNaN(x));for(let i=0;i<G0.length;i++)if(!A.some(a=>no(a[i])))n.set(G0[i],(n.get(G0[i])||0)+1);return new Set(n.values()).size>1;};
++        const uneven=g=>{const ks=[yk,...pk,sk,(f.time||[])[0]].filter(k=>k&&packet.data?.[k]),A=ks.map(k=>dv(k).values||[]),G0=dv(g).values||[],n=new Map(),no=x=>x==null||x===''||(typeof x==='number'&&Number.isNaN(x));for(let i=0;i<G0.length;i++)if(!A.some(a=>no(a[i])))n.set(G0[i],(n.get(G0[i])||0)+1);return new Set(n.values()).size>1;},saN='* panels of different lengths: Stata\'s sa does not weight the regression of the panel means by them, as plm does; the numbers differ a little';   // build .156: the Stata 19 run
++
+         if(!fe&&!o.stata&&tm){const tk=(f.time||[])[0],rc='library(plm)\npd <- pdata.frame(df, index = c('+JSON.stringify(S)+', '+JSON.stringify(T)+'))\nm <- plm('+q(Y)+' ~ '+rX+', data = pd, model = "random", effect = "'+eff+'")\nlmtest::coeftest(m, vcov. = vcovHC(m, type = "HC1", cluster = "group"), df = length(unique(pd[['+JSON.stringify(S)+']])) - 1)';
+-          return [eff==='time'?L([...stPre,...sEnc,'* random effects of '+T+': its values are the panels','xtset '+T,'* the page\'s standard errors are clustered on '+Ss+'; Stata does not cluster on a variable that crosses the panels, so these are the conventional ones',so('xtreg '+Y+' '+stX+', re'+(uneven(tk)?' sa':''),lvS)])
++          return [eff==='time'?L([...stPre,...sEnc,'* random effects of '+T+': its values are the panels','xtset '+T,'* the page\'s standard errors are clustered on '+Ss+'; Stata does not cluster on a variable that crosses the panels, so these are the conventional ones',uneven(tk)?saN:'',so('xtreg '+Y+' '+stX+', re'+(uneven(tk)?' sa':''),lvS)])
+             :L([...stPre,...sEnc,'xtset '+Ss+' '+T,'* xtreg has no random effects for two dimensions (R: plm, effect = "twoways"). This has random effects of '+Ss,'* and an indicator for each '+T+': another model, so its numbers differ from the page\'s',so('xtreg '+Y+' '+stX+' i.'+T+', re'+vceT,lvS)]),rc];}
+-        const st=L([...stPre,...sEnc,'xtset '+Ss+(o.noTime?'':' '+T),o.stata?'':'* the page\'s clustered SEs are plm\'s HC1 with G − 1 df'+(fe?'; Stata\'s small-sample factor differs slightly':'; Stata\'s xtreg, re reports z, not t'),fe&&eff==='time'?so('areg '+Y+' '+stX+', absorb('+T+')'+vceT,lvS):so('xtreg '+Y+' '+stX+(tm?' i.'+T:'')+', '+(fe?'fe':!o.stata&&uneven(sk)?'re sa':'re')+vceT,lvS)]);
++        const st=L([...stPre,...sEnc,'xtset '+Ss+(o.noTime?'':' '+T),o.stata?'':'* the page\'s clustered SEs are plm\'s HC1 with G − 1 df'+(fe?'; Stata\'s small-sample factor differs slightly':'; Stata\'s xtreg, re reports z, not t'),!fe&&!o.stata&&uneven(sk)?saN:'',fe&&eff==='time'?so('areg '+Y+' '+stX+', absorb('+T+')'+vceT,lvS):so('xtreg '+Y+' '+stX+(tm?' i.'+T:'')+', '+(fe?'fe':!o.stata&&uneven(sk)?'re sa':'re')+vceT,lvS)]);
+         const r=L(['library(plm)','pd <- pdata.frame(df, index = c('+JSON.stringify(S)+', '+JSON.stringify(T)+'))','m <- plm('+q(Y)+' ~ '+rX+', data = pd, model = "'+(fe?'within':'random')+'", effect = "'+eff+'")','lmtest::coeftest(m, vcov. = vcovHC(m, type = "HC1", cluster = "group"), df = length(unique(pd[['+JSON.stringify(S)+']])) - 1)']);return [st,r];},
+       km:()=>[L([...gEnc,'stset '+T+', failure('+E+')',o.stata==='graph'?null:so('sts list'+(G?', by('+Gs+')':''),lvS),/* build .142: the page draws the curve, so the code draws it too; a typed sts graph logs only sts graph */o.stata==='list'||o.stata==='test'?null:'sts graph'+(G?', by('+Gs+')':''),G&&o.stata!=='graph'?'sts test '+Gs:null]),'survival::survfit(survival::Surv('+q(T)+', '+q(E)+') ~ '+(G?Gr:'1')+', data = df'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
+       cox:()=>[L([...stPre,'stset '+T+', failure('+E+')',so('stcox '+stX+(o.stata?(o.tiesTyped?', '+o.ties:''):', efron'),o.stata&&o.hr===false?'nohr':'',lvS)]),'summary(survival::coxph(survival::Surv('+q(T)+', '+q(E)+') ~ '+rX+', data = df)'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index 25b67ca..6331952 100644
+index 25b67ca..b728d1f 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
-@@ -12516,7 +12516,29 @@ class Component extends DCLogic {
+@@ -2351,11 +2351,12 @@ class Component extends DCLogic {
+         // build .155: the page's random effects are plm's: with panels of different lengths that is Swamy and Arora's estimator, which
+         // Stata has under sa (the coefficients differed). Random effects of the years need the years as the panels: the code had
+         // random effects of the units and indicators for the years, another model
+-        const uneven=g=>{const ks=[yk,...pk,sk,(f.time||[])[0]].filter(k=>k&&packet.data?.[k]),A=ks.map(k=>dv(k).values||[]),G0=dv(g).values||[],n=new Map(),no=x=>x==null||x===''||(typeof x==='number'&&Number.isNaN(x));for(let i=0;i<G0.length;i++)if(!A.some(a=>no(a[i])))n.set(G0[i],(n.get(G0[i])||0)+1);return new Set(n.values()).size>1;};
++        const uneven=g=>{const ks=[yk,...pk,sk,(f.time||[])[0]].filter(k=>k&&packet.data?.[k]),A=ks.map(k=>dv(k).values||[]),G0=dv(g).values||[],n=new Map(),no=x=>x==null||x===''||(typeof x==='number'&&Number.isNaN(x));for(let i=0;i<G0.length;i++)if(!A.some(a=>no(a[i])))n.set(G0[i],(n.get(G0[i])||0)+1);return new Set(n.values()).size>1;},saN='* panels of different lengths: Stata\'s sa does not weight the regression of the panel means by them, as plm does; the numbers differ a little';   // build .156: the Stata 19 run
++
+         if(!fe&&!o.stata&&tm){const tk=(f.time||[])[0],rc='library(plm)\npd <- pdata.frame(df, index = c('+JSON.stringify(S)+', '+JSON.stringify(T)+'))\nm <- plm('+q(Y)+' ~ '+rX+', data = pd, model = "random", effect = "'+eff+'")\nlmtest::coeftest(m, vcov. = vcovHC(m, type = "HC1", cluster = "group"), df = length(unique(pd[['+JSON.stringify(S)+']])) - 1)';
+-          return [eff==='time'?L([...stPre,...sEnc,'* random effects of '+T+': its values are the panels','xtset '+T,'* the page\'s standard errors are clustered on '+Ss+'; Stata does not cluster on a variable that crosses the panels, so these are the conventional ones',so('xtreg '+Y+' '+stX+', re'+(uneven(tk)?' sa':''),lvS)])
++          return [eff==='time'?L([...stPre,...sEnc,'* random effects of '+T+': its values are the panels','xtset '+T,'* the page\'s standard errors are clustered on '+Ss+'; Stata does not cluster on a variable that crosses the panels, so these are the conventional ones',uneven(tk)?saN:'',so('xtreg '+Y+' '+stX+', re'+(uneven(tk)?' sa':''),lvS)])
+             :L([...stPre,...sEnc,'xtset '+Ss+' '+T,'* xtreg has no random effects for two dimensions (R: plm, effect = "twoways"). This has random effects of '+Ss,'* and an indicator for each '+T+': another model, so its numbers differ from the page\'s',so('xtreg '+Y+' '+stX+' i.'+T+', re'+vceT,lvS)]),rc];}
+-        const st=L([...stPre,...sEnc,'xtset '+Ss+(o.noTime?'':' '+T),o.stata?'':'* the page\'s clustered SEs are plm\'s HC1 with G − 1 df'+(fe?'; Stata\'s small-sample factor differs slightly':'; Stata\'s xtreg, re reports z, not t'),fe&&eff==='time'?so('areg '+Y+' '+stX+', absorb('+T+')'+vceT,lvS):so('xtreg '+Y+' '+stX+(tm?' i.'+T:'')+', '+(fe?'fe':!o.stata&&uneven(sk)?'re sa':'re')+vceT,lvS)]);
++        const st=L([...stPre,...sEnc,'xtset '+Ss+(o.noTime?'':' '+T),o.stata?'':'* the page\'s clustered SEs are plm\'s HC1 with G − 1 df'+(fe?'; Stata\'s small-sample factor differs slightly':'; Stata\'s xtreg, re reports z, not t'),!fe&&!o.stata&&uneven(sk)?saN:'',fe&&eff==='time'?so('areg '+Y+' '+stX+', absorb('+T+')'+vceT,lvS):so('xtreg '+Y+' '+stX+(tm?' i.'+T:'')+', '+(fe?'fe':!o.stata&&uneven(sk)?'re sa':'re')+vceT,lvS)]);
+         const r=L(['library(plm)','pd <- pdata.frame(df, index = c('+JSON.stringify(S)+', '+JSON.stringify(T)+'))','m <- plm('+q(Y)+' ~ '+rX+', data = pd, model = "'+(fe?'within':'random')+'", effect = "'+eff+'")','lmtest::coeftest(m, vcov. = vcovHC(m, type = "HC1", cluster = "group"), df = length(unique(pd[['+JSON.stringify(S)+']])) - 1)']);return [st,r];},
+       km:()=>[L([...gEnc,'stset '+T+', failure('+E+')',o.stata==='graph'?null:so('sts list'+(G?', by('+Gs+')':''),lvS),/* build .142: the page draws the curve, so the code draws it too; a typed sts graph logs only sts graph */o.stata==='list'||o.stata==='test'?null:'sts graph'+(G?', by('+Gs+')':''),G&&o.stata!=='graph'?'sts test '+Gs:null]),'survival::survfit(survival::Surv('+q(T)+', '+q(E)+') ~ '+(G?Gr:'1')+', data = df'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
+       cox:()=>[L([...stPre,'stset '+T+', failure('+E+')',so('stcox '+stX+(o.stata?(o.tiesTyped?', '+o.ties:''):', efron'),o.stata&&o.hr===false?'nohr':'',lvS)]),'summary(survival::coxph(survival::Surv('+q(T)+', '+q(E)+') ~ '+rX+', data = df)'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
+@@ -12442,7 +12443,7 @@ class Component extends DCLogic {
+       [/^(xtabond2?|xtdpd|xtdpdsys|xtdpdml|xtdpdgmm|xtlsdvc)$/, 'Tests ▾ → Dynamic panel GMM  fits a model with the outcome\'s own lag (Arellano–Bond).\n  xtreg y L.y x, fe  has the lag too, but with few periods its coefficient is biased downward.\n  In R:  plm::pgmm()'],
+       [/^(xtivreg2?|ivreghdfe|xthtaylor)$/, v === 'xthtaylor' ? 'xtreg y x, cre  also keeps the predictors that never vary within a panel; in R:  plm::plm(…, model = "random", random.method = "ht")' : 'models with instruments are not available here; xtreg is not a substitute for them. In R:  fixest::feols(y ~ x | id | endogenous ~ instrument)'],
+       [/^(xtscc|xtnewey|newey2)$/, 'Driscoll–Kraay standard errors are not available here; the nearest are' + L('xtpcse y x', 'xtreg y x, fe vce(cluster id)') + '\n  In R:  plm::vcovSCC(m)'],
+-      [/^(reghdfe|reghdfejl|areg2|felsdvreg|a2reg|twowayfe|xtreg2)$/, 'for  absorb(id year)  type one of these, which give the same coefficients:' + L('xtreg y x i.year, fe vce(cluster id)', 'areg y x i.year, absorb(id) vce(cluster id)')],
++      [/^(reghdfe|reghdfejl|areg2|felsdvreg|a2reg|twowayfe|xtreg2)$/, 'for  absorb(id year)  type one of these, which give the same coefficients:' + L('xtreg y x, fe absorb(year) vce(cluster id)', 'xtreg y x i.year, fe vce(cluster id)', 'areg y x i.year, absorb(id) vce(cluster id)')],
+       [/^xtregar$/, 'errors with AR(1) are in  xtpcse y x, correlation(ar1)  and  xtgls y x, corr(ar1);  xtgee y x, corr(ar1)  is the population-averaged one'],
+       [/^(xtunitroot|xtfisher|levinlin|ipshin|xtcips|pescadf)$/, 'panel unit-root tests are not available here.  dfuller y if id == 1  tests one panel at a time;  in R:  plm::purtest()'], [/^(xtcointtest|xtwest|xtpedroni)$/, 'panel cointegration tests are not available here'],
+       [/^(xtoverid|rhausman)$/, 'the test for clustered errors, where hausman does not apply, is here:' + L('xtreg y x, re vce(cluster id)', 'estat mundlak')],
+@@ -12516,7 +12517,29 @@ class Component extends DCLogic {
    }
    xtTranspose(X, n) { return Array.from({ length: n }, (_, i) => Float64Array.from(X, v => v[i])); }
    // R2 within, between and overall: squared correlations of the prediction with the outcome ([XT] xtreg, Assessing goodness of fit)
@@ -33,7 +78,7 @@ index 25b67ca..6331952 100644
  
    // ---------- xtreg ----------
    xtXtreg(s) {
-@@ -12525,42 +12547,49 @@ class Component extends DCLogic {
+@@ -12525,42 +12548,49 @@ class Component extends DCLogic {
      const ms = OL.filter(o => MOD.includes(o.k) && o.v === true).map(o => o.k), model = ms[0] || 're'; if (new Set(ms).size > 1) throw new Error('only one of re, fe, be, mle, cre, or pa can be specified');
      if (model === 'pa') { if (this.xlPa) return this.xlPa(s, 'regress'); throw new Error('xtreg, pa (the population-averaged model) is not available here. Nothing was run.\n(xtreg, re and xtreg, mle fit the same equal-correlation model by other estimators)'); }
      const sp = this.ceSpecOf(s); this._ceSp = sp; this.xtOptions(sp, model);
@@ -96,7 +141,7 @@ index 25b67ca..6331952 100644
      ctx.N = w && sp.wt === 'fw' ? w.reduce((a, v) => a + v, 0) : n;
      const e = { fe: () => this.xtFe(ctx), re: () => this.xtRe(ctx), be: () => this.xtBe(ctx), mle: () => this.xtMl(ctx), cre: () => this.xtCre(ctx) }[model]();
      if (this.ceOptGet(sp.OL, 'eform', 5) !== undefined) { const q = this.ceOptGet(sp.OL, 'eform', 5); e.eform = q === true ? 'exp(b)' : String(q).replace(/^"|"$/g, '').slice(0, 11) || 'exp(b)'; }
-@@ -12577,18 +12606,22 @@ class Component extends DCLogic {
+@@ -12577,17 +12607,21 @@ class Component extends DCLogic {
    // what every xtreg model keeps
    xtE(c, title, M, more) {
      const { D, p, sp, vc, id, lvl } = c, cl = vc.kind === 'cluster', wt = sp.wv ? sp.wt : '', wf = c.w ? (() => { const a = new Float64Array(this._raw.n); D.rows.forEach((i, q) => { a[i] = c.w[q]; }); return a; })() : null;
@@ -112,19 +157,17 @@ index 25b67ca..6331952 100644
 +      if (m === 'fe') return { properties: 'b V', depvar: e.depvar, absvar: [x.id, ...(x.abs || []).map(g => g.v)].join(' '), ...(x.abs ? { apm: x.apm } : {}), ivar: x.id, ...v, ...w, model: 'fe', predict: 'xtrefe_p', marginsnotok: 'E U UE SCore STDP XBU XBD D', cmd: 'xtreg', estat_cmd: 'xtreg_estat', cmdline: line };
 +      if (m === 're' || m === 'cre') return { estat_cmd: 'xtreg_estat', cmdline: line, cmd: 'xtreg', marginsnotok: 'E U UE SCore STDP XBU', ...(m === 'cre' ? { marginsok: 'default xb' } : {}), predict: m === 'cre' ? 'xtrecre_p' : 'xtrere_p', model: m, ivar: x.id, ...v, depvar: e.depvar, chi2type: 'Wald', sa: x.sa ? 'sa' : '', properties: 'b V' };
 +      return { ...(m === 'mle' ? { predict: 'xtrefe_p', marginsnotok: 'E U UE SCore STDP XBU' } : {}), cmdline: line, ...(cl ? { clustvar: vc.v } : {}), ...(m === 'be' ? { title: e.title, typ: x.typ } : m === 'mle' ? { title: e.title, distrib: 'Gaussian', chi2_ct: cl ? '' : 'LR' } : {}), ...(sp.wv ? { wtype: e.wtype, wexp: '= ' + sp.wv } : {}), ...(m === 're' || m === 'cre' ? { chi2type: 'Wald', sa: x.sa ? 'sa' : '' } : m === 'mle' ? { chi2type: x.chi2type } : {}), vce: x.vce, vcetype: cl ? 'Robust' : '', depvar: e.depvar, ...(m === 'fe' ? { absvar: x.id } : {}), ivar: x.id, model: m === 'mle' ? 'ml' : m, cmd: 'xtreg', properties: 'b V' }; };
-+    e.emat = () => { const k = e.cols.length, r = {}; if (c.model === 'fe') r.kabsorb = { rows: 1, cols: (e.xt.kab || [1]).length }; if (/^c?re$/.test(c.model)) { if (!e.xt.Tcon) r.theta = { rows: 1, cols: 5 }; r.bf = { rows: 1, cols: k }; r.VCEf = { rows: k, cols: k }; } if (cl && c.model === 'fe') r.V_modelbased = { rows: k, cols: k }; return r; };
++    e.emat = () => { const k = e.cols.length, r = {}; if (c.model === 'fe') r.kabsorb = { rows: 1, cols: (e.xt.kab || [1]).length }; if (/^c?re$/.test(c.model)) { if (!e.xt.Tcon) r.theta = { rows: 1, cols: 5 }; r.VCEf = { rows: k, cols: k }; r.bf = { rows: 1, cols: k }; } if (cl && c.model === 'fe') r.V_modelbased = { rows: k, cols: k }; return r; };
      return e;
    }
    // the stored numbers in the order Stata 19 keeps them (tests/stata-cert: the runs' e(), listed as ereturn list prints them); x: name -> value
    xtStored(e, x) {
 -    const bal = e.xt.Tcon, th = bal ? 'theta' : 'thta_min thta_5 thta_50 thta_95', cl = e.vce === 'cluster', m = e.xt.model, L = m === 'fe' ? cl ? 'N_clust N sum_w df_r r2 rmse mss rss r2_a df_a tss ll ll_0 F df_b df_m r2_w p rank rho sigma sigma_e r2_b r2_o corr sigma_u k_absorb N_g g_max g_avg g_min Tcon Tbar' : 'F_f p_f Tbar Tcon g_min g_avg g_max N_g k_absorb sigma_u corr r2_o r2_b sigma_e sigma rho rank p r2_w df_m df_b ll_0 ll tss df_a r2_a rss mss rmse r2 F df_r sum_w N'
--      : m === 're' ? 'rank df_m chi2 p sigma_u sigma_e sigma rho rmse N Tbar Tcon N_g g_min g_avg g_max ' + (bal ? 'theta r2_o r2_b r2_w N_clust' : th + ' N_clust r2_w r2_b r2_o thta_max') : m === 'be' ? 'sum_w df_m F r2 rmse mss rss r2_a ll ll_0 df_r rank N_g N Tbar Tcon r2_b r2_o r2_w g_min p g_max g_avg'
-+    const bal = e.xt.Tcon, th = bal ? 'theta' : 'thta_min thta_5 thta_50 thta_95', cl = e.vce === 'cluster', m = e.xt.model, L = m === 'fe' ? cl ? 'N_clust N sum_w df_r r2 rmse mss rss r2_a df_a tss ll ll_0 F df_b df_m r2_w p rank rho sigma sigma_e r2_b r2_o corr sigma_u rc converged k_absorb N_g g_max g_avg g_min Tcon Tbar' : 'N sum_w df_r F r2 rmse mss rss r2_a df_a tss ll ll_0 df_b df_m r2_w p F_f p_f Tbar Tcon g_min g_avg g_max N_g k_absorb rc converged sigma_u corr r2_o r2_b sigma_e sigma rho rank'
-+      : m === 're' ? (bal ? 'theta ' : 'thta_95 thta_50 thta_5 thta_min ') + 'g_max g_avg g_min N_g Tcon Tbar N rmse rho sigma sigma_e sigma_u p chi2 df_m rank ' + (bal ? 'r2_o r2_b r2_w N_clust' : 'N_clust r2_w r2_b r2_o thta_max') : m === 'be' ? 'sum_w df_m F r2 rmse mss rss r2_a ll ll_0 df_r rank N_g N Tbar Tcon r2_b r2_o r2_w g_min p g_max g_avg'
++    const bal = e.xt.Tcon, th = bal ? 'theta' : 'thta_min thta_5 thta_50 thta_95', cl = e.vce === 'cluster', m = e.xt.model, L = m === 'fe' ? cl ? 'N_clust N sum_w df_r r2 rmse mss rss r2_a df_a tss ll ll_0 F df_b df_m r2_w p rank rho sigma sigma_e r2_b r2_o corr sigma_u rc converged k_absorb N_g g_max g_avg g_min Tcon Tbar' : 'F_f p_f Tbar Tcon g_min g_avg g_max N_g k_absorb rc converged sigma_u corr r2_o r2_b sigma_e sigma rho rank p r2_w df_m df_b ll_0 ll tss df_a r2_a rss mss rmse r2 F df_r sum_w N'
+       : m === 're' ? 'rank df_m chi2 p sigma_u sigma_e sigma rho rmse N Tbar Tcon N_g g_min g_avg g_max ' + (bal ? 'theta r2_o r2_b r2_w N_clust' : th + ' N_clust r2_w r2_b r2_o thta_max') : m === 'be' ? 'sum_w df_m F r2 rmse mss rss r2_a ll ll_0 df_r rank N_g N Tbar Tcon r2_b r2_o r2_w g_min p g_max g_avg'
          : m === 'mle' ? 'll_0 ll df_m chi2 N_g g_min g_avg g_max N N_clust r2_p rank ll_c chi2_c sigma_u sigma_e rho k_eq_skip k_eq p' : (bal ? th : th + ' thta_max') + ' corr N N_g g_min g_avg g_max chi2 df_m r2_w r2_b r2_o sigma_u sigma_e sigma rho chi2_mundlak df_mundlak p_mundlak Tcon Tbar p rank rmse N_clust';
      const v = { N: e.N, N_g: e.xt.N_g, g_min: e.xt.g_min, g_avg: e.xt.g_avg, g_max: e.xt.g_max, Tcon: e.xt.Tcon, Tbar: e.xt.Tbar, N_clust: cl ? e.G[0] : NaN, rank: e.rank, ...x }, o = {}; L.split(' ').forEach(k => { if (v[k] !== undefined) o[k] = v[k]; }); return o;
-   }
-@@ -12596,49 +12629,75 @@ class Component extends DCLogic {
+@@ -12596,49 +12630,75 @@ class Component extends DCLogic {
    xtTheta(th, G) { const so = Float64Array.from(th).sort(), pc = a => { const h = G * a / 100, j = Math.floor(h); return h > j ? so[Math.min(G - 1, j)] : (so[Math.max(0, j - 1)] + so[Math.min(G - 1, j)]) / 2; }; return { theta: so[0], thta_min: so[0], thta_5: pc(5), thta_50: pc(50), thta_95: pc(95), thta_max: so[G - 1] }; }
    // the header shared by fe, re, be and cre
    xtHead(e, mid, corr) {
@@ -215,7 +258,7 @@ index 25b67ca..6331952 100644
      s2u = Math.max(0, s2u); const th = Float64Array.from(p.T, t => 1 - Math.sqrt(s2e / (t * s2u + s2e))); return { f, s2e, s2u, th };
    }
    // least squares on the data less theta times their panel means; X: the slopes' columns, gx: their panel means
-@@ -12649,11 +12708,11 @@ class Component extends DCLogic {
+@@ -12649,11 +12709,11 @@ class Component extends DCLogic {
    // the within regression kept beside re and cre (e(bf), e(VCEf))
    xtRe(c) {
      const { D, p } = c, E = this._E, sa = this.ceOptGet(c.sp.OL, 'sa', 2) !== undefined, q = this.xtComp(p, sa), g = this.xtGls(c, p.X, p.gx, q.th), e = this.xtE(c, 'Random-effects GLS regression', this.ceMakeE(D, g.b, g.V), { rank: g.K }), x = e.xt, k = p.k;
@@ -229,7 +272,7 @@ index 25b67ca..6331952 100644
      e.after = this.xtSig(e);
      e.eres = () => this.xtStored(e, { ...x, sigma: Math.sqrt(q.s2u + q.s2e) });
      return e;
-@@ -12663,7 +12722,7 @@ class Component extends DCLogic {
+@@ -12663,7 +12723,7 @@ class Component extends DCLogic {
      const { D, p } = c, E = this._E, G = p.G, wls = this.ceOptGet(c.sp.OL, 'wls', 3) !== undefined, W = wls && Math.min(...p.T) < Math.max(...p.T) ? Float64Array.from(p.T, t => t * G / p.n) : null, js = D.est.filter(j => D.cols[j].parts.length), jc = D.est.find(j => !D.cols[j].parts.length);
      const Z = [new Float64Array(G).fill(1), ...p.gx], f = this.xtLsR(Z, p.gy, W), on = f.on.filter(a => a > 0).map(a => a - 1), k = on.length, K = k + 1, dfr = G - K; if (!(dfr > 0)) throw new Error('insufficient observations\n(the between regression has ' + this.fmtN(G) + ' panels and ' + K + ' coefficients)');
      this.xtOmit(D, js.filter((_, a) => !on.includes(a))); this.xtOrderNotes(D); D.est = [...on.map(a => js[a]), jc]; const ix = [...on.map((_, a) => a + 1), 0], s2 = f.rss / dfr, b = ix.map(a => f.b[a]), V = ix.map(a => Float64Array.from(ix, d => f.inv[a][d] * s2));
@@ -238,7 +281,7 @@ index 25b67ca..6331952 100644
      let m = 0, sw = 0, tss = 0; for (let g = 0; g < G; g++) { const v = W ? W[g] : 1; sw += v; m += v * p.gy[g]; } m /= sw; for (let g = 0; g < G; g++) tss += (W ? W[g] : 1) * (p.gy[g] - m) ** 2;
      const mss = tss - f.rss, F = k ? mss / k / s2 : 0, L = v => -0.5 * G * (Math.log(2 * Math.PI) + Math.log(v / G) + 1); Object.assign(x, { r2_w: k ? r2.w : 0, r2_b: mss / tss, r2_o: k ? r2.o : 0, F, p: k ? E.pF(F, k, dfr) : NaN, rmse: Math.sqrt(s2), rss: f.rss, mss, typ: W ? 'WLS' : '' }); e.rmse = x.rmse; e.ll = L(f.rss); e.ll0 = L(tss);
      this.xtHead(e, ['F(' + k + ',' + dfr + ')', F, 'Prob > F', x.p], 'sd(u_i + avg(e_i.)) = ' + this.cqG0(x.rmse, 9).trim());
-@@ -12688,26 +12747,26 @@ class Component extends DCLogic {
+@@ -12688,26 +12748,26 @@ class Component extends DCLogic {
      return { f, k, by, S };
    }
    xtMl(c) {
@@ -269,7 +312,7 @@ index 25b67ca..6331952 100644
      e.afterOf = rows; e.after = rows(e.level); e.edge = edge;
      const vals = [this.fmtN(N), this.fmtN(x.N_g), this.fmtN(x.g_min), x.g_avg.toFixed(1), this.fmtN(x.g_max), Number.isFinite(x.chi2) ? x.chi2.toFixed(2) : '.', Number.isFinite(x.p) ? x.p.toFixed(4) : '.'], rw = Math.max(6, ...vals.map(v => v.length)), L = 59 - rw, HH = (l, q, v) => l.padEnd(L) + q.padEnd(17) + '= ' + R(v, rw), r3 = (q, v) => ' '.repeat(L) + R(q, 16) + ' = ' + R(v, rw);
      e.head = [HH(e.title, 'Number of obs', vals[0]), HH('Group variable: ' + this.abbr(c.id, 12), 'Number of groups', vals[1]), '', 'Random effects u_i ~ Gaussian'.padEnd(L) + 'Obs per group:', r3('min', vals[2]), r3('avg', vals[3]), r3('max', vals[4]), '', HH('', (wald ? 'Wald' : 'LR') + ' chi2(' + x.df_m + ')', vals[5]), HH((vc.kind === 'cluster' ? 'Log pseudolikelihood = ' : 'Log likelihood = ') + this.cqG0(ll, 10).trim(), 'Prob > chi2', vals[6]), ''];
-@@ -12731,13 +12790,15 @@ class Component extends DCLogic {
+@@ -12731,13 +12791,15 @@ class Component extends DCLogic {
      const e = this.xtE(c, 'Correlated random-effects regression', { cols, b, V }, { rank: g.K, eqs: ['xit_vars', 'xt_means'] }), x = e.xt; e.nomeans = this.ceOptGet(c.sp.OL, 'nomeans', 6) !== undefined;
      // the panel means at every row: those of the estimation sample, and for the other rows the mean over the panel's complete rows
      mcols.forEach((m, a) => { const s = js.indexOf(D.cols.indexOf(m.of)), memo = {}; store.set(m.parts[0].v, () => { if (memo.sig === this.ceDataSig()) return memo.v; const N0 = this._raw.n, o = new Float64Array(N0).fill(NaN); if (s >= 0) { const mm = new Map(p.code.map((z, g2) => [z, p.gx[s][g2]])), sum = new Map(), ok = new Uint8Array(N0); for (let i = 0; i < N0; i++) { if (D.sample[i]) continue; if (js.some(z => !Number.isFinite(this.ceColVal(D.cols[z], i)))) continue; ok[i] = 1; } for (let i = 0; i < N0; i++) if (D.sample[i] || ok[i]) { const t = sum.get(id[i]) || [0, 0]; t[0] += this.ceColVal(m.of, i); t[1]++; sum.set(id[i], t); } for (let i = 0; i < N0; i++) o[i] = D.sample[i] ? mm.get(id[i]) : ok[i] && sum.has(id[i]) ? sum.get(id[i])[0] / sum.get(id[i])[1] : NaN; } memo.sig = this.ceDataSig(); memo.v = o; return o; }); });
@@ -289,7 +332,7 @@ index 25b67ca..6331952 100644
      e.eres = () => this.xtStored(e, { ...x, ...this.xtTheta(q.th, p.G), sigma: Math.sqrt(q.s2u + q.s2e), chi2_mundlak: x.chi2_m, p_mundlak: x.p_m, df_mundlak: x.df_mk });
      return e;
    }
-@@ -12772,14 +12833,18 @@ class Component extends DCLogic {
+@@ -12772,14 +12834,18 @@ class Component extends DCLogic {
    }
  
    // ---------- predict ----------
@@ -312,7 +355,7 @@ index 25b67ca..6331952 100644
  
    // ---------- xttest0: Breusch and Pagan's test for random effects, for unbalanced panels too (Baltagi and Li) ----------
    xtTest0(s) {
-@@ -12796,6 +12861,7 @@ class Component extends DCLogic {
+@@ -12796,6 +12862,7 @@ class Component extends DCLogic {
    xtMundlak(s) {
      if (/,\s*\S/.test(s)) throw new Error('option ' + s.split(',')[1].trim().split(/[\s(]/)[0] + ' not allowed\n(reps() and rseed() go with vce(bootstrap))'); let e = null; try { e = this.ceE(() => {}); } catch (er) { e = null; }
      if (!e || e.cmd !== 'xtreg' || !e.xt || !/^(re|fe|cre)$/.test(e.xt.model)) throw new Error('last estimates not found\n(estat mundlak works after xtreg, re, xtreg, fe and xtreg, cre)'); if (e.xt.wv) throw new Error('estat mundlak after a weighted xtreg, fe is not available here. Nothing was run.');
@@ -320,7 +363,7 @@ index 25b67ca..6331952 100644
      const keep = this._ceSp; let f = e; if (e.xt.model !== 'cre') { try { f = this.xtFit({ toks: e.xt.toks.slice(), ifs: '', inm: { mk: e.sample }, wt: '', wv: '', OL: e.xt.OL.slice(), opt: '' }, 'cre', e.xt.id); } finally { this._ceSp = keep; } }
      const x = f.xt, k = String(x.df_mk); if (!x.df_mk) throw new Error('no predictor varies both within and between the panels; there is nothing to test'); this._cpR = { ...(f.G ? { N_clust: f.G[0] } : {}), p_mundlak: x.p_m, df_mundlak: x.df_mk, chi2_mundlak: x.chi2_m, ...(f.clv ? { clustvar: f.clv[0] } : {}) };
      return this.ceDone(s, ['Mundlak specification test', 'H0: Covariates are uncorrelated with unobserved panel-level effects', '', ('chi2(' + k + ')').padStart(11) + ' = ' + x.chi2_m.toFixed(2).padStart(6), 'Prob > chi2 = ' + x.p_m.toFixed(4), '', 'Notes: Fixed effects and correlated random effects are', '       consistent under H0 and Ha.', '       Random effects are efficient under H0.'].join('\n'), '# the Wald test that the panel means are 0 beside the predictors: add ave(x, id) for each x to the random-effects model, then car::linearHypothesis()', 'estat mundlak · chi2(' + k + ') = ' + x.chi2_m.toFixed(2));
-@@ -12824,14 +12890,16 @@ class Component extends DCLogic {
+@@ -12824,14 +12891,16 @@ class Component extends DCLogic {
      if (rank === K) { const h = s2.map(v => Math.sqrt(v)), e1 = eig(V.map((r, i) => r.map((v, j) => v / (h[i] * h[j])))); e1.values.forEach((v, r) => { let t = 0; for (let i = 0; i < K; i++) t += e1.vectors[i][r] * d[i] / h[i]; H += t * t / v; }); }   // the ordinary inverse, worked out with every coefficient on the same scale
      else ei.values.forEach((v, r) => { if (!on[r]) return; let t = 0; for (let i = 0; i < K; i++) t += ei.vectors[i][r] * d[i]; H += t * t / (v * sc); });
      const pd = ei.values.every((v, r) => on[r] && v > 0), df = O.df !== undefined ? Number(O.df) : rank; if (!(df > 0)) throw new Error(O.df !== undefined ? 'df() takes a positive number' : 'the two models have the same variance matrix; there is nothing to test'); const p = H >= 0 ? this._E.pChi2(H, df) : NaN;
@@ -340,7 +383,7 @@ index 25b67ca..6331952 100644
      const c2 = 'chi2(' + df + ')', w0 = H >= 0 ? Math.max(11, c2.length) : c2.length; out.push(R(c2, w0) + " = (b-B)'[(V_b-V_B)^(-1)](b-B)", ' '.repeat(w0) + ' = ' + (H >= 0 ? R(H.toFixed(2), 6) : H.toFixed(2))); if (H >= 0) out.push('Prob > chi2 = ' + p.toFixed(4), ...(pd ? [] : ['(V_b-V_B is not positive definite)'])); else out.push('', 'Warning: chi2 < 0 ==> model fitted on these data', '         fails to meet the asymptotic assumptions', '         of the Hausman test; see suest for a', '         generalized test.');
      this._cpR = { rank, p, df, chi2: H }; const q = k => k === '.' ? 'm' : k; return this.ceDone(s, out.join('\n'), A.xt && B.xt && O.sigmamore === undefined && O.sigmaless === undefined && O.constant === undefined ? 'plm::phtest(' + q(nm[0]) + ', ' + q(nm[1]) + ')' + (H < 0 ? '   # phtest() prints the absolute value' : '') : 'i <- intersect(names(coef(' + q(nm[0]) + ')), names(coef(' + q(nm[1]) + ')))' + (O.constant === undefined ? '; i <- setdiff(i, "(Intercept)")' : '') + '\nd <- (coef(' + q(nm[0]) + ') - coef(' + q(nm[1]) + ')[names(coef(' + q(nm[0]) + '))])[i]; V <- ' + (fa !== 1 ? this.cqNum(+fa.toPrecision(12)) + ' * ' : '') + 'vcov(' + q(nm[0]) + ')[i, i] - ' + (fb !== 1 ? this.cqNum(+fb.toPrecision(12)) + ' * ' : '') + 'vcov(' + q(nm[1]) + ')[i, i]' + (fa !== 1 ? '   # sigmamore: the first matrix times the ratio of the two error variances' : fb !== 1 ? '   # sigmaless: the second matrix times the ratio of the two error variances' : '') + '\ndrop(t(d) %*% MASS::ginv(V) %*% d)' + (O.constant !== undefined && [A, B].some(e => e.xt && e.xt.model === 'fe') ? '   # plm keeps no constant for the fixed-effects model, so R leaves it out here' : ''), 'hausman · chi2(' + df + ') = ' + H.toFixed(2));
    }
-@@ -12850,13 +12918,18 @@ class Component extends DCLogic {
+@@ -12850,13 +12919,18 @@ class Component extends DCLogic {
    xtRcode1(e, sp) {
      const x = e.xt, xp = this.xtPanelT(), T = e.cols.filter(c => !c.omit && c.parts && c.parts.length && c.eqn !== 'xt_means').map(c => this.xtRterm(c)), Y = this.xtRterm({ parts: [{ v: e.depvar, f: false }] }); if (T.includes('') || !Y) return '# ' + { fe: 'plm::plm(…, model = "within")', re: 'plm::plm(…, model = "random")', be: 'plm::plm(…, model = "between")', mle: 'nlme::lme(…, random = ~ 1 | ' + x.id + ', method = "ML")', cre: 'plm::plm(…, model = "random") with the panel means as predictors' }[x.model] + ' fits this model in R; one of its terms has no one-line equivalent here';
      const f = Y + ' ~ ' + ([...new Set(T)].join(' + ') || '1'), ix = 'index = ' + (xp && xp.t && xp.id === x.id ? 'c("' + x.id + '", "' + xp.t + '")' : '"' + x.id + '"'), cl = e.vce === 'cluster' ? e.clv[0] : '', bal = x.Tcon === 1; e.rform = f;
@@ -354,7 +397,7 @@ index 25b67ca..6331952 100644
 -    const own = (bal || x.sa) && (!cl || cl === x.id), sah = x.sa && !bal; if (x.model === 're') return own ? 'library(plm)\nm <- plm(' + f + ', data = df, ' + ix + ', model = "random")   # Swamy and Arora\nsummary(m)' + rob : sah ? '# in R: plm(…, model = "random") for the estimates; its errors cannot be clustered on ' + cl : hand(f, f, 'df');
 +    const rob = cl ? '\nlmtest::coeftest(m, vcov = vcovHC(m, type = "sss", cluster = "group"))' : '', sah = x.sa && !bal,
 +      // build .156: Stata's re sa: the regression of the panel means is not weighted, its squared residuals are (plm weighs both)
-+      s2 = sah ? 'Z <- model.matrix(b); Tb <- as.numeric(Ti); s2u <- max(0, (sum(Tb * residuals(b)^2) - df.residual(b) * s2e) / (sum(Tb) - sum(diag(solve(crossprod(Z, Tb * Z), crossprod(Z, Tb^2 * Z))))))' : 's2u <- max(0, deviance(b) / df.residual(b) - s2e * mean(1 / Ti))', still = !e.cols.some(c => !c.omit && c.parts && c.parts.length && c.eqn !== 'xt_means' && this.xtVaries(e, c)), hand = (f0, f1, dat) => still ? 'library(plm)\n# no predictor varies within the panels: s2e is the outcome\'s own variance within them\np <- plm(' + f1 + ', data = ' + dat + ', ' + ix + ', model = "pooling"); g <- as.character(index(p)[[1]]); y <- as.numeric(pmodel.response(p)); b <- update(p, model = "between")\ns2e <- sum((y - ave(y, g))^2) / (length(y) - length(unique(g))); Ti <- table(g); ' + s2 + '; th <- (1 - sqrt(s2e / (Ti * s2u + s2e)))[g]\nqd <- function(v) v - th * ave(v, g); m <- lm(qd(y) ~ 0 + apply(model.matrix(p), 2, qd)); names(m$coefficients) <- colnames(model.matrix(p))\nsummary(m)' + (cl ? '\n' + (cl === x.id ? 'cl <- g' : 'cl <- ' + dat + '$' + cl + '[match(g, ' + dat + '$' + x.id + ')]') + '\nlmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = cl))' : '') : 'library(plm)\n# the variance components as Stata estimates them (with panels of different lengths plm\'s own differ a little)\nw <- plm(' + f0 + ', data = ' + dat + ', ' + ix + ', model = "within"); b <- update(w, model = "between")\ns2e <- deviance(w) / df.residual(w); Ti <- table(index(w)[[1]]); ' + s2 + '\np <- plm(' + f1 + ', data = ' + dat + ', ' + ix + ', model = "pooling"); g <- as.character(index(p)[[1]]); th <- (1 - sqrt(s2e / (Ti * s2u + s2e)))[g]\nqd <- function(v) v - th * ave(v, g); m <- lm(qd(as.numeric(pmodel.response(p))) ~ 0 + apply(model.matrix(p), 2, qd)); names(m$coefficients) <- colnames(model.matrix(p))\nsummary(m)' + (cl ? '\n' + (cl === x.id ? 'cl <- g' : 'cl <- ' + dat + '$' + cl + '[match(g, ' + dat + '$' + x.id + ')]   # each panel\'s cluster') + '\nlmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = cl))' : '');
++      s2 = sah ? 'Z <- model.matrix(b); Tb <- as.numeric(Ti); s2u <- max(0, (sum(Tb * residuals(b)^2) - df.residual(b) * s2e) / (sum(Tb) - sum(diag(solve(crossprod(Z, Tb * Z), crossprod(Z, Tb^2 * Z))))))' : 's2u <- max(0, deviance(b) / df.residual(b) - s2e * mean(1 / Ti))', still = !e.cols.some(c => !c.omit && c.parts && c.parts.length && c.eqn !== 'xt_means' && this.xtVaries(e, c)), hand = (f0, f1, dat) => still ? 'library(plm)\n# no predictor varies within the panels: s2e is the outcome\'s own variance within them\np <- plm(' + f1 + ', data = ' + dat + ', ' + ix + ', model = "pooling"); g <- as.character(index(p)[[1]]); y <- as.numeric(pmodel.response(p)); b <- update(p, model = "between")\ns2e <- sum((y - ave(y, g))^2) / (length(y) - length(unique(g))); Ti <- table(index(p)[[1]]); ' + s2 + '; th <- (1 - sqrt(s2e / (Ti * s2u + s2e)))[g]\nqd <- function(v) v - th * ave(v, g); m <- lm(qd(y) ~ 0 + apply(model.matrix(p), 2, qd)); names(m$coefficients) <- colnames(model.matrix(p))\nsummary(m)' + (cl ? '\n' + (cl === x.id ? 'cl <- g' : 'cl <- ' + dat + '$' + cl + '[match(g, ' + dat + '$' + x.id + ')]') + '\nlmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = cl))' : '') : 'library(plm)\n# the variance components as Stata estimates them (with panels of different lengths plm\'s own differ a little)\nw <- plm(' + f0 + ', data = ' + dat + ', ' + ix + ', model = "within"); b <- update(w, model = "between")\ns2e <- deviance(w) / df.residual(w); Ti <- table(index(w)[[1]]); ' + s2 + '\np <- plm(' + f1 + ', data = ' + dat + ', ' + ix + ', model = "pooling"); g <- as.character(index(p)[[1]]); th <- (1 - sqrt(s2e / (Ti * s2u + s2e)))[g]\nqd <- function(v) v - th * ave(v, g); m <- lm(qd(as.numeric(pmodel.response(p))) ~ 0 + apply(model.matrix(p), 2, qd)); names(m$coefficients) <- colnames(model.matrix(p))\nsummary(m)' + (cl ? '\n' + (cl === x.id ? 'cl <- g' : 'cl <- ' + dat + '$' + cl + '[match(g, ' + dat + '$' + x.id + ')]   # each panel\'s cluster') + '\nlmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = cl))' : '');
 +    const own = bal && (!cl || cl === x.id); if (x.model === 're') return own ? 'library(plm)\nm <- plm(' + f + ', data = df, ' + ix + ', model = "random")   # Swamy and Arora\nsummary(m)' + rob : hand(f, f, 'df');
      if (x.model === 'be') return x.typ === 'WLS' ? '# the regression of the panel means weighted by the panels\' sizes: lm() on aggregate(' + f + ', data = df, FUN = mean, by the panel), weights = table(' + x.id + ')' : 'library(plm)\nm <- plm(' + f + ', data = df, ' + ix + ', model = "between")\nsummary(m)';
      if (x.model === 'mle') return /\blag\(|\blead\(|\bdiff\(/.test(f) ? '# in R: lme4::lmer(… + (1 | ' + x.id + '), REML = FALSE), with the lags made first' : 'm <- lme4::lmer(' + f + (x.nocons ? ' - 1' : '') + ' + (1 | ' + x.id + '), data = df, REML = FALSE)\nsummary(m)' + (cl ? '   # these are the standard errors without vce(' + (cl === x.id ? 'robust' : 'cluster ' + cl) + ')' : '   # its standard errors take the expected information, Stata\'s the observed one');
@@ -363,7 +406,15 @@ index 25b67ca..6331952 100644
      if (all.some(v => !/^\w+$/.test(v))) return '# in R: add ave(x, ' + x.id + ') for every predictor x that varies over time to the random-effects model';
      return 'd <- na.omit(df[, c(' + all.map(v => '"' + v + '"').join(', ') + ')]); ' + vs.map(v => 'd$m_' + v + ' <- ave(d$' + v + ', d$' + x.id + ')').join('; ') + '\n' + hand(f, f + vs.map(v => ' + m_' + v).join(''), 'd');
    }
-@@ -15785,7 +15858,7 @@ class Component extends DCLogic {
+@@ -14248,6 +14322,7 @@ class Component extends DCLogic {
+     let m = null; try { m = this.ceE(); } catch (x) {} const reg = m && !m.eres && m.family === 'gaussian' && m.link === 'identity' && m.rss !== undefined, ks = Object.keys(e), r = {};
+     const ord = reg ? ['N_clust', 'N', 'sum_w', 'df_m', 'df_r', 'F', 'r2', 'rmse', 'mss', 'rss', 'r2_a', 'll', 'll_0', 'rank'] : m && (m.cmd === 'qreg' || m.eres) ? ks : ['rank', 'N', 'ic', 'k', 'k_eq', 'k_dv', 'converged', 'rc', 'N_clust', 'll', 'k_eq_model', 'll_0', 'rank0', 'df_m', 'df_r', 'chi2', 'p', 'll_c', 'chi2_c', 'alpha', 'k_aux', 'r2_p'];
+     let q = m && m.xe ? ks : [...ord.filter(k => ks.includes(k)), ...ks.filter(k => !ord.includes(k))]; if (m && m.aov && q.length > 20) q = q.slice(0, 20).concat(q.slice(20).reverse());   // as Stata does: past the 20th the last stored come first
++    if (m && m.xt && !m.xe) { const i = m.xt.model === 'fe' ? q.indexOf('rank') + 1 : 20; if (m.xt.model === 'fe' && m.vce !== 'cluster') q = [...q.slice(i).reverse(), ...q.slice(0, i)]; else if (m.xt.model === 're') q = [...q.slice(0, i).reverse(), ...q.slice(i)]; }   // build .156: S6-fe:22 and S6-re:12
+     q.forEach(k => { r[k] = e[k]; }); Object.assign(r, this.tqEmac());
+     if (m && m.cols) { const k = m.cols.length, cons = m.cols.some(c => c.parts && !c.parts.length && !c.omit); Object.assign(r, { b: { rows: 1, cols: k }, V: { rows: k, cols: k } }, m.emat ? m.emat() : {}); if (reg && m.vce === 'ols' && /^(regress|anova)$/.test(m.cmd)) r.beta = { rows: 1, cols: k - (cons ? 1 : 0) }; if (/^(robust|cluster)$/.test(m.vce || '') && !m.svy && !(m.xt && m.xt.model !== 'fe') && !(m.cmd === 'xtpoisson' && m.model === 'fe')) r.V_modelbased = { rows: k, cols: k }; if (m.xl && m.xl.pa) r.R = { rows: m.xl.nR, cols: m.xl.nR }; } if (m && m.xe) Object.assign(r, m.xe.mat);   // build .155: e(Sigma)
+     const out = this.tqRetList('e', r); if (m && m.cols) out.push('', 'functions:', 'e(sample)'.padStart(22)); this.cqPrint(s, out.join('\n'), '# e(): keep the model object in R, e.g. m <- lm(…); summary(m)'); return ok();
+@@ -15785,7 +15860,7 @@ class Component extends DCLogic {
        [/^(asdoc|tab2xl|tabout|putexcel|putdocx|putpdf|dyndoc|dyntext|markstat|translate)$/, 'tables leave the console with the Copy and Save log buttons above it'],
        [/^(cs|cc|csi|cci|mhodds|tabodds|binreg)$/, 'logistic y x  gives the odds ratio;  tabulate x y, row chi2 exact  the two risks and the tests'],
        [/^(xtcloglog|xttobit|xtintreg|xtmlogit|xtologit|xtoprobit)$/, 'the panel models of a limited outcome here are xtlogit, xtprobit, xtpoisson, clogit and xtgee (after  xtset id year)'], [/^(sktest|sfrancia|jb)$/, 'swilk x  tests normality'],
@@ -372,7 +423,7 @@ index 25b67ca..6331952 100644
        [/^(input|infile|infix|insobs)$/, 'type the data in a spreadsheet or a text file and open it with File → Open another dataset'], [/^(program|args|syntax|end|mata|ado)$/, 'programs cannot be defined here; foreach and forvalues loops can'], [/^(do|run|include)$/, 'paste the lines of the do-file into the do-file box'],
        [/^tempfile$/, 'files cannot be kept for later here; preserve … restore and  egen m = mean(x), by(group)  do what most do-files need them for'], [/^xi$/, 'xi: is not needed: write i.x in the command itself'], [/^contract$/, 'collapse (count) n = x, by(group)'], [/^statsby$/, 'bysort group: command  prints the results of each group'], [/^screeplot$/, 'pca  and  factor  list the eigenvalues'], [/^(inspect|summtab|table1|table1_mc|baselinetable)$/, 'summarize, codebook and  tabstat x y, by(group) stat(mean sd n)']].find(h => h[0].test(v));
      let t = H ? H[1] : ''; const real = /^(cloglog|biprobit|hetprobit|tobit|intreg|cnsreg|eivreg|mprobit|scobit|nlcom|sdtesti|hausman|pperron|varsoc|vargranger|xtdescribe|stdescribe|ztest|ztesti|stsum|stir|strate|stcurve|xtsum|xttab|matrix|contrast|manova|pcorr|partcorr|mvtest|hotelling|esize|robvar|symplot|spineplot|compare|sampsi)$/;
-@@ -17691,7 +17764,7 @@ class Component extends DCLogic {
+@@ -17691,7 +17766,7 @@ class Component extends DCLogic {
      let ifs = ''; { const m = body.match(/\s+if\s+(.+)$/); if (m) { ifs = m[1]; body = body.slice(0, m.index); } }
      let toks = body.trim().split(/\s+/).filter(Boolean), typ = 'float'; if (/^(double|float|long|int|byte)$/i.test(toks[0] || '')) typ = toks.shift().toLowerCase();   // build .154: a float unless a type is typed, as Stata stores it
      toks = toks.flatMap(t => { const q = t.match(/^(.*?)(\d+)-\1(\d+)$/); return q && q[1] && +q[3] > +q[2] && q[3] - q[2] < 100 ? Array.from({ length: q[3] - q[2] + 1 }, (_, k) => q[1] + (+q[2] + k)) : [t]; });   // predict p1-p5
@@ -381,7 +432,7 @@ index 25b67ca..6331952 100644
      { const q = this.ceOptList(opt).find(o => o.cap); if (q) return this.ceFail('option ' + q.cap + ' not allowed\n(the names of options are written in small letters:  ' + q.k + ')'); }   // build .155
      const bad = Object.keys(O).find(k => !SK.includes(k) && !['outcome', 'nooffset', 'nooff', 'rules', 'asif', ...(e.cmd === 'arima' ? ['structural', 'dynamic'] : [])].includes(k)); if (/^(u|ue|xbu|e)$/.test(bad || '')) return this.ceFail('option ' + bad + ' not allowed\n(u, e, ue and xbu are predictions after xtreg; the last model is ' + e.cmd + '). Nothing was run.');   // build .155
      if (bad && (e.xt || e.xe) && !/^sc(o(r(es?)?)?)?$/.test(bad)) return this.ceFail('option ' + bad + (O[bad] === true ? '' : '()') + ' not allowed');   // build .155: the manual's table for these models is complete here
-@@ -17700,8 +17773,10 @@ class Component extends DCLogic {
+@@ -17700,8 +17775,10 @@ class Component extends DCLogic {
      const fam = e.family, mul = fam === 'mlogit', ord = fam === 'ordinal' || mul, bin = fam === 'binomial', cnt = fam === 'poisson' || fam === 'nbinomial' || fam === 'truncated';
      const def = e.cmd === 'glm' ? 'mu' : e.cmd === 'regress' ? 'xb' : ord || bin ? 'pr' : cnt ? 'n' : 'xb';
      let st = stats[0] || def; st = { p: 'pr', residual: 'residuals', resid: 'residuals', res: 'residuals', r: 'residuals', eta: 'xb', index: 'xb', dresidual: 'dresiduals', dresid: 'dresiduals', yresid: 'yresiduals' }[st] || st;
@@ -394,7 +445,7 @@ index 25b67ca..6331952 100644
      if (e.xe && !okSt.includes(st)) return this.ceFail('option ' + stats[0] + ' not allowed\n(after ' + e.cmd + ' predict has xb and stdp; the residual is the outcome minus xb)');   // build .155
      if (!okSt.includes(st)) return this.ceFail('predict, ' + st + ' is not available after ' + e.cmd + ' here (available: ' + okSt.join(', ') + '). Nothing was run.');
      if (mul && !O.outcome && (st !== 'pr' || toks.length === 1 && !/\*$/.test(toks[0]))) { if (st === 'stddp') return this.ceFail('stddp requires outcome(a, b): two outcomes'); O.outcome = '#1'; }   // build .154: mlogit's default is the first outcome
-@@ -17744,7 +17819,7 @@ class Component extends DCLogic {
+@@ -17744,7 +17821,7 @@ class Component extends DCLogic {
        else if (st === 'deviance') { const dv = this.ceDevI(e, y, mu, nt); outs[0][i] = Math.sign(y - mu) * Math.sqrt(Math.max(0, dv)); }
      }
      const dep = e.depvar, yl = e.yOne != null ? dep : dep;
@@ -403,7 +454,7 @@ index 25b67ca..6331952 100644
      const notes = []; if (!stats.length) notes.push('(option ' + st + ' assumed; ' + (ord ? names.length > 1 ? 'predicted probabilities' : 'predicted probability' : st === 'xb' ? e.cmd === 'arima' ? 'predicted values' : 'fitted values' : st === 'pr' ? 'Pr(' + yl + ')' : st === 'n' ? 'predicted number of events' : st === 'mu' ? 'predicted mean ' + dep : lab.toLowerCase()) + ')');
      names.forEach((nm, k) => {
        let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(outs[k][i])) miss++;
-@@ -17752,6 +17827,7 @@ class Component extends DCLogic {
+@@ -17752,6 +17829,7 @@ class Component extends DCLogic {
        this.addDerivedCol(nm, { k: 'n', a: outs[k] }, L, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ);
        if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)');
      });
@@ -411,7 +462,7 @@ index 25b67ca..6331952 100644
      this.clearMemo();
      // build .154: arima's one-step predictions and residuals in R
      if (arP && /^\w+$/.test(e.depvar) && /^(xb|y|residuals|yresiduals)$/.test(st) && !O.structural && O.dynamic === undefined) return this.ceDone(s, notes.join('\n'), 'df$' + this.cdRq(names[0]) + ' <- ' + (/res/.test(st) ? '' : 'df$' + this.cdRq(e.depvar) + ' - ') + 'residuals(m)', 'predict ' + names.join(' '));
-@@ -17811,7 +17887,8 @@ class Component extends DCLogic {
+@@ -17811,7 +17889,8 @@ class Component extends DCLogic {
      if (e._alias) return e._alias;
      const eq1 = j => e.family !== 'mlogit' || j >= e.ref && j < e.ref + e.K, js = e.cols.map((c, j) => j).filter(j => eq1(j) && e.cols[j].parts && e.cols[j].parts.length && e.cols[j].omit && e.cols[j].omit !== 'b'), on = e.cols.map((c, j) => j).filter(j => eq1(j) && e.cols[j].parts && !e.cols[j].omit);
      if (!js.length) return (e._alias = []);
@@ -421,7 +472,7 @@ index 25b67ca..6331952 100644
      // with cutpoints the constant is part of the space; a combination may use it
      const ord = !e.cols.some(c => c.parts && !c.parts.length) && e.cutAt >= 0, rows = []; for (let i = 0; i < e.sample.length; i++) if (e.sample[i]) rows.push(i);
      const X = rows.map(i => { const r = Array.from(on, j => this.ceColVal(e.cols[j], i)); if (ord) r.push(1); return r; }), k = on.length + (ord ? 1 : 0), out = [];
-@@ -17951,7 +18028,8 @@ class Component extends DCLogic {
+@@ -17951,7 +18030,8 @@ class Component extends DCLogic {
        for (const i of use) { const q = point(pr, i, over, ms, dv); if (!q) continue; const w = one ? 1 : wOf(i); sw += w; m += w * q.m; for (let r = 0; r < P; r++) g[r] += w * q.g[r]; if (q.gap) q.gap.forEach((x, k) => { gap[k] += w * x; }); n += e.wtype === 'fweight' ? w : 1; }
        if (!sw) return null; m /= sw; for (let r = 0; r < P; r++) g[r] /= sw; return { m, g, n: !one ? n : e.wtype === 'fweight' ? rows.reduce((t, i) => t + wOf(i), 0) : rows.length, gap: gap.map(x => x / sw) };
      };
@@ -431,7 +482,7 @@ index 25b67ca..6331952 100644
      // the cells: predict() × at() sets × over() groups × marginlist cells; each estimate is one row of the table
      const ovLev = {}; for (const v of overVars) { const a = this.ceFac(v).a, st = new Set(); for (const i of rows0) if (this.ceOk(a[i])) st.add(a[i]); ovLev[v] = [...st].sort((x, y) => x - y); }
      const overCells = overVars.length ? (() => { const out = [], rec = (k, cur) => { if (k === overVars.length) { out.push(cur.slice()); return; } for (const c of ovLev[overVars[k]]) { cur[k] = c; rec(k + 1, cur); } }; rec(0, []); return out; })().map(c => ({ c, rows: rows0.filter(i => overVars.every((v, k) => this.ceFac(v).a[i] === c[k])) })).filter(o => o.rows.length) : [{ c: null, rows: rows0 }];
-@@ -17964,6 +18042,8 @@ class Component extends DCLogic {
+@@ -17964,6 +18044,8 @@ class Component extends DCLogic {
        else if (dd.c) r = avg(pr, oc.rows, over, ms, dd.v);
        else { const a1 = avg(pr, oc.rows, { ...over, [dd.v]: dd.L }, ms, ''), a0 = avg(pr, oc.rows, { ...over, [dd.v]: dd.base }, ms, ''); if (a1 && a0) r = { m: a1.m - a0.m, g: a1.g.map((x, k) => x - a0.g[k]), n: a1.n, gap: a1.gap.map((x, k) => x - a0.gap[k]) }; }
        if (!r) continue;
@@ -440,7 +491,7 @@ index 25b67ca..6331952 100644
        const bad = r.gap.some((x, k) => Math.abs(x) > 1e-5);
        results.push({ dd, pi, ai, mt, cell, oc: oc.c, oi, n: r.n, ...est(r.m, r.g), ...(bad ? { m: NaN, se: NaN, t: NaN, p: NaN, lo: NaN, hi: NaN, ne: true, g: new Float64Array(P) } : {}) });
      }
-@@ -17986,7 +18066,7 @@ class Component extends DCLogic {
+@@ -17986,7 +18068,7 @@ class Component extends DCLogic {
      if (OL.some(q => q.k === 'post')) { // post: the margins take the place of the model, for test, lincom and estimates store
        const multi = { p: preds.length > 1, a: atSets.length > 1 }, cols = results.map((q, k) => { const parts = [...(q.dd ? q.dd.c ? [{ v: q.dd.v, f: false }] : [{ v: q.dd.v, f: true, code: q.dd.L }] : []), ...(multi.p ? [{ v: '_predict', f: true, code: q.pi + 1 }] : []), ...(multi.a ? [{ v: '_at', f: true, code: q.ai + 1 }] : []), ...overVars.map((v, j) => ({ v, f: true, code: q.oc[j] })), ...(q.mt ? q.mt.vars.map((v, j) => ({ v, f: true, code: q.cell[j] })) : [])];
          const first = p => p.v === '_predict' || p.v === '_at' ? p.code === 1 : !(q.dd && p === parts[0]) && p.code === (ovLev[p.v] || levelsOf(p.v))[0]; return { name: parts.map(p => p.f ? this.fvName(p.v, p.code + (first(p) ? 'bn' : '')) : p.v).join('#') || '_cons', parts, omit: '' }; });
@@ -449,7 +500,7 @@ index 25b67ca..6331952 100644
        this._ceE = pe; this._ceLast = { kind: 'ce', cmd: 'margins' }; this._mgNativeL = this._ceLast; }
      return this.ceDone(s, text, 'marginaleffects::' + (dvars.length ? 'avg_slopes(m, variables = c(' + dvars.map(v => JSON.stringify(v)).join(', ') + '))' : 'avg_predictions(m' + (mterms.length ? ', by = c(' + mterms.flatMap(t => t.vars).map(v => JSON.stringify(v)).join(', ') + ')' : '') + ')'), o.title);
    }
-@@ -17997,7 +18077,7 @@ class Component extends DCLogic {
+@@ -17997,7 +18079,7 @@ class Component extends DCLogic {
      const R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), st = o.df ? 't' : 'z', dyd = o.dvars.length > 0, ab = (x, w) => this.abbr(String(x), w);
      const allFixed = o.atSets.every(s2 => [...o.mvars.keys()].every(v => s2.over[v] !== undefined || s2.how[v] || (o.mterms.length > 0 && o.mterms.every(t => t.vars.includes(v))) || o.dlist.some(d => d && !d.c && d.v === v)));   // a continuous dydx() variable still varies over the rows ("Average"); a factor's levels are set
      const title = o.title = dyd ? (allFixed ? 'Conditional marginal effects' : 'Average marginal effects') : (allFixed ? 'Adjusted predictions' : 'Predictive margins');
@@ -458,7 +509,7 @@ index 25b67ca..6331952 100644
      // build .154: after svy the header counts the design: strata, PSUs, the population and the design df, and subpop()'s observations
      const sd = e.svy ? e.svyD : null, svH = () => { const l = [['Number of strata', this.fmtN(sd.L)], ['Number of PSUs', this.fmtN(sd.nP)]], r = [['Number of obs', this.fmtN(sd.N)], ['Population size', this.cePop(sd.pop)], ...(o.subN ? [['Subpop. no. obs', this.fmtN(o.subN)], ['Subpop. size', '.']] : []), ['Design df', this.fmtN(sd.df)]], lw = Math.max(...l.map(x => x[1].length)), rw = Math.max(6, ...r.map(x => x[1].length)); o.nObs = sd.N;
        return [title, '', ...r.map((x, i) => (i < 2 ? l[i][0].padEnd(17) + '= ' + R(l[i][1], lw) : i === r.length - 1 ? 'Model VCE: ' + vce : '').padEnd(60 - rw) + x[0].padEnd(16) + '= ' + R(x[1], rw)), '']; };
-@@ -18013,15 +18093,19 @@ class Component extends DCLogic {
+@@ -18013,15 +18095,19 @@ class Component extends DCLogic {
      const multiP = P1.length > 1, multiA = o.atSets.length > 1, labs = q => [...(multiP ? [String(q.pi + 1)] : []), ...(multiA ? [String(q.ai + 1)] : []), ...(q.oc ? o.overVars.map((v, k) => String(this.ceLevLab(v, q.oc[k]))) : []), ...(q.mt ? q.mt.vars.map((v, k) => String(this.ceLevLab(v, q.cell[k]))) : [])], namesOf = mt => [...(multiP ? ['_predict'] : []), ...(multiA ? ['_at'] : []), ...o.overVars, ...(mt ? mt.vars : [])];
      const long1 = t => t.length === 13 || (t.length > 13 && !t.includes('#')), W0 = o.results.some(q => { const l = labs(q); return (l.length === 1 && l[0].length > 11) || (l.length > 0 && long1(namesOf(q.mt).join('#'))) || (q.dd && (long1(q.dd.v) || (!q.dd.c && !l.length && String(this.ceLevLab(q.dd.v, q.dd.L)).length > 11))); }) ? 13 : 12, W = this.ceIxWide(o.results.map(q => labs(q)).filter(l => l.length > 1).map(l => l.join('#')), W0);
      const head = dyd ? '      dy/dx' : '     Margin', line = '-'.repeat(W + 66), sep = '-'.repeat(W + 1) + '+' + '-'.repeat(64), BL = ' '.repeat(W + 1) + '|', body = [], blank = () => { if (body.length && body[body.length - 1] !== BL && body[body.length - 1] !== sep) body.push(BL); };
@@ -481,7 +532,7 @@ index 25b67ca..6331952 100644
          const l0 = String(this.ceLevLab(v, L[0].dd.L)); if (L.length === 1 && l0 === String(L[0].dd.L)) { if (after === true) blank(); body.push(row(ab(this.fvName(v, L[0].dd.L), W), L[0])); after = false; continue; }
          blank(); body.push(R(ab(v, W), W) + ' |'); L.forEach(q => body.push(lrow(this.ceLevLab(v, q.dd.L), q))); after = L.length > 1 ? true : 'one'; } }
      else for (const v of o.dvars) { // with at(), over(), several predictions or a marginlist: a part of the table for each variable or level
-@@ -18353,7 +18437,8 @@ class Component extends DCLogic {
+@@ -18353,7 +18439,8 @@ class Component extends DCLogic {
    }
    // the Wald test that the slopes are 0 (the model test with robust standard errors)
    // build .154: with no more clusters than coefficients the variance matrix has too low a rank for the test: Stata prints . with the degrees left
@@ -491,7 +542,7 @@ index 25b67ca..6331952 100644
      const js = e.cols.map((c, j) => j).filter(j => e.cols[j].parts && e.cols[j].parts.length && !e.cols[j].omit && !e.cols[j].eq); if (!js.length) return { W: 0, q: 0 };
      const Q = js.map(a => js.map(b2 => e.V[a][b2])), iv = this.ceInvsym(Q, 1e-10); let W = 0; js.forEach((a, x) => js.forEach((b2, y) => { W += e.b[a] * iv.inv[x][y] * e.b[b2]; })); return { W, q: iv.rank }; }
    // e() from a fit: the columns with their estimates (omitted and base columns at 0)
-@@ -19358,9 +19443,16 @@ class Component extends DCLogic {
+@@ -19358,9 +19445,16 @@ class Component extends DCLogic {
      }
      if (sub === 'dir') {
        // Stata 19's layout: name, command, dependent variable, the columns of e(b) and the title
@@ -506,12 +557,12 @@ index 25b67ca..6331952 100644
 +    // build .156: estimates replay [names]: each model's output again under its name; the active results stay as they are
 +    if (/^rep(l(ay?)?)?$/.test(sub)) {
 +      const nms = (rest ? rest.split(/\s+/) : ['.']).flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? [...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k)) : [n]), out = [], line = '-'.repeat(80); if (rest.includes(',')) return this.ceFail('estimates replay takes only the names of stored models here'); if (!nms.length) return this.ceFail('no stored models: store one with  estimates store name');
-+      for (const n of nms) { let e = null; if (n === '.') { e = this.ceE(m => this.ceFail(m)); if (!e) return true; } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); e = it.e; } const nm = n === '.' ? this.dgNameOf(e) : n; out.push('', line, nm ? 'Model ' + nm : 'Active results', line, ...this.dgAgain(e)); }
++      for (const n of nms) { let e = null; if (n === '.') { e = this.ceE(m => this.ceFail(m)); if (!e) return true; } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); e = it.e; } const nm = n === '.' ? this.dgNameOf(e) : n; out.push('', line, nm ? 'Model ' + nm : 'Active results', line, ...(L => L[0] === '' ? L : ['', ...L])(this.dgAgain(e))); }
 +      return this.ceDone(s, out.join('\n'), nms.map(n => 'summary(' + (n === '.' ? 'm' : n) + ')').join('; '), 'estimates replay');
      }
      if (/^tab(l(e)?)?$/.test(sub)) return this.dgEstTable(s, rest);
      // build .154: estimates stats m1 m2: the information criteria side by side, estat ic's table with a row for each model
-@@ -19370,7 +19462,16 @@ class Component extends DCLogic {
+@@ -19370,13 +19464,23 @@ class Component extends DCLogic {
        const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), 'AIC(' + nms.filter(k => k !== '.').join(', ') + ')', 'estimates stats'); }
      if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
      if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
@@ -529,7 +580,14 @@ index 25b67ca..6331952 100644
    }
    // build .154: estimates table [names] [, b() se() t() p() star stats() keep() drop() eform varlabel title()] ([R] estimates table): the
    // stored models side by side, a coefficient's statistics under one another, 13 columns to a model
-@@ -19391,21 +19492,28 @@ class Component extends DCLogic {
+   dgEstTable(s, rest) {
+     const ci = this.cxTopComma(rest), O = this.cxOpts(ci >= 0 ? rest.slice(ci + 1) : ''), names0 = (ci >= 0 ? rest.slice(0, ci) : rest).trim().split(/\s+/).filter(Boolean), E0 = this._dgEst || new Map(), R = (x, w) => String(x).padStart(w);
+     const bad = Object.keys(O).find(k => !/^(b|se|t|p|star|stats|stat|stfmt|keep|drop|eform|varlabel|title|varwidth|modelwidth)$/.test(k)); if (bad) return this.ceFail('estimates table, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was printed.');
++    { const q = ['b', 'se', 't', 'p', 'stfmt'].find(k => O[k] !== undefined && O[k] !== true && !/^%-?0?\d+(\.\d+)?[efg]c?$/.test(String(O[k]).trim())); if (q) return this.ceFail('invalid %format\n(' + q + '(' + O[q] + '): a number format such as %9.3f)'); }   // build .156: the format sets the width of the columns
+     if (O.star !== undefined && (O.se !== undefined || O.t !== undefined || O.p !== undefined)) return this.ceFail('option star may not be combined with options se, t, or p');
+     let names = names0.flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? (q => q.length ? q : [n])([...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k))) : [n]); const Ms = []; if (!names.length) names = ['.'];
+     for (const n of names) { if (n === '.') { const e = this.ceE(m => this.ceFail(m)); if (!e) return true; Ms.push({ n: 'Active', e }); } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); Ms.push({ n, e: it.e }); } }
+@@ -19391,21 +19495,28 @@ class Component extends DCLogic {
      const pick = t => String(t).trim().split(/\s+/).flatMap(x => { const v = x.replace(/^i\./i, ''), hit = list.filter(r => r.k === v || (r.c.parts || []).length === 1 && r.c.parts[0].v === v || r.c.name === v); if (!hit.length) throw new Error('coefficient ' + x + ' not found'); return hit; });
      try { if (O.keep) list = pick(O.keep); if (O.drop) { const d = new Set(pick(O.drop)); list = list.filter(r => !d.has(r)); } } catch (er) { return this.ceFail(String(er.message || er)); }
      const ef = O.eform !== undefined; if (ef) list = list.filter(r => r.k !== '_cons');
@@ -564,7 +622,7 @@ index 25b67ca..6331952 100644
      out.push(line); const lg = star ? 'Legend: ' + star.map((v, k) => '*'.repeat(k + 1) + ' p<' + String(v).replace(/^0/, k || v ? '' : '')).join('; ') : stat.length > 1 ? 'Legend: ' + stat.map(q => q[0]).join('/') : ''; if (lg) out.push(lg.padStart(line.length));
      this._cpR = { names: names.join(' ') };
      return this.ceDone(s, out.map(l => l.replace(/\s+$/, '')).join('\n'), 'modelsummary::modelsummary(list(' + Ms.map(m => m.n + ' = ' + (m.n === 'Active' ? 'm' : m.n)).join(', ') + '))', 'estimates table · ' + Ms.length + ' model' + (Ms.length === 1 ? '' : 's'));
-@@ -19734,12 +19842,13 @@ class Component extends DCLogic {
+@@ -19734,12 +19845,13 @@ class Component extends DCLogic {
    // ---------- tsset and xtset ----------
    // build .154: xtset panelvar alone, both commands alone (the setting in use), delta((exp)), delta(1 hour) on clock times,
    // the format a unit option leaves on the variable, and Stata's messages, from its Stata 19 run
@@ -580,7 +638,7 @@ index 25b67ca..6331952 100644
      for (const o of OL) {
        const w = Object.keys(fmts).find(f => f.startsWith(o.k));
        if (w && o.v === true) { if (fmt) return this.ceFail('only one of ' + Object.keys(fmts).join(', ') + ' or format() allowed'); fmt = fmts[w]; unit = true; }
-@@ -19761,8 +19870,8 @@ class Component extends DCLogic {
+@@ -19761,8 +19873,8 @@ class Component extends DCLogic {
      for (const v of [u, t]) if (v && this.cdNum && !this.cdNum(v) && !this.ctDateNum(v)) return this.ceFail('string variables not allowed in varlist;\n' + v + ' is a string variable' + this.ctStrHint(v, v === u ? t || 'year' : '', v === u ? '' : u));
      if (!t) {   // xtset panelvar: panels without a time variable
        if (OL.length) return this.ceFail(dt !== null ? 'option delta() not allowed; it needs a time variable' : 'option ' + OL[0].k + ' needs a time variable');
@@ -591,7 +649,7 @@ index 25b67ca..6331952 100644
      }
      const dn = this.ctDateNum(t), tc = dn ? { a: dn } : this.numCore(t), inM = this.ctIn(); if (!tc) return this.ceFail('time variable must contain only integer values'); for (let i = 0; i < raw.n; i++) if (inM(i) && Number.isFinite(tc.a[i]) && !Number.isInteger(tc.a[i])) return this.ceFail('time variable must contain only integer values');
      const old = this.ctFmtOf(t) || (/^%-?tg/.test(raw.vfmts && raw.vfmts[t] || '') ? '%tg' : ''), okd = this.ctKind(old) || (old ? '%tg' : ''); let warn = '';
-@@ -19777,15 +19886,26 @@ class Component extends DCLogic {
+@@ -19777,15 +19889,26 @@ class Component extends DCLogic {
      // build .148: the Time series tab reads the dates in their format (%td days, %tm months …), not as integer periods
      const patch = { tsInputMode: 'existing', tsFreq: ({ '%td': 'daily', '%tm': 'monthly', '%tq': 'quarterly', '%ty': 'yearly' })[kind] || 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
      this._cpXt = u ? { id: u, t } : null; sort([u, t]); this.ctStored(u, t, d, fmt, text);
@@ -621,7 +679,7 @@ index 25b67ca..6331952 100644
      if (u) r.balanced = (/\((strongly balanced|weakly balanced|unbalanced|balanced)\)/.exec(text) || ['', ''])[1]; this._cpR = r;
    }
    // words set in lines of at most w characters, the later lines indented
-@@ -19929,7 +20049,7 @@ class Component extends DCLogic {
+@@ -19929,7 +20052,7 @@ class Component extends DCLogic {
    // ---------- the commands ----------
    ctRun(s, w0) {
      if (this.cvRun) { const r = this.cvRun(s, w0); if (r !== false) return r; }   // build .153: survival-time data (src/console-st.js)
@@ -766,6 +824,18 @@ index 06e9748..456f783 100644
      const js = e.cols.map((c, j) => j).filter(j => e.cols[j].parts && e.cols[j].parts.length && !e.cols[j].omit && !e.cols[j].eq); if (!js.length) return { W: 0, q: 0 };
      const Q = js.map(a => js.map(b2 => e.V[a][b2])), iv = this.ceInvsym(Q, 1e-10); let W = 0; js.forEach((a, x) => js.forEach((b2, y) => { W += e.b[a] * iv.inv[x][y] * e.b[b2]; })); return { W, q: iv.rank }; }
    // e() from a fit: the columns with their estimates (omitted and base columns at 0)
+diff --git a/calculator/src/console-tables.js b/calculator/src/console-tables.js
+index 14cd04f..1002a83 100644
+--- a/calculator/src/console-tables.js
++++ b/calculator/src/console-tables.js
+@@ -606,6 +606,7 @@
+     let m = null; try { m = this.ceE(); } catch (x) {} const reg = m && !m.eres && m.family === 'gaussian' && m.link === 'identity' && m.rss !== undefined, ks = Object.keys(e), r = {};
+     const ord = reg ? ['N_clust', 'N', 'sum_w', 'df_m', 'df_r', 'F', 'r2', 'rmse', 'mss', 'rss', 'r2_a', 'll', 'll_0', 'rank'] : m && (m.cmd === 'qreg' || m.eres) ? ks : ['rank', 'N', 'ic', 'k', 'k_eq', 'k_dv', 'converged', 'rc', 'N_clust', 'll', 'k_eq_model', 'll_0', 'rank0', 'df_m', 'df_r', 'chi2', 'p', 'll_c', 'chi2_c', 'alpha', 'k_aux', 'r2_p'];
+     let q = m && m.xe ? ks : [...ord.filter(k => ks.includes(k)), ...ks.filter(k => !ord.includes(k))]; if (m && m.aov && q.length > 20) q = q.slice(0, 20).concat(q.slice(20).reverse());   // as Stata does: past the 20th the last stored come first
++    if (m && m.xt && !m.xe) { const i = m.xt.model === 'fe' ? q.indexOf('rank') + 1 : 20; if (m.xt.model === 'fe' && m.vce !== 'cluster') q = [...q.slice(i).reverse(), ...q.slice(0, i)]; else if (m.xt.model === 're') q = [...q.slice(0, i).reverse(), ...q.slice(i)]; }   // build .156: S6-fe:22 and S6-re:12
+     q.forEach(k => { r[k] = e[k]; }); Object.assign(r, this.tqEmac());
+     if (m && m.cols) { const k = m.cols.length, cons = m.cols.some(c => c.parts && !c.parts.length && !c.omit); Object.assign(r, { b: { rows: 1, cols: k }, V: { rows: k, cols: k } }, m.emat ? m.emat() : {}); if (reg && m.vce === 'ols' && /^(regress|anova)$/.test(m.cmd)) r.beta = { rows: 1, cols: k - (cons ? 1 : 0) }; if (/^(robust|cluster)$/.test(m.vce || '') && !m.svy && !(m.xt && m.xt.model !== 'fe') && !(m.cmd === 'xtpoisson' && m.model === 'fe')) r.V_modelbased = { rows: k, cols: k }; if (m.xl && m.xl.pa) r.R = { rows: m.xl.nR, cols: m.xl.nR }; } if (m && m.xe) Object.assign(r, m.xe.mat);   // build .155: e(Sigma)
+     const out = this.tqRetList('e', r); if (m && m.cols) out.push('', 'functions:', 'e(sample)'.padStart(22)); this.cqPrint(s, out.join('\n'), '# e(): keep the model object in R, e.g. m <- lm(…); summary(m)'); return ok();
 diff --git a/calculator/src/console-ts.js b/calculator/src/console-ts.js
 index 98bc68e..c60ddc1 100644
 --- a/calculator/src/console-ts.js
@@ -837,9 +907,18 @@ index 98bc68e..c60ddc1 100644
      // build .135: format varlist %tq (and the other date formats) is kept, so tsset reads the dates as Stata does
      // build .153: and number formats (%9.2f, %12.0gc), before or after the names; list, describe, ci and summarize, format use them
 diff --git a/calculator/src/console-xt.js b/calculator/src/console-xt.js
-index 55075ee..9963777 100644
+index 55075ee..d573e07 100644
 --- a/calculator/src/console-xt.js
 +++ b/calculator/src/console-xt.js
+@@ -19,7 +19,7 @@
+       [/^(xtabond2?|xtdpd|xtdpdsys|xtdpdml|xtdpdgmm|xtlsdvc)$/, 'Tests ▾ → Dynamic panel GMM  fits a model with the outcome\'s own lag (Arellano–Bond).\n  xtreg y L.y x, fe  has the lag too, but with few periods its coefficient is biased downward.\n  In R:  plm::pgmm()'],
+       [/^(xtivreg2?|ivreghdfe|xthtaylor)$/, v === 'xthtaylor' ? 'xtreg y x, cre  also keeps the predictors that never vary within a panel; in R:  plm::plm(…, model = "random", random.method = "ht")' : 'models with instruments are not available here; xtreg is not a substitute for them. In R:  fixest::feols(y ~ x | id | endogenous ~ instrument)'],
+       [/^(xtscc|xtnewey|newey2)$/, 'Driscoll–Kraay standard errors are not available here; the nearest are' + L('xtpcse y x', 'xtreg y x, fe vce(cluster id)') + '\n  In R:  plm::vcovSCC(m)'],
+-      [/^(reghdfe|reghdfejl|areg2|felsdvreg|a2reg|twowayfe|xtreg2)$/, 'for  absorb(id year)  type one of these, which give the same coefficients:' + L('xtreg y x i.year, fe vce(cluster id)', 'areg y x i.year, absorb(id) vce(cluster id)')],
++      [/^(reghdfe|reghdfejl|areg2|felsdvreg|a2reg|twowayfe|xtreg2)$/, 'for  absorb(id year)  type one of these, which give the same coefficients:' + L('xtreg y x, fe absorb(year) vce(cluster id)', 'xtreg y x i.year, fe vce(cluster id)', 'areg y x i.year, absorb(id) vce(cluster id)')],
+       [/^xtregar$/, 'errors with AR(1) are in  xtpcse y x, correlation(ar1)  and  xtgls y x, corr(ar1);  xtgee y x, corr(ar1)  is the population-averaged one'],
+       [/^(xtunitroot|xtfisher|levinlin|ipshin|xtcips|pescadf)$/, 'panel unit-root tests are not available here.  dfuller y if id == 1  tests one panel at a time;  in R:  plm::purtest()'], [/^(xtcointtest|xtwest|xtpedroni)$/, 'panel cointegration tests are not available here'],
+       [/^(xtoverid|rhausman)$/, 'the test for clustered errors, where hausman does not apply, is here:' + L('xtreg y x, re vce(cluster id)', 'estat mundlak')],
 @@ -93,7 +93,29 @@
    }
    xtTranspose(X, n) { return Array.from({ length: n }, (_, i) => Float64Array.from(X, v => v[i])); }
@@ -934,7 +1013,7 @@ index 55075ee..9963777 100644
      ctx.N = w && sp.wt === 'fw' ? w.reduce((a, v) => a + v, 0) : n;
      const e = { fe: () => this.xtFe(ctx), re: () => this.xtRe(ctx), be: () => this.xtBe(ctx), mle: () => this.xtMl(ctx), cre: () => this.xtCre(ctx) }[model]();
      if (this.ceOptGet(sp.OL, 'eform', 5) !== undefined) { const q = this.ceOptGet(sp.OL, 'eform', 5); e.eform = q === true ? 'exp(b)' : String(q).replace(/^"|"$/g, '').slice(0, 11) || 'exp(b)'; }
-@@ -154,18 +183,22 @@
+@@ -154,17 +183,21 @@
    // what every xtreg model keeps
    xtE(c, title, M, more) {
      const { D, p, sp, vc, id, lvl } = c, cl = vc.kind === 'cluster', wt = sp.wv ? sp.wt : '', wf = c.w ? (() => { const a = new Float64Array(this._raw.n); D.rows.forEach((i, q) => { a[i] = c.w[q]; }); return a; })() : null;
@@ -950,18 +1029,16 @@ index 55075ee..9963777 100644
 +      if (m === 'fe') return { properties: 'b V', depvar: e.depvar, absvar: [x.id, ...(x.abs || []).map(g => g.v)].join(' '), ...(x.abs ? { apm: x.apm } : {}), ivar: x.id, ...v, ...w, model: 'fe', predict: 'xtrefe_p', marginsnotok: 'E U UE SCore STDP XBU XBD D', cmd: 'xtreg', estat_cmd: 'xtreg_estat', cmdline: line };
 +      if (m === 're' || m === 'cre') return { estat_cmd: 'xtreg_estat', cmdline: line, cmd: 'xtreg', marginsnotok: 'E U UE SCore STDP XBU', ...(m === 'cre' ? { marginsok: 'default xb' } : {}), predict: m === 'cre' ? 'xtrecre_p' : 'xtrere_p', model: m, ivar: x.id, ...v, depvar: e.depvar, chi2type: 'Wald', sa: x.sa ? 'sa' : '', properties: 'b V' };
 +      return { ...(m === 'mle' ? { predict: 'xtrefe_p', marginsnotok: 'E U UE SCore STDP XBU' } : {}), cmdline: line, ...(cl ? { clustvar: vc.v } : {}), ...(m === 'be' ? { title: e.title, typ: x.typ } : m === 'mle' ? { title: e.title, distrib: 'Gaussian', chi2_ct: cl ? '' : 'LR' } : {}), ...(sp.wv ? { wtype: e.wtype, wexp: '= ' + sp.wv } : {}), ...(m === 're' || m === 'cre' ? { chi2type: 'Wald', sa: x.sa ? 'sa' : '' } : m === 'mle' ? { chi2type: x.chi2type } : {}), vce: x.vce, vcetype: cl ? 'Robust' : '', depvar: e.depvar, ...(m === 'fe' ? { absvar: x.id } : {}), ivar: x.id, model: m === 'mle' ? 'ml' : m, cmd: 'xtreg', properties: 'b V' }; };
-+    e.emat = () => { const k = e.cols.length, r = {}; if (c.model === 'fe') r.kabsorb = { rows: 1, cols: (e.xt.kab || [1]).length }; if (/^c?re$/.test(c.model)) { if (!e.xt.Tcon) r.theta = { rows: 1, cols: 5 }; r.bf = { rows: 1, cols: k }; r.VCEf = { rows: k, cols: k }; } if (cl && c.model === 'fe') r.V_modelbased = { rows: k, cols: k }; return r; };
++    e.emat = () => { const k = e.cols.length, r = {}; if (c.model === 'fe') r.kabsorb = { rows: 1, cols: (e.xt.kab || [1]).length }; if (/^c?re$/.test(c.model)) { if (!e.xt.Tcon) r.theta = { rows: 1, cols: 5 }; r.VCEf = { rows: k, cols: k }; r.bf = { rows: 1, cols: k }; } if (cl && c.model === 'fe') r.V_modelbased = { rows: k, cols: k }; return r; };
      return e;
    }
    // the stored numbers in the order Stata 19 keeps them (tests/stata-cert: the runs' e(), listed as ereturn list prints them); x: name -> value
    xtStored(e, x) {
 -    const bal = e.xt.Tcon, th = bal ? 'theta' : 'thta_min thta_5 thta_50 thta_95', cl = e.vce === 'cluster', m = e.xt.model, L = m === 'fe' ? cl ? 'N_clust N sum_w df_r r2 rmse mss rss r2_a df_a tss ll ll_0 F df_b df_m r2_w p rank rho sigma sigma_e r2_b r2_o corr sigma_u k_absorb N_g g_max g_avg g_min Tcon Tbar' : 'F_f p_f Tbar Tcon g_min g_avg g_max N_g k_absorb sigma_u corr r2_o r2_b sigma_e sigma rho rank p r2_w df_m df_b ll_0 ll tss df_a r2_a rss mss rmse r2 F df_r sum_w N'
--      : m === 're' ? 'rank df_m chi2 p sigma_u sigma_e sigma rho rmse N Tbar Tcon N_g g_min g_avg g_max ' + (bal ? 'theta r2_o r2_b r2_w N_clust' : th + ' N_clust r2_w r2_b r2_o thta_max') : m === 'be' ? 'sum_w df_m F r2 rmse mss rss r2_a ll ll_0 df_r rank N_g N Tbar Tcon r2_b r2_o r2_w g_min p g_max g_avg'
-+    const bal = e.xt.Tcon, th = bal ? 'theta' : 'thta_min thta_5 thta_50 thta_95', cl = e.vce === 'cluster', m = e.xt.model, L = m === 'fe' ? cl ? 'N_clust N sum_w df_r r2 rmse mss rss r2_a df_a tss ll ll_0 F df_b df_m r2_w p rank rho sigma sigma_e r2_b r2_o corr sigma_u rc converged k_absorb N_g g_max g_avg g_min Tcon Tbar' : 'N sum_w df_r F r2 rmse mss rss r2_a df_a tss ll ll_0 df_b df_m r2_w p F_f p_f Tbar Tcon g_min g_avg g_max N_g k_absorb rc converged sigma_u corr r2_o r2_b sigma_e sigma rho rank'
-+      : m === 're' ? (bal ? 'theta ' : 'thta_95 thta_50 thta_5 thta_min ') + 'g_max g_avg g_min N_g Tcon Tbar N rmse rho sigma sigma_e sigma_u p chi2 df_m rank ' + (bal ? 'r2_o r2_b r2_w N_clust' : 'N_clust r2_w r2_b r2_o thta_max') : m === 'be' ? 'sum_w df_m F r2 rmse mss rss r2_a ll ll_0 df_r rank N_g N Tbar Tcon r2_b r2_o r2_w g_min p g_max g_avg'
++    const bal = e.xt.Tcon, th = bal ? 'theta' : 'thta_min thta_5 thta_50 thta_95', cl = e.vce === 'cluster', m = e.xt.model, L = m === 'fe' ? cl ? 'N_clust N sum_w df_r r2 rmse mss rss r2_a df_a tss ll ll_0 F df_b df_m r2_w p rank rho sigma sigma_e r2_b r2_o corr sigma_u rc converged k_absorb N_g g_max g_avg g_min Tcon Tbar' : 'F_f p_f Tbar Tcon g_min g_avg g_max N_g k_absorb rc converged sigma_u corr r2_o r2_b sigma_e sigma rho rank p r2_w df_m df_b ll_0 ll tss df_a r2_a rss mss rmse r2 F df_r sum_w N'
+       : m === 're' ? 'rank df_m chi2 p sigma_u sigma_e sigma rho rmse N Tbar Tcon N_g g_min g_avg g_max ' + (bal ? 'theta r2_o r2_b r2_w N_clust' : th + ' N_clust r2_w r2_b r2_o thta_max') : m === 'be' ? 'sum_w df_m F r2 rmse mss rss r2_a ll ll_0 df_r rank N_g N Tbar Tcon r2_b r2_o r2_w g_min p g_max g_avg'
          : m === 'mle' ? 'll_0 ll df_m chi2 N_g g_min g_avg g_max N N_clust r2_p rank ll_c chi2_c sigma_u sigma_e rho k_eq_skip k_eq p' : (bal ? th : th + ' thta_max') + ' corr N N_g g_min g_avg g_max chi2 df_m r2_w r2_b r2_o sigma_u sigma_e sigma rho chi2_mundlak df_mundlak p_mundlak Tcon Tbar p rank rmse N_clust';
      const v = { N: e.N, N_g: e.xt.N_g, g_min: e.xt.g_min, g_avg: e.xt.g_avg, g_max: e.xt.g_max, Tcon: e.xt.Tcon, Tbar: e.xt.Tbar, N_clust: cl ? e.G[0] : NaN, rank: e.rank, ...x }, o = {}; L.split(' ').forEach(k => { if (v[k] !== undefined) o[k] = v[k]; }); return o;
-   }
 @@ -173,49 +206,75 @@
    xtTheta(th, G) { const so = Float64Array.from(th).sort(), pc = a => { const h = G * a / 100, j = Math.floor(h); return h > j ? so[Math.min(G - 1, j)] : (so[Math.max(0, j - 1)] + so[Math.min(G - 1, j)]) / 2; }; return { theta: so[0], thta_min: so[0], thta_5: pc(5), thta_50: pc(50), thta_95: pc(95), thta_max: so[G - 1] }; }
    // the header shared by fe, re, be and cre
@@ -1192,7 +1269,7 @@ index 55075ee..9963777 100644
 -    const own = (bal || x.sa) && (!cl || cl === x.id), sah = x.sa && !bal; if (x.model === 're') return own ? 'library(plm)\nm <- plm(' + f + ', data = df, ' + ix + ', model = "random")   # Swamy and Arora\nsummary(m)' + rob : sah ? '# in R: plm(…, model = "random") for the estimates; its errors cannot be clustered on ' + cl : hand(f, f, 'df');
 +    const rob = cl ? '\nlmtest::coeftest(m, vcov = vcovHC(m, type = "sss", cluster = "group"))' : '', sah = x.sa && !bal,
 +      // build .156: Stata's re sa: the regression of the panel means is not weighted, its squared residuals are (plm weighs both)
-+      s2 = sah ? 'Z <- model.matrix(b); Tb <- as.numeric(Ti); s2u <- max(0, (sum(Tb * residuals(b)^2) - df.residual(b) * s2e) / (sum(Tb) - sum(diag(solve(crossprod(Z, Tb * Z), crossprod(Z, Tb^2 * Z))))))' : 's2u <- max(0, deviance(b) / df.residual(b) - s2e * mean(1 / Ti))', still = !e.cols.some(c => !c.omit && c.parts && c.parts.length && c.eqn !== 'xt_means' && this.xtVaries(e, c)), hand = (f0, f1, dat) => still ? 'library(plm)\n# no predictor varies within the panels: s2e is the outcome\'s own variance within them\np <- plm(' + f1 + ', data = ' + dat + ', ' + ix + ', model = "pooling"); g <- as.character(index(p)[[1]]); y <- as.numeric(pmodel.response(p)); b <- update(p, model = "between")\ns2e <- sum((y - ave(y, g))^2) / (length(y) - length(unique(g))); Ti <- table(g); ' + s2 + '; th <- (1 - sqrt(s2e / (Ti * s2u + s2e)))[g]\nqd <- function(v) v - th * ave(v, g); m <- lm(qd(y) ~ 0 + apply(model.matrix(p), 2, qd)); names(m$coefficients) <- colnames(model.matrix(p))\nsummary(m)' + (cl ? '\n' + (cl === x.id ? 'cl <- g' : 'cl <- ' + dat + '$' + cl + '[match(g, ' + dat + '$' + x.id + ')]') + '\nlmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = cl))' : '') : 'library(plm)\n# the variance components as Stata estimates them (with panels of different lengths plm\'s own differ a little)\nw <- plm(' + f0 + ', data = ' + dat + ', ' + ix + ', model = "within"); b <- update(w, model = "between")\ns2e <- deviance(w) / df.residual(w); Ti <- table(index(w)[[1]]); ' + s2 + '\np <- plm(' + f1 + ', data = ' + dat + ', ' + ix + ', model = "pooling"); g <- as.character(index(p)[[1]]); th <- (1 - sqrt(s2e / (Ti * s2u + s2e)))[g]\nqd <- function(v) v - th * ave(v, g); m <- lm(qd(as.numeric(pmodel.response(p))) ~ 0 + apply(model.matrix(p), 2, qd)); names(m$coefficients) <- colnames(model.matrix(p))\nsummary(m)' + (cl ? '\n' + (cl === x.id ? 'cl <- g' : 'cl <- ' + dat + '$' + cl + '[match(g, ' + dat + '$' + x.id + ')]   # each panel\'s cluster') + '\nlmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = cl))' : '');
++      s2 = sah ? 'Z <- model.matrix(b); Tb <- as.numeric(Ti); s2u <- max(0, (sum(Tb * residuals(b)^2) - df.residual(b) * s2e) / (sum(Tb) - sum(diag(solve(crossprod(Z, Tb * Z), crossprod(Z, Tb^2 * Z))))))' : 's2u <- max(0, deviance(b) / df.residual(b) - s2e * mean(1 / Ti))', still = !e.cols.some(c => !c.omit && c.parts && c.parts.length && c.eqn !== 'xt_means' && this.xtVaries(e, c)), hand = (f0, f1, dat) => still ? 'library(plm)\n# no predictor varies within the panels: s2e is the outcome\'s own variance within them\np <- plm(' + f1 + ', data = ' + dat + ', ' + ix + ', model = "pooling"); g <- as.character(index(p)[[1]]); y <- as.numeric(pmodel.response(p)); b <- update(p, model = "between")\ns2e <- sum((y - ave(y, g))^2) / (length(y) - length(unique(g))); Ti <- table(index(p)[[1]]); ' + s2 + '; th <- (1 - sqrt(s2e / (Ti * s2u + s2e)))[g]\nqd <- function(v) v - th * ave(v, g); m <- lm(qd(y) ~ 0 + apply(model.matrix(p), 2, qd)); names(m$coefficients) <- colnames(model.matrix(p))\nsummary(m)' + (cl ? '\n' + (cl === x.id ? 'cl <- g' : 'cl <- ' + dat + '$' + cl + '[match(g, ' + dat + '$' + x.id + ')]') + '\nlmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = cl))' : '') : 'library(plm)\n# the variance components as Stata estimates them (with panels of different lengths plm\'s own differ a little)\nw <- plm(' + f0 + ', data = ' + dat + ', ' + ix + ', model = "within"); b <- update(w, model = "between")\ns2e <- deviance(w) / df.residual(w); Ti <- table(index(w)[[1]]); ' + s2 + '\np <- plm(' + f1 + ', data = ' + dat + ', ' + ix + ', model = "pooling"); g <- as.character(index(p)[[1]]); th <- (1 - sqrt(s2e / (Ti * s2u + s2e)))[g]\nqd <- function(v) v - th * ave(v, g); m <- lm(qd(as.numeric(pmodel.response(p))) ~ 0 + apply(model.matrix(p), 2, qd)); names(m$coefficients) <- colnames(model.matrix(p))\nsummary(m)' + (cl ? '\n' + (cl === x.id ? 'cl <- g' : 'cl <- ' + dat + '$' + cl + '[match(g, ' + dat + '$' + x.id + ')]   # each panel\'s cluster') + '\nlmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = cl))' : '');
 +    const own = bal && (!cl || cl === x.id); if (x.model === 're') return own ? 'library(plm)\nm <- plm(' + f + ', data = df, ' + ix + ', model = "random")   # Swamy and Arora\nsummary(m)' + rob : hand(f, f, 'df');
      if (x.model === 'be') return x.typ === 'WLS' ? '# the regression of the panel means weighted by the panels\' sizes: lm() on aggregate(' + f + ', data = df, FUN = mean, by the panel), weights = table(' + x.id + ')' : 'library(plm)\nm <- plm(' + f + ', data = df, ' + ix + ', model = "between")\nsummary(m)';
      if (x.model === 'mle') return /\blag\(|\blead\(|\bdiff\(/.test(f) ? '# in R: lme4::lmer(… + (1 | ' + x.id + '), REML = FALSE), with the lags made first' : 'm <- lme4::lmer(' + f + (x.nocons ? ' - 1' : '') + ' + (1 | ' + x.id + '), data = df, REML = FALSE)\nsummary(m)' + (cl ? '   # these are the standard errors without vce(' + (cl === x.id ? 'robust' : 'cluster ' + cl) + ')' : '   # its standard errors take the expected information, Stata\'s the observed one');
@@ -1202,7 +1279,7 @@ index 55075ee..9963777 100644
      return 'd <- na.omit(df[, c(' + all.map(v => '"' + v + '"').join(', ') + ')]); ' + vs.map(v => 'd$m_' + v + ' <- ave(d$' + v + ', d$' + x.id + ')').join('; ') + '\n' + hand(f, f + vs.map(v => ' + m_' + v).join(''), 'd');
    }
 diff --git a/calculator/src/diagnostics.js b/calculator/src/diagnostics.js
-index 315cdf8..65f1e2e 100644
+index 315cdf8..c458ec7 100644
 --- a/calculator/src/diagnostics.js
 +++ b/calculator/src/diagnostics.js
 @@ -240,9 +240,16 @@
@@ -1220,12 +1297,12 @@ index 315cdf8..65f1e2e 100644
 +    // build .156: estimates replay [names]: each model's output again under its name; the active results stay as they are
 +    if (/^rep(l(ay?)?)?$/.test(sub)) {
 +      const nms = (rest ? rest.split(/\s+/) : ['.']).flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? [...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k)) : [n]), out = [], line = '-'.repeat(80); if (rest.includes(',')) return this.ceFail('estimates replay takes only the names of stored models here'); if (!nms.length) return this.ceFail('no stored models: store one with  estimates store name');
-+      for (const n of nms) { let e = null; if (n === '.') { e = this.ceE(m => this.ceFail(m)); if (!e) return true; } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); e = it.e; } const nm = n === '.' ? this.dgNameOf(e) : n; out.push('', line, nm ? 'Model ' + nm : 'Active results', line, ...this.dgAgain(e)); }
++      for (const n of nms) { let e = null; if (n === '.') { e = this.ceE(m => this.ceFail(m)); if (!e) return true; } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); e = it.e; } const nm = n === '.' ? this.dgNameOf(e) : n; out.push('', line, nm ? 'Model ' + nm : 'Active results', line, ...(L => L[0] === '' ? L : ['', ...L])(this.dgAgain(e))); }
 +      return this.ceDone(s, out.join('\n'), nms.map(n => 'summary(' + (n === '.' ? 'm' : n) + ')').join('; '), 'estimates replay');
      }
      if (/^tab(l(e)?)?$/.test(sub)) return this.dgEstTable(s, rest);
      // build .154: estimates stats m1 m2: the information criteria side by side, estat ic's table with a row for each model
-@@ -252,7 +259,16 @@
+@@ -252,13 +259,23 @@
        const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), 'AIC(' + nms.filter(k => k !== '.').join(', ') + ')', 'estimates stats'); }
      if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
      if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
@@ -1243,7 +1320,14 @@ index 315cdf8..65f1e2e 100644
    }
    // build .154: estimates table [names] [, b() se() t() p() star stats() keep() drop() eform varlabel title()] ([R] estimates table): the
    // stored models side by side, a coefficient's statistics under one another, 13 columns to a model
-@@ -273,21 +289,28 @@
+   dgEstTable(s, rest) {
+     const ci = this.cxTopComma(rest), O = this.cxOpts(ci >= 0 ? rest.slice(ci + 1) : ''), names0 = (ci >= 0 ? rest.slice(0, ci) : rest).trim().split(/\s+/).filter(Boolean), E0 = this._dgEst || new Map(), R = (x, w) => String(x).padStart(w);
+     const bad = Object.keys(O).find(k => !/^(b|se|t|p|star|stats|stat|stfmt|keep|drop|eform|varlabel|title|varwidth|modelwidth)$/.test(k)); if (bad) return this.ceFail('estimates table, ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was printed.');
++    { const q = ['b', 'se', 't', 'p', 'stfmt'].find(k => O[k] !== undefined && O[k] !== true && !/^%-?0?\d+(\.\d+)?[efg]c?$/.test(String(O[k]).trim())); if (q) return this.ceFail('invalid %format\n(' + q + '(' + O[q] + '): a number format such as %9.3f)'); }   // build .156: the format sets the width of the columns
+     if (O.star !== undefined && (O.se !== undefined || O.t !== undefined || O.p !== undefined)) return this.ceFail('option star may not be combined with options se, t, or p');
+     let names = names0.flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? (q => q.length ? q : [n])([...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k))) : [n]); const Ms = []; if (!names.length) names = ['.'];
+     for (const n of names) { if (n === '.') { const e = this.ceE(m => this.ceFail(m)); if (!e) return true; Ms.push({ n: 'Active', e }); } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); Ms.push({ n, e: it.e }); } }
+@@ -273,21 +290,28 @@
      const pick = t => String(t).trim().split(/\s+/).flatMap(x => { const v = x.replace(/^i\./i, ''), hit = list.filter(r => r.k === v || (r.c.parts || []).length === 1 && r.c.parts[0].v === v || r.c.name === v); if (!hit.length) throw new Error('coefficient ' + x + ' not found'); return hit; });
      try { if (O.keep) list = pick(O.keep); if (O.drop) { const d = new Set(pick(O.drop)); list = list.filter(r => !d.has(r)); } } catch (er) { return this.ceFail(String(er.message || er)); }
      const ef = O.eform !== undefined; if (ef) list = list.filter(r => r.k !== '_cons');
@@ -1278,6 +1362,252 @@ index 315cdf8..65f1e2e 100644
      out.push(line); const lg = star ? 'Legend: ' + star.map((v, k) => '*'.repeat(k + 1) + ' p<' + String(v).replace(/^0/, k || v ? '' : '')).join('; ') : stat.length > 1 ? 'Legend: ' + stat.map(q => q[0]).join('/') : ''; if (lg) out.push(lg.padStart(line.length));
      this._cpR = { names: names.join(' ') };
      return this.ceDone(s, out.map(l => l.replace(/\s+$/, '')).join('\n'), 'modelsummary::modelsummary(list(' + Ms.map(m => m.n + ' = ' + (m.n === 'Active' ? 'm' : m.n)).join(', ') + '))', 'estimates table · ' + Ms.length + ' model' + (Ms.length === 1 ? '' : 's'));
+diff --git a/calculator/tests/panel-a.test.mjs b/calculator/tests/panel-a.test.mjs
+index 2e8cfe6..e9b54ce 100644
+--- a/calculator/tests/panel-a.test.mjs
++++ b/calculator/tests/panel-a.test.mjs
+@@ -40,17 +40,17 @@ test('xtreg, re: Stata\'s variance components for unbalanced panels, Swamy and A
+   await coefs(c, '_b', N, [1.1133832, -0.1582382962, 0.3090889447, 0.3848502299, 0.8887692974, -0.0320357153, 2.963984477], 1e-7, 'b'); await coefs(c, '_se', N, [0.08918936259, 0.04696834885, 0.1858343175, 0.2085822032, 0.2078923618, 0.3567649006, 0.5785912822], 1e-8, 'se'); near(await val(c, 'e(sigma_u)'), 0.4096116036, 1e-8, 'sigma_u'); near(await val(c, 'e(thta_min)'), 0.105628408, 1e-8, 'theta'); near(await val(c, 'e(thta_max)'), 0.4837198916, 1e-8, 'theta');
+   assert.match(await ok(c, 'xtreg y ' + X + ', re theta'), /^-{19} theta -{20}\n {2}min {6}5% {7}median {8}95% {6}max\n0\.1056 {3}0\.1056 {5}0\.4454 {5}0\.4837 {3}0\.4837$/m);
+   await ok(c, 'xtreg y ' + X + ', re vce(robust)'); await coefs(c, '_se', N, [0.1075935592, 0.0406942266, 0.175125521, 0.1688286933, 0.1735790524, 0.3508215815, 0.5169647969], 1e-8, 'robust');
+-  await ok(c, 'xtreg y ' + X + ', re sa'); await coefs(c, '_b', N, [1.090344564, -0.1559207464, 0.3203753223, 0.3783527832, 0.8874971471, -0.04631240766, 2.9355023], 1e-7, 'sa'); await coefs(c, '_se', N, [0.08806141879, 0.04607168739, 0.1824578961, 0.2038815576, 0.203116333, 0.3826356233, 0.5728571067], 1e-8, 'sa, se'); near(await val(c, 'e(sigma_u)^2'), 0.2221372725, 1e-8, 'sa, sigma_u');
++  await ok(c, 'xtreg y ' + X + ', re sa'); await coefs(c, '_b', N, [1.08745291321, -0.15563144092, 0.32178214519, 0.3775197939, 0.88731264289, -0.04839888979, 2.93196071715], 1e-8, 'sa'); await coefs(c, '_se', N, [0.08791363197, 0.04595694234, 0.18202423816, 0.2032861853, 0.20251186594, 0.38641291258, 0.57224513521], 1e-8, 'sa, se'); near(await val(c, 'e(sigma_u)^2'), 0.2304937728, 1e-8, 'sa, sigma_u');   // build .156: Stata 19's own sa, by hand in R (the between regression unweighted, its squared residuals times T); plm's gives .2221372725
+   const t = await ok(c, 'xtreg y ' + X + ', be'); assert.match(t, /^sd\(u_i \+ avg\(e_i\.\)\) = \.\d+ +Prob > F/m); assert.match(t, /F\(6,7\) /); await coefs(c, '_b', ['x', '3.regime', '_cons'], [2.356002605, 1.892787369, -0.9119064136], 1e-8, 'be'); await coefs(c, '_se', ['x', '3.regime', '_cons'], [0.273450158, 1.628330037, 2.609457114], 1e-8, 'be, se');
+ });
+ 
+ test('xtreg, mle: lme4\'s maximum, the observed information, robust errors, lrtest; at sigma_u = 0 the least-squares fit', async () => {
+   const c = await fresh(), N = [...T, 'colony', '_cons'], t = await ok(c, 'xtreg y ' + X + ', mle'); assert.match(t, /^LR test of sigma_u=0: chibar2\(01\) = \d+\.\d\d +Prob >= chibar2 = 0\.000$/m);
+   await coefs(c, '_b', N, [1.019207498, -0.1490610926, 0.3554113858, 0.3551366066, 0.8798891155, -0.1298952905, 2.85276113], 1e-6, 'b'); await coefs(c, '_se', [...N, '/sigma_u', '/sigma_e'], [0.08370109175, 0.04183556752, 0.1662708578, 0.1833347604, 0.1822695237, 0.5455533648, 0.5637665867, 0.185792484, 0.05504631383], 1e-6, 'se'); near(await val(c, 'e(ll)'), -160.8521473, 1e-9, 'll'); near(await val(c, 'e(sigma_u)'), 0.8352599141, 1e-6, 'sigma_u'); near(await val(c, '_b[/sigma_e]'), 0.8016528994, 1e-6, 'sigma_e');
+-  assert.match(await ok(c, 'estat ic'), /\. \| +121 .* 9 /); await ok(c, 'estimates store big'); await ok(c, 'predict double um, u'); await ok(c, 'quietly summarize um if cid == 1'); near(await val(c, 'r(mean)'), 0.6326600826, 1e-6, 'u of the first country (ranef)');
++  assert.match(await ok(c, 'estat ic'), /\. \| +121 .* 9 /); await ok(c, 'estimates store big'); await ok(c, 'predict double um, u'); await ok(c, 'quietly summarize um if cid == 1'); near(await val(c, 'r(mean)'), 0.7055067840, 1e-6, 'u of the first country: the mean residual, not shrunk (build .156, S6-other:10; ranef() gives .63266)');
+   await ok(c, 'xtreg y x w, mle'); near(get(await ok(c, 'lrtest big .'), /LR chi2\(4\) = +([\d.]+)/), 27.16, 1e-3, 'lrtest'); assert.match(await ok(c, 'test x w'), /^ \( 1\) {2}\[y\]x = 0$/m);
+   await ok(c, 'xtreg y ' + X + ', mle vce(robust)'); await coefs(c, '_se', [...N, '/sigma_u', '/sigma_e'], [0.09517844048, 0.03426343759, 0.1762365312, 0.1486528264, 0.164696249, 0.402429053, 0.4746095908, 0.1605654943, 0.07309594222], 1e-6, 'robust'); await no(c, 'lrtest big .', /LR test likely invalid for models with robust vce/);
+-  await ok(c, 'generate double e0 = mod(_n, 2) + .3*x'); const t0 = await ok(c, 'xtreg e0 x, mle'); assert.match(t0, /\/sigma_u \| +0 +\. +\. +\.$/m); assert.match(t0, /chibar2\(01\) = 0\.00 +Prob >= chibar2 = 1\.000/);
++  await ok(c, 'generate double e0 = mod(_n, 2) + .3*x'); const t0 = await ok(c, 'xtreg e0 x, mle'); assert.match(t0, /\/sigma_u \| +0 +0?\.\d+ +\. +\.$/m); assert.match(t0, / rho \| {10}0 {2}\(omitted\)$/m); assert.match(t0, /chibar2\(01\) = 0\.00 +Prob >= chibar2 = 1\.000/);
+ });
+ 
+ test('xtreg, cre: the within coefficients beside the panel means; the Mundlak test, also as estat mundlak', async () => {
+@@ -65,19 +65,20 @@ test('predict after xtreg: u, e, ue and xbu, only e(sample) where Stata says so'
+   const c = await fresh(); await ok(c, 'xtreg y ' + X + ' if year < 2012, fe'); assert.match(await ok(c, 'predict xb'), /option xb assumed; fitted values/); for (const k of ['u', 'e', 'ue', 'xbu', 'stdp']) await ok(c, 'predict double p' + k + ', ' + k);
+   const N = await val(c, 'e(N)'); for (const k of ['pu', 'pe', 'pxbu']) { await ok(c, 'quietly count if !missing(' + k + ')'); assert.equal(await val(c, 'r(N)'), N, k + ' in the estimation sample only'); } await ok(c, 'quietly count if !missing(pue)'); assert.ok(await val(c, 'r(N)') > N, 'ue outside it too');
+   await ok(c, 'generate double d1 = abs(pu + pe - pue)'); await ok(c, 'generate double d2 = abs(y - pxbu - pe)'); for (const k of ['d1', 'd2']) { await ok(c, 'quietly summarize ' + k); assert.ok(await val(c, 'r(max)') < 1e-9, k); }
+-  const d = await fresh(); await ok(d, 'xtreg y ' + X + ', fe'); await ok(d, 'predict double u, u'); await ok(d, 'quietly summarize u if cid == 2'); near(await val(d, 'r(mean)'), -0.6551282048, 1e-8, 'u of the second country (fixef)'); await no(d, 'predict r, residuals', /^option residuals not allowed/); await ok(d, 'regress y x'); await no(d, 'predict u2, u', /^option u not allowed/);
++  const d = await fresh(); await ok(d, 'xtreg y ' + X + ', fe'); await ok(d, 'predict double u, u'); await ok(d, 'quietly summarize u if cid == 2'); near(await val(d, 'r(mean)'), -0.6551282048, 1e-8, 'u of the second country (fixef)'); await ok(d, 'predict double r, residuals'); await ok(d, 'predict double ue1, ue'); await ok(d, 'generate double q0 = r - ue1'); await ok(d, 'summarize q0'); near(1 + await val(d, 'r(max)') - await val(d, 'r(min)'), 1, 1e-15, 'residuals is taken as ue (build .156: Stata 19 accepts it)'); await no(d, 'predict r1, d', /^option d not allowed/); await ok(d, 'regress y x'); await no(d, 'predict u2, u', /^option u not allowed/);
+   await ok(d, 'xtreg y ' + X + ', re'); await ok(d, 'predict double ur, u'); await ok(d, 'predict double er, ue'); await ok(d, 'quietly summarize er if cid == 1 & !missing(ur)'); const m = await val(d, 'r(mean)'), n = await val(d, 'r(N)'); await ok(d, 'quietly summarize ur if cid == 1'); near(await val(d, 'r(mean)'), m * n * 0.4096116036 ** 2 / (n * 0.4096116036 ** 2 + 0.8189686813 ** 2), 1e-7, 'the mean residual shrunk');
+ });
+ 
+ test('test, lincom, margins and the tables use t after fe and be, z after re; margins from the averages equal those row by row', async () => {
+-  const c = await fresh(); await ok(c, 'xtreg y ' + X + ', fe'); assert.match(await ok(c, 'testparm i.regime'), /F\( {2}2, {3}102\) =/); assert.match(await ok(c, 'lincom x - w'), /P>\|t\|/); const m1 = await ok(c, 'margins regime, at(x=(-1 1))'); assert.match(m1, /^Model VCE: Conventional$/m); assert.match(m1, /P>\|t\|/);
++  const c = await fresh(); await ok(c, 'xtreg y ' + X + ', fe'); assert.match(await ok(c, 'testparm i.regime'), /F\( {2}2, {3}102\) =/); assert.match(await ok(c, 'lincom x - w'), /P>\|t\|/); const m1 = await ok(c, 'margins regime, at(x=(-1 1))'); assert.match(m1, /^Model VCE: Conventional$/m); assert.match(m1, /P>\|z\|/);   // build .156: margins uses z after every xtreg
++ 
+   assert.match(await ok(c, 'margins, at(colony=1)'), /\(not estimable\)/, 'a predictor that does not vary within the panels'); assert.match(await ok(c, 'margins'), /_cons \| +\d/); assert.match(await ok(c, 'pwcompare regime, effects'), /3 vs 1 +\| +\.8664372/);
+   const strip = t => t.replace(/^.*margins.*$/m, ''); for (const cmd of ['xtreg y c.x##i.regime c.w#c.w left, fe', 'xtreg y c.x##i.regime left, re', 'xtreg y x w left, cre']) { await ok(c, cmd); for (const m of [/regime/.test(cmd) ? 'margins regime, at(x=(-1 0 1)) at((p25) x)' : 'margins, at(x=(-1 1))', 'margins, dydx(*)', 'margins, dydx(x) over(region)', 'margins, atmeans']) { const a = await ok(c, m); c._ceE.lin1 = false; const b = await ok(c, m); c._ceE.lin1 = true; assert.equal(strip(a), strip(b), cmd + ' · ' + m); } }
+   await ok(c, 'xtreg y ' + X); assert.match(await ok(c, 'test x = w'), /chi2\( {2}1\) =/); assert.match(await ok(c, 'margins, dydx(x)'), /P>\|z\|/); assert.match(await ok(c, 'xtreg, level(90)'), /\[90% conf\. interval\]/); assert.doesNotMatch(await ok(c, 'xtreg'), /^note:/m);
+ });
+ 
+ test('hausman reads any two stored models: against plm::phtest, sigmamore, sigmaless, constant, equations() and its warnings', async () => {
+-  const c = await fresh(); await ok(c, 'xtreg y ' + X + ', fe'); await ok(c, 'estimates store fixed'); await ok(c, 'xtreg y ' + X + ', re sa'); let t = await ok(c, 'hausman fixed .'); near(await val(c, 'r(chi2)'), -29.98955208, 1e-6, 'phtest, which prints the absolute value'); assert.equal(await val(c, 'r(df)'), 5);
++  const c = await fresh(); await ok(c, 'xtreg y ' + X + ', fe'); await ok(c, 'estimates store fixed'); await ok(c, 'xtreg y ' + X + ', re sa'); let t = await ok(c, 'hausman fixed .'); near(await val(c, 'r(chi2)'), -30.08798814, 1e-6, 'by hand in R with the variance components of Stata\'s sa; phtest, with plm\'s own, has 29.98955'); assert.equal(await val(c, 'r(df)'), 5);
+   await ok(c, 'xtreg y ' + X + ', re'); await ok(c, 'estimates store random_effects'); t = await ok(c, 'hausman fixed random_effects'); near(await val(c, 'r(chi2)'), -30.76891943, 1e-6, 'a negative statistic');
+   assert.match(t, /^ {13}\| {5}fixed {5}random_eff~s {4}Difference {7}Std\. err\.$/m); assert.match(t, /^chi2\(5\) = \(b-B\)'\[\(V_b-V_B\)\^\(-1\)\]\(b-B\)\n {8}= -30\.77\n\nWarning: chi2 < 0 ==> model fitted on these data\n {9}fails to meet/m);
+   t = await ok(c, 'hausman fixed random_effects, sigmamore'); near(await val(c, 'r(chi2)'), 26.29525763, 1e-6, 'sigmamore'); assert.match(t, /^ {4}chi2\(5\) = \(b-B\)'.*\n {12}= {2}26\.30\nProb > chi2 = 0\.0001$/m); assert.match(t, /^ {6}regime \|\n {10}2 {2}\| /m); await ok(c, 'hausman fixed random_effects, sigmaless'); near(await val(c, 'r(chi2)'), 33.04374252, 1e-6, 'sigmaless');
+@@ -99,17 +100,17 @@ test('estimates store, restore, table and stats, ereturn list and e() after xtre
+ 
+ test('what xtreg refuses, in Stata\'s words, and unusual samples', async () => {
+   const n = await open(Buffer.from(CSV), 'panel.csv'); await no(n, 'xtreg y x, fe', /^panel variable not set/); const c = await fresh();
+-  await no(c, 'xtreg', /^last estimates not found/); await no(c, 'xtreg y x, fe re', /only one of/); await no(c, 'xtreg y x, fe theta', /^option theta not allowed/); await no(c, 'xtreg y x, re noconstant', /^option noconstant not allowed/); await no(c, 'xtreg y x, fe absorb(year)', /^option absorb\(\) is not available with xtreg, fe here/); await no(c, 'xtreg y x, fe vce(cluster left)', /^panels are not nested within clusters/); await no(c, 'xtreg y x, fe vce(dkraay nwest 3)', /^variable nwest not found/); await no(c, 'xtreg y x, be vce(robust)', /not allowed/); await no(c, 'xtreg y x, fe vce(bootstrap)', /vce\(bootstrap\) is not available/); await no(c, 'xtreg y x [aw=wt], re', /^weights not allowed/); await no(c, 'xtreg y x [aw=w], fe', /^weight must be constant within cid/); await no(c, 'xtreg y x, zzz', /^option zzz not allowed/); await no(c, 'xtreg y nosuch, fe', /^variable nosuch not found/);
++  await no(c, 'xtreg', /^last estimates not found/); await no(c, 'xtreg y x, fe re', /only one of/); await no(c, 'xtreg y x, fe theta', /^option theta not allowed/); await no(c, 'xtreg y x, re noconstant', /^option noconstant not allowed/); await no(c, 'xtreg y x, re absorb(year)', /^option absorb\(\) not allowed\n\(absorb goes with xtreg, fe\)/); await no(c, 'xtreg y x, fe absorb(c.w)', /^factor-variable and time-series operators not allowed/); await no(c, 'xtreg y x, fe absorb(cid)', /^cid is the panel variable/); await no(c, 'xtreg y x, fe vce(cluster left)', /^panels are not nested within clusters/); await no(c, 'xtreg y x, fe vce(dkraay nwest 3)', /^variable nwest not found/); await no(c, 'xtreg y x, be vce(robust)', /not allowed/); await no(c, 'xtreg y x, fe vce(bootstrap)', /vce\(bootstrap\) is not available/); await no(c, 'xtreg y x [aw=wt], re', /^weights not allowed/); await no(c, 'xtreg y x [aw=w], fe', /^weight must be constant within cid/); await no(c, 'xtreg y x, zzz', /^option zzz not allowed/); await no(c, 'xtreg y nosuch, fe', /^variable nosuch not found/);
+   if (!c.xlPa) await no(c, 'xtreg y x, pa', /not available here/);
+-  await no(c, 'xtreg y x w left if cid < 4, re', /^insufficient observations/); const t = await ok(c, 'xtreg y x if cid == 1, fe'); assert.match(t, /sigma_u \| +\.$/m); await no(c, 'xtreg y x if cid == 9, fe', /^insufficient observations/); await no(c, 'xtreg y x if year == 2005, mle', /one observation/);
+-  const z = await ok(c, 'xtreg y, fe'); assert.match(z, /^ {5}Between = {6}\. /m); assert.match(z, /Prob > F +=          \.$/m); await ok(c, 'xtreg y, re'); await ok(c, 'xtreg y, mle'); await ok(c, 'xtreg y colony, fe'); await ok(c, 'xtreg y x, fe i(region)'); await no(c, 'xtreg y i.cid, be', /^insufficient observations/); assert.match(await ok(c, 'xtreg y x i.left c.left, be'), /omitted because of collinearity/);
++  await no(c, 'xtreg y x w left if cid < 4, re', /^insufficient observations/); const t = await ok(c, 'xtreg y x if cid == 1, fe'); assert.doesNotMatch(t, /sigma_u|rho|corr\(|Between/); assert.match(t, /sigma_e \| +\.\d/); await no(c, 'xtreg y x if cid == 9, fe', /^insufficient observations/); await no(c, 'xtreg y x if year == 2005, mle', /one observation/);
++  const z = await ok(c, 'xtreg y, fe'); assert.doesNotMatch(z, /Overall|Between = +\./); assert.match(z, /^ +max = +\d+$/m); assert.match(z, /Prob > F +=          \.$/m); await ok(c, 'xtreg y, re'); await ok(c, 'xtreg y, mle'); await ok(c, 'xtreg y colony, fe'); await ok(c, 'xtreg y x, fe i(region)'); await no(c, 'xtreg y i.cid, be', /^insufficient observations/); assert.match(await ok(c, 'xtreg y x i.left c.left, be'), /omitted because of collinearity/);
+   const r = await runDo(c, 'xtset cid year\nforeach v in x w {\n  quietly xtreg y `v\', fe\n  display "`v\'" %7.3f _b[`v\'] %7.3f e(r2_w)\n}\ncapture xtreg y x, fe vce(cluster left)\ndisplay _rc\nbysort colony: xtreg y x, fe'); assert.equal(r.error, ''); assert.match(r.text, /^x +0?\.\d+ +0?\.\d+$/m); assert.match(r.text, /^498$/m); assert.equal((r.text.match(/Fixed-effects \(within\)/g) || []).length, 2);
+ });
+ 
+ test('e() after xtreg holds what Stata 19 kept, name by name and in its order (the run of part 5)', async () => {
+   const D = new URL('./stata-cert/', import.meta.url), R = loadRun(new URL('results/stata19-2026-12-22-part5', D).pathname).results.get('S5-mod-xtreg'), cs = JSON.parse(fs.readFileSync(new URL('part5-cases.json', D), 'utf8')).find(c => c.id === 'S5-mod-xtreg'), c = await open(fs.readFileSync(new URL('data/' + cs.data, D)), cs.data); let n = 0;
+   for (let k = 0; k < cs.commands.length; k++) { const q = cs.commands[k], r = await run(c, typeof q === 'string' ? q : q.cmd); assert.equal(r.error || '', ''); if (!/^xtreg/.test(typeof q === 'string' ? q : q.cmd)) continue;
+-    const st = (R.get(k) || []).filter(x => x.kind === 'e' && Number.isFinite(x.v)), m = c.cqEres(), hid = ['r2_c', 'rc', 'ui', 'rank_mb', 'df_r_mb']; assert.ok(st.length > 15);
++    const st = (R.get(k) || []).filter(x => x.kind === 'e' && Number.isFinite(x.v)), m = c.cqEres(), hid = ['r2_c', 'ui', 'rank_mb', 'df_r_mb']; assert.ok(st.length > 15);
+     assert.deepEqual(Object.keys(m), st.map(x => x.name).filter(x => !hid.includes(x)), 'step ' + k);   // hid: left out here, since [XT] xtreg does not name them
+     for (const x of st) if (!hid.includes(x.name)) { n++; assert.ok(Math.abs(m[x.name] - x.v) <= 1e-9 * Math.max(1e-300, Math.abs(x.v)), 'step ' + k + ' e(' + x.name + '): Stata ' + x.v + ', here ' + m[x.name]); } }
+   assert.ok(n > 120, n + ' numbers');
+diff --git a/calculator/tests/panel-c.test.mjs b/calculator/tests/panel-c.test.mjs
+index 6e8811c..7cce1c8 100644
+--- a/calculator/tests/panel-c.test.mjs
++++ b/calculator/tests/panel-c.test.mjs
+@@ -83,8 +83,8 @@ test('predict and margins: each model\'s own default, the delta-method errors of
+   await ok(c, 'predict double q0, pr0(0)'); await ok(c, 'predict double q1, pr0(1,.)'); await ok(c, 'generate double qq = q0 + q1'); near(await mean('qq'), 1, 1e-12, 'pr0(0) and pr0(1,.) add to 1'); await ok(c, 'predict double r0, iru0'); await ok(c, 'predict double r1, nu0'); await ok(c, 'generate double r2 = r1/pop - r0'); near(1 + await mean('r2'), 1, 1e-12, 'nu0 is iru0 times the exposure');
+   // the gamma model and the fixed-effects one predict the index by default
+   await ok(c, 'quietly xtpoisson events gdp polity, exposure(pop)'); assert.match(await ok(c, 'margins'), /^Expression: Linear prediction, predict\(\)$/m); await ok(c, 'quietly xtlogit war gdp polity oil, fe'); assert.match(await ok(c, 'predict double pc if e(sample)'), /\(option pc1 assumed; probability of success given one success within group\)/); await ok(c, 'egen double sp = total(pc), by(country)'); await ok(c, 'summarize sp if e(sample)'); near(await val(c, 'r(min)'), 1, 1e-9, 'pc1 adds to 1 in each group');
+-  // oil has no coefficient in the fixed-effects model: the mean prediction cannot be estimated, the effect of gdp on the index can
+-  assert.match(await ok(c, 'margins'), /Pr\(war\|fixed effect is 0\), predict\(pu0\)[\s\S]*\(not estimable\)/); assert.match(await ok(c, 'margins, dydx(gdp) predict(xb)'), /gdp \| {2}-\.3532522 {3}\.2224403/);
++  // oil has no coefficient in the fixed-effects model: it stays at its mean, so the mean prediction has a value (build .156, S6-omitted:12); at another value it has none
++  assert.match(await ok(c, 'margins'), /Pr\(war\|fixed effect is 0\), predict\(pu0\)[\s\S]*_cons \| +\.\d/); assert.match(await ok(c, 'margins, at(oil=1)'), /\(not estimable\)/); assert.match(await ok(c, 'margins, dydx(gdp) predict(xb)'), /gdp \| {2}-\.3532522 {3}\.2224403/);
+   await ok(c, 'quietly xtlogit war gdp polity, pa'); assert.match(await ok(c, 'predict mu1'), /\(option mu assumed; Pr\(war != 0\)\)/); const t = await ok(c, 'margins'); assert.match(t, /^Model VCE: Conventional$/m); assert.match(t, /^Expression: Pr\(war != 0\), predict\(\)$/m);
+ });
+ 
+diff --git a/calculator/tests/panel-review-ra.test.mjs b/calculator/tests/panel-review-ra.test.mjs
+index 4303fa4..b5472d3 100644
+--- a/calculator/tests/panel-review-ra.test.mjs
++++ b/calculator/tests/panel-review-ra.test.mjs
+@@ -104,8 +104,8 @@ test('fewer clusters than coefficients: the test of the model is a dot, never Na
+ 
+ test('Tests ▾ Panel random effects: the logged Stata code gives the page\'s coefficients (panels of different lengths; random effects of the years)', async () => {
+   const c = await openCsv(TXT), info = c.asCatalog().find(i => i.id === 'panel_re'), page = async (effects) => { c.asOpen('panel_re'); c.asSet({ fields: { y: ['y'], predictors: ['x', 'w'], subject: ['country'], time: ['year'] }, options: { ...info.options, effects } }); const pk = c.asPacket(info, c.state.analysisPages.panel_re), r = c._E.gmRun(pk).tables.find(t => /infer/.test(t.title)).rows, st = c.asCmdIf(info, pk).stata; if (effects !== 'twoways') { const d = await runDo(c, st); assert.equal(d.error, '', effects); } return { r, st }; };
+-  let q = await page('individual'); assert.match(q.st, /^xtreg y x w, re sa vce\(cluster country_c\)$/m); near(await val(c, '_b[x]'), q.r[1][1], 1e-7, 'x'); near(await val(c, '_b[w]'), q.r[2][1], 1e-7, 'w'); near(await val(c, '_b[_cons]'), q.r[0][1], 1e-7, '_cons');
+-  q = await page('time'); assert.match(q.st, /^xtset year$/m); near(await val(c, '_b[x]'), q.r[1][1], 1e-7, 'random years: x'); near(await val(c, '_b[w]'), q.r[2][1], 1e-7, 'random years: w');
++  let q = await page('individual'); assert.match(q.st, /^xtreg y x w, re sa vce\(cluster country_c\)$/m); assert.match(q.st, /^\* panels of different lengths: Stata's sa/m); near(await val(c, '_b[x]'), q.r[1][1], 1e-3, 'x'); near(await val(c, '_b[w]'), q.r[2][1], 1e-3, 'w'); near(await val(c, '_b[_cons]'), q.r[0][1], 1e-3, '_cons');   // build .156: the Stata 19 run showed that Stata's sa is not quite plm's; the code says so
++  q = await page('time'); assert.match(q.st, /^xtset year$/m); near(await val(c, '_b[x]'), q.r[1][1], 1e-3, 'random years: x'); near(await val(c, '_b[w]'), q.r[2][1], 1e-3, 'random years: w');
+   q = await page('twoways'); assert.match(q.st, /^\* and an indicator for each year: another model/m);
+   const b = await openCsv(csv(R0.filter(o => o.id !== 3 && o.w !== '').filter(o => ![2, 5].includes(o.id)), ['id', 'year', 'y', 'x', 'w'])); b.asOpen('panel_re'); b.asSet({ fields: { y: ['y'], predictors: ['x', 'w'], subject: ['id'], time: ['year'] } }); assert.match(b.asCmdIf(info, b.asPacket(info, b.state.analysisPages.panel_re)).stata, /^xtreg y x w, re vce\(cluster id\)$/m, 'equal lengths need no sa');
+ });
+@@ -118,7 +118,8 @@ test('xtset on a repeated country-year: a few repeats are rows to look at; many
+ test('marginsplot, yline(0): drawn; look options are named; estimates table and replay say what is stored', async () => {
+   const c = await fresh(); await ok(c, 'xtreg y c.x##c.w, fe'); await ok(c, 'margins, dydx(x) at(w=(4 5 6))'); assert.match(await ok(c, 'marginsplot, yline(0) scheme(s1mono)'), /Variables that uniquely identify margins: w\nnote: scheme\(\) is not drawn here/); await no(c, 'marginsplot, foo(1)', /marginsplot, foo\(1\) is not available here/);
+   const svg = c.rgMgSvg({ xCat: false, grid: [1, 2], series: [{ label: '', pts: [{ x: 1, y: 3, plo: 2, phi: 4 }, { x: 2, y: 5, plo: 4, phi: 6 }] }] }, { pl: { ci: 'bars', draw: 'lp', w: 720, h: 420, pal: 'sendero', yline: '0' }, xName: 'w', byName: '', bv: null, model: '', ylab: 'Effects' }); assert.match(JSON.stringify(svg), /"strokeDasharray":"5 4"/);
+-  await no(c, 'estimates table fe', /^estimation result fe not found\n\(store a model with {2}estimates store fe/); await ok(c, 'estimates store m1'); await no(c, 'estimates table fe', /\(stored: m1\)$/); await no(c, 'estimates replay m1', /estimates restore name/); await no(c, 'contrast d', /unrecognized\n\(testparm i\.g/);
++  await no(c, 'estimates table fe', /^estimation result fe not found\n\(store a model with {2}estimates store fe/); await ok(c, 'estimates store m1'); await no(c, 'estimates table fe', /\(stored: m1\)$/); assert.match(await ok(c, 'estimates replay m1'), /^Model m1$[^]*Fixed-effects \(within\) regression/m);   // build .156
++  await no(c, 'contrast d', /unrecognized\n\(testparm i\.g/);
+ });
+ 
+ test('the logged R code keeps the rows of the if and in, e(sample) and the lags (each line was run in R 4 and gave the console\'s numbers)', async () => {
+diff --git a/calculator/tests/panel-review-rc.test.mjs b/calculator/tests/panel-review-rc.test.mjs
+index 25cd40f..5c35e8c 100644
+--- a/calculator/tests/panel-review-rc.test.mjs
++++ b/calculator/tests/panel-review-rc.test.mjs
+@@ -46,7 +46,8 @@ test('abbreviations and names of options as the manual gives them', async () =>
+   const c = await fresh(); await ok(c, 'generate byte hi = y > 1.5'); await ok(c, 'generate byte one = 1');
+   for (const s of ['xtreg y x, re th', 'xtreg y x, be w', 'xtreg y x, fe ef', 'xtreg y x, fe cl(cid)', 'xtreg y x, fe r', 'xtreg y x, i(cid) fe', 'xtreg y x, mle nocons', 'xtreg y x, pa c(ind) s(x2) nolog', 'xtlogit hi x, intp(8) intm(gh)', 'xtlogit hi x, intm(m) nocons', 'xtpoisson events x, ir', 'xtgee hi x, f(b) li(p) nolog', 'xtgee y x, f(gau) li(i) c(exc) nolog', 'xtgee events x, f(p) ef le(90) nolog', 'clogit hi x, gr(cid) or', 'clogit hi x, strata(cid)', 'xtpcse y x, c(a) het', 'xtpcse y x, i l(90)', 'xtgls y x, p(h)', 'xtdes', 'xttrans regime, f']) await ok(c, s);
+   for (const [s, re] of [['xtreg y x, mle nocon', /^option nocon not allowed/], ['xtreg y x, FE', /^option FE not allowed/], ['xtreg y x, fe foo(2)', /^option foo\(\) not allowed/], ['xtlogit hi x, foo', /^option foo not allowed/], ['xtgee y x, correlation(exc)', /^option correlation\(\) not allowed/], ['xtpcse y x, fe', /^option fe not allowed/], ['xtgls y x, foo', /^option foo not allowed/]]) await no(c, s, re, 198);
+-  await no(c, 'Xtreg y x, fe', /^command Xtreg is unrecognized/, 199); await no(c, 'REGRESS y x', /^command REGRESS is unrecognized/, 199); { const r = await run(c, 'MASS::polr(factor(regime) ~ x, data = df)'); assert.doesNotMatch(r.error, /unrecognized/, 'an R call in capitals'); } await no(c, 'iis cid', /^command iis is unrecognized\n\(an old name: {2}xtset id year/, 199);
++  await no(c, 'Xtreg y x, fe', /^command Xtreg is unrecognized/, 199); await no(c, 'REGRESS y x', /^command REGRESS is unrecognized/, 199); { const r = await run(c, 'MASS::polr(factor(regime) ~ x, data = df)'); assert.doesNotMatch(r.error, /unrecognized/, 'an R call in capitals'); } assert.match(await ok(c, 'iis'), /^i\(\) is /m);   // build .156: iis and tis still run in Stata 19
++ 
+   await ok(c, 'xtreg y x, fe'); await ok(c, 'estimates store a'); await ok(c, 'xtreg y x, re'); await ok(c, 'estimates store b'); await same(c, 'hausman a b, sig', 'hausman a b, sigmamore'); await ok(c, 'hausman a b, tcon(one) teff(two) c');
+ });
+ 
+@@ -114,7 +115,7 @@ test('r() and e(): what an estimation command leaves, xtset, and the names the m
+ 
+ test('predict and margins refuse what the manual refuses, in Stata\'s words', async () => {
+   const c = await fresh(); await ok(c, 'generate byte hi = y > 1.5'); await ok(c, 'xtreg y x w, fe');
+-  await no(c, 'predict r1, residuals', /^option residuals not allowed/, 198); await no(c, 'predict r1, U', /^option U not allowed/, 198); await no(c, 'predict r1, foo', /^option foo not allowed$/, 198); await no(c, 'predict', /new variable name/, 100); await no(c, 'margins, predict(u)', /^prediction is a function of possibly stochastic quantities other than e\(b\)/, 498); await no(c, 'margins, predict(foo)', /^option foo not allowed/, 198);
++  assert.match(await ok(c, 'predict rr1, residuals'), /the option ue/); await no(c, 'predict r1, U', /^option U not allowed/, 198); await no(c, 'predict r1, foo', /^option foo not allowed$/, 198); await no(c, 'predict', /new variable name/, 100); await no(c, 'margins, predict(u)', /^prediction is a function of possibly stochastic quantities other than e\(b\)/, 498); await no(c, 'margins, predict(foo)', /^option foo not allowed/, 198);
+   await ok(c, 'xtreg y x i.region, re'); await no(c, 'estat ic', /^likelihood information not found in last estimation results/, 321); await no(c, 'margins r.region', /contrasts are not available/, 198);
+   await ok(c, 'xtgee y x, nolog'); await no(c, 'predict r1, u', /^option u not allowed/, 198); assert.match(await ok(c, 'estat wcor, c'), /Error structure: exchangeable/); await ok(c, 'xtpcse y x, het'); await no(c, 'predict r1, residuals', /^option residuals not allowed/, 198); await ok(c, 'xtlogit hi x'); await no(c, 'predict r1, mu', /^option mu not allowed/, 198);
+ });
+diff --git a/calculator/tests/part6-6a.test.mjs b/calculator/tests/part6-6a.test.mjs
+new file mode 100644
+index 0000000..d3cfd9d
+--- /dev/null
++++ b/calculator/tests/part6-6a.test.mjs
+@@ -0,0 +1,93 @@
++// Build .156, part 6a: xtreg and what follows it, hausman, margins and stored models as the Stata 19 run of part 6 has them:
++//   node --test calculator/tests/part6-6a.test.mjs
++// tests/stata-cert-part6.test.mjs compares with that run itself. Here the same rules on other data: a made-up panel of 12 units with
++// gaps, one of them seen 4 times, against R 4 (lm with an indicator for each unit and year, lme4, and the formulas by hand).
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { open, run } from './validation/runner.mjs';
++
++function panel() {
++  let s = 60171; const u = () => { s = (s * 48271) % 2147483647; return s / 2147483647; }, z = () => Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()), L = ['id,yr,area,name,y,x,w,v,fixed,ev,wt'], r = (q, d) => String(+q.toFixed(d));
++  for (let c = 1; c <= 12; c++) { const a = 1.5 * z(), ar = 1 + c % 4, fx = c % 5 === 0 ? 1 : 0; for (let t = 2001; t <= 2010; t++) { const keep = u(), x = 0.6 * a + z(), w = 5 + z() + 0.1 * (t - 2001), v = z(), y = 2 + a + 0.7 * x - 0.3 * w + 0.2 * v - 0.5 * fx + 0.25 * Math.sin(t) + 0.8 * z(), ev = Math.max(0, Math.round(1.5 + 0.8 * x + z())); if (keep < 0.15 || c === 7 && t > 2004) continue; L.push([c, t, ar, 'unit' + c, r(y, 3), r(x, 3), r(w, 2), r(v, 3), fx, ev, 1 + c % 3].join(',')); } }
++  return L.join('\n') + '\n';
++}
++const CSV = panel(), fresh = async () => { const c = await open(Buffer.from(CSV), 'units.csv'); assert.equal((await run(c, 'xtset id yr')).error, ''); return c; };
++const ok = async (c, cmd) => { const r = await run(c, cmd); assert.equal(r.error, '', cmd); return r.text; };
++const no = async (c, cmd, re) => { const r = await run(c, cmd); assert.match(r.error, re, cmd); assert.doesNotMatch(r.error, /undefined|is not a function|Cannot read|NaN/, cmd); };
++const val = async (c, ex) => Number((await ok(c, 'display %21.0g ' + ex)).trim().split('\n')[0]);
++const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b)), what + ': ' + a + ' for ' + b);
++const all = async (c, list, tol, what) => { for (const [k, v] of list) near(await val(c, k), v, tol, what + ' ' + k); };
++
++test('xtreg, fe absorb(): lm with the indicators of the units and the years; Stata\'s F of the units and the one that keeps the years', async () => {
++  const c = await fresh(); const t = await ok(c, 'xtreg y x w, fe absorb(yr)');
++  await all(c, [['_b[x]', 0.583357787674], ['_b[w]', -0.398423089526], ['_b[_cons]', 1.90631314511], ['_se[x]', 0.0864470806426], ['_se[w]', 0.0879903654919], ['e(sigma_u)', 1.41108284995], ['e(sigma_e)', 0.743200923042], ['e(corr)', 0.464064477768], ['e(r2_b)', 0.787083522319], ['e(r2_o)', 0.517274590784], ['e(F_f)', 21.2788366726], ['e(k_absorb)', 22], ['e(df_r)', 79], ['e(df_m)', 22]], 1e-9, 'absorb(yr)');
++  assert.match(t, /^-{26}\nAbsorbed variable \| Levels\n-{18}\+-{7}\n {15}yr \| {5}10\n-{26}\n-{78}$/m); assert.match(t, /^F test that all u_i=0: F\(11, 79\) = 21\.28 +Prob > F = 0\.0000$/m); assert.match(t, /F\(11, 79\) = 20\.14, {2}Prob > F = 0\.0000\)$/m);
++  assert.match(await ok(c, 'ereturn list'), /e\(absvar\) : "id yr"/); for (const s of ['xb', 'u', 'd', 'e', 'ue', 'xbu', 'xbd']) await ok(c, 'predict double p' + s + ', ' + s);
++  await ok(c, 'generate double k1 = abs(y - pxb - pu - pd - pe) + abs(pue - pu - pd - pe) + abs(pxbu - pxb - pu) + abs(pxbd - pxb - pd)'); await ok(c, 'summarize k1'); assert.ok(await val(c, 'r(max)') < 1e-13, 'the parts add up'); await ok(c, 'summarize pe'); near(await val(c, 'r(sd)'), 0.657293139155, 1e-9, 'e'); near(await val(c, 'pe[1]'), 0.209972872353, 1e-9, 'e of the first row');
++  await ok(c, 'xtreg y x w, fe absorb(yr) vce(cluster id)'); await all(c, [['_se[x]', 0.0618575701555], ['_se[w]', 0.083850350166]], 1e-9, 'clustered: the factor counts the years');
++  await ok(c, 'xtreg y x w [aw=wt], fe absorb(yr)'); await all(c, [['_b[x]', 0.563206144551], ['_b[w]', -0.360665655971], ['_se[x]', 0.0833673408748], ['_se[w]', 0.0861208375487]], 1e-9, 'aweights');
++  for (const m of ['', ', cimmino', ', halperin']) { await ok(c, 'xtreg y x w, fe absorb(yr ev' + m + ')'); await all(c, [['_b[x]', 0.674639972059], ['_b[w]', -0.409251569547], ['_se[x]', 0.0951137033825], ['_se[w]', 0.0881463112555], ['e(df_r)', 75]], 1e-9, 'absorb(yr ev' + m + ')'); }
++  const u = await ok(c, 'xtreg y x w, fe absorb(yr) nouitest'); assert.doesNotMatch(u, /sigma_u|F test|corr\(/); const g = await ok(c, 'xtreg y x w, fe nosigmau'); assert.doesNotMatch(g, /sigma_u|corr\(/); assert.match(g, /F test that all u_i=0/);
++  await no(c, 'xtreg y x w, fe absorb(yr) vce(hc2)', /may not be combined with absorb\(\)/); await no(c, 'xtreg y x w, fe absorb(nosuch)', /^variable nosuch not found/); await no(c, 'xtreg y x w, fe absorb(i.yr)', /^factor-variable and time-series operators not allowed/); await no(c, 'xtreg y x w, fe absorb(yr, foo)', /^option foo not allowed/); await no(c, 'xtreg y x, re absorb(yr)', /^option absorb\(\) not allowed/); await no(c, 'xtreg y x, fe absorb', /absorb/);
++});
++
++test('xtreg, fe vce(hc2): each cluster\'s residuals times (I - H)^(-1/2), also for clusters that hold several units; the refusals beside it', async () => {
++  const c = await fresh(); const t = await ok(c, 'xtreg y x w, fe vce(hc2)'); assert.match(t, /\| {13}Robust HC2$/m); await all(c, [['_se[_cons]', 0.351034499722], ['_se[x]', 0.0699697810063], ['_se[w]', 0.0646216278601], ['e(df_r)', 11]], 1e-9, 'hc2');
++  assert.match(await ok(c, 'margins'), /^Model VCE: Robust HC2$/m); await ok(c, 'xtreg y x w, fe vce(hc2 area)'); await all(c, [['_se[_cons]', 0.353509737513], ['_se[x]', 0.0557265025228], ['_se[w]', 0.0643692045293], ['e(df_r)', 3]], 1e-9, 'hc2 area');
++  await no(c, 'xtreg y x w, re vce(hc2)', /^vcetype hc2 not allowed/); await no(c, 'xtreg y x w, fe vce(hc3)', /^vcetype hc3 not allowed/); await no(c, 'xtreg y x w, fe vce(dkraay 3)', /^3 invalid name/); await no(c, 'xtreg y x w, re vce(dkraay 3)', /^vcetype dkraay not allowed/); await no(c, 'xtreg y x w, fe vce(cluster id yr)', /^panels are not nested within clusters\ncluster variable yr/); await no(c, 'xtreg y x w, fe vce(cluster id area)', /one cluster variable at a time/); await no(c, 'xtreg y x w [aw=wt], fe vce(hc2)', /with weights is not available/);
++});
++
++test('xtreg, re sa with units of different lengths: the regression of the means unweighted, its squared residuals times T', async () => {
++  const c = await fresh(); await ok(c, 'xtreg y x w, re sa'); near(await val(c, 'e(sigma_u)^2'), 0.229563305681, 1e-9, 'sigma_u'); await all(c, [['_b[_cons]', 1.53557789827], ['_b[x]', 0.845940321323], ['_b[w]', -0.314382990498], ['_se[_cons]', 0.611741484173], ['_se[x]', 0.099405076843], ['_se[w]', 0.105931041455]], 1e-9, 'sa');
++  const r = await run(c, 'xtreg y x w, re sa'); assert.match(r.added.map(d => c.cmdText(d, 'r')).join('\n'), /sum\(Tb \* residuals\(b\)\^2\)/);
++});
++
++test('few clusters: the model test of xtreg needs as many clusters less 1 as slopes; regress counts the constant too', async () => {
++  const c = await fresh(); assert.match(await ok(c, 'xtreg y x w v, fe vce(cluster area)'), /F\(3, 3\) +=      99\.81$/m); near(await val(c, 'e(F)'), 99.8094635134, 1e-8, 'F'); near(await val(c, 'e(p)'), 0.00167224630957, 1e-7, 'p'); assert.equal(await val(c, 'e(rank)'), 3);
++  assert.match(await ok(c, 'xtreg y x w v, re vce(cluster area)'), /Wald chi2\(3\) +=    +\d+\.\d\d$/m); assert.match(await ok(c, 'xtreg y x w v ev, fe vce(cluster area)'), /F\(3, 3\) +=          \.$/m); assert.match(await ok(c, 'xtreg y x w v ev, re vce(cluster area)'), /Wald chi2\(3\) +=          \.$/m); assert.match(await ok(c, 'regress y x w v, vce(cluster area)'), /F\(2, 3\) +=          \.$/m);
++});
++
++test('weights: R2 overall and corr(u_i, Xb) of fe are unweighted; the N of mle with iweights is the number of rows', async () => {
++  const c = await fresh(); for (const w of ['aw', 'fw', 'pw']) { await ok(c, 'xtreg y x w [' + w + '=wt], fe'); await all(c, [['e(r2_o)', 0.547552155697], ['e(corr)', 0.501137904132]], 1e-9, w); }
++  await ok(c, 'xtreg y x w [iw=wt], mle nolog'); assert.equal(await val(c, 'e(N)'), 102);
++});
++
++test('xtreg, mle: u is the plain mean residual; at sigma_u = 0 its error, rho omitted and 4 parameters', async () => {
++  const c = await fresh(); await ok(c, 'xtreg y x w, mle nolog'); await all(c, [['_b[_cons]', 1.71823042066], ['_b[x]', 0.668624388105], ['_b[w]', -0.35218498225]], 1e-6, 'lmer'); await ok(c, 'predict double u, u'); await ok(c, 'summarize u if id == 1'); near(await val(c, 'r(mean)'), -1.48522349317, 1e-6, 'u'); assert.match(await ok(c, 'ereturn list'), /e\(predict\) : "xtrefe_p"/);
++  await ok(c, 'quietly areg y x, absorb(id)'); await ok(c, 'predict double r, residuals'); const t = await ok(c, 'xtreg r x, mle nolog'); const s = await val(c, 'e(sigma_e)'); near(Number(/^ +\/sigma_u \| {10}0 +(\S+) +\. +\.$/m.exec(t)[1]), s / Math.sqrt(102), 1e-6, 'sigma_e/sqrt(N)'); assert.match(t, /^ {9}rho \| {10}0 {2}\(omitted\)$/m); assert.match(await ok(c, 'estat ic'), /\| +102 +\S+ +\S+ +4 /);
++  const g = await ok(c, 'xtreg r x, re'); assert.match(g, /Within {2}= 0\.0000/); assert.match(g, /Between = 0\.0000/);
++});
++
++test('xtreg, cre: corr() is that of x_it b with the sum of the unit means, the formula of the manual in the note', async () => {
++  const c = await fresh(); const t = await ok(c, 'xtreg y x w, cre'); near(await val(c, 'e(corr)'), 0.473568176773, 1e-9, 'corr'); assert.match(t, /^corr\(xit_vars\*b, xt_means\*γ\) = 0\.4736 /m); assert.match(t, /the manual's formula, x_it b with the means times γ, gives 0\.\d{4}\)$/m); assert.match(await ok(c, 'ereturn list'), /e\(marginsok\) : "default xb"[^]*e\(predict\) : "xtrecre_p"/);
++  const u = await ok(c, 'xtreg y x, cre'); assert.match(u, /γ\) = 1\.0000|γ\) = 0\.\d{4}/);
++});
++
++test('one unit; no predictors', async () => {
++  const c = await fresh(); const t = await ok(c, 'xtreg y x if id == 1, fe'); assert.doesNotMatch(t, /corr\(|Prob > F|Between|sigma_u|rho/); assert.match(t, /sigma_e \|/); assert.match(t, /^ +F\(1, 7\) += +\d+\.\d\d\n-{78}$/m);
++  const z = await ok(c, 'xtreg y, fe'); assert.doesNotMatch(z, /Overall/); assert.match(z, /Within {2}= 0\.0000/);
++});
++
++test('margins: z after every xtreg; 0 (omitted); lags under their variable; an omitted predictor of a fixed-effects count model at its mean', async () => {
++  const c = await fresh(); await ok(c, 'xtreg y x w fixed, fe'); let t = await ok(c, 'margins, dydx(*)'); assert.match(t, / z {4}P>\|z\|/); const m = /^ +x \| +\S+ +\S+ +\S+ +\S+ +(\S+) +(\S+)$/m.exec(t); near(Number(m[1]), 0.626058022136 - 1.959963985 * 0.0865003527844, 1e-6, 'lower limit'); assert.match(t, /^ +fixed \| {10}0 {2}\(omitted\)$/m); assert.match(await ok(c, 'lincom x - w'), /P>\|t\|/); assert.match(await ok(c, 'margins'), /_cons \| +-?\d*\.\d/); assert.match(await ok(c, 'margins, at(fixed=1)'), /\(not estimable\)/); await ok(c, 'margins, dydx(x) post'); assert.match(await ok(c, 'lincom x'), /P>\|z\|/);
++  await ok(c, 'xtreg y x w, be'); assert.match(await ok(c, 'margins, dydx(x)'), /P>\|z\|/);
++  await ok(c, 'xtreg y x L.x w, re'); t = await ok(c, 'margins, dydx(*)'); assert.match(t, /^ {11}x \|\n {9}--\. \| +\S+.*\n {9}L1\. \| +\S+.*\n {13}\|\n {11}w \| /m);
++  await ok(c, 'xtpoisson ev x fixed, fe nolog'); t = await ok(c, 'margins'); const q = /_cons \| +(\S+) +(\S+)/.exec(t); near(Number(q[1]), 0.431841279632 * -0.207205882353, 1e-6, 'x at its mean'); near(Number(q[2]), 0.106238146129 * 0.207205882353, 1e-5, 'its error'); assert.match(await ok(c, 'margins, at(fixed=0)'), /\(not estimable\)/);
++});
++
++test('predict, residuals after fe is y - xb and says so; d and xbd only after absorb()', async () => {
++  const c = await fresh(); await ok(c, 'xtreg y x w, fe'); assert.match(await ok(c, 'predict double r, residuals'), /the option ue/); await ok(c, 'predict double q, ue'); await ok(c, 'generate double k = abs(r - q)'); await ok(c, 'summarize k'); assert.equal(await val(c, 'r(max)'), 0); await no(c, 'predict d1, d', /^option d not allowed/); await ok(c, 'xtreg y x w, re'); await no(c, 'predict r2, residuals', /^option residuals not allowed/);
++});
++
++test('stored models: hausman names the active one, estimates replay, dir and table', async () => {
++  const c = await fresh(); await ok(c, 'xtreg y x w, fe'); await ok(c, 'estimates store zfix'); await ok(c, 'xtreg y x w, re'); assert.match(await ok(c, 'hausman zfix'), /\| +zfix +\. +Difference/); await ok(c, 'estimates store arnd'); let t = await ok(c, 'hausman zfix .'); assert.match(t, /\| +zfix +arnd +Difference/);
++  t = await ok(c, 'estimates dir'); assert.ok(t.indexOf('zfix') < t.indexOf('arnd'), 'in the order they were stored'); await ok(c, 'xtreg y x w, be'); await ok(c, 'estimates store btw'); t = await ok(c, 'estimates dir'); assert.match(t, /^-{80}$/m); assert.match(t, /^ +btw \| xtreg +y +3 {2}Between regression \(regression on\n {13}\| {33}group means\)$/m);
++  t = await ok(c, 'estimates replay zfix arnd'); assert.match(t, /^-{80}\nModel zfix\n-{80}\n\nFixed-effects/m); assert.match(t, /^Model arnd\n-{80}\n\nRandom-effects GLS/m); assert.match(await ok(c, 'display e(model)'), /^be$/m); await no(c, 'estimates replay nosuch', /^estimation result nosuch not found/); await ok(c, 'regress y x'); await ok(c, 'estimates store ols'); await ok(c, 'xtreg y x w, fe'); assert.match(await ok(c, 'estimates replay ols'), /Model ols\n-{80}\n\n +Source/); assert.match(await ok(c, 'estimates replay'), /^Active results$/m);
++  t = await ok(c, 'estimates table zfix arnd, b(%8.2f) se(%8.2f) stats(N sigma_e)'); assert.match(t, /^ {4}Variable \| {3}zfix {7}arnd/m); assert.match(t, /^ {11}x \| {5}0\.63 {7}0\.\d\d/m); assert.match(t, /^ {5}sigma_e \| {5}0\.77/m); assert.match(t, /^ {11}N \| {6}102 {8}102/m); await no(c, 'estimates table zfix, b(9.3f)', /^invalid %format/);
++  await ok(c, 'xtreg y x L.x i.fixed w, re'); await ok(c, 'estimates store lg'); t = await ok(c, 'estimates table lg'); assert.match(t, /^ {11}x \|\n {9}--\. \| +\S+ *\n {9}L1\. \| +\S+ *\n {13}\|\n {5}1\.fixed \| +\S+/m);
++});
++
++test('iis and tis set and say the panel and the time variable; i() of a text variable; r() of xtset', async () => {
++  const c = await fresh(); assert.match(await ok(c, 'iis'), /^i\(\) is id$/m); assert.match(await ok(c, 'tis'), /^t\(\) is yr$/m); await ok(c, 'iis area'); assert.match(await ok(c, 'xtset'), /Panel variable: area/); await ok(c, 'iis id'); await ok(c, 'tis yr'); assert.match(await ok(c, 'xtset'), /Panel variable: id[^]*Time variable: yr/); await no(c, 'iis nosuch', /^variable nosuch not found/); await no(c, 'iis name', /^string variables not allowed/);
++  await no(c, 'xtreg y x, fe i(name)', /^warning: existing panel variable is not name\nstring variables not allowed in varlist;\nname is a string variable/); assert.match(await ok(c, 'xtreg y x, fe i(area)'), /^warning: existing panel variable is not area/m); await ok(c, 'xtset id yr'); const t = await ok(c, 'return list'); assert.match(t, /r\(unit1\) : "\."/); assert.doesNotMatch(t, /r\(unit\)/);
++});
+diff --git a/calculator/tests/stata-cert.test.mjs b/calculator/tests/stata-cert.test.mjs
+index fc0d8d7..a6ed92f 100644
+--- a/calculator/tests/stata-cert.test.mjs
++++ b/calculator/tests/stata-cert.test.mjs
+@@ -19,7 +19,7 @@ for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async (
+   let n = 0, ok = 0, exact = 0, boots = 0, lines = 0, same = 0; const bad = [], refused = [], loose = [], boot = [], layout = [];
+   for (const r of out) for (const s of r.steps || []) {
+     const id = r.id + ':' + s.k, supported = r.status !== 'gap';
+-    if (s.printed && !s.random && supported) { n += s.printed.n; ok += s.printed.ok; const op = known.open.steps[id], left = op ? s.printed.bad.filter(b => Number(b.stata) !== Number(op.stata)) : s.printed.bad; if (op && left.length === s.printed.bad.length) bad.push(id + ' ' + s.cmd + ' — the number listed as open (' + op.stata + ') agrees now: take it out of known-differences.json');
++    if (s.printed && !s.random && supported) { n += s.printed.n; ok += s.printed.ok; const left = s.printed.bad;
+       if (left.length && !explained.has(id)) bad.push(id + ' ' + s.cmd + ' — ' + left.slice(0, 3).map(b => b.where + ': Stata ' + b.stata + ', calculator ' + b.calc).join('; ')); }
+     if (s.layout && !s.random && supported) { lines += s.layout.n; same += s.layout.n - s.layout.stata.length - s.layout.digits.length; if (s.layout.stata.length && !known.layout.steps[id]) layout.push(id + ' ' + s.cmd + ' — Stata prints |' + s.layout.stata[0] + '|' + (s.layout.calc[0] ? ', the calculator |' + s.layout.calc[0] + '|' : '')); }   // build .153: every line, character by character
+     if (s.exact && !s.random) { exact++; if (s.exact.maxB > 1e-6 && !explained.has(id)) loose.push(id + ' ' + s.cmd + ' — e(b) differs by ' + s.exact.maxB.toExponential(2) + ' (' + s.exact.worst.name + ')');
 diff --git a/calculator/tests/stata-cert/compare.mjs b/calculator/tests/stata-cert/compare.mjs
 index fc320ba..f07dc82 100644
 --- a/calculator/tests/stata-cert/compare.mjs
@@ -1291,3 +1621,112 @@ index fc320ba..f07dc82 100644
  // build .153: Stata's lines without an identical one in the calculator's output, and the calculator's lines left over.
  // A line whose only difference is the digits of a number, in the same columns, is counted apart (digits): the numbers are
  // compared by compareText, with the explained differences of known-differences.json
+diff --git a/calculator/tests/stata-cert/known-differences.json b/calculator/tests/stata-cert/known-differences.json
+index 1ec135c..2a1792d 100644
+--- a/calculator/tests/stata-cert/known-differences.json
++++ b/calculator/tests/stata-cert/known-differences.json
+@@ -44,15 +44,6 @@
+    "TS-2:4"
+   ]
+  },
+- "open": {
+-  "why": "One printed number whose cause is not known. Everything else in the step is still compared, and the test fails if the number starts to agree (then take it out).",
+-  "steps": {
+-   "XT-xtreg-8:1": {
+-    "stata": ".3941",
+-    "why": "corr(xit_vars*b, xt_means*γ) after xtreg, cre (build .155): the manual's formula, the correlation of x_it b with the panel means times γ over the observations, is .3502 here and in R; Stata prints .3941 (and .5474 for .4569 in the Stata News example). About 20 million other readings were tried (other coefficients, weights, transformed variables, separate samples for the covariance and the deviations) and none gives both numbers. The console says so under the table; no other number depends on it."
+-   }
+-  }
+- },
+  "layout": {
+   "why": "Lines Stata prints that the calculator does not print the same way (build .153: every line of every run is compared, character by character; a line that differs only in the digits of a number is counted with the numbers).",
+   "steps": {
+@@ -170,9 +161,23 @@
+  },
+  "part6": {
+   "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
+-  "numbers": {},
+-  "exact": {},
+-  "lines": {},
++  "numbers": {
++   "S6-hausman:6": "r(chi2) differs in the 13th digit: the difference of two variance matrices is inverted, which costs some digits; the printed table agrees.",
++   "S6-other:6": "Convergence: the coefficients agree to 1e-8 and the standard errors to 1e-4, as when Stata takes the information matrix one Newton step before the maximum (where the coefficients agree to 1e-15 so do the errors). At the maximum they are, in R too, .80568542 for lgdp, 7.4262035 for _cons and .89875126 for /sigma_u, as printed here.",
++   "S6-other:12": "Convergence: the coefficients agree to 1e-8 and the standard errors to 1e-4, as when Stata takes the information matrix one Newton step before the maximum (where the coefficients agree to 1e-15 so do the errors). At the maximum they are, in R too, .80718376 for lgdp, 7.5080397 for _cons and .90958681 for /sigma_u, as printed here.",
++   "S6-zero:6": "Convergence, as in S6-other:6: Stata's standard errors are 5e-5 from the closed forms sigma_e/sqrt(2N) = .1188091 for /sigma_e and sigma_e/sqrt(N) = .1680214 for /sigma_u, which the calculator prints.",
++   "S6-zero:8": "The outcome is a within residual, so its panel means are 0 but for rounding errors of 1e-16: the between coefficients (3e-18), their t statistics and the R2 describe that rounding, which no two programs share."
++  },
++  "exact": {
++   "S6-other:6": "Convergence of the information matrix of xtreg, mle (see numbers).",
++   "S6-other:12": "Convergence of the information matrix of xtreg, mle (see numbers).",
++   "S6-zero:6": "Convergence of the information matrix of xtreg, mle (see numbers).",
++   "S6-zero:8": "Coefficients of 3e-18 and 2e-16: rounding errors (see numbers)."
++  },
++  "lines": {
++   "S6-fe:22": "e(r2_a), e(ll) and e(corr) differ only in the 16th digit of a double, where Stata's last digits are zeros and are not printed.",
++   "S6-re:12": "Four numbers differ only in the 15th or 16th digit of a double, where the last digit is a zero and is not printed."
++  },
+   "refused": {},
+   "accepted": {}
+  }
+diff --git a/calculator/tests/step6-final-tsst.test.mjs b/calculator/tests/step6-final-tsst.test.mjs
+index 6a09b4e..035c2f5 100644
+--- a/calculator/tests/step6-final-tsst.test.mjs
++++ b/calculator/tests/step6-final-tsst.test.mjs
+@@ -30,7 +30,7 @@ test('the log keeps the model line of a variable that is dropped later', async (
+ test('one-letter codes of %td; and / or in a condition; the header of svy: mean and of a clustered xtreg', async () => {
+   const c = await open(); assert.equal((await out(c, 'display %tdCYND td(22dec2026)')).trim(), '20261222'); assert.equal((await out(c, 'display %tdCY-N-D td(02jan2026)')).trim(), '2026-01-02'); assert.equal((await out(c, 'display %tdDDmonCCYY td(02jan2026)')).trim(), '02jan2026');
+   await no(c, 'sum y if g == 1 and x > 3', /unexpected "and": & is and, \| is or/); await out(c, 'gen w = 20 + y/3\nsvyset id [pw=w]'); assert.match(await out(c, 'svy: mean y'), /Population size = 1,\d{3}\.\d/);
+-  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y x i.g i.t, fe vce(cluster u)'), /F\(3, 4\)\s+=\s+\.\n/);
++  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y x i.g i.t, fe vce(cluster u)'), /F\(4, 4\)\s+=\s+\.\n/);   // build .156: clusters less 1 (S6-terms:12)
+ });
+ test('estimates table names a factor before the continuous variable, as the regression table does', async () => {
+   const c = await open(); await out(c, 'regress y c.x##i.g'); await out(c, 'estimates store a'); assert.match(await out(c, 'estimates table a'), /g#c\.x|g#\|\n\s+c\.x/); await out(c, 'estimates store ab'); assert.match(await out(c, 'est tab a*, b(%7.3f)'), /\sa\s+ab/);
+diff --git a/calculator/tests/validation/cases/panel/XT-xtreg-8.json b/calculator/tests/validation/cases/panel/XT-xtreg-8.json
+index e45f8e4..aa6f61c 100644
+--- a/calculator/tests/validation/cases/panel/XT-xtreg-8.json
++++ b/calculator/tests/validation/cases/panel/XT-xtreg-8.json
+@@ -12,7 +12,7 @@
+     "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, cre"
+   ],
+   "status": "ok",
+-  "note": "The numbers are those of the Stata 19 log of this command (the manual prints the same). NOT compared: corr(xit_vars*b, xt_means*γ), 0.3941 in Stata. The formula the manual gives, corr(x_it b, xbar_i γ) over the observations, is 0.3502 here (checked in R), and no variant tried gives Stata's number.",
++  "note": "The numbers are those of the Stata 19 log of this command (the manual prints the same). corr(xit_vars*b, xt_means*γ) = 0.3941 is the correlation of x_it b with the plain sum of the panel means of all the predictors, γ left out (build .156); the manual's formula gives 0.3502, which the console says under the table.",
+   "expect": [
+     {
+       "after": 1,
+@@ -27,7 +27,8 @@
+         "max": "15",
+         "Wald chi2(10)": "5984.86",
+         "Prob > chi2": "0.0000",
+-        "chi2(8)": "151.6234"
++        "chi2(8)": "151.6234",
++        "corr(xit_vars*b, xt_means*γ)": "0.3941"
+       },
+       "rows": {
+         "grade": [
+diff --git a/calculator/tests/validation/cases/panel/XT-xtreg-9.json b/calculator/tests/validation/cases/panel/XT-xtreg-9.json
+index 49b6037..08b02d3 100644
+--- a/calculator/tests/validation/cases/panel/XT-xtreg-9.json
++++ b/calculator/tests/validation/cases/panel/XT-xtreg-9.json
+@@ -13,6 +13,19 @@
+     "generate county = runiformint(1,3200)",
+     "xtreg ln_w age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure not_smsa south, fe absorb(county)"
+   ],
+-  "status": "gap",
+-  "note": "xtreg, fe absorb() is refused by name. The example also draws county at random with runiformint()."
++  "status": "ok",
++  "random": true,
++  "note": "county is drawn at random with runiformint(), so only what does not depend on it is compared: the sample. The numbers of absorb() are checked in S6-dkraay:4 (the Stata 19 run) and tests/part6-6a.test.mjs.",
++  "expect": [
++    {
++      "after": 3,
++      "values": {
++        "Number of obs": "28,093",
++        "Number of groups": "4,699",
++        "min": "1",
++        "avg": "6.0",
++        "max": "15"
++      }
++    }
++  ]
+ }

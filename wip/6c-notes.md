@@ -18,3 +18,8 @@
 - xlMax in production (commit). Left: gamma (not concave), S6-logit-re:18 robust se of lnsig2u off by 1.8e-6 (which points do the scores use?), chi2 of gamma robust (all coefs), known-differences, tests, doc.
 - done: known-differences, older tests (panel-c, panel-review-rc), 3 validation notes. To do: width of wcor cells, tests/part6-6c.test.mjs, doc.md, final report. Ask: xtpoisson, trace hessian (not concave step), gamma vce(cluster), poisson non-count note.
 - SOLVED the non-concave step: eigenvectors of -H; positive ones: Newton; the rest: steepest ascent, length so that g'step = .0025*|ll| (t = .0025|ll|/|gS|^2). Both cases (multiplier 2.5000003e-3). Put into xlMax with an edge() for variances at 0; with O.on transform to the original coordinates first.
+
+# rebuild (26 December)
+- Everything above is implemented again. Two details the notes lacked: the start is tau_last - .1 also when tau reaches .8 without a fall (union logit starts at .7); a full step that does not help is halved at most 13 times and the last one is taken (fits both union logit models to 1e-9 / 2e-9; more or fewer halvings give 5e-9 to 3e-7).
+- hausman's "obtained from xtlogit" left to 6a (its doc has it): e(cmd2) is on the model.
+- helpers: s.sh 'regex' [step] = build + side.mjs; c.sh "what" = commit + save; hv.mjs = halving rules; tr.mjs = trace of xlMax; r/*.R.
