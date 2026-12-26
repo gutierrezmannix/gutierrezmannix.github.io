@@ -1,5 +1,5 @@
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index 25b67ca..648ea67 100644
+index 25b67ca..b13b8a2 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
 @@ -13283,6 +13283,43 @@ class Component extends DCLogic {
@@ -8,7 +8,7 @@ index 25b67ca..648ea67 100644
    }
 +  // build .156: Stata's own road to the maximum, for the models with random effects and the conditional ones. A Newton step; if the log
 +  // likelihood rises, longer ones (1.125, 1.375, 1.875 … times the step) as long as each does better than the one before; if it does
-+  // not, halves. It ends when g'(-H)⁻¹g < 1e-5 and either the log likelihood changes by less than 1e-7 or no coefficient by more than
++  // not, halves (13 at most: the last one is then taken, as small as it is). It ends when g'(-H)⁻¹g < 1e-5 and either the log likelihood changes by less than 1e-7 or no coefficient by more than
 +  // 1e-6 (relative differences). f(θ, Hessian?, move the points?) gives ll, g and H. The points move, at every evaluation of adaptive
 +  // quadrature points, until the log likelihood changes by less than 1e-6 of itself from one iteration to the next. Where the log
 +  // likelihood is not concave (Stata's log says so) the step is Newton's along the eigenvectors of -H with positive eigenvalues, and
@@ -26,11 +26,11 @@ index 25b67ca..648ea67 100644
 +    for (let it = 1; it <= 300; it++) {
 +      const st = iv ? stp(iv, cur.g) : hyb(cur); if (!st) return null; const at = l => th.map((v, j) => v + l * st[j]), ev = l => f(at(l), false, ad).ll; let l = 1, ll = ev(1);
 +      if (ll > cur.ll) for (let d = 0.125; d < 1e6; d *= 2) { const q = ev(l + d); if (!(q > ll)) break; l += d; ll = q; }
-+      else { let h = 0; while (!(ll > cur.ll) && h++ < 40) { l /= 2; ll = ev(l); } if (!(ll > cur.ll)) l = 0; }
-+      const p = cur.ll, b0 = bk(th), db = bk(st); th = at(l); cur = f(th, true, ad); if (!Number.isFinite(cur.ll) || edge && edge(th)) return null; iv = inv(cur.H); if (!l && !iv) return null;
++      else for (let h = 0; !(ll > cur.ll) && h < 13; h++) { l /= 2; ll = ev(l); }
++      const p = cur.ll, b0 = bk(th), db = bk(st); th = at(l); cur = f(th, true, ad); if (!Number.isFinite(cur.ll) || edge && edge(th)) return null; iv = inv(cur.H); const was = ad, none = !(ll > p);
 +      if (Math.abs(cur.ll - p) < 1e-6 * Math.abs(p)) ad = false; if (!iv) continue;
 +      let tol = 0; for (let j = 0; j < K; j++) tol = Math.max(tol, Math.abs(l * db[j]) / (1 + Math.abs(b0[j]))); const nr = dot(stp(iv, cur.g), cur.g);
-+      if ((Math.abs(cur.ll - p) < 1e-7 * (1 + Math.abs(p)) || tol < 1e-6) && nr < 1e-5) return { th, ...cur, conv: true, it }; if (!l) return null;
++      if ((Math.abs(cur.ll - p) < 1e-7 * (1 + Math.abs(p)) || tol < 1e-6) && nr < 1e-5) return { th, ...cur, conv: true, it }; if (none && !was) return null;   // no step helps although the points stay
 +    }
 +    return null;
 +  }
@@ -55,10 +55,10 @@ index 25b67ca..648ea67 100644
 -  // them from there on; its iteration log is the same, and its coefficients differ from these in the 6th or 7th digit)
 -  xlQuadFit(P, b0, M, plain, O) {
 +  // the fit. build .156: from the pooled coefficients and sigma²_u = tau/(1 - tau), with tau = 0.1, 0.2 … 0.8 as long as the log
-+  // likelihood (nonadaptive points; ll0, the pooled one, at 0) grows, the way Stata takes (xlMax). Where that finds no maximum: the best
++  // likelihood (nonadaptive points; ll0, the pooled one, at 0) grows, and then one back, the way Stata takes (xlMax). Where that finds no maximum: the best
 +  // share of variance rho among 0.1, 0.2 …, and Newton's method to full convergence with the points moved until they stay
 +  xlQuadFit(P, b0, M, plain, O, ll0) {
-+    { const f = this.xlQuadF(P, M, plain), fg = this.xlQuadF(P, M, true), K = P.k + 1; let t = 0, top = ll0 === undefined ? -Infinity : ll0; for (let r = 1; r < 9; r++) { const u = fg([...b0, Math.log(r / (10 - r))], false).ll; if (!(u > top)) break; top = u; t = r; } t = Math.max(t, 1);
++    { const f = this.xlQuadF(P, M, plain), fg = this.xlQuadF(P, M, true), K = P.k + 1; let t = 0, top = ll0 === undefined ? -Infinity : ll0; for (let r = 1; r < 9; r++) { const u = fg([...b0, Math.log(r / (10 - r))], false).ll; t = r; if (!(u > top)) break; top = u; } t = Math.max(t - 1, 1);
 +      const r0 = this.xlMax((th, h, ad) => f(th, h, ad && !plain), Float64Array.from([...b0, Math.log(t / (10 - t))]), O, x => x[K - 1] < -14); if (r0) return { ...r0, S: () => f(r0.th, false, false, true).S }; }
      const v1 = P.fam === 'logit' ? Math.PI * Math.PI / 3 : 1, f0 = this.xlQuadF(P, M, true), f = this.xlQuadF(P, M, plain), K = P.k + 1; let best = null;
      for (let r = 1; r < 10; r++) { const s2 = v1 * r / (10 - r), u = f0([...b0, Math.log(s2)], false).ll; if (best && !(u > best.ll)) break; if (Number.isFinite(u)) best = { ll: u, ls: Math.log(s2) }; }
@@ -104,7 +104,7 @@ index 25b67ca..648ea67 100644
      if (kind) { const sc = f(r.th, false, true).S; if (fw && wg) sc.forEach((u, q) => { for (let j = 0; j < k; j++) u[j] /= Math.sqrt(wg[q]); }); const q = this.xlSand(iv.inv, sc, P, D, kind === 'cluster' ? vc.v : id, id, on('nonest', 6), fw && wg ? wg.reduce((t, v) => t + v, 0) : 0); V = q.V; G = [q.G]; clv = [kind === 'cluster' ? vc.v : id]; }
      const e = { cmd: cnt ? 'xtpoisson' : 'clogit', ...(cmd === 'xtlogit' ? { cmd2: 'xtlogit' } : {}), model: cl ? '' : 'fe', title: cl ? 'Conditional (fixed-effects) logistic regression' : cnt ? 'Conditional fixed-effects Poisson regression' : 'Conditional fixed-effects logistic regression', depvar: D.dep, ...this.ceMakeE(D, O.back(r.th), O.var(V)), N, df_r: 0, ll: r.ll, ll0: cnt ? NaN : f(new Float64Array(k), false).ll, rank: iv.rank, family: cnt ? 'poisson' : 'binomial', link: cnt ? 'log' : 'logit', sample: D.sample, w: D.w ? D.wfull : null, wtype: fw ? 'fweight' : D.w ? 'pweight' : '', vce: kind ? cl ? 'cluster' : kind : 'oim', vcetype: kind ? 'Robust' : '', G, clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: [...D.notes, ...notes], N_drop: dropN, N_group_drop: dropG, multiple: multi ? 'multiple' : '' };
 diff --git a/calculator/src/console-xtl.js b/calculator/src/console-xtl.js
-index e69ed16..3a9857d 100644
+index e69ed16..f8b2a8b 100644
 --- a/calculator/src/console-xtl.js
 +++ b/calculator/src/console-xtl.js
 @@ -90,6 +90,43 @@
@@ -113,7 +113,7 @@ index e69ed16..3a9857d 100644
    }
 +  // build .156: Stata's own road to the maximum, for the models with random effects and the conditional ones. A Newton step; if the log
 +  // likelihood rises, longer ones (1.125, 1.375, 1.875 … times the step) as long as each does better than the one before; if it does
-+  // not, halves. It ends when g'(-H)⁻¹g < 1e-5 and either the log likelihood changes by less than 1e-7 or no coefficient by more than
++  // not, halves (13 at most: the last one is then taken, as small as it is). It ends when g'(-H)⁻¹g < 1e-5 and either the log likelihood changes by less than 1e-7 or no coefficient by more than
 +  // 1e-6 (relative differences). f(θ, Hessian?, move the points?) gives ll, g and H. The points move, at every evaluation of adaptive
 +  // quadrature points, until the log likelihood changes by less than 1e-6 of itself from one iteration to the next. Where the log
 +  // likelihood is not concave (Stata's log says so) the step is Newton's along the eigenvectors of -H with positive eigenvalues, and
@@ -131,11 +131,11 @@ index e69ed16..3a9857d 100644
 +    for (let it = 1; it <= 300; it++) {
 +      const st = iv ? stp(iv, cur.g) : hyb(cur); if (!st) return null; const at = l => th.map((v, j) => v + l * st[j]), ev = l => f(at(l), false, ad).ll; let l = 1, ll = ev(1);
 +      if (ll > cur.ll) for (let d = 0.125; d < 1e6; d *= 2) { const q = ev(l + d); if (!(q > ll)) break; l += d; ll = q; }
-+      else { let h = 0; while (!(ll > cur.ll) && h++ < 40) { l /= 2; ll = ev(l); } if (!(ll > cur.ll)) l = 0; }
-+      const p = cur.ll, b0 = bk(th), db = bk(st); th = at(l); cur = f(th, true, ad); if (!Number.isFinite(cur.ll) || edge && edge(th)) return null; iv = inv(cur.H); if (!l && !iv) return null;
++      else for (let h = 0; !(ll > cur.ll) && h < 13; h++) { l /= 2; ll = ev(l); }
++      const p = cur.ll, b0 = bk(th), db = bk(st); th = at(l); cur = f(th, true, ad); if (!Number.isFinite(cur.ll) || edge && edge(th)) return null; iv = inv(cur.H); const was = ad, none = !(ll > p);
 +      if (Math.abs(cur.ll - p) < 1e-6 * Math.abs(p)) ad = false; if (!iv) continue;
 +      let tol = 0; for (let j = 0; j < K; j++) tol = Math.max(tol, Math.abs(l * db[j]) / (1 + Math.abs(b0[j]))); const nr = dot(stp(iv, cur.g), cur.g);
-+      if ((Math.abs(cur.ll - p) < 1e-7 * (1 + Math.abs(p)) || tol < 1e-6) && nr < 1e-5) return { th, ...cur, conv: true, it }; if (!l) return null;
++      if ((Math.abs(cur.ll - p) < 1e-7 * (1 + Math.abs(p)) || tol < 1e-6) && nr < 1e-5) return { th, ...cur, conv: true, it }; if (none && !was) return null;   // no step helps although the points stay
 +    }
 +    return null;
 +  }
@@ -160,10 +160,10 @@ index e69ed16..3a9857d 100644
 -  // them from there on; its iteration log is the same, and its coefficients differ from these in the 6th or 7th digit)
 -  xlQuadFit(P, b0, M, plain, O) {
 +  // the fit. build .156: from the pooled coefficients and sigma²_u = tau/(1 - tau), with tau = 0.1, 0.2 … 0.8 as long as the log
-+  // likelihood (nonadaptive points; ll0, the pooled one, at 0) grows, the way Stata takes (xlMax). Where that finds no maximum: the best
++  // likelihood (nonadaptive points; ll0, the pooled one, at 0) grows, and then one back, the way Stata takes (xlMax). Where that finds no maximum: the best
 +  // share of variance rho among 0.1, 0.2 …, and Newton's method to full convergence with the points moved until they stay
 +  xlQuadFit(P, b0, M, plain, O, ll0) {
-+    { const f = this.xlQuadF(P, M, plain), fg = this.xlQuadF(P, M, true), K = P.k + 1; let t = 0, top = ll0 === undefined ? -Infinity : ll0; for (let r = 1; r < 9; r++) { const u = fg([...b0, Math.log(r / (10 - r))], false).ll; if (!(u > top)) break; top = u; t = r; } t = Math.max(t, 1);
++    { const f = this.xlQuadF(P, M, plain), fg = this.xlQuadF(P, M, true), K = P.k + 1; let t = 0, top = ll0 === undefined ? -Infinity : ll0; for (let r = 1; r < 9; r++) { const u = fg([...b0, Math.log(r / (10 - r))], false).ll; t = r; if (!(u > top)) break; top = u; } t = Math.max(t - 1, 1);
 +      const r0 = this.xlMax((th, h, ad) => f(th, h, ad && !plain), Float64Array.from([...b0, Math.log(t / (10 - t))]), O, x => x[K - 1] < -14); if (r0) return { ...r0, S: () => f(r0.th, false, false, true).S }; }
      const v1 = P.fam === 'logit' ? Math.PI * Math.PI / 3 : 1, f0 = this.xlQuadF(P, M, true), f = this.xlQuadF(P, M, plain), K = P.k + 1; let best = null;
      for (let r = 1; r < 10; r++) { const s2 = v1 * r / (10 - r), u = f0([...b0, Math.log(s2)], false).ll; if (best && !(u > best.ll)) break; if (Number.isFinite(u)) best = { ll: u, ls: Math.log(s2) }; }
@@ -208,3 +208,25 @@ index e69ed16..3a9857d 100644
      const iv = this.ceInvsym(r.H.map(q => Array.from(q, v => -v))), N = fw ? D.w.reduce((t, v) => t + v, 0) : P.n, kind = vc.kind || (sp.wt === 'pw' ? 'robust' : ''); let V = iv.inv, G = null, clv = null; if (iv.rank < k) throw new Error('convergence not achieved\n(the information matrix has no inverse: the predictors are collinear within the groups or separate the outcomes)');
      if (kind) { const sc = f(r.th, false, true).S; if (fw && wg) sc.forEach((u, q) => { for (let j = 0; j < k; j++) u[j] /= Math.sqrt(wg[q]); }); const q = this.xlSand(iv.inv, sc, P, D, kind === 'cluster' ? vc.v : id, id, on('nonest', 6), fw && wg ? wg.reduce((t, v) => t + v, 0) : 0); V = q.V; G = [q.G]; clv = [kind === 'cluster' ? vc.v : id]; }
      const e = { cmd: cnt ? 'xtpoisson' : 'clogit', ...(cmd === 'xtlogit' ? { cmd2: 'xtlogit' } : {}), model: cl ? '' : 'fe', title: cl ? 'Conditional (fixed-effects) logistic regression' : cnt ? 'Conditional fixed-effects Poisson regression' : 'Conditional fixed-effects logistic regression', depvar: D.dep, ...this.ceMakeE(D, O.back(r.th), O.var(V)), N, df_r: 0, ll: r.ll, ll0: cnt ? NaN : f(new Float64Array(k), false).ll, rank: iv.rank, family: cnt ? 'poisson' : 'binomial', link: cnt ? 'log' : 'logit', sample: D.sample, w: D.w ? D.wfull : null, wtype: fw ? 'fweight' : D.w ? 'pweight' : '', vce: kind ? cl ? 'cluster' : kind : 'oim', vcetype: kind ? 'Robust' : '', G, clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: [...D.notes, ...notes], N_drop: dropN, N_group_drop: dropG, multiple: multi ? 'multiple' : '' };
+diff --git a/calculator/tests/stata-cert/compare.mjs b/calculator/tests/stata-cert/compare.mjs
+index fc320ba..dd7adef 100644
+--- a/calculator/tests/stata-cert/compare.mjs
++++ b/calculator/tests/stata-cert/compare.mjs
+@@ -45,7 +45,7 @@ function pairsOf(line, out) {
+     const name = norm(line.slice(k + 1, j + 1)); if (name && /^[A-Za-z]/.test(name) && !out.has(name)) out.set(name, plain(val));
+   }
+ }
+-const SKIP = /^\s*(Iteration \d+|Refining|Fitting|Computing|Performing|Calculating|note:|Note:|Warning)|P>\||conf\. interval\]|\[\d+% conf/i;
++const SKIP = /^\s*(Iteration \d+|(?:tau|rho) =\s+\d\.\d\s+Log likelihood|Refining|Fitting|Computing|Performing|Calculating|note:|Note:|Warning)|P>\||conf\. interval\]|\[\d+% conf/i;
+ // the rows (label@n → numbers, "name = value" pairs taken out) and the pairs of a printed output
+ export function rowsOf(text) {
+   const rows = new Map(), pairs = new Map(), seen = new Map();
+@@ -131,7 +131,7 @@ export function compareBoot(st, L) {
+   return out;
+ }
+ // the lines of an output that carry it: no blank lines, no iteration log, no spaces at the end
+-export const layoutLines = t => String(t || '').split('\n').map(s => s.replace(/\s+$/, '')).filter(x => x.trim() && !/^\s*(Iteration \d+|Refining|Fitting|Computing|Performing|Calculating|Getting|Optimizing|Grid|\((setting|switching) optimization)/.test(x));
++export const layoutLines = t => String(t || '').split('\n').map(s => s.replace(/\s+$/, '')).filter(x => x.trim() && !/^\s*(Iteration \d+|(?:tau|rho) =\s+\d\.\d\s+Log likelihood|Refining|Fitting|Computing|Performing|Calculating|Getting|Optimizing|Grid|\((setting|switching) optimization)/.test(x));
+ // build .153: Stata's lines without an identical one in the calculator's output, and the calculator's lines left over.
+ // A line whose only difference is the digits of a number, in the same columns, is counted apart (digits): the numbers are
+ // compared by compareText, with the explained differences of known-differences.json
