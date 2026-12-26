@@ -13285,7 +13285,7 @@ class Component extends DCLogic {
   }
   // build .156: Stata's own road to the maximum, for the models with random effects and the conditional ones. A Newton step; if the log
   // likelihood rises, longer ones (1.125, 1.375, 1.875 … times the step) as long as each does better than the one before; if it does
-  // not, halves. It ends when g'(-H)⁻¹g < 1e-5 and either the log likelihood changes by less than 1e-7 or no coefficient by more than
+  // not, halves (13 at most: the last one is then taken, as small as it is). It ends when g'(-H)⁻¹g < 1e-5 and either the log likelihood changes by less than 1e-7 or no coefficient by more than
   // 1e-6 (relative differences). f(θ, Hessian?, move the points?) gives ll, g and H. The points move, at every evaluation of adaptive
   // quadrature points, until the log likelihood changes by less than 1e-6 of itself from one iteration to the next. Where the log
   // likelihood is not concave (Stata's log says so) the step is Newton's along the eigenvectors of -H with positive eigenvalues, and
@@ -13303,11 +13303,11 @@ class Component extends DCLogic {
     for (let it = 1; it <= 300; it++) {
       const st = iv ? stp(iv, cur.g) : hyb(cur); if (!st) return null; const at = l => th.map((v, j) => v + l * st[j]), ev = l => f(at(l), false, ad).ll; let l = 1, ll = ev(1);
       if (ll > cur.ll) for (let d = 0.125; d < 1e6; d *= 2) { const q = ev(l + d); if (!(q > ll)) break; l += d; ll = q; }
-      else { let h = 0; while (!(ll > cur.ll) && h++ < 40) { l /= 2; ll = ev(l); } if (!(ll > cur.ll)) l = 0; }
-      const p = cur.ll, b0 = bk(th), db = bk(st); th = at(l); cur = f(th, true, ad); if (!Number.isFinite(cur.ll) || edge && edge(th)) return null; iv = inv(cur.H); if (!l && !iv) return null;
+      else for (let h = 0; !(ll > cur.ll) && h < 13; h++) { l /= 2; ll = ev(l); }
+      const p = cur.ll, b0 = bk(th), db = bk(st); th = at(l); cur = f(th, true, ad); if (!Number.isFinite(cur.ll) || edge && edge(th)) return null; iv = inv(cur.H); const was = ad, none = !(ll > p);
       if (Math.abs(cur.ll - p) < 1e-6 * Math.abs(p)) ad = false; if (!iv) continue;
       let tol = 0; for (let j = 0; j < K; j++) tol = Math.max(tol, Math.abs(l * db[j]) / (1 + Math.abs(b0[j]))); const nr = dot(stp(iv, cur.g), cur.g);
-      if ((Math.abs(cur.ll - p) < 1e-7 * (1 + Math.abs(p)) || tol < 1e-6) && nr < 1e-5) return { th, ...cur, conv: true, it }; if (!l) return null;
+      if ((Math.abs(cur.ll - p) < 1e-7 * (1 + Math.abs(p)) || tol < 1e-6) && nr < 1e-5) return { th, ...cur, conv: true, it }; if (none && !was) return null;   // no step helps although the points stay
     }
     return null;
   }
@@ -13361,10 +13361,10 @@ class Component extends DCLogic {
     return f;
   }
   // the fit. build .156: from the pooled coefficients and sigma²_u = tau/(1 - tau), with tau = 0.1, 0.2 … 0.8 as long as the log
-  // likelihood (nonadaptive points; ll0, the pooled one, at 0) grows, the way Stata takes (xlMax). Where that finds no maximum: the best
+  // likelihood (nonadaptive points; ll0, the pooled one, at 0) grows, and then one back, the way Stata takes (xlMax). Where that finds no maximum: the best
   // share of variance rho among 0.1, 0.2 …, and Newton's method to full convergence with the points moved until they stay
   xlQuadFit(P, b0, M, plain, O, ll0) {
-    { const f = this.xlQuadF(P, M, plain), fg = this.xlQuadF(P, M, true), K = P.k + 1; let t = 0, top = ll0 === undefined ? -Infinity : ll0; for (let r = 1; r < 9; r++) { const u = fg([...b0, Math.log(r / (10 - r))], false).ll; if (!(u > top)) break; top = u; t = r; } t = Math.max(t, 1);
+    { const f = this.xlQuadF(P, M, plain), fg = this.xlQuadF(P, M, true), K = P.k + 1; let t = 0, top = ll0 === undefined ? -Infinity : ll0; for (let r = 1; r < 9; r++) { const u = fg([...b0, Math.log(r / (10 - r))], false).ll; t = r; if (!(u > top)) break; top = u; } t = Math.max(t - 1, 1);
       const r0 = this.xlMax((th, h, ad) => f(th, h, ad && !plain), Float64Array.from([...b0, Math.log(t / (10 - t))]), O, x => x[K - 1] < -14); if (r0) return { ...r0, S: () => f(r0.th, false, false, true).S }; }
     const v1 = P.fam === 'logit' ? Math.PI * Math.PI / 3 : 1, f0 = this.xlQuadF(P, M, true), f = this.xlQuadF(P, M, plain), K = P.k + 1; let best = null;
     for (let r = 1; r < 10; r++) { const s2 = v1 * r / (10 - r), u = f0([...b0, Math.log(s2)], false).ll; if (best && !(u > best.ll)) break; if (Number.isFinite(u)) best = { ll: u, ls: Math.log(s2) }; }
