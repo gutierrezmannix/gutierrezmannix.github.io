@@ -1,8 +1,22 @@
 diff --git a/calculator/src/analysis-suite.js b/calculator/src/analysis-suite.js
-index cc56c76..61222a9 100644
+index cc56c76..368f66d 100644
 --- a/calculator/src/analysis-suite.js
 +++ b/calculator/src/analysis-suite.js
-@@ -674,7 +674,7 @@
+@@ -283,7 +283,12 @@
+   // runs an estimate (before || in mixed models, after a prefix such as bootstrap …: or mi estimate:, never in a comment
+   // or an encode line); R runs on sub <- subset(df, …) (cmdText's withIf); survey pages use svy, subpop() and subset(des).
+   asCmdIf(info,packet,extra){const sg=this.tagSg({}).sg||[],ifs=sg.map(c=>this.condExpr(c,'stata')).filter(Boolean).join(' & '),ifr=sg.map(c=>this.condExpr(c,'r')).filter(Boolean).join(' & '),survey=info.id.startsWith('survey_');
+-    const cmd=this.asCommands(info,packet,{ifs:survey?ifs:'',ifr:survey?ifr:'',...(extra||{})});return {stata:this.stNames(!survey&&ifs?this.stIfLines(cmd.stata,ifs):cmd.stata),r:cmd.r,sg};}
++    const cmd=this.asCommands(info,packet,{ifs:survey?ifs:'',ifr:survey?ifr:'',...(extra||{})}),nr=survey?'':this.asNear(packet,cmd.stata,ifs);return {stata:nr+this.stNames(!survey&&ifs?this.stIfLines(cmd.stata,ifs):cmd.stata),r:cmd.r,sg};}
++  // build .156: a line over the Stata code of a page whose model Stata would fit without one of the predictors (a year beside its square)
++  asNear(packet,st,ifs){const m=/^(?:quietly )?(probit|logit|ologit|oprobit|mlogit|poisson|nbreg|glm|mixed|melogit|mepoisson|menbreg|stcox|streg|xtlogit|xtprobit|xtpoisson|xtgee|xtreg(?=.*, re\b))\s/m.exec(st||''),f=packet.fields||{},pk=f.predictors||[],D0=packet.data||{};
++    if(!m||this._cpEngBusy||!this._raw||!this.ceDesign||pk.filter(k=>D0[k]&&D0[k].type!=='categorical').length<2)return '';
++    try{const nm=k=>D0[k]?.name||k,toks=pk.map(k=>(D0[k]&&D0[k].type==='categorical'?'i.':'')+nm(k)),y=(f.y||[]).map(nm)[0]||toks[0],D=this.ceDesign({toks:[y,...toks],ifs:ifs||'',inm:null,wt:'',wv:'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}),z=D.near.length?D.near:D.close;
++      return z.length?'* Stata\'s '+m[1]+(D.near.length?' leaves out ':' may leave out ')+z.join(', ')+' here (nearly collinear with the predictors before it); the page keeps it. To keep it in Stata, centre the variable first: subtract its mean\n':'';}catch(e){return '';}}
+   stIfLines(st,ex){if(!st||!ex)return st;if(/^preserve\nkeep if !missing\(/m.test(st))return st.replace(/^keep if !missing\(/m,()=>'keep if '+ex+' & !missing(');   // build .151: the subgroup is kept once, then everything runs on it
+     const skip=/^(\*|\/\/|\s|\}|encode|decode|gen|generate|egen|replace|xtset|tsset|stset|svyset|mi set|mi register|rotate|estat|lassocoef|label|rename|drop|keep|sort|markout|set |tempfile|preserve|restore|use |save |merge|append|reshape|fvset|ssc|predict|margins|test |pwcompare|foreach|forvalues|capture|quietly|local|cluster generate|ttesti|prtesti|bitesti|mcci|tabi|csi|cci|power |ciwidth |scalar |display )/;
+     return String(st).split('\n').map(line=>{if(!line.trim()||skip.test(line))return line;const m=line.match(/^((?:bootstrap|mi estimate|svy|statsby|jackknife|permute)\b[^:]*:\s*)/),pre=m?m[1]:'',body=m?line.slice(pre.length):line;
+@@ -674,7 +679,7 @@
        if(cons){if(after===true)blank();L.push(row(R('_cons',W),cons));}}   // build .154: no blank line between a one-level factor and _cons
      if(Mo.cuts&&Mo.cuts.length){L.push('-'.repeat(W+1)+'+'+'-'.repeat(64));Mo.cuts.forEach((c,i)=>L.push(R('/cut'+(i+1),W)+' |'+R(G(c.b),11)+R(G(c.se),11)+R('',17)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12)));}
      L.push('-'.repeat(TW));
@@ -11,7 +25,7 @@ index cc56c76..61222a9 100644
      if(ef&&d.m==='ologit')L.push('Note: Estimates are transformed only in the first equation to odds ratios.');   // build .154
      if(ef&&cons&&d.m!=='ologit')L.push('Note: _cons estimates baseline '+(d.m==='poisson'?'incidence rate.':'odds.'));   // as Stata 17+
      return L.join('\n');}
-@@ -698,10 +698,10 @@
+@@ -698,10 +703,10 @@
    // Stata needs numbers for factor variables (text variables are encoded first); R's clustered vcov needs rows
    // with an observed cluster; classical lm / glm print the coeftest() table.
    // build .156: the terms of this page's logit, ologit or poisson that Stata's own command leaves out as nearly collinear (a calendar year and
@@ -26,7 +40,7 @@ index cc56c76..61222a9 100644
    regFix(s,d,dial){if(d.t!=='reg'||!s)return s;
      // A logistic outcome that is not coded 0/1 (text such as "sí"/"no", or codes such as 1/2) is recoded so the value the
      // page models is 1: Stata's logit needs 0/1 and R's glm(binomial) rejects text and 1/2.
-@@ -710,7 +710,7 @@
+@@ -710,7 +715,7 @@
        if(one){const nv=d.y.slice(0,30)+'_1';pre.push('capture drop '+nv,'generate byte '+nv+' = ('+d.y+' == '+lit+') if !missing('+d.y+')');s=s.replace(new RegExp('\\blogit '+esc(d.y)+'(?![\\w])','g'),'logit '+nv);}
        const str=[...d.xs.filter(x=>x.c).map(x=>x.n),...(d.ix||[]).flatMap(p=>[p.ca?p.a:null,p.cb?p.b:null]).filter(Boolean)].filter((v,i,a)=>a.indexOf(v)===i).map(v=>[v,this.stEnc(v)]).filter(([v,e])=>e.v!==v);
        if(str.length){str.forEach(([,e])=>pre.push(...e.pre));s=str.reduce((t,[v,e])=>t.replace(new RegExp('\\bi\\.'+esc(v)+'\\b','g'),'i.'+e.v),s);}
@@ -36,10 +50,24 @@ index cc56c76..61222a9 100644
      if(one)s=s.replace(new RegExp('\\(\\s*'+esc(d.y)+' ~','g'),'(I('+d.y+' == '+lit+') ~');
      if(d.vce&&d.vce.type==='cluster')s=s.replace(/data = (df|sub)\b/,(m,x)=>'data = subset('+x+', !is.na('+d.vce.cl+'))');
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index cfdf88c..7cfd69d 100644
+index cfdf88c..0ba8d94 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
-@@ -2587,7 +2587,7 @@ class Component extends DCLogic {
+@@ -2196,7 +2196,12 @@ class Component extends DCLogic {
+   // runs an estimate (before || in mixed models, after a prefix such as bootstrap …: or mi estimate:, never in a comment
+   // or an encode line); R runs on sub <- subset(df, …) (cmdText's withIf); survey pages use svy, subpop() and subset(des).
+   asCmdIf(info,packet,extra){const sg=this.tagSg({}).sg||[],ifs=sg.map(c=>this.condExpr(c,'stata')).filter(Boolean).join(' & '),ifr=sg.map(c=>this.condExpr(c,'r')).filter(Boolean).join(' & '),survey=info.id.startsWith('survey_');
+-    const cmd=this.asCommands(info,packet,{ifs:survey?ifs:'',ifr:survey?ifr:'',...(extra||{})});return {stata:this.stNames(!survey&&ifs?this.stIfLines(cmd.stata,ifs):cmd.stata),r:cmd.r,sg};}
++    const cmd=this.asCommands(info,packet,{ifs:survey?ifs:'',ifr:survey?ifr:'',...(extra||{})}),nr=survey?'':this.asNear(packet,cmd.stata,ifs);return {stata:nr+this.stNames(!survey&&ifs?this.stIfLines(cmd.stata,ifs):cmd.stata),r:cmd.r,sg};}
++  // build .156: a line over the Stata code of a page whose model Stata would fit without one of the predictors (a year beside its square)
++  asNear(packet,st,ifs){const m=/^(?:quietly )?(probit|logit|ologit|oprobit|mlogit|poisson|nbreg|glm|mixed|melogit|mepoisson|menbreg|stcox|streg|xtlogit|xtprobit|xtpoisson|xtgee|xtreg(?=.*, re\b))\s/m.exec(st||''),f=packet.fields||{},pk=f.predictors||[],D0=packet.data||{};
++    if(!m||this._cpEngBusy||!this._raw||!this.ceDesign||pk.filter(k=>D0[k]&&D0[k].type!=='categorical').length<2)return '';
++    try{const nm=k=>D0[k]?.name||k,toks=pk.map(k=>(D0[k]&&D0[k].type==='categorical'?'i.':'')+nm(k)),y=(f.y||[]).map(nm)[0]||toks[0],D=this.ceDesign({toks:[y,...toks],ifs:ifs||'',inm:null,wt:'',wv:'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}),z=D.near.length?D.near:D.close;
++      return z.length?'* Stata\'s '+m[1]+(D.near.length?' leaves out ':' may leave out ')+z.join(', ')+' here (nearly collinear with the predictors before it); the page keeps it. To keep it in Stata, centre the variable first: subtract its mean\n':'';}catch(e){return '';}}
+   stIfLines(st,ex){if(!st||!ex)return st;if(/^preserve\nkeep if !missing\(/m.test(st))return st.replace(/^keep if !missing\(/m,()=>'keep if '+ex+' & !missing(');   // build .151: the subgroup is kept once, then everything runs on it
+     const skip=/^(\*|\/\/|\s|\}|encode|decode|gen|generate|egen|replace|xtset|tsset|stset|svyset|mi set|mi register|rotate|estat|lassocoef|label|rename|drop|keep|sort|markout|set |tempfile|preserve|restore|use |save |merge|append|reshape|fvset|ssc|predict|margins|test |pwcompare|foreach|forvalues|capture|quietly|local|cluster generate|ttesti|prtesti|bitesti|mcci|tabi|csi|cci|power |ciwidth |scalar |display )/;
+     return String(st).split('\n').map(line=>{if(!line.trim()||skip.test(line))return line;const m=line.match(/^((?:bootstrap|mi estimate|svy|statsby|jackknife|permute)\b[^:]*:\s*)/),pre=m?m[1]:'',body=m?line.slice(pre.length):line;
+@@ -2587,7 +2592,7 @@ class Component extends DCLogic {
        if(cons){if(after===true)blank();L.push(row(R('_cons',W),cons));}}   // build .154: no blank line between a one-level factor and _cons
      if(Mo.cuts&&Mo.cuts.length){L.push('-'.repeat(W+1)+'+'+'-'.repeat(64));Mo.cuts.forEach((c,i)=>L.push(R('/cut'+(i+1),W)+' |'+R(G(c.b),11)+R(G(c.se),11)+R('',17)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12)));}
      L.push('-'.repeat(TW));
@@ -48,7 +76,7 @@ index cfdf88c..7cfd69d 100644
      if(ef&&d.m==='ologit')L.push('Note: Estimates are transformed only in the first equation to odds ratios.');   // build .154
      if(ef&&cons&&d.m!=='ologit')L.push('Note: _cons estimates baseline '+(d.m==='poisson'?'incidence rate.':'odds.'));   // as Stata 17+
      return L.join('\n');}
-@@ -2611,10 +2611,10 @@ class Component extends DCLogic {
+@@ -2611,10 +2616,10 @@ class Component extends DCLogic {
    // Stata needs numbers for factor variables (text variables are encoded first); R's clustered vcov needs rows
    // with an observed cluster; classical lm / glm print the coeftest() table.
    // build .156: the terms of this page's logit, ologit or poisson that Stata's own command leaves out as nearly collinear (a calendar year and
@@ -63,7 +91,7 @@ index cfdf88c..7cfd69d 100644
    regFix(s,d,dial){if(d.t!=='reg'||!s)return s;
      // A logistic outcome that is not coded 0/1 (text such as "sí"/"no", or codes such as 1/2) is recoded so the value the
      // page models is 1: Stata's logit needs 0/1 and R's glm(binomial) rejects text and 1/2.
-@@ -2623,7 +2623,7 @@ class Component extends DCLogic {
+@@ -2623,7 +2628,7 @@ class Component extends DCLogic {
        if(one){const nv=d.y.slice(0,30)+'_1';pre.push('capture drop '+nv,'generate byte '+nv+' = ('+d.y+' == '+lit+') if !missing('+d.y+')');s=s.replace(new RegExp('\\blogit '+esc(d.y)+'(?![\\w])','g'),'logit '+nv);}
        const str=[...d.xs.filter(x=>x.c).map(x=>x.n),...(d.ix||[]).flatMap(p=>[p.ca?p.a:null,p.cb?p.b:null]).filter(Boolean)].filter((v,i,a)=>a.indexOf(v)===i).map(v=>[v,this.stEnc(v)]).filter(([v,e])=>e.v!==v);
        if(str.length){str.forEach(([,e])=>pre.push(...e.pre));s=str.reduce((t,[v,e])=>t.replace(new RegExp('\\bi\\.'+esc(v)+'\\b','g'),'i.'+e.v),s);}
@@ -72,7 +100,7 @@ index cfdf88c..7cfd69d 100644
        return pre.length?pre.join('\n')+'\n'+s:s;}
      if(one)s=s.replace(new RegExp('\\(\\s*'+esc(d.y)+' ~','g'),'(I('+d.y+' == '+lit+') ~');
      if(d.vce&&d.vce.type==='cluster')s=s.replace(/data = (df|sub)\b/,(m,x)=>'data = subset('+x+', !is.na('+d.vce.cl+'))');
-@@ -10416,7 +10416,7 @@ class Component extends DCLogic {
+@@ -10416,7 +10421,7 @@ class Component extends DCLogic {
      if (patch.subg || patch.treat || patch.alphaSel || 'weightVar' in patch) this.clearMemo();
      const pages = Object.assign({}, S.analysisPages || {}); pages[id] = { fields, options: options || {}, inputMode: x.mode || 'raw' };
      const om = this._cpOmitN; this._cpOmitN = null; this._cpOmit = om && /^(multinomial|mixed|glmm)$/.test(id) ? om : null;
@@ -81,7 +109,7 @@ index cfdf88c..7cfd69d 100644
      this.setState(Object.assign(patch, { tab: 'analysis', analysisId: id, analysisSub: 'Setup', analysisPages: pages, analysisError: '', mfMobile: 'analysis', mfNav: '', menu: '', mfCmdErr: '' }), () => {
        // build .147: x.after runs once the page has logged its result (anova, repeated() adds its table under it)
        Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; if (!this._cpEngErr && x.after) { try { x.after(); } catch (e) { this._cpEngErr = String(e && e.message || e); } } this._cpEngBusy = false; this._cpOmit = null; });
-@@ -10426,13 +10426,14 @@ class Component extends DCLogic {
+@@ -10426,13 +10431,14 @@ class Component extends DCLogic {
    // build .156: mixed, melogit, mepoisson, menbreg and mlogit run _rmcoll first, as logit does: a number, a square or a product that
    // (nearly) repeats the terms before it leaves the model, with Stata's note, and stands in the table as 0 (omitted)
    cpRmDrop(cmd, toks, P, y, vars) {
@@ -97,7 +125,7 @@ index cfdf88c..7cfd69d 100644
      if (out.length && !vars.length) throw new Error(cmd + ' needs at least one predictor');
      if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || said.has((/^note: (\S+) (?:omitted|identifies)/.exec(t) || [])[1])) };
    }
-@@ -18489,39 +18490,49 @@ class Component extends DCLogic {
+@@ -18489,39 +18495,49 @@ class Component extends DCLogic {
      // build .156: a cell of an interaction that holds no row of the sample: "identifies no observations", and (empty) in the table
      const notes = this.ceEmpty(cols, rows);
      const nears = [], cand2 = ordC.filter(j => j < 0 || !cols[j].omit), al = o.rm ? this.ceRmcoll(cand2, cols, rows, w) : this.ceSpan(cand2, cols, rows, w); let near = '';
@@ -162,7 +190,7 @@ index cfdf88c..7cfd69d 100644
    }
    // the cells without a row: marked in cols; returns Stata's notes
    ceEmpty(cols, rows) {
-@@ -19267,7 +19278,7 @@ class Component extends DCLogic {
+@@ -19267,7 +19283,7 @@ class Component extends DCLogic {
    // build .133: what Stata says when it cannot fit a logit, poisson or ologit (r(2000) and friends); '' when it can
    cePageCheck(s, W) {
      let sp, D; try { sp = this.ceSpecOf(s); D = this.ceDesign(sp, { rm: true, cons: true }); } catch (er) { return /^no observations$/.test(String(er && er.message)) ? 'no observations' : ''; }
@@ -293,10 +321,10 @@ index 0e92714..e666e02 100644
    await ok(c, 'logit d' + Q); const b = await val(c, '_b[year]'), ll = await val(c, 'e(ll)'); await ok(c, 'logit d x year'); near(await val(c, '_b[year]'), b, 1e-9, 'b'); near(await val(c, 'e(ll)'), ll, 1e-12, 'll');
 diff --git a/calculator/tests/part6-6s.test.mjs b/calculator/tests/part6-6s.test.mjs
 new file mode 100644
-index 0000000..dc139da
+index 0000000..f881911
 --- /dev/null
 +++ b/calculator/tests/part6-6s.test.mjs
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,43 @@
 +// Build .156, review of the rules shared by all models: collinearity where two rules fit the one known fact, the notes about it, contrast, tables.
 +// node --test calculator/tests/part6-6s.test.mjs   Made-up data (24 units, 1996 to 2015, gaps); reference numbers from R 4.3.
 +import { test } from 'node:test';
@@ -329,4 +357,14 @@ index 0000000..dc139da
 +  const c = await fresh(); await ok(c, 'generate double year2 = year^2'); const t = await ok(c, 'logit d x year year2');
 +  assert.match(t, /^note: year2 omitted because of collinearity\.\n {6}\(year is far from 0, so its square nearly repeats it\. To keep both,\n {7}centre year first:\n {11}generate t = year - 2005\n {11}generate t2 = t\^2\n {7}and use t and t2 in place of year and year2\)$/m);
 +  await ok(c, 'generate t = year - 2005'); await ok(c, 'generate t2 = t^2'); assert.doesNotMatch(await ok(c, 'logit d x t t2'), /omitted|far from/);
++});
++
++test('the pages of the Tests menu say in their Stata code that Stata leaves out a year or its square, or may do so', async () => {
++  const c = await fresh(); await ok(c, 'generate double year2 = year^2'); await ok(c, 'generate double c2 = (year - 2005)^2'); await ok(c, 'generate double treatyear = sex*year');
++  const code = (id, predictors, more) => { const info = c.asCatalog().find(i => i.id === id); assert.ok(info, id); c.asOpen(id); c.asSet({ fields: { y: ['d'], predictors, ...more } }); return c.asCmdIf(info, c.asPacket(info, c.state.analysisPages[id])).stata; };
++  for (const [id, cmd, more] of [['probit', 'probit', {}], ['panel_re', 'xtreg', { subject: ['id'], time: ['year'] }], ['negbin', 'nbreg', {}], ['multinomial', 'mlogit', {}]]) {
++    assert.match(code(id, ['x', 'year', 'year2'], more), new RegExp("^\\* Stata's " + cmd + ' leaves out year2 here \\(nearly collinear'), id);
++    assert.match(code(id, ['sex', 'year', 'treatyear'], more), new RegExp("^\\* Stata's " + cmd + ' may leave out treatyear here'), id);
++    assert.doesNotMatch(code(id, ['x', 'year', 'c2'], more), /leaves? out/, id); }
++  assert.doesNotMatch(code('panel_fe', ['x', 'year', 'year2'], { subject: ['id'], time: ['year'] }), /leaves? out/);
 +});
