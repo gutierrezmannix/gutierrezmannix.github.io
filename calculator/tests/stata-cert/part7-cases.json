@@ -134,7 +134,7 @@
    "xtpcse turnout democ lgdp trade if cid != 15, correlation(ar1) np1",
    "xtpcse turnout democ lgdp trade if cid != 15, correlation(psar1) np1",
    {
-    "do": "quietly xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)\nereturn list"
+    "do": "quietly xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)\nereturn list\nmatrix list e(beta)"
    },
    {
     "do": "quietly xtpcse turnout democ lgdp trade if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), correlation(psar1)\nereturn list"
@@ -172,7 +172,8 @@
    },
    "generate w = 1 + mod(cid, 4)",
    "xtgls turnout democ lgdp [aw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12)",
-   "xtgls turnout democ lgdp [aw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(heteroskedastic)"
+   "xtgls turnout democ lgdp [aw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(heteroskedastic)",
+   "xtgls turnout democ lgdp i.year if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(correlated)"
   ]
  },
  {
@@ -195,11 +196,44 @@
   "commands": [
    "quietly xtset cid year",
    "xtpoisson protests democ lgdp, vce(robust)",
+   "xtpoisson protests democ lgdp, vce(cluster cid)",
    "xtpoisson protests democ lgdp, vce(cluster region)",
    "test democ lgdp",
    "xtpoisson protests democ lgdp, trace hessian",
    "poisson turnout democ, nolog",
-   "nbreg turnout democ, nolog"
+   "nbreg turnout democ, nolog",
+   "xtpoisson turnout democ, pa nolog",
+   "xtpoisson turnout democ, fe nolog",
+   {
+    "do": "quietly xtpoisson protests democ lgdp, normal\nereturn list"
+   },
+   {
+    "do": "quietly xtpoisson protests democ lgdp, fe\nereturn list"
+   }
+  ]
+ },
+ {
+  "id": "S7-gee",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "estat wcorrelation, and what clogit says margins cannot do",
+  "commands": [
+   "quietly xtset cid year",
+   "quietly xtgee turnout democ lgdp",
+   "estat wcorrelation, compact",
+   "estat wcorrelation, format(%4.2f)",
+   "quietly clogit conflict democ, group(cid)",
+   "display \"`e(marginsnotok)'\""
+  ]
+ },
+ {
+  "id": "S7-union",
+  "area": "part7",
+  "data": "https://www.stata-press.com/data/r19/union.dta",
+  "note": "the iterations of the random-effects logit",
+  "commands": [
+   "xtlogit union age grade not_smsa, trace",
+   "ereturn list"
   ]
  },
  {

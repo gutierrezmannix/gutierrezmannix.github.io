@@ -109,6 +109,19 @@ end
 
 
 * ======================================================================
+* XT-xtgls-3b · Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgls, Remarks and examples, example 3: iterated GLS
+display as text _n "==== XT-xtgls-3b"
+global GM26_LASTE ""
+capture ereturn clear
+capture estimates clear
+set level 95
+capture noisily gm26_use "invest2.dta" "https://www.stata-press.com/data/r19/invest2.dta"
+if _rc file write gm26 "XT-xtgls-3b" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
+display as text _n "#### XT-xtgls-3b step 0"
+capture noisily xtgls invest market stock, panels(correlated) igls iterate(16000)
+gm26_save "XT-xtgls-3b" 0 `=_rc'
+
+* ======================================================================
 * S7-fe-resid · what predict, residuals gives after xtreg
 display as text _n "==== S7-fe-resid"
 global GM26_LASTE ""
@@ -425,6 +438,9 @@ gm26_save "S7-gls" 9 `=_rc'
 display as text _n "#### S7-gls step 10"
 capture noisily xtgls turnout democ lgdp [aw=w] if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(heteroskedastic)
 gm26_save "S7-gls" 10 `=_rc'
+display as text _n "#### S7-gls step 11"
+capture noisily xtgls turnout democ lgdp i.year if inlist(cid, 1, 3, 5, 6, 8, 10, 11, 12), panels(correlated)
+gm26_save "S7-gls" 11 `=_rc'
 
 * ======================================================================
 * S7-describe · xtdescribe with narrow patterns
@@ -464,20 +480,79 @@ display as text _n "#### S7-gamma step 1"
 capture noisily xtpoisson protests democ lgdp, vce(robust)
 gm26_save "S7-gamma" 1 `=_rc'
 display as text _n "#### S7-gamma step 2"
-capture noisily xtpoisson protests democ lgdp, vce(cluster region)
+capture noisily xtpoisson protests democ lgdp, vce(cluster cid)
 gm26_save "S7-gamma" 2 `=_rc'
 display as text _n "#### S7-gamma step 3"
-capture noisily test democ lgdp
+capture noisily xtpoisson protests democ lgdp, vce(cluster region)
 gm26_save "S7-gamma" 3 `=_rc'
 display as text _n "#### S7-gamma step 4"
-capture noisily xtpoisson protests democ lgdp, trace hessian
+capture noisily test democ lgdp
 gm26_save "S7-gamma" 4 `=_rc'
 display as text _n "#### S7-gamma step 5"
-capture noisily poisson turnout democ, nolog
+capture noisily xtpoisson protests democ lgdp, trace hessian
 gm26_save "S7-gamma" 5 `=_rc'
 display as text _n "#### S7-gamma step 6"
-capture noisily nbreg turnout democ, nolog
+capture noisily poisson turnout democ, nolog
 gm26_save "S7-gamma" 6 `=_rc'
+display as text _n "#### S7-gamma step 7"
+capture noisily nbreg turnout democ, nolog
+gm26_save "S7-gamma" 7 `=_rc'
+display as text _n "#### S7-gamma step 8"
+capture noisily xtpoisson turnout democ, pa nolog
+gm26_save "S7-gamma" 8 `=_rc'
+display as text _n "#### S7-gamma step 9"
+capture noisily xtpoisson turnout democ, fe nolog
+gm26_save "S7-gamma" 9 `=_rc'
+display as text _n "#### S7-gamma step 10"
+capture noisily do "code/S7-gamma-10.do"
+gm26_save "S7-gamma" 10 `=_rc'
+display as text _n "#### S7-gamma step 11"
+capture noisily do "code/S7-gamma-11.do"
+gm26_save "S7-gamma" 11 `=_rc'
+
+* ======================================================================
+* S7-gee · estat wcorrelation, and what clogit says margins cannot do
+display as text _n "==== S7-gee"
+global GM26_LASTE ""
+capture ereturn clear
+capture estimates clear
+set level 95
+capture noisily gm26_use "gm26_countries.csv" ""
+if _rc file write gm26 "S7-gee" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
+display as text _n "#### S7-gee step 0"
+capture noisily quietly xtset cid year
+gm26_save "S7-gee" 0 `=_rc'
+display as text _n "#### S7-gee step 1"
+capture noisily quietly xtgee turnout democ lgdp
+gm26_save "S7-gee" 1 `=_rc'
+display as text _n "#### S7-gee step 2"
+capture noisily estat wcorrelation, compact
+gm26_save "S7-gee" 2 `=_rc'
+display as text _n "#### S7-gee step 3"
+capture noisily estat wcorrelation, format(%4.2f)
+gm26_save "S7-gee" 3 `=_rc'
+display as text _n "#### S7-gee step 4"
+capture noisily quietly clogit conflict democ, group(cid)
+gm26_save "S7-gee" 4 `=_rc'
+display as text _n "#### S7-gee step 5"
+capture noisily display "`e(marginsnotok)'"
+gm26_save "S7-gee" 5 `=_rc'
+
+* ======================================================================
+* S7-union · the iterations of the random-effects logit
+display as text _n "==== S7-union"
+global GM26_LASTE ""
+capture ereturn clear
+capture estimates clear
+set level 95
+capture noisily gm26_use "union.dta" "https://www.stata-press.com/data/r19/union.dta"
+if _rc file write gm26 "S7-union" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
+display as text _n "#### S7-union step 0"
+capture noisily xtlogit union age grade not_smsa, trace
+gm26_save "S7-union" 0 `=_rc'
+display as text _n "#### S7-union step 1"
+capture noisily ereturn list
+gm26_save "S7-union" 1 `=_rc'
 
 * ======================================================================
 * S7-collin · the threshold in logit: as they are, far from 0, centred, and with other scales
@@ -652,4 +727,4 @@ gm26_save "S7-collin-year" 13 `=_rc'
 
 file close gm26
 log close gm26
-display as result _n "Done: 14 cases, 134 commands. Please send gm26_results_part7.txt and gm26_certify_part7.log."
+display as result _n "Done: 17 cases, 149 commands. Please send gm26_results_part7.txt and gm26_certify_part7.log."
