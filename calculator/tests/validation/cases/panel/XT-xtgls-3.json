@@ -20,9 +20,9 @@
         "Estimated covariances": "15",
         "Estimated autocorrelations": "0",
         "Estimated coefficients": "3",
-        "Wald chi2(2)": "558.51",
+        "Wald chi2(2)": "598.43",
         "Prob > chi2": "0.0000",
-        "Log likelihood": "-515.4222"
+        "Log likelihood": "-515.4289"
       },
       "rows": {
         "Iteration 1:  Tolerance =": [
@@ -31,35 +31,36 @@
         "Iteration 2:  Tolerance =": [
           ".22817"
         ],
-        "Iteration 1046: Tolerance =": [
-          "1.000e-07"
-        ],
         "market": [
-          ".023631",
-          ".004291",
-          "5.51",
+          ".0244241",
+          ".004275",
+          "5.71",
           "0.000",
-          ".0152207",
-          ".0320413"
+          ".0160453",
+          ".0328029"
         ],
         "stock": [
-          ".1709472",
-          ".0152526",
-          "11.21",
+          ".1761933",
+          ".0151981",
+          "11.59",
           "0.000",
-          ".1410526",
-          ".2008417"
+          ".1464055",
+          ".2059811"
         ],
         "_cons": [
-          "-2.216508",
-          "1.958845",
-          "-1.13",
-          "0.258",
-          "-6.055774",
-          "1.622759"
+          "-1.819411",
+          "1.97077",
+          "-0.92",
+          "0.356",
+          "-5.682049",
+          "2.043228"
+        ],
+        "Iteration 299: Tolerance =": [
+          ".00181627"
         ]
       }
     }
   ],
-  "status": "ok"
+  "status": "ok",
+  "note": "The numbers are those of Stata 19 itself (run of 23 December 2026): it stops at iterate(300), so it shows 299 steps and says that convergence was not achieved. The manual's numbers, from 1,046 steps, are case XT-xtgls-3b."
 }
