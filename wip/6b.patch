@@ -1,5 +1,5 @@
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index 25b67ca..3b7a6c2 100644
+index 25b67ca..5b7fd3d 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
 @@ -12937,17 +12937,19 @@ class Component extends DCLogic {
@@ -184,7 +184,69 @@ index 25b67ca..3b7a6c2 100644
      const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), pl = 'library(plm)\nm <- plm(' + F + ', data = df, index = c("' + id + '", "' + t + '"), model = "pooling")\n';
      return this.xdFinish(s, E, corr ? '# Prais–Winsten with panel-corrected standard errors: panelAR::panelAR(' + F + ', data = df, panelVar = "' + id + '", timeVar = "' + t + '", autoCorr = "' + corr + '", panelCorrMethod = "' + (ind ? 'none' : het ? 'phet' : 'pcse') + '")\n# (panelAR is in the CRAN archive; it was not run against these numbers)' : mode === 'correlated' && bal && !nmk ? pl + 'lmtest::coeftest(m, vcov = vcovBK(m, cluster = "time"), df = Inf)' : this.xdRcode(F, id, t, ind ? 'ind' : het ? 'het' : pair ? 'pair' : 'case', nmk));
    }
-@@ -15171,7 +15202,7 @@ class Component extends DCLogic {
+@@ -13140,26 +13171,29 @@ class Component extends DCLogic {
+     if (!sp.toks.length) { if (sp.ifs || sp.inm || sp.wv) throw new Error('varlist required'); return this.xdReplay(s, sp, 'xtgls'); } this._ceSp = sp;
+     this.xdOpts(sp, 'xtgls', [/^nocon(s(t(a(nt?)?)?)?)?$/, /^p(a(n(e(ls?)?)?)?)?$/, /^c(o(rr?)?)?$/, /^rho(t(y(pe?)?)?)?$/, 'igls', 'force', 'nmk', /^l(e(v(el?)?)?)?$/, /^iter(a(te?)?)?$/, /^tol(e(r(a(n(ce?)?)?)?)?)?$/, 'log', 'nolog']);
+     const lvl = this.ceLevelOf(sp), corr = this.xdCorr(this.ceOptGet(sp.OL, 'corr', 1), 'xtgls'), pv = this.ceOptGet(sp.OL, 'panels', 1), pt = String(pv === undefined ? 'iid' : pv === true ? '' : pv).toLowerCase().trim(), mode = pt && ['iid', 'heteroskedastic', 'correlated'].find(w => w.startsWith(pt)); if (!mode) throw new Error('panels(' + pt + ') invalid\n(iid, heteroskedastic or correlated)');
+-    const type = this.xdRhoType(this.ceOptGet(sp.OL, 'rhotype', 3), 'xtgls'), igls = has('igls', 4), force = has('force', 5), nmk = has('nmk', 3), cor = mode === 'correlated', het = mode === 'heteroskedastic', needT = cor || !!corr, num = (f, n, d) => { const v = this.ceOptGet(sp.OL, f, n); if (v === undefined) return d; const x = Number(v); if (v === true || !(x >= 0)) throw new Error('option ' + f + '() takes a number'); return x; }, maxit = num('iterate', 4, 16000), tol = num('tolerance', 3, 1e-7);
+-    if (igls && corr) throw new Error('igls with corr(' + corr + ') is not available here: Stata\'s manual does not say how rho is updated from one step to the next. The model was not run (without igls it is).');
++    const type = this.xdRhoType(this.ceOptGet(sp.OL, 'rhotype', 3), 'xtgls'), igls = has('igls', 4), force = has('force', 5), nmk = has('nmk', 3), cor = mode === 'correlated', het = mode === 'heteroskedastic', needT = cor || !!corr, num = (f, n, d) => { const v = this.ceOptGet(sp.OL, f, n); if (v === undefined) return d; const x = Number(v); if (v === true || !(x >= 0)) throw new Error('option ' + f + '() takes a number'); return x; }, maxit = num('iterate', 4, 300), tol = num('tolerance', 3, 1e-7);   // build .156: Stata 19 stops at iterate(300)
+     const Z = this.xdSample(sp, 'xtgls', needT), { D, N, k, m, id, t, Ti, at, g } = Z, T = Ti[0];
+     if (cor && !Z.bal) throw new Error('panels must be balanced\n(panels(correlated) needs the same periods in every panel; xtpcse, pairwise  works with panels that differ)');
+-    if (cor && m > T) throw new Error('xtgls, panels(correlated) needs at least as many periods as panels (here ' + m + ' panels and ' + T + ' periods): the covariance matrix of the panels is singular, and Stata\'s results rest on a generalized inverse. The model was not run. Beck and Katz advise against it with such data; use  xtpcse');
+-    if (corr && Z.gaps && !force) throw new Error('the time variable is not equally spaced within the panels (' + this.fmtN(Z.gaps) + (Z.gaps === 1 ? ' gap' : ' gaps') + ')\n(corr(' + corr + ') needs equal steps; option force takes the rows as they follow one another, and  xtpcse, correlation(' + corr + ')  starts again after each gap)');
+-    if (corr === 'ar1' && !Z.eqT) throw new Error('xtgls, corr(ar1) with panels of different lengths is not available here: Stata\'s manual does not say how it weights the panels\' autocorrelations. The model was not run; use  xtpcse, correlation(ar1)  or  corr(psar1)');
++    if (cor && m > T && igls) throw new Error('xtgls, panels(correlated) igls with more panels than periods (here ' + m + ' and ' + T + ') is not available here: the covariance matrix of the panels is singular at every step. The model was not run; without igls it runs, and Beck and Katz advise  xtpcse  with such data');
++    if (corr && Z.gaps && !force) throw new Error(t + ' is not regularly spaced or does not have intervals of delta -- use \nthe force option to treat the intervals as though they were regular\n(' + this.fmtN(Z.gaps) + (Z.gaps === 1 ? ' gap' : ' gaps') + ' in the panels;  xtpcse, correlation(' + corr + ')  starts again after each gap)');   // build .156: in Stata's words
+     let Y = Z.y, X = Z.X, use = null, rhos = [], f = this.xdLs(X, Y);
+     if (corr) {
+       rhos = this.xdRhos(Z, f.res, type, force); const no = rhos.findIndex(r => !Number.isFinite(r)); if (no >= 0) throw new Error('the autocorrelation of panel ' + id + ' = ' + this.cqNum(Z.code[no]) + ' cannot be estimated\n(corr(' + corr + ') needs two periods or more in every panel)');
+-      if (corr === 'ar1') { const r = rhos.reduce((a, b) => a + b, 0) / m; rhos = rhos.map(() => r); }   // the panels' own values, not cut at 1, are averaged (example 4 of [XT] xtgls)
++      // the panels' own values, not cut at 1, are averaged (example 4 of [XT] xtgls); build .156: each panel counts as many times as it has rows
++      if (corr === 'ar1') { const r = Z.eqT ? rhos.reduce((a, b) => a + b, 0) / m : rhos.reduce((a, b, j) => a + b * Ti[j], 0) / N; rhos = rhos.map(() => r); }
+       const q = this.xdPrais(Z, rhos, force); Y = q.Y; X = q.W; const off = q.use.indexOf(0); if (off >= 0) { if (cor) throw new Error('the autocorrelation of panel ' + id + ' = ' + this.cqNum(Z.code[g[off]]) + ' is ' + this.stataG(rhos[g[off]]) + ', beyond 1\n(panels(correlated) corr(' + corr + ') is not available here for such data; use  xtpcse, correlation(' + corr + '), which bounds it)'); use = q.use; }
+       const on = use ? Array.from(use) : null; f = this.xdLs(on ? X.filter((_, q2) => on[q2]) : X, on ? Y.filter((_, q2) => on[q2]) : Y); if (!f) throw new Error('the predictors are collinear once the data are transformed by rho');
+     }
+     // the rows that count, in panel and time order; one step from the residuals of b: Σ, then the new b and its variance
+     const J = use ? [...use.keys()].filter(q => use[q]) : null, Xs = J ? J.map(q => X[q]) : X, Ys = J ? Float64Array.from(J, q => Y[q]) : Y, gs = J ? J.map(q => g[q]) : g, Nu = Ys.length, nu = new Float64Array(m); gs.forEach(v => { nu[v]++; });
+-    const step = e => {
++    let kept = 0; const step = e => {
+       if (cor) {
+         const C = Array.from({ length: m }, () => new Float64Array(m)); for (let i = 0; i < m; i++) for (let j = 0; j <= i; j++) { let z = 0; for (let q = 0; q < T; q++) z += e[at[i] + q] * e[at[j] + q]; C[i][j] = C[j][i] = z / T; }
+-        const L = this.xdChol(C); if (!L) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) has no solution here. The model was not run; use  xtpcse');
++        // build .156: a singular matrix (always with more panels than periods) is inverted as Stata's syminv() does: the panel with the
++        // largest variance left enters next, and those with nothing left stay out, so the fit is that of the panels that entered
++        let L = m > T ? null : this.xdChol(C), pn = null; if (!L) { if (igls) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) igls has no solution here. The model was not run; use  xtpcse'); const on = this.ceInvP(C, 1e-10).on; pn = on.map((v, i) => i).filter(i => on[i]); kept = pn.length; L = kept && this.xdChol(pn.map(i => Float64Array.from(pn, j => C[i][j]))); if (!L) throw new Error('the residuals are all 0, so xtgls has no covariance matrix to work with. The model was not run'); }
++        if (pn) { const A = [], B = []; for (let q = 0; q < T; q++) { const o = A.length; pn.forEach((i, a) => { const x = Float64Array.from(X[at[i] + q]); let yy = Y[at[i] + q]; for (let j = 0; j < a; j++) { const l = L[a][j]; yy -= l * B[o + j]; for (let c = 0; c < k; c++) x[c] -= l * A[o + j][c]; } const h = L[a][a]; A.push(x.map(v => v / h)); B.push(yy / h); }); }
++          const r = A.length < k ? null : this.xdLs(A, Float64Array.from(B)); if (!r) throw new Error('the coefficients cannot be estimated from the ' + kept + ' panels that the generalized inverse keeps. The model was not run; use  xtpcse'); return { b: r.b, V: r.inv, C, ld: NaN }; }
+         const A = new Array(N), B = new Float64Array(N); for (let q = 0; q < T; q++) for (let i = 0; i < m; i++) { const u = at[i] + q, x = Float64Array.from(X[u]); let yy = Y[u]; for (let j = 0; j < i; j++) { const l = L[i][j], w = A[at[j] + q]; if (!l) continue; yy -= l * B[at[j] + q]; for (let a = 0; a < k; a++) x[a] -= l * w[a]; } const h = L[i][i]; for (let a = 0; a < k; a++) x[a] /= h; A[u] = x; B[u] = yy / h; }
+         const r = this.xdLs(A, B); return r && { b: r.b, V: r.inv, C, ld: T * 2 * L.reduce((z, l, i) => z + Math.log(l[i]), 0) };
+       }
+@@ -13167,14 +13201,19 @@ class Component extends DCLogic {
+       const r = this.xdLs(Xs, Ys, Float64Array.from(gs, j => 1 / v[j])); return r && { b: r.b, V: r.inv, C: null, v, ld: v.reduce((z, x, j) => z + nu[j] * Math.log(x), 0) };
+     }, resid = b => Float64Array.from(Ys, (yy, q) => { let z = yy; const x = Xs[q]; for (let a = 0; a < k; a++) z -= x[a] * b[a]; return z; });
+     let S = step(f.res), e = resid(S.b), it = 0; const log = [], nolog = has('nolog', 5), t0 = Date.now();
+-    if (igls) for (;;) { const S1 = step(e); let dl = 0; if (!S1) throw new Error('convergence not achieved\n(the error variance of ' + id + ' = ' + this.cqNum(Z.code[S.v ? S.v.indexOf(Math.min(...S.v)) : 0]) + ' goes to 0 from one iteration to the next: such short panels are fitted without error. Leave them out with if, or fit the model without igls)'); if (cor || het) for (let a = 0; a < k; a++) dl = Math.max(dl, Math.abs(S1.b[a] - S.b[a]) / (Math.abs(S.b[a]) + 1)); it++; S = S1; e = resid(S.b); if (!nolog) log.push(('Iteration ' + it + ':').padEnd(13) + ' Tolerance = ' + this.xdG10(dl)); if (dl <= tol) break; if (it >= maxit) { log.push('convergence not achieved'); break; } if (Date.now() - t0 > 30000) throw new Error('convergence not achieved after ' + this.fmtN(it) + ' iterations\n(stopped after 30 seconds; fit it without igls)'); }
+-    let ll = NaN; if (igls && !corr) { let q = 0, ld = 0; const S1 = step(e); ld = S1.ld; q = N; ll = -0.5 * (N * Math.log(2 * Math.PI) + ld + q); }   // the log likelihood at the last residuals, where the quadratic form is N
++    // build .156: iterate(300) shows 299 steps
++    let rc = 0; if (igls) for (;;) { if (it >= maxit - 1) { log.push('convergence not achieved'); rc = 430; break; } const S1 = step(e); let dl = 0; if (!S1) throw new Error('convergence not achieved\n(the error variance of ' + id + ' = ' + this.cqNum(Z.code[S.v ? S.v.indexOf(Math.min(...S.v)) : 0]) + ' goes to 0 from one iteration to the next: such short panels are fitted without error. Leave them out with if, or fit the model without igls)'); if (cor || het) for (let a = 0; a < k; a++) dl = Math.max(dl, Math.abs(S1.b[a] - S.b[a]) / (Math.abs(S.b[a]) + 1)); it++; S = S1; e = resid(S.b); if (!nolog) log.push(('Iteration ' + it + ':').padEnd(13) + ' Tolerance = ' + this.xdG10(dl)); if (dl <= tol) break; if (Date.now() - t0 > 30000) throw new Error('convergence not achieved after ' + this.fmtN(it) + ' iterations\n(stopped after 30 seconds; fit it without igls)'); }
++    let ll = NaN; if ((igls || mode === 'iid') && !corr) { let q = 0, ld = 0; const S1 = step(e); ld = S1.ld; q = N; ll = -0.5 * (N * Math.log(2 * Math.PI) + ld + q); }   // the log likelihood at the last residuals, where the quadratic form is N
+     const V = S.V.map(r => Float64Array.from(r, v => v * (nmk ? N / (N - k) : 1))), M = this.ceMakeE(D, S.b, V), E = { cmd: 'xtgls', title: 'Cross-sectional time-series FGLS regression', depvar: D.dep, ...M, N, df_r: 0, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: null, wtype: '', vce: 'xtgls', vcetype: '', G: null, clv: null, level: lvl, notes: [...D.notes, ...log], ll, ll0: NaN, sigma: () => cor ? S.C : this.xdDiag(m, j => S.v[j]) };
+     const wa = this.ceWaldAll(E), p = wa.q ? this._E.pChi2(wa.W, wa.q) : NaN, ncv = cor ? m * (m + 1) / 2 : het ? m : 1, ncr = corr === 'ar1' ? 1 : corr ? m : 0, nf = v => this.fmtN(v), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', mn = Math.min(...Ti), mx = Math.max(...Ti), rt = (a, b) => this.xdRight('', a, b).slice(48), ctx = corr === 'ar1' ? 'common AR(1) coefficient for all panels' : corr ? 'panel-specific AR(1)' : 'no autocorrelation', ptx = cor ? 'heteroskedastic with cross-sectional correlation' : het ? 'heteroskedastic' : 'homoskedastic', chi = wa.q && Number.isFinite(wa.W) ? wa.W.toFixed(2) : '.';
+     E.head = [E.title, '', 'Coefficients:  generalized least squares', 'Panels:        ' + ptx, 'Correlation:   ' + ctx + (corr === 'ar1' ? '  (' + rhos[0].toFixed(4) + ')' : ''), '', this.xdCount('Estimated covariances', ncv, rt('Number of obs', nf(N))), this.xdCount('Estimated autocorrelations', ncr, rt('Number of groups', nf(m))),
+       this.xdCount('Estimated coefficients', k, Z.eqT ? rt('Time periods', nf(T)) : 'Obs per group:'), ...(Z.eqT ? [] : [this.xdObs('min', nf(mn)), this.xdObs('avg', Number.isInteger(N / m) ? nf(N / m) : this.xdG10(N / m)), this.xdObs('max', nf(mx))]), this.xdRight('', 'Wald chi2(' + wa.q + ')', chi), Number.isFinite(ll) ? 'Log likelihood'.padEnd(27) + '=' + R(this.stataG(ll), 10) + ' '.repeat(10) + rt('Prob > chi2', f4(p)) : this.xdRight('', 'Prob > chi2', f4(p)), ''];
+-    const rs = corr === 'ar1' ? this.stataG(rhos[0]) : rhos.map(r => this.stataG(r)).join(' '), nb = { N, N_g: m, N_t: Z.eqT ? T : mx, N_miss: 0, n_cf: k, n_cv: ncv, n_cr: ncr, df: wa.q, df_pear: N - k, ll, chi2: wa.W, g_min: mn, g_avg: N / m, g_max: mx, rank: k, rc: 0 };
+-    E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', depvar: D.dep, ivar: id, ...(needT ? { tvar: t } : {}), title: E.title, coefftype: 'generalized least squares', corr: ctx, vt: ptx, ...(corr ? { rhotype: type, rho: rs } : {}), chi2type: 'Wald', properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
++    // build .156: Stata's names, values and order; df_pear and df_ic count the variances and autocorrelations too
++    const g16 = x => this.tqRet(x), rs = corr === 'ar1' ? g16(rhos[0]) : rhos.map(g16).join(' '), nb = { rank: this.ceInvP(V, 1e-10).rank, ...(igls && !corr ? { N_ic: N, df_ic: k + ncv } : {}), rc, N, N_g: m, N_t: Z.eqT ? T : mx, g_min: mn, g_avg: N / m, g_max: mx, n_cf: k, n_cv: ncv, n_cr: ncr, df_pear: N - k - ncv - ncr, N_miss: this._raw.n - N, ll, df: wa.q, chi2: wa.W };
++    E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', chi2type: 'Wald', corr: ctx, vt: ptx, ...(needT ? { tvar: t } : {}), ivar: id, depvar: D.dep, ...(corr ? { rho: rs } : {}), rhotype: type, coefftype: 'generalized least squares', title: E.title, properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
++    // build .156: Stata's notes under the table, and one of our own
++    const ft = []; if (cor && m >= T) ft.push('Note: when the number of panels is greater than or equal to the number', '      of periods, results are based on a generalized inverse of a', '      singular matrix.');
++    if (ncv + ncr + k >= N) ft.push('Note: you estimated at least as many quantities as you have observations.'); if (kept) ft.push('(only ' + kept + ' of the ' + m + ' panels enter such an inverse; Beck and Katz advise  xtpcse  here)'); if (ft.length) E.foot = ft;
+     const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), q1 = x => this.cdRq(x);
+     return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); W <- solve(crossprod(E)/nrow(E)); i <- as.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
+   }
+@@ -15171,7 +15210,7 @@ class Component extends DCLogic {
    exRc(msg) {
      const t = String(msg || ''), m = /\br\((\d+)\)/.exec(t); if (m) return +m[1];
      // build .155: Stata's own words decide, the first lines; the hint in parentheses after them only when they say nothing
@@ -193,7 +255,7 @@ index 25b67ca..3b7a6c2 100644
        [/type mismatch|not allowed with statistic|string variables? not allowed|is text\b|is not numeric|needs numbers/, 109], [/already defined|already exists/, 110], [/no xij variables found/, 111], [/estimates? not found|run a (regression|model)|Run a regression/i, 301], [/\[.*\] not found|not found|is not a variable|Not (a )?variables?:|no variables defined/, 111],
        [/invalid numlist|not a valid numlist/, 121], [/expression too long/, 130], [/is not closed|unbalanced parenthes|too (few|many) ('[()]'|quotes)/, 132], [/unknown function/, 133], [/too many values|too many (sum of )?rows/, 134], [/invalid attempt to modify label/, 180], [/may not (be )?label/, 181], [/may not be combined with '?by\b/, 190], [/is not a Stata command|unrecognized/, 199],
        [/may not use noninteger/, 401], [/negative weights/, 402], [/groups? found, .*(required|allowed)/, 420], [/repeated time values|time values with period less than/, 451], [/convergence not achieved/, 430], [/uniquely identify|should never be missing|constant within|not unique within|must contain only integer|time variable not set|panel variable not set/, 459], [/already preserved/, 621], [/nothing to restore/, 622],
-@@ -17177,6 +17208,21 @@ class Component extends DCLogic {
+@@ -17177,6 +17216,21 @@ class Component extends DCLogic {
      }
      return { inv: M, on, rank: on.filter(Boolean).length };
    }
@@ -215,7 +277,7 @@ index 25b67ca..3b7a6c2 100644
    ceQuad(V, g) { let s = 0; const n = g.length; for (let r = 0; r < n; r++) { if (!g[r]) continue; let t = 0; const Vr = V[r]; for (let c = 0; c < n; c++) t += Vr[c] * g[c]; s += g[r] * t; } return Math.max(0, s); }
  
    // ---------- data ----------
-@@ -17628,7 +17674,7 @@ class Component extends DCLogic {
+@@ -17628,7 +17682,7 @@ class Component extends DCLogic {
      // the Wald test of R b = r; constraints that are combinations of earlier ones (or of omitted terms) are dropped
      const R = cons.map(c => c.g.map((v, j) => e.cols[j].omit ? 0 : v)), d = cons.map((c, q) => R[q].reduce((t, v, j) => t + v * e.b[j], 0) - c.r);
      const Q = R.map(a => R.map(b2 => { let t = 0; for (let r = 0; r < P; r++) { if (!a[r]) continue; for (let c2 = 0; c2 < P; c2++) if (b2[c2]) t += a[r] * e.V[r][c2] * b2[c2]; } return t; }));
@@ -224,7 +286,7 @@ index 25b67ca..3b7a6c2 100644
      // build .153: r(), as [R] test lists it
      const setR = (k, st, p) => { const dr = cons.map((c, j) => iv.on[j] ? 0 : j + 1).filter(Boolean); this._cpR = Object.assign({ drop: dr.length ? 1 : 0 }, Object.fromEntries(dr.map((j, t) => ['dropped_' + (t + 1), j])), k === 'F' ? { df_r: st[2], F: st[0], df: st[1], p } : { chi2: st[0], df: st[1], p }); };
      const lines = [...(e.svy ? ['Adjusted Wald test', ''] : []), ...cons.map((c, k) => ' (' + String(k + 1).padStart(2) + ')  ' + this.ceShowCon(e, c.g, c.r, true))], drop = cons.map((c, k) => iv.on[k] ? '' : '       Constraint ' + (k + 1) + ' dropped').filter(Boolean);
-@@ -17652,7 +17698,7 @@ class Component extends DCLogic {
+@@ -17652,7 +17706,7 @@ class Component extends DCLogic {
      const R = (v, w) => String(v).padStart(w), G = v => this.stataG(v);
      if (sub === 'ic') {
        if (!Number.isFinite(e.ll)) return this.ceFail('likelihood information not found in last estimation results\n(estat ic needs a log likelihood; ' + (e.svy ? 'svy estimation has none' : 'this model has none') + ')');
@@ -233,7 +295,7 @@ index 25b67ca..3b7a6c2 100644
        const line = '-'.repeat(77), out = ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63),
          R('.', 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(k, 8) + R(G(aic), 11) + R(G(bic), 11), line, 'Note: BIC uses N = ' + (O.n !== undefined ? this.fmtN(N) : 'number of observations') + '. See [R] IC note.'];
        return this.ceDone(s, out.join('\n'), 'c(AIC = AIC(m), BIC = BIC(m))', 'estat ic');
-@@ -17744,7 +17790,7 @@ class Component extends DCLogic {
+@@ -17744,7 +17798,7 @@ class Component extends DCLogic {
        else if (st === 'deviance') { const dv = this.ceDevI(e, y, mu, nt); outs[0][i] = Math.sign(y - mu) * Math.sqrt(Math.max(0, dv)); }
      }
      const dep = e.depvar, yl = e.yOne != null ? dep : dep;
@@ -242,7 +304,7 @@ index 25b67ca..3b7a6c2 100644
      const notes = []; if (!stats.length) notes.push('(option ' + st + ' assumed; ' + (ord ? names.length > 1 ? 'predicted probabilities' : 'predicted probability' : st === 'xb' ? e.cmd === 'arima' ? 'predicted values' : 'fitted values' : st === 'pr' ? 'Pr(' + yl + ')' : st === 'n' ? 'predicted number of events' : st === 'mu' ? 'predicted mean ' + dep : lab.toLowerCase()) + ')');
      names.forEach((nm, k) => {
        let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(outs[k][i])) miss++;
-@@ -17851,7 +17897,7 @@ class Component extends DCLogic {
+@@ -17851,7 +17905,7 @@ class Component extends DCLogic {
        if (rest) { const k = { xb: 'xb', pr: 'pr', p: 'pr', n: 'n', mu: 'mu', ir: 'ir', cm: 'cm' }[rest] || (e.mg && e.mg.ok.includes(rest) ? rest : ''), ok = e.mg ? e.mg.ok : ['xb', ...(ord || def === 'pr' ? ['pr'] : []), ...(def === 'n' ? ['n', 'ir'] : []), ...(def === 'mu' ? ['mu'] : []), ...(e.family === 'truncated' ? ['cm'] : [])]; if ((!k || !ok.includes(k)) && (e.xt && /^(stdp|ue|xbu|u|e)$/.test(rest) || (e.xl || e.xe) && rest === 'stdp')) return this.ceFail('prediction is a function of possibly stochastic quantities other than e(b)\n(margins after ' + (e.cmd2 || e.cmd) + ' takes predict(' + ok.join('), predict(') + '))'); if (e.xt && !k) return this.ceFail('option ' + rest + ' not allowed'); if (!k || !ok.includes(k)) return this.ceFail('margins, predict(' + t + ') is not available after ' + (e.cmd2 || e.cmd) + ' here (' + ok.join(', ') + (ord ? ', outcome(#)' : '') + '). Nothing was run.'); stat = k; }
        if (om) { if (!ord) return this.ceFail('outcome() goes with ologit, oprobit and mlogit'); const x = om[1].trim(); outK = mul ? this.czMlEq(e, x) : /^#\d+$/.test(x) ? Number(x.slice(1)) - 1 : e.ylev.findIndex(v => String(v) === x || String(this.ceLevLab(dep, v)) === x); if (!(outK >= 0 && outK < e.J)) return this.ceFail('outcome(' + x + ') not found: ' + dep + ' takes ' + e.ylev.join(', ')); }
        if ((ord && stat === 'pr' || mul) && outK < 0) outK = 0; preds.push({ stat, outK, lab: labOf(stat, outK), opt: t }); }
@@ -251,7 +313,7 @@ index 25b67ca..3b7a6c2 100644
      const atmeans = OL.some(o => o.k === 'atmeans'), asbal = OL.some(o => o.k === 'asbalanced');
      // at(): sets of values (each at() gives the combinations of its lists, the last one changing fastest; several at()s
      // follow one another). over: the values set; how: a mean, a percentile … worked out later within each over() group
-@@ -18280,7 +18326,8 @@ class Component extends DCLogic {
+@@ -18280,7 +18334,8 @@ class Component extends DCLogic {
    // before every factor block and interaction and after it, except after a one-level factor followed by a plain variable;
    // interaction cells read "1 2" ("Female#2" when a value label is involved)
    // build .155: the rows under a table (sigma_u, rho …) move with its first column when a long name makes that wider
@@ -261,7 +323,7 @@ index 25b67ca..3b7a6c2 100644
    ceCoefTable(e, opt) {
      const R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), E = this._E, lvl = opt.level || 95, df = e.df_r > 0 ? e.df_r : 0, crit = E.critInv(1 - lvl / 100, df), zc = df || e.cmd === 'regress' ? 't' : 'z';
      const ef = opt.eform || '', X = v => ef ? Math.exp(v) : v, out = [];
-@@ -18355,7 +18402,7 @@ class Component extends DCLogic {
+@@ -18355,7 +18410,7 @@ class Component extends DCLogic {
    // build .154: with no more clusters than coefficients the variance matrix has too low a rank for the test: Stata prints . with the degrees left
    ceWaldAll(e) { if (e.vce === 'cluster' && e.G && e.G.length === 1 && !e.svy) { const k = e.cols.filter(c => !c.omit).length, sl = e.cols.filter(c => !c.omit && c.parts && c.parts.length && !c.eq).length, rk = e.G[0] - 1; if (sl && rk < k) return { W: NaN, q: Math.max(0, rk - (e.cols.some(c => c.parts && !c.parts.length && !c.omit) ? 1 : 0)) }; }
      const js = e.cols.map((c, j) => j).filter(j => e.cols[j].parts && e.cols[j].parts.length && !e.cols[j].omit && !e.cols[j].eq); if (!js.length) return { W: 0, q: 0 };
@@ -270,7 +332,7 @@ index 25b67ca..3b7a6c2 100644
    // e() from a fit: the columns with their estimates (omitted and base columns at 0)
    ceMakeE(D, b, V, extraCols) {
      const cols = D.cols.slice(), P = cols.length + (extraCols ? extraCols.length : 0), bb = new Float64Array(P), VV = Array.from({ length: P }, () => new Float64Array(P)), map = D.est.slice();
-@@ -19366,7 +19413,7 @@ class Component extends DCLogic {
+@@ -19366,7 +19421,7 @@ class Component extends DCLogic {
      // build .154: estimates stats m1 m2: the information criteria side by side, estat ic's table with a row for each model
      if (/^stat(s)?$/.test(sub)) { const c0 = this.cxTopComma(rest), nn = c0 >= 0 ? Number((/^\s*n\(\s*(\d+)\s*\)\s*$/i.exec(rest.slice(c0 + 1)) || [])[1]) : 0; if (c0 >= 0 && !(nn > 0)) return this.ceFail('estimates stats takes only the option n(#) here');
        const nm0 = (c0 >= 0 ? rest.slice(0, c0) : rest).trim().split(/\s+/).filter(Boolean), nms = nm0.length ? nm0.flatMap(n => n === '_all' || n === '*' ? [...E0.keys()] : [n]) : ['.'], R = (x, w) => String(x).padStart(w), G = v => this.stataG(v), T = [];
@@ -279,7 +341,7 @@ index 25b67ca..3b7a6c2 100644
        const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), 'AIC(' + nms.filter(k => k !== '.').join(', ') + ')', 'estimates stats'); }
      if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
      if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
-@@ -19404,7 +19451,7 @@ class Component extends DCLogic {
+@@ -19404,7 +19459,7 @@ class Component extends DCLogic {
        if (grp !== null || ix) { if (n0 && out[out.length - 1] !== BL) out.push(BL); } if (rank(r) === 3 && n0 && !list.slice(0, list.indexOf(r)).some(q => rank(q) === 3)) out.push(sep);
        grp = ix ? '' : null; put(R(this.abbr(ps.length === 1 ? labOf(ps[0].v) : ix ? ps.map(p => 'c.' + p.v).join('#') : r.k, vw), vw) + ' ', r); n0++; }
      const st = O.stats !== undefined ? O.stats : O.stat; if (st !== undefined && st !== true) { const keep = this._ceE, kl = this._ceLast, fst = F('stfmt', g10); out.push(sep);
@@ -288,7 +350,7 @@ index 25b67ca..3b7a6c2 100644
        String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
      out.push(line); const lg = star ? 'Legend: ' + star.map((v, k) => '*'.repeat(k + 1) + ' p<' + String(v).replace(/^0/, k || v ? '' : '')).join('; ') : stat.length > 1 ? 'Legend: ' + stat.map(q => q[0]).join('/') : ''; if (lg) out.push(lg.padStart(line.length));
      this._cpR = { names: names.join(' ') };
-@@ -19436,7 +19483,7 @@ class Component extends DCLogic {
+@@ -19436,7 +19491,7 @@ class Component extends DCLogic {
      if (O.stats !== undefined) {
        const R = (v, w) => String(v).padStart(w), G = v => this.stataG(v), line = '-'.repeat(77);
        out.push('', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63));
@@ -297,7 +359,7 @@ index 25b67ca..3b7a6c2 100644
        out.push(line, 'Note: BIC uses N = number of observations. See [R] IC note.');
      }
      return this.ceDone(s, out.join('\n'), 'lmtest::lrtest(' + (nr === '.' ? 'm' : nr) + ', ' + (nu === '.' ? 'm' : nu) + ')', 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
-@@ -20013,7 +20060,7 @@ class Component extends DCLogic {
+@@ -20013,7 +20068,7 @@ class Component extends DCLogic {
    ctSampleLine(S) { return 'Sample: ' + this.ctFmtTime(S.t0, S.fmt) + ' thru ' + this.ctFmtTime(S.t1, S.fmt) + (S.gaps ? ', but with gaps' : ''); }
    ctF4(v) { return Number.isFinite(v) ? v.toFixed(4) : '.'; }
    // Wald test that the coefficients js are zero
@@ -306,7 +368,7 @@ index 25b67ca..3b7a6c2 100644
  
    // the tests of one series take a model fitted on one panel (regress y x if id == 1), as in Stata (build .155)
    ctOnePanel(I, sm) { if (!I.ua) return; let k; for (let i = 0; i < I.N; i++) if (sm[i]) { if (k === undefined) k = I.ua[i]; else if (I.ua[i] !== k) throw new Error('sample may not include multiple panels'); } }
-@@ -20772,7 +20819,7 @@ class Component extends DCLogic {
+@@ -20772,7 +20827,7 @@ class Component extends DCLogic {
    cvXb(e, i) { let s = e.offset ? e.offset[i] : 0; e.cols.forEach((c, j) => { if (c.omit || !c.parts || c.eq || !e.b[j]) return; s += this.ceColVal(c, i) * e.b[j]; }); return s; }
    // subjects, failures and time at risk of the estimation sample
    cvStats(e, R, rows, st) { const w = i => R.W ? R.W[i] : 1; let nf = 0, risk = 0, N = 0; const sub = new Map(), ia = st.id ? this.ceFac(st.id).a : null; rows.forEach(i => { nf += w(i) * R.D[i]; risk += w(i) * (R.T[i] - R.T0[i]); N += st.wt === 'fweight' ? w(i) : 1; sub.set(ia ? ia[i] : 'r' + i, w(i)); }); e.N = N; e.N_fail = nf; e.risk = risk; e.N_sub = [...sub.values()].reduce((a, b) => a + b, 0); }
@@ -436,7 +498,7 @@ index 98bc68e..be10d6b 100644
    // the tests of one series take a model fitted on one panel (regress y x if id == 1), as in Stata (build .155)
    ctOnePanel(I, sm) { if (!I.ua) return; let k; for (let i = 0; i < I.N; i++) if (sm[i]) { if (k === undefined) k = I.ua[i]; else if (I.ua[i] !== k) throw new Error('sample may not include multiple panels'); } }
 diff --git a/calculator/src/console-xtd.js b/calculator/src/console-xtd.js
-index 3a78a11..bb111c1 100644
+index 3a78a11..06ab8c3 100644
 --- a/calculator/src/console-xtd.js
 +++ b/calculator/src/console-xtd.js
 @@ -62,17 +62,19 @@
@@ -620,6 +682,68 @@ index 3a78a11..bb111c1 100644
 +    E.xe = { num: Object.fromEntries(Object.entries(nu).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtpcse', ...(wn ? { wtype: 'aweight', wexp: '= ' + sp.wv } : {}), marginsnotok: 'stdp', marginsok: 'XB default', predict: 'xtpcse_p', title: E.title, panels: mode, depvar: D.dep, tvar: t, ivar: id, vcetype: E.vcetype, ...(corr ? { rho: rs } : {}), corr: corr || 'independent', ...(corr ? { rhotype: type } : {}), ...(Z.nocons ? { cons: 'noconstant' } : {}), chi2type: 'Wald', properties: 'b V', ...(ind || het ? {} : { missmeth: pair ? 'pairwise' : 'casewise' }), balance: bt }, mat: { ...(corr ? { rhomat: { rows: 1, cols: ncr } } : {}), Sigma: { rows: m, cols: m }, beta: { rows: 1, cols: M.cols.length } } }; E.rhos = corr === 'ar1' ? [rho] : rhos;
      const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), pl = 'library(plm)\nm <- plm(' + F + ', data = df, index = c("' + id + '", "' + t + '"), model = "pooling")\n';
      return this.xdFinish(s, E, corr ? '# Prais–Winsten with panel-corrected standard errors: panelAR::panelAR(' + F + ', data = df, panelVar = "' + id + '", timeVar = "' + t + '", autoCorr = "' + corr + '", panelCorrMethod = "' + (ind ? 'none' : het ? 'phet' : 'pcse') + '")\n# (panelAR is in the CRAN archive; it was not run against these numbers)' : mode === 'correlated' && bal && !nmk ? pl + 'lmtest::coeftest(m, vcov = vcovBK(m, cluster = "time"), df = Inf)' : this.xdRcode(F, id, t, ind ? 'ind' : het ? 'het' : pair ? 'pair' : 'case', nmk));
+   }
+@@ -265,26 +296,29 @@
+     if (!sp.toks.length) { if (sp.ifs || sp.inm || sp.wv) throw new Error('varlist required'); return this.xdReplay(s, sp, 'xtgls'); } this._ceSp = sp;
+     this.xdOpts(sp, 'xtgls', [/^nocon(s(t(a(nt?)?)?)?)?$/, /^p(a(n(e(ls?)?)?)?)?$/, /^c(o(rr?)?)?$/, /^rho(t(y(pe?)?)?)?$/, 'igls', 'force', 'nmk', /^l(e(v(el?)?)?)?$/, /^iter(a(te?)?)?$/, /^tol(e(r(a(n(ce?)?)?)?)?)?$/, 'log', 'nolog']);
+     const lvl = this.ceLevelOf(sp), corr = this.xdCorr(this.ceOptGet(sp.OL, 'corr', 1), 'xtgls'), pv = this.ceOptGet(sp.OL, 'panels', 1), pt = String(pv === undefined ? 'iid' : pv === true ? '' : pv).toLowerCase().trim(), mode = pt && ['iid', 'heteroskedastic', 'correlated'].find(w => w.startsWith(pt)); if (!mode) throw new Error('panels(' + pt + ') invalid\n(iid, heteroskedastic or correlated)');
+-    const type = this.xdRhoType(this.ceOptGet(sp.OL, 'rhotype', 3), 'xtgls'), igls = has('igls', 4), force = has('force', 5), nmk = has('nmk', 3), cor = mode === 'correlated', het = mode === 'heteroskedastic', needT = cor || !!corr, num = (f, n, d) => { const v = this.ceOptGet(sp.OL, f, n); if (v === undefined) return d; const x = Number(v); if (v === true || !(x >= 0)) throw new Error('option ' + f + '() takes a number'); return x; }, maxit = num('iterate', 4, 16000), tol = num('tolerance', 3, 1e-7);
+-    if (igls && corr) throw new Error('igls with corr(' + corr + ') is not available here: Stata\'s manual does not say how rho is updated from one step to the next. The model was not run (without igls it is).');
++    const type = this.xdRhoType(this.ceOptGet(sp.OL, 'rhotype', 3), 'xtgls'), igls = has('igls', 4), force = has('force', 5), nmk = has('nmk', 3), cor = mode === 'correlated', het = mode === 'heteroskedastic', needT = cor || !!corr, num = (f, n, d) => { const v = this.ceOptGet(sp.OL, f, n); if (v === undefined) return d; const x = Number(v); if (v === true || !(x >= 0)) throw new Error('option ' + f + '() takes a number'); return x; }, maxit = num('iterate', 4, 300), tol = num('tolerance', 3, 1e-7);   // build .156: Stata 19 stops at iterate(300)
+     const Z = this.xdSample(sp, 'xtgls', needT), { D, N, k, m, id, t, Ti, at, g } = Z, T = Ti[0];
+     if (cor && !Z.bal) throw new Error('panels must be balanced\n(panels(correlated) needs the same periods in every panel; xtpcse, pairwise  works with panels that differ)');
+-    if (cor && m > T) throw new Error('xtgls, panels(correlated) needs at least as many periods as panels (here ' + m + ' panels and ' + T + ' periods): the covariance matrix of the panels is singular, and Stata\'s results rest on a generalized inverse. The model was not run. Beck and Katz advise against it with such data; use  xtpcse');
+-    if (corr && Z.gaps && !force) throw new Error('the time variable is not equally spaced within the panels (' + this.fmtN(Z.gaps) + (Z.gaps === 1 ? ' gap' : ' gaps') + ')\n(corr(' + corr + ') needs equal steps; option force takes the rows as they follow one another, and  xtpcse, correlation(' + corr + ')  starts again after each gap)');
+-    if (corr === 'ar1' && !Z.eqT) throw new Error('xtgls, corr(ar1) with panels of different lengths is not available here: Stata\'s manual does not say how it weights the panels\' autocorrelations. The model was not run; use  xtpcse, correlation(ar1)  or  corr(psar1)');
++    if (cor && m > T && igls) throw new Error('xtgls, panels(correlated) igls with more panels than periods (here ' + m + ' and ' + T + ') is not available here: the covariance matrix of the panels is singular at every step. The model was not run; without igls it runs, and Beck and Katz advise  xtpcse  with such data');
++    if (corr && Z.gaps && !force) throw new Error(t + ' is not regularly spaced or does not have intervals of delta -- use \nthe force option to treat the intervals as though they were regular\n(' + this.fmtN(Z.gaps) + (Z.gaps === 1 ? ' gap' : ' gaps') + ' in the panels;  xtpcse, correlation(' + corr + ')  starts again after each gap)');   // build .156: in Stata's words
+     let Y = Z.y, X = Z.X, use = null, rhos = [], f = this.xdLs(X, Y);
+     if (corr) {
+       rhos = this.xdRhos(Z, f.res, type, force); const no = rhos.findIndex(r => !Number.isFinite(r)); if (no >= 0) throw new Error('the autocorrelation of panel ' + id + ' = ' + this.cqNum(Z.code[no]) + ' cannot be estimated\n(corr(' + corr + ') needs two periods or more in every panel)');
+-      if (corr === 'ar1') { const r = rhos.reduce((a, b) => a + b, 0) / m; rhos = rhos.map(() => r); }   // the panels' own values, not cut at 1, are averaged (example 4 of [XT] xtgls)
++      // the panels' own values, not cut at 1, are averaged (example 4 of [XT] xtgls); build .156: each panel counts as many times as it has rows
++      if (corr === 'ar1') { const r = Z.eqT ? rhos.reduce((a, b) => a + b, 0) / m : rhos.reduce((a, b, j) => a + b * Ti[j], 0) / N; rhos = rhos.map(() => r); }
+       const q = this.xdPrais(Z, rhos, force); Y = q.Y; X = q.W; const off = q.use.indexOf(0); if (off >= 0) { if (cor) throw new Error('the autocorrelation of panel ' + id + ' = ' + this.cqNum(Z.code[g[off]]) + ' is ' + this.stataG(rhos[g[off]]) + ', beyond 1\n(panels(correlated) corr(' + corr + ') is not available here for such data; use  xtpcse, correlation(' + corr + '), which bounds it)'); use = q.use; }
+       const on = use ? Array.from(use) : null; f = this.xdLs(on ? X.filter((_, q2) => on[q2]) : X, on ? Y.filter((_, q2) => on[q2]) : Y); if (!f) throw new Error('the predictors are collinear once the data are transformed by rho');
+     }
+     // the rows that count, in panel and time order; one step from the residuals of b: Σ, then the new b and its variance
+     const J = use ? [...use.keys()].filter(q => use[q]) : null, Xs = J ? J.map(q => X[q]) : X, Ys = J ? Float64Array.from(J, q => Y[q]) : Y, gs = J ? J.map(q => g[q]) : g, Nu = Ys.length, nu = new Float64Array(m); gs.forEach(v => { nu[v]++; });
+-    const step = e => {
++    let kept = 0; const step = e => {
+       if (cor) {
+         const C = Array.from({ length: m }, () => new Float64Array(m)); for (let i = 0; i < m; i++) for (let j = 0; j <= i; j++) { let z = 0; for (let q = 0; q < T; q++) z += e[at[i] + q] * e[at[j] + q]; C[i][j] = C[j][i] = z / T; }
+-        const L = this.xdChol(C); if (!L) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) has no solution here. The model was not run; use  xtpcse');
++        // build .156: a singular matrix (always with more panels than periods) is inverted as Stata's syminv() does: the panel with the
++        // largest variance left enters next, and those with nothing left stay out, so the fit is that of the panels that entered
++        let L = m > T ? null : this.xdChol(C), pn = null; if (!L) { if (igls) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) igls has no solution here. The model was not run; use  xtpcse'); const on = this.ceInvP(C, 1e-10).on; pn = on.map((v, i) => i).filter(i => on[i]); kept = pn.length; L = kept && this.xdChol(pn.map(i => Float64Array.from(pn, j => C[i][j]))); if (!L) throw new Error('the residuals are all 0, so xtgls has no covariance matrix to work with. The model was not run'); }
++        if (pn) { const A = [], B = []; for (let q = 0; q < T; q++) { const o = A.length; pn.forEach((i, a) => { const x = Float64Array.from(X[at[i] + q]); let yy = Y[at[i] + q]; for (let j = 0; j < a; j++) { const l = L[a][j]; yy -= l * B[o + j]; for (let c = 0; c < k; c++) x[c] -= l * A[o + j][c]; } const h = L[a][a]; A.push(x.map(v => v / h)); B.push(yy / h); }); }
++          const r = A.length < k ? null : this.xdLs(A, Float64Array.from(B)); if (!r) throw new Error('the coefficients cannot be estimated from the ' + kept + ' panels that the generalized inverse keeps. The model was not run; use  xtpcse'); return { b: r.b, V: r.inv, C, ld: NaN }; }
+         const A = new Array(N), B = new Float64Array(N); for (let q = 0; q < T; q++) for (let i = 0; i < m; i++) { const u = at[i] + q, x = Float64Array.from(X[u]); let yy = Y[u]; for (let j = 0; j < i; j++) { const l = L[i][j], w = A[at[j] + q]; if (!l) continue; yy -= l * B[at[j] + q]; for (let a = 0; a < k; a++) x[a] -= l * w[a]; } const h = L[i][i]; for (let a = 0; a < k; a++) x[a] /= h; A[u] = x; B[u] = yy / h; }
+         const r = this.xdLs(A, B); return r && { b: r.b, V: r.inv, C, ld: T * 2 * L.reduce((z, l, i) => z + Math.log(l[i]), 0) };
+       }
+@@ -292,14 +326,19 @@
+       const r = this.xdLs(Xs, Ys, Float64Array.from(gs, j => 1 / v[j])); return r && { b: r.b, V: r.inv, C: null, v, ld: v.reduce((z, x, j) => z + nu[j] * Math.log(x), 0) };
+     }, resid = b => Float64Array.from(Ys, (yy, q) => { let z = yy; const x = Xs[q]; for (let a = 0; a < k; a++) z -= x[a] * b[a]; return z; });
+     let S = step(f.res), e = resid(S.b), it = 0; const log = [], nolog = has('nolog', 5), t0 = Date.now();
+-    if (igls) for (;;) { const S1 = step(e); let dl = 0; if (!S1) throw new Error('convergence not achieved\n(the error variance of ' + id + ' = ' + this.cqNum(Z.code[S.v ? S.v.indexOf(Math.min(...S.v)) : 0]) + ' goes to 0 from one iteration to the next: such short panels are fitted without error. Leave them out with if, or fit the model without igls)'); if (cor || het) for (let a = 0; a < k; a++) dl = Math.max(dl, Math.abs(S1.b[a] - S.b[a]) / (Math.abs(S.b[a]) + 1)); it++; S = S1; e = resid(S.b); if (!nolog) log.push(('Iteration ' + it + ':').padEnd(13) + ' Tolerance = ' + this.xdG10(dl)); if (dl <= tol) break; if (it >= maxit) { log.push('convergence not achieved'); break; } if (Date.now() - t0 > 30000) throw new Error('convergence not achieved after ' + this.fmtN(it) + ' iterations\n(stopped after 30 seconds; fit it without igls)'); }
+-    let ll = NaN; if (igls && !corr) { let q = 0, ld = 0; const S1 = step(e); ld = S1.ld; q = N; ll = -0.5 * (N * Math.log(2 * Math.PI) + ld + q); }   // the log likelihood at the last residuals, where the quadratic form is N
++    // build .156: iterate(300) shows 299 steps
++    let rc = 0; if (igls) for (;;) { if (it >= maxit - 1) { log.push('convergence not achieved'); rc = 430; break; } const S1 = step(e); let dl = 0; if (!S1) throw new Error('convergence not achieved\n(the error variance of ' + id + ' = ' + this.cqNum(Z.code[S.v ? S.v.indexOf(Math.min(...S.v)) : 0]) + ' goes to 0 from one iteration to the next: such short panels are fitted without error. Leave them out with if, or fit the model without igls)'); if (cor || het) for (let a = 0; a < k; a++) dl = Math.max(dl, Math.abs(S1.b[a] - S.b[a]) / (Math.abs(S.b[a]) + 1)); it++; S = S1; e = resid(S.b); if (!nolog) log.push(('Iteration ' + it + ':').padEnd(13) + ' Tolerance = ' + this.xdG10(dl)); if (dl <= tol) break; if (Date.now() - t0 > 30000) throw new Error('convergence not achieved after ' + this.fmtN(it) + ' iterations\n(stopped after 30 seconds; fit it without igls)'); }
++    let ll = NaN; if ((igls || mode === 'iid') && !corr) { let q = 0, ld = 0; const S1 = step(e); ld = S1.ld; q = N; ll = -0.5 * (N * Math.log(2 * Math.PI) + ld + q); }   // the log likelihood at the last residuals, where the quadratic form is N
+     const V = S.V.map(r => Float64Array.from(r, v => v * (nmk ? N / (N - k) : 1))), M = this.ceMakeE(D, S.b, V), E = { cmd: 'xtgls', title: 'Cross-sectional time-series FGLS regression', depvar: D.dep, ...M, N, df_r: 0, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: null, wtype: '', vce: 'xtgls', vcetype: '', G: null, clv: null, level: lvl, notes: [...D.notes, ...log], ll, ll0: NaN, sigma: () => cor ? S.C : this.xdDiag(m, j => S.v[j]) };
+     const wa = this.ceWaldAll(E), p = wa.q ? this._E.pChi2(wa.W, wa.q) : NaN, ncv = cor ? m * (m + 1) / 2 : het ? m : 1, ncr = corr === 'ar1' ? 1 : corr ? m : 0, nf = v => this.fmtN(v), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', mn = Math.min(...Ti), mx = Math.max(...Ti), rt = (a, b) => this.xdRight('', a, b).slice(48), ctx = corr === 'ar1' ? 'common AR(1) coefficient for all panels' : corr ? 'panel-specific AR(1)' : 'no autocorrelation', ptx = cor ? 'heteroskedastic with cross-sectional correlation' : het ? 'heteroskedastic' : 'homoskedastic', chi = wa.q && Number.isFinite(wa.W) ? wa.W.toFixed(2) : '.';
+     E.head = [E.title, '', 'Coefficients:  generalized least squares', 'Panels:        ' + ptx, 'Correlation:   ' + ctx + (corr === 'ar1' ? '  (' + rhos[0].toFixed(4) + ')' : ''), '', this.xdCount('Estimated covariances', ncv, rt('Number of obs', nf(N))), this.xdCount('Estimated autocorrelations', ncr, rt('Number of groups', nf(m))),
+       this.xdCount('Estimated coefficients', k, Z.eqT ? rt('Time periods', nf(T)) : 'Obs per group:'), ...(Z.eqT ? [] : [this.xdObs('min', nf(mn)), this.xdObs('avg', Number.isInteger(N / m) ? nf(N / m) : this.xdG10(N / m)), this.xdObs('max', nf(mx))]), this.xdRight('', 'Wald chi2(' + wa.q + ')', chi), Number.isFinite(ll) ? 'Log likelihood'.padEnd(27) + '=' + R(this.stataG(ll), 10) + ' '.repeat(10) + rt('Prob > chi2', f4(p)) : this.xdRight('', 'Prob > chi2', f4(p)), ''];
+-    const rs = corr === 'ar1' ? this.stataG(rhos[0]) : rhos.map(r => this.stataG(r)).join(' '), nb = { N, N_g: m, N_t: Z.eqT ? T : mx, N_miss: 0, n_cf: k, n_cv: ncv, n_cr: ncr, df: wa.q, df_pear: N - k, ll, chi2: wa.W, g_min: mn, g_avg: N / m, g_max: mx, rank: k, rc: 0 };
+-    E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', depvar: D.dep, ivar: id, ...(needT ? { tvar: t } : {}), title: E.title, coefftype: 'generalized least squares', corr: ctx, vt: ptx, ...(corr ? { rhotype: type, rho: rs } : {}), chi2type: 'Wald', properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
++    // build .156: Stata's names, values and order; df_pear and df_ic count the variances and autocorrelations too
++    const g16 = x => this.tqRet(x), rs = corr === 'ar1' ? g16(rhos[0]) : rhos.map(g16).join(' '), nb = { rank: this.ceInvP(V, 1e-10).rank, ...(igls && !corr ? { N_ic: N, df_ic: k + ncv } : {}), rc, N, N_g: m, N_t: Z.eqT ? T : mx, g_min: mn, g_avg: N / m, g_max: mx, n_cf: k, n_cv: ncv, n_cr: ncr, df_pear: N - k - ncv - ncr, N_miss: this._raw.n - N, ll, df: wa.q, chi2: wa.W };
++    E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', chi2type: 'Wald', corr: ctx, vt: ptx, ...(needT ? { tvar: t } : {}), ivar: id, depvar: D.dep, ...(corr ? { rho: rs } : {}), rhotype: type, coefftype: 'generalized least squares', title: E.title, properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
++    // build .156: Stata's notes under the table, and one of our own
++    const ft = []; if (cor && m >= T) ft.push('Note: when the number of panels is greater than or equal to the number', '      of periods, results are based on a generalized inverse of a', '      singular matrix.');
++    if (ncv + ncr + k >= N) ft.push('Note: you estimated at least as many quantities as you have observations.'); if (kept) ft.push('(only ' + kept + ' of the ' + m + ' panels enter such an inverse; Beck and Katz advise  xtpcse  here)'); if (ft.length) E.foot = ft;
+     const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), q1 = x => this.cdRq(x);
+     return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); W <- solve(crossprod(E)/nrow(E)); i <- as.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
    }
 diff --git a/calculator/src/diagnostics.js b/calculator/src/diagnostics.js
 index 315cdf8..29dac58 100644
