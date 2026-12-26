@@ -110,7 +110,7 @@ index f90112f..6f0390c 100644
        if(cons){if(after===true)blank();L.push(row(R('_cons',W),cons));}}   // build .154: no blank line between a one-level factor and _cons
      if(Mo.cuts&&Mo.cuts.length){L.push('-'.repeat(W+1)+'+'+'-'.repeat(64));Mo.cuts.forEach((c,i)=>L.push(R('/cut'+(i+1),W)+' |'+R(G(c.b),11)+R(G(c.se),11)+R('',17)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12)));}
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index 25b67ca..96f7ddc 100644
+index 25b67ca..de34f9b 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
 @@ -2062,13 +2062,13 @@ class Component extends DCLogic {
@@ -572,6 +572,15 @@ index 25b67ca..96f7ddc 100644
      // ib#. / ib(first|last|freq).: the base level (the first such prefix of a variable sets it)
      for (const t of terms) for (const p of t.parts) if (p.f && p.base != null && !fac[p.v].baseSet) {
        const L = fac[p.v].levels; let b;
+@@ -17475,7 +17624,7 @@ class Component extends DCLogic {
+     if (!ord) list.push({ label: '(constant)', parts: [], omit: '' });
+     const coefAt = new Map(M.coefs.map((c, j) => [c.term, j])), off = ord ? (M.J || 1) - 1 : 0;
+     const cols = list.map(q => { const name = !q.parts.length ? '_cons' : q.parts.map(p => p.f ? this.fvName(p.v, p.code + (q.omit === 'b' ? 'b' : '')) : (q.parts.length > 1 ? this.fvName(p.v) : p.v)).join('#');
+-      const j = q.omit ? -1 : coefAt.has(q.label) ? coefAt.get(q.label) : -1; return { name, parts: q.parts, omit: q.omit || (j < 0 ? 'o' : ''), j: j < 0 ? -1 : off + j }; });
++      const j = q.omit ? -1 : coefAt.has(q.label) ? coefAt.get(q.label) : -1; return { name, parts: q.parts, omit: q.omit || (j < 0 ? 'o' : ''), ...(j < 0 && (M.omitted || []).some(o => o.why === 'empty' && o.term === q.label) ? { empty: true } : {}), j: j < 0 ? -1 : off + j }; });   // build .156: an empty cell, for estimates table
+     if (ord) (M.cuts || []).forEach((c, k) => cols.push({ name: '/cut' + (k + 1), parts: null, cut: k, omit: '', j: k }));
+     const P = cols.length, b = new Float64Array(P), Vsrc = ord ? M.cov : M.V, V = Array.from({ length: P }, () => new Float64Array(P));
+     const val = j => ord ? (j < off ? M.cuts[j].b : M.coefs[j - off].b) : M.coefs[j].b;
 @@ -17578,7 +17727,7 @@ class Component extends DCLogic {
    }
    // the coefficients of a varlist in factor-variable notation (testparm): every estimated column of each term
@@ -1180,7 +1189,7 @@ index d31a1d9..8c8d2f9 100644
    cpStset(body, P, O, fail) {
      const raw = this._raw, T = P.toks; if (T.length !== 1) return fail('stset: use  stset time, failure(event)');
 diff --git a/calculator/src/console-post.js b/calculator/src/console-post.js
-index 06e9748..3c9d2b9 100644
+index 06e9748..71ebf40 100644
 --- a/calculator/src/console-post.js
 +++ b/calculator/src/console-post.js
 @@ -93,7 +93,7 @@
@@ -1237,6 +1246,15 @@ index 06e9748..3c9d2b9 100644
      // ib#. / ib(first|last|freq).: the base level (the first such prefix of a variable sets it)
      for (const t of terms) for (const p of t.parts) if (p.f && p.base != null && !fac[p.v].baseSet) {
        const L = fac[p.v].levels; let b;
+@@ -335,7 +337,7 @@
+     if (!ord) list.push({ label: '(constant)', parts: [], omit: '' });
+     const coefAt = new Map(M.coefs.map((c, j) => [c.term, j])), off = ord ? (M.J || 1) - 1 : 0;
+     const cols = list.map(q => { const name = !q.parts.length ? '_cons' : q.parts.map(p => p.f ? this.fvName(p.v, p.code + (q.omit === 'b' ? 'b' : '')) : (q.parts.length > 1 ? this.fvName(p.v) : p.v)).join('#');
+-      const j = q.omit ? -1 : coefAt.has(q.label) ? coefAt.get(q.label) : -1; return { name, parts: q.parts, omit: q.omit || (j < 0 ? 'o' : ''), j: j < 0 ? -1 : off + j }; });
++      const j = q.omit ? -1 : coefAt.has(q.label) ? coefAt.get(q.label) : -1; return { name, parts: q.parts, omit: q.omit || (j < 0 ? 'o' : ''), ...(j < 0 && (M.omitted || []).some(o => o.why === 'empty' && o.term === q.label) ? { empty: true } : {}), j: j < 0 ? -1 : off + j }; });   // build .156: an empty cell, for estimates table
+     if (ord) (M.cuts || []).forEach((c, k) => cols.push({ name: '/cut' + (k + 1), parts: null, cut: k, omit: '', j: k }));
+     const P = cols.length, b = new Float64Array(P), Vsrc = ord ? M.cov : M.V, V = Array.from({ length: P }, () => new Float64Array(P));
+     const val = j => ord ? (j < off ? M.cuts[j].b : M.coefs[j - off].b) : M.coefs[j].b;
 @@ -438,7 +440,7 @@
    }
    // the coefficients of a varlist in factor-variable notation (testparm): every estimated column of each term
@@ -1759,3 +1777,37 @@ index 25cd40f..7e4d037 100644
      ['c.L.x', 'L.x'], ['cL.x', 'L.x'], ['colony##cL.x', 'colony##c.L.x'], ['iL.regime', 'i.L.regime'], ['Li.regime x', 'iL.regime x'], ['iL(1/2).regime', 'iL.regime iL2.regime'], ['L(-1/1).x', 'F.x x L.x'], ['L(1/2).(x w)', 'L.x L2.x L.w L2.w'], ['colony##(regime c.x c.x#c.x)', 'i.colony i.regime i.colony#i.regime x i.colony#c.x c.x#c.x i.colony#c.x#c.x']]) await same(c, 'xtreg y ' + a + ', re', 'xtreg y ' + b + ', re');
    { const t = s0 => s0.split('\n').filter(l => /^ .*\|/.test(l) && !/^ {6}Source| {3}(Model|Residual|Total) \|/.test(l)).join('\n'); for (const [a, b] of [['i.(regime region)', 'i.regime i.region'], ['c.(x w)##i.colony', 'c.x##i.colony c.w##i.colony']]) assert.equal(t(await ok(c, 'regress y ' + a)), t(await ok(c, 'regress y ' + b)), 'regress y ' + a); }
    // the lag of a factor is a factor: levels of L.regime, named 2L.regime; # implies i.
+diff --git a/calculator/tests/stata-cert/known-differences.json b/calculator/tests/stata-cert/known-differences.json
+index 1ec135c..3a58cc7 100644
+--- a/calculator/tests/stata-cert/known-differences.json
++++ b/calculator/tests/stata-cert/known-differences.json
+@@ -170,9 +170,26 @@
+  },
+  "part6": {
+   "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
+-  "numbers": {},
+-  "exact": {},
+-  "lines": {},
++  "numbers": {
++   "R-hausman-2:4": "Convergence tolerance of mlogit: R's glm on the same 338 rows gives .45910723582 for male, as printed here.",
++   "R-hausman-2:5": "The same mlogit fit, stopped a little early by Stata: .4591072 in R and here, .4591074 in Stata.",
++   "S6-year2:6": "Convergence tolerance of xtlogit's adaptive quadrature: ln(sigma2_u) and what follows from it differ in the 6th digit.",
++   "S6-year2:9": "The matrix of the two-way clusters has the eigenvalues -5.4e8, -.001 and 2e-13 (worked out with 50 digits), so its positive part is lost in rounding: the standard errors Stata prints are that rounding, and the calculator prints 0 with a line that says so.",
++   "S6-year2:10": "Convergence tolerance: R's maximum is ln(alpha) = -2.29145968 with the standard error .46173123, as printed here.",
++   "S6-154-mixed:0": "The variance of the constant goes to 0 (R's lme4 gives the same log likelihood with it at 0): Stata stops at 4.76e-06, the calculator at the bound.",
++   "S6-154-mixed:1": "Convergence tolerance: R's lme4 gives 34336.8625, -17.4146518 and 9.7649208, as printed here to 5 digits; the slope on uncentred years makes Stata stop early.",
++   "S6-154-mixed:3": "Convergence tolerance: R's lme4 gives 42.6618796 and 9.7639347, as printed here.",
++   "S6-154-mixed:4": "Convergence tolerance: R's lme4 gives 42.6227479, .3358471 and 9.7649208, as printed here."
++  },
++  "exact": {
++   "S6-year2:9": "The same rounding: Stata's standard errors are not reproducible.",
++   "S6-year2:10": "Convergence tolerance of nbreg, as for its printed numbers.",
++   "S6-year2:6": "Convergence tolerance of xtlogit, as for its printed numbers."
++  },
++  "lines": {
++   "S6-year2:9": "The three coefficient rows, whose standard errors are rounding in Stata and 0 here.",
++   "S6-154-mixed:0": "The row of var(_cons): 4.76e-06 with a standard error in Stata, 0 without one here."
++  },
+   "refused": {},
+   "accepted": {}
+  }
