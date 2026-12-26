@@ -21,14 +21,9 @@
       "values": {
         "LR chi2(3)": "146.55",
         "Prob > chi2": "0.0000"
-      },
-      "converged": {
-        "values": {
-          "LR chi2(3)": "146.58"
-        }
       }
     }
   ],
   "status": "ok",
-  "note": "The model without south##c.year: the converged log likelihood is -10613.564 (R, the same quadrature written out), which gives 146.58. The 146.55 of the source means that Stata's is about 0.015 higher there, most likely because it fixes the points of the quadrature before the maximum (see XT-xtlogit-1)."
+  "note": "The model without south##c.year: the converged log likelihood is -10613.564 (R, the same quadrature written out), which gives 146.58; Stata's is -10613.548, because it keeps the points of the quadrature before the maximum is reached. The calculator takes the same steps (see XT-xtlogit-1)."
 }

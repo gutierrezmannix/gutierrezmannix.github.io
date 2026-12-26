@@ -171,15 +171,24 @@
  "part6": {
   "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
   "numbers": {
+   "S6-logit-re:17": "The last digits (12th and later) of stored results of a maximum likelihood fit.",
+   "S6-logit-re:18": "The robust standard error of ln(sigma2_u) in xtlogit, re differs by 2 in a million (1.638298, here 1.638295): Stata takes the scores of the panels by numerical derivatives, the calculator exactly.",
+   "S6-poisson:16": "e(chi2) of xtpoisson, re vce(robust) in the 7th digit: Stata's robust variance of ln(alpha), 20 times too large, makes the matrix it inverts nearly singular.",
+   "S6-gee2:6": "xtgee, corr(unstructured) that does not converge: after 100 steps with a matrix that is no correlation matrix one entry differs in the 7th digit.",
+   "S6-gee2:13": "e(chi2) of xtgee in the 12th digit.",
    "S6-year2:11": "Rounding in Stata: X'X with the year, its square and a constant is nearly singular, so three standard errors differ by 3e-5 of themselves. R with the year centred gives 13.920613, .0034662837 and 13976.1756, which is what the calculator prints.",
    "S6-pcse:14": "ereturn list shows 16 digits: e(chi2), e(rss) and e(mss) differ from about the 13th on, by rounding.",
    "S6-pcse2:19": "ereturn list shows 16 digits: e(ll) and e(chi2) differ from about the 13th on, by rounding.",
    "S6-stored:2": "ereturn list shows 16 digits: e(chi2) differs from the 13th on, by rounding."
   },
   "exact": {
+   "S6-logit-re:18": "The robust standard error of ln(sigma2_u), as for the printed numbers.",
    "S6-year2:11": "Rounding in Stata: X'X with the year, its square and a constant is nearly singular, so three standard errors differ by 3e-5 of themselves. R with the year centred gives 13.920613, .0034662837 and 13976.1756, which is what the calculator prints."
   },
   "lines": {
+   "S6-logit-re:17": "The last digits of stored results, as for the numbers.",
+   "S6-poisson:16": "The last digits of stored results, as for the numbers.",
+   "S6-gee2:13": "The last digits of stored results, as for the numbers.",
    "S6-stored:2": "The same e(chi2): Stata's print has one digit less, because its last one is 0."
   },
   "refused": {},

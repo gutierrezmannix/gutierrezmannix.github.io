@@ -108,8 +108,8 @@ test('r() and e(): what an estimation command leaves, xtset, and the names the m
   await ok(c, 'xtreg y x w, re'); assert.match(await ok(c, 'return list'), /^ +r\(level\) = {2}95\n\nmatrices:\n +r\(table\) : {2}9 x 3$/m); await ok(c, 'xtreg, level(90)'); assert.equal((await ok(c, 'display r(level)')).trim(), '90');
   await ok(c, 'quietly summarize x'); await ok(c, 'xtreg y x if x > r(mean), fe'); const n = Number(await ok(c, 'display e(N)')); assert.ok(n > 20 && n < 90, 'the if saw r(mean): ' + n);
   await ok(c, 'xtgls y x'); assert.equal((await ok(c, 'display e(df) " " e(df_pear) " " e(p)')).trim().split(' ')[0], '1'); await ok(c, 'xtreg y x, re vce(robust)'); assert.doesNotMatch(await ok(c, 'ereturn list'), /V_modelbased/); await ok(c, 'xtreg y x, fe vce(robust)'); assert.match(await ok(c, 'ereturn list'), /V_modelbased/);
-  // clogit, vce(robust) is vce(cluster group): the line above the table and e(vce)
-  await ok(c, 'generate byte hi = y > 1.5'); assert.match(await ok(c, 'clogit hi x, group(cid) vce(robust)'), /\(Std\. err\. adjusted for \d+ clusters in cid\)$/m); assert.equal((await ok(c, 'display e(vce)')).trim(), 'cluster');
+  // build .156: clogit, vce(robust) clusters on the group and stays robust in e(vce), with this line above the table (S6-logit-fe 12, S6-stored 3)
+  await ok(c, 'generate byte hi = y > 1.5'); assert.match(await ok(c, 'clogit hi x, group(cid) vce(robust)'), /\(Std\. err\. adjusted for clustering on cid\)$/m); assert.equal((await ok(c, 'display e(vce)')).trim(), 'robust');
 });
 
 test('predict and margins refuse what the manual refuses, in Stata\'s words', async () => {
