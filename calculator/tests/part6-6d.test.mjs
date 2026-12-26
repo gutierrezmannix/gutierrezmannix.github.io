@@ -56,6 +56,7 @@ test('long value labels: a column of 13 at most, an interaction split at #, numb
 test('a cell without observations has its own note and reads (empty)', async () => {
   const c = await fresh(); await ok(c, 'replace arm = 1 if arm == 3 & sex == 1'); const N = /^note: 3\.arm#1\.sex identifies no observations in the sample\.$/m;
   for (const m of ['regress y i.arm##i.sex x', 'logit d i.arm##i.sex x', 'xtreg y i.arm##i.sex x, fe', 'xtreg y i.arm##i.sex x', 'poisson k i.arm##i.sex x']) { const t = await ok(c, m); assert.match(t, N, m); assert.match(t, /^ +3 1 {2}\| +0 {2}\(empty\)$/m, m); assert.doesNotMatch(t, /omitted/, m); }
+  for (const m of ['mixed y i.arm##i.sex x || id:, nolog', 'melogit d i.arm##i.sex x || id:, nolog']) { const t = await ok(c, m); assert.match(t, N, m); assert.match(t, /^ +2 1 {2}\| .*\n +3 1 {2}\| +0 {2}\(empty\)$/m, m); }
   await ok(c, 'regress y i.arm##i.sex x'); await ok(c, 'estimates store a'); assert.match(await ok(c, 'estimates table a'), /3 1 {2}\| +\(empty\)/); assert.match(await ok(c, 'margins arm#sex'), /^ +3 1 {2}\| +\. {2}\(not estimable\)$/m);
 });
 

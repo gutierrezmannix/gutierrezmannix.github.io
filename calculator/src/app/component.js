@@ -2143,11 +2143,11 @@ class Component extends DCLogic {
     const lab=t=>{if(t.length<=W)return R(t,W);if(!t.includes('#'))return R(this.abbr(t,W),W);const ps=t.split('#');ps.slice(0,-1).forEach(q=>out.push(R(this.abbr(q,W-1)+'#',W+1)+'|'));return R(this.abbr(ps[ps.length-1],W),W);};
     for(let r of rows.filter(r=>r[0]!=='(Intercept)')){const q0=r[8]?null:this.asLevelOf(nm(r[0]),rows.map(q=>nm(q[0])))||this.asIxOf(nm(r[0]));if(q0){r=r.slice();r[7]=q0[0];r[8]=q0[1];r[9]=q0[2];}const v=nm(r[7]!=null&&r[7]!==''?r[7]:r[0]).replace(/:/g,'#'),lev=r[8]||'';if(lev){const last=items[items.length-1];if(last&&last.block&&last.v===v)last.rows.push({lev,r});else items.push({block:true,v,rows:[{lev,r}]});}else items.push({block:false,v,r});}
     // build .156: the terms Stata leaves out keep their place:  0  (omitted)
-    if(this._cpOmit)for(const o of this._cpOmit.rows){let at=-1;items.forEach((it,k)=>{if(o.prev.includes(it.v))at=k;});items.splice(at+1,0,{block:false,v:o.v,om:true});}
+    if(this._cpOmit)for(const o of this._cpOmit.rows){if(o.ls){const it=items.find(q=>q.block&&q.v===o.v),x={lev:o.ls.join('#'),r:Object.assign([],{9:o.ls}),om:o};if(it){it.rows.splice(o.at,0,x);continue;}let k=-1;items.forEach((q,i)=>{if(o.prev.includes(q.v))k=i;});items.splice(k+1,0,{block:true,v:o.v,rows:[x]});continue;}let at=-1;items.forEach((it,k)=>{if(o.prev.includes(it.v))at=k;});items.splice(at+1,0,{block:false,v:o.v,om:true});}
     let n0=0,after=false;const blank=()=>{if(n0&&out[out.length-1]!==BL)out.push(BL);};
     // build .154: one level without a value label in Stata's short form (1.treat), as after regress, logit and the others
     for(const it of items)if(it.block&&it.rows.length===1&&!it.v.includes('#')&&/^\d+$/.test(String(it.rows[0].lev))){it.block=false;it.v=it.rows[0].lev+'.'+it.v;it.r=it.rows[0].r;}
-    for(const it of items){const ix=it.v.includes('#');if(it.block||ix||after===true)blank();if(it.block){out.push(lab(it.v)+' |');const pd=this.cePadW(it.rows.map(x=>x.r[9]||[x.lev]));it.rows.forEach(x=>{if(x.r[9]&&x.r[9].length>1){const z=this.ceIxLab(x.r[9],W,pd);out.push(...z.pre,row(z.lab.slice(0,-1),x.r));}else out.push(row(R(ab(x.lev,W-1),W-1)+' ',x.r));});after=ix||it.rows.length>1?true:'one';}else{out.push(it.om?lab(it.v)+' |'+R('0',11)+'  (omitted)':row(lab(it.v),it.r));after=ix;}n0++;}
+    for(const it of items){const ix=it.v.includes('#');if(it.block||ix||after===true)blank();if(it.block){out.push(lab(it.v)+' |');const pd=this.cePadW(it.rows.map(x=>x.r[9]||[x.lev]));it.rows.forEach(x=>{if(x.r[9]&&x.r[9].length>1){const z=this.ceIxLab(x.r[9],W,pd);out.push(...z.pre,x.om?z.lab+'|'+R('0',11)+'  ('+(x.om.empty?'empty':'omitted')+')':row(z.lab.slice(0,-1),x.r));}else out.push(x.om?R(ab(x.lev,W-1),W-1)+'  |'+R('0',11)+'  (omitted)':row(R(ab(x.lev,W-1),W-1)+' ',x.r));});after=ix||it.rows.length>1?true:'one';}else{out.push(it.om?lab(it.v)+' |'+R('0',11)+'  (omitted)':row(lab(it.v),it.r));after=ix;}n0++;}
     const cons=rows.find(r=>r[0]==='(Intercept)');if(cons){if(after===true)blank();out.push(row(R('_cons',W),cons));}
     return out;}
   // build .142: melogit / mepoisson (random intercept) in Stata 19's layout — header, fixed effects, var(_cons) in the
@@ -10428,9 +10428,12 @@ class Component extends DCLogic {
     this._cpOmitN = null; if (!/^(mixed|xtmixed|melogit|mepoisson|menbreg|mlogit)$/.test(cmd)) return; let D;
     try { D = this.ceDesign({ toks: [y, ...toks], ifs: P.ifs, inm: P.inr ? { mk: this.cdRows('', P.inr) } : null, wt: '', wv: '', OL: [], opt: '' }, { rm: true, cons: true, ycodes: cmd === 'mlogit' }); } catch (er) { return; }
     const key = c => c.parts.some(p => p.f) ? c.parts.map(p => p.f ? p.v : this.fvName(p.v)).join('#') : c.parts.length === 1 ? c.parts[0].v : c.parts.map(p => this.fvName(p.v)).join('#'), out = [];
-    D.cols.forEach((c, j) => { if (c.omit !== 'o' || c.empty || c.parts.some(p => p.f)) return; const nm = key(c), k = vars.indexOf(nm); if (k < 0) return; vars.splice(k, 1); out.push({ v: nm, prev: D.cols.slice(0, j).map(key) }); });
+    // a cell of an interaction (no rows in it, or collinear) keeps its line among the others of its term: at, how many lines come before it there
+    const cell = c => c.parts.map(p => this.fvName(p.v, p.f ? p.code : undefined)).join('#'), said = new Set();
+    D.cols.forEach((c, j) => { if (c.omit !== 'o') return; const f = c.parts.some(p => p.f), nm = f ? cell(c) : key(c), k = vars.indexOf(nm); if (k < 0 || f && c.parts.length < 2) return; vars.splice(k, 1); said.add(nm);
+      out.push({ v: key(c), prev: D.cols.slice(0, j).map(key), empty: !!c.empty, ...(f ? { ls: c.parts.filter(p => p.f).map(p => String(this.ceLevLab(p.v, p.code))), at: D.cols.slice(0, j).filter(q => q.omit !== 'b' && q.term === c.term).length } : {}) }); });
     if (out.length && !vars.length) throw new Error(cmd + ' needs at least one predictor');
-    if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || out.some(o => t === 'note: ' + o.v + ' omitted because of collinearity.')) };
+    if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || said.has((/^note: (\S+) (?:omitted|identifies)/.exec(t) || [])[1])) };
   }
   // stset: remembers the time and event for sts / stcox / streg and prints Stata's summary
   cpStset(body, P, O, fail) {
@@ -12409,7 +12412,6 @@ class Component extends DCLogic {
       const lvO = get('level', 1), lvl = lvO !== undefined ? Number(lvO) : e.level || +(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2); if (!(lvl >= 10 && lvl <= 99.99)) throw new Error('level() takes a confidence level between 10 and 99.99');
       const dfO = get('df', 2), df = dfO !== undefined ? Number(dfO) : e.df_r > 0 ? e.df_r : 0; if (dfO !== undefined && !(df > 0)) throw new Error('df() takes a positive number');
       const obs = on('asobserved', 5), P = e.cols.length, E = this._E, facs = [...new Set(e.cols.flatMap(c => (c.parts || []).filter(p => p.f).map(p => p.v)))], cts = new Set(e.cols.flatMap(c => (c.parts || []).filter(p => !p.f).map(p => p.v)));
-      if (!facs.length) throw new Error('the last model has no factor variables (type them as i.group)');
       const find = t => this.ceMvar(t) || t, memo = {}, lev = v => memo[v] || (memo[v] = (() => { const a = this.ceFac(v).a, t = new Set(); for (let i = 0; i < a.length; i++) if (e.sample[i] && this.ceOk(a[i])) t.add(a[i]); return [...t].sort((q, r) => (typeof q === 'number' && typeof r === 'number' ? q - r : String(q) < String(r) ? -1 : 1)); })());
       const cut = []; { let d = 0, t = ''; for (const ch of body) { if (/[({]/.test(ch)) d++; if (/[)}]/.test(ch)) d--; if (/\s/.test(ch) && !d) { if (t) cut.push(t); t = ''; } else t += ch; } if (d) throw new Error('the parentheses or braces do not match'); if (t) cut.push(t); }
       const nameOf = t => [t.lhs.map(p => p.v).join('#'), ...t.cv.map(v => this.fvName(v))].join('#') + (t.nest ? t.nest + t.rhs.map(p => p.v).join('#') : ''), T = [];
@@ -12782,7 +12784,7 @@ class Component extends DCLogic {
     e.eres = () => this.xtStored(e, { df_m: cl ? Math.max(0, wa.q - 1) : G - 1 + k, mss: x.mss, rss: x.rss, df_r: e.df_r, tss: x.tss, corr: x.corr, sigma: Math.sqrt(x.sigma_u ** 2 + x.sigma_e ** 2), sigma_u: x.sigma_u, sigma_e: x.sigma_e, r2: x.r2_w, r2_a: 1 - x.rss / dr / ((x.mss + x.rss) / (N - 1)), r2_w: x.r2_w, r2_o: x.r2_o, r2_b: x.r2_b, ll: e.ll, ll_0: e.ll0, rho: x.rho, F: x.F, F_f: x.F_f, p: x.p, p_f: x.p_f, df_a: x.df_a, df_b: x.df_b, rmse: Math.sqrt(x.rss / dr), Tbar: x.g_avg, k_absorb: G, sum_w: this.cqSumW(e) });
     return e;
   }
-  xtOrderNotes(D) { const at = t => { const m = /^note: (\S+) omitted/.exec(t), k = v => v.replace(/(^|#)(\d*)c?o\./g, (z, a, d) => a + (d ? d + '.' : '')).replace(/(^|#)c\./g, '$1'), i = m ? D.cols.findIndex(c => k(c.name) === k(m[1])) : -1; return i < 0 ? -1 : i; }; D.notes = D.notes.map((t, i) => [t, at(t), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(q => q[0]); }
+  xtOrderNotes(D) { const at = t => { const m = /^note: (\S+) omitted/.exec(t), k = v => v.replace(/(^|#)(\d*)c?o\./g, (z, a, d) => a + (d ? d + '.' : '')).replace(/(^|#)c\./g, '$1'), i = m ? D.cols.findIndex(c => k(c.name) === k(m[1])) : -1; return i < 0 ? -1 : i; }; const L = []; D.notes.forEach(t => { if (/^ /.test(t) && L.length) L[L.length - 1][0].push(t); else L.push([[t], at(t), L.length]); }); D.notes = L.sort((a, b) => a[1] - b[1] || a[2] - b[2]).flatMap(q => q[0]); }   // build .156: the lines under a note stay with it
 
   // the variance components of re and cre: sigma_e from the within regression, sigma_u from the regression of the panel means
   // (sa: Swamy and Arora's for unbalanced panels, by Baltagi and Chang)

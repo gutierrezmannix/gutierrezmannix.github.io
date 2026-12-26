@@ -786,9 +786,12 @@
     this._cpOmitN = null; if (!/^(mixed|xtmixed|melogit|mepoisson|menbreg|mlogit)$/.test(cmd)) return; let D;
     try { D = this.ceDesign({ toks: [y, ...toks], ifs: P.ifs, inm: P.inr ? { mk: this.cdRows('', P.inr) } : null, wt: '', wv: '', OL: [], opt: '' }, { rm: true, cons: true, ycodes: cmd === 'mlogit' }); } catch (er) { return; }
     const key = c => c.parts.some(p => p.f) ? c.parts.map(p => p.f ? p.v : this.fvName(p.v)).join('#') : c.parts.length === 1 ? c.parts[0].v : c.parts.map(p => this.fvName(p.v)).join('#'), out = [];
-    D.cols.forEach((c, j) => { if (c.omit !== 'o' || c.empty || c.parts.some(p => p.f)) return; const nm = key(c), k = vars.indexOf(nm); if (k < 0) return; vars.splice(k, 1); out.push({ v: nm, prev: D.cols.slice(0, j).map(key) }); });
+    // a cell of an interaction (no rows in it, or collinear) keeps its line among the others of its term: at, how many lines come before it there
+    const cell = c => c.parts.map(p => this.fvName(p.v, p.f ? p.code : undefined)).join('#'), said = new Set();
+    D.cols.forEach((c, j) => { if (c.omit !== 'o') return; const f = c.parts.some(p => p.f), nm = f ? cell(c) : key(c), k = vars.indexOf(nm); if (k < 0 || f && c.parts.length < 2) return; vars.splice(k, 1); said.add(nm);
+      out.push({ v: key(c), prev: D.cols.slice(0, j).map(key), empty: !!c.empty, ...(f ? { ls: c.parts.filter(p => p.f).map(p => String(this.ceLevLab(p.v, p.code))), at: D.cols.slice(0, j).filter(q => q.omit !== 'b' && q.term === c.term).length } : {}) }); });
     if (out.length && !vars.length) throw new Error(cmd + ' needs at least one predictor');
-    if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || out.some(o => t === 'note: ' + o.v + ' omitted because of collinearity.')) };
+    if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || said.has((/^note: (\S+) (?:omitted|identifies)/.exec(t) || [])[1])) };
   }
   // stset: remembers the time and event for sts / stcox / streg and prints Stata's summary
   cpStset(body, P, O, fail) {

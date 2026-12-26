@@ -205,7 +205,7 @@
     e.eres = () => this.xtStored(e, { df_m: cl ? Math.max(0, wa.q - 1) : G - 1 + k, mss: x.mss, rss: x.rss, df_r: e.df_r, tss: x.tss, corr: x.corr, sigma: Math.sqrt(x.sigma_u ** 2 + x.sigma_e ** 2), sigma_u: x.sigma_u, sigma_e: x.sigma_e, r2: x.r2_w, r2_a: 1 - x.rss / dr / ((x.mss + x.rss) / (N - 1)), r2_w: x.r2_w, r2_o: x.r2_o, r2_b: x.r2_b, ll: e.ll, ll_0: e.ll0, rho: x.rho, F: x.F, F_f: x.F_f, p: x.p, p_f: x.p_f, df_a: x.df_a, df_b: x.df_b, rmse: Math.sqrt(x.rss / dr), Tbar: x.g_avg, k_absorb: G, sum_w: this.cqSumW(e) });
     return e;
   }
-  xtOrderNotes(D) { const at = t => { const m = /^note: (\S+) omitted/.exec(t), k = v => v.replace(/(^|#)(\d*)c?o\./g, (z, a, d) => a + (d ? d + '.' : '')).replace(/(^|#)c\./g, '$1'), i = m ? D.cols.findIndex(c => k(c.name) === k(m[1])) : -1; return i < 0 ? -1 : i; }; D.notes = D.notes.map((t, i) => [t, at(t), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(q => q[0]); }
+  xtOrderNotes(D) { const at = t => { const m = /^note: (\S+) omitted/.exec(t), k = v => v.replace(/(^|#)(\d*)c?o\./g, (z, a, d) => a + (d ? d + '.' : '')).replace(/(^|#)c\./g, '$1'), i = m ? D.cols.findIndex(c => k(c.name) === k(m[1])) : -1; return i < 0 ? -1 : i; }; const L = []; D.notes.forEach(t => { if (/^ /.test(t) && L.length) L[L.length - 1][0].push(t); else L.push([[t], at(t), L.length]); }); D.notes = L.sort((a, b) => a[1] - b[1] || a[2] - b[2]).flatMap(q => q[0]); }   // build .156: the lines under a note stay with it
 
   // the variance components of re and cre: sigma_e from the within regression, sigma_u from the regression of the panel means
   // (sa: Swamy and Arora's for unbalanced panels, by Baltagi and Chang)

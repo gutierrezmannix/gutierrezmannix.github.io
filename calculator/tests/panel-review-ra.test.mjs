@@ -118,7 +118,7 @@ test('xtset on a repeated country-year: a few repeats are rows to look at; many 
 test('marginsplot, yline(0): drawn; look options are named; estimates table and replay say what is stored', async () => {
   const c = await fresh(); await ok(c, 'xtreg y c.x##c.w, fe'); await ok(c, 'margins, dydx(x) at(w=(4 5 6))'); assert.match(await ok(c, 'marginsplot, yline(0) scheme(s1mono)'), /Variables that uniquely identify margins: w\nnote: scheme\(\) is not drawn here/); await no(c, 'marginsplot, foo(1)', /marginsplot, foo\(1\) is not available here/);
   const svg = c.rgMgSvg({ xCat: false, grid: [1, 2], series: [{ label: '', pts: [{ x: 1, y: 3, plo: 2, phi: 4 }, { x: 2, y: 5, plo: 4, phi: 6 }] }] }, { pl: { ci: 'bars', draw: 'lp', w: 720, h: 420, pal: 'sendero', yline: '0' }, xName: 'w', byName: '', bv: null, model: '', ylab: 'Effects' }); assert.match(JSON.stringify(svg), /"strokeDasharray":"5 4"/);
-  await no(c, 'estimates table fe', /^estimation result fe not found\n\(store a model with {2}estimates store fe/); await ok(c, 'estimates store m1'); await no(c, 'estimates table fe', /\(stored: m1\)$/); await no(c, 'estimates replay m1', /estimates restore name/); await no(c, 'contrast d', /unrecognized\n\(testparm i\.g/);
+  await no(c, 'estimates table fe', /^estimation result fe not found\n\(store a model with {2}estimates store fe/); await ok(c, 'estimates store m1'); await no(c, 'estimates table fe', /\(stored: m1\)$/); await no(c, 'estimates replay m1', /estimates restore name/); await no(c, 'contrast d', /^factor d not found in list of covariates/);   // build .156: contrast is there
 });
 
 test('the logged R code keeps the rows of the if and in, e(sample) and the lags (each line was run in R 4 and gave the console\'s numbers)', async () => {
