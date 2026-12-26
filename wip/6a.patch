@@ -19,7 +19,7 @@ index f90112f..a06e693 100644
        km:()=>[L([...gEnc,'stset '+T+', failure('+E+')',o.stata==='graph'?null:so('sts list'+(G?', by('+Gs+')':''),lvS),/* build .142: the page draws the curve, so the code draws it too; a typed sts graph logs only sts graph */o.stata==='list'||o.stata==='test'?null:'sts graph'+(G?', by('+Gs+')':''),G&&o.stata!=='graph'?'sts test '+Gs:null]),'survival::survfit(survival::Surv('+q(T)+', '+q(E)+') ~ '+(G?Gr:'1')+', data = df'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
        cox:()=>[L([...stPre,'stset '+T+', failure('+E+')',so('stcox '+stX+(o.stata?(o.tiesTyped?', '+o.ties:''):', efron'),o.stata&&o.hr===false?'nohr':'',lvS)]),'summary(survival::coxph(survival::Surv('+q(T)+', '+q(E)+') ~ '+rX+', data = df)'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index 25b67ca..a17752a 100644
+index 25b67ca..b728d1f 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
 @@ -2351,11 +2351,12 @@ class Component extends DCLogic {
@@ -38,6 +38,15 @@ index 25b67ca..a17752a 100644
          const r=L(['library(plm)','pd <- pdata.frame(df, index = c('+JSON.stringify(S)+', '+JSON.stringify(T)+'))','m <- plm('+q(Y)+' ~ '+rX+', data = pd, model = "'+(fe?'within':'random')+'", effect = "'+eff+'")','lmtest::coeftest(m, vcov. = vcovHC(m, type = "HC1", cluster = "group"), df = length(unique(pd[['+JSON.stringify(S)+']])) - 1)']);return [st,r];},
        km:()=>[L([...gEnc,'stset '+T+', failure('+E+')',o.stata==='graph'?null:so('sts list'+(G?', by('+Gs+')':''),lvS),/* build .142: the page draws the curve, so the code draws it too; a typed sts graph logs only sts graph */o.stata==='list'||o.stata==='test'?null:'sts graph'+(G?', by('+Gs+')':''),G&&o.stata!=='graph'?'sts test '+Gs:null]),'survival::survfit(survival::Surv('+q(T)+', '+q(E)+') ~ '+(G?Gr:'1')+', data = df'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
        cox:()=>[L([...stPre,'stset '+T+', failure('+E+')',so('stcox '+stX+(o.stata?(o.tiesTyped?', '+o.ties:''):', efron'),o.stata&&o.hr===false?'nohr':'',lvS)]),'summary(survival::coxph(survival::Surv('+q(T)+', '+q(E)+') ~ '+rX+', data = df)'+(lvl!==95?', conf.int = '+lvl/100:'')+')'],
+@@ -12442,7 +12443,7 @@ class Component extends DCLogic {
+       [/^(xtabond2?|xtdpd|xtdpdsys|xtdpdml|xtdpdgmm|xtlsdvc)$/, 'Tests ▾ → Dynamic panel GMM  fits a model with the outcome\'s own lag (Arellano–Bond).\n  xtreg y L.y x, fe  has the lag too, but with few periods its coefficient is biased downward.\n  In R:  plm::pgmm()'],
+       [/^(xtivreg2?|ivreghdfe|xthtaylor)$/, v === 'xthtaylor' ? 'xtreg y x, cre  also keeps the predictors that never vary within a panel; in R:  plm::plm(…, model = "random", random.method = "ht")' : 'models with instruments are not available here; xtreg is not a substitute for them. In R:  fixest::feols(y ~ x | id | endogenous ~ instrument)'],
+       [/^(xtscc|xtnewey|newey2)$/, 'Driscoll–Kraay standard errors are not available here; the nearest are' + L('xtpcse y x', 'xtreg y x, fe vce(cluster id)') + '\n  In R:  plm::vcovSCC(m)'],
+-      [/^(reghdfe|reghdfejl|areg2|felsdvreg|a2reg|twowayfe|xtreg2)$/, 'for  absorb(id year)  type one of these, which give the same coefficients:' + L('xtreg y x i.year, fe vce(cluster id)', 'areg y x i.year, absorb(id) vce(cluster id)')],
++      [/^(reghdfe|reghdfejl|areg2|felsdvreg|a2reg|twowayfe|xtreg2)$/, 'for  absorb(id year)  type one of these, which give the same coefficients:' + L('xtreg y x, fe absorb(year) vce(cluster id)', 'xtreg y x i.year, fe vce(cluster id)', 'areg y x i.year, absorb(id) vce(cluster id)')],
+       [/^xtregar$/, 'errors with AR(1) are in  xtpcse y x, correlation(ar1)  and  xtgls y x, corr(ar1);  xtgee y x, corr(ar1)  is the population-averaged one'],
+       [/^(xtunitroot|xtfisher|levinlin|ipshin|xtcips|pescadf)$/, 'panel unit-root tests are not available here.  dfuller y if id == 1  tests one panel at a time;  in R:  plm::purtest()'], [/^(xtcointtest|xtwest|xtpedroni)$/, 'panel cointegration tests are not available here'],
+       [/^(xtoverid|rhausman)$/, 'the test for clustered errors, where hausman does not apply, is here:' + L('xtreg y x, re vce(cluster id)', 'estat mundlak')],
 @@ -12516,7 +12517,29 @@ class Component extends DCLogic {
    }
    xtTranspose(X, n) { return Array.from({ length: n }, (_, i) => Float64Array.from(X, v => v[i])); }
@@ -898,9 +907,18 @@ index 98bc68e..c60ddc1 100644
      // build .135: format varlist %tq (and the other date formats) is kept, so tsset reads the dates as Stata does
      // build .153: and number formats (%9.2f, %12.0gc), before or after the names; list, describe, ci and summarize, format use them
 diff --git a/calculator/src/console-xt.js b/calculator/src/console-xt.js
-index 55075ee..9c1b8bf 100644
+index 55075ee..d573e07 100644
 --- a/calculator/src/console-xt.js
 +++ b/calculator/src/console-xt.js
+@@ -19,7 +19,7 @@
+       [/^(xtabond2?|xtdpd|xtdpdsys|xtdpdml|xtdpdgmm|xtlsdvc)$/, 'Tests ▾ → Dynamic panel GMM  fits a model with the outcome\'s own lag (Arellano–Bond).\n  xtreg y L.y x, fe  has the lag too, but with few periods its coefficient is biased downward.\n  In R:  plm::pgmm()'],
+       [/^(xtivreg2?|ivreghdfe|xthtaylor)$/, v === 'xthtaylor' ? 'xtreg y x, cre  also keeps the predictors that never vary within a panel; in R:  plm::plm(…, model = "random", random.method = "ht")' : 'models with instruments are not available here; xtreg is not a substitute for them. In R:  fixest::feols(y ~ x | id | endogenous ~ instrument)'],
+       [/^(xtscc|xtnewey|newey2)$/, 'Driscoll–Kraay standard errors are not available here; the nearest are' + L('xtpcse y x', 'xtreg y x, fe vce(cluster id)') + '\n  In R:  plm::vcovSCC(m)'],
+-      [/^(reghdfe|reghdfejl|areg2|felsdvreg|a2reg|twowayfe|xtreg2)$/, 'for  absorb(id year)  type one of these, which give the same coefficients:' + L('xtreg y x i.year, fe vce(cluster id)', 'areg y x i.year, absorb(id) vce(cluster id)')],
++      [/^(reghdfe|reghdfejl|areg2|felsdvreg|a2reg|twowayfe|xtreg2)$/, 'for  absorb(id year)  type one of these, which give the same coefficients:' + L('xtreg y x, fe absorb(year) vce(cluster id)', 'xtreg y x i.year, fe vce(cluster id)', 'areg y x i.year, absorb(id) vce(cluster id)')],
+       [/^xtregar$/, 'errors with AR(1) are in  xtpcse y x, correlation(ar1)  and  xtgls y x, corr(ar1);  xtgee y x, corr(ar1)  is the population-averaged one'],
+       [/^(xtunitroot|xtfisher|levinlin|ipshin|xtcips|pescadf)$/, 'panel unit-root tests are not available here.  dfuller y if id == 1  tests one panel at a time;  in R:  plm::purtest()'], [/^(xtcointtest|xtwest|xtpedroni)$/, 'panel cointegration tests are not available here'],
+       [/^(xtoverid|rhausman)$/, 'the test for clustered errors, where hausman does not apply, is here:' + L('xtreg y x, re vce(cluster id)', 'estat mundlak')],
 @@ -93,7 +93,29 @@
    }
    xtTranspose(X, n) { return Array.from({ length: n }, (_, i) => Float64Array.from(X, v => v[i])); }
@@ -1650,6 +1668,19 @@ index 1ec135c..2a1792d 100644
    "refused": {},
    "accepted": {}
   }
+diff --git a/calculator/tests/step6-final-tsst.test.mjs b/calculator/tests/step6-final-tsst.test.mjs
+index 6a09b4e..035c2f5 100644
+--- a/calculator/tests/step6-final-tsst.test.mjs
++++ b/calculator/tests/step6-final-tsst.test.mjs
+@@ -30,7 +30,7 @@ test('the log keeps the model line of a variable that is dropped later', async (
+ test('one-letter codes of %td; and / or in a condition; the header of svy: mean and of a clustered xtreg', async () => {
+   const c = await open(); assert.equal((await out(c, 'display %tdCYND td(22dec2026)')).trim(), '20261222'); assert.equal((await out(c, 'display %tdCY-N-D td(02jan2026)')).trim(), '2026-01-02'); assert.equal((await out(c, 'display %tdDDmonCCYY td(02jan2026)')).trim(), '02jan2026');
+   await no(c, 'sum y if g == 1 and x > 3', /unexpected "and": & is and, \| is or/); await out(c, 'gen w = 20 + y/3\nsvyset id [pw=w]'); assert.match(await out(c, 'svy: mean y'), /Population size = 1,\d{3}\.\d/);
+-  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y x i.g i.t, fe vce(cluster u)'), /F\(3, 4\)\s+=\s+\.\n/);
++  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y x i.g i.t, fe vce(cluster u)'), /F\(4, 4\)\s+=\s+\.\n/);   // build .156: clusters less 1 (S6-terms:12)
+ });
+ test('estimates table names a factor before the continuous variable, as the regression table does', async () => {
+   const c = await open(); await out(c, 'regress y c.x##i.g'); await out(c, 'estimates store a'); assert.match(await out(c, 'estimates table a'), /g#c\.x|g#\|\n\s+c\.x/); await out(c, 'estimates store ab'); assert.match(await out(c, 'est tab a*, b(%7.3f)'), /\sa\s+ab/);
 diff --git a/calculator/tests/validation/cases/panel/XT-xtreg-8.json b/calculator/tests/validation/cases/panel/XT-xtreg-8.json
 index e45f8e4..aa6f61c 100644
 --- a/calculator/tests/validation/cases/panel/XT-xtreg-8.json
