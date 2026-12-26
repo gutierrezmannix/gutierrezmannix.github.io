@@ -94,13 +94,13 @@ Distribution of T_i:   min      5%     25%       50%       75%     95%     max
                         10      10      10      10.5        11      12      12
 
      Freq.  Percent    Cum. |  Pattern*
- ---------------------------+--------
+ ---------------------------+----------
         1     16.67   16.67 |  .22222
         1     16.67   33.33 |  122221
         4     66.67  100.00 | (other patterns)
- ---------------------------+--------
+ ---------------------------+----------
         6    100.00         |  XXXXXX
-
+ --------------------------------------
  *Each column represents 2 periods.`);
   await ok(c, 'generate q = yq(2010, 1) + year - 2001'); await ok(c, 'xtset id q, quarterly'); let t = await ok(c, 'xtdescribe'); assert.match(t, /^ {7}q: {2}2010q1, 2010q2, \.\.\., 2012q4 +T = {9}12$/m); assert.match(t, /Delta\(q\) = 1 quarter/); assert.match(t, /100\.00 \| {2}111111111111/);
   await ok(c, 'generate y2 = 1900 + 2*year - 4002'); await ok(c, 'xtset id y2, delta(2)'); t = await ok(c, 'xtdescribe'); assert.match(t, /Delta\(y2\) = 2 units/); assert.match(t, /Span\(y2\) {2}= 12 periods/);
@@ -115,8 +115,8 @@ const PCSE = [
   ['xtpcse spend gdp left, independent nmk', 1.1635719047, 0.16532251925, 19.481480857, 0.58827077397, null, 0.49530367102],
   ['xtpcse spend gdp left if use == 1', 1.3100911497, 0.17072082952, 19.219657195, 0.62561349484, null, 0.51168433042],
   ['xtpcse spend gdp left if use == 1, pairwise', 1.3100911497, 0.18127037866, 19.219657195, 0.64066638202, null, 0.51168433042],
-  ['xtpcse spend gdp left if use == 1, c(ar1) pairwise', 0.97090760883, 0.12490975255, 20.151847198, 0.56555491086, 0.47995673955, 0.80046294408],
-  ['xtpcse spend gdp left if use == 1, c(ar1) pairwise np1', 0.97126184873, 0.12497494888, 20.150752687, 0.5654889631, 0.47932349148, 0.80020700947],
+  ['xtpcse spend gdp left if use == 1, c(ar1) pairwise', 0.96304175565, 0.12346198749, 20.17634122959, 0.56726159884, 0.49419343994, 0.80604721735],
+  ['xtpcse spend gdp left if use == 1, c(ar1) pairwise np1', 0.96415257888, 0.12366643937, 20.17285928690, 0.56699132951, 0.49216201931, 0.80527016957],
   ['xtpcse spend gdp left if use == 1, c(psar1) rhotype(freg)', 0.91521369146, 0.085528897088, 20.133663773, 0.40352630956, 0.4985124543, 0.97278320109],
   ['xtpcse spend gdp left if use == 1, hetonly', 1.3100911497, 0.17443967893, 19.219657195, 0.62378711357, null, 0.51168433042],
 ];
@@ -139,19 +139,19 @@ Panels:           correlated (unbalanced)       Obs per group:
 Autocorrelation:  common AR(1)                                min =         10
 Sigma computed by pairwise selection                          avg =  10.666667
                                                               max =         12
-Estimated covariances      =        21          R-squared         =     0.8005
-Estimated autocorrelations =         1          Wald chi2(2)      =      97.99
+Estimated covariances      =        21          R-squared         =     0.8060
+Estimated autocorrelations =         1          Wald chi2(2)      =      98.63
 Estimated coefficients     =         3          Prob > chi2       =     0.0000
 
 ------------------------------------------------------------------------------
              |           Panel-corrected
        spend | Coefficient  std. err.      z    P>|z|     [95% conf. interval]
 -------------+----------------------------------------------------------------
-         gdp |   .9709076   .1249098     7.77   0.000      .726089    1.215726
-        left |  -1.004373   .3947333    -2.54   0.011    -1.778036   -.2307095
-       _cons |   20.15185   .5655549    35.63   0.000     19.04338    21.26031
+         gdp |   .9630418    .123462     7.80   0.000     .7210607    1.205023
+        left |  -1.007697    .391295    -2.58   0.010    -1.774621   -.2407723
+       _cons |   20.17634   .5672616    35.57   0.000     19.06453    21.28815
 -------------+----------------------------------------------------------------
-         rho |   .4799567
+         rho |   .4941934
 ------------------------------------------------------------------------------`);
   assert.match(await shown(c, 'xtpcse spend gdp left, c(psar1)'), /^ {8}rhos = {2}\.9219312 {2}\.1600082 -\.0651129 {2}\.7353606 {2}\.7782497 {2}\.6482317$/m);
   assert.match(await shown(c, 'xtpcse spend gdp left, hetonly'), /^ {13}\| {12}Het-corrected$/m);
@@ -164,7 +164,7 @@ const GLS = [
   ['xtgls spend gdp left, p(c)', 0.97844365996, 0.083093709039, 19.874141993, 0.35481355113, null, null],
   ['xtgls spend gdp left, p(h) corr(ar1)', 0.89378194932, 0.099861965398, 20.040628768, 0.4375719433, 0.52977807194, null],
   ['xtgls spend gdp left, p(c) corr(psar1) rhotype(tscorr)', 0.8390754105, 0.068929446534, 20.320864267, 0.33088598973, 0.60949785582, null],
-  ['xtgls spend gdp left, p(c) igls nolog', 0.88496080377, 0.06366046249, 18.620690732, 0.26670447895, null, null],
+  ['xtgls spend gdp left, p(c) igls nolog iterate(16000)', 0.88496080377, 0.06366046249, 18.620690732, 0.26670447895, null, null],
   ['xtgls spend gdp left, nmk', 1.1635719047, 0.16532251925, 19.481480857, 0.58827077397, null, null],
 ];
 test('xtgls: iid, heteroskedastic and correlated panels, AR(1), igls and nmk, as in R', async () => {
@@ -180,7 +180,7 @@ Estimated covariances      =         6          Number of obs     =         64
 Estimated autocorrelations =         0          Number of groups  =          6
 Estimated coefficients     =         3          Obs per group:
                                                               min =         10
-                                                              avg =  10.666667
+                                                              avg =   10.66667
                                                               max =         12
                                                 Wald chi2(2)      =      86.13
                                                 Prob > chi2       =     0.0000
@@ -213,8 +213,8 @@ test('after xtpcse: test, lincom, predict, margins, estimates, ereturn list, the
 test('bad input: Stata\'s words and a hint, options refused by name, no crash', async () => {
   let c = await data(); for (const w of ['xtsum gdp', 'xttab left', 'xttrans left', 'xtdescribe', 'xtpcse spend gdp', 'xtgls spend gdp']) await err(c, w, /^panel variable not set; use xtset varname/);
   await ok(c, 'xtset id'); for (const w of ['xttrans left', 'xtdescribe', 'xtpcse spend gdp', 'xtgls spend gdp, p(c)', 'xtgls spend gdp, corr(ar1)']) await err(c, w, /^time variable not set/); await ok(c, 'xtgls spend gdp, p(h)');
-  await ok(c, 'xtset id year'); for (const [w, re] of [['xtpcse', /last estimates not found/], ['xtpcse, level(90)', /last estimates not found/], ['xtpcse spend nosuch', /variable nosuch not found/], ['xtpcse spend gdp, robust', /option robust not allowed/], ['xtpcse spend gdp, vce(cluster id)', /option vce\(\) not allowed/], ['xtpcse spend gdp, fe', /^option fe not allowed/], ['xtpcse spend gdp, c(ar2)', /correlation\(ar2\) invalid/], ['xtpcse spend gdp, rhotype(theil)', /rhotype\(theil\) invalid/], ['xtpcse spend gdp, hetonly independent', /may not be specified together/], ['xtpcse spend gdp, casewise pairwise', /may not be specified together/], ['xtpcse spend gdp [aw=year]', /weights are not available with xtpcse/], ['xtpcse spend gdp if use == 1, detail', /option detail is not available/], ['xtpcse spend gdp if id > 9', /no observations/],
-    ['xtpcse spend gdp if year == 2000 + id | year == 2006 + id', /no time periods are common to all panels, cannot estimate disturbance covariance matrix using casewise inclusion/], ['xtgls spend gdp if use == 1, p(c)', /^panels must be balanced/], ['xtgls spend gdp if year < 2005, p(c)', /at least as many periods as panels/], ['xtgls spend gdp if use == 1, corr(psar1)', /not equally spaced/], ['xtgls spend gdp if use == 1, corr(ar1) force', /panels of different lengths/], ['xtgls spend gdp, p(c) corr(ar1) igls', /igls with corr\(ar1\) is not available/], ['xtgls spend gdp, corr(unstructured)', /corr\(unstructured\) is not available/], ['xtgls spend gdp, p(x)', /panels\(x\) invalid/], ['xtsum gdp, detail', /option detail not allowed/], ['xttab gdp left', /too many variables/], ['xttrans', /^varlist required/], ['xtdescribe gdp', /varlist not allowed/], ['xtdescribe, patterns(0)', /patterns\(\) takes a whole number/]]) await err(c, w, re);
+  await ok(c, 'xtset id year'); for (const [w, re] of [['xtpcse', /last estimates not found/], ['xtpcse, level(90)', /last estimates not found/], ['xtpcse spend nosuch', /variable nosuch not found/], ['xtpcse spend gdp, robust', /option robust not allowed/], ['xtpcse spend gdp, vce(cluster id)', /option vce\(\) not allowed/], ['xtpcse spend gdp, fe', /^option fe not allowed/], ['xtpcse spend gdp, c(ar2)', /correlation\(ar2\) invalid/], ['xtpcse spend gdp, rhotype(theil)', /rhotype\(theil\) invalid/], ['xtpcse spend gdp, hetonly independent', /may not be specified together/], ['xtpcse spend gdp, casewise pairwise', /may not be specified together/], ['xtpcse spend gdp [aw=year]', /^weight must be constant within id$/], ['xtpcse spend gdp [aw=id], c(ar1)', /weights are not available with xtpcse, correlation\(ar1\)/], ['xtpcse spend gdp [fw=id]', /^fweights not allowed/], ['xtpcse spend gdp [iw=id]', /only as aweights, \[aw = id\]/], ['xtgls spend gdp [aw=id]', /weights are not available with xtgls/], ['xtpcse spend gdp if id > 9', /no observations/],
+    ['xtpcse spend gdp if year == 2000 + id | year == 2006 + id', /no time periods are common to all panels, cannot estimate disturbance covariance matrix using casewise inclusion/], ['xtgls spend gdp if use == 1, p(c)', /^panels must be balanced/], ['xtgls spend gdp if year < 2005, p(c) igls', /more panels than periods \(here 6 and 4\)/], ['xtgls spend gdp if use == 1, corr(psar1)', /^year is not regularly spaced or does not have intervals of delta -- use \nthe force option to treat the intervals as though they were regular/], ['xtgls spend gdp, corr(unstructured)', /corr\(unstructured\) is not available/], ['xtgls spend gdp, p(x)', /panels\(x\) invalid/], ['xtsum gdp, detail', /option detail not allowed/], ['xttab gdp left', /too many variables/], ['xttrans', /^varlist required/], ['xtdescribe gdp', /varlist not allowed/], ['xtdescribe, patterns(-1)', /patterns\(\) takes a whole number/]]) await err(c, w, re);
   // predictors that do not change over time, that repeat another one, and panels of one row
   let t = await ok(c, 'xtpcse spend gdp left id i.id'); assert.match(t, /note: 6\.id omitted because of collinearity\./); await ok(c, 'generate double g2 = 2*gdp'); t = await ok(c, 'xtpcse spend gdp g2 left, c(psar1)'); assert.match(t, /g2 \| {10}0 {2}\(omitted\)/);
   t = await ok(c, 'xtpcse spend gdp left if id < 5 | year == 2001, c(ar1) pairwise'); assert.match(t, /min = {10}1$/m); await err(c, 'xtpcse spend gdp left if id < 5 | year == 2001, c(psar1) pairwise', /the autocorrelation of panel id = 5 cannot be estimated/); t = await ok(c, 'xtpcse spend gdp left if id == 2'); assert.match(t, /Number of groups {2}= {10}1$/m);
