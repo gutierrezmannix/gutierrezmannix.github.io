@@ -1,5 +1,5 @@
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index 25b67ca..5b7fd3d 100644
+index 25b67ca..f7d4695 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
 @@ -12937,17 +12937,19 @@ class Component extends DCLogic {
@@ -158,7 +158,7 @@ index 25b67ca..5b7fd3d 100644
          if (!nS) throw new Error('no time periods are common to all panels, cannot estimate disturbance covariance matrix using casewise inclusion\n(add the option pairwise, or leave the short panels out with if; xtdescribe shows which periods each panel has)');
          const col = new Int32Array(P).fill(-1); all.forEach((p, q) => { col[p] = q; }); const U = Array.from({ length: nS }, () => new Float64Array(m)); e.forEach((v, q) => { if (col[pr[q]] >= 0) U[col[pr[q]]][g[q]] = v; });
          const A = new Float64Array(P * k); for (const u of U) { A.fill(0); for (let q = 0; q < N; q++) { const v = u[g[q]], o = pr[q] * k, x = Xq[q]; if (v) for (let a = 0; a < k; a++) A[o + a] += v * x[a]; } for (let p = 0; p < P; p++) addX(A.subarray(p * k, p * k + k), 1 / nS); }
-@@ -13102,15 +13128,20 @@ class Component extends DCLogic {
+@@ -13102,24 +13128,30 @@ class Component extends DCLogic {
      // pairwise covariances need not form a positive definite matrix; when V has a negative direction Stata warns and leaves the standard errors out
      if (pair && this.xdNegative(V)) { V.forEach(r => r.fill(NaN)); notes.push('Warning: variance matrix is nonsymmetric or highly singular', '(with pairwise selection the covariances need not make a positive definite', ' matrix, and here they do not: there are no standard errors. Leave out the', ' panels with few periods and use casewise, or use hetonly)'); } else V = O.var(V);   // xtOrth: worked out in orthogonal columns
      // R-squared is the transformed regression's: around the mean of the transformed outcome with a constant, around 0 without
@@ -182,9 +182,22 @@ index 25b67ca..5b7fd3d 100644
 +    const g16 = x => this.tqRet(x), rs = corr === 'ar1' ? g16(rho) : rhos.map(g16).join(' '), nu = { n_cv: ncv, N_g: m, N_gaps: Z.gaps, n_cr: ncr, p, chi2: wa.W, df: wa.q, rank: rkV, N, n_sigma: Number.isFinite(nSig) ? nSig : nS, g_max: mx, g_avg: N / m, g_min: mn, n_cf: k, rss: f.rss, mss: tss - f.rss, rmse: Math.sqrt(f.rss / (N - k)), r2, df_m: wa.q, sum_w: N, rc: 0 };
 +    E.xe = { num: Object.fromEntries(Object.entries(nu).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtpcse', ...(wn ? { wtype: 'aweight', wexp: '= ' + sp.wv } : {}), marginsnotok: 'stdp', marginsok: 'XB default', predict: 'xtpcse_p', title: E.title, panels: mode, depvar: D.dep, tvar: t, ivar: id, vcetype: E.vcetype, ...(corr ? { rho: rs } : {}), corr: corr || 'independent', ...(corr ? { rhotype: type } : {}), ...(Z.nocons ? { cons: 'noconstant' } : {}), chi2type: 'Wald', properties: 'b V', ...(ind || het ? {} : { missmeth: pair ? 'pairwise' : 'casewise' }), balance: bt }, mat: { ...(corr ? { rhomat: { rows: 1, cols: ncr } } : {}), Sigma: { rows: m, cols: m }, beta: { rows: 1, cols: M.cols.length } } }; E.rhos = corr === 'ar1' ? [rho] : rhos;
      const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), pl = 'library(plm)\nm <- plm(' + F + ', data = df, index = c("' + id + '", "' + t + '"), model = "pooling")\n';
-     return this.xdFinish(s, E, corr ? '# Prais–Winsten with panel-corrected standard errors: panelAR::panelAR(' + F + ', data = df, panelVar = "' + id + '", timeVar = "' + t + '", autoCorr = "' + corr + '", panelCorrMethod = "' + (ind ? 'none' : het ? 'phet' : 'pcse') + '")\n# (panelAR is in the CRAN archive; it was not run against these numbers)' : mode === 'correlated' && bal && !nmk ? pl + 'lmtest::coeftest(m, vcov = vcovBK(m, cluster = "time"), df = Inf)' : this.xdRcode(F, id, t, ind ? 'ind' : het ? 'het' : pair ? 'pair' : 'case', nmk));
+-    return this.xdFinish(s, E, corr ? '# Prais–Winsten with panel-corrected standard errors: panelAR::panelAR(' + F + ', data = df, panelVar = "' + id + '", timeVar = "' + t + '", autoCorr = "' + corr + '", panelCorrMethod = "' + (ind ? 'none' : het ? 'phet' : 'pcse') + '")\n# (panelAR is in the CRAN archive; it was not run against these numbers)' : mode === 'correlated' && bal && !nmk ? pl + 'lmtest::coeftest(m, vcov = vcovBK(m, cluster = "time"), df = Inf)' : this.xdRcode(F, id, t, ind ? 'ind' : het ? 'het' : pair ? 'pair' : 'case', nmk));
++    return this.xdFinish(s, E, corr ? '# Prais–Winsten with panel-corrected standard errors: panelAR::panelAR(' + F + ', data = df, panelVar = "' + id + '", timeVar = "' + t + '", autoCorr = "' + corr + '", panelCorrMethod = "' + (ind ? 'none' : het ? 'phet' : 'pcse') + '")\n# (panelAR is in the CRAN archive; it was not run against these numbers)' : mode === 'correlated' && bal && !nmk && !wn ? pl + 'lmtest::coeftest(m, vcov = vcovBK(m, cluster = "time"), df = Inf)' : this.xdRcode(F, id, t, ind ? 'ind' : het ? 'het' : pair ? 'pair' : 'case', nmk, wn ? sp.wv : ''));
    }
-@@ -13140,26 +13171,29 @@ class Component extends DCLogic {
+   // has a symmetric matrix a direction with a negative variance? (a pivot below 0 beyond rounding)
+   xdNegative(V) { const n = V.length, A = V.map(r => Float64Array.from(r)), d = A.map((r, i) => r[i]); for (let i = 0; i < n; i++) { const p = A[i][i]; if (d[i] < 0 || p < -1e-9 * Math.abs(d[i])) return true; if (!(p > 1e-11 * d[i])) continue; for (let a = i + 1; a < n; a++) { const f = A[a][i] / p; if (f) for (let b = i + 1; b < n; b++) A[a][b] -= f * A[i][b]; } } return false; }
+   xdDiag(m, f) { return Array.from({ length: m }, (_, i) => { const r = new Float64Array(m); r[i] = f(i); return r; }); }
+   // the formula written out in R, for what plm's vcovBK() does not do (casewise and pairwise selection, hetonly, independent, nmk)
+-  xdRcode(F, id, t, kind, nmk) {
+-    return ['m <- lm(' + F + ', data = df); X <- model.matrix(m); r <- residuals(m); u <- df[rownames(X), ]', 'E <- tapply(r, list(factor(u$' + this.cdRq(t) + '), factor(u$' + this.cdRq(id) + ')), sum)   # residuals, periods by panels',
++  // build .156: w: the aweights' variable (the rows times its root; a constant factor changes nothing)
++  xdRcode(F, id, t, kind, nmk, w) {
++    return ['m <- lm(' + F + ', data = df' + (w ? ', weights = ' + this.cdRq(w) : '') + '); X <- model.matrix(m); r <- residuals(m); u <- df[rownames(X), ]', ...(w ? ['s <- sqrt(u$' + this.cdRq(w) + '); X <- X * s; r <- r * s'] : []), 'E <- tapply(r, list(factor(u$' + this.cdRq(t) + '), factor(u$' + this.cdRq(id) + ')), sum)   # residuals, periods by panels',
+       kind === 'case' ? 'S <- crossprod(na.omit(E))/nrow(na.omit(E))' : kind === 'pair' ? 'E0 <- replace(E, is.na(E), 0); S <- crossprod(E0)/pmax(1, crossprod(!is.na(E)))' : kind === 'het' ? 'S <- diag(colMeans(E^2, na.rm = TRUE))' : 'S <- diag(mean(r^2), ncol(E))',
+       'i <- as.integer(factor(u$' + this.cdRq(id) + ')); O <- S[i, i] * outer(u$' + this.cdRq(t) + ', u$' + this.cdRq(t) + ', "==")', 'V <- solve(crossprod(X)) %*% t(X) %*% O %*% X %*% solve(crossprod(X))' + (nmk ? ' * nobs(m)/df.residual(m)' : ''), 'lmtest::coeftest(m, vcov = V, df = Inf)'].join('\n');
+   }
+@@ -13140,26 +13172,29 @@ class Component extends DCLogic {
      if (!sp.toks.length) { if (sp.ifs || sp.inm || sp.wv) throw new Error('varlist required'); return this.xdReplay(s, sp, 'xtgls'); } this._ceSp = sp;
      this.xdOpts(sp, 'xtgls', [/^nocon(s(t(a(nt?)?)?)?)?$/, /^p(a(n(e(ls?)?)?)?)?$/, /^c(o(rr?)?)?$/, /^rho(t(y(pe?)?)?)?$/, 'igls', 'force', 'nmk', /^l(e(v(el?)?)?)?$/, /^iter(a(te?)?)?$/, /^tol(e(r(a(n(ce?)?)?)?)?)?$/, 'log', 'nolog']);
      const lvl = this.ceLevelOf(sp), corr = this.xdCorr(this.ceOptGet(sp.OL, 'corr', 1), 'xtgls'), pv = this.ceOptGet(sp.OL, 'panels', 1), pt = String(pv === undefined ? 'iid' : pv === true ? '' : pv).toLowerCase().trim(), mode = pt && ['iid', 'heteroskedastic', 'correlated'].find(w => w.startsWith(pt)); if (!mode) throw new Error('panels(' + pt + ') invalid\n(iid, heteroskedastic or correlated)');
@@ -210,19 +223,19 @@ index 25b67ca..5b7fd3d 100644
      // the rows that count, in panel and time order; one step from the residuals of b: Σ, then the new b and its variance
      const J = use ? [...use.keys()].filter(q => use[q]) : null, Xs = J ? J.map(q => X[q]) : X, Ys = J ? Float64Array.from(J, q => Y[q]) : Y, gs = J ? J.map(q => g[q]) : g, Nu = Ys.length, nu = new Float64Array(m); gs.forEach(v => { nu[v]++; });
 -    const step = e => {
-+    let kept = 0; const step = e => {
++    let kept = 0, keptAt = []; const step = e => {
        if (cor) {
          const C = Array.from({ length: m }, () => new Float64Array(m)); for (let i = 0; i < m; i++) for (let j = 0; j <= i; j++) { let z = 0; for (let q = 0; q < T; q++) z += e[at[i] + q] * e[at[j] + q]; C[i][j] = C[j][i] = z / T; }
 -        const L = this.xdChol(C); if (!L) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) has no solution here. The model was not run; use  xtpcse');
 +        // build .156: a singular matrix (always with more panels than periods) is inverted as Stata's syminv() does: the panel with the
 +        // largest variance left enters next, and those with nothing left stay out, so the fit is that of the panels that entered
-+        let L = m > T ? null : this.xdChol(C), pn = null; if (!L) { if (igls) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) igls has no solution here. The model was not run; use  xtpcse'); const on = this.ceInvP(C, 1e-10).on; pn = on.map((v, i) => i).filter(i => on[i]); kept = pn.length; L = kept && this.xdChol(pn.map(i => Float64Array.from(pn, j => C[i][j]))); if (!L) throw new Error('the residuals are all 0, so xtgls has no covariance matrix to work with. The model was not run'); }
++        let L = m > T ? null : this.xdChol(C), pn = null; if (!L) { if (igls) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) igls has no solution here. The model was not run; use  xtpcse'); const on = this.ceInvP(C, 1e-10).on; pn = on.map((v, i) => i).filter(i => on[i]); kept = pn.length; keptAt = pn; L = kept && this.xdChol(pn.map(i => Float64Array.from(pn, j => C[i][j]))); if (!L) throw new Error('the residuals are all 0, so xtgls has no covariance matrix to work with. The model was not run'); }
 +        if (pn) { const A = [], B = []; for (let q = 0; q < T; q++) { const o = A.length; pn.forEach((i, a) => { const x = Float64Array.from(X[at[i] + q]); let yy = Y[at[i] + q]; for (let j = 0; j < a; j++) { const l = L[a][j]; yy -= l * B[o + j]; for (let c = 0; c < k; c++) x[c] -= l * A[o + j][c]; } const h = L[a][a]; A.push(x.map(v => v / h)); B.push(yy / h); }); }
 +          const r = A.length < k ? null : this.xdLs(A, Float64Array.from(B)); if (!r) throw new Error('the coefficients cannot be estimated from the ' + kept + ' panels that the generalized inverse keeps. The model was not run; use  xtpcse'); return { b: r.b, V: r.inv, C, ld: NaN }; }
          const A = new Array(N), B = new Float64Array(N); for (let q = 0; q < T; q++) for (let i = 0; i < m; i++) { const u = at[i] + q, x = Float64Array.from(X[u]); let yy = Y[u]; for (let j = 0; j < i; j++) { const l = L[i][j], w = A[at[j] + q]; if (!l) continue; yy -= l * B[at[j] + q]; for (let a = 0; a < k; a++) x[a] -= l * w[a]; } const h = L[i][i]; for (let a = 0; a < k; a++) x[a] /= h; A[u] = x; B[u] = yy / h; }
          const r = this.xdLs(A, B); return r && { b: r.b, V: r.inv, C, ld: T * 2 * L.reduce((z, l, i) => z + Math.log(l[i]), 0) };
        }
-@@ -13167,14 +13201,19 @@ class Component extends DCLogic {
+@@ -13167,16 +13202,21 @@ class Component extends DCLogic {
        const r = this.xdLs(Xs, Ys, Float64Array.from(gs, j => 1 / v[j])); return r && { b: r.b, V: r.inv, C: null, v, ld: v.reduce((z, x, j) => z + nu[j] * Math.log(x), 0) };
      }, resid = b => Float64Array.from(Ys, (yy, q) => { let z = yy; const x = Xs[q]; for (let a = 0; a < k; a++) z -= x[a] * b[a]; return z; });
      let S = step(f.res), e = resid(S.b), it = 0; const log = [], nolog = has('nolog', 5), t0 = Date.now();
@@ -234,9 +247,10 @@ index 25b67ca..5b7fd3d 100644
      const V = S.V.map(r => Float64Array.from(r, v => v * (nmk ? N / (N - k) : 1))), M = this.ceMakeE(D, S.b, V), E = { cmd: 'xtgls', title: 'Cross-sectional time-series FGLS regression', depvar: D.dep, ...M, N, df_r: 0, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: null, wtype: '', vce: 'xtgls', vcetype: '', G: null, clv: null, level: lvl, notes: [...D.notes, ...log], ll, ll0: NaN, sigma: () => cor ? S.C : this.xdDiag(m, j => S.v[j]) };
      const wa = this.ceWaldAll(E), p = wa.q ? this._E.pChi2(wa.W, wa.q) : NaN, ncv = cor ? m * (m + 1) / 2 : het ? m : 1, ncr = corr === 'ar1' ? 1 : corr ? m : 0, nf = v => this.fmtN(v), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', mn = Math.min(...Ti), mx = Math.max(...Ti), rt = (a, b) => this.xdRight('', a, b).slice(48), ctx = corr === 'ar1' ? 'common AR(1) coefficient for all panels' : corr ? 'panel-specific AR(1)' : 'no autocorrelation', ptx = cor ? 'heteroskedastic with cross-sectional correlation' : het ? 'heteroskedastic' : 'homoskedastic', chi = wa.q && Number.isFinite(wa.W) ? wa.W.toFixed(2) : '.';
      E.head = [E.title, '', 'Coefficients:  generalized least squares', 'Panels:        ' + ptx, 'Correlation:   ' + ctx + (corr === 'ar1' ? '  (' + rhos[0].toFixed(4) + ')' : ''), '', this.xdCount('Estimated covariances', ncv, rt('Number of obs', nf(N))), this.xdCount('Estimated autocorrelations', ncr, rt('Number of groups', nf(m))),
-       this.xdCount('Estimated coefficients', k, Z.eqT ? rt('Time periods', nf(T)) : 'Obs per group:'), ...(Z.eqT ? [] : [this.xdObs('min', nf(mn)), this.xdObs('avg', Number.isInteger(N / m) ? nf(N / m) : this.xdG10(N / m)), this.xdObs('max', nf(mx))]), this.xdRight('', 'Wald chi2(' + wa.q + ')', chi), Number.isFinite(ll) ? 'Log likelihood'.padEnd(27) + '=' + R(this.stataG(ll), 10) + ' '.repeat(10) + rt('Prob > chi2', f4(p)) : this.xdRight('', 'Prob > chi2', f4(p)), ''];
+-      this.xdCount('Estimated coefficients', k, Z.eqT ? rt('Time periods', nf(T)) : 'Obs per group:'), ...(Z.eqT ? [] : [this.xdObs('min', nf(mn)), this.xdObs('avg', Number.isInteger(N / m) ? nf(N / m) : this.xdG10(N / m)), this.xdObs('max', nf(mx))]), this.xdRight('', 'Wald chi2(' + wa.q + ')', chi), Number.isFinite(ll) ? 'Log likelihood'.padEnd(27) + '=' + R(this.stataG(ll), 10) + ' '.repeat(10) + rt('Prob > chi2', f4(p)) : this.xdRight('', 'Prob > chi2', f4(p)), ''];
 -    const rs = corr === 'ar1' ? this.stataG(rhos[0]) : rhos.map(r => this.stataG(r)).join(' '), nb = { N, N_g: m, N_t: Z.eqT ? T : mx, N_miss: 0, n_cf: k, n_cv: ncv, n_cr: ncr, df: wa.q, df_pear: N - k, ll, chi2: wa.W, g_min: mn, g_avg: N / m, g_max: mx, rank: k, rc: 0 };
 -    E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', depvar: D.dep, ivar: id, ...(needT ? { tvar: t } : {}), title: E.title, coefftype: 'generalized least squares', corr: ctx, vt: ptx, ...(corr ? { rhotype: type, rho: rs } : {}), chi2type: 'Wald', properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
++      this.xdCount('Estimated coefficients', k, Z.eqT ? rt('Time periods', nf(T)) : 'Obs per group:'), ...(Z.eqT ? [] : [this.xdObs('min', nf(mn)), this.xdObs('avg', Number.isInteger(N / m) ? nf(N / m) : this.stataG(N / m)), this.xdObs('max', nf(mx))]), this.xdRight('', 'Wald chi2(' + wa.q + ')', chi), Number.isFinite(ll) ? 'Log likelihood'.padEnd(27) + '=' + R(this.stataG(ll), 10) + ' '.repeat(10) + rt('Prob > chi2', f4(p)) : this.xdRight('', 'Prob > chi2', f4(p)), ''];
 +    // build .156: Stata's names, values and order; df_pear and df_ic count the variances and autocorrelations too
 +    const g16 = x => this.tqRet(x), rs = corr === 'ar1' ? g16(rhos[0]) : rhos.map(g16).join(' '), nb = { rank: this.ceInvP(V, 1e-10).rank, ...(igls && !corr ? { N_ic: N, df_ic: k + ncv } : {}), rc, N, N_g: m, N_t: Z.eqT ? T : mx, g_min: mn, g_avg: N / m, g_max: mx, n_cf: k, n_cv: ncv, n_cr: ncr, df_pear: N - k - ncv - ncr, N_miss: this._raw.n - N, ll, df: wa.q, chi2: wa.W };
 +    E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', chi2type: 'Wald', corr: ctx, vt: ptx, ...(needT ? { tvar: t } : {}), ivar: id, depvar: D.dep, ...(corr ? { rho: rs } : {}), rhotype: type, coefftype: 'generalized least squares', title: E.title, properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
@@ -244,9 +258,12 @@ index 25b67ca..5b7fd3d 100644
 +    const ft = []; if (cor && m >= T) ft.push('Note: when the number of panels is greater than or equal to the number', '      of periods, results are based on a generalized inverse of a', '      singular matrix.');
 +    if (ncv + ncr + k >= N) ft.push('Note: you estimated at least as many quantities as you have observations.'); if (kept) ft.push('(only ' + kept + ' of the ' + m + ' panels enter such an inverse; Beck and Katz advise  xtpcse  here)'); if (ft.length) E.foot = ft;
      const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), q1 = x => this.cdRq(x);
-     return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); W <- solve(crossprod(E)/nrow(E)); i <- as.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
+-    return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); W <- solve(crossprod(E)/nrow(E)); i <- as.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
++    return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); ' + (kept ? 'S <- crossprod(E)/nrow(E); k <- c(' + keptAt.map(i => i + 1).join(', ') + ')   # the panels that the generalized inverse keeps\nW <- 0 * S; W[k, k] <- solve(S[k, k]); i <- as' : 'W <- solve(crossprod(E)/nrow(E)); i <- as') + '.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
    }
-@@ -15171,7 +15210,7 @@ class Component extends DCLogic {
+   // the lower Cholesky factor, null when the matrix is not positive definite
+   xdChol(A) { const n = A.length, L = Array.from({ length: n }, () => new Float64Array(n)); for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { let z = A[i][j]; for (let q = 0; q < j; q++) z -= L[i][q] * L[j][q]; if (i === j) { if (!(z > 1e-12 * A[i][i])) return null; L[i][i] = Math.sqrt(z); } else L[i][j] = z / L[j][j]; } return L; }
+@@ -15171,7 +15211,7 @@ class Component extends DCLogic {
    exRc(msg) {
      const t = String(msg || ''), m = /\br\((\d+)\)/.exec(t); if (m) return +m[1];
      // build .155: Stata's own words decide, the first lines; the hint in parentheses after them only when they say nothing
@@ -255,7 +272,7 @@ index 25b67ca..5b7fd3d 100644
        [/type mismatch|not allowed with statistic|string variables? not allowed|is text\b|is not numeric|needs numbers/, 109], [/already defined|already exists/, 110], [/no xij variables found/, 111], [/estimates? not found|run a (regression|model)|Run a regression/i, 301], [/\[.*\] not found|not found|is not a variable|Not (a )?variables?:|no variables defined/, 111],
        [/invalid numlist|not a valid numlist/, 121], [/expression too long/, 130], [/is not closed|unbalanced parenthes|too (few|many) ('[()]'|quotes)/, 132], [/unknown function/, 133], [/too many values|too many (sum of )?rows/, 134], [/invalid attempt to modify label/, 180], [/may not (be )?label/, 181], [/may not be combined with '?by\b/, 190], [/is not a Stata command|unrecognized/, 199],
        [/may not use noninteger/, 401], [/negative weights/, 402], [/groups? found, .*(required|allowed)/, 420], [/repeated time values|time values with period less than/, 451], [/convergence not achieved/, 430], [/uniquely identify|should never be missing|constant within|not unique within|must contain only integer|time variable not set|panel variable not set/, 459], [/already preserved/, 621], [/nothing to restore/, 622],
-@@ -17177,6 +17216,21 @@ class Component extends DCLogic {
+@@ -17177,6 +17217,21 @@ class Component extends DCLogic {
      }
      return { inv: M, on, rank: on.filter(Boolean).length };
    }
@@ -277,7 +294,7 @@ index 25b67ca..5b7fd3d 100644
    ceQuad(V, g) { let s = 0; const n = g.length; for (let r = 0; r < n; r++) { if (!g[r]) continue; let t = 0; const Vr = V[r]; for (let c = 0; c < n; c++) t += Vr[c] * g[c]; s += g[r] * t; } return Math.max(0, s); }
  
    // ---------- data ----------
-@@ -17628,7 +17682,7 @@ class Component extends DCLogic {
+@@ -17628,7 +17683,7 @@ class Component extends DCLogic {
      // the Wald test of R b = r; constraints that are combinations of earlier ones (or of omitted terms) are dropped
      const R = cons.map(c => c.g.map((v, j) => e.cols[j].omit ? 0 : v)), d = cons.map((c, q) => R[q].reduce((t, v, j) => t + v * e.b[j], 0) - c.r);
      const Q = R.map(a => R.map(b2 => { let t = 0; for (let r = 0; r < P; r++) { if (!a[r]) continue; for (let c2 = 0; c2 < P; c2++) if (b2[c2]) t += a[r] * e.V[r][c2] * b2[c2]; } return t; }));
@@ -286,7 +303,7 @@ index 25b67ca..5b7fd3d 100644
      // build .153: r(), as [R] test lists it
      const setR = (k, st, p) => { const dr = cons.map((c, j) => iv.on[j] ? 0 : j + 1).filter(Boolean); this._cpR = Object.assign({ drop: dr.length ? 1 : 0 }, Object.fromEntries(dr.map((j, t) => ['dropped_' + (t + 1), j])), k === 'F' ? { df_r: st[2], F: st[0], df: st[1], p } : { chi2: st[0], df: st[1], p }); };
      const lines = [...(e.svy ? ['Adjusted Wald test', ''] : []), ...cons.map((c, k) => ' (' + String(k + 1).padStart(2) + ')  ' + this.ceShowCon(e, c.g, c.r, true))], drop = cons.map((c, k) => iv.on[k] ? '' : '       Constraint ' + (k + 1) + ' dropped').filter(Boolean);
-@@ -17652,7 +17706,7 @@ class Component extends DCLogic {
+@@ -17652,7 +17707,7 @@ class Component extends DCLogic {
      const R = (v, w) => String(v).padStart(w), G = v => this.stataG(v);
      if (sub === 'ic') {
        if (!Number.isFinite(e.ll)) return this.ceFail('likelihood information not found in last estimation results\n(estat ic needs a log likelihood; ' + (e.svy ? 'svy estimation has none' : 'this model has none') + ')');
@@ -295,7 +312,7 @@ index 25b67ca..5b7fd3d 100644
        const line = '-'.repeat(77), out = ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63),
          R('.', 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(k, 8) + R(G(aic), 11) + R(G(bic), 11), line, 'Note: BIC uses N = ' + (O.n !== undefined ? this.fmtN(N) : 'number of observations') + '. See [R] IC note.'];
        return this.ceDone(s, out.join('\n'), 'c(AIC = AIC(m), BIC = BIC(m))', 'estat ic');
-@@ -17744,7 +17798,7 @@ class Component extends DCLogic {
+@@ -17744,7 +17799,7 @@ class Component extends DCLogic {
        else if (st === 'deviance') { const dv = this.ceDevI(e, y, mu, nt); outs[0][i] = Math.sign(y - mu) * Math.sqrt(Math.max(0, dv)); }
      }
      const dep = e.depvar, yl = e.yOne != null ? dep : dep;
@@ -304,7 +321,7 @@ index 25b67ca..5b7fd3d 100644
      const notes = []; if (!stats.length) notes.push('(option ' + st + ' assumed; ' + (ord ? names.length > 1 ? 'predicted probabilities' : 'predicted probability' : st === 'xb' ? e.cmd === 'arima' ? 'predicted values' : 'fitted values' : st === 'pr' ? 'Pr(' + yl + ')' : st === 'n' ? 'predicted number of events' : st === 'mu' ? 'predicted mean ' + dep : lab.toLowerCase()) + ')');
      names.forEach((nm, k) => {
        let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(outs[k][i])) miss++;
-@@ -17851,7 +17905,7 @@ class Component extends DCLogic {
+@@ -17851,7 +17906,7 @@ class Component extends DCLogic {
        if (rest) { const k = { xb: 'xb', pr: 'pr', p: 'pr', n: 'n', mu: 'mu', ir: 'ir', cm: 'cm' }[rest] || (e.mg && e.mg.ok.includes(rest) ? rest : ''), ok = e.mg ? e.mg.ok : ['xb', ...(ord || def === 'pr' ? ['pr'] : []), ...(def === 'n' ? ['n', 'ir'] : []), ...(def === 'mu' ? ['mu'] : []), ...(e.family === 'truncated' ? ['cm'] : [])]; if ((!k || !ok.includes(k)) && (e.xt && /^(stdp|ue|xbu|u|e)$/.test(rest) || (e.xl || e.xe) && rest === 'stdp')) return this.ceFail('prediction is a function of possibly stochastic quantities other than e(b)\n(margins after ' + (e.cmd2 || e.cmd) + ' takes predict(' + ok.join('), predict(') + '))'); if (e.xt && !k) return this.ceFail('option ' + rest + ' not allowed'); if (!k || !ok.includes(k)) return this.ceFail('margins, predict(' + t + ') is not available after ' + (e.cmd2 || e.cmd) + ' here (' + ok.join(', ') + (ord ? ', outcome(#)' : '') + '). Nothing was run.'); stat = k; }
        if (om) { if (!ord) return this.ceFail('outcome() goes with ologit, oprobit and mlogit'); const x = om[1].trim(); outK = mul ? this.czMlEq(e, x) : /^#\d+$/.test(x) ? Number(x.slice(1)) - 1 : e.ylev.findIndex(v => String(v) === x || String(this.ceLevLab(dep, v)) === x); if (!(outK >= 0 && outK < e.J)) return this.ceFail('outcome(' + x + ') not found: ' + dep + ' takes ' + e.ylev.join(', ')); }
        if ((ord && stat === 'pr' || mul) && outK < 0) outK = 0; preds.push({ stat, outK, lab: labOf(stat, outK), opt: t }); }
@@ -313,7 +330,7 @@ index 25b67ca..5b7fd3d 100644
      const atmeans = OL.some(o => o.k === 'atmeans'), asbal = OL.some(o => o.k === 'asbalanced');
      // at(): sets of values (each at() gives the combinations of its lists, the last one changing fastest; several at()s
      // follow one another). over: the values set; how: a mean, a percentile … worked out later within each over() group
-@@ -18280,7 +18334,8 @@ class Component extends DCLogic {
+@@ -18280,7 +18335,8 @@ class Component extends DCLogic {
    // before every factor block and interaction and after it, except after a one-level factor followed by a plain variable;
    // interaction cells read "1 2" ("Female#2" when a value label is involved)
    // build .155: the rows under a table (sigma_u, rho …) move with its first column when a long name makes that wider
@@ -323,7 +340,7 @@ index 25b67ca..5b7fd3d 100644
    ceCoefTable(e, opt) {
      const R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), E = this._E, lvl = opt.level || 95, df = e.df_r > 0 ? e.df_r : 0, crit = E.critInv(1 - lvl / 100, df), zc = df || e.cmd === 'regress' ? 't' : 'z';
      const ef = opt.eform || '', X = v => ef ? Math.exp(v) : v, out = [];
-@@ -18355,7 +18410,7 @@ class Component extends DCLogic {
+@@ -18355,7 +18411,7 @@ class Component extends DCLogic {
    // build .154: with no more clusters than coefficients the variance matrix has too low a rank for the test: Stata prints . with the degrees left
    ceWaldAll(e) { if (e.vce === 'cluster' && e.G && e.G.length === 1 && !e.svy) { const k = e.cols.filter(c => !c.omit).length, sl = e.cols.filter(c => !c.omit && c.parts && c.parts.length && !c.eq).length, rk = e.G[0] - 1; if (sl && rk < k) return { W: NaN, q: Math.max(0, rk - (e.cols.some(c => c.parts && !c.parts.length && !c.omit) ? 1 : 0)) }; }
      const js = e.cols.map((c, j) => j).filter(j => e.cols[j].parts && e.cols[j].parts.length && !e.cols[j].omit && !e.cols[j].eq); if (!js.length) return { W: 0, q: 0 };
@@ -332,7 +349,7 @@ index 25b67ca..5b7fd3d 100644
    // e() from a fit: the columns with their estimates (omitted and base columns at 0)
    ceMakeE(D, b, V, extraCols) {
      const cols = D.cols.slice(), P = cols.length + (extraCols ? extraCols.length : 0), bb = new Float64Array(P), VV = Array.from({ length: P }, () => new Float64Array(P)), map = D.est.slice();
-@@ -19366,7 +19421,7 @@ class Component extends DCLogic {
+@@ -19366,7 +19422,7 @@ class Component extends DCLogic {
      // build .154: estimates stats m1 m2: the information criteria side by side, estat ic's table with a row for each model
      if (/^stat(s)?$/.test(sub)) { const c0 = this.cxTopComma(rest), nn = c0 >= 0 ? Number((/^\s*n\(\s*(\d+)\s*\)\s*$/i.exec(rest.slice(c0 + 1)) || [])[1]) : 0; if (c0 >= 0 && !(nn > 0)) return this.ceFail('estimates stats takes only the option n(#) here');
        const nm0 = (c0 >= 0 ? rest.slice(0, c0) : rest).trim().split(/\s+/).filter(Boolean), nms = nm0.length ? nm0.flatMap(n => n === '_all' || n === '*' ? [...E0.keys()] : [n]) : ['.'], R = (x, w) => String(x).padStart(w), G = v => this.stataG(v), T = [];
@@ -341,7 +358,7 @@ index 25b67ca..5b7fd3d 100644
        const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), 'AIC(' + nms.filter(k => k !== '.').join(', ') + ')', 'estimates stats'); }
      if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
      if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
-@@ -19404,7 +19459,7 @@ class Component extends DCLogic {
+@@ -19404,7 +19460,7 @@ class Component extends DCLogic {
        if (grp !== null || ix) { if (n0 && out[out.length - 1] !== BL) out.push(BL); } if (rank(r) === 3 && n0 && !list.slice(0, list.indexOf(r)).some(q => rank(q) === 3)) out.push(sep);
        grp = ix ? '' : null; put(R(this.abbr(ps.length === 1 ? labOf(ps[0].v) : ix ? ps.map(p => 'c.' + p.v).join('#') : r.k, vw), vw) + ' ', r); n0++; }
      const st = O.stats !== undefined ? O.stats : O.stat; if (st !== undefined && st !== true) { const keep = this._ceE, kl = this._ceLast, fst = F('stfmt', g10); out.push(sep);
@@ -350,7 +367,7 @@ index 25b67ca..5b7fd3d 100644
        String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
      out.push(line); const lg = star ? 'Legend: ' + star.map((v, k) => '*'.repeat(k + 1) + ' p<' + String(v).replace(/^0/, k || v ? '' : '')).join('; ') : stat.length > 1 ? 'Legend: ' + stat.map(q => q[0]).join('/') : ''; if (lg) out.push(lg.padStart(line.length));
      this._cpR = { names: names.join(' ') };
-@@ -19436,7 +19491,7 @@ class Component extends DCLogic {
+@@ -19436,7 +19492,7 @@ class Component extends DCLogic {
      if (O.stats !== undefined) {
        const R = (v, w) => String(v).padStart(w), G = v => this.stataG(v), line = '-'.repeat(77);
        out.push('', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63));
@@ -359,7 +376,7 @@ index 25b67ca..5b7fd3d 100644
        out.push(line, 'Note: BIC uses N = number of observations. See [R] IC note.');
      }
      return this.ceDone(s, out.join('\n'), 'lmtest::lrtest(' + (nr === '.' ? 'm' : nr) + ', ' + (nu === '.' ? 'm' : nu) + ')', 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
-@@ -20013,7 +20068,7 @@ class Component extends DCLogic {
+@@ -20013,7 +20069,7 @@ class Component extends DCLogic {
    ctSampleLine(S) { return 'Sample: ' + this.ctFmtTime(S.t0, S.fmt) + ' thru ' + this.ctFmtTime(S.t1, S.fmt) + (S.gaps ? ', but with gaps' : ''); }
    ctF4(v) { return Number.isFinite(v) ? v.toFixed(4) : '.'; }
    // Wald test that the coefficients js are zero
@@ -368,7 +385,7 @@ index 25b67ca..5b7fd3d 100644
  
    // the tests of one series take a model fitted on one panel (regress y x if id == 1), as in Stata (build .155)
    ctOnePanel(I, sm) { if (!I.ua) return; let k; for (let i = 0; i < I.N; i++) if (sm[i]) { if (k === undefined) k = I.ua[i]; else if (I.ua[i] !== k) throw new Error('sample may not include multiple panels'); } }
-@@ -20772,7 +20827,7 @@ class Component extends DCLogic {
+@@ -20772,7 +20828,7 @@ class Component extends DCLogic {
    cvXb(e, i) { let s = e.offset ? e.offset[i] : 0; e.cols.forEach((c, j) => { if (c.omit || !c.parts || c.eq || !e.b[j]) return; s += this.ceColVal(c, i) * e.b[j]; }); return s; }
    // subjects, failures and time at risk of the estimation sample
    cvStats(e, R, rows, st) { const w = i => R.W ? R.W[i] : 1; let nf = 0, risk = 0, N = 0; const sub = new Map(), ia = st.id ? this.ceFac(st.id).a : null; rows.forEach(i => { nf += w(i) * R.D[i]; risk += w(i) * (R.T[i] - R.T0[i]); N += st.wt === 'fweight' ? w(i) : 1; sub.set(ia ? ia[i] : 'r' + i, w(i)); }); e.N = N; e.N_fail = nf; e.risk = risk; e.N_sub = [...sub.values()].reduce((a, b) => a + b, 0); }
@@ -498,7 +515,7 @@ index 98bc68e..be10d6b 100644
    // the tests of one series take a model fitted on one panel (regress y x if id == 1), as in Stata (build .155)
    ctOnePanel(I, sm) { if (!I.ua) return; let k; for (let i = 0; i < I.N; i++) if (sm[i]) { if (k === undefined) k = I.ua[i]; else if (I.ua[i] !== k) throw new Error('sample may not include multiple panels'); } }
 diff --git a/calculator/src/console-xtd.js b/calculator/src/console-xtd.js
-index 3a78a11..06ab8c3 100644
+index 3a78a11..39f452a 100644
 --- a/calculator/src/console-xtd.js
 +++ b/calculator/src/console-xtd.js
 @@ -62,17 +62,19 @@
@@ -657,7 +674,7 @@ index 3a78a11..06ab8c3 100644
          if (!nS) throw new Error('no time periods are common to all panels, cannot estimate disturbance covariance matrix using casewise inclusion\n(add the option pairwise, or leave the short panels out with if; xtdescribe shows which periods each panel has)');
          const col = new Int32Array(P).fill(-1); all.forEach((p, q) => { col[p] = q; }); const U = Array.from({ length: nS }, () => new Float64Array(m)); e.forEach((v, q) => { if (col[pr[q]] >= 0) U[col[pr[q]]][g[q]] = v; });
          const A = new Float64Array(P * k); for (const u of U) { A.fill(0); for (let q = 0; q < N; q++) { const v = u[g[q]], o = pr[q] * k, x = Xq[q]; if (v) for (let a = 0; a < k; a++) A[o + a] += v * x[a]; } for (let p = 0; p < P; p++) addX(A.subarray(p * k, p * k + k), 1 / nS); }
-@@ -227,15 +253,20 @@
+@@ -227,24 +253,30 @@
      // pairwise covariances need not form a positive definite matrix; when V has a negative direction Stata warns and leaves the standard errors out
      if (pair && this.xdNegative(V)) { V.forEach(r => r.fill(NaN)); notes.push('Warning: variance matrix is nonsymmetric or highly singular', '(with pairwise selection the covariances need not make a positive definite', ' matrix, and here they do not: there are no standard errors. Leave out the', ' panels with few periods and use casewise, or use hetonly)'); } else V = O.var(V);   // xtOrth: worked out in orthogonal columns
      // R-squared is the transformed regression's: around the mean of the transformed outcome with a constant, around 0 without
@@ -681,9 +698,22 @@ index 3a78a11..06ab8c3 100644
 +    const g16 = x => this.tqRet(x), rs = corr === 'ar1' ? g16(rho) : rhos.map(g16).join(' '), nu = { n_cv: ncv, N_g: m, N_gaps: Z.gaps, n_cr: ncr, p, chi2: wa.W, df: wa.q, rank: rkV, N, n_sigma: Number.isFinite(nSig) ? nSig : nS, g_max: mx, g_avg: N / m, g_min: mn, n_cf: k, rss: f.rss, mss: tss - f.rss, rmse: Math.sqrt(f.rss / (N - k)), r2, df_m: wa.q, sum_w: N, rc: 0 };
 +    E.xe = { num: Object.fromEntries(Object.entries(nu).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtpcse', ...(wn ? { wtype: 'aweight', wexp: '= ' + sp.wv } : {}), marginsnotok: 'stdp', marginsok: 'XB default', predict: 'xtpcse_p', title: E.title, panels: mode, depvar: D.dep, tvar: t, ivar: id, vcetype: E.vcetype, ...(corr ? { rho: rs } : {}), corr: corr || 'independent', ...(corr ? { rhotype: type } : {}), ...(Z.nocons ? { cons: 'noconstant' } : {}), chi2type: 'Wald', properties: 'b V', ...(ind || het ? {} : { missmeth: pair ? 'pairwise' : 'casewise' }), balance: bt }, mat: { ...(corr ? { rhomat: { rows: 1, cols: ncr } } : {}), Sigma: { rows: m, cols: m }, beta: { rows: 1, cols: M.cols.length } } }; E.rhos = corr === 'ar1' ? [rho] : rhos;
      const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), pl = 'library(plm)\nm <- plm(' + F + ', data = df, index = c("' + id + '", "' + t + '"), model = "pooling")\n';
-     return this.xdFinish(s, E, corr ? '# Prais–Winsten with panel-corrected standard errors: panelAR::panelAR(' + F + ', data = df, panelVar = "' + id + '", timeVar = "' + t + '", autoCorr = "' + corr + '", panelCorrMethod = "' + (ind ? 'none' : het ? 'phet' : 'pcse') + '")\n# (panelAR is in the CRAN archive; it was not run against these numbers)' : mode === 'correlated' && bal && !nmk ? pl + 'lmtest::coeftest(m, vcov = vcovBK(m, cluster = "time"), df = Inf)' : this.xdRcode(F, id, t, ind ? 'ind' : het ? 'het' : pair ? 'pair' : 'case', nmk));
+-    return this.xdFinish(s, E, corr ? '# Prais–Winsten with panel-corrected standard errors: panelAR::panelAR(' + F + ', data = df, panelVar = "' + id + '", timeVar = "' + t + '", autoCorr = "' + corr + '", panelCorrMethod = "' + (ind ? 'none' : het ? 'phet' : 'pcse') + '")\n# (panelAR is in the CRAN archive; it was not run against these numbers)' : mode === 'correlated' && bal && !nmk ? pl + 'lmtest::coeftest(m, vcov = vcovBK(m, cluster = "time"), df = Inf)' : this.xdRcode(F, id, t, ind ? 'ind' : het ? 'het' : pair ? 'pair' : 'case', nmk));
++    return this.xdFinish(s, E, corr ? '# Prais–Winsten with panel-corrected standard errors: panelAR::panelAR(' + F + ', data = df, panelVar = "' + id + '", timeVar = "' + t + '", autoCorr = "' + corr + '", panelCorrMethod = "' + (ind ? 'none' : het ? 'phet' : 'pcse') + '")\n# (panelAR is in the CRAN archive; it was not run against these numbers)' : mode === 'correlated' && bal && !nmk && !wn ? pl + 'lmtest::coeftest(m, vcov = vcovBK(m, cluster = "time"), df = Inf)' : this.xdRcode(F, id, t, ind ? 'ind' : het ? 'het' : pair ? 'pair' : 'case', nmk, wn ? sp.wv : ''));
    }
-@@ -265,26 +296,29 @@
+   // has a symmetric matrix a direction with a negative variance? (a pivot below 0 beyond rounding)
+   xdNegative(V) { const n = V.length, A = V.map(r => Float64Array.from(r)), d = A.map((r, i) => r[i]); for (let i = 0; i < n; i++) { const p = A[i][i]; if (d[i] < 0 || p < -1e-9 * Math.abs(d[i])) return true; if (!(p > 1e-11 * d[i])) continue; for (let a = i + 1; a < n; a++) { const f = A[a][i] / p; if (f) for (let b = i + 1; b < n; b++) A[a][b] -= f * A[i][b]; } } return false; }
+   xdDiag(m, f) { return Array.from({ length: m }, (_, i) => { const r = new Float64Array(m); r[i] = f(i); return r; }); }
+   // the formula written out in R, for what plm's vcovBK() does not do (casewise and pairwise selection, hetonly, independent, nmk)
+-  xdRcode(F, id, t, kind, nmk) {
+-    return ['m <- lm(' + F + ', data = df); X <- model.matrix(m); r <- residuals(m); u <- df[rownames(X), ]', 'E <- tapply(r, list(factor(u$' + this.cdRq(t) + '), factor(u$' + this.cdRq(id) + ')), sum)   # residuals, periods by panels',
++  // build .156: w: the aweights' variable (the rows times its root; a constant factor changes nothing)
++  xdRcode(F, id, t, kind, nmk, w) {
++    return ['m <- lm(' + F + ', data = df' + (w ? ', weights = ' + this.cdRq(w) : '') + '); X <- model.matrix(m); r <- residuals(m); u <- df[rownames(X), ]', ...(w ? ['s <- sqrt(u$' + this.cdRq(w) + '); X <- X * s; r <- r * s'] : []), 'E <- tapply(r, list(factor(u$' + this.cdRq(t) + '), factor(u$' + this.cdRq(id) + ')), sum)   # residuals, periods by panels',
+       kind === 'case' ? 'S <- crossprod(na.omit(E))/nrow(na.omit(E))' : kind === 'pair' ? 'E0 <- replace(E, is.na(E), 0); S <- crossprod(E0)/pmax(1, crossprod(!is.na(E)))' : kind === 'het' ? 'S <- diag(colMeans(E^2, na.rm = TRUE))' : 'S <- diag(mean(r^2), ncol(E))',
+       'i <- as.integer(factor(u$' + this.cdRq(id) + ')); O <- S[i, i] * outer(u$' + this.cdRq(t) + ', u$' + this.cdRq(t) + ', "==")', 'V <- solve(crossprod(X)) %*% t(X) %*% O %*% X %*% solve(crossprod(X))' + (nmk ? ' * nobs(m)/df.residual(m)' : ''), 'lmtest::coeftest(m, vcov = V, df = Inf)'].join('\n');
+   }
+@@ -265,26 +297,29 @@
      if (!sp.toks.length) { if (sp.ifs || sp.inm || sp.wv) throw new Error('varlist required'); return this.xdReplay(s, sp, 'xtgls'); } this._ceSp = sp;
      this.xdOpts(sp, 'xtgls', [/^nocon(s(t(a(nt?)?)?)?)?$/, /^p(a(n(e(ls?)?)?)?)?$/, /^c(o(rr?)?)?$/, /^rho(t(y(pe?)?)?)?$/, 'igls', 'force', 'nmk', /^l(e(v(el?)?)?)?$/, /^iter(a(te?)?)?$/, /^tol(e(r(a(n(ce?)?)?)?)?)?$/, 'log', 'nolog']);
      const lvl = this.ceLevelOf(sp), corr = this.xdCorr(this.ceOptGet(sp.OL, 'corr', 1), 'xtgls'), pv = this.ceOptGet(sp.OL, 'panels', 1), pt = String(pv === undefined ? 'iid' : pv === true ? '' : pv).toLowerCase().trim(), mode = pt && ['iid', 'heteroskedastic', 'correlated'].find(w => w.startsWith(pt)); if (!mode) throw new Error('panels(' + pt + ') invalid\n(iid, heteroskedastic or correlated)');
@@ -709,19 +739,19 @@ index 3a78a11..06ab8c3 100644
      // the rows that count, in panel and time order; one step from the residuals of b: Σ, then the new b and its variance
      const J = use ? [...use.keys()].filter(q => use[q]) : null, Xs = J ? J.map(q => X[q]) : X, Ys = J ? Float64Array.from(J, q => Y[q]) : Y, gs = J ? J.map(q => g[q]) : g, Nu = Ys.length, nu = new Float64Array(m); gs.forEach(v => { nu[v]++; });
 -    const step = e => {
-+    let kept = 0; const step = e => {
++    let kept = 0, keptAt = []; const step = e => {
        if (cor) {
          const C = Array.from({ length: m }, () => new Float64Array(m)); for (let i = 0; i < m; i++) for (let j = 0; j <= i; j++) { let z = 0; for (let q = 0; q < T; q++) z += e[at[i] + q] * e[at[j] + q]; C[i][j] = C[j][i] = z / T; }
 -        const L = this.xdChol(C); if (!L) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) has no solution here. The model was not run; use  xtpcse');
 +        // build .156: a singular matrix (always with more panels than periods) is inverted as Stata's syminv() does: the panel with the
 +        // largest variance left enters next, and those with nothing left stay out, so the fit is that of the panels that entered
-+        let L = m > T ? null : this.xdChol(C), pn = null; if (!L) { if (igls) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) igls has no solution here. The model was not run; use  xtpcse'); const on = this.ceInvP(C, 1e-10).on; pn = on.map((v, i) => i).filter(i => on[i]); kept = pn.length; L = kept && this.xdChol(pn.map(i => Float64Array.from(pn, j => C[i][j]))); if (!L) throw new Error('the residuals are all 0, so xtgls has no covariance matrix to work with. The model was not run'); }
++        let L = m > T ? null : this.xdChol(C), pn = null; if (!L) { if (igls) throw new Error('the covariance matrix of the panels is singular, so xtgls, panels(correlated) igls has no solution here. The model was not run; use  xtpcse'); const on = this.ceInvP(C, 1e-10).on; pn = on.map((v, i) => i).filter(i => on[i]); kept = pn.length; keptAt = pn; L = kept && this.xdChol(pn.map(i => Float64Array.from(pn, j => C[i][j]))); if (!L) throw new Error('the residuals are all 0, so xtgls has no covariance matrix to work with. The model was not run'); }
 +        if (pn) { const A = [], B = []; for (let q = 0; q < T; q++) { const o = A.length; pn.forEach((i, a) => { const x = Float64Array.from(X[at[i] + q]); let yy = Y[at[i] + q]; for (let j = 0; j < a; j++) { const l = L[a][j]; yy -= l * B[o + j]; for (let c = 0; c < k; c++) x[c] -= l * A[o + j][c]; } const h = L[a][a]; A.push(x.map(v => v / h)); B.push(yy / h); }); }
 +          const r = A.length < k ? null : this.xdLs(A, Float64Array.from(B)); if (!r) throw new Error('the coefficients cannot be estimated from the ' + kept + ' panels that the generalized inverse keeps. The model was not run; use  xtpcse'); return { b: r.b, V: r.inv, C, ld: NaN }; }
          const A = new Array(N), B = new Float64Array(N); for (let q = 0; q < T; q++) for (let i = 0; i < m; i++) { const u = at[i] + q, x = Float64Array.from(X[u]); let yy = Y[u]; for (let j = 0; j < i; j++) { const l = L[i][j], w = A[at[j] + q]; if (!l) continue; yy -= l * B[at[j] + q]; for (let a = 0; a < k; a++) x[a] -= l * w[a]; } const h = L[i][i]; for (let a = 0; a < k; a++) x[a] /= h; A[u] = x; B[u] = yy / h; }
          const r = this.xdLs(A, B); return r && { b: r.b, V: r.inv, C, ld: T * 2 * L.reduce((z, l, i) => z + Math.log(l[i]), 0) };
        }
-@@ -292,14 +326,19 @@
+@@ -292,16 +327,21 @@
        const r = this.xdLs(Xs, Ys, Float64Array.from(gs, j => 1 / v[j])); return r && { b: r.b, V: r.inv, C: null, v, ld: v.reduce((z, x, j) => z + nu[j] * Math.log(x), 0) };
      }, resid = b => Float64Array.from(Ys, (yy, q) => { let z = yy; const x = Xs[q]; for (let a = 0; a < k; a++) z -= x[a] * b[a]; return z; });
      let S = step(f.res), e = resid(S.b), it = 0; const log = [], nolog = has('nolog', 5), t0 = Date.now();
@@ -733,9 +763,10 @@ index 3a78a11..06ab8c3 100644
      const V = S.V.map(r => Float64Array.from(r, v => v * (nmk ? N / (N - k) : 1))), M = this.ceMakeE(D, S.b, V), E = { cmd: 'xtgls', title: 'Cross-sectional time-series FGLS regression', depvar: D.dep, ...M, N, df_r: 0, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: null, wtype: '', vce: 'xtgls', vcetype: '', G: null, clv: null, level: lvl, notes: [...D.notes, ...log], ll, ll0: NaN, sigma: () => cor ? S.C : this.xdDiag(m, j => S.v[j]) };
      const wa = this.ceWaldAll(E), p = wa.q ? this._E.pChi2(wa.W, wa.q) : NaN, ncv = cor ? m * (m + 1) / 2 : het ? m : 1, ncr = corr === 'ar1' ? 1 : corr ? m : 0, nf = v => this.fmtN(v), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', mn = Math.min(...Ti), mx = Math.max(...Ti), rt = (a, b) => this.xdRight('', a, b).slice(48), ctx = corr === 'ar1' ? 'common AR(1) coefficient for all panels' : corr ? 'panel-specific AR(1)' : 'no autocorrelation', ptx = cor ? 'heteroskedastic with cross-sectional correlation' : het ? 'heteroskedastic' : 'homoskedastic', chi = wa.q && Number.isFinite(wa.W) ? wa.W.toFixed(2) : '.';
      E.head = [E.title, '', 'Coefficients:  generalized least squares', 'Panels:        ' + ptx, 'Correlation:   ' + ctx + (corr === 'ar1' ? '  (' + rhos[0].toFixed(4) + ')' : ''), '', this.xdCount('Estimated covariances', ncv, rt('Number of obs', nf(N))), this.xdCount('Estimated autocorrelations', ncr, rt('Number of groups', nf(m))),
-       this.xdCount('Estimated coefficients', k, Z.eqT ? rt('Time periods', nf(T)) : 'Obs per group:'), ...(Z.eqT ? [] : [this.xdObs('min', nf(mn)), this.xdObs('avg', Number.isInteger(N / m) ? nf(N / m) : this.xdG10(N / m)), this.xdObs('max', nf(mx))]), this.xdRight('', 'Wald chi2(' + wa.q + ')', chi), Number.isFinite(ll) ? 'Log likelihood'.padEnd(27) + '=' + R(this.stataG(ll), 10) + ' '.repeat(10) + rt('Prob > chi2', f4(p)) : this.xdRight('', 'Prob > chi2', f4(p)), ''];
+-      this.xdCount('Estimated coefficients', k, Z.eqT ? rt('Time periods', nf(T)) : 'Obs per group:'), ...(Z.eqT ? [] : [this.xdObs('min', nf(mn)), this.xdObs('avg', Number.isInteger(N / m) ? nf(N / m) : this.xdG10(N / m)), this.xdObs('max', nf(mx))]), this.xdRight('', 'Wald chi2(' + wa.q + ')', chi), Number.isFinite(ll) ? 'Log likelihood'.padEnd(27) + '=' + R(this.stataG(ll), 10) + ' '.repeat(10) + rt('Prob > chi2', f4(p)) : this.xdRight('', 'Prob > chi2', f4(p)), ''];
 -    const rs = corr === 'ar1' ? this.stataG(rhos[0]) : rhos.map(r => this.stataG(r)).join(' '), nb = { N, N_g: m, N_t: Z.eqT ? T : mx, N_miss: 0, n_cf: k, n_cv: ncv, n_cr: ncr, df: wa.q, df_pear: N - k, ll, chi2: wa.W, g_min: mn, g_avg: N / m, g_max: mx, rank: k, rc: 0 };
 -    E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', depvar: D.dep, ivar: id, ...(needT ? { tvar: t } : {}), title: E.title, coefftype: 'generalized least squares', corr: ctx, vt: ptx, ...(corr ? { rhotype: type, rho: rs } : {}), chi2type: 'Wald', properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
++      this.xdCount('Estimated coefficients', k, Z.eqT ? rt('Time periods', nf(T)) : 'Obs per group:'), ...(Z.eqT ? [] : [this.xdObs('min', nf(mn)), this.xdObs('avg', Number.isInteger(N / m) ? nf(N / m) : this.stataG(N / m)), this.xdObs('max', nf(mx))]), this.xdRight('', 'Wald chi2(' + wa.q + ')', chi), Number.isFinite(ll) ? 'Log likelihood'.padEnd(27) + '=' + R(this.stataG(ll), 10) + ' '.repeat(10) + rt('Prob > chi2', f4(p)) : this.xdRight('', 'Prob > chi2', f4(p)), ''];
 +    // build .156: Stata's names, values and order; df_pear and df_ic count the variances and autocorrelations too
 +    const g16 = x => this.tqRet(x), rs = corr === 'ar1' ? g16(rhos[0]) : rhos.map(g16).join(' '), nb = { rank: this.ceInvP(V, 1e-10).rank, ...(igls && !corr ? { N_ic: N, df_ic: k + ncv } : {}), rc, N, N_g: m, N_t: Z.eqT ? T : mx, g_min: mn, g_avg: N / m, g_max: mx, n_cf: k, n_cv: ncv, n_cr: ncr, df_pear: N - k - ncv - ncr, N_miss: this._raw.n - N, ll, df: wa.q, chi2: wa.W };
 +    E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', chi2type: 'Wald', corr: ctx, vt: ptx, ...(needT ? { tvar: t } : {}), ivar: id, depvar: D.dep, ...(corr ? { rho: rs } : {}), rhotype: type, coefftype: 'generalized least squares', title: E.title, properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
@@ -743,8 +774,11 @@ index 3a78a11..06ab8c3 100644
 +    const ft = []; if (cor && m >= T) ft.push('Note: when the number of panels is greater than or equal to the number', '      of periods, results are based on a generalized inverse of a', '      singular matrix.');
 +    if (ncv + ncr + k >= N) ft.push('Note: you estimated at least as many quantities as you have observations.'); if (kept) ft.push('(only ' + kept + ' of the ' + m + ' panels enter such an inverse; Beck and Katz advise  xtpcse  here)'); if (ft.length) E.foot = ft;
      const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), q1 = x => this.cdRq(x);
-     return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); W <- solve(crossprod(E)/nrow(E)); i <- as.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
+-    return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); W <- solve(crossprod(E)/nrow(E)); i <- as.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
++    return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); ' + (kept ? 'S <- crossprod(E)/nrow(E); k <- c(' + keptAt.map(i => i + 1).join(', ') + ')   # the panels that the generalized inverse keeps\nW <- 0 * S; W[k, k] <- solve(S[k, k]); i <- as' : 'W <- solve(crossprod(E)/nrow(E)); i <- as') + '.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
    }
+   // the lower Cholesky factor, null when the matrix is not positive definite
+   xdChol(A) { const n = A.length, L = Array.from({ length: n }, () => new Float64Array(n)); for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { let z = A[i][j]; for (let q = 0; q < j; q++) z -= L[i][q] * L[j][q]; if (i === j) { if (!(z > 1e-12 * A[i][i])) return null; L[i][i] = Math.sqrt(z); } else L[i][j] = z / L[j][j]; } return L; }
 diff --git a/calculator/src/diagnostics.js b/calculator/src/diagnostics.js
 index 315cdf8..29dac58 100644
 --- a/calculator/src/diagnostics.js
@@ -776,3 +810,353 @@ index 315cdf8..29dac58 100644
        out.push(line, 'Note: BIC uses N = number of observations. See [R] IC note.');
      }
      return this.ceDone(s, out.join('\n'), 'lmtest::lrtest(' + (nr === '.' ? 'm' : nr) + ', ' + (nu === '.' ? 'm' : nu) + ')', 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
+diff --git a/calculator/tests/panel-b.test.mjs b/calculator/tests/panel-b.test.mjs
+index eb25b2d..dc46311 100644
+--- a/calculator/tests/panel-b.test.mjs
++++ b/calculator/tests/panel-b.test.mjs
+@@ -94,13 +94,13 @@ Distribution of T_i:   min      5%     25%       50%       75%     95%     max
+                         10      10      10      10.5        11      12      12
+ 
+      Freq.  Percent    Cum. |  Pattern*
+- ---------------------------+--------
++ ---------------------------+----------
+         1     16.67   16.67 |  .22222
+         1     16.67   33.33 |  122221
+         4     66.67  100.00 | (other patterns)
+- ---------------------------+--------
++ ---------------------------+----------
+         6    100.00         |  XXXXXX
+-
++ --------------------------------------
+  *Each column represents 2 periods.`);
+   await ok(c, 'generate q = yq(2010, 1) + year - 2001'); await ok(c, 'xtset id q, quarterly'); let t = await ok(c, 'xtdescribe'); assert.match(t, /^ {7}q: {2}2010q1, 2010q2, \.\.\., 2012q4 +T = {9}12$/m); assert.match(t, /Delta\(q\) = 1 quarter/); assert.match(t, /100\.00 \| {2}111111111111/);
+   await ok(c, 'generate y2 = 1900 + 2*year - 4002'); await ok(c, 'xtset id y2, delta(2)'); t = await ok(c, 'xtdescribe'); assert.match(t, /Delta\(y2\) = 2 units/); assert.match(t, /Span\(y2\) {2}= 12 periods/);
+@@ -115,8 +115,8 @@ const PCSE = [
+   ['xtpcse spend gdp left, independent nmk', 1.1635719047, 0.16532251925, 19.481480857, 0.58827077397, null, 0.49530367102],
+   ['xtpcse spend gdp left if use == 1', 1.3100911497, 0.17072082952, 19.219657195, 0.62561349484, null, 0.51168433042],
+   ['xtpcse spend gdp left if use == 1, pairwise', 1.3100911497, 0.18127037866, 19.219657195, 0.64066638202, null, 0.51168433042],
+-  ['xtpcse spend gdp left if use == 1, c(ar1) pairwise', 0.97090760883, 0.12490975255, 20.151847198, 0.56555491086, 0.47995673955, 0.80046294408],
+-  ['xtpcse spend gdp left if use == 1, c(ar1) pairwise np1', 0.97126184873, 0.12497494888, 20.150752687, 0.5654889631, 0.47932349148, 0.80020700947],
++  ['xtpcse spend gdp left if use == 1, c(ar1) pairwise', 0.96304175565, 0.12346198749, 20.17634122959, 0.56726159884, 0.49419343994, 0.80604721735],
++  ['xtpcse spend gdp left if use == 1, c(ar1) pairwise np1', 0.96415257888, 0.12366643937, 20.17285928690, 0.56699132951, 0.49216201931, 0.80527016957],
+   ['xtpcse spend gdp left if use == 1, c(psar1) rhotype(freg)', 0.91521369146, 0.085528897088, 20.133663773, 0.40352630956, 0.4985124543, 0.97278320109],
+   ['xtpcse spend gdp left if use == 1, hetonly', 1.3100911497, 0.17443967893, 19.219657195, 0.62378711357, null, 0.51168433042],
+ ];
+@@ -139,19 +139,19 @@ Panels:           correlated (unbalanced)       Obs per group:
+ Autocorrelation:  common AR(1)                                min =         10
+ Sigma computed by pairwise selection                          avg =  10.666667
+                                                               max =         12
+-Estimated covariances      =        21          R-squared         =     0.8005
+-Estimated autocorrelations =         1          Wald chi2(2)      =      97.99
++Estimated covariances      =        21          R-squared         =     0.8060
++Estimated autocorrelations =         1          Wald chi2(2)      =      98.63
+ Estimated coefficients     =         3          Prob > chi2       =     0.0000
+ 
+ ------------------------------------------------------------------------------
+              |           Panel-corrected
+        spend | Coefficient  std. err.      z    P>|z|     [95% conf. interval]
+ -------------+----------------------------------------------------------------
+-         gdp |   .9709076   .1249098     7.77   0.000      .726089    1.215726
+-        left |  -1.004373   .3947333    -2.54   0.011    -1.778036   -.2307095
+-       _cons |   20.15185   .5655549    35.63   0.000     19.04338    21.26031
++         gdp |   .9630418    .123462     7.80   0.000     .7210607    1.205023
++        left |  -1.007697    .391295    -2.58   0.010    -1.774621   -.2407723
++       _cons |   20.17634   .5672616    35.57   0.000     19.06453    21.28815
+ -------------+----------------------------------------------------------------
+-         rho |   .4799567
++         rho |   .4941934
+ ------------------------------------------------------------------------------`);
+   assert.match(await shown(c, 'xtpcse spend gdp left, c(psar1)'), /^ {8}rhos = {2}\.9219312 {2}\.1600082 -\.0651129 {2}\.7353606 {2}\.7782497 {2}\.6482317$/m);
+   assert.match(await shown(c, 'xtpcse spend gdp left, hetonly'), /^ {13}\| {12}Het-corrected$/m);
+@@ -164,7 +164,7 @@ const GLS = [
+   ['xtgls spend gdp left, p(c)', 0.97844365996, 0.083093709039, 19.874141993, 0.35481355113, null, null],
+   ['xtgls spend gdp left, p(h) corr(ar1)', 0.89378194932, 0.099861965398, 20.040628768, 0.4375719433, 0.52977807194, null],
+   ['xtgls spend gdp left, p(c) corr(psar1) rhotype(tscorr)', 0.8390754105, 0.068929446534, 20.320864267, 0.33088598973, 0.60949785582, null],
+-  ['xtgls spend gdp left, p(c) igls nolog', 0.88496080377, 0.06366046249, 18.620690732, 0.26670447895, null, null],
++  ['xtgls spend gdp left, p(c) igls nolog iterate(16000)', 0.88496080377, 0.06366046249, 18.620690732, 0.26670447895, null, null],
+   ['xtgls spend gdp left, nmk', 1.1635719047, 0.16532251925, 19.481480857, 0.58827077397, null, null],
+ ];
+ test('xtgls: iid, heteroskedastic and correlated panels, AR(1), igls and nmk, as in R', async () => {
+@@ -180,7 +180,7 @@ Estimated covariances      =         6          Number of obs     =         64
+ Estimated autocorrelations =         0          Number of groups  =          6
+ Estimated coefficients     =         3          Obs per group:
+                                                               min =         10
+-                                                              avg =  10.666667
++                                                              avg =   10.66667
+                                                               max =         12
+                                                 Wald chi2(2)      =      86.13
+                                                 Prob > chi2       =     0.0000
+@@ -213,8 +213,8 @@ test('after xtpcse: test, lincom, predict, margins, estimates, ereturn list, the
+ test('bad input: Stata\'s words and a hint, options refused by name, no crash', async () => {
+   let c = await data(); for (const w of ['xtsum gdp', 'xttab left', 'xttrans left', 'xtdescribe', 'xtpcse spend gdp', 'xtgls spend gdp']) await err(c, w, /^panel variable not set; use xtset varname/);
+   await ok(c, 'xtset id'); for (const w of ['xttrans left', 'xtdescribe', 'xtpcse spend gdp', 'xtgls spend gdp, p(c)', 'xtgls spend gdp, corr(ar1)']) await err(c, w, /^time variable not set/); await ok(c, 'xtgls spend gdp, p(h)');
+-  await ok(c, 'xtset id year'); for (const [w, re] of [['xtpcse', /last estimates not found/], ['xtpcse, level(90)', /last estimates not found/], ['xtpcse spend nosuch', /variable nosuch not found/], ['xtpcse spend gdp, robust', /option robust not allowed/], ['xtpcse spend gdp, vce(cluster id)', /option vce\(\) not allowed/], ['xtpcse spend gdp, fe', /^option fe not allowed/], ['xtpcse spend gdp, c(ar2)', /correlation\(ar2\) invalid/], ['xtpcse spend gdp, rhotype(theil)', /rhotype\(theil\) invalid/], ['xtpcse spend gdp, hetonly independent', /may not be specified together/], ['xtpcse spend gdp, casewise pairwise', /may not be specified together/], ['xtpcse spend gdp [aw=year]', /weights are not available with xtpcse/], ['xtpcse spend gdp if use == 1, detail', /option detail is not available/], ['xtpcse spend gdp if id > 9', /no observations/],
+-    ['xtpcse spend gdp if year == 2000 + id | year == 2006 + id', /no time periods are common to all panels, cannot estimate disturbance covariance matrix using casewise inclusion/], ['xtgls spend gdp if use == 1, p(c)', /^panels must be balanced/], ['xtgls spend gdp if year < 2005, p(c)', /at least as many periods as panels/], ['xtgls spend gdp if use == 1, corr(psar1)', /not equally spaced/], ['xtgls spend gdp if use == 1, corr(ar1) force', /panels of different lengths/], ['xtgls spend gdp, p(c) corr(ar1) igls', /igls with corr\(ar1\) is not available/], ['xtgls spend gdp, corr(unstructured)', /corr\(unstructured\) is not available/], ['xtgls spend gdp, p(x)', /panels\(x\) invalid/], ['xtsum gdp, detail', /option detail not allowed/], ['xttab gdp left', /too many variables/], ['xttrans', /^varlist required/], ['xtdescribe gdp', /varlist not allowed/], ['xtdescribe, patterns(0)', /patterns\(\) takes a whole number/]]) await err(c, w, re);
++  await ok(c, 'xtset id year'); for (const [w, re] of [['xtpcse', /last estimates not found/], ['xtpcse, level(90)', /last estimates not found/], ['xtpcse spend nosuch', /variable nosuch not found/], ['xtpcse spend gdp, robust', /option robust not allowed/], ['xtpcse spend gdp, vce(cluster id)', /option vce\(\) not allowed/], ['xtpcse spend gdp, fe', /^option fe not allowed/], ['xtpcse spend gdp, c(ar2)', /correlation\(ar2\) invalid/], ['xtpcse spend gdp, rhotype(theil)', /rhotype\(theil\) invalid/], ['xtpcse spend gdp, hetonly independent', /may not be specified together/], ['xtpcse spend gdp, casewise pairwise', /may not be specified together/], ['xtpcse spend gdp [aw=year]', /^weight must be constant within id$/], ['xtpcse spend gdp [aw=id], c(ar1)', /weights are not available with xtpcse, correlation\(ar1\)/], ['xtpcse spend gdp [fw=id]', /^fweights not allowed/], ['xtpcse spend gdp [iw=id]', /only as aweights, \[aw = id\]/], ['xtgls spend gdp [aw=id]', /weights are not available with xtgls/], ['xtpcse spend gdp if id > 9', /no observations/],
++    ['xtpcse spend gdp if year == 2000 + id | year == 2006 + id', /no time periods are common to all panels, cannot estimate disturbance covariance matrix using casewise inclusion/], ['xtgls spend gdp if use == 1, p(c)', /^panels must be balanced/], ['xtgls spend gdp if year < 2005, p(c) igls', /more panels than periods \(here 6 and 4\)/], ['xtgls spend gdp if use == 1, corr(psar1)', /^year is not regularly spaced or does not have intervals of delta -- use \nthe force option to treat the intervals as though they were regular/], ['xtgls spend gdp, corr(unstructured)', /corr\(unstructured\) is not available/], ['xtgls spend gdp, p(x)', /panels\(x\) invalid/], ['xtsum gdp, detail', /option detail not allowed/], ['xttab gdp left', /too many variables/], ['xttrans', /^varlist required/], ['xtdescribe gdp', /varlist not allowed/], ['xtdescribe, patterns(-1)', /patterns\(\) takes a whole number/]]) await err(c, w, re);
+   // predictors that do not change over time, that repeat another one, and panels of one row
+   let t = await ok(c, 'xtpcse spend gdp left id i.id'); assert.match(t, /note: 6\.id omitted because of collinearity\./); await ok(c, 'generate double g2 = 2*gdp'); t = await ok(c, 'xtpcse spend gdp g2 left, c(psar1)'); assert.match(t, /g2 \| {10}0 {2}\(omitted\)/);
+   t = await ok(c, 'xtpcse spend gdp left if id < 5 | year == 2001, c(ar1) pairwise'); assert.match(t, /min = {10}1$/m); await err(c, 'xtpcse spend gdp left if id < 5 | year == 2001, c(psar1) pairwise', /the autocorrelation of panel id = 5 cannot be estimated/); t = await ok(c, 'xtpcse spend gdp left if id == 2'); assert.match(t, /Number of groups {2}= {10}1$/m);
+diff --git a/calculator/tests/part6-6b.test.mjs b/calculator/tests/part6-6b.test.mjs
+new file mode 100644
+index 0000000..7f4f2a9
+--- /dev/null
++++ b/calculator/tests/part6-6b.test.mjs
+@@ -0,0 +1,83 @@
++// Build .156: xtsum, xttab, xttrans, xtdescribe, xtpcse and xtgls as the Stata 19 run of part 6 shows them, on the shipped bundle:
++//   node --test calculator/tests/part6-6b.test.mjs
++// tests/stata-cert-part6.test.mjs compares the run itself. Here: the rules behind it on made-up data (a panel of 6 units and 12 years,
++// with gaps where use is 0), against the formulas written out in R 4, and what stays refused.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { open, run, logText } from './validation/runner.mjs';
++
++const P6 = 'id,year,spend,gdp,left,use\n1,2001,19.2,1.62,1,0\n1,2002,21.14,3.07,0,0\n1,2003,17.37,1.13,0,1\n1,2004,17.86,1.02,0,1\n1,2005,18.76,1.02,0,1\n1,2006,19.59,2.62,1,1\n1,2007,15.92,-0.44,1,1\n1,2008,16.95,0.62,0,1\n1,2009,16.06,0.34,1,1\n1,2010,18.04,2.43,1,1\n1,2011,19.17,2.22,0,1\n1,2012,15.94,-1.7,1,1\n2,2001,22.52,0.55,0,1\n2,2002,20.41,0.53,0,1\n2,2003,20.74,2.26,1,1\n2,2004,23.16,4.03,1,1\n2,2005,24.39,5.61,0,0\n2,2006,23.21,2.96,0,1\n2,2007,22.49,3.86,0,1\n2,2008,20.39,2.49,1,1\n2,2009,18.1,0.4,1,1\n2,2010,21.93,2.86,1,1\n2,2011,21.24,2,0,1\n2,2012,24.85,4.03,0,1\n3,2001,20.92,1.16,1,1\n3,2002,18.88,0.29,1,1\n3,2003,17.68,0.06,1,1\n3,2004,21.7,3.69,1,1\n3,2005,20.31,0.95,0,1\n3,2006,20.63,1.96,1,0\n3,2007,20.45,1.06,1,0\n3,2008,21.28,-0.75,1,1\n3,2009,22.82,4.86,0,1\n3,2010,21.54,2.79,0,1\n3,2011,19.45,1.6,1,1\n3,2012,24.29,3.36,0,1\n4,2001,25.77,2.5,1,1\n4,2002,29.78,2.41,0,1\n4,2003,23.63,0.94,1,1\n4,2004,23.97,2.6,0,1\n4,2005,22.3,1.83,1,1\n4,2006,22.12,2.94,1,1\n4,2007,20.37,1.29,1,1\n4,2008,19.64,1.26,0,1\n4,2009,22.23,2.05,1,1\n4,2010,23.31,3.68,1,1\n4,2011,24.66,1.44,0,1\n4,2012,25.38,3.1,1,1\n5,2001,20.35,0.73,1,0\n5,2002,22.06,1.76,0,1\n5,2003,22.21,4.24,1,1\n5,2004,18.69,0.44,1,1\n5,2005,20.19,-0.1,1,1\n5,2006,21.42,2.49,1,1\n5,2007,19.89,2.19,0,1\n5,2008,18.67,1.25,1,1\n5,2009,20.54,2.53,0,1\n5,2010,15.37,-0.17,1,1\n5,2011,17.19,0.51,1,1\n5,2012,20.69,4.32,1,0\n6,2001,24.96,3.9,1,1\n6,2002,25.56,3.7,0,1\n6,2003,26.45,5.2,0,1\n6,2004,22.71,2.81,1,1\n6,2005,27.55,3.91,0,1\n6,2006,27.87,4.18,0,1\n6,2007,21.45,0.89,1,1\n6,2008,23.74,2.53,0,1\n6,2009,24.5,6.19,0,1\n6,2010,25.19,4.47,0,1\n6,2011,23.22,1.45,0,1\n6,2012,18.18,-1.83,1,0';
++const start = async (csv = P6) => { const c = await open(Buffer.from(csv), 'data.csv'); await ok(c, 'xtset id year'); return c; };
++const ok = async (c, cmd) => { const r = await run(c, cmd); assert.equal(r.error, '', cmd); return r.text; };
++const shown = async (c, cmd) => { const r = await run(c, cmd); assert.equal(r.error, '', cmd); return r.added.map(d => logText(c, d)).join('\n').replace(/^\n+/, ''); };
++const err = async (c, cmd, re) => { const r = await run(c, cmd); assert.match(r.error, re, cmd); assert.doesNotMatch(r.error, /undefined|NaN|is not a function|Cannot read/, cmd); };
++const val = async (c, ex) => Number((await ok(c, 'display %21.0g ' + ex)).trim().split('\n')[0]);
++const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b)), what + ': ' + a + ' for ' + b);
++// b, the standard errors (gdp, left, _cons) and rho of the last model
++const fit = async (c, cmd, b, se, rho, tol = 1e-9) => { await ok(c, cmd); const N = ['gdp', 'left', '_cons']; for (let i = 0; i < 3; i++) { near(await val(c, '_b[' + N[i] + ']'), b[i], tol, cmd + ' b ' + N[i]); near(await val(c, '_se[' + N[i] + ']'), se[i], tol, cmd + ' se ' + N[i]); } if (rho !== null) near(c._ceE.rhos[c._ceE.rhos.length - 1], rho, 1e-9, cmd + ' rho'); };
++
++test('xtdescribe: the first, second and last value, the width of the pattern column, width() as a wish, patterns(0), r()', async () => {
++  const c = await start();
++  assert.match(await shown(c, 'xtdescribe if id == 4'), /^ {6}id: {2}4, \., \.\.\., 4 +n = {10}1$/m);
++  let t = await shown(c, 'xtdescribe if id <= 2 & year <= 2003'); assert.match(t, /^ {6}id: {2}1, 2, \.\.\., 2 /m); assert.match(t, /\| {2}Pattern\n -{27}\+-{9}\n {8}2 {4}100\.00 {2}100\.00 \| {2}111\n/);
++  // 12 years in 10 columns or 9: 12/10 and 12/9 round to 1; in 5: 2 years a column, 6 columns, one more for the star, and a line above the note
++  t = await shown(c, 'xtdescribe, width(9)'); assert.match(t, /\| {2}1{12}$/m); assert.doesNotMatch(t, /Each column/);
++  t = await shown(c, 'xtdescribe, width(5)'); assert.match(t, /\| {2}Pattern\*\n -{27}\+-{10}\n/); assert.match(t, /\| {2}XXXXXX\n -{38}\n \*Each column represents 2 periods\.$/);
++  t = await shown(c, 'xtdescribe if use == 1, patterns(0)'); assert.match(t, /10 {6}10 {6}10 {6}10\.5 {8}11 {6}12 {6}12\s*$/); assert.doesNotMatch(t, /Pattern/);
++  await ok(c, 'xtdescribe if use == 1'); for (const [k, v] of [['N', 6], ['sum_w', 6], ['mean', 64 / 6], ['Var', 2 / 3], ['sd', Math.sqrt(2 / 3)], ['skewness', 0.62609903370], ['kurtosis', 2.04], ['sum', 64], ['min', 10], ['max', 12], ['p1', 10], ['p25', 10], ['p50', 10.5], ['p75', 11], ['p99', 12]]) near(await val(c, 'r(' + k + ')'), v, 1e-9, 'r(' + k + ')');
++  await err(c, 'xtdescribe, patterns(-1)', /patterns\(\) takes a whole number of 0 or more/); await err(c, 'xtdescribe, width(0)', /width\(\) takes a whole number of 1 or more/);
++});
++
++test('xtsum alone lists text variables with N = 0; r() in Stata\'s order; xttrans shows codes and xttab labels', async () => {
++  const c = await start('id,name,year,y,g\n1,a,1,0.1,1\n1,a,2,0.2,2\n1,a,3,0.3,2\n2,b,1,1.1,1\n2,b,2,2.2,1\n2,b,3,3.3,2\n');
++  let t = await shown(c, 'xtsum'); assert.deepEqual(t.split('\n').filter(l => /overall/.test(l)).map(l => l.split(/\s+/)[0]), ['id', 'name', 'year', 'y', 'g']); assert.match(t, /^name {5}overall \|( +\.){4} \| {5}N = {7}0\n {9}between \|( +\.){3} \| {5}n = {7}0\n {9}within {2}\|( +\.){3} \| {5}T = {7}\.$/m);
++  await ok(c, 'xtsum y'); t = await ok(c, 'return list'); assert.deepEqual([...t.matchAll(/r\((\w+)\)/g)].map(m => m[1]), ['max_w', 'min_w', 'sd_w', 'max_b', 'min_b', 'sd_b', 'max', 'min', 'sd', 'mean', 'Tbar', 'n', 'N']); assert.equal(await val(c, 'r(mean)'), 1.2);
++  await ok(c, 'label define gl 1 "Closed" 2 "Open"'); await ok(c, 'label values g gl'); t = await shown(c, 'xttrans g'); assert.match(t, /^ {9}g \| {9}1 {10}2 \| {5}Total$/m); assert.doesNotMatch(t, /Closed/); assert.match(await shown(c, 'xttab g'), /^ {3}Closed \|/m); assert.match(await ok(c, 'return list'), /r\(results\) : {2}3 x 6/);
++});
++
++test('xtpcse, correlation(ar1) with gaps: rho weighs each panel by its pairs of consecutive years', async () => {
++  const c = await start();
++  await fit(c, 'xtpcse spend gdp left if use == 1, c(ar1)', [0.96304175565, -1.00769653146, 20.17634122959], [0.11422729325, 0.36128344811, 0.51085188699], 0.49419343994); near(await val(c, 'e(r2)'), 0.80604721735, 1e-9, 'R2'); assert.equal(await val(c, 'e(n_sigma)'), 6, 'with gaps e(n_sigma) is the periods common to all');
++  await fit(c, 'xtpcse spend gdp left if use == 1, c(ar1) pairwise np1', [0.96415257888, -1.00722425012, 20.17285928690], [0.12366643937, 0.39178339676, 0.56699132951], 0.49216201931);
++  // detail: the rows after a gap, with their number in the whole data sorted by panel and year, whatever the order of the file
++  const L = P6.trim().split('\n'), d = await start([L[0], ...L.slice(1).reverse()].join('\n') + '\n'); assert.match(await shown(d, 'xtpcse spend gdp left if use == 1, c(ar1) detail'), /^Number of gaps in sample = 2\n\nObservations with preceding time gaps\n-{34}\n {3}Record \| {9}id {8}year\n-{10}\+-{23}\n {7}18 \| {10}2 {8}2006\n {7}32 \| {10}3 {8}2008\n-{34}\nnote: computations for rho restarted at each gap\.\n/);
++  assert.match(await shown(c, 'xtpcse spend gdp left, c(psar1)'), /\n-{78}\n {8}rhos = /); assert.match(await shown(c, 'xtpcse spend gdp left, c(ar1)'), /\n-{13}\+-{64}\n {9}rho \| {3}\.5297781\n/);
++});
++
++test('xtpcse with aweights: rows times the root of the weight, R-squared by Stata\'s formula and the usual one beside it', async () => {
++  const c = await start(); await ok(c, 'generate w = 1 + mod(id, 3)');
++  await fit(c, 'xtpcse spend gdp left [aw=w]', [1.14655477824, -0.95776549218, 19.33000486732], [0.13971347142, 0.43684469598, 0.50555632327], null); near(await val(c, 'e(r2)'), 0.47493016752, 1e-9, 'R2'); let t = await shown(c, 'xtpcse spend gdp left [aw=w]'); assert.match(t, /^\(sum of wgt is 72\)\n/); assert.doesNotMatch(t, /usual|weighted R-squared/);
++  await fit(c, 'xtpcse spend gdp left [aw=w] if id != 2', [1.26672768077, -0.69578733777, 18.94466923806], [0.18835275570, 0.57618189350, 0.64137519602], null); near(await val(c, 'e(r2)'), 0.89947960813, 1e-9, 'R2 as in Stata'); t = await shown(c, 'xtpcse spend gdp left [aw=w] if id != 2'); assert.match(t, /The weighted R-squared of the rows used is\s+0\.4386\.$/);
++  await ok(c, 'xtpcse spend gdp left [aw=w] if use == 1, hetonly'); near(await val(c, '_se[gdp]'), 0.17139974519, 1e-9, 'hetonly'); assert.match(await ok(c, 'ereturn list'), /e\(wexp\) : "= w"/);
++  await ok(c, 'generate v = 1 + mod(year, 3)'); await err(c, 'xtpcse spend gdp [aw=v]', /^weight must be constant within id$/); await ok(c, 'capture xtpcse spend gdp [aw=v]'); assert.equal(await val(c, '_rc'), 199);
++});
++
++test('Wald tests with a variance matrix of low rank: the largest variance left enters next', async () => {
++  const c = await start(); let t = await shown(c, 'xtpcse spend gdp left i.year'); assert.match(t, /Wald chi2\(2\) {6}= {6}85\.87$/m); near(await val(c, 'e(chi2)'), 85.86981177, 1e-8, 'the model chi2'); assert.equal(await val(c, 'e(rank)'), 2);
++  t = await shown(c, 'testparm i.year'); near(await val(c, 'r(chi2)'), 81.56263099, 1e-8, 'testparm'); assert.equal(await val(c, 'r(df)'), 2); assert.deepEqual([...t.matchAll(/Constraint (\d+) dropped/g)].map(m => +m[1]), [2, 3, 4, 6, 7, 8, 9, 10, 11]);
++  // with a matrix of full rank nothing changes: regress and its F
++  await ok(c, 'regress spend gdp left i.id'); const F = await val(c, 'e(F)'); await ok(c, 'test gdp left 2.id 3.id 4.id 5.id 6.id'); near(await val(c, 'r(F)'), F, 1e-10, 'F');
++});
++
++test('xtgls: common rho by the length of the panels, igls with rho from the first fit, more panels than periods', async () => {
++  const c = await start();
++  await fit(c, 'xtgls spend gdp left if use == 1, corr(ar1) force', [0.97098410959, -0.94335036438, 20.08815183323], [0.13525493827, 0.37940283690, 0.52560809504], 0.47444214501);
++  await fit(c, 'xtgls spend gdp left if use == 1, p(h) corr(ar1) force', [0.98820845007, -1.02728942411, 19.94695579415], [0.11852413423, 0.33775134807, 0.45353729006], 0.47444214501);
++  await fit(c, 'xtgls spend gdp left, p(h) corr(ar1) igls nolog', [0.900801141141, -0.976812141916, 19.830597880272], [0.098670318111, 0.301403329089, 0.429125697383], 0.529778071936, 1e-7);
++  await fit(c, 'xtgls spend gdp left, p(h) corr(psar1) igls nolog', [0.87450908697, -0.95427939441, 20.07064149180], [0.08280306844, 0.23716758892, 0.33514992985], 0.64823172752, 1e-7);
++  await fit(c, 'xtgls spend gdp left, p(c) corr(ar1) igls nolog', [0.894836530782, -0.831835795808, 19.515567482557], [0.063965692929, 0.202384409701, 0.412268675077], 0.529778071936, 1e-7);
++  await fit(c, 'xtgls spend gdp left if year < 2005, p(c)', [1.09967838866, -1.17076173891, 20.25762502442], [0.12724753025, 0.44650753466, 0.59254462750], null);
++  const t = await shown(c, 'xtgls spend gdp left if year < 2005, p(c)'); assert.match(t, /\nNote: when the number of panels is greater than or equal to the number\n {6}of periods, results are based on a generalized inverse of a\n {6}singular matrix\.\nNote: you estimated at least as many quantities as you have observations\.\n\(only 4 of the 6 panels enter/);
++  await fit(c, 'xtgls spend gdp left if year < 2006, p(c) corr(ar1)', [1.030903837522, -1.376274175359, 20.942851524018], [0.011136750729, 0.027684110334, 0.521129932040], 0.632059392753, 1e-7);
++  await err(c, 'xtgls spend gdp left if year < 2005, p(c) igls', /more panels than periods/); await ok(c, 'capture xtgls spend gdp left if use == 1, corr(ar1)'); assert.equal(await val(c, '_rc'), 459);
++});
++
++test('xtgls: the log likelihood of iid panels, iterate(), estat ic with the variances, e() of both commands', async () => {
++  const c = await start(); let t = await shown(c, 'xtgls spend gdp left'); near(await val(c, 'e(ll)'), -156.32911893546, 1e-10, 'll'); assert.match(t, /^Log likelihood {13}= -156\.3291 {10}Prob > chi2 {7}= {5}0\.0000$/m);
++  t = await shown(c, 'xtgls spend gdp left, p(h) igls iterate(3)'); assert.match(t, /^Iteration 1: .*\nIteration 2: .*\nconvergence not achieved\n/); assert.equal(await val(c, 'e(rc)'), 430);
++  await ok(c, 'xtgls spend gdp left, p(h) igls nolog'); const ll = await val(c, 'e(ll)'); assert.equal(await val(c, 'e(df_ic)'), 9); assert.equal(await val(c, 'e(df_pear)'), 72 - 3 - 6); t = await ok(c, 'estat ic'); assert.match(t, new RegExp(' 9 +' + (-2 * ll + 18).toFixed(4).replace('.', '\\.'))); await ok(c, 'estimates store h'); assert.match(await ok(c, 'estimates stats h'), / 9 +309\.0233/);
++  await ok(c, 'xtgls spend gdp left if use == 1'); assert.equal(await val(c, 'e(N_miss)'), 8);
++  t = await ok(c, 'ereturn list'); assert.deepEqual([...t.matchAll(/e\((\w+)\) [=:]/g)].map(m => m[1]), ['rank', 'rc', 'N', 'N_g', 'N_t', 'g_min', 'g_avg', 'g_max', 'n_cf', 'n_cv', 'n_cr', 'df_pear', 'N_miss', 'll', 'df', 'chi2', 'cmdline', 'cmd', 'predict', 'chi2type', 'corr', 'vt', 'ivar', 'depvar', 'rhotype', 'coefftype', 'title', 'properties', 'b', 'V', 'Sigma']);
++  await ok(c, 'xtpcse spend gdp left if year > 2003, c(ar1)'); assert.equal(await val(c, 'e(n_sigma)'), 9); await ok(c, 'xtpcse spend gdp left if id <= 4'); assert.equal(await val(c, 'e(n_sigma)'), 18, 'Stata counts the rows of the whole data: 72/4'); assert.equal(await val(c, 'e(df)'), 2);
++  t = await ok(c, 'margins, at(gdp = (0 2))'); assert.match(t, /^Expression: Fitted values, predict\(\)$/m); assert.match(await ok(c, 'margins, predict(xb)'), /^Expression: Linear prediction, predict\(xb\)$/m); await ok(c, 'xtgls spend gdp left'); assert.match(await ok(c, 'margins'), /^Expression: Fitted values, predict\(\)$/m);
++});
+diff --git a/calculator/tests/stata-cert/known-differences.json b/calculator/tests/stata-cert/known-differences.json
+index 1ec135c..c50b0ce 100644
+--- a/calculator/tests/stata-cert/known-differences.json
++++ b/calculator/tests/stata-cert/known-differences.json
+@@ -170,9 +170,18 @@
+  },
+  "part6": {
+   "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
+-  "numbers": {},
+-  "exact": {},
+-  "lines": {},
++  "numbers": {
++   "S6-year2:11": "Rounding in Stata: X'X with the year, its square and a constant is nearly singular, so three standard errors differ by 3e-5 of themselves. R with the year centred gives 13.920613, .0034662837 and 13976.1756, which is what the calculator prints.",
++   "S6-pcse:14": "ereturn list shows 16 digits: e(chi2), e(rss) and e(mss) differ from about the 13th on, by rounding.",
++   "S6-pcse2:19": "ereturn list shows 16 digits: e(ll) and e(chi2) differ from about the 13th on, by rounding.",
++   "S6-stored:2": "ereturn list shows 16 digits: e(chi2) differs from the 13th on, by rounding."
++  },
++  "exact": {
++   "S6-year2:11": "Rounding in Stata: X'X with the year, its square and a constant is nearly singular, so three standard errors differ by 3e-5 of themselves. R with the year centred gives 13.920613, .0034662837 and 13976.1756, which is what the calculator prints."
++  },
++  "lines": {
++   "S6-stored:2": "The same e(chi2): Stata's print has one digit less, because its last one is 0."
++  },
+   "refused": {},
+   "accepted": {}
+  }
+diff --git a/calculator/tests/validation/cases/panel/XT-xtgls-3.json b/calculator/tests/validation/cases/panel/XT-xtgls-3.json
+index afac571..1480f30 100644
+--- a/calculator/tests/validation/cases/panel/XT-xtgls-3.json
++++ b/calculator/tests/validation/cases/panel/XT-xtgls-3.json
+@@ -20,9 +20,9 @@
+         "Estimated covariances": "15",
+         "Estimated autocorrelations": "0",
+         "Estimated coefficients": "3",
+-        "Wald chi2(2)": "558.51",
++        "Wald chi2(2)": "598.43",
+         "Prob > chi2": "0.0000",
+-        "Log likelihood": "-515.4222"
++        "Log likelihood": "-515.4289"
+       },
+       "rows": {
+         "Iteration 1:  Tolerance =": [
+@@ -31,35 +31,36 @@
+         "Iteration 2:  Tolerance =": [
+           ".22817"
+         ],
+-        "Iteration 1046: Tolerance =": [
+-          "1.000e-07"
+-        ],
+         "market": [
+-          ".023631",
+-          ".004291",
+-          "5.51",
++          ".0244241",
++          ".004275",
++          "5.71",
+           "0.000",
+-          ".0152207",
+-          ".0320413"
++          ".0160453",
++          ".0328029"
+         ],
+         "stock": [
+-          ".1709472",
+-          ".0152526",
+-          "11.21",
++          ".1761933",
++          ".0151981",
++          "11.59",
+           "0.000",
+-          ".1410526",
+-          ".2008417"
++          ".1464055",
++          ".2059811"
+         ],
+         "_cons": [
+-          "-2.216508",
+-          "1.958845",
+-          "-1.13",
+-          "0.258",
+-          "-6.055774",
+-          "1.622759"
++          "-1.819411",
++          "1.97077",
++          "-0.92",
++          "0.356",
++          "-5.682049",
++          "2.043228"
++        ],
++        "Iteration 299: Tolerance =": [
++          ".00181627"
+         ]
+       }
+     }
+   ],
+-  "status": "ok"
+-}
++  "status": "ok",
++  "note": "The numbers are those of Stata 19 itself (run of 23 December 2026): it stops at iterate(300), so it shows 299 steps and says that convergence was not achieved. The manual's numbers, from 1,046 steps, are case XT-xtgls-3b."
++}
+\ No newline at end of file
+diff --git a/calculator/tests/validation/cases/panel/XT-xtgls-3b.json b/calculator/tests/validation/cases/panel/XT-xtgls-3b.json
+new file mode 100644
+index 0000000..6611429
+--- /dev/null
++++ b/calculator/tests/validation/cases/panel/XT-xtgls-3b.json
+@@ -0,0 +1,66 @@
++{
++  "id": "XT-xtgls-3b",
++  "area": "panel",
++  "source": {
++    "title": "Stata 19 Longitudinal-Data/Panel-Data Reference Manual, [XT] xtgls",
++    "where": "Remarks and examples, example 3: iterated GLS",
++    "url": "https://www.stata.com/manuals/xtxtgls.pdf"
++  },
++  "data": "https://www.stata-press.com/data/r19/invest2.dta",
++  "commands": [
++    "xtgls invest market stock, panels(correlated) igls iterate(16000)"
++  ],
++  "expect": [
++    {
++      "after": 0,
++      "values": {
++        "Number of obs": "100",
++        "Number of groups": "5",
++        "Time periods": "20",
++        "Estimated covariances": "15",
++        "Estimated autocorrelations": "0",
++        "Estimated coefficients": "3",
++        "Wald chi2(2)": "558.51",
++        "Prob > chi2": "0.0000",
++        "Log likelihood": "-515.4222"
++      },
++      "rows": {
++        "Iteration 1:  Tolerance =": [
++          ".2127384"
++        ],
++        "Iteration 2:  Tolerance =": [
++          ".22817"
++        ],
++        "Iteration 1046: Tolerance =": [
++          "1.000e-07"
++        ],
++        "market": [
++          ".023631",
++          ".004291",
++          "5.51",
++          "0.000",
++          ".0152207",
++          ".0320413"
++        ],
++        "stock": [
++          ".1709472",
++          ".0152526",
++          "11.21",
++          "0.000",
++          ".1410526",
++          ".2008417"
++        ],
++        "_cons": [
++          "-2.216508",
++          "1.958845",
++          "-1.13",
++          "0.258",
++          "-6.055774",
++          "1.622759"
++        ]
++      }
++    }
++  ],
++  "status": "ok",
++  "note": "Stata 19 stops at iterate(300); the manual's numbers were made when the limit was 16,000 (its log shows 1,046 steps), so iterate(16000) is added."
++}
+\ No newline at end of file
