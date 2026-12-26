@@ -1,5 +1,5 @@
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index 25b67ca..afcc1e8 100644
+index 25b67ca..1738b5d 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
 @@ -13283,6 +13283,43 @@ class Component extends DCLogic {
@@ -132,7 +132,7 @@ index 25b67ca..afcc1e8 100644
          for (let j = 0; j < k; j++) { u[j] -= Y * mx[j]; g[j] += u[j]; } if (S) S.push(Float64Array.from(u));
          if (H) { for (let i = a; i < b; i++) { const p = Y * Math.exp(eta[i] - l0); for (let j = 0, r = i * k; j < k; j++) { const v = -p * (X[r + j] - mx[j]), h = H[j]; for (let l = 0; l <= j; l++) h[l] += v * (X[r + l] - mx[l]); } } } }
        if (H) for (let j = 0; j < k; j++) for (let l = 0; l < j; l++) H[l][j] = H[j][l]; return { ll, g, H, S };
-@@ -13399,12 +13438,14 @@ class Component extends DCLogic {
+@@ -13399,16 +13438,20 @@ class Component extends DCLogic {
      const v = kind === 'cluster' ? this.cxVarFind(cl) : ''; if (kind === 'cluster' && !v) throw new Error('variable ' + cl + ' not found'); return { kind, v };
    }
    // the sandwich from the panels' scores, summed within the clusters (the panels, or the groups of a variable that holds whole panels)
@@ -150,7 +150,13 @@ index 25b67ca..afcc1e8 100644
    xlVary(y) { if (y.every(v => v === y[0])) throw new Error('outcome does not vary; remember:\n                                  0 = negative outcome,\n        all other nonmissing values = positive outcome'); }
    // the condition of an if as R writes it, '' without one (or where it has no simple form)
    // build .155: the rows of the if and in, and the lags as columns made before the rows are taken (xdR, src/console-xtd.js)
-@@ -13420,20 +13461,26 @@ class Component extends DCLogic {
+   xlRrows(e, sp, rc) { const L = [...new Set([e.depvar, ...e.cols.flatMap(c => (c.parts || []).map(p => p.v))])].filter(v => this.ctSplit && this.ctSplit(v)); return /^#[^\n]*$/.test(rc) ? rc : this.xdR({ ifs: sp.ifs, inm: sp.inm && sp.inm.text ? sp.inm : null }, rc, L).replace(/^(d <- (?:subset|df\[)[^\n]*\n[^]*?)^d <- df$/m, '$1d <- d'); }
++  // build .156: importance weights in R: each panel as many times as its weight says (whole numbers), under a new number each time
++  xlRiw(rc, sp, id) { return '# importance weights that are whole numbers: each panel is repeated that many times\nd <- df\nd <- do.call(rbind, lapply(seq_len(max(d$' + this.cdRq(sp.wv) + ', na.rm = TRUE)), function(k) { u <- d[which(d$' + this.cdRq(sp.wv) + ' >= k), ]; u$' + this.cdRq(id) + ' <- paste(u$' + this.cdRq(id) + ', k); u }))\n' + rc.replace(/data = df\b/, 'data = d'); }
+   xlRif(ifs) { if (!ifs) return ''; try { const c = this.stataConds(ifs); return c.err ? '' : c.conds.map(q => this.condExpr(q, 'r')).join(' & '); } catch (er) { return ''; } }
+   xlLabel(sp, link, fam) { const on = (f, m) => this.ceOptGet(sp.OL, f, m) !== undefined; return on('or', 2) || on('eform', 3) && link === 'logit' ? 'Odds ratio' : on('irr', 3) || on('eform', 3) && link === 'log' && /^(poisson|nbinomial)$/.test(fam) ? 'IRR' : on('eform', 3) ? 'exp(b)' : ''; }
+ 
+@@ -13420,20 +13463,27 @@ class Component extends DCLogic {
      const im = on('intmethod', 4) ? String(this.ceOptGet(sp.OL, 'intmethod', 4)).trim().toLowerCase() : 'mvaghermite', plain = /^gh(e(r(m(i(te?)?)?)?)?)?$/.test(im), ip = this.ceOptGet(sp.OL, 'intpoints', 4), M = ip === undefined ? 12 : Number(ip);
      if (!plain && !/^m(v(a(g(h(e(r(m(i(te?)?)?)?)?)?)?)?)?)?$/.test(im)) throw new Error('intmethod(' + im + ') is not available with ' + cmd + ' (mvaghermite, the default, or ghermite)'); if (!(Number.isInteger(M) && M >= 2 && M <= 195)) throw new Error('intpoints() must be an integer between 2 and 195');
      if (!nrm && (ip !== undefined || on('intmethod', 4))) throw new Error((ip !== undefined ? 'intpoints()' : 'intmethod()') + ' not allowed\n(the gamma random effect needs no quadrature; the option goes with  normal)');
@@ -177,15 +183,18 @@ index 25b67ca..afcc1e8 100644
 +    if (rob && !nrm) { const q = this.ceInvsym(V.map(v => Float64Array.from(v))), b = O.back(fit.th), V1 = O.var(V), i1 = this.ceInvsym(V1); if (q.rank === k + 1) e.chi2 = this.ceQuad(i1.inv, b); }   // build .156: Stata's test in the header takes in the constant and ln(alpha), and keeps the degrees of freedom of the slopes
 +    if (on('lrmodel', 7)) { if (rob || nocons) throw new Error('option lrmodel not allowed with ' + (rob ? 'robust standard errors' : 'noconstant')); const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w, rows: D.rows, est: [0], cols: [{ parts: [] }] }, p0 = this.xlPool(D0, fam, offR), P0 = this.xlPack(D0, id, offR, fam); P0.gw = P.gw; const f0 = fitOf(P0, p0.b, null, p0.ll); e.ll0 = f0.ll; e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; e.chi2type = 'LR'; }
      e.mg = this.xlStats(e); const rf = D.dep + ' ~ ' + this.ceRhs(D) + (nocons ? ' - 1' : ''), of = off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '';
-     return this.ceFinish(s, e, this.xlRrows(e, sp, nrm ? 'm <- lme4::glmer(' + rf + of + ' + (1 | ' + id + '), data = df, family = ' + (cnt ? 'poisson' : 'binomial(link = "' + link + '")') + ', nAGQ = ' + M + ')\nsummary(m)   # lme4 places its points at the mode of each random effect: the last digits differ a little'
-       : off ? '# Stata: ' + s + '   (a Poisson model with a gamma random effect: pglm::pglm(model = "random") without the ' + off.kind + ')' : 'm <- pglm::pglm(' + rf + ', data = df, index = "' + id + '", family = poisson, model = "random")\nsummary(m)'));
+-    return this.ceFinish(s, e, this.xlRrows(e, sp, nrm ? 'm <- lme4::glmer(' + rf + of + ' + (1 | ' + id + '), data = df, family = ' + (cnt ? 'poisson' : 'binomial(link = "' + link + '")') + ', nAGQ = ' + M + ')\nsummary(m)   # lme4 places its points at the mode of each random effect: the last digits differ a little'
+-      : off ? '# Stata: ' + s + '   (a Poisson model with a gamma random effect: pglm::pglm(model = "random") without the ' + off.kind + ')' : 'm <- pglm::pglm(' + rf + ', data = df, index = "' + id + '", family = poisson, model = "random")\nsummary(m)'));
++    const Rw = t => D.w && /^m <-/.test(t) ? this.xlRiw(t, sp, id) : t, Rr = rob ? '\n# ' + (nrm ? 'summary() has the ordinary standard errors, not the robust ones' : 'summary() has the ordinary standard errors. Stata\'s robust ones count the score of ln(alpha) once for every observation of a\n# panel and can be far too large: xtpoisson, normal vce(robust) and xtpoisson, fe vce(robust) are better choices') : '';
++    return this.ceFinish(s, e, this.xlRrows(e, sp, Rw(nrm ? 'm <- lme4::glmer(' + rf + of + ' + (1 | ' + id + '), data = df, family = ' + (cnt ? 'poisson' : 'binomial(link = "' + link + '")') + ', nAGQ = ' + M + ')\nsummary(m)   # lme4 places its points at the mode of each random effect: the last digits differ a little' + Rr
++      : off ? '# Stata: ' + s + '   (a Poisson model with a gamma random effect: pglm::pglm(model = "random") without the ' + off.kind + ')' : 'm <- pglm::pglm(' + rf + ', data = df, index = "' + id + '", family = poisson, model = "random")\nsummary(m)' + Rr)));
    }
 +  // build .156: Stata's remark on an outcome that is no count
 +  xlNonCount(D) { if (D.y.some(v => v !== Math.floor(v))) D.notes.push('note: you are responsible for interpretation of non-count dep. variable'); }
    // the outcome: nonzero counts as 1 in a binary model; a count may not be negative
    xlY(D, cnt) { if (cnt) { if (D.y.some(v => v < 0)) throw new Error(D.dep + ' must be greater than or equal to zero'); if (D.y.every(v => v === 0)) throw new Error(D.dep + ' is zero for all observations'); } else { for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0; this.xlVary(D.y); } }
    xlLl0(fam, y, off) { const o = [0, 0, 0]; let t = 0; y.forEach((v, i) => { this.xlObs(fam, v, off ? off[i] : 0, o); t += o[0] - (fam === 'poisson' ? this.ceLgam(v + 1) : 0); }); return t; }
-@@ -13447,30 +13494,35 @@ class Component extends DCLogic {
+@@ -13447,33 +13497,38 @@ class Component extends DCLogic {
      const lvl = this.ceLevelOf(sp), off = this.ceOffsetOf(sp), vc = this.xlVce(sp, cmd + (cl ? '' : ', fe'), cl ? ['oim', 'robust', 'cluster clustvar'] : cnt ? ['oim', 'robust'] : ['oim'], cl ? '' : cnt ? 'xtpoisson, fe takes vce(oim) and vce(robust), which clusters on ' + id : 'xtlogit, fe takes vce(oim); clogit …, group(' + id + ') vce(robust) has robust standard errors');
      if (sp.toks.length < 2) throw new Error('too few variables specified\n(a fixed-effects model needs a predictor that changes within ' + id + ')');
      const D = this.ceDesign(sp, { cons: false, cutCons: true, extra: [this.ceFac(id).a, ...(off ? [off.a] : [])] }), notes = [], note = t => { let l = ''; `note: ${t}`.split(' ').forEach(w => { if ((l + ' ' + w).length > 78) { notes.push(l); l = '      ' + w; } else l = l ? l + ' ' + w : w; }); notes.push(l); }, pl = (n, w) => this.fmtN(n) + ' ' + w + (n === 1 ? '' : 's');
@@ -230,8 +239,12 @@ index 25b67ca..afcc1e8 100644
 +    e.eform = this.xlLabel(sp, e.link, e.family); e.xl = { id, ...this.xlSizes(P), fe: true, clogit: cl, ic: r.it, fresh: true }; if (fw && wg) e.xl.Ng = wg.reduce((t, v) => t + v, 0);
      if (cnt || kind) { const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; e.chi2type = 'Wald'; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k; e.chi2type = 'LR'; }
      e.mg = this.xlStats(e); const rf = D.dep + ' ~ ' + this.ceRhs(D), of = off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '';
-     return this.ceFinish(s, e, this.xlRrows(e, sp, cnt ? 'm <- fixest::fepois(' + rf + ' | ' + id + ', data = df' + (off ? ', offset = ~' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) : '') + ')\nsummary(m, vcov = ' + (kind ? '~' + id + ', ssc = fixest::ssc(adj = FALSE)' : '"iid", ssc = fixest::ssc(adj = FALSE)') + ')' : 'library(survival)\nm <- clogit(' + rf + of + ' + strata(' + id + '), data = df' + (D.w ? ', weights = ' + sp.wv : '') + ', method = "' + (D.w ? 'efron' : 'exact') + '")\nsummary(m)' + (kind ? '   # the standard errors here are robust, clustered on ' + clv[0] : '')));
-@@ -13502,7 +13554,7 @@ class Component extends DCLogic {
+-    return this.ceFinish(s, e, this.xlRrows(e, sp, cnt ? 'm <- fixest::fepois(' + rf + ' | ' + id + ', data = df' + (off ? ', offset = ~' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) : '') + ')\nsummary(m, vcov = ' + (kind ? '~' + id + ', ssc = fixest::ssc(adj = FALSE)' : '"iid", ssc = fixest::ssc(adj = FALSE)') + ')' : 'library(survival)\nm <- clogit(' + rf + of + ' + strata(' + id + '), data = df' + (D.w ? ', weights = ' + sp.wv : '') + ', method = "' + (D.w ? 'efron' : 'exact') + '")\nsummary(m)' + (kind ? '   # the standard errors here are robust, clustered on ' + clv[0] : '')));
++    return this.ceFinish(s, e, this.xlRrows(e, sp, iw && !cnt ? this.xlRiw('library(survival)\nm <- clogit(' + rf + of + ' + strata(' + id + '), data = df, method = "exact")\nsummary(m)', sp, id) : cnt ? 'm <- fixest::fepois(' + rf + ' | ' + id + ', data = df' + (off ? ', offset = ~' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) : '') + ')\nsummary(m, vcov = ' + (kind ? '~' + id + ', ssc = fixest::ssc(adj = FALSE, cluster.adj = FALSE)' : '"iid", ssc = fixest::ssc(adj = FALSE)') + ')' : 'library(survival)\nm <- clogit(' + rf + of + ' + strata(' + id + '), data = df' + (D.w ? ', weights = ' + sp.wv : '') + ', method = "' + (D.w ? 'efron' : 'exact') + '")\nsummary(m)' + (kind ? '   # the standard errors here are robust, clustered on ' + clv[0] : '')));
+   }
+ 
+   // ---------- population-averaged models: xtlogit, xtprobit, xtpoisson and xtreg with pa, and xtgee ----------
+@@ -13502,7 +13557,7 @@ class Component extends DCLogic {
      // the panels a lagged correlation can use: two observations or more, one unit of time apart; without the others the design is made anew
      if (corr === 'ar1') { const g = this.xtGroups(id, D.rows), by = D.rows.map((_, r) => r).sort((a, b) => g.gi[a] - g.gi[b] || tv[D.rows[a]] - tv[D.rows[b]]), gaps = new Map(), bad = new Uint8Array(g.G), each = f => by.forEach((r, q) => { if (q && g.gi[by[q - 1]] === g.gi[r]) f(tv[D.rows[r]] - tv[D.rows[by[q - 1]]], g.gi[r]); }); each(d => gaps.set(d, (gaps.get(d) || 0) + 1));
        if (gaps.has(0)) throw new Error('repeated time values within panel'); let md = NaN; for (const [d, c] of gaps) if (!(gaps.get(md) >= c)) md = d; if (!on('force', 5)) each((d, q) => { if (d !== md) bad[q] = 1; });
@@ -240,7 +253,7 @@ index 25b67ca..afcc1e8 100644
        if (n1 + n2 === g.G) throw new Error(notes.join('\n') + '\nno observations\n(corr(ar1) needs panels observed at equally spaced times; force takes the observations as they follow one another)');
        if (n1 + n2) { const mk = new Uint8Array(this._raw.n); D.rows.forEach((i, r) => { if (!bad[g.gi[r]] && g.T[g.gi[r]] >= 2) mk[i] = 1; }); sp.inm = { mk, text: '' }; D = dz(); } }
      if (sp.wv && !sp.wt) notes.push('(frequency weights assumed)'); const fw = !!sp.wv && sp.wt !== 'pw';
-@@ -13510,18 +13562,18 @@ class Component extends DCLogic {
+@@ -13510,18 +13565,18 @@ class Component extends DCLogic {
      if (trials) { nt = Float64Array.from(D.rows, i => ntA ? ntA[i] : Number(trials)); if (D.y.some((v, r) => v < 0 || v > nt[r])) throw new Error(D.dep + ' must lie between 0 and the number of trials'); }
      const offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null, k = D.est.length, st0 = this.ceGlmFit(D, fam, link, pw, nt, offR, k0); if (!k) throw new Error('too few variables specified'); if (!st0.b || st0.b.some(v => !Number.isFinite(v))) throw new Error('convergence not achieved\n(the starting fit has no solution)');
      const O = this.xtOrth(D.X), P = this.xlPack(O.on ? { ...D, X: O.X } : D, id, offR, fam, tv), { n, G, st, X, y } = P, wg = new Float64Array(G).fill(1); if (D.w) for (let q = 0; q < G; q++) { wg[q] = D.w[P.ord[P.st[q]]]; for (let i = P.st[q]; i < P.st[q + 1]; i++) if (D.w[P.ord[i]] !== wg[q]) throw new Error('weights must be constant within ' + id); }
@@ -264,7 +277,7 @@ index 25b67ca..afcc1e8 100644
      // the information Σ D'V⁻¹D and the score Σ D'V⁻¹(y - μ), and each panel's score when S is asked for
      const sums = (a, wantS) => { const A = Array.from({ length: k }, () => new Float64Array(k)), u = new Float64Array(k), S = wantS ? [] : null, sx = new Float64Array(k), ui = new Float64Array(k); inv.clear();
        for (let q = 0; q < G; q++) { const s0 = st[q], s1 = st[q + 1], T = P.T[q], w = wg[q]; ui.fill(0);
-@@ -13532,32 +13584,41 @@ class Component extends DCLogic {
+@@ -13532,32 +13587,41 @@ class Component extends DCLogic {
          for (let j = 0; j < k; j++) u[j] += w * ui[j]; if (S) S.push(Float64Array.from(ui, v => v * w)); }
        for (let j = 0; j < k; j++) for (let l = 0; l < j; l++) A[l][j] = A[j][l]; return { A, u, S }; };
      let it = 0; for (it = 1; it <= maxit; it++) { resid(b); al = alphaOf(); const q = sums(al), iv = this.ceInvsym(q.A).inv, nb = b.map((v, j) => { let d = 0; for (let l = 0; l < k; l++) d += iv[j][l] * q.u[l]; return v + d; }); dif = 0; const b0 = O.back(b), db = O.back(nb.map((v, j) => v - b[j])); for (let j = 0; j < k; j++) dif = Math.max(dif, Math.abs(db[j]) / (Math.abs(b0[j]) + 1)); if (!Number.isFinite(dif)) throw new Error('estimates diverging\n(convergence not achieved)'); b = nb; log.push('Iteration ' + it + ':  Tolerance = ' + this.cqG0(dif, 10)); if (dif <= tol) { conv = true; break; } }
@@ -313,7 +326,7 @@ index 25b67ca..afcc1e8 100644
      out.push(...this.ceCoefTable(e, { level: lvl, eform: ef, after: x.ja !== undefined ? W => this.xlAnc(e, lvl, W) : null }));
      const note = t => { let l = ''; t.split(' ').forEach(w => { if ((l + ' ' + w).length > 78) { out.push(l); l = '      ' + w; } else l = l ? l + ' ' + w : w; }); out.push(l); }, base = { 'Odds ratio': 'odds', IRR: 'incidence rate' }[ef];
      if (ef && x.ja !== undefined) note('Note: Estimates are transformed only in the first equation to ' + ({ 'Odds ratio': 'odds ratios', IRR: 'incidence-rate ratios' }[ef] || 'exponentiated coefficients') + '.');
-@@ -13576,9 +13637,10 @@ class Component extends DCLogic {
+@@ -13576,9 +13640,10 @@ class Component extends DCLogic {
    xlWcorr(s, e) {
      if (!e.xl.pa) return this.ceFail('estat wcorrelation goes with the population-averaged models (xtgee and , pa). Nothing was run.');
      const ci = this.cxTopComma(s), O = {}; for (const o of this.ceOptList(ci >= 0 ? s.slice(ci + 1) : '')) O['compact'.startsWith(o.k) ? 'compact' : 'format'.startsWith(o.k) ? 'format' : o.k] = o.v; const bad = Object.keys(O).find(k => !/^(compact|format)$/.test(k)); if (bad) return this.ceFail('estat wcorrelation, ' + bad + ' is not available here');
@@ -327,7 +340,7 @@ index 25b67ca..afcc1e8 100644
      this._cpR = { R: { rows: n, cols: n, r: n, c: n, M: e.xl.R } }; return this.ceDone(s, out.join('\n'), '# the working correlation: summary(m)$corr', 'estat wcorrelation');
    }
  
-@@ -13588,14 +13650,14 @@ class Component extends DCLogic {
+@@ -13588,14 +13653,14 @@ class Component extends DCLogic {
    xlStats(e) {
      const x = e.xl, y = e.depvar, lf = this.ceLinkF(e.link, e.power), me = this, sv = () => Math.exp(e.b[x.ja]), bin = e.family === 'binomial', dg = { xb: eta => [eta, 1, 0] };
      const plain = (stat, eta, etaO, i) => { const q = lf(stat === 'rate' || stat === 'iru0' ? eta : etaO), t = e.nTrials && stat === 'mu' ? e.nTrials[i] : 1; return { F: t === 1 ? q : [q[0] * t, q[1] * t, q[2] * t] }; };
@@ -349,7 +362,7 @@ index 25b67ca..afcc1e8 100644
    }
    xlPredict(s, e) {
      const x = e.xl, cn = e.cmd2 || e.cmd, md = e.model || '', cap = cn + (md ? ', ' + md : ''); let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
-@@ -13618,7 +13680,8 @@ class Component extends DCLogic {
+@@ -13618,26 +13683,32 @@ class Component extends DCLogic {
      }
      if (grp) { const tot = new Map(); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) tot.set(grp[i], (tot.get(grp[i]) || 0) + Math.exp(etaA[i] - sum.get(grp[i]))); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) out[i] = Math.exp(etaA[i] - sum.get(grp[i])) / tot.get(grp[i]); }
      const lab = st === 'stdp' ? 'S.E. of the prediction' : pa ? 'Pr(' + e.depvar + (pa.length > 1 ? ' in ' + String(st0[0].v).replace(/\s/g, '') : '=' + st0[0].v) + ')' : e.mg.lab[st] || st, notes = []; let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(out[i])) miss++;
@@ -358,8 +371,11 @@ index 25b67ca..afcc1e8 100644
 +    if (st === 'pr' && x.normal) notes.push('(using ' + x.M + ' quadrature points)');   // build .156
      this.addDerivedCol(nm, { k: 'n', a: out }, lab, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)'); this.clearMemo();
      const q = 'df$' + this.cdRq(nm) + ' <- ', id = 'df$' + this.cdRq(x.id), glmer = x.normal, P1 = t => 'predict(m, newdata = df, ' + (glmer ? 're.form = NA, ' : '') + 'type = "' + t + '"' + (x.fe && bin ? ', reference = "zero"' : '') + ')', lp = x.fe && bin ? 'lp' : 'link';
-     const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? e.link === 'probit' ? q + 'pnorm(' + P1('link') + ' / sqrt(1 + as.numeric(lme4::VarCorr(m))))' : 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); ' + q + 'sapply(eta, function(e) if (is.na(e)) NA else integrate(function(u) plogis(e + su * u) * dnorm(u), -9, 9, rel.tol = 1e-10)$value)' : q + P1('response');
-@@ -13628,16 +13691,21 @@ class Component extends DCLogic {
+-    const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? e.link === 'probit' ? q + 'pnorm(' + P1('link') + ' / sqrt(1 + as.numeric(lme4::VarCorr(m))))' : 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); ' + q + 'sapply(eta, function(e) if (is.na(e)) NA else integrate(function(u) plogis(e + su * u) * dnorm(u), -9, 9, rel.tol = 1e-10)$value)' : q + P1('response');
++    const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); J <- matrix(0, ' + x.M + ', ' + x.M + '); J[cbind(1:' + (x.M - 1) + ', 2:' + x.M + ')] <- J[cbind(2:' + x.M + ', 1:' + (x.M - 1) + ')] <- sqrt(1:' + (x.M - 1) + '); g <- eigen(J, symmetric = TRUE); ' + q + 'drop(sapply(g$values, function(z) ' + (e.link === 'probit' ? 'pnorm' : 'plogis') + '(eta + su * z)) %*% g$vectors[1, ]^2)' : q + P1('response');
+     const rif = rl && ifs && !/e\(\s*sample/i.test(ifs) ? this.xlRif(ifs) : ''; return this.ceDone(s, notes.join('\n'), rl ? rl + (rif ? '; df$' + this.cdRq(nm) + '[!with(df, ' + rif + ')] <- NA' : '') : '# Stata: ' + s + '   (no one-line equivalent in R is written here)', 'predict ' + nm);
+   }
+ 
    // ---------- e() ----------
    xlEres(e) {
      const x = e.xl, K = e.cols.length, o = {}, put = (k, v) => { if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; }, re = e.model === 're';
@@ -386,7 +402,7 @@ index 25b67ca..afcc1e8 100644
    // GM26 console panel limited end
    // GM26 console tables begin
 diff --git a/calculator/src/console-xtl.js b/calculator/src/console-xtl.js
-index e69ed16..6781b82 100644
+index e69ed16..0902415 100644
 --- a/calculator/src/console-xtl.js
 +++ b/calculator/src/console-xtl.js
 @@ -90,6 +90,43 @@
@@ -519,7 +535,7 @@ index e69ed16..6781b82 100644
          for (let j = 0; j < k; j++) { u[j] -= Y * mx[j]; g[j] += u[j]; } if (S) S.push(Float64Array.from(u));
          if (H) { for (let i = a; i < b; i++) { const p = Y * Math.exp(eta[i] - l0); for (let j = 0, r = i * k; j < k; j++) { const v = -p * (X[r + j] - mx[j]), h = H[j]; for (let l = 0; l <= j; l++) h[l] += v * (X[r + l] - mx[l]); } } } }
        if (H) for (let j = 0; j < k; j++) for (let l = 0; l < j; l++) H[l][j] = H[j][l]; return { ll, g, H, S };
-@@ -206,12 +245,14 @@
+@@ -206,16 +245,20 @@
      const v = kind === 'cluster' ? this.cxVarFind(cl) : ''; if (kind === 'cluster' && !v) throw new Error('variable ' + cl + ' not found'); return { kind, v };
    }
    // the sandwich from the panels' scores, summed within the clusters (the panels, or the groups of a variable that holds whole panels)
@@ -537,7 +553,13 @@ index e69ed16..6781b82 100644
    xlVary(y) { if (y.every(v => v === y[0])) throw new Error('outcome does not vary; remember:\n                                  0 = negative outcome,\n        all other nonmissing values = positive outcome'); }
    // the condition of an if as R writes it, '' without one (or where it has no simple form)
    // build .155: the rows of the if and in, and the lags as columns made before the rows are taken (xdR, src/console-xtd.js)
-@@ -227,20 +268,26 @@
+   xlRrows(e, sp, rc) { const L = [...new Set([e.depvar, ...e.cols.flatMap(c => (c.parts || []).map(p => p.v))])].filter(v => this.ctSplit && this.ctSplit(v)); return /^#[^\n]*$/.test(rc) ? rc : this.xdR({ ifs: sp.ifs, inm: sp.inm && sp.inm.text ? sp.inm : null }, rc, L).replace(/^(d <- (?:subset|df\[)[^\n]*\n[^]*?)^d <- df$/m, '$1d <- d'); }
++  // build .156: importance weights in R: each panel as many times as its weight says (whole numbers), under a new number each time
++  xlRiw(rc, sp, id) { return '# importance weights that are whole numbers: each panel is repeated that many times\nd <- df\nd <- do.call(rbind, lapply(seq_len(max(d$' + this.cdRq(sp.wv) + ', na.rm = TRUE)), function(k) { u <- d[which(d$' + this.cdRq(sp.wv) + ' >= k), ]; u$' + this.cdRq(id) + ' <- paste(u$' + this.cdRq(id) + ', k); u }))\n' + rc.replace(/data = df\b/, 'data = d'); }
+   xlRif(ifs) { if (!ifs) return ''; try { const c = this.stataConds(ifs); return c.err ? '' : c.conds.map(q => this.condExpr(q, 'r')).join(' & '); } catch (er) { return ''; } }
+   xlLabel(sp, link, fam) { const on = (f, m) => this.ceOptGet(sp.OL, f, m) !== undefined; return on('or', 2) || on('eform', 3) && link === 'logit' ? 'Odds ratio' : on('irr', 3) || on('eform', 3) && link === 'log' && /^(poisson|nbinomial)$/.test(fam) ? 'IRR' : on('eform', 3) ? 'exp(b)' : ''; }
+ 
+@@ -227,20 +270,27 @@
      const im = on('intmethod', 4) ? String(this.ceOptGet(sp.OL, 'intmethod', 4)).trim().toLowerCase() : 'mvaghermite', plain = /^gh(e(r(m(i(te?)?)?)?)?)?$/.test(im), ip = this.ceOptGet(sp.OL, 'intpoints', 4), M = ip === undefined ? 12 : Number(ip);
      if (!plain && !/^m(v(a(g(h(e(r(m(i(te?)?)?)?)?)?)?)?)?)?$/.test(im)) throw new Error('intmethod(' + im + ') is not available with ' + cmd + ' (mvaghermite, the default, or ghermite)'); if (!(Number.isInteger(M) && M >= 2 && M <= 195)) throw new Error('intpoints() must be an integer between 2 and 195');
      if (!nrm && (ip !== undefined || on('intmethod', 4))) throw new Error((ip !== undefined ? 'intpoints()' : 'intmethod()') + ' not allowed\n(the gamma random effect needs no quadrature; the option goes with  normal)');
@@ -564,15 +586,18 @@ index e69ed16..6781b82 100644
 +    if (rob && !nrm) { const q = this.ceInvsym(V.map(v => Float64Array.from(v))), b = O.back(fit.th), V1 = O.var(V), i1 = this.ceInvsym(V1); if (q.rank === k + 1) e.chi2 = this.ceQuad(i1.inv, b); }   // build .156: Stata's test in the header takes in the constant and ln(alpha), and keeps the degrees of freedom of the slopes
 +    if (on('lrmodel', 7)) { if (rob || nocons) throw new Error('option lrmodel not allowed with ' + (rob ? 'robust standard errors' : 'noconstant')); const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w, rows: D.rows, est: [0], cols: [{ parts: [] }] }, p0 = this.xlPool(D0, fam, offR), P0 = this.xlPack(D0, id, offR, fam); P0.gw = P.gw; const f0 = fitOf(P0, p0.b, null, p0.ll); e.ll0 = f0.ll; e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; e.chi2type = 'LR'; }
      e.mg = this.xlStats(e); const rf = D.dep + ' ~ ' + this.ceRhs(D) + (nocons ? ' - 1' : ''), of = off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '';
-     return this.ceFinish(s, e, this.xlRrows(e, sp, nrm ? 'm <- lme4::glmer(' + rf + of + ' + (1 | ' + id + '), data = df, family = ' + (cnt ? 'poisson' : 'binomial(link = "' + link + '")') + ', nAGQ = ' + M + ')\nsummary(m)   # lme4 places its points at the mode of each random effect: the last digits differ a little'
-       : off ? '# Stata: ' + s + '   (a Poisson model with a gamma random effect: pglm::pglm(model = "random") without the ' + off.kind + ')' : 'm <- pglm::pglm(' + rf + ', data = df, index = "' + id + '", family = poisson, model = "random")\nsummary(m)'));
+-    return this.ceFinish(s, e, this.xlRrows(e, sp, nrm ? 'm <- lme4::glmer(' + rf + of + ' + (1 | ' + id + '), data = df, family = ' + (cnt ? 'poisson' : 'binomial(link = "' + link + '")') + ', nAGQ = ' + M + ')\nsummary(m)   # lme4 places its points at the mode of each random effect: the last digits differ a little'
+-      : off ? '# Stata: ' + s + '   (a Poisson model with a gamma random effect: pglm::pglm(model = "random") without the ' + off.kind + ')' : 'm <- pglm::pglm(' + rf + ', data = df, index = "' + id + '", family = poisson, model = "random")\nsummary(m)'));
++    const Rw = t => D.w && /^m <-/.test(t) ? this.xlRiw(t, sp, id) : t, Rr = rob ? '\n# ' + (nrm ? 'summary() has the ordinary standard errors, not the robust ones' : 'summary() has the ordinary standard errors. Stata\'s robust ones count the score of ln(alpha) once for every observation of a\n# panel and can be far too large: xtpoisson, normal vce(robust) and xtpoisson, fe vce(robust) are better choices') : '';
++    return this.ceFinish(s, e, this.xlRrows(e, sp, Rw(nrm ? 'm <- lme4::glmer(' + rf + of + ' + (1 | ' + id + '), data = df, family = ' + (cnt ? 'poisson' : 'binomial(link = "' + link + '")') + ', nAGQ = ' + M + ')\nsummary(m)   # lme4 places its points at the mode of each random effect: the last digits differ a little' + Rr
++      : off ? '# Stata: ' + s + '   (a Poisson model with a gamma random effect: pglm::pglm(model = "random") without the ' + off.kind + ')' : 'm <- pglm::pglm(' + rf + ', data = df, index = "' + id + '", family = poisson, model = "random")\nsummary(m)' + Rr)));
    }
 +  // build .156: Stata's remark on an outcome that is no count
 +  xlNonCount(D) { if (D.y.some(v => v !== Math.floor(v))) D.notes.push('note: you are responsible for interpretation of non-count dep. variable'); }
    // the outcome: nonzero counts as 1 in a binary model; a count may not be negative
    xlY(D, cnt) { if (cnt) { if (D.y.some(v => v < 0)) throw new Error(D.dep + ' must be greater than or equal to zero'); if (D.y.every(v => v === 0)) throw new Error(D.dep + ' is zero for all observations'); } else { for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0; this.xlVary(D.y); } }
    xlLl0(fam, y, off) { const o = [0, 0, 0]; let t = 0; y.forEach((v, i) => { this.xlObs(fam, v, off ? off[i] : 0, o); t += o[0] - (fam === 'poisson' ? this.ceLgam(v + 1) : 0); }); return t; }
-@@ -254,30 +301,35 @@
+@@ -254,33 +304,38 @@
      const lvl = this.ceLevelOf(sp), off = this.ceOffsetOf(sp), vc = this.xlVce(sp, cmd + (cl ? '' : ', fe'), cl ? ['oim', 'robust', 'cluster clustvar'] : cnt ? ['oim', 'robust'] : ['oim'], cl ? '' : cnt ? 'xtpoisson, fe takes vce(oim) and vce(robust), which clusters on ' + id : 'xtlogit, fe takes vce(oim); clogit …, group(' + id + ') vce(robust) has robust standard errors');
      if (sp.toks.length < 2) throw new Error('too few variables specified\n(a fixed-effects model needs a predictor that changes within ' + id + ')');
      const D = this.ceDesign(sp, { cons: false, cutCons: true, extra: [this.ceFac(id).a, ...(off ? [off.a] : [])] }), notes = [], note = t => { let l = ''; `note: ${t}`.split(' ').forEach(w => { if ((l + ' ' + w).length > 78) { notes.push(l); l = '      ' + w; } else l = l ? l + ' ' + w : w; }); notes.push(l); }, pl = (n, w) => this.fmtN(n) + ' ' + w + (n === 1 ? '' : 's');
@@ -617,8 +642,12 @@ index e69ed16..6781b82 100644
 +    e.eform = this.xlLabel(sp, e.link, e.family); e.xl = { id, ...this.xlSizes(P), fe: true, clogit: cl, ic: r.it, fresh: true }; if (fw && wg) e.xl.Ng = wg.reduce((t, v) => t + v, 0);
      if (cnt || kind) { const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; e.chi2type = 'Wald'; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k; e.chi2type = 'LR'; }
      e.mg = this.xlStats(e); const rf = D.dep + ' ~ ' + this.ceRhs(D), of = off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '';
-     return this.ceFinish(s, e, this.xlRrows(e, sp, cnt ? 'm <- fixest::fepois(' + rf + ' | ' + id + ', data = df' + (off ? ', offset = ~' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) : '') + ')\nsummary(m, vcov = ' + (kind ? '~' + id + ', ssc = fixest::ssc(adj = FALSE)' : '"iid", ssc = fixest::ssc(adj = FALSE)') + ')' : 'library(survival)\nm <- clogit(' + rf + of + ' + strata(' + id + '), data = df' + (D.w ? ', weights = ' + sp.wv : '') + ', method = "' + (D.w ? 'efron' : 'exact') + '")\nsummary(m)' + (kind ? '   # the standard errors here are robust, clustered on ' + clv[0] : '')));
-@@ -309,7 +361,7 @@
+-    return this.ceFinish(s, e, this.xlRrows(e, sp, cnt ? 'm <- fixest::fepois(' + rf + ' | ' + id + ', data = df' + (off ? ', offset = ~' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) : '') + ')\nsummary(m, vcov = ' + (kind ? '~' + id + ', ssc = fixest::ssc(adj = FALSE)' : '"iid", ssc = fixest::ssc(adj = FALSE)') + ')' : 'library(survival)\nm <- clogit(' + rf + of + ' + strata(' + id + '), data = df' + (D.w ? ', weights = ' + sp.wv : '') + ', method = "' + (D.w ? 'efron' : 'exact') + '")\nsummary(m)' + (kind ? '   # the standard errors here are robust, clustered on ' + clv[0] : '')));
++    return this.ceFinish(s, e, this.xlRrows(e, sp, iw && !cnt ? this.xlRiw('library(survival)\nm <- clogit(' + rf + of + ' + strata(' + id + '), data = df, method = "exact")\nsummary(m)', sp, id) : cnt ? 'm <- fixest::fepois(' + rf + ' | ' + id + ', data = df' + (off ? ', offset = ~' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) : '') + ')\nsummary(m, vcov = ' + (kind ? '~' + id + ', ssc = fixest::ssc(adj = FALSE, cluster.adj = FALSE)' : '"iid", ssc = fixest::ssc(adj = FALSE)') + ')' : 'library(survival)\nm <- clogit(' + rf + of + ' + strata(' + id + '), data = df' + (D.w ? ', weights = ' + sp.wv : '') + ', method = "' + (D.w ? 'efron' : 'exact') + '")\nsummary(m)' + (kind ? '   # the standard errors here are robust, clustered on ' + clv[0] : '')));
+   }
+ 
+   // ---------- population-averaged models: xtlogit, xtprobit, xtpoisson and xtreg with pa, and xtgee ----------
+@@ -309,7 +364,7 @@
      // the panels a lagged correlation can use: two observations or more, one unit of time apart; without the others the design is made anew
      if (corr === 'ar1') { const g = this.xtGroups(id, D.rows), by = D.rows.map((_, r) => r).sort((a, b) => g.gi[a] - g.gi[b] || tv[D.rows[a]] - tv[D.rows[b]]), gaps = new Map(), bad = new Uint8Array(g.G), each = f => by.forEach((r, q) => { if (q && g.gi[by[q - 1]] === g.gi[r]) f(tv[D.rows[r]] - tv[D.rows[by[q - 1]]], g.gi[r]); }); each(d => gaps.set(d, (gaps.get(d) || 0) + 1));
        if (gaps.has(0)) throw new Error('repeated time values within panel'); let md = NaN; for (const [d, c] of gaps) if (!(gaps.get(md) >= c)) md = d; if (!on('force', 5)) each((d, q) => { if (d !== md) bad[q] = 1; });
@@ -627,7 +656,7 @@ index e69ed16..6781b82 100644
        if (n1 + n2 === g.G) throw new Error(notes.join('\n') + '\nno observations\n(corr(ar1) needs panels observed at equally spaced times; force takes the observations as they follow one another)');
        if (n1 + n2) { const mk = new Uint8Array(this._raw.n); D.rows.forEach((i, r) => { if (!bad[g.gi[r]] && g.T[g.gi[r]] >= 2) mk[i] = 1; }); sp.inm = { mk, text: '' }; D = dz(); } }
      if (sp.wv && !sp.wt) notes.push('(frequency weights assumed)'); const fw = !!sp.wv && sp.wt !== 'pw';
-@@ -317,18 +369,18 @@
+@@ -317,18 +372,18 @@
      if (trials) { nt = Float64Array.from(D.rows, i => ntA ? ntA[i] : Number(trials)); if (D.y.some((v, r) => v < 0 || v > nt[r])) throw new Error(D.dep + ' must lie between 0 and the number of trials'); }
      const offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null, k = D.est.length, st0 = this.ceGlmFit(D, fam, link, pw, nt, offR, k0); if (!k) throw new Error('too few variables specified'); if (!st0.b || st0.b.some(v => !Number.isFinite(v))) throw new Error('convergence not achieved\n(the starting fit has no solution)');
      const O = this.xtOrth(D.X), P = this.xlPack(O.on ? { ...D, X: O.X } : D, id, offR, fam, tv), { n, G, st, X, y } = P, wg = new Float64Array(G).fill(1); if (D.w) for (let q = 0; q < G; q++) { wg[q] = D.w[P.ord[P.st[q]]]; for (let i = P.st[q]; i < P.st[q + 1]; i++) if (D.w[P.ord[i]] !== wg[q]) throw new Error('weights must be constant within ' + id); }
@@ -651,7 +680,7 @@ index e69ed16..6781b82 100644
      // the information Σ D'V⁻¹D and the score Σ D'V⁻¹(y - μ), and each panel's score when S is asked for
      const sums = (a, wantS) => { const A = Array.from({ length: k }, () => new Float64Array(k)), u = new Float64Array(k), S = wantS ? [] : null, sx = new Float64Array(k), ui = new Float64Array(k); inv.clear();
        for (let q = 0; q < G; q++) { const s0 = st[q], s1 = st[q + 1], T = P.T[q], w = wg[q]; ui.fill(0);
-@@ -339,32 +391,41 @@
+@@ -339,32 +394,41 @@
          for (let j = 0; j < k; j++) u[j] += w * ui[j]; if (S) S.push(Float64Array.from(ui, v => v * w)); }
        for (let j = 0; j < k; j++) for (let l = 0; l < j; l++) A[l][j] = A[j][l]; return { A, u, S }; };
      let it = 0; for (it = 1; it <= maxit; it++) { resid(b); al = alphaOf(); const q = sums(al), iv = this.ceInvsym(q.A).inv, nb = b.map((v, j) => { let d = 0; for (let l = 0; l < k; l++) d += iv[j][l] * q.u[l]; return v + d; }); dif = 0; const b0 = O.back(b), db = O.back(nb.map((v, j) => v - b[j])); for (let j = 0; j < k; j++) dif = Math.max(dif, Math.abs(db[j]) / (Math.abs(b0[j]) + 1)); if (!Number.isFinite(dif)) throw new Error('estimates diverging\n(convergence not achieved)'); b = nb; log.push('Iteration ' + it + ':  Tolerance = ' + this.cqG0(dif, 10)); if (dif <= tol) { conv = true; break; } }
@@ -700,7 +729,7 @@ index e69ed16..6781b82 100644
      out.push(...this.ceCoefTable(e, { level: lvl, eform: ef, after: x.ja !== undefined ? W => this.xlAnc(e, lvl, W) : null }));
      const note = t => { let l = ''; t.split(' ').forEach(w => { if ((l + ' ' + w).length > 78) { out.push(l); l = '      ' + w; } else l = l ? l + ' ' + w : w; }); out.push(l); }, base = { 'Odds ratio': 'odds', IRR: 'incidence rate' }[ef];
      if (ef && x.ja !== undefined) note('Note: Estimates are transformed only in the first equation to ' + ({ 'Odds ratio': 'odds ratios', IRR: 'incidence-rate ratios' }[ef] || 'exponentiated coefficients') + '.');
-@@ -383,9 +444,10 @@
+@@ -383,9 +447,10 @@
    xlWcorr(s, e) {
      if (!e.xl.pa) return this.ceFail('estat wcorrelation goes with the population-averaged models (xtgee and , pa). Nothing was run.');
      const ci = this.cxTopComma(s), O = {}; for (const o of this.ceOptList(ci >= 0 ? s.slice(ci + 1) : '')) O['compact'.startsWith(o.k) ? 'compact' : 'format'.startsWith(o.k) ? 'format' : o.k] = o.v; const bad = Object.keys(O).find(k => !/^(compact|format)$/.test(k)); if (bad) return this.ceFail('estat wcorrelation, ' + bad + ' is not available here');
@@ -714,7 +743,7 @@ index e69ed16..6781b82 100644
      this._cpR = { R: { rows: n, cols: n, r: n, c: n, M: e.xl.R } }; return this.ceDone(s, out.join('\n'), '# the working correlation: summary(m)$corr', 'estat wcorrelation');
    }
  
-@@ -395,14 +457,14 @@
+@@ -395,14 +460,14 @@
    xlStats(e) {
      const x = e.xl, y = e.depvar, lf = this.ceLinkF(e.link, e.power), me = this, sv = () => Math.exp(e.b[x.ja]), bin = e.family === 'binomial', dg = { xb: eta => [eta, 1, 0] };
      const plain = (stat, eta, etaO, i) => { const q = lf(stat === 'rate' || stat === 'iru0' ? eta : etaO), t = e.nTrials && stat === 'mu' ? e.nTrials[i] : 1; return { F: t === 1 ? q : [q[0] * t, q[1] * t, q[2] * t] }; };
@@ -736,7 +765,7 @@ index e69ed16..6781b82 100644
    }
    xlPredict(s, e) {
      const x = e.xl, cn = e.cmd2 || e.cmd, md = e.model || '', cap = cn + (md ? ', ' + md : ''); let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
-@@ -425,7 +487,8 @@
+@@ -425,25 +490,31 @@
      }
      if (grp) { const tot = new Map(); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) tot.set(grp[i], (tot.get(grp[i]) || 0) + Math.exp(etaA[i] - sum.get(grp[i]))); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) out[i] = Math.exp(etaA[i] - sum.get(grp[i])) / tot.get(grp[i]); }
      const lab = st === 'stdp' ? 'S.E. of the prediction' : pa ? 'Pr(' + e.depvar + (pa.length > 1 ? ' in ' + String(st0[0].v).replace(/\s/g, '') : '=' + st0[0].v) + ')' : e.mg.lab[st] || st, notes = []; let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(out[i])) miss++;
@@ -745,8 +774,11 @@ index e69ed16..6781b82 100644
 +    if (st === 'pr' && x.normal) notes.push('(using ' + x.M + ' quadrature points)');   // build .156
      this.addDerivedCol(nm, { k: 'n', a: out }, lab, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)'); this.clearMemo();
      const q = 'df$' + this.cdRq(nm) + ' <- ', id = 'df$' + this.cdRq(x.id), glmer = x.normal, P1 = t => 'predict(m, newdata = df, ' + (glmer ? 're.form = NA, ' : '') + 'type = "' + t + '"' + (x.fe && bin ? ', reference = "zero"' : '') + ')', lp = x.fe && bin ? 'lp' : 'link';
-     const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? e.link === 'probit' ? q + 'pnorm(' + P1('link') + ' / sqrt(1 + as.numeric(lme4::VarCorr(m))))' : 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); ' + q + 'sapply(eta, function(e) if (is.na(e)) NA else integrate(function(u) plogis(e + su * u) * dnorm(u), -9, 9, rel.tol = 1e-10)$value)' : q + P1('response');
-@@ -435,15 +498,20 @@
+-    const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? e.link === 'probit' ? q + 'pnorm(' + P1('link') + ' / sqrt(1 + as.numeric(lme4::VarCorr(m))))' : 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); ' + q + 'sapply(eta, function(e) if (is.na(e)) NA else integrate(function(u) plogis(e + su * u) * dnorm(u), -9, 9, rel.tol = 1e-10)$value)' : q + P1('response');
++    const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); J <- matrix(0, ' + x.M + ', ' + x.M + '); J[cbind(1:' + (x.M - 1) + ', 2:' + x.M + ')] <- J[cbind(2:' + x.M + ', 1:' + (x.M - 1) + ')] <- sqrt(1:' + (x.M - 1) + '); g <- eigen(J, symmetric = TRUE); ' + q + 'drop(sapply(g$values, function(z) ' + (e.link === 'probit' ? 'pnorm' : 'plogis') + '(eta + su * z)) %*% g$vectors[1, ]^2)' : q + P1('response');
+     const rif = rl && ifs && !/e\(\s*sample/i.test(ifs) ? this.xlRif(ifs) : ''; return this.ceDone(s, notes.join('\n'), rl ? rl + (rif ? '; df$' + this.cdRq(nm) + '[!with(df, ' + rif + ')] <- NA' : '') : '# Stata: ' + s + '   (no one-line equivalent in R is written here)', 'predict ' + nm);
+   }
+ 
    // ---------- e() ----------
    xlEres(e) {
      const x = e.xl, K = e.cols.length, o = {}, put = (k, v) => { if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; }, re = e.model === 're';
