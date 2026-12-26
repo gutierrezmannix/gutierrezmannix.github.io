@@ -30,7 +30,7 @@ test('the log keeps the model line of a variable that is dropped later', async (
 test('one-letter codes of %td; and / or in a condition; the header of svy: mean and of a clustered xtreg', async () => {
   const c = await open(); assert.equal((await out(c, 'display %tdCYND td(22dec2026)')).trim(), '20261222'); assert.equal((await out(c, 'display %tdCY-N-D td(02jan2026)')).trim(), '2026-01-02'); assert.equal((await out(c, 'display %tdDDmonCCYY td(02jan2026)')).trim(), '02jan2026');
   await no(c, 'sum y if g == 1 and x > 3', /unexpected "and": & is and, \| is or/); await out(c, 'gen w = 20 + y/3\nsvyset id [pw=w]'); assert.match(await out(c, 'svy: mean y'), /Population size = 1,\d{3}\.\d/);
-  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y x i.g i.t, fe vce(cluster u)'), /F\(3, 4\)\s+=\s+\.\n/);
+  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y x i.g i.t, fe vce(cluster u)'), /F\(4, 4\)\s+=\s+\.\n/);   // build .156: clusters less 1 (S6-terms:12)
 });
 test('estimates table names a factor before the continuous variable, as the regression table does', async () => {
   const c = await open(); await out(c, 'regress y c.x##i.g'); await out(c, 'estimates store a'); assert.match(await out(c, 'estimates table a'), /g#c\.x|g#\|\n\s+c\.x/); await out(c, 'estimates store ab'); assert.match(await out(c, 'est tab a*, b(%7.3f)'), /\sa\s+ab/);
