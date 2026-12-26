@@ -672,6 +672,58 @@ gm26_save "S7-collin-cmds" 20 `=_rc'
 display as text _n "#### S7-collin-cmds step 21"
 capture noisily do "code/S7-collin-cmds-21.do"
 gm26_save "S7-collin-cmds" 21 `=_rc'
+display as text _n "#### S7-collin-cmds step 22"
+capture noisily do "code/S7-collin-cmds-22.do"
+gm26_save "S7-collin-cmds" 22 `=_rc'
+display as text _n "#### S7-collin-cmds step 23"
+capture noisily do "code/S7-collin-cmds-23.do"
+gm26_save "S7-collin-cmds" 23 `=_rc'
+display as text _n "#### S7-collin-cmds step 24"
+capture noisily do "code/S7-collin-cmds-24.do"
+gm26_save "S7-collin-cmds" 24 `=_rc'
+
+* ======================================================================
+* S7-labels2 · long labels, empty cells, contrasts
+display as text _n "==== S7-labels2"
+global GM26_LASTE ""
+capture ereturn clear
+capture estimates clear
+set level 95
+capture noisily gm26_use "gm26_countries.csv" ""
+if _rc file write gm26 "S7-labels2" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
+display as text _n "#### S7-labels2 step 0"
+capture noisily do "code/S7-labels2-0.do"
+gm26_save "S7-labels2" 0 `=_rc'
+display as text _n "#### S7-labels2 step 1"
+capture noisily regress y a##b
+gm26_save "S7-labels2" 1 `=_rc'
+display as text _n "#### S7-labels2 step 2"
+capture noisily margins a#b
+gm26_save "S7-labels2" 2 `=_rc'
+display as text _n "#### S7-labels2 step 3"
+capture noisily contrast r.a, effects
+gm26_save "S7-labels2" 3 `=_rc'
+display as text _n "#### S7-labels2 step 4"
+capture noisily contrast a#b, effects
+gm26_save "S7-labels2" 4 `=_rc'
+display as text _n "#### S7-labels2 step 5"
+capture noisily regress y i(2).a
+gm26_save "S7-labels2" 5 `=_rc'
+display as text _n "#### S7-labels2 step 6"
+capture noisily replace b = 0 if a == 3
+gm26_save "S7-labels2" 6 `=_rc'
+display as text _n "#### S7-labels2 step 7"
+capture noisily regress y a##b
+gm26_save "S7-labels2" 7 `=_rc'
+display as text _n "#### S7-labels2 step 8"
+capture noisily contrast a
+gm26_save "S7-labels2" 8 `=_rc'
+display as text _n "#### S7-labels2 step 9"
+capture noisily contrast a#b
+gm26_save "S7-labels2" 9 `=_rc'
+display as text _n "#### S7-labels2 step 10"
+capture noisily contrast a@b
+gm26_save "S7-labels2" 10 `=_rc'
 
 * ======================================================================
 * S7-collin-year · a year and its square over 25, 50 and 100 years, and what the hint suggests
@@ -727,4 +779,4 @@ gm26_save "S7-collin-year" 13 `=_rc'
 
 file close gm26
 log close gm26
-display as result _n "Done: 17 cases, 149 commands. Please send gm26_results_part7.txt and gm26_certify_part7.log."
+display as result _n "Done: 18 cases, 163 commands. Please send gm26_results_part7.txt and gm26_certify_part7.log."

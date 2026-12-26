@@ -337,8 +337,38 @@
     "do": "forvalues i = 1/17 {\n    capture quietly areg turnout u v`i', absorb(cid)\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
    },
    {
+    "do": "forvalues i = 1/17 {\n    capture quietly qreg turnout u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly newey turnout u v`i', lag(1) force\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
+    "do": "forvalues i = 1/17 {\n    capture quietly xtpcse turnout u v`i'\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
+   },
+   {
     "do": "forvalues i = 1/17 {\n    capture quietly mixed turnout u v`i' || cid:\n    display \"`i' rc \" _rc \" rank \" e(rank) \" N \" e(N) \" ll \" %12.6f e(ll)\n}"
    }
+  ]
+ },
+ {
+  "id": "S7-labels2",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "long labels, empty cells, contrasts",
+  "commands": [
+   {
+    "do": "generate a = mod(_n, 3) + 1\ngenerate b = mod(_n, 2)\ngenerate double y = sin(_n)\nlabel define A 1 \"Control condition\" 2 \"Low dose\" 3 \"Very high dose\"\nlabel values a A"
+   },
+   "regress y a##b",
+   "margins a#b",
+   "contrast r.a, effects",
+   "contrast a#b, effects",
+   "regress y i(2).a",
+   "replace b = 0 if a == 3",
+   "regress y a##b",
+   "contrast a",
+   "contrast a#b",
+   "contrast a@b"
   ]
  },
  {
