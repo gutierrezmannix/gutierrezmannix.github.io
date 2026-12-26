@@ -413,7 +413,7 @@
 
   // ---------- the output ----------
   xlShow(e, OL) {
-    this.ceRtab(e, OL);
+    this.ceRtab(e, OL); if (!e.emat && !e.xl.pa) e.emat = () => ({ ilog: { rows: 1, cols: 20 }, gradient: { rows: 1, cols: e.cols.length } });   // build .156
     const x = e.xl, R = (v, w) => String(v).padStart(w), G = v => this.stataG(v), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', rob = !!e.vcetype, lO = OL ? this.ceOptGet(OL, 'level', 1) : undefined, lvl = lO !== undefined ? Number(lO) : e.level;
     const ef = OL && OL.some(o => this.xlEfOpt(e, o.k)) ? e.link === 'logit' ? 'Odds ratio' : e.link === 'log' && /^(poisson|nbinomial)$/.test(e.family) ? 'IRR' : 'exp(b)' : e.eform, fresh = x.fresh; x.fresh = false; const out = [];
     if (fresh) { out.push(...e.notes); if (x.iter && x.iter.length) out.push(...(e.notes.length ? [''] : []), ...x.iter); if (out.length) out.push(''); }
@@ -487,7 +487,7 @@
     }
     if (grp) { const tot = new Map(); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) tot.set(grp[i], (tot.get(grp[i]) || 0) + Math.exp(etaA[i] - sum.get(grp[i]))); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) out[i] = Math.exp(etaA[i] - sum.get(grp[i])) / tot.get(grp[i]); }
     const lab = st === 'stdp' ? 'S.E. of the prediction' : pa ? 'Pr(' + e.depvar + (pa.length > 1 ? ' in ' + String(st0[0].v).replace(/\s/g, '') : '=' + st0[0].v) + ')' : e.mg.lab[st] || st, notes = []; let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(out[i])) miss++;
-    if (!st0.length) notes.push('(option ' + def + ' assumed; ' + (def === 'pc1' ? 'probability of success given one success within group' : def === 'xb' ? 'linear prediction' : /^Pr\(/.test(lab) ? lab : lab.charAt(0).toLowerCase() + lab.slice(1)) + ')');
+    if (!st0.length) notes.push('(option ' + def + ' assumed; ' + (def === 'pc1' ? 'probability of success given one success within group' : def === 'xb' ? 'linear prediction' : /^(Pr\(|Expon)/.test(lab) ? lab : lab.charAt(0).toLowerCase() + lab.slice(1)) + ')');
     if (st === 'pr' && x.normal) notes.push('(using ' + x.M + ' quadrature points)');   // build .156
     this.addDerivedCol(nm, { k: 'n', a: out }, lab, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)'); this.clearMemo();
     const q = 'df$' + this.cdRq(nm) + ' <- ', id = 'df$' + this.cdRq(x.id), glmer = x.normal, P1 = t => 'predict(m, newdata = df, ' + (glmer ? 're.form = NA, ' : '') + 'type = "' + t + '"' + (x.fe && bin ? ', reference = "zero"' : '') + ')', lp = x.fe && bin ? 'lp' : 'link';
@@ -498,15 +498,20 @@
   // ---------- e() ----------
   xlEres(e) {
     const x = e.xl, K = e.cols.length, o = {}, put = (k, v) => { if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; }, re = e.model === 're';
-    if (e.model === 'pa') { put('N', e.N); put('N_g', x.Ng); put('df_m', e.chi2df); put('chi2', e.chi2); put('p', this._E.pChi2(e.chi2, e.chi2df)); put('df_pear', x.dfp); put('deviance', x.dev); put('dispers', x.dev / x.dfp); put('phi', x.phi); put('g_min', x.gmin); put('g_avg', x.gavg); put('g_max', x.gmax); put('rank', e.rank); put('tol', x.tol); put('dif', x.dif); put('rc', 0); return o; }
-    put('rank', e.rank); put('N', e.N); put('k', K); put('k_eq', re ? 2 : 1); put('k_dv', 1); put('converged', 1); put('rc', 0); if (e.G && (re || e.cmd === 'clogit')) put('N_clust', e.G[0]); put('ll', e.ll); put('k_eq_model', 1); put('ll_0', e.ll0); put('df_m', e.chi2df); put('chi2', e.chi2); put('p', this._E.pChi2(e.chi2, e.chi2df)); if (!re && e.family === 'binomial') { put('r2_p', 1 - e.ll / e.ll0); put('N_drop', e.N_drop); put('N_group_drop', e.N_group_drop); }
+    if (e.model === 'pa') { put('N', e.N); put('N_g', x.Ng); put('df_m', e.chi2df); put('chi2', e.chi2); put('p', this._E.pChi2(e.chi2, e.chi2df)); put('df_pear', x.dfp); put('deviance', x.dev); put('dispers', x.dev / x.dfp); put('chi2_dev', x.x2); put('chi2_dis', x.x2 / x.dfp); if (x.nonpd) put('nonpdcorr', 1);   // build .156: the last three
+      put('phi', x.phi); put('g_min', x.gmin); put('g_avg', x.gavg); put('g_max', x.gmax); put('rank', e.rank); put('tol', x.tol); put('dif', x.dif); put('rc', 0); return o; }
+    put('rank', e.rank); put('N', e.N); put('ic', x.ic); put('k', K); put('k_eq', re ? 2 : 1); put('k_dv', 1); put('converged', 1); put('rc', 0); if (e.G && (re || e.cmd === 'clogit')) put('N_clust', e.G[0]); put('ll', e.ll); put('k_eq_model', 1); put('ll_0', e.ll0); put('df_m', e.chi2df); put('chi2', e.chi2); put('p', this._E.pChi2(e.chi2, e.chi2df)); if (!re && e.family === 'binomial') { put('r2_p', 1 - e.ll / e.ll0); put('N_drop', e.N_drop); put('N_group_drop', e.N_group_drop); }
     if (re) { put('ll_c', e.ll_c); put('chi2_c', x.chi2c); put('k_aux', 1); if (x.normal) { put('n_quad', x.M); put('sigma_u', e.sigma_u); if (x.v1) put('rho', e.sigma_u ** 2 / (e.sigma_u ** 2 + x.v1)); } else put('alpha', e.alpha); }
     if (!x.clogit) { put('N_g', x.Ng); put('g_min', x.gmin); put('g_avg', x.gavg); put('g_max', x.gmax); } return o;
   }
   xlEmac(e, line) {
     const x = e.xl, o = {}, put = (k, v) => { if (v) o[k] = String(v); }, pa = e.model === 'pa', re = e.model === 're', wt = e.w ? /\[\s*(\w+)\s*=\s*([^\]]+)\]/.exec(line || '') : null;
-    put('cmdline', line); put('cmd', e.cmd); put('cmd2', e.cmd2); put('predict', pa ? 'xtgee_p' : re ? e.cmd === 'xtpoisson' ? 'xtpois_p' : 'xtrebin_p' : e.cmd === 'clogit' ? 'clogit_p' : 'xtpois_p'); if (!pa && e.mg.opt) put('marginsdefault', 'predict(' + e.mg.opt + ')'); put('model', e.model); if (re) { put('distrib', x.normal ? 'Gaussian' : 'Gamma'); if (x.normal) put('intmethod', x.im); }
+    // build .156: the names Stata lists: predict, user, technique …
+    const nok = 'default Pc1 STDP DBeta DX2 GDBeta GDX2 Hat Residuals RSTAndard SCore', ct = e.cmd === 'xtpoisson', bin = e.family === 'binomial', usr = pa ? '' : x.fe ? bin ? 'clogit_lf' : '' : !ct ? e.cmd + '_d2' : x.normal ? '' : 'xtps_lf';
+    put('cmdline', line); put('cmd', e.cmd); put('cmd2', e.cmd2); if (pa) put('marginsnotok', 'SCore STDP'); else if (x.fe && bin) { put('marginsnotok', nok); put('marginsok', 'PU0 XB'); } put('predict', pa ? 'xtgee_p' : x.clogit ? 'clogit_p' : (e.cmd2 || e.cmd) + (re ? '_re_p' : '_fe_p')); if (pa) put('estat_cmd', 'xtgee_estat');
+    if (!pa) { if (re && ct) put('method', 'ml'); put('ml_method', x.fe && bin ? 'e2' : 'd2'); put('deriv_useminbound', 'off'); put('opt', 'moptimize'); put('user', usr); put('technique', 'nr'); put('which', 'max'); }
+    if (!pa && e.mg.opt) put('marginsdefault', 'predict(' + e.mg.opt + ')'); put('model', e.model); if (re) { put('distrib', x.normal ? 'Gaussian' : 'Gamma'); if (x.normal) put('intmethod', x.im); }
     if (pa) { put('family', { gaussian: 'Gaussian', igaussian: 'inverse Gaussian', binomial: 'binomial', poisson: 'Poisson', nbinomial: 'negative binomial', gamma: 'gamma' }[e.family]); put('link', e.link === 'power' ? e.power === -1 ? 'reciprocal' : 'power' : e.link); put('corr', x.corr === 'ar1' ? 'AR(1)' : x.corr); put('scale', x.sc); put('tvar', x.t); if (x.nmp) put('nmp', 'nmp'); }
-    if (!x.clogit) put('ivar', x.id); if (e.cmd === 'clogit') { put('group', x.id); put('multiple', e.multiple); } put('chi2type', e.chi2type); if (re && Number.isFinite(x.chi2c)) put('chi2_ct', 'LR'); if (wt) { put('wtype', e.wtype); put('wexp', '= ' + wt[2].trim()); } put('offset', e.offName); put('vce', e.vce === 'robust' && !pa ? 'robust' : e.vce); put('vcetype', e.vcetype); if (e.clv && !(e.cmd === 'xtpoisson' && !re)) put('clustvar', e.clv[0]); if (!pa) put('title', e.title); put('depvar', e.depvar); put('properties', 'b V'); return o;
+    if (!x.clogit) put('ivar', x.id); if (e.cmd === 'clogit') { put('group', x.id); put('multiple', e.multiple); } put('chi2type', e.chi2type); if (re && Number.isFinite(x.chi2c)) put('chi2_ct', 'LR'); if (wt) { put('wtype', e.wtype); put('wexp', '= ' + wt[2].trim()); } put('offset', e.offName); put('vce', e.vce); put('vcetype', e.vcetype); if (e.clv && !(e.cmd === 'xtpoisson' && !re)) put('clustvar', e.clv[0]); if (!pa) put('title', e.title); put('depvar', e.depvar); put('properties', 'b V'); return o;
   }
   // GM26 console panel limited end
