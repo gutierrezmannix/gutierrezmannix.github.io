@@ -46,7 +46,8 @@ export async function dataset(url) {
   const f = new URL(path.basename(new URL(url).pathname), CACHE);
   if (!fs.existsSync(f)) {
     // curl, which goes through the network proxy where there is one (Node's fetch does not)
-    try { execFileSync('curl', ['-sSfL', '--max-time', '120', '-o', fileURLToPath(f), url], { stdio: 'ignore' }); } catch (e) { try { fs.unlinkSync(f); } catch (e2) {} return null; }
+    // into a file of its own first: test processes side by side read a half-written one (build .156)
+    const part = fileURLToPath(f) + '.' + process.pid; try { execFileSync('curl', ['-sSfL', '--max-time', '120', '-o', part, url], { stdio: 'ignore' }); fs.renameSync(part, f); } catch (e) { try { fs.unlinkSync(part); } catch (e2) {} return null; }
   }
   return fs.readFileSync(f);
 }

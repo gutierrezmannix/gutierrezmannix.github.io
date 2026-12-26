@@ -167,5 +167,13 @@
    "S5-tab-nm-2:2": "Y keeps its capital here because headings stay as in the file; Stata's import makes it y.",
    "S5-tab-nm-2:3": "my-var is the heading in the file and headings stay; Stata reads it as a range because its import dropped the hyphen."
   }
+ },
+ "part6": {
+  "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
+  "numbers": {},
+  "exact": {},
+  "lines": {},
+  "refused": {},
+  "accepted": {}
  }
 }
