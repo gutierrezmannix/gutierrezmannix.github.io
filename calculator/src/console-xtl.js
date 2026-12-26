@@ -90,6 +90,43 @@
     }
     if (first) return { ...first, conv: true, sep: true }; return no();
   }
+  // build .156: Stata's own road to the maximum, for the models with random effects and the conditional ones. A Newton step; if the log
+  // likelihood rises, longer ones (1.125, 1.375, 1.875 … times the step) as long as each does better than the one before; if it does
+  // not, halves. It ends when g'(-H)⁻¹g < 1e-5 and either the log likelihood changes by less than 1e-7 or no coefficient by more than
+  // 1e-6 (relative differences). f(θ, Hessian?, move the points?) gives ll, g and H. The points move, at every evaluation of adaptive
+  // quadrature points, until the log likelihood changes by less than 1e-6 of itself from one iteration to the next. Where the log
+  // likelihood is not concave (Stata's log says so) the step is Newton's along the eigenvectors of -H with positive eigenvalues, and
+  // along the others steepest ascent, as far as g'step is 0.0025 of the log likelihood. edge(θ): a variance at its limit, 0. null:
+  // there, or without convergence; the caller then maximizes in its own way
+  xlMax(f, th0, O, edge) {
+    const K = th0.length, dot = (a, b) => { let t = 0; for (let j = 0; j < K; j++) t += a[j] * b[j]; return t; }, inv = H => { const v = this.ceInvsym(H.map(r => Array.from(r, x => -x))); return v.rank === K ? v.inv : null; }, stp = (iv, g) => Float64Array.from(iv, r => dot(r, g)), bk = v => O && O.on ? O.back(v) : v;
+    const hyb = c => {
+      // in the coefficients themselves, not in the orthogonal columns of xtOrth: eigenvectors depend on the scale
+      const on = O && O.on, R = on ? Array.from({ length: K }, (_, j) => O.to(Float64Array.from({ length: K }, (_2, i) => i === j ? 1 : 0))) : null, g = on ? Float64Array.from(R, r => dot(r, c.g)) : c.g;
+      const A = on ? R.map(p => { const q = Float64Array.from(c.H, h => -dot(h, p)); return Float64Array.from(R, r => dot(r, q)); }) : c.H.map(h => Float64Array.from(h, v => -v)), E = this.xlEig(A), top = Math.max(...E.l), st = new Float64Array(K), up = new Float64Array(K); let gg = 0;
+      E.l.forEach((l, m) => { const v = E.V.map(r => r[m]), q = dot(v, g); if (l > 0 && l > 1e-14 * top) for (let j = 0; j < K; j++) st[j] += q / l * v[j]; else { gg += q * q; for (let j = 0; j < K; j++) up[j] += q * v[j]; } });
+      if (gg > 0) for (let j = 0; j < K; j++) st[j] += 0.0025 * Math.abs(c.ll) / gg * up[j]; return st.every(Number.isFinite) ? on ? O.to(st) : st : null; };
+    let th = Float64Array.from(th0), ad = true, cur = f(th, true, ad); if (!Number.isFinite(cur.ll)) return null; let iv = inv(cur.H); if (iv && dot(stp(iv, cur.g), cur.g) < 1e-20) return { th, ...cur, conv: true, it: 0 };
+    for (let it = 1; it <= 300; it++) {
+      const st = iv ? stp(iv, cur.g) : hyb(cur); if (!st) return null; const at = l => th.map((v, j) => v + l * st[j]), ev = l => f(at(l), false, ad).ll; let l = 1, ll = ev(1);
+      if (ll > cur.ll) for (let d = 0.125; d < 1e6; d *= 2) { const q = ev(l + d); if (!(q > ll)) break; l += d; ll = q; }
+      else { let h = 0; while (!(ll > cur.ll) && h++ < 40) { l /= 2; ll = ev(l); } if (!(ll > cur.ll)) l = 0; }
+      const p = cur.ll, b0 = bk(th), db = bk(st); th = at(l); cur = f(th, true, ad); if (!Number.isFinite(cur.ll) || edge && edge(th)) return null; iv = inv(cur.H); if (!l && !iv) return null;
+      if (Math.abs(cur.ll - p) < 1e-6 * Math.abs(p)) ad = false; if (!iv) continue;
+      let tol = 0; for (let j = 0; j < K; j++) tol = Math.max(tol, Math.abs(l * db[j]) / (1 + Math.abs(b0[j]))); const nr = dot(stp(iv, cur.g), cur.g);
+      if ((Math.abs(cur.ll - p) < 1e-7 * (1 + Math.abs(p)) || tol < 1e-6) && nr < 1e-5) return { th, ...cur, conv: true, it }; if (!l) return null;
+    }
+    return null;
+  }
+  // the eigenvalues l and, in the columns of V, the eigenvectors of a symmetric matrix (Jacobi's rotations)
+  xlEig(A) {
+    const n = A.length, M = A.map(r => Float64Array.from(r)), V = M.map((_, i) => Float64Array.from({ length: n }, (_2, j) => i === j ? 1 : 0));
+    for (let s = 0; s < 100; s++) { let off = 0, all = 0; for (let p = 0; p < n; p++) for (let q = 0; q < n; q++) { all += M[p][q] ** 2; if (p !== q) off += M[p][q] ** 2; } if (!(off > 1e-30 * all)) break;
+      for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) { if (!M[p][q]) continue; const h = (M[q][q] - M[p][p]) / (2 * M[p][q]), t = (h < 0 ? -1 : 1) / (Math.abs(h) + Math.sqrt(h * h + 1)), c = 1 / Math.sqrt(t * t + 1), u = t * c;
+        for (let k = 0; k < n; k++) { const a = M[k][p], b = M[k][q]; M[k][p] = c * a - u * b; M[k][q] = u * a + c * b; }
+        for (let k = 0; k < n; k++) { const a = M[p][k], b = M[q][k]; M[p][k] = c * a - u * b; M[q][k] = u * a + c * b; const x = V[k][p], y = V[k][q]; V[k][p] = c * x - u * y; V[k][q] = u * x + c * y; } } }
+    return { l: M.map((r, i) => r[i]), V };
+  }
   // the pooled fit of the same family: logit, probit or poisson (also where an indicator separates the outcomes)
   xlPool(D, fam, offR, O) {
     if (!D.est.length) return { b: new Float64Array(0), ll: this.xlLl0(fam, D.y, offR) }; const gf = fam === 'poisson' ? 'poisson' : 'binomial', f = this.ceGlmF(D, gf, fam === 'poisson' ? 'log' : fam, null, null, offR, false, 0), th = new Float64Array(D.est.length), c = D.est.findIndex(j => !D.cols[j].parts || !D.cols[j].parts.length); let m = 0, w = 0; D.y.forEach((v, i) => { m += v; w += offR && fam === 'poisson' ? Math.exp(offR[i]) : 1; }); if (c >= 0) th[c] = fam === 'poisson' ? Math.log(m / w) : fam === 'probit' ? this.ceQnorm(m / w) : Math.log(m / (w - m));
@@ -130,10 +167,12 @@
     };
     return f;
   }
-  // the fit: the pooled coefficients and the best share of variance rho among 0.1, 0.2 …; Newton's method with the points adapted at
-  // every step until the log likelihood changes by less than 1e-6 of itself, then to the maximum with the points kept. (Stata keeps
-  // them from there on; its iteration log is the same, and its coefficients differ from these in the 6th or 7th digit)
-  xlQuadFit(P, b0, M, plain, O) {
+  // the fit. build .156: from the pooled coefficients and sigma²_u = tau/(1 - tau), with tau = 0.1, 0.2 … 0.8 as long as the log
+  // likelihood (nonadaptive points; ll0, the pooled one, at 0) grows, the way Stata takes (xlMax). Where that finds no maximum: the best
+  // share of variance rho among 0.1, 0.2 …, and Newton's method to full convergence with the points moved until they stay
+  xlQuadFit(P, b0, M, plain, O, ll0) {
+    { const f = this.xlQuadF(P, M, plain), fg = this.xlQuadF(P, M, true), K = P.k + 1; let t = 0, top = ll0 === undefined ? -Infinity : ll0; for (let r = 1; r < 9; r++) { const u = fg([...b0, Math.log(r / (10 - r))], false).ll; if (!(u > top)) break; top = u; t = r; } t = Math.max(t, 1);
+      const r0 = this.xlMax((th, h, ad) => f(th, h, ad && !plain), Float64Array.from([...b0, Math.log(t / (10 - t))]), O, x => x[K - 1] < -14); if (r0) return { ...r0, S: () => f(r0.th, false, false, true).S }; }
     const v1 = P.fam === 'logit' ? Math.PI * Math.PI / 3 : 1, f0 = this.xlQuadF(P, M, true), f = this.xlQuadF(P, M, plain), K = P.k + 1; let best = null;
     for (let r = 1; r < 10; r++) { const s2 = v1 * r / (10 - r), u = f0([...b0, Math.log(s2)], false).ll; if (best && !(u > best.ll)) break; if (Number.isFinite(u)) best = { ll: u, ls: Math.log(s2) }; }
     let th = Float64Array.from([...b0, best ? best.ls : -3]), cur = f(th, true, true), last = -Infinity;
@@ -146,7 +185,7 @@
     const fz = (t, h) => f(t, h, false), edge = t => t[t.length - 1] < -14, best1 = t => { try { return this.xlNewton(fz, t, edge, O); } catch (er) { throw new Error('convergence not achieved\n(the panels may hold too little information for a random effect: try the pooled model with vce(cluster) or the population-averaged one, pa)'); } };
     // the points are moved once more to where the maximum was found, until that changes nothing: the result then does not depend on the start
     let r = best1(th); for (let it = 0; it < 12 && !plain && !edge(r.th) && !r.sep; it++) { f(r.th, false, true); const q = best1(r.th), d = Math.max(...q.th.map((v, j) => Math.abs(v - r.th[j]) / (1 + Math.abs(r.th[j])))); r = q; if (d < 1e-9) break; }
-    return { th: r.th, ll: r.ll, H: r.H, S: () => f(r.th, false, false, true).S };
+    return { th: r.th, ll: r.ll, H: r.H, it: r.it, S: () => f(r.th, false, false, true).S };
   }
 
   // xtpoisson, re: the random effect exp(u) is gamma with mean 1 and variance alpha; θ = the coefficients and ln(alpha)
@@ -229,14 +268,15 @@
     if (!nrm && (ip !== undefined || on('intmethod', 4))) throw new Error((ip !== undefined ? 'intpoints()' : 'intmethod()') + ' not allowed\n(the gamma random effect needs no quadrature; the option goes with  normal)');
     const D = this.ceDesign(sp, { cons: !nocons, extra: [this.ceFac(id).a, ...(off ? [off.a] : [])] }); this.xlY(D, cnt); if (!cnt) this.cePerfect(D);
     const offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null, O = this.xtOrth(D.X), Dq = O.on ? { ...D, X: O.X } : D, P = this.xlPack(Dq, id, offR, fam), gfam = cnt ? 'poisson' : 'binomial', link = cnt ? 'log' : fam, pool = this.xlPool(Dq, fam, offR, O);
-    const fitOf = (P1, b0, O1) => { if (nrm) return this.xlQuadFit(P1, b0, M, plain, O1); const f = this.xlGammaF(P1); let a = 0, d = 0; const et = this.xlEta(P1, b0); for (let q = 0; q < P1.G; q++) { let r = 0, l = 0; for (let i = P1.st[q]; i < P1.st[q + 1]; i++) { const u = Math.exp(et[i]); r += P1.y[i] - u; l += u; } a += r * r - l; d += l * l; } const r = this.xlNewton(f, [...b0, Math.log(Math.max(0.02, a / d))], t => t[t.length - 1] < -16, O1); return { th: r.th, ll: r.ll, H: r.H, S: () => f(r.th, false, true).S }; };
-    const fit = fitOf(P, pool.b, O), k = D.est.length, iv = this.ceInvsym(fit.H.map(r => Array.from(r, v => -v))), lna = nrm ? 'lnsig2u' : 'lnalpha'; let V = iv.inv, G = null, clv = null;
+    const fitOf = (P1, b0, O1, ll0) => { if (nrm) return this.xlQuadFit(P1, b0, M, plain, O1, ll0); const f = this.xlGammaF(P1), r0 = this.xlMax(f, [...b0, 0], O1, t => t[t.length - 1] < -16); if (r0) return { ...r0, S: () => f(r0.th, false, true).S };   // build .156: from ln(alpha) = 0, as Stata
+      let a = 0, d = 0; const et = this.xlEta(P1, b0); for (let q = 0; q < P1.G; q++) { let r = 0, l = 0; for (let i = P1.st[q]; i < P1.st[q + 1]; i++) { const u = Math.exp(et[i]); r += P1.y[i] - u; l += u; } a += r * r - l; d += l * l; } const r = this.xlNewton(f, [...b0, Math.log(Math.max(0.02, a / d))], t => t[t.length - 1] < -16, O1); return { th: r.th, ll: r.ll, H: r.H, it: r.it, S: () => f(r.th, false, true).S }; };
+    const fit = fitOf(P, pool.b, O, pool.ll), k = D.est.length, iv = this.ceInvsym(fit.H.map(r => Array.from(r, v => -v))), lna = nrm ? 'lnsig2u' : 'lnalpha'; let V = iv.inv, G = null, clv = null;
     if (vc.kind) { const q = this.xlSand(iv.inv, fit.S(), P, D, vc.kind === 'cluster' ? vc.v : id, id, false); V = q.V; G = [q.G]; clv = [vc.kind === 'cluster' ? vc.v : id]; }
     const Mk = this.ceMakeE(D, O.back(fit.th), O.var(V), [{ name: '/' + lna, parts: null, eq: lna, omit: '' }]), rob = !!vc.kind, vq = Math.exp(fit.th[k]), nm = { logit: 'logistic', probit: 'probit', poisson: 'Poisson' }[fam];
     const e = { cmd, model: 're', title: 'Random-effects ' + nm + ' regression', depvar: D.dep, ...Mk, N: P.n, df_r: 0, ll: fit.ll, ll0: NaN, rank: iv.rank, family: gfam, link, sample: D.sample, w: null, wtype: '', vce: rob ? vc.kind : 'oim', vcetype: rob ? 'Robust' : '', G, clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: D.notes, nocons, ll_c: pool.ll };
     e.eform = this.xlLabel(sp, link, gfam); e.xl = { id, ...this.xlSizes(P), normal: nrm, M: nrm ? M : 0, im: plain ? 'ghermite' : 'mvaghermite', v1: fam === 'logit' ? Math.PI * Math.PI / 3 : fam === 'probit' ? 1 : 0, ja: e.cols.length - 1, chi2c: rob ? NaN : Math.max(0, 2 * (fit.ll - pool.ll)), test: nrm ? cnt ? 'sigma_u' : 'rho' : 'alpha', fresh: true };
     if (nrm) e.sigma_u = Math.sqrt(vq); else e.alpha = vq; const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; e.chi2type = 'Wald';
-    if (on('lrmodel', 7)) { if (rob || nocons) throw new Error('option lrmodel not allowed with ' + (rob ? 'robust standard errors' : 'noconstant')); const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: null, rows: D.rows, est: [0], cols: [{ parts: [] }] }, p0 = this.xlPool(D0, fam, offR), f0 = fitOf(this.xlPack(D0, id, offR, fam), p0.b); e.ll0 = f0.ll; e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; e.chi2type = 'LR'; }
+    if (on('lrmodel', 7)) { if (rob || nocons) throw new Error('option lrmodel not allowed with ' + (rob ? 'robust standard errors' : 'noconstant')); const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: null, rows: D.rows, est: [0], cols: [{ parts: [] }] }, p0 = this.xlPool(D0, fam, offR), f0 = fitOf(this.xlPack(D0, id, offR, fam), p0.b, null, p0.ll); e.ll0 = f0.ll; e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; e.chi2type = 'LR'; }
     e.mg = this.xlStats(e); const rf = D.dep + ' ~ ' + this.ceRhs(D) + (nocons ? ' - 1' : ''), of = off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '';
     return this.ceFinish(s, e, this.xlRrows(e, sp, nrm ? 'm <- lme4::glmer(' + rf + of + ' + (1 | ' + id + '), data = df, family = ' + (cnt ? 'poisson' : 'binomial(link = "' + link + '")') + ', nAGQ = ' + M + ')\nsummary(m)   # lme4 places its points at the mode of each random effect: the last digits differ a little'
       : off ? '# Stata: ' + s + '   (a Poisson model with a gamma random effect: pglm::pglm(model = "random") without the ' + off.kind + ')' : 'm <- pglm::pglm(' + rf + ', data = df, index = "' + id + '", family = poisson, model = "random")\nsummary(m)'));
@@ -273,7 +313,10 @@
     const offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null, O = (() => { const g = this.xtGroups(id, D.rows), k1 = D.est.length, m = Array.from({ length: g.G }, () => new Float64Array(k1)); D.X.forEach((x, r) => { for (let j = 0; j < k1; j++) m[g.gi[r]][j] += x[j] / g.T[g.gi[r]]; }); return this.xtOrth(D.X.map((x, r) => Float64Array.from(x, (v, j) => v - m[g.gi[r]][j]))); })();
     const P = this.xlPack(O.on ? { ...D, X: O.X } : D, id, offR, cnt ? 'poisson' : 'logit'), k = D.est.length; let wg = null;
     if (D.w) { wg = new Float64Array(P.G); for (let q = 0; q < P.G; q++) { wg[q] = D.w[P.ord[P.st[q]]]; for (let i = P.st[q]; i < P.st[q + 1]; i++) if (D.w[P.ord[i]] !== wg[q]) throw new Error('weights must be the same for all observations in a group'); } }
-    const f = cnt ? this.xlPoisFeF(P) : this.xlCondF(P, wg), r = this.xlNewton(f, new Float64Array(k), null, O);
+    const f = cnt ? this.xlPoisFeF(P) : this.xlCondF(P, wg);
+    // build .156: Stata starts xtpoisson, fe at 0, and the conditional logit at the logit without the groups
+    let b0 = new Float64Array(k); if (!cnt) try { const X1 = D.X.map(x => Float64Array.of(...x, 1)), O1 = this.xtOrth(X1), p = this.xlPool({ X: O1.X, y: D.y, w: D.w, rows: D.rows, est: Array.from({ length: k + 1 }, (_, j) => j), cols: Array.from({ length: k + 1 }, (_, j) => ({ parts: j < k ? [j] : [] })) }, 'logit', offR, O1), b = O.to(O1.back(p.b).slice(0, k)); if (b.every(Number.isFinite)) b0 = b; } catch (er) { b0 = new Float64Array(k); }
+    const r = this.xlMax(f, b0, O) || this.xlNewton(f, new Float64Array(k), null, O);
     const iv = this.ceInvsym(r.H.map(q => Array.from(q, v => -v))), N = fw ? D.w.reduce((t, v) => t + v, 0) : P.n, kind = vc.kind || (sp.wt === 'pw' ? 'robust' : ''); let V = iv.inv, G = null, clv = null; if (iv.rank < k) throw new Error('convergence not achieved\n(the information matrix has no inverse: the predictors are collinear within the groups or separate the outcomes)');
     if (kind) { const sc = f(r.th, false, true).S; if (fw && wg) sc.forEach((u, q) => { for (let j = 0; j < k; j++) u[j] /= Math.sqrt(wg[q]); }); const q = this.xlSand(iv.inv, sc, P, D, kind === 'cluster' ? vc.v : id, id, on('nonest', 6), fw && wg ? wg.reduce((t, v) => t + v, 0) : 0); V = q.V; G = [q.G]; clv = [kind === 'cluster' ? vc.v : id]; }
     const e = { cmd: cnt ? 'xtpoisson' : 'clogit', ...(cmd === 'xtlogit' ? { cmd2: 'xtlogit' } : {}), model: cl ? '' : 'fe', title: cl ? 'Conditional (fixed-effects) logistic regression' : cnt ? 'Conditional fixed-effects Poisson regression' : 'Conditional fixed-effects logistic regression', depvar: D.dep, ...this.ceMakeE(D, O.back(r.th), O.var(V)), N, df_r: 0, ll: r.ll, ll0: cnt ? NaN : f(new Float64Array(k), false).ll, rank: iv.rank, family: cnt ? 'poisson' : 'binomial', link: cnt ? 'log' : 'logit', sample: D.sample, w: D.w ? D.wfull : null, wtype: fw ? 'fweight' : D.w ? 'pweight' : '', vce: kind ? cl ? 'cluster' : kind : 'oim', vcetype: kind ? 'Robust' : '', G, clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: [...D.notes, ...notes], N_drop: dropN, N_group_drop: dropG, multiple: multi ? 'multiple' : '' };
