@@ -673,6 +673,7 @@
       if(cons){if(after===true)blank();L.push(row(R('_cons',W),cons));}}   // build .154: no blank line between a one-level factor and _cons
     if(Mo.cuts&&Mo.cuts.length){L.push('-'.repeat(W+1)+'+'+'-'.repeat(64));Mo.cuts.forEach((c,i)=>L.push(R('/cut'+(i+1),W)+' |'+R(G(c.b),11)+R(G(c.se),11)+R('',17)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12)));}
     L.push('-'.repeat(TW));
+    {const near=this.regNear(d);if(near.length)L.push('Note: Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+' would leave out '+near.join(', ')+' as collinear; centre the','      variable first to have both terms there too.');}   // build .156
     if(ef&&d.m==='ologit')L.push('Note: Estimates are transformed only in the first equation to odds ratios.');   // build .154
     if(ef&&cons&&d.m!=='ologit')L.push('Note: _cons estimates baseline '+(d.m==='poisson'?'incidence rate.':'odds.'));   // as Stata 17+
     return L.join('\n');}
@@ -695,6 +696,11 @@
     if(miss)out2.push('('+miss+' observation'+(miss>1?'s':'')+' deleted due to missingness)');return out2.join('\n');}
   // Stata needs numbers for factor variables (text variables are encoded first); R's clustered vcov needs rows
   // with an observed cluster; classical lm / glm print the coeftest() table.
+  // build .156: the terms of this page's logit, ologit or poisson that Stata's own command leaves out as nearly collinear (a calendar year and
+  // its square: ceRmcoll in src/console-post.js), which the page keeps
+  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign||(d.vce&&d.vce.type==='svy'))return [];const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return [];
+    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v=[];
+    try{v=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}).near||[];}catch(e){v=[];}this._regNear={k,v};return v;}
   regFix(s,d,dial){if(d.t!=='reg'||!s)return s;
     // A logistic outcome that is not coded 0/1 (text such as "sí"/"no", or codes such as 1/2) is recoded so the value the
     // page models is 1: Stata's logit needs 0/1 and R's glm(binomial) rejects text and 1/2.
@@ -703,6 +709,7 @@
       if(one){const nv=d.y.slice(0,30)+'_1';pre.push('capture drop '+nv,'generate byte '+nv+' = ('+d.y+' == '+lit+') if !missing('+d.y+')');s=s.replace(new RegExp('\\blogit '+esc(d.y)+'(?![\\w])','g'),'logit '+nv);}
       const str=[...d.xs.filter(x=>x.c).map(x=>x.n),...(d.ix||[]).flatMap(p=>[p.ca?p.a:null,p.cb?p.b:null]).filter(Boolean)].filter((v,i,a)=>a.indexOf(v)===i).map(v=>[v,this.stEnc(v)]).filter(([v,e])=>e.v!==v);
       if(str.length){str.forEach(([,e])=>pre.push(...e.pre));s=str.reduce((t,[v,e])=>t.replace(new RegExp('\\bi\\.'+esc(v)+'\\b','g'),'i.'+e.v),s);}
+      const near=this.regNear(d);if(near.length)pre.unshift('* Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+' leaves out '+near.join(', ')+' here (nearly collinear with the terms before it); the page keeps it. Centre the variable first to keep both in Stata');
       return pre.length?pre.join('\n')+'\n'+s:s;}
     if(one)s=s.replace(new RegExp('\\(\\s*'+esc(d.y)+' ~','g'),'(I('+d.y+' == '+lit+') ~');
     if(d.vce&&d.vce.type==='cluster')s=s.replace(/data = (df|sub)\b/,(m,x)=>'data = subset('+x+', !is.na('+d.vce.cl+'))');
