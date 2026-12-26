@@ -1,5 +1,5 @@
 diff --git a/calculator/src/analysis-suite.js b/calculator/src/analysis-suite.js
-index cc56c76..7e3889c 100644
+index cc56c76..5b8f390 100644
 --- a/calculator/src/analysis-suite.js
 +++ b/calculator/src/analysis-suite.js
 @@ -283,7 +283,12 @@
@@ -55,7 +55,7 @@ index cc56c76..7e3889c 100644
 -    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v=[];
 -    try{v=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}).near||[];}catch(e){v=[];}this._regNear={k,v};return v;}
 +  // its square: ceRmcoll in src/console-post.js), which the page keeps (out), and those it may leave out (may)
-+  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign||(d.vce&&d.vce.type==='svy'))return {out:[],may:[]};const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return {out:[],may:[]};
++  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign)return {out:[],may:[]};const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return {out:[],may:[]};
 +    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v={out:[],may:[]};
 +    try{const D=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true});v={out:D.near,may:D.close};}catch(e){}this._regNear={k,v};return v;}
    regFix(s,d,dial){if(d.t!=='reg'||!s)return s;
@@ -71,7 +71,7 @@ index cc56c76..7e3889c 100644
      if(one)s=s.replace(new RegExp('\\(\\s*'+esc(d.y)+' ~','g'),'(I('+d.y+' == '+lit+') ~');
      if(d.vce&&d.vce.type==='cluster')s=s.replace(/data = (df|sub)\b/,(m,x)=>'data = subset('+x+', !is.na('+d.vce.cl+'))');
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index cfdf88c..8d381fc 100644
+index cfdf88c..b383de8 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
 @@ -2196,7 +2196,12 @@ class Component extends DCLogic {
@@ -127,7 +127,7 @@ index cfdf88c..8d381fc 100644
 -    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v=[];
 -    try{v=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}).near||[];}catch(e){v=[];}this._regNear={k,v};return v;}
 +  // its square: ceRmcoll in src/console-post.js), which the page keeps (out), and those it may leave out (may)
-+  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign||(d.vce&&d.vce.type==='svy'))return {out:[],may:[]};const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return {out:[],may:[]};
++  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign)return {out:[],may:[]};const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return {out:[],may:[]};
 +    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v={out:[],may:[]};
 +    try{const D=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true});v={out:D.near,may:D.close};}catch(e){}this._regNear={k,v};return v;}
    regFix(s,d,dial){if(d.t!=='reg'||!s)return s;
@@ -238,6 +238,15 @@ index cfdf88c..8d381fc 100644
        if ((m = /^i(\([\d\s,/]+\)|\d+)?\.(.+)$/i.exec(t))) return { v: find(m[2]), only: m[1] ? nl(m[1]) : null };
        if ((m = /^(\d+)\.(.+)$/.exec(t))) return { v: find(m[2]), only: [Number(m[1])] };
        if ((m = /^(rb?|ar|a|gw?|hw?|jw?|pw?|qw?)(\([^()]*\)|#?\d+)?\.(.+)$/i.exec(t))) {
+@@ -12417,7 +12424,7 @@ class Component extends DCLogic {
+       const cut = []; { let d = 0, t = ''; for (const ch of body) { if (/[({]/.test(ch)) d++; if (/[)}]/.test(ch)) d--; if (/\s/.test(ch) && !d) { if (t) cut.push(t); t = ''; } else t += ch; } if (d) throw new Error('the parentheses or braces do not match'); if (t) cut.push(t); }
+       const nameOf = t => [t.lhs.map(p => p.v).join('#'), ...t.cv.map(v => this.fvName(v))].join('#') + (t.nest ? t.nest + t.rhs.map(p => p.v).join('#') : ''), T = [];
+       for (const tk of cut) for (const t of this.czCoTerm(tk.replace(/\s*([@|]|#+)\s*/g, '$1'), find)) {
+-        for (const p of [...t.lhs, ...t.rhs]) if (!facs.includes(p.v)) throw new Error(cts.has(p.v) ? p.v + ' is continuous in the model: write c.' + p.v + ' for its slope, as in  contrast group#c.' + p.v : 'factor ' + p.v + ' not found in list of covariates');
++        for (const p of [...t.lhs, ...t.rhs]) if (!facs.includes(p.v)) throw new Error(cts.has(p.v) ? p.v + ' is continuous in the model\n(test ' + p.v + '  tests its slope;  contrast group#c.' + p.v + '  tests whether its slope differs between the groups)' : 'factor ' + p.v + ' not found in list of covariates');
+         for (const v of t.cv) if (!cts.has(v)) throw new Error('covariate ' + v + ' not found in list of covariates');
+         t.key = nameOf(t); const last = T[T.length - 1]; if (t.user && last && last.user && last.key === t.key) { last.user.push(...t.user); continue; } T.push(t);
+       }
 @@ -17588,7 +17595,14 @@ class Component extends DCLogic {
      for (let i = Math.max(1, a); i <= Math.min(N, b); i++) mk[P ? P.idx[i - 1] : i - 1] = 1; return { mk, text: m[0] };
    }
@@ -359,7 +368,25 @@ index cfdf88c..8d381fc 100644
    }
    // negative binomial (mean dispersion, NB2): Newton on (b, ln alpha), the observed information
    ceFitNB(s, sp) {
-@@ -19267,7 +19291,7 @@ class Component extends DCLogic {
+@@ -19186,7 +19210,7 @@ class Component extends DCLogic {
+     if (/^(xt(reg|logit|probit|poisson|gee|pcse|gls)|areg|qreg|mixed|newey|prais|anova)$/.test(w0)) return this.ceFail(w0 + ' is not supported by svy with vce(linearized)\n(see help svy estimation in Stata for the commands that are; here svy: takes regress, logit, logistic, probit, poisson, ologit, oprobit, mean, total and proportion)');   // build .155
+     const over = /^(mean|total)$/.test(W || '') && /,.*\bover\s*\(/i.test(cmd), page = /^(regress|logit|logistic|poisson|ologit)$/.test(W || '');
+     let eOnly = false;
+-    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here
++    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd)) && !(page && W !== 'regress' && this.ceSvyNear(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here; build .156: and a model Stata's logit would fit without a term
+     // the Tests page's method prints these; the means and totals go to e() for test and lincom, and a proportion clears the older model there
+     if (eOnly) { if (/^prop/.test(w0)) this._ceLast = { kind: 'svy', cmd: 'svy: proportion' }; if (!/^(mean|total)$/.test(W || '')) return false; }
+     if (!W) return this.ceFail('svy, ' + (PO[0] || { k: 'subpop' }).k + '(): ' + (w0 || '…') + ' is not available here (regress, logit, logistic, probit, poisson, ologit, oprobit, mean and total are). Nothing was run.');
+@@ -19206,6 +19230,8 @@ class Component extends DCLogic {
+       const r = W === 'regress' ? this.ceFitLS(s, sp) : /^o(logit|probit)$/.test(W) ? this.ceFitOrd(s, sp, W.slice(1)) : this.ceFitML(s, sp, W); return r;
+     } catch (er) { if (eOnly) return false; return this.ceFail(String(er && er.message || er)); }
+   }
++  // whether _rmcoll leaves a term out of this logit, poisson or ologit, or may do so (a year and its square)
++  ceSvyNear(cmd) { try { const D = this.ceDesign(this.ceSpecOf(cmd), { rm: true, cons: true, ycodes: true }); return D.near.length + D.close.length > 0; } catch (er) { return false; } }
+   // the design left once the rows used by the estimator are known (rows: the members with complete data): the sample, its
+   // strata and PSUs; and the variance of a sum of scores over that design
+   ceSvyDesign(o, rows) {
+@@ -19267,7 +19293,7 @@ class Component extends DCLogic {
    // build .133: what Stata says when it cannot fit a logit, poisson or ologit (r(2000) and friends); '' when it can
    cePageCheck(s, W) {
      let sp, D; try { sp = this.ceSpecOf(s); D = this.ceDesign(sp, { rm: true, cons: true }); } catch (er) { return /^no observations$/.test(String(er && er.message)) ? 'no observations' : ''; }
@@ -368,7 +395,7 @@ index cfdf88c..8d381fc 100644
      const y = Array.from(D.y);
      if (W === 'ologit') return new Set(y).size < 2 ? 'outcome does not vary' : '';
      if (W === 'poisson') return y.some(v => v < 0) ? D.dep + ' must be greater than or equal to zero' : '';
-@@ -19836,14 +19860,18 @@ class Component extends DCLogic {
+@@ -19836,14 +19862,18 @@ class Component extends DCLogic {
      const pick = t => String(t).trim().split(/\s+/).flatMap(x => { const v = x.replace(/^i\./i, ''), hit = list.filter(r => r.k === v || (r.c.parts || []).length === 1 && r.c.parts[0].v === v || r.c.name === v); if (!hit.length) throw new Error('coefficient ' + x + ' not found'); return hit; });
      try { if (O.keep) list = pick(O.keep); if (O.drop) { const d = new Set(pick(O.drop)); list = list.filter(r => !d.has(r)); } } catch (er) { return this.ceFail(String(er.message || er)); }
      const ef = O.eform !== undefined; if (ef) list = list.filter(r => r.k !== '_cons');
@@ -391,7 +418,7 @@ index cfdf88c..8d381fc 100644
      const put = (lab, r) => stat.forEach(([w, f], q) => out.push((q ? BL : lab + '|') + cell(r, w, f)));
      // build .156: as in a coefficient table: one level shown and no value label is 1.colony, and x, L.x, L2.x stand under x
      const lone = r => { const c = r.c, p = (c.parts || [])[0]; return !c.eq && c.parts && c.parts.length === 1 && p.f && this.ceLevLab(p.v, p.code) === String(p.code) && list.filter(q => !q.c.eq && (q.c.parts || []).length === 1 && q.c.parts[0].f && q.c.parts[0].v === p.v).length === 1; }, tsv = r => { const c = r && r.c; if (!c || c.eq || (c.parts || []).length !== 1 || c.parts[0].f) return null; const v = c.parts[0].v; return (this.ctSplit && this.ctSplit(v)) || { v, level: '--.', plain: true }; };
-@@ -19854,8 +19882,8 @@ class Component extends DCLogic {
+@@ -19854,8 +19884,8 @@ class Component extends DCLogic {
        if (g !== null) { const lv = q => q.slice().sort((a, b) => (b.f ? 1 : 0) - (a.f ? 1 : 0)).filter(p => p.f).map(p => this.ceLevLab(p.v, p.code)), key = q => q.map(p => p.v).join('#'), z = this.ceIxLab(lv(r.c.parts), vw, this.cePadW(list.filter(q => q.c.parts && !q.c.eq && key(q.c.parts) === key(r.c.parts)).map(q => lv(q.c.parts))));
          if (g !== grp || split || z.pre.length) { if (n0 && out[out.length - 1] !== BL) out.push(BL); const q = g.split('#'); if (g.length > vw) { q.slice(0, -1).forEach(x => out.push(R(this.abbr(x, vw - 1) + '#', vw + 1) + '|')); out.push(R(this.abbr(q[q.length - 1], vw), vw) + ' |'); } else out.push(R(ix ? g : this.abbr(labOf(g), vw), vw) + ' |'); }
          out.push(...z.pre); put(z.lab, r); grp = g; split = z.pre.length > 0; n0++; continue; }
@@ -402,7 +429,7 @@ index cfdf88c..8d381fc 100644
      const st = O.stats !== undefined ? O.stats : O.stat; if (st !== undefined && st !== true) { const keep = this._ceE, kl = this._ceLast, fst = O.stfmt === undefined ? fb : F('stfmt', g10); out.push(sep);
        const S = Ms.map(m => { this._ceE = m.e; this._ceLast = { kind: 'ce', cmd: m.e.cmd }; const o = this.cqEres(), k = this.ceIcDf(m.e); if (Number.isFinite(m.e.ll)) { o.aic = -2 * m.e.ll + 2 * k; o.bic = -2 * m.e.ll + Math.log(m.e.N) * k; } return o; }); this._ceE = keep; this._ceLast = kl;
        String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? k === 'N' ? g10(o[k]) : fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
-@@ -20590,7 +20618,7 @@ class Component extends DCLogic {
+@@ -20590,7 +20620,7 @@ class Component extends DCLogic {
      ev.head = [...(nGap ? ['', 'Number of gaps in sample = ' + nGap, 'note: computations for rho restarted at each gap.', ''] : []), ...(nolog ? [] : [...log, '']), ttl, '',
        H('      Source |       SS           df       MS   ', 'Number of obs', this.fmtN(nE)), H(top, 'F(' + dfM + ', ' + dfR + ')', Number.isFinite(F) ? F.toFixed(2) : '.'),
        H('       Model |' + R(ss(mss), 12) + R(dfM, 10) + R(ss(mss / dfM), 12), 'Prob > F', this.ctF4(this._E.pF(F, dfM, dfR))), H('    Residual |' + R(ss(fit.rss), 12) + R(dfR, 10) + R(ss(s2), 12), 'R-squared', this.ctF4(R2)),
@@ -411,8 +438,30 @@ index cfdf88c..8d381fc 100644
      ev.after = ['-------------+----------------------------------------------------------------', R('rho', 12) + ' |' + R(this.stataG(rho), 11)];
      ev.foot = ['Durbin–Watson statistic (original)    = ' + ev.dw0.toFixed(6), 'Durbin–Watson statistic (transformed) = ' + ev.dw.toFixed(6)];
      return this.ceFinish(s, ev, 'orcutt::cochrane.orcutt(lm(' + this.ctRName(D.dep) + ' ~ ' + this.ceRhs(D) + ', data = df))  # prais::prais_winsten for Prais–Winsten');
+diff --git a/calculator/src/app/engine.mjs b/calculator/src/app/engine.mjs
+index 156fc7c..35ac0f4 100644
+--- a/calculator/src/app/engine.mjs
++++ b/calculator/src/app/engine.mjs
+@@ -6536,7 +6536,7 @@ export function tsdFromDays(codes, to) {
+ // GM26 time-series dates end
+ 
+ // GM26 analysis engine begin
+-// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 28e89907c57c62d0) — do not edit.
++// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 447be570df08c34f) — do not edit.
+ const GMEngineFactory = function () {
+ "use strict";
+ const __m = {};
+@@ -10319,7 +10319,7 @@ register('multinomial', ctx => {
+   const dg = H.map((r, i) => r[i] > 0 ? 1 / Math.sqrt(r[i]) : 1), Vs = ginv(H.map((r, i) => r.map((v, j) => v * dg[i] * dg[j])));
+   const V = Vs.map((r, i) => r.map((v, j) => v * dg[i] * dg[j])), coef = [], se = [];
+   for (let a = 1; a < K; a++) { coef.push(Array.from({ length: p }, (_, j) => w[a * np1 + 1 + j])); se.push(Array.from({ length: p }, (_, j) => Math.sqrt(V[(a - 1) * p + j][(a - 1) * p + j]))); }
+-  need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Multinomial coefficients or standard errors are not estimable.');
++  need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Some multinomial coefficients cannot be estimated: an outcome never occurs at some value of a predictor (tabulate the outcome with each factor), or the predictors repeat one another.');
+   const zc = D.qnorm(1 - ctx.alpha / 2), rows = [];
+   for (let a = 0; a < K - 1; a++) for (let j = 0; j < p; j++) { const b = coef[a][j], s = se[a][j], z = b / s; rows.push([lev[a + 1], des.names[j], b, s, z, 2 * D.pnorm(-Math.abs(z)), b - zc * s, b + zc * s]); }
+   ctx.table('Multinomial coefficients', ['Outcome', 'Term', 'Estimate', 'SE', 'Z', 'P', 'Lower', 'Upper'], rows);
 diff --git a/calculator/src/console-models.js b/calculator/src/console-models.js
-index e1ad1d8..9ac04ca 100644
+index e1ad1d8..5774da0 100644
 --- a/calculator/src/console-models.js
 +++ b/calculator/src/console-models.js
 @@ -321,8 +321,8 @@
@@ -468,6 +517,15 @@ index e1ad1d8..9ac04ca 100644
        if ((m = /^i(\([\d\s,/]+\)|\d+)?\.(.+)$/i.exec(t))) return { v: find(m[2]), only: m[1] ? nl(m[1]) : null };
        if ((m = /^(\d+)\.(.+)$/.exec(t))) return { v: find(m[2]), only: [Number(m[1])] };
        if ((m = /^(rb?|ar|a|gw?|hw?|jw?|pw?|qw?)(\([^()]*\)|#?\d+)?\.(.+)$/i.exec(t))) {
+@@ -424,7 +425,7 @@
+       const cut = []; { let d = 0, t = ''; for (const ch of body) { if (/[({]/.test(ch)) d++; if (/[)}]/.test(ch)) d--; if (/\s/.test(ch) && !d) { if (t) cut.push(t); t = ''; } else t += ch; } if (d) throw new Error('the parentheses or braces do not match'); if (t) cut.push(t); }
+       const nameOf = t => [t.lhs.map(p => p.v).join('#'), ...t.cv.map(v => this.fvName(v))].join('#') + (t.nest ? t.nest + t.rhs.map(p => p.v).join('#') : ''), T = [];
+       for (const tk of cut) for (const t of this.czCoTerm(tk.replace(/\s*([@|]|#+)\s*/g, '$1'), find)) {
+-        for (const p of [...t.lhs, ...t.rhs]) if (!facs.includes(p.v)) throw new Error(cts.has(p.v) ? p.v + ' is continuous in the model: write c.' + p.v + ' for its slope, as in  contrast group#c.' + p.v : 'factor ' + p.v + ' not found in list of covariates');
++        for (const p of [...t.lhs, ...t.rhs]) if (!facs.includes(p.v)) throw new Error(cts.has(p.v) ? p.v + ' is continuous in the model\n(test ' + p.v + '  tests its slope;  contrast group#c.' + p.v + '  tests whether its slope differs between the groups)' : 'factor ' + p.v + ' not found in list of covariates');
+         for (const v of t.cv) if (!cts.has(v)) throw new Error('covariate ' + v + ' not found in list of covariates');
+         t.key = nameOf(t); const last = T[T.length - 1]; if (t.user && last && last.user && last.key === t.key) { last.user.push(...t.user); continue; } T.push(t);
+       }
 diff --git a/calculator/src/console-page.js b/calculator/src/console-page.js
 index 63253cb..99203fa 100644
 --- a/calculator/src/console-page.js
@@ -498,7 +556,7 @@ index 63253cb..99203fa 100644
      if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || said.has((/^note: (\S+) (?:omitted|identifies)/.exec(t) || [])[1])) };
    }
 diff --git a/calculator/src/console-post.js b/calculator/src/console-post.js
-index dac88cf..ae3fa6c 100644
+index dac88cf..a857a09 100644
 --- a/calculator/src/console-post.js
 +++ b/calculator/src/console-post.js
 @@ -106,7 +106,14 @@
@@ -622,7 +680,25 @@ index dac88cf..ae3fa6c 100644
    }
    // negative binomial (mean dispersion, NB2): Newton on (b, ln alpha), the observed information
    ceFitNB(s, sp) {
-@@ -1785,7 +1802,7 @@
+@@ -1704,7 +1721,7 @@
+     if (/^(xt(reg|logit|probit|poisson|gee|pcse|gls)|areg|qreg|mixed|newey|prais|anova)$/.test(w0)) return this.ceFail(w0 + ' is not supported by svy with vce(linearized)\n(see help svy estimation in Stata for the commands that are; here svy: takes regress, logit, logistic, probit, poisson, ologit, oprobit, mean, total and proportion)');   // build .155
+     const over = /^(mean|total)$/.test(W || '') && /,.*\bover\s*\(/i.test(cmd), page = /^(regress|logit|logistic|poisson|ologit)$/.test(W || '');
+     let eOnly = false;
+-    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here
++    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd)) && !(page && W !== 'regress' && this.ceSvyNear(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here; build .156: and a model Stata's logit would fit without a term
+     // the Tests page's method prints these; the means and totals go to e() for test and lincom, and a proportion clears the older model there
+     if (eOnly) { if (/^prop/.test(w0)) this._ceLast = { kind: 'svy', cmd: 'svy: proportion' }; if (!/^(mean|total)$/.test(W || '')) return false; }
+     if (!W) return this.ceFail('svy, ' + (PO[0] || { k: 'subpop' }).k + '(): ' + (w0 || '…') + ' is not available here (regress, logit, logistic, probit, poisson, ologit, oprobit, mean and total are). Nothing was run.');
+@@ -1724,6 +1741,8 @@
+       const r = W === 'regress' ? this.ceFitLS(s, sp) : /^o(logit|probit)$/.test(W) ? this.ceFitOrd(s, sp, W.slice(1)) : this.ceFitML(s, sp, W); return r;
+     } catch (er) { if (eOnly) return false; return this.ceFail(String(er && er.message || er)); }
+   }
++  // whether _rmcoll leaves a term out of this logit, poisson or ologit, or may do so (a year and its square)
++  ceSvyNear(cmd) { try { const D = this.ceDesign(this.ceSpecOf(cmd), { rm: true, cons: true, ycodes: true }); return D.near.length + D.close.length > 0; } catch (er) { return false; } }
+   // the design left once the rows used by the estimator are known (rows: the members with complete data): the sample, its
+   // strata and PSUs; and the variance of a sum of scores over that design
+   ceSvyDesign(o, rows) {
+@@ -1785,7 +1804,7 @@
    // build .133: what Stata says when it cannot fit a logit, poisson or ologit (r(2000) and friends); '' when it can
    cePageCheck(s, W) {
      let sp, D; try { sp = this.ceSpecOf(s); D = this.ceDesign(sp, { rm: true, cons: true }); } catch (er) { return /^no observations$/.test(String(er && er.message)) ? 'no observations' : ''; }
@@ -695,6 +771,38 @@ index 2149c94..c1778cb 100644
      const st = O.stats !== undefined ? O.stats : O.stat; if (st !== undefined && st !== true) { const keep = this._ceE, kl = this._ceLast, fst = O.stfmt === undefined ? fb : F('stfmt', g10); out.push(sep);
        const S = Ms.map(m => { this._ceE = m.e; this._ceLast = { kind: 'ce', cmd: m.e.cmd }; const o = this.cqEres(), k = this.ceIcDf(m.e); if (Number.isFinite(m.e.ll)) { o.aic = -2 * m.e.ll + 2 * k; o.bic = -2 * m.e.ll + Math.log(m.e.N) * k; } return o; }); this._ceE = keep; this._ceLast = kl;
        String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? k === 'N' ? g10(o[k]) : fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
+diff --git a/calculator/src/engine/engine.bundle.js b/calculator/src/engine/engine.bundle.js
+index 6acfa2c..30260e9 100644
+--- a/calculator/src/engine/engine.bundle.js
++++ b/calculator/src/engine/engine.bundle.js
+@@ -1,4 +1,4 @@
+-// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 28e89907c57c62d0) — do not edit.
++// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 447be570df08c34f) — do not edit.
+ const GMEngineFactory = function () {
+ "use strict";
+ const __m = {};
+@@ -3781,7 +3781,7 @@ register('multinomial', ctx => {
+   const dg = H.map((r, i) => r[i] > 0 ? 1 / Math.sqrt(r[i]) : 1), Vs = ginv(H.map((r, i) => r.map((v, j) => v * dg[i] * dg[j])));
+   const V = Vs.map((r, i) => r.map((v, j) => v * dg[i] * dg[j])), coef = [], se = [];
+   for (let a = 1; a < K; a++) { coef.push(Array.from({ length: p }, (_, j) => w[a * np1 + 1 + j])); se.push(Array.from({ length: p }, (_, j) => Math.sqrt(V[(a - 1) * p + j][(a - 1) * p + j]))); }
+-  need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Multinomial coefficients or standard errors are not estimable.');
++  need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Some multinomial coefficients cannot be estimated: an outcome never occurs at some value of a predictor (tabulate the outcome with each factor), or the predictors repeat one another.');
+   const zc = D.qnorm(1 - ctx.alpha / 2), rows = [];
+   for (let a = 0; a < K - 1; a++) for (let j = 0; j < p; j++) { const b = coef[a][j], s = se[a][j], z = b / s; rows.push([lev[a + 1], des.names[j], b, s, z, 2 * D.pnorm(-Math.abs(z)), b - zc * s, b + zc * s]); }
+   ctx.table('Multinomial coefficients', ['Outcome', 'Term', 'Estimate', 'SE', 'Z', 'P', 'Lower', 'Upper'], rows);
+diff --git a/calculator/src/engine/methods/regression.mjs b/calculator/src/engine/methods/regression.mjs
+index 3ce61d5..c6d1cfb 100644
+--- a/calculator/src/engine/methods/regression.mjs
++++ b/calculator/src/engine/methods/regression.mjs
+@@ -102,7 +102,7 @@ register('multinomial', ctx => {
+   const dg = H.map((r, i) => r[i] > 0 ? 1 / Math.sqrt(r[i]) : 1), Vs = ginv(H.map((r, i) => r.map((v, j) => v * dg[i] * dg[j])));
+   const V = Vs.map((r, i) => r.map((v, j) => v * dg[i] * dg[j])), coef = [], se = [];
+   for (let a = 1; a < K; a++) { coef.push(Array.from({ length: p }, (_, j) => w[a * np1 + 1 + j])); se.push(Array.from({ length: p }, (_, j) => Math.sqrt(V[(a - 1) * p + j][(a - 1) * p + j]))); }
+-  need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Multinomial coefficients or standard errors are not estimable.');
++  need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Some multinomial coefficients cannot be estimated: an outcome never occurs at some value of a predictor (tabulate the outcome with each factor), or the predictors repeat one another.');
+   const zc = D.qnorm(1 - ctx.alpha / 2), rows = [];
+   for (let a = 0; a < K - 1; a++) for (let j = 0; j < p; j++) { const b = coef[a][j], s = se[a][j], z = b / s; rows.push([lev[a + 1], des.names[j], b, s, z, 2 * D.pnorm(-Math.abs(z)), b - zc * s, b + zc * s]); }
+   ctx.table('Multinomial coefficients', ['Outcome', 'Term', 'Estimate', 'SE', 'Z', 'P', 'Lower', 'Upper'], rows);
 diff --git a/calculator/src/ts-simple.js b/calculator/src/ts-simple.js
 index 7207012..d54dcf0 100644
 --- a/calculator/src/ts-simple.js
@@ -723,10 +831,10 @@ index 0e92714..e666e02 100644
    await ok(c, 'logit d' + Q); const b = await val(c, '_b[year]'), ll = await val(c, 'e(ll)'); await ok(c, 'logit d x year'); near(await val(c, '_b[year]'), b, 1e-9, 'b'); near(await val(c, 'e(ll)'), ll, 1e-12, 'll');
 diff --git a/calculator/tests/part6-6s.test.mjs b/calculator/tests/part6-6s.test.mjs
 new file mode 100644
-index 0000000..b8aa184
+index 0000000..d2dbc5a
 --- /dev/null
 +++ b/calculator/tests/part6-6s.test.mjs
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,64 @@
 +// Build .156, review of the rules shared by all models: collinearity where two rules fit the one known fact, the notes about it, contrast, tables.
 +// node --test calculator/tests/part6-6s.test.mjs   Made-up data (24 units, 1996 to 2015, gaps); reference numbers from R 4.3.
 +import { test } from 'node:test';
@@ -784,4 +892,10 @@ index 0000000..b8aa184
 +test('estimates table: varlabel writes the labels out, and a number longer than its format widens its column', async () => {
 +  const c = await fresh(); await ok(c, 'label variable x "Schooling of the parents"'); await ok(c, 'regress y x i.sex'); await ok(c, 'estimates store a'); const t = await ok(c, 'estimates table a, b(%4.3f) se varlabel');
 +  assert.match(t, /^ {2}Schooling of the parents \| +0\.\d{3}$/m); assert.match(t, /^ +Constant \|/m); assert.doesNotMatch(t, /_cons|\|-?\d/); assert.match(await ok(c, 'estimates table a'), /^ +_cons \|/m);
++});
++
++test('svy: logit, poisson and ologit leave the square of a year out as logit does; svy: regress keeps it', async () => {
++  const c = await fresh(); await ok(c, 'svyset id'); for (const m of ['logit d', 'poisson k', 'ologit three']) { const t = await ok(c, 'svy: ' + m + ' x c.year##c.year'); assert.match(t, /note: c\.year#c\.year omitted because of collinearity\./, m); assert.match(t, /^c\.year#c\.year \| +0 {2}\(omitted\)$/m, m); assert.match(t, /Design df +=/, m); }
++  assert.doesNotMatch(await ok(c, 'svy: regress y x c.year##c.year'), /omitted/); await ok(c, 'svy: logit d x c.year##c.year'); const b = await val(c, '_b[x]'), s = await val(c, '_se[x]'); await ok(c, 'svy: logit d x year'); near(await val(c, '_b[x]'), b, 1e-7, 'b'); near(await val(c, '_se[x]'), s, 1e-6, 'se');
++  await ok(c, 'regress y i.arm##c.x'); await no(c, 'contrast x', /x is continuous in the model\n\(test x {2}tests its slope; {2}contrast group#c\.x {2}tests whether its slope differs/);
 +});
