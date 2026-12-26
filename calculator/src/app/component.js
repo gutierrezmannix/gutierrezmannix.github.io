@@ -17624,7 +17624,7 @@ class Component extends DCLogic {
     if (!ord) list.push({ label: '(constant)', parts: [], omit: '' });
     const coefAt = new Map(M.coefs.map((c, j) => [c.term, j])), off = ord ? (M.J || 1) - 1 : 0;
     const cols = list.map(q => { const name = !q.parts.length ? '_cons' : q.parts.map(p => p.f ? this.fvName(p.v, p.code + (q.omit === 'b' ? 'b' : '')) : (q.parts.length > 1 ? this.fvName(p.v) : p.v)).join('#');
-      const j = q.omit ? -1 : coefAt.has(q.label) ? coefAt.get(q.label) : -1; return { name, parts: q.parts, omit: q.omit || (j < 0 ? 'o' : ''), j: j < 0 ? -1 : off + j }; });
+      const j = q.omit ? -1 : coefAt.has(q.label) ? coefAt.get(q.label) : -1; return { name, parts: q.parts, omit: q.omit || (j < 0 ? 'o' : ''), ...(j < 0 && (M.omitted || []).some(o => o.why === 'empty' && o.term === q.label) ? { empty: true } : {}), j: j < 0 ? -1 : off + j }; });   // build .156: an empty cell, for estimates table
     if (ord) (M.cuts || []).forEach((c, k) => cols.push({ name: '/cut' + (k + 1), parts: null, cut: k, omit: '', j: k }));
     const P = cols.length, b = new Float64Array(P), Vsrc = ord ? M.cov : M.V, V = Array.from({ length: P }, () => new Float64Array(P));
     const val = j => ord ? (j < off ? M.cuts[j].b : M.coefs[j - off].b) : M.coefs[j].b;

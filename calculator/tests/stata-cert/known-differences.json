@@ -170,9 +170,26 @@
  },
  "part6": {
   "why": "The Stata 19 run of part 6, panel data (23 December 2026), step by step, as for part 5. tests/stata-cert-part6.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
-  "numbers": {},
-  "exact": {},
-  "lines": {},
+  "numbers": {
+   "R-hausman-2:4": "Convergence tolerance of mlogit: R's glm on the same 338 rows gives .45910723582 for male, as printed here.",
+   "R-hausman-2:5": "The same mlogit fit, stopped a little early by Stata: .4591072 in R and here, .4591074 in Stata.",
+   "S6-year2:6": "Convergence tolerance of xtlogit's adaptive quadrature: ln(sigma2_u) and what follows from it differ in the 6th digit.",
+   "S6-year2:9": "The matrix of the two-way clusters has the eigenvalues -5.4e8, -.001 and 2e-13 (worked out with 50 digits), so its positive part is lost in rounding: the standard errors Stata prints are that rounding, and the calculator prints 0 with a line that says so.",
+   "S6-year2:10": "Convergence tolerance: R's maximum is ln(alpha) = -2.29145968 with the standard error .46173123, as printed here.",
+   "S6-154-mixed:0": "The variance of the constant goes to 0 (R's lme4 gives the same log likelihood with it at 0): Stata stops at 4.76e-06, the calculator at the bound.",
+   "S6-154-mixed:1": "Convergence tolerance: R's lme4 gives 34336.8625, -17.4146518 and 9.7649208, as printed here to 5 digits; the slope on uncentred years makes Stata stop early.",
+   "S6-154-mixed:3": "Convergence tolerance: R's lme4 gives 42.6618796 and 9.7639347, as printed here.",
+   "S6-154-mixed:4": "Convergence tolerance: R's lme4 gives 42.6227479, .3358471 and 9.7649208, as printed here."
+  },
+  "exact": {
+   "S6-year2:9": "The same rounding: Stata's standard errors are not reproducible.",
+   "S6-year2:10": "Convergence tolerance of nbreg, as for its printed numbers.",
+   "S6-year2:6": "Convergence tolerance of xtlogit, as for its printed numbers."
+  },
+  "lines": {
+   "S6-year2:9": "The three coefficient rows, whose standard errors are rounding in Stata and 0 here.",
+   "S6-154-mixed:0": "The row of var(_cons): 4.76e-06 with a standard error in Stata, 0 without one here."
+  },
   "refused": {},
   "accepted": {}
  }
