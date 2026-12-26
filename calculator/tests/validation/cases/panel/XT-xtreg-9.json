@@ -13,6 +13,19 @@
     "generate county = runiformint(1,3200)",
     "xtreg ln_w age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure not_smsa south, fe absorb(county)"
   ],
-  "status": "gap",
-  "note": "xtreg, fe absorb() is refused by name. The example also draws county at random with runiformint()."
+  "status": "ok",
+  "random": true,
+  "note": "county is drawn at random with runiformint(), so only what does not depend on it is compared: the sample. The numbers of absorb() are checked in S6-dkraay:4 (the Stata 19 run) and tests/part6-6a.test.mjs.",
+  "expect": [
+    {
+      "after": 3,
+      "values": {
+        "Number of obs": "28,093",
+        "Number of groups": "4,699",
+        "min": "1",
+        "avg": "6.0",
+        "max": "15"
+      }
+    }
+  ]
 }

@@ -12,7 +12,7 @@
     "xtreg ln_w grade age c.age#c.age ttl_exp c.ttl_exp#c.ttl_exp tenure c.tenure#c.tenure 2.race not_smsa south, cre"
   ],
   "status": "ok",
-  "note": "The numbers are those of the Stata 19 log of this command (the manual prints the same). NOT compared: corr(xit_vars*b, xt_means*γ), 0.3941 in Stata. The formula the manual gives, corr(x_it b, xbar_i γ) over the observations, is 0.3502 here (checked in R), and no variant tried gives Stata's number.",
+  "note": "The numbers are those of the Stata 19 log of this command (the manual prints the same). corr(xit_vars*b, xt_means*γ) = 0.3941 is the correlation of x_it b with the plain sum of the panel means of all the predictors, γ left out (build .156); the manual's formula gives 0.3502, which the console says under the table.",
   "expect": [
     {
       "after": 1,
@@ -27,7 +27,8 @@
         "max": "15",
         "Wald chi2(10)": "5984.86",
         "Prob > chi2": "0.0000",
-        "chi2(8)": "151.6234"
+        "chi2(8)": "151.6234",
+        "corr(xit_vars*b, xt_means*γ)": "0.3941"
       },
       "rows": {
         "grade": [
