@@ -63,9 +63,10 @@ The map redraws as you change anything. Below it are:
 
 ### Small samples
 
-Each area shows its number of observations (*n*) when you hover over it, and in the data table. When the data has
-several rows per area, areas with fewer than 30 observations are hatched: *value not reliable*. You can change the
-threshold. For municipalities the page also says that surveys are usually designed for state or national results. In
+Each area shows its number of observations (*n*) when you hover over it, and in the data table. The map itself says
+nothing about it: many maps rightly have few observations per area, for example all the deputies of each state. When
+the data has several rows per area, *Customize → Labels → Mark areas with few observations* puts dots on the areas with
+fewer than 30 observations and adds a note under the map. You can change the number and the text. For municipalities the page also says that surveys are usually designed for state or national results. In
 the CONEVAL file (25,643 rows), most municipalities have very few people, and many have none.
 
 ### Drawing
@@ -80,6 +81,7 @@ the CONEVAL file (25,643 rows), most municipalities have very few people, and ma
   go into boxes: Alaska, Hawaii and Puerto Rico, the Canary Islands, the Azores and Madeira, the Galápagos.
 - **Borders:** each border is drawn once. Lines between areas are white. State borders are dark over municipalities.
   The outline is gray.
+- **Areas without data** are gray with diagonal lines, so that they are not taken for the lightest color of the scale.
 
 ## Where the boundaries come from
 

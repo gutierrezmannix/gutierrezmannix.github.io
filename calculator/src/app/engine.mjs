@@ -4822,7 +4822,7 @@ function mlDraw(C, M) {
   else if (method === 'continuous') { ramp = mlRamp(scheme === 'chart' || !ML_SCHEMES[scheme] ? (C.pal[0] || '#2E7D58') : ML_SCHEMES[scheme] === 'div' ? '#2E7D58' : ML_SCHEMES[scheme], 9, !!o.reverse, scheme === 'diverging', C.pal); }
   else { breaks = mlBreaks(vals, method, k, o.breaks); ramp = mlRamp(scheme === 'chart' || !ML_SCHEMES[scheme] ? (C.pal[0] || '#2E7D58') : ML_SCHEMES[scheme] === 'div' ? '#2E7D58' : ML_SCHEMES[scheme], breaks.length + 1, !!o.reverse, scheme === 'diverging', C.pal); }
   const vmin = vals.length ? Math.min(...vals) : 0, vmax = vals.length ? Math.max(...vals) : 1;
-  const noData = o.noData || '#E4DFD5';
+  const noData = o.noData || '#EAEAEA', without = fi => (isCat ? M.cats[fi] == null || M.cats[fi] === '' : !(M.values && typeof M.values[fi] === 'number' && isFinite(M.values[fi])));
   const classOf = v => { let i = 0; while (i < breaks.length && v > breaks[i] + 1e-12 * Math.abs(breaks[i])) i++; return i; };
   const colorOf = fi => {
     if (isCat) { const c = M.cats[fi]; if (c == null || c === '') return noData; const j = catKeys.indexOf(c); return C.col(c, j); }
@@ -4857,7 +4857,9 @@ function mlDraw(C, M) {
   const pathOf = (fi, P) => P.rings.map(r => line(fi, r, true)).join('');
   const parts = [head.markup], plot = [], clip = (o.clipId || 'ml') + '-c';
   C.defs.push(`<clipPath id="${clip}"><rect x="24" y="${T}" width="${PW}" height="${PH}"/></clipPath>`);
-  if (minN) C.defs.push(`<pattern id="${clip}-h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#1A1711" stroke-width="1.1" stroke-opacity=".5"/></pattern>`);
+  // build .158: an area without data is gray with diagonal lines, so that it is not taken for the lightest color of the scale; few observations (when asked) are dots
+  C.defs.push(`<pattern id="${clip}-n" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${noData}"/><line x1="2.5" y1="0" x2="2.5" y2="5" stroke="#8F8F8F" stroke-width="1"/></pattern>`);
+  if (minN) C.defs.push(`<pattern id="${clip}-h" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="1.05" fill="#1A1711" stroke="#FFFFFF" stroke-width=".55"/><circle cx="6.75" cy="6.75" r="1.05" fill="#1A1711" stroke="#FFFFFF" stroke-width=".55"/></pattern>`);
   const many = fis.length > 400, ownStroke = G.kind !== 'topo';
   const label = fi => (M.names && M.names[fi]) || '';
   const fmtV = v => C.vfmt(v, M.pct);
@@ -4866,7 +4868,7 @@ function mlDraw(C, M) {
     if (!shown(fi)) continue; const fp = PJ.featPolys.get(fi) || []; let d = '';
     for (const P of fp) { if (LY.inCore && !frames.has(fi) && !LY.inCore.has(P)) continue; const pxA = P.area * (frames.has(fi) ? frames.get(fi).s * frames.get(fi).s : sc * sc); if (pxA < 0.15 && fp.length > 1) continue; d += pathOf(fi, P); }
     if (!d) continue; const fc = colorOf(fi);
-    plot.push(`<path d="${d}" fill="${fc}" fill-rule="evenodd" stroke="${ownStroke ? '#FFFFFF' : fc}" stroke-width="${ownStroke ? (many ? 0.3 : 0.7) : 0.35}" stroke-linejoin="round"><title>${cbEsc(tip(fi))}</title></path>`);
+    plot.push(`<path d="${d}" fill="${without(fi) ? `url(#${clip}-n)` : fc}" fill-rule="evenodd" stroke="${ownStroke ? '#FFFFFF' : fc}" stroke-width="${ownStroke ? (many ? 0.3 : 0.7) : 0.35}" stroke-linejoin="round"><title>${cbEsc(tip(fi))}</title></path>`);
     const n = M.n ? M.n[fi] : null; if (minN && n != null && n < minN && M.values && isFinite(M.values[fi])) plot.push(`<path d="${d}" fill="url(#${clip}-h)" fill-rule="evenodd" pointer-events="none"/>`);
   }
   // borders, each drawn once: between areas (white), between larger areas (dark), the outline (gray); none inside a group
@@ -4929,12 +4931,12 @@ function mlDraw(C, M) {
       }
     }
     const nx = 24 + Math.min(PW - 110, (method === 'continuous' ? Math.min(320, PW * 0.5) : Math.min(110, (PW - 120) / ramp.length) * ramp.length) + 22);
-    parts.push(`<rect x="${nx}" y="${ly}" width="13" height="13" fill="${noData}" stroke="#CFC7B8"/>`, C.T(nx + 19, ly + 11, 'No data', `fill="${CBC.mut}"`, C.F.leg));
+    parts.push(`<rect x="${nx}" y="${ly}" width="13" height="13" fill="url(#${clip}-n)" stroke="#8F8F8F" stroke-width=".6"/>`, C.T(nx + 19, ly + 11, 'No data', `fill="${CBC.mut}"`, C.F.leg));
     ly += 46;
   }
   const hatched = minN && !isCat && fis.some(fi => shown(fi) && M.n && M.n[fi] != null && M.n[fi] < minN && M.values && isFinite(M.values[fi]));
   res0.hatched = hatched;
-  if (hatched) { parts.push(`<rect x="24" y="${ly - 6}" width="13" height="13" fill="url(#${clip}-h)" stroke="#CFC7B8"/>`, C.T(43, ly + 5, 'Fewer than ' + minN + ' observations: value not reliable', `fill="${CBC.mut}"`, C.F.leg)); }
+  if (hatched) { parts.push(`<rect x="24" y="${ly - 6}" width="13" height="13" fill="url(#${clip}-h)" stroke="#CFC7B8"/>`, C.T(43, ly + 5, o.fewText || 'Fewer than ' + minN + ' observations', `fill="${CBC.mut}"`, C.F.leg)); }
   parts.push(cbFoot(C, M, W, H).markup);
   const table = fis.map(fi => [label(fi), M.codes ? M.codes[fi] : '', isCat ? M.cats[fi] : (M.values ? M.values[fi] : null), M.n ? M.n[fi] : null]);
   const res = cbSvg(C, W, H, parts, M);
@@ -6536,7 +6538,7 @@ export function tsdFromDays(codes, to) {
 // GM26 time-series dates end
 
 // GM26 analysis engine begin
-// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 447be570df08c34f) — do not edit.
+// GENERATED by tools/engine/bundle.mjs from src/engine (source hash 8d82f284852f36c9) — do not edit.
 const GMEngineFactory = function () {
 "use strict";
 const __m = {};
@@ -8568,7 +8570,10 @@ function zeroinfl(X, Z, Y, offx, offz, dist, opts = {}) {
   let start;
   if (conv0 === 0) start = [...glmCoef(X, Y, families.poisson(), offx), ...sz, ...(nb ? [0] : [])];
   else start = [...(tfit ? tfit.par.slice(0, kx) : lmstart), ...sz, ...(nb ? [tfit && tfit.par.length > kx ? tfit.par[kx] : 0] : [])];
-  const fit = optimBFGS(start, p => ll(p), grad, { ...ctl, hessian: true }), warnings = [];
+  let fit = optimBFGS(start, p => ll(p), grad, { ...ctl, hessian: true }), from = 0; const warnings = [];
+  // build .158: the likelihood can have more than one maximum, and pscl's start can lead to a lower one (every zero a structural zero).
+  // The console's fit tries few structural zeros too, and the starts it is given, and keeps the best
+  if (opts.polish) [[...start.slice(0, kx), -3, ...new Array(kz - 1).fill(0), ...start.slice(kx + kz)], ...(opts.starts || [])].forEach((st, i) => { let f = null; try { f = optimBFGS(st, p => ll(p), grad, { ...ctl, hessian: true }); } catch (e) { f = null; } if (f && f.convergence === 0 && Number.isFinite(f.value) && f.value > fit.value + 1e-5) { fit = f; from = i + 1; } });
   if (fit.convergence > 0) warnings.push('optimization failed to converge');
   // build .147: opts.polish (the console's zinb / zip, in Stata's layout) — Newton steps from pscl's optimum on the analytic
   // gradient, to the maximum Stata's ml reports (pscl's BFGS stops within reltol, a few units in the 6th digit away)
@@ -8590,7 +8595,7 @@ function zeroinfl(X, Z, Y, offx, offz, dist, opts = {}) {
   const se = vc ? vc.map((r, i) => Math.sqrt(r[i])) : new Array(start.length).fill(NaN);
   const coefc = fit.par.slice(0, kx), coefz = fit.par.slice(kx, kx + kz), theta = nb ? Math.exp(fit.par[kx + kz]) : null;
   const etax = xb(X, coefc, offx), etaz = xb(Z, coefz, offz), fitted = Y.map((_, i) => (1 - logitInv(etaz[i])) * Math.exp(etax[i]));
-  return { kind: 'zeroinfl', n, nobs: n, coefc, coefz, theta, seC: [...se.slice(0, kx), ...(nb ? [se[kx + kz]] : [])], seZ: se.slice(kx, kx + kz), nb, loglik: fit.value, df: start.length, converged: fit.convergence < 1, fitted, warnings, iterations: fit.counts };
+  return { kind: 'zeroinfl', n, nobs: n, coefc, coefz, theta, seC: [...se.slice(0, kx), ...(nb ? [se[kx + kz]] : [])], seZ: se.slice(kx, kx + kz), nb, loglik: fit.value, df: start.length, converged: fit.convergence < 1, fitted, warnings, iterations: fit.counts, from };
 }
 
 return { digamma, glmNB, hurdle, logitInv, logitMuEta, nbFamily, thetaML, trigamma, zeroinfl };
@@ -11247,7 +11252,10 @@ register(['mixed', 'glmm'], ctx => {
       }
       return { ...opt, par, value: val };
     };
-    const stage2 = (family, lp0, start, xst, xt) => { const s2 = glmerStage2(S, family, lp0); let opt = nelderMead(s2.f, start, lowerAll, xst, xt); if (opt.status === 'evals') { ctx.warn('failure to converge in 10000 evaluations'); ctx.warn('convergence code 4 from Nelder_Mead: failure to converge in 10000 evaluations'); } if (checkConv(deriv12(s2.f, opt.par, opt.value), opt.par, lower, ntheta).some(m => /failed to converge with max/.test(m))) opt = polish(s2.f, opt); return { opt, s2, family }; };
+    const stage2 = (family, lp0, start, xst, xt) => { const s2 = glmerStage2(S, family, lp0); let opt = nelderMead(s2.f, start, lowerAll, xst, xt); if (opt.status === 'evals') { ctx.warn('failure to converge in 10000 evaluations'); ctx.warn('convergence code 4 from Nelder_Mead: failure to converge in 10000 evaluations'); } if (checkConv(deriv12(s2.f, opt.par, opt.value), opt.par, lower, ntheta).some(m => /failed to converge with max/.test(m))) opt = polish(s2.f, opt);
+      // build .158: a singular fit with a random slope (correlation -1 or 1) can stop at a poor point of the edge: search again from there, and from no slope
+      if (q > 1 && lower.some((lo, i) => lo === 0 && opt.par[i] < 1e-4)) for (let k = 0; k < 6; k++) { const v0 = opt.value; for (const from of k ? [opt.par] : [opt.par, opt.par.map((v, i) => (i < ntheta ? (lower[i] === 0 ? Math.max(v, 0.1) : 0) : v))]) { const o = polish(s2.f, nelderMead(s2.f, from, lowerAll, xst, xt)); if (o.value < opt.value) opt = o; } if (v0 - opt.value < 1e-7) break; }
+      return { opt, s2, family }; };
     const finish = r => {
       let par = r.opt.par; const derivs = deriv12(r.s2.f, par, r.opt.value), msgs = checkConv(derivs, par, lower, ntheta);
       if (r.boundary) { const pp = par.slice(); lower.forEach((lo, i) => { if (lo === 0 && par[i] > 0 && par[i] < 1e-5) { const tp = pp.slice(); tp[i] = 0; if (r.s2.f(tp) < r.opt.value) pp[i] = 0; } }); par = pp; r.opt.value = r.s2.f(par); }

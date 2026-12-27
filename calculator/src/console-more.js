@@ -395,6 +395,7 @@
     run(() => {
       this._cqMute--; const noi = l => l.slice(n0).filter(d => d.noi); if (kind === 'q') this._cqQuiet--; if (kind === 'c') this._cqDispBuf = '';
       const S = this.state, base = (S.cpErrs || []).slice(0, e0), added = (S.cpErrs || []).slice(e0), errs = added.filter(e => e.kind === 'err'), patch = {}, echo = { at: n0, cmd: shown, msg: '', kind: 'note', run: rid, typed: rtx };
+      if (kind === 'q' || !noisy) { const r = this.crQuiet(S.conLog.slice(n0).filter(d => !d.noi), added); if (r) echo.r = r; }   // build .158: what it does to the data and the models, for the R script
       if (kind === 'c') { this._cqRc = errs.length ? this._cqRc || this.exRc(errs[0].msg) : 0; this._cqErrN = k0; }
       if (kind === 'q') { patch.conLog = [...S.conLog.slice(0, n0), ...noi(S.conLog)]; patch.cpErrs = [...base, echo, ...errs.map(e => Object.assign({}, e, { at: n0 }))]; }
       else if (!noisy) { patch.conLog = [...S.conLog.slice(0, n0), ...noi(S.conLog)]; patch.cpErrs = [...base, echo]; }
@@ -544,7 +545,7 @@
     try { this._raw = { names: ['row', 'col'], labels: ['', ''], cols: [{ k: 'n', a: rr }, { k: 'n', a: cc }], n, vlabs: Object.create(null) }; this._memo = {}; this.state.treat = {}; this.state.cols = [0, 1].map(i => this._E.profileCol(this._raw, i)); res = this.tqTab2('row', 'col', null, { kind: 'fw', a: ww }, O); }
     finally { this._raw = keep; this._memo = keepMemo; this.state.cols = keepCols; this.state.treat = keepTreat; }
     if (res.error) return res.error;
-    return this.tqDone(s, res.tbl, res.r, '', 'm <- matrix(c(' + rows.flat().join(', ') + '), nrow = ' + nR + ', byrow = TRUE)' + (O.chi2 ? '\nchisq.test(m, correct = FALSE)' : '\naddmargins(m)') + (O.exact ? '\nfisher.test(m)' : ''));
+    return this.tqDone(s, res.tbl, res.r, '', this.crTab2('', '', O, '', '', 'matrix(c(' + rows.flat().join(', ') + '), nrow = ' + nR + ', byrow = TRUE)'));
   }
   // build .133: what Stata's tsset / xtset print (time range, delta, gaps, panel balance), for the console log
   cqTsText(t, u) {
@@ -694,7 +695,7 @@
         if (O.missing) return fail('proportion, missing is not available here. Nothing was run.');
         // build .132: over(g [h]) — each group's proportions, as Stata's proportion, over()
         const ov = O.over ? list(String(O.over).trim().split(/\s+/)) : []; if (O.over && (!ov.length || O.over === true)) return fail('proportion, over() needs a variable');
-        this.cqPrint(s, this.cqProportion(vars, mk, lv.a, !!O.percent, ov), vars.map(v => ov.length ? 'prop.table(table(' + rcode(v) + ', interaction(' + ov.map(rcode).join(', ') + ')), 2)' : 'prop.table(table(' + rcode(v) + '))').join('\n')); return ok();
+        this.cqPrint(s, this.cqProportion(vars, mk, lv.a, !!O.percent, ov), this.crIf(this.crProportion(vars, ov, !!O.percent, lv.a), P.ifs)); return ok();
       }
       case 'ci': case 'cii': return this.cqCi(s, w0, T, O, maskOf, list, fail, ok);
       case 'sdtest': return this.cqSdtest(s, T, O, maskOf, list, fail, ok);
@@ -745,7 +746,7 @@
         if (w0 === 'ereturn') { const e = this.cqEres(), ke = Object.keys(e); if (!ke.length) return fail('no model results in memory — run regress, logit, poisson … first');
           return this.tqEreturn(s, e, ok); }
         const out = this.tqRetList('r', this._cpR || {});
-        this.cqPrint(s, out.join('\n'), '# r(): in R, keep the result object, e.g. s <- summary(x)'); return ok();
+        this.cqPrint(s, out.join('\n'), this.crRet() || '# r(): R has no such list; a call returns its numbers, e.g. s <- summary(x); s[["Mean"]]'); return ok();
       }
       case 'kdensity': case 'kdens': {
         if (T.length !== 1) return fail('kdensity takes one variable'); const v = list(T)[0]; if (raw.cols[raw.names.indexOf(v)].k !== 'n') return fail(v + ' is not numeric');
@@ -818,7 +819,7 @@
     out.push('-'.repeat(TW)); return out.join('\n');
   }
   cqCi(s, w0, T, O, maskOf, list, fail, ok) {
-    const E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), lv = this.cqLevel(O); if (lv.err) return fail(lv.err);
+    const ifs = this.cxSplit(s).ifs, E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), lv = this.cqLevel(O); if (lv.err) return fail(lv.err);
     let kind = 'means', toks = T; if (T[0] && /^(mean|means|prop|propo|propor|proport|proporti|proportio|proportion|proportions|var|vari|varia|varian|varianc|variance|variances|pois|poiss|poisso|poisson)$/i.test(T[0])) { kind = /^m/i.test(T[0]) ? 'means' : /^p(r|$)/i.test(T[0]) && !/^pois/i.test(T[0]) ? 'props' : /^v/i.test(T[0]) ? 'vars' : 'pois'; toks = T.slice(1); }
     if (O.binomial || O.b) kind = 'props';
     if (w0 === 'cii') return this.cqCii(s, kind, toks, O, lv, fail, ok);
@@ -828,7 +829,7 @@
       for (const v of vars) { const a = this.cxNum(v, mk); const x = a ? Array.from(a).filter(Number.isFinite) : [], n = x.length; if (n < 2) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(n, 11)); continue; }
         const m = x.reduce((u, z) => u + z, 0) / n, va = x.reduce((u, z) => u + (z - m) ** 2, 0) / (n - 1), [lo, hi] = this.cqVarCi(n, va, 0, false, sdo, lv);
         rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(n), 11) + R(G(sdo ? Math.sqrt(va) : va), 14) + R(G(lo), 15) + R(G(hi), 12)); }
-      this.cqPrint(s, ['    Variable |        Obs' + (sdo ? '      Std. dev.' : '      Variance ') + '      [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(52), ...rows].join('\n'), vars.map(v => 'x <- na.omit(df$' + v + '); ' + (sdo ? 'sqrt(' : '') + '(length(x) - 1) * var(x) / qchisq(c(' + (1 - lv.a / 2) + ', ' + lv.a / 2 + '), length(x) - 1)' + (sdo ? ')' : '')).join('\n')); return ok(); }
+      this.cqPrint(s, ['    Variable |        Obs' + (sdo ? '      Std. dev.' : '      Variance ') + '      [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(52), ...rows].join('\n'), this.crIf(vars.map(v => 'x <- na.omit(df$' + this.cdRq(v) + ')\n' + this.crVarI('length(x)', 'var(x)', 0, false, sdo, lv.a)).join('\n'), ifs)); return ok(); }
     const vars = list(toks); if (!vars.length) return fail('ci needs a variable'); const mk = maskOf(), rows = [], lvl = +lv.lv.toFixed(2);
     // build .122: ci means, poisson / exposure(): Stata's exact Poisson interval for the rate (total count / exposure), from
     // gamma quantiles; a zero count gives the one-sided upper bound, starred. It printed the t interval before.
@@ -845,7 +846,7 @@
         rows.push(R(this.abbr(v, 12), 12) + ' |' + R(ex ? G(Ex) : this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(lo), 16) + R(G(hi), 12) + (S === 0 ? '*' : ''));
       }
       this.cqPrint(s, [' '.repeat(60) + 'Poisson exact', '    Variable |   Exposure        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(63), ...rows, ...(star ? ['(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval'] : [])].join('\n'),
-        vars.map(v => 'x <- na.omit(df$' + v + '); poisson.test(sum(x), ' + (O.exposure ? 'sum(df$' + O.exposure + '[!is.na(df$' + v + ')])' : 'length(x)') + ', conf.level = ' + (1 - lv.a) + ')$conf.int   # exact, as Stata').join('\n'));
+        this.crIf(vars.map(v => 'd <- na.omit(' + this.crCols([v, ...(O.exposure ? [list([String(O.exposure)])[0]] : [])]) + '); k <- sum(d[[1]]); t <- ' + (O.exposure ? 'sum(d[[2]])' : 'nrow(d)') + '; i <- poisson.test(k, t, conf.level = ' + this.crNum(1 - lv.a) + ')$conf.int   # exact\nc(exposure = t, mean = k / t, SE = sqrt(k) / t, lower = i[1], upper = i[2])').join('\n'), ifs));
       return ok();
     }
     const head = kind === 'props' ? [(O.wald ? ' '.repeat(65) + 'Wald' : O.wilson ? ' '.repeat(64) + 'Wilson' : O.agresti ? ' '.repeat(60) + 'Agresti–Coull' : O.jeffreys ? ' '.repeat(63) + 'Jeffreys' : ' '.repeat(60) + 'Binomial exact'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]'] : ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]'];
@@ -859,7 +860,7 @@
     }
     if (rows.some(r => /\*$/.test(r))) rows.push('', '(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval');
     const tbl = [...head, '-------------+---------------------------------------------------------------', ...rows].join('\n');
-    this.cqPrint(s, tbl, kind === 'means' ? vars.map(v => 't.test(df$' + v + ', conf.level = ' + (1 - lv.a) + ')$conf.int').join('\n') : vars.map(v => 'binom.test(sum(df$' + v + ', na.rm = TRUE), sum(!is.na(df$' + v + ')), conf.level = ' + (1 - lv.a) + ')$conf.int').join('\n')); return ok();
+    this.cqPrint(s, tbl, this.crIf(kind === 'means' ? this.crCiF(lvl) + '\nt(sapply(' + this.crCols(vars) + ', function(x) ci(as.numeric(x))))' : vars.map(v => this.crPropI('sum(df$' + this.cdRq(v) + ', na.rm = TRUE)', 'sum(!is.na(df$' + this.cdRq(v) + '))', O, lv.a)).join('\n'), ifs)); return ok();
   }
   // build .132: interval for a variance (or, with sd, a standard deviation): chi-squared, or Bonett (2006) given the kurtosis
   cqVarCi(n, v, k, bon, sdo, lv) {
@@ -874,15 +875,15 @@
     if ((kind === 'means' && (O.poisson || O.exposure)) || kind === 'pois') { if (x.length !== 2) return fail('cii means #exposure #events, poisson'); const [ex, S] = x; if (!(ex > 0 && S >= 0)) return fail('#exposure must be positive and #events 0 or more');
       const qg = (pr, a) => { if (a <= 0) return 0; let lo = 0, hi = a + 60 * Math.sqrt(a) + 60; for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (1 - E.pChi2(2 * mid, 2 * a) < pr) lo = mid; else hi = mid; } return (lo + hi) / 2; };
       const m = S / ex, se = Math.sqrt(S) / ex, lo = S > 0 ? qg(lv.a / 2, S) / ex : 0, hi = qg(1 - lv.a / 2, S + 1) / ex;
-      this.cqPrint(s, [' '.repeat(60) + 'Poisson exact', '    Variable |   Exposure        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(63), '             |' + R(G(ex), 11) + R(G(m), 12) + R(G(se), 12) + R(G(lo), 16) + R(G(hi), 12) + (S === 0 ? '*' : ''), ...(S === 0 ? ['(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval'] : [])].join('\n'), 'poisson.test(' + S + ', ' + ex + ', conf.level = ' + (1 - lv.a) + ')$conf.int   # exact, as Stata'); return ok(); }
+      this.cqPrint(s, [' '.repeat(60) + 'Poisson exact', '    Variable |   Exposure        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(63), '             |' + R(G(ex), 11) + R(G(m), 12) + R(G(se), 12) + R(G(lo), 16) + R(G(hi), 12) + (S === 0 ? '*' : ''), ...(S === 0 ? ['(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval'] : [])].join('\n'), 'k <- ' + S + '; t <- ' + ex + '; i <- poisson.test(k, t, conf.level = ' + this.crNum(1 - lv.a) + ')$conf.int   # exact\nc(exposure = t, mean = k / t, SE = sqrt(k) / t, lower = i[1], upper = i[2])'); return ok(); }
     // cii variances #obs #variance (#sd with sd): the chi-squared interval, or Bonett's (2006) with bonett and the kurtosis
     if (kind === 'vars') { const bon = !!(O.bonett || O.bon || O.bone || O.bonet); if (x.length !== (bon ? 3 : 2)) return fail(bon ? 'cii variances #obs #variance #kurtosis, bonett' : 'cii variances #obs #variance'); const [n, v0, k] = x; if (!(Number.isInteger(n) && n > 1 && v0 >= 0)) return fail('#obs must be a whole number above 1 and the variance 0 or more');
       const sdo = !!(O.sd || O.sds || O.stddev), v = sdo ? v0 * v0 : v0, [lo, hi] = this.cqVarCi(n, v, k, bon, sdo, lv);
-      this.cqPrint(s, [...(bon ? [' '.repeat(53) + 'Bonett'] : []), '    Variable |        Obs' + (sdo ? '      Std. dev.' : '      Variance ') + '      [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(52), '             |' + R(this.fmtN(n), 11) + R(G(v0), 14) + R(G(lo), 15) + R(G(hi), 12)].join('\n'), bon ? '# Bonett (2006): c = n/(n - z), se = c*sqrt((kurtosis - (n - 3)/n)/(n - 1)), exp(log(c*s^2) +/- z*se)' : 'n <- ' + n + '; v <- ' + v + '\n' + (sdo ? 'sqrt(' : '') + '(n - 1) * v / qchisq(c(' + (1 - lv.a / 2) + ', ' + lv.a / 2 + '), n - 1)' + (sdo ? ')' : '')); return ok(); }
+      this.cqPrint(s, [...(bon ? [' '.repeat(53) + 'Bonett'] : []), '    Variable |        Obs' + (sdo ? '      Std. dev.' : '      Variance ') + '      [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(52), '             |' + R(this.fmtN(n), 11) + R(G(v0), 14) + R(G(lo), 15) + R(G(hi), 12)].join('\n'), this.crVarI(n, this.crNum(v), k, bon, sdo, lv.a)); return ok(); }
     if (kind === 'means') { if (x.length !== 3) return fail('cii means #obs #mean #sd'); const [n, m, sd] = x, se = sd / Math.sqrt(n), t = E.critInv(lv.a, n - 1);
-      this.cqPrint(s, ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(m - t * se), 16) + R(G(m + t * se), 12)].join('\n'), 'm <- ' + m + '; s <- ' + sd + '; n <- ' + n + '\nm + c(-1, 1) * qt(' + (1 - lv.a / 2) + ', n - 1) * s / sqrt(n)'); return ok(); }
+      this.cqPrint(s, ['    Variable |        Obs        Mean    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(m), 12) + R(G(se), 12) + R(G(m - t * se), 16) + R(G(m + t * se), 12)].join('\n'), 'm <- ' + m + '; s <- ' + sd + '; n <- ' + n + '; h <- qt(' + this.crNum(1 - lv.a / 2) + ', n - 1) * s / sqrt(n)\nc(n = n, mean = m, SE = s / sqrt(n), lower = m - h, upper = m + h)'); return ok(); }
     if (kind === 'props') { if (x.length !== 2) return fail('cii proportions #obs #successes'); const [n, k] = x; if (!(Number.isInteger(n) && Number.isInteger(k) && k >= 0 && k <= n && n > 0)) return fail('#successes must be a whole number from 0 to #obs'); const r = this.cqPropCi(k, n, lv.a, O);
-      this.cqPrint(s, [(O.wald ? ' '.repeat(65) + 'Wald' : O.wilson ? ' '.repeat(64) + 'Wilson' : O.agresti ? ' '.repeat(60) + 'Agresti–Coull' : O.jeffreys ? ' '.repeat(63) + 'Jeffreys' : ' '.repeat(60) + 'Binomial exact'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 16) + R(G(r[1]), 12) + (r[2] || '')].join('\n'), 'binom.test(' + k + ', ' + n + ', conf.level = ' + (1 - lv.a) + ')$conf.int'); return ok(); }
+      this.cqPrint(s, [(O.wald ? ' '.repeat(65) + 'Wald' : O.wilson ? ' '.repeat(64) + 'Wilson' : O.agresti ? ' '.repeat(60) + 'Agresti–Coull' : O.jeffreys ? ' '.repeat(63) + 'Jeffreys' : ' '.repeat(60) + 'Binomial exact'), '    Variable |        Obs  Proportion    Std. err.       [' + lvl + '% conf. interval]', '-------------+---------------------------------------------------------------', '             |' + R(this.fmtN(n), 11) + R(G(k / n), 12) + R(G(Math.sqrt(k / n * (1 - k / n) / n)), 12) + R(G(r[0]), 16) + R(G(r[1]), 12) + (r[2] || '')].join('\n'), this.crPropI(k, n, O, lv.a)); return ok(); }
     return fail('cii: use  cii means #obs #mean #sd,  cii proportions #obs #successes  or  cii variances #obs #variance');
   }
   // proportion intervals: exact (Clopper–Pearson, Stata's default), Wald, Wilson, Agresti–Coull, Jeffreys
@@ -899,7 +900,7 @@
   // the regularized incomplete beta I_x(A, B) from the engine's F tail: I_x(A, B) = Ftail(2B, 2A, A(1-x)/(Bx))
   cqBetai(A, B, x) { if (x <= 0) return 0; if (x >= 1) return 1; return this._E.pF(A * (1 - x) / (B * x), 2 * B, 2 * A); }
   cqSdtest(s, T, O, maskOf, list, fail, ok) {
-    const E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), lv = this.cqLevel(O); if (lv.err) return fail(lv.err); const mk = maskOf(), lvl = +lv.lv.toFixed(2);
+    const ifs = this.cxSplit(s).ifs, E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), lv = this.cqLevel(O); if (lv.err) return fail(lv.err); const mk = maskOf(), lvl = +lv.lv.toFixed(2);
     const stat = (x, lab) => { const st = E.descNum(Float64Array.from(x), null), n = st.n, se = st.sd / Math.sqrt(n), t = E.critInv(lv.a, n - 1); return { n, sd: st.sd, line: R(this.abbr(String(lab), 8), 8) + ' |' + R(this.fmtN(n), 8) + R(G(st.mean), 12) + R(G(se), 12) + R(G(st.sd), 12) + R(G(st.mean - t * se), 12) + R(G(st.mean + t * se), 12) }; };
     const head = (w) => ['', w, '-'.repeat(78), (w === 'One-sample test of variance' || !O.by ? 'Variable' : '   Group') + ' |     Obs        Mean    Std. err.   Std. dev.   [' + lvl + '% conf. interval]', '---------+' + '-'.repeat(68)];
     const tails = (lo, hi) => [lo, hi, 2 * Math.min(lo, hi)];
@@ -908,7 +909,7 @@
       const v = list([m[1]])[0], sd0 = Number(m[2]), a = this.cxNum(v, mk); if (!a) return fail(v + ' is not numeric'); const x = Array.from(a).filter(Number.isFinite); if (x.length < 2) return fail('insufficient observations'); if (!(sd0 > 0)) return fail('the hypothesized standard deviation must be positive');
       const A = stat(x, v), df = A.n - 1, c = df * A.sd * A.sd / (sd0 * sd0), up = E.pChi2(c, df), [lo, hi, two] = tails(1 - up, up);
       this._cpR = { N: A.n, sd: A.sd, chi2: c, df, p_l: lo, p_u: hi, p: Math.min(1, two) };
-      this.cqPrint(s, [...head('One-sample test of variance'), A.line, '-'.repeat(78), '    sd = sd(' + v + ')' + ' '.repeat(Math.max(1, 42 - v.length)) + 'c = chi2 = ' + R(c.toFixed(4), 8), 'H0: sd = ' + this.cqNum(sd0) + ' '.repeat(Math.max(1, 39 - this.cqNum(sd0).length)) + 'Degrees of freedom = ' + R(df, 8), '', '    Ha: sd < ' + this.cqNum(sd0) + '                 Ha: sd != ' + this.cqNum(sd0) + '                   Ha: sd > ' + this.cqNum(sd0), ' Pr(C < c) = ' + lo.toFixed(4) + '         2*(C < c) = ' + Math.min(1, two).toFixed(4) + '           Pr(C > c) = ' + hi.toFixed(4)].join('\n'), 'var.test is two-sample; one sample: pchisq((n - 1) * var(x) / ' + sd0 + '^2, n - 1)'); return ok();
+      this.cqPrint(s, [...head('One-sample test of variance'), A.line, '-'.repeat(78), '    sd = sd(' + v + ')' + ' '.repeat(Math.max(1, 42 - v.length)) + 'c = chi2 = ' + R(c.toFixed(4), 8), 'H0: sd = ' + this.cqNum(sd0) + ' '.repeat(Math.max(1, 39 - this.cqNum(sd0).length)) + 'Degrees of freedom = ' + R(df, 8), '', '    Ha: sd < ' + this.cqNum(sd0) + '                 Ha: sd != ' + this.cqNum(sd0) + '                   Ha: sd > ' + this.cqNum(sd0), ' Pr(C < c) = ' + lo.toFixed(4) + '         2*(C < c) = ' + Math.min(1, two).toFixed(4) + '           Pr(C > c) = ' + hi.toFixed(4)].join('\n'), this.crIf(this.crSd({ v, s0: sd0 }, lvl), ifs)); return ok();
     }
     let g1, g2, l1, l2, v;
     if (O.by) { if (T.length !== 1) return fail('sdtest: use  sdtest y, by(group)'); v = list(T)[0]; const gv = list([O.by])[0], a = this.cxNum(v, mk); if (!a) return fail(v + ' is not numeric'); const groups = this.cqGroups([gv], mk).filter(x => x[0] != null); if (groups.length !== 2) return fail(groups.length > 2 ? 'more than 2 groups found, only 2 allowed' : 'only one group found'); const col = this._raw.cols[this._raw.names.indexOf(gv)].a;
@@ -920,7 +921,7 @@
     this._cpR = { N_1: A.n, N_2: B.n, sd_1: A.sd, sd_2: B.sd, F: f, df_1: d1, df_2: d2, p_l: lo, p_u: hi, p: Math.min(1, two) };
     const ratio = O.by ? 'ratio = sd(' + l1 + ') / sd(' + l2 + ')' : 'ratio = sd(' + l1 + ') / sd(' + l2 + ')';
     this.cqPrint(s, [...head('Variance ratio test'), A.line, B.line, '---------+' + '-'.repeat(68), C.line, '-'.repeat(78), '    ' + ratio + ' '.repeat(Math.max(1, 62 - ratio.length)) + 'f = ' + R(f.toFixed(4), 8), 'H0: ratio = 1' + ' '.repeat(36) + 'Degrees of freedom = ' + R(d1 + ', ' + d2, 8), '', '    Ha: ratio < 1               Ha: ratio != 1                 Ha: ratio > 1', '  Pr(F < f) = ' + lo.toFixed(4) + '         2*Pr(F ' + (f < 1 ? '<' : '>') + ' f) = ' + Math.min(1, two).toFixed(4) + '           Pr(F > f) = ' + hi.toFixed(4)].join('\n'),
-      O.by ? 'var.test(' + v + ' ~ ' + O.by + ', data = df)' : 'var.test(df$' + l1 + ', df$' + l2 + ')'); return ok();
+      this.crIf(this.crSd(O.by ? { v, by: list([O.by])[0] } : { v: l1, v2: l2 }, lvl), ifs)); return ok();
   }
   // Shapiro–Wilk W (Royston 1992, as Stata's swilk and R's shapiro.test); V = (1 − W) relative to its median under normality
   cqSwilk(x) {
@@ -1019,7 +1020,7 @@
     { const ps = P.opt.match(/punct\(\s*(?:"([^"]*)"|([^)]*))\s*\)/i); if (ps) o.punct = ps[1] !== undefined ? ps[1] : ps[2]; }
     let by = this._byCtx ? this._byCtx.vars : []; if (o.by) { if (by.length) return fail('option by() may not be combined with by'); const L = this.cxVarlist(String(o.by)); if (L.bad.length) return fail(this.cxMissing(L.bad[0])); by = L.vars; } if (by.length && !BY.includes(fn)) return fail('egen ' + fn + '() may not be combined with by');
     const vl = t => { const L = this.cxVarlist(t.replace(/,/g, ' ')); if (L.bad.length) throw new Error(this.cxMissing(L.bad[0])); if (!L.vars.length) throw new Error('varlist required'); return L.vars; }, colOf = v => raw.cols[raw.names.indexOf(v)], q = v => this.cdRq(v), lev = (c, i) => { const x = c.a[i]; return c.k === 'n' ? (Number.isFinite(x) ? x : this.exMiss(c.x ? c.x[i] : 0)) : x == null ? '' : String(x); }, isMs = x => typeof x === 'number' ? this.exMissK(x) >= 0 : x === '';
-    let out = new Float64Array(n).fill(NaN), text = null, rcode = '', ty = typ || 'float', label = '', lab = null;
+    let out = new Float64Array(n).fill(NaN), text = null, rcode = '', rwhole = '', ty = typ || 'float', label = '', lab = null;
     try {
       const mk = this.cdRows(P.ifs, P.inr), use = i => !mk || mk[i], rows = this.exRows().filter(use), num = v => { const a = this.cxNum(v, null); if (!a) throw new Error('type mismatch\n(' + v + ' is text; egen ' + fn + '() needs numbers)'); return a; };
       const vals = ex => { if (!ex) throw new Error('invalid syntax\n(' + fn + '() needs an argument)'); const r = this.stataCond(ex, { values: true, mask: mk }); if (r.error) throw new Error(r.error); if (r.str) throw new Error('type mismatch\n(egen ' + fn + '() needs a number)'); return r.vals; };
@@ -1028,7 +1029,7 @@
       const bins = a => { const B = Array.from({ length: ng }, () => []); for (const i of rows) if (Number.isFinite(a[i])) B[gi[i]].push(i); return B; }, each = (a, f) => { const V = bins(a).map(b => f(b.map(i => a[i]))); for (const i of rows) out[i] = V[gi[i]]; };
       const pct = (b, p) => b.length ? this.cxPct(E.descNum(Float64Array.from(b), null), p) : NaN, mean = b => b.length ? b.reduce((t, v) => t + v, 0) / b.length : NaN, mom = (b, k) => { const u = mean(b); return b.reduce((t, v) => t + (v - u) ** k, 0) / b.length; }, sd = b => b.length > 1 ? Math.sqrt(mom(b, 2) * b.length / (b.length - 1)) : NaN;
       const mn = b => { let z = Infinity; for (const v of b) if (v < z) z = v; return b.length ? z : NaN; }, mx = b => { let z = -Infinity; for (const v of b) if (v > z) z = v; return b.length ? z : NaN; }, P1 = d => { const p = d === undefined || d === true ? 50 : Number(d); if (!(p > 0 && p < 100)) throw new Error('p() must be between 0 and 100'); return p / 100; };
-      const RF = { mean: 'mean(v, na.rm = TRUE)', sd: 'sd(v, na.rm = TRUE)', total: 'sum(v, na.rm = TRUE)', min: 'min(v, na.rm = TRUE)', max: 'max(v, na.rm = TRUE)', median: 'quantile(v, 0.5, type = 2, na.rm = TRUE)', count: 'sum(!is.na(v))', pctile: 'quantile(v, ' + (Number(o.p || 50) / 100) + ', type = 2, na.rm = TRUE)', iqr: 'IQR(v, na.rm = TRUE, type = 2)', mad: 'median(abs(v - median(v, na.rm = TRUE)), na.rm = TRUE)', mdev: 'mean(abs(v - mean(v, na.rm = TRUE)), na.rm = TRUE)', rank: 'rank(v, na.last = "keep")', std: '(v - mean(v, na.rm = TRUE)) / sd(v, na.rm = TRUE)', pc: (o.prop ? '' : '100 * ') + 'v / sum(v, na.rm = TRUE)', skew: 'mean((v - mean(v, na.rm = TRUE))^3, na.rm = TRUE) / mean((v - mean(v, na.rm = TRUE))^2, na.rm = TRUE)^1.5', kurt: 'mean((v - mean(v, na.rm = TRUE))^4, na.rm = TRUE) / mean((v - mean(v, na.rm = TRUE))^2, na.rm = TRUE)^2' };
+      const RF = { mean: 'mean(v, na.rm = TRUE)', sd: 'sd(v, na.rm = TRUE)', total: o.missing ? 'if (all(is.na(v))) NA else sum(v, na.rm = TRUE)' : 'sum(v, na.rm = TRUE)', min: 'if (all(is.na(v))) NA else min(v, na.rm = TRUE)', max: o.missing ? 'max(v)' : 'if (all(is.na(v))) NA else max(v, na.rm = TRUE)', median: 'quantile(v, 0.5, type = 2, na.rm = TRUE)', count: 'sum(!is.na(v))', pctile: 'quantile(v, ' + (Number(o.p || 50) / 100) + ', type = 2, na.rm = TRUE)', iqr: 'IQR(v, na.rm = TRUE, type = 2)', mad: 'median(abs(v - median(v, na.rm = TRUE)), na.rm = TRUE)', mdev: 'mean(abs(v - mean(v, na.rm = TRUE)), na.rm = TRUE)', rank: 'rank(' + (o.field ? '-v' : 'v') + ', na.last = "keep"' + (o.field || o.track ? ', ties.method = "min"' : o.unique ? ', ties.method = "first"' : '') + ')', std: (o.mean !== undefined ? this.crNum(Number(o.mean)) + ' + ' : '') + (o.sd !== undefined || o.std !== undefined ? this.crNum(Number(o.sd !== undefined ? o.sd : o.std)) + ' * ' : '') + '(v - mean(v, na.rm = TRUE)) / sd(v, na.rm = TRUE)', pc: (o.prop ? '' : '100 * ') + 'v / sum(v, na.rm = TRUE)', skew: 'mean((v - mean(v, na.rm = TRUE))^3, na.rm = TRUE) / mean((v - mean(v, na.rm = TRUE))^2, na.rm = TRUE)^1.5', kurt: 'mean((v - mean(v, na.rm = TRUE))^4, na.rm = TRUE) / mean((v - mean(v, na.rm = TRUE))^2, na.rm = TRUE)^2' };
       if (fn === 'seq') { const f = o.from === undefined ? 1 : Number(o.from), b = o.block === undefined ? 1 : Number(o.block), cnt = new Int32Array(ng), size = new Int32Array(ng); for (const i of rows) size[gi[i]]++; for (const i of rows) { const g = gi[i], t = o.to === undefined ? size[g] : Number(o.to), len = Math.abs(t - f) + 1, k = Math.floor(cnt[g]++ / b) % len; out[i] = f + (t < f ? -k : k); } rcode = 'seq_len(nrow(df))   # egen seq()'; }
       else if (fn === 'mode') { const v = vl(arg)[0], c = colOf(v), str = c.k !== 'n', B = Array.from({ length: ng }, () => new Map()); for (const i of rows) { const x = lev(c, i); if (isMs(x) && !o.missing) continue; const M = B[gi[i]]; M.set(x, (M.get(x) || 0) + 1); } const V = B.map(M => { if (!M.size) return null; const hi = Math.max(...M.values()), L = [...M.entries()].filter(e => e[1] === hi).map(e => e[0]).sort((a, b) => a < b ? -1 : a > b ? 1 : 0); return L.length === 1 || o.minmode ? L[0] : o.maxmode ? L[L.length - 1] : o.nummode ? (L[Number(o.nummode) - 1] === undefined ? null : L[Number(o.nummode) - 1]) : null; }); if (str) { text = new Array(n).fill(''); for (const i of rows) text[i] = V[gi[i]] == null ? '' : V[gi[i]]; } else for (const i of rows) { const z = V[gi[i]]; out[i] = z == null || isMs(z) ? NaN : z; } rcode = 'ave(df$' + q(v) + ', FUN = function(v) as.numeric(names(which.max(table(v)))))'; }
       else if (BY.includes(fn)) { const a = fn === 'count' && (() => { const L = this.cxVarlist(arg); return !L.bad.length && L.vars.length === 1 && colOf(L.vars[0]).k !== 'n'; })() ? Float64Array.from(colOf(this.cxVarlist(arg).vars[0]).a, x => x == null || x === '' ? NaN : 1) : vals(arg);
@@ -1039,7 +1040,7 @@
         else if (fn === 'std') { const M = o.mean !== undefined ? Number(o.mean) : 0, S = o.sd !== undefined ? Number(o.sd) : o.std !== undefined ? Number(o.std) : 1; for (const b of bins(a)) { const x = b.map(i => a[i]), u = mean(x), z = sd(x); for (const i of b) out[i] = M + S * (a[i] - u) / z; } }
         else if (fn === 'rank') for (const b of bins(a)) { const idx = b.slice().sort((p, r) => o.field ? a[r] - a[p] : a[p] - a[r]); for (let k = 0; k < idx.length;) { let j = k; while (j + 1 < idx.length && a[idx[j + 1]] === a[idx[k]]) j++; for (let w = k; w <= j; w++) out[idx[w]] = o.field || o.track ? k + 1 : o.unique ? w + 1 : (k + j) / 2 + 1; k = j + 1; } }
         if (fn === 'rank') label = (o.field ? 'field ' : o.track ? 'track ' : o.unique ? 'unique ' : '') + 'rank of (' + arg + ')'; else if (fn === 'std') label = 'Standardized values of ' + arg;   // build .154: Stata's labels
-        rcode = 'ave(' + (/^[A-Za-z_]\w*$/.test(arg) ? 'df$' + q(arg) : 'with(df, ' + (this.stataCond(arg, { values: true, rOnly: true }).r || arg) + ')') + by.map(v => ', df$' + q(v)).join('') + ', FUN = function(v) ' + RF[fn] + ')'; }
+        rcode = 'ave(' + (/^[A-Za-z_]\w*$/.test(arg) ? (colOf(this.cxVarFind(arg) || arg).k === 'n' ? 'df$' + q(this.cxVarFind(arg) || arg) : 'ifelse(df$' + q(this.cxVarFind(arg) || arg) + ' %in% c("", NA), NA, 1)') : 'with(df, ' + (this.stataCond(arg, { values: true, rOnly: true }).r || arg) + ')') + by.map(v => { const c = colOf(v), na = c.k === 'n' ? rows.some(i => !Number.isFinite(c.a[i])) : false; return na ? ', factor(df$' + q(v) + ', exclude = NULL)' : ', df$' + q(v); }).join('') + ', FUN = function(v) ' + RF[fn] + ')'; }
       else if (fn === 'group' || fn === 'tag') {
         const vars = vl(arg), cs = vars.map(colOf), key = i => cs.map(c => lev(c, i)), seen = new Map(), in0 = [];
         for (const i of rows) { const k = key(i); if (!o.missing && k.some(isMs)) continue; in0.push(i); const t = k.join('\u0001'); if (!seen.has(t)) seen.set(t, { k, i }); }
@@ -1047,7 +1048,8 @@
         else { const G = [...seen.entries()].sort((a, b) => { for (let j = 0; j < cs.length; j++) { const x = a[1].k[j], y = b[1].k[j]; if (x !== y) return x < y ? -1 : 1; } return 0; }); const id = new Map(G.map((g, k) => [g[0], k + 1])); for (const i of in0) out[i] = id.get(key(i).join('\u0001')); label = 'group(' + vars.join(' ') + ')';
           if (o.autotype) ty = G.length <= 100 ? 'byte' : G.length <= 32740 ? 'int' : 'long';
           if (o.label || o.lname) { const cut = Number((String(P.opt).match(/truncate\(\s*(\d+)\s*\)/i) || [])[1]) || 0, nm = String(o.lname || (o.label === true ? gen : String(o.label).split(/[\s,]/)[0]) || gen).trim() || gen; if (this.exLabelSet(nm) && !/\breplace\b/i.test(P.opt)) throw new Error('value label ' + nm + ' already defined'); lab = { nm, map: new Map(G.map((g, k) => [k + 1, g[1].k.map((x, j) => { const L = raw.vlabs && raw.vlabs[vars[j]], mk2 = typeof x === 'number' ? this.exMissK(x) : -1; const t = typeof x !== 'number' ? x : L && L.has(mk2 > 0 ? 2147483621 + mk2 : x) ? L.get(mk2 > 0 ? 2147483621 + mk2 : x) : mk2 >= 0 ? '.' + (mk2 ? String.fromCharCode(96 + mk2) : '') : this.cqNum(x); return cut ? t.slice(0, cut) : t; }).join(' ')])) }; }
-          rcode = 'as.integer(interaction(df[c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')], drop = TRUE, lex.order = TRUE))'; }
+          const cols = 'df[c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')]', nm = rows.some(i => cs.some(c => isMs(lev(c, i))));   // build .158: missing, and text that is empty
+          rcode = 'as.integer(interaction(' + (o.missing && nm ? 'lapply(' + cols + ', ' + (cs.some(c => c.k === 's') ? 'function(v) if (is.character(v)) factor(replace(v, is.na(v), "")) else addNA(v)' : 'addNA') + ')' : nm && cs.some(c => c.k === 's') ? 'lapply(' + cols + ', function(v) replace(v, v %in% "", NA))' : cols) + ', drop = TRUE, lex.order = TRUE))'; }
       }
       else if (fn === 'cut') { const a = num(vl(arg)[0]); let cuts; if ((o.at === undefined) === (o.group === undefined)) throw new Error('either at() or group() is required'); if (o.at !== undefined) { cuts = this.cqNumlist(String(o.at).replace(/,/g, ' ')).map(Number); if (cuts.some((x, k) => k && x <= cuts[k - 1])) throw new Error('invalid numlist has elements out of order'); }
         const code = o.icodes || o.label || o.group !== undefined;
@@ -1061,14 +1063,14 @@
       else {   // the row functions
         const vars = vl(arg), miss = /miss$/.test(fn), cs = vars.map(v => { const c = colOf(v); if (c.k !== 'n') { if (fn === 'rowmiss' || (fn === 'rownonmiss' && o.strok)) return Float64Array.from(c.a, x => x == null || x === '' ? NaN : 0); if (/^row(first|last)$/.test(fn)) throw new Error('egen ' + fn + '() takes numeric variables here'); throw new Error('type mismatch\n(' + v + ' is text; egen ' + fn + '() needs numbers' + (fn === 'rownonmiss' ? ', or the option strok' : '') + ')'); } return num(v); });
         for (const i of rows) { const v = cs.map(c => c[i]).filter(Number.isFinite), k = v.length; out[i] = fn === 'rowmiss' ? cs.length - k : fn === 'rownonmiss' ? k : fn === 'rowtotal' ? (k || !o.missing ? v.reduce((t, x) => t + x, 0) : NaN) : !k ? NaN : fn === 'rowmean' ? mean(v) : fn === 'rowmin' ? mn(v) : fn === 'rowmax' ? mx(v) : fn === 'rowsd' ? sd(v) : fn === 'rowfirst' ? v[0] : fn === 'rowlast' ? v[k - 1] : pct(v, fn === 'rowmedian' ? 0.5 : P1(o.p)); }
-        const D = 'df[c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')]', A = f => 'apply(' + D + ', 1, function(v) ' + f + ')'; rcode = { rowmean: 'rowMeans(' + D + ', na.rm = TRUE)', rowtotal: 'rowSums(' + D + ', na.rm = TRUE)', rowmiss: 'rowSums(is.na(' + D + '))', rownonmiss: 'rowSums(!is.na(' + D + '))' }[fn] || A({ rowmin: 'min(v, na.rm = TRUE)', rowmax: 'max(v, na.rm = TRUE)', rowsd: 'sd(v, na.rm = TRUE)', rowfirst: 'na.omit(v)[1]', rowlast: 'tail(na.omit(v), 1)', rowmedian: 'median(v, na.rm = TRUE)', rowpctile: 'quantile(v, ' + Number(o.p || 50) / 100 + ', type = 2, na.rm = TRUE)' }[fn]);
+        const D = 'df[c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')]', A = f => 'apply(' + D + ', 1, function(v) ' + f + ')'; rcode = { rowmean: 'rowMeans(' + D + ', na.rm = TRUE)', rowtotal: 'rowSums(' + D + ', na.rm = TRUE)' + (o.missing ? ' * ifelse(rowSums(!is.na(' + D + ')) > 0, 1, NA)' : ''), rowmiss: 'rowSums(is.na(' + D + '))', rownonmiss: 'rowSums(!is.na(' + D + '))' }[fn] || A({ rowmin: 'if (all(is.na(v))) NA else min(v, na.rm = TRUE)', rowmax: 'if (all(is.na(v))) NA else max(v, na.rm = TRUE)', rowsd: 'sd(v, na.rm = TRUE)', rowfirst: 'na.omit(v)[1]', rowlast: 'tail(na.omit(v), 1)', rowmedian: 'median(v, na.rm = TRUE)', rowpctile: 'quantile(v, ' + Number(o.p || 50) / 100 + ', type = 2, na.rm = TRUE)' }[fn]);
         if (miss && !typ) ty = 'float';
       }
-      if (P.ifs || P.inr) rcode = 'ifelse(' + [P.ifs ? 'with(df, ' + (this.stataCond(P.ifs, { rOnly: true }).r || P.ifs) + ')' : '', P.inr ? 'seq_len(nrow(df)) %in% ' + this.exIn(P.inr, this.exRows().length).join(':') : ''].filter(Boolean).join(' & ') + ', ' + rcode + ', NA)   # Stata works the statistic out on these rows only';
+      if (P.ifs || P.inr) rwhole = 'i <- which(' + [P.ifs ? 'with(df, ' + (this.stataCond(P.ifs, { rOnly: true }).r || P.ifs) + ')' : '', P.inr ? 'seq_len(nrow(df)) %in% ' + this.exIn(P.inr, this.exRows().length).join(':') : ''].filter(Boolean).join(' & ') + '); d <- df[i, ]   # egen works on these rows only\ndf$' + q(gen) + ' <- ' + (text ? '""' : /^(anymatch|anycount|tag|diff)$/.test(fn) ? '0' : 'NA') + '; df$' + q(gen) + '[i] <- ' + rcode.replace(/\bdf\b(?! = )/g, 'd');
     } catch (e) { return fail(String(e && e.message || e)); }
     let miss = 0; for (const i of this.exRows()) { if (text) { if (text[i] === '') miss++; continue; } const z = this.exFit(Number.isFinite(out[i]) ? out[i] : this.exMiss(0), ty), k = this.exMissK(z); out[i] = k < 0 ? z : NaN; if (k >= 0) miss++; }
     raw.stype = raw.stype || {}; if (text) delete raw.stype[gen]; else raw.stype[gen] = ty; this.addDerivedCol(gen, text ? { k: 's', a: text } : { k: 'n', a: out }, label, 'gen'); if (lab) { this.exLabelPut(lab.nm, lab.map); this.exAttach([gen], lab.nm); } this.clearMemo();
-    this.pushLog({ t: 'stata', stata: shown, r: 'df$' + q(gen) + ' <- ' + rcode, tbl: miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', res: '' });
+    this.pushLog({ t: 'stata', stata: shown, r: rwhole || 'df$' + q(gen) + ' <- ' + rcode, tbl: miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', res: '' });
     return ok(gen + ' created');
   }
   // ---- build .111: ranksum, signrank, kwallis, prtest and bitest computed and printed as Stata does. Stata's
@@ -1096,7 +1098,7 @@
         const h0 = String(p0);   // build .132: Stata writes the hypothesized share with its leading zero (0.7)
         out.t = ['', 'One-sample test of proportion' + R('x: Number of obs = ' + R(this.fmtN(n), 8), 49), '-'.repeat(78), '             |       Mean   Std. err.                     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64),
           row('x', ph, se), '-'.repeat(78), '    p = proportion(x)' + R('z = ' + R(z.toFixed(4), 8), 57), 'H0: p = ' + h0, '', '     Ha: p < ' + h0 + '                 Ha: p != ' + h0 + '                   Ha: p > ' + h0, ...tails(z)].join('\n');
-        return out('prop.test(' + Math.round(ph * n) + ', ' + n + ', p = ' + p0 + ', correct = FALSE)   # z = sqrt(X-squared); the Wald interval is p ± z·sqrt(p(1 − p)/n)');
+        return out(this.crPr({ k: this.crNum(ph) + ' * ' + n, n, p0 }, lvl));
       }
       if (x.length === 4) {
         const n1 = N(x[0], '1'), p1 = P(n1, x[1]), n2 = N(x[2], '2'), p2 = P(n2, x[3]), d = p1 - p2, pp = (p1 * n1 + p2 * n2) / (n1 + n2);
@@ -1105,7 +1107,7 @@
           '             |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row('x', p1, s1), row('y', p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd),
           '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), '        diff = prop(x) - prop(y)' + R('z = ' + R(z.toFixed(4), 8), 46), '    H0: diff = 0', '',
           '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z)].join('\n');
-        return out('prop.test(c(' + Math.round(p1 * n1) + ', ' + Math.round(p2 * n2) + '), c(' + n1 + ', ' + n2 + '), correct = FALSE)');
+        return out(this.crPr({ k: 'c(' + this.crNum(p1) + ', ' + this.crNum(p2) + ') * c(' + n1 + ', ' + n2 + ')', n: 'c(' + n1 + ', ' + n2 + ')' }, lvl));
       }
     } catch (e) { return fail(e.message); }
     return fail('prtesti: use  prtesti #obs #p #p0   (one sample)   or   prtesti #obs1 #p1 #obs2 #p2   (two samples); add , count for counts');
@@ -1153,7 +1155,7 @@
     T.forEach((nm, j) => { const a = new Float64Array(N).fill(NaN); let m = 0; for (let i = 0; i < N; i++) { if (mk[i]) { let t = 0; for (let v = 0; v < X.length; v++) t += B[v][j] * (X[v][i] - (L.cov && !O.some(q => q[0] === 'c') ? 0 : L.mu[v])) / L.sd[v]; a[i] = t; } if (!Number.isFinite(a[i]) && (!mem || mem[i])) m++; } this.addDerivedCol(nm, { k: 'n', a }, lab + (j + 1), 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); miss.push(m); });
     this.clearMemo(); if (T.length < k) head.push('(' + (k - T.length) + (pc ? ' component' : ' factor') + (k - T.length === 1 ? '' : 's') + ' skipped)');
     const cn = B[0].map((_, j) => (pc ? 'Comp' : 'Factor') + (j + 1)), out = [...head, '', 'Scoring coefficients ' + (pc ? '' : head.mt), ...(pc ? ['    sum of squares(column-loading) = 1'] : []), '', ...this.cqMvTable(L.vars, cn, B, null, v => v.toFixed(pc ? 4 : 5), 0, pc ? 9 : 10), ...(miss[0] ? ['(' + this.fmtN(miss[0]) + ' missing value' + (miss[0] === 1 ? '' : 's') + ' generated)'] : [])], c = v => 'c(' + v.map(q => JSON.stringify(q)).join(', ') + ')';
-    return this.ceDone(s, out.map(l => l.trimEnd()).join('\n'), pc ? 'df[, ' + c(T) + '] <- predict(prcomp(df[, ' + c(L.vars) + '], scale. = ' + (L.cov ? 'FALSE' : 'TRUE') + '), df)[, 1:' + T.length + ']   # a column can have the other sign' : 'Z <- scale(df[, ' + c(L.vars) + '])\ndf[, ' + c(T) + '] <- (Z %*% solve(cor(Z), L))[, 1:' + T.length + ']   # L: the loadings of factanal() or psych::fa()', 'predict ' + T.join(' '));
+    return this.ceDone(s, out.map(l => l.trimEnd()).join('\n'), this.crMvScore(L.vars, T, { pc, cov: L.cov, center: O.some(q => q[0] === 'c'), rot: !pc && !!L.rot && !O.includes('norotated'), bart: !pc && O.some(q => q[0] === 'b'), cond: this.crCond(ifs, inm) }), 'predict ' + T.join(' '));
   }
   // Stata's sign convention for eigenvectors and loadings: each column sums to a positive number
   cqSignCols(A) { const k = A[0] ? A[0].length : 0; for (let j = 0; j < k; j++) { let s = 0; for (const r of A) s += r[j]; if (s < 0) for (const r of A) r[j] = -r[j]; } return A; }
@@ -1271,7 +1273,7 @@
     }
     if (ml && heywood && ml.df1 > 0) out.push('Note: test formally not valid because a Heywood case was encountered');
     this._cpR = { N, f: k, df_m: dfm, chi2_i: chiI, df_i: dfi, p_i: pI, evsum, ...(ml ? { ll: ml.ll, chi2_1: ml.chi1, df_1: ml.df1, aic: -2 * ml.ll + 2 * dfm, bic: -2 * ml.ll + Math.log(N) * dfm } : {}) };
-    const rCode = 'psych::fa(df[, c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')], nfactors = ' + k + ', fm = "' + ({ pf: 'pa', pcf: 'pa', ipf: 'pa', ml: 'ml' }[meth]) + '", rotate = "none")  # Stata\'s ' + MT;
+    const rCode = this.crIf(this.crFactor(vars, this._cpFaN, { meth, mine, fmax, cit: O.citerate !== undefined ? Math.max(0, Math.floor(num('citerate', 0))) : null, alt: !!O.altdivisor, blanks }), D0.P.ifs);
     this.pushLog({ t: 'stata', stata: body, r: rCode, tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ factor' });
     return true;
   }
@@ -1328,7 +1330,7 @@
     out.push('', 'Factor rotation matrix', '', ...this.cqMvTable(T.map((_, i) => 'Factor' + (i + 1)), T[0].map((_, j) => 'Factor' + (j + 1)), T, null, v => v.toFixed(4)));
     this._cpR = { r_f: k };
     if (this._ceLast && this._ceLast.kind === 'mv') this._ceLast.rot = { L: Pm.map(r => r.slice()), Phi, by: (crit === 'promax' ? 'promax(' + (O.promax === true ? 3 : Number(O.promax)) + ')' : crit) };
-    this.pushLog({ t: 'stata', stata: body, r: '# rotation of the last factor solution (' + rotT + ')', tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ rotate' });
+    this.pushLog({ t: 'stata', stata: body, r: this.crRotate({ crit, kai, oblique, pw: O.promax === undefined || O.promax === true ? 3 : Number(O.promax), g: crit === 'quartimin' || O.oblimin === true ? 0 : Number(O.oblimin), blanks, ml: !!(F.ml && F.ml.df1 > 0) }), tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ rotate' });
     return true;
   }
   cqPca(body, fail) {
@@ -1348,7 +1350,7 @@
     out.push('    ' + '-'.repeat(74), '', 'Principal components (eigenvectors)' + (blk ? '  (blanks are abs(loading)<' + String(blk).replace(/^0\./, '.') + ')' : ''), '', ...this.cqMvTable(vars, V[0].map((_, j) => 'Comp' + (j + 1)), V, { name: 'Unexplained', vals: unexp, fmt: v => Math.abs(v) < 1e-10 ? '0' : this.cqG4(v) }, v => v.toFixed(4), blk));
     this._cpR = { N, f: k, trace: tr, rho };
     this._cpFaN = null; this.cqMvLast('pca', vars, X, V, cov);   // build .154: the last estimates, for predict (and rotate no longer turns an older factor)
-    this.pushLog({ t: 'stata', stata: body, r: 'prcomp(df[, c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')], scale. = ' + (cov ? 'FALSE' : 'TRUE') + ')', tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ pca' });
+    this.pushLog({ t: 'stata', stata: body, r: this.crIf(this.crPca(vars, k, cov, blk), D0.P.ifs), tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ pca' });
     return true;
   }
   // build .142: mcc and mcci as Stata computes and prints them ([R] Epitab, Methods and formulas): McNemar's chi2,
@@ -1389,7 +1391,7 @@
       '        rel. diff.'.padEnd(19) + R(G(Pe), 9) + R(G(Pe - z * sPe), 14) + R(G(Pe + z * sPe), 11), '',
       '        odds ratio'.padEnd(19) + R(G(psi), 9) + R(b + c ? G(orL) : '.', 14) + R(Number.isFinite(orU) && b + c ? G(orU) : '.', 11) + '   (exact)'];
     this._cpR = { p_exact: pex, ub_RD_f: Pe + z * sPe, lb_RD_f: Pe - z * sPe, RD_f: Pe, ub_R_f: Pr * Math.exp(z * sLr), lb_R_f: Pr * Math.exp(-z * sLr), R_f: Pr, ub_D_f: Pd + hw, lb_D_f: Pd - hw, D_f: Pd, ub_or: b + c ? orU : NaN, lb_or: b + c ? orL : NaN, or: psi, chi2 };
-    this.pushLog({ t: 'stata', stata: body, r: 'mcnemar.test(matrix(c(' + [a, c, b, d].join(', ') + '), 2), correct = FALSE)  # Stata reports chi2 without the continuity correction', tbl: out.join('\n'), res: '' });
+    this.pushLog({ t: 'stata', stata: body, r: this.crMcc(a, b, c, d, lvl), tbl: out.join('\n'), res: '' });
     this.setState({ mfCmdOk: '✓ ' + (immediate ? 'mcci' : 'mcc') }); return true;
   }
   // build .142: estat bootstrap after bootstrap: the observed value, bias, bootstrap standard error and the intervals
@@ -1413,7 +1415,7 @@
     want.forEach((k, i) => out.push((i ? R('', 12) + ' |' + R('', 12) + R('', 11) + R('', 12) : R('_bs_1', 12) + ' |' + R(g8(est), 12) + R(G(bias), 11) + R(g8(se), 12)) + R(G(iv[k][0]), 12) + R(G(iv[k][1]), 11) + R(tag[k], 6)));
     out.push('-'.repeat(78));
     if (!O.nolegend) { const ks = want.map(k => key[k]), w = Math.max(...ks.map(k => k.indexOf(':'))); ks.forEach((k, i) => out.push((i ? '     ' : 'Key: ') + ' '.repeat(w - k.indexOf(':')) + k)); }
-    this.pushLog({ t: 'stata', stata: s, r: 'boot::boot.ci(bt, conf = ' + lvl / 100 + ', type = c(' + want.map(k => JSON.stringify({ normal: 'norm', percentile: 'perc', bc: 'bca', bca: 'bca' }[k])).join(', ') + '))', tbl: out.join('\n'), res: '' });
+    this.pushLog({ t: 'stata', stata: s, r: this.ckBootCi(want, lvl), tbl: out.join('\n'), res: '' });
     this.setState({ mfCmdOk: '✓ estat bootstrap' }); return true;
   }
   // build .142: pwmean as Stata computes it — every comparison uses the pooled variance of the one-way model (MSE,
@@ -1449,7 +1451,8 @@
     { const smp = new Uint8Array(raw.n); for (let i = 0; i < raw.n; i++) { const x = gc[i]; if (Number.isFinite(a[i]) && x != null && x !== '' && idx.has(JSON.stringify(x))) smp[i] = 1; }
       this._ceE = { cmd: 'pwmean', title: 'Pairwise comparisons of means', depvar: y, cols: L.map((x, j) => ({ name: x + (j ? '' : 'bn') + '.' + g, parts: [{ v: g, f: true, code: x }], omit: '' })), b: Float64Array.from(M), V: M.map((_, j) => Float64Array.from(M, (_2, q) => j === q ? mse / N[j] : 0)), N: NT, df_r: df, ll: NaN, ll0: NaN, rank: k, family: '', link: 'identity', sample: smp, w: null, wtype: '', vce: 'ols', vcetype: '', level: lvl, notes: [], head: [], est: true }; this._ceLast = { kind: 'ce', cmd: 'pwmean' }; }
     this._cpR = { N: NT, df_r: df, k: k, m: m };
-    const rq = MC === 'tukey' ? 'TukeyHSD(aov(' + y + ' ~ factor(' + g + '), data = df)' + (lvl !== 95 ? ', conf.level = ' + lvl / 100 : '') + ')' : MC === 'noadjust' || MC === 'bonferroni' ? 'pairwise.t.test(df$' + y + ', factor(df$' + g + '), p.adjust.method = "' + (MC === 'noadjust' ? 'none' : 'bonferroni') + '", pool.sd = TRUE)' : '# ' + ML + ' comparisons of ' + y + ' over ' + g + ' (pooled variance, as Stata\'s pwmean)';
+const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._ceE.cols.forEach((c, j) => { c.rn = 'factor(' + qg + ')' + L[j]; });   // build .158
+    const rq = this.crIf('m <- lm(' + qy + ' ~ 0 + factor(' + qg + '), data = df)   # the means of the groups, with the pooled variance\nM <- coef(m); S <- vcov(m); names(M) <- c(' + L.map(x => JSON.stringify(levLab(x))).join(', ') + ')\n' + this.crPairs({ k, df, lvl, mc: MC, base, lab: levLab(L[base]), show: !!show, means: O.cimeans || grp }), P.ifs);
     this.pushLog({ t: 'stata', stata: body, r: rq, tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ pwmean' });
     return true;
   }
@@ -1459,7 +1462,7 @@
     const mk = this.cxMaskFor(conds), V = t => this.cpVar(t), num = v => { const a = this.cxNum(v, mk); if (!a) throw new Error(v + ' is not numeric'); return a; };
     const sum = a => a.reduce((s, v) => s + v, 0), pz = z => 2 * (1 - this.cqPhi(Math.abs(z))), p4 = x => x.toFixed(4);
     const lab = (g, x) => typeof x === 'string' ? g + '=="' + x + '"' : g + '==' + this.cqNum(x);
-    const print = (tbl, r) => { this.pushLog({ t: 'stata', stata: body, r, tbl, res: '' }); this.setState({ mfCmdOk: '✓ ' + v0 }); return true; };
+    const print = (tbl, r) => { this.pushLog({ t: 'stata', stata: body, r: this.crIf(r, P.ifs), tbl, res: '' }); this.setState({ mfCmdOk: '✓ ' + v0 }); return true; };
     // build .123: options each test carries out; others are refused (they were accepted and ignored, e.g. bitest, detail)
     { const OKO = { ranksum: ['by'], signrank: [], kwallis: ['by'], bitest: ['detail'] }[v0]; if (OKO) { const bad = Object.keys(O).find(k => !OKO.includes(k)); if (bad) return fail(v0 + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.'); } }
     // build .132: Stata's layout (the values end at column 31) and its rounding of an exact half to even (-1.625 → -1.62)
@@ -1495,7 +1498,7 @@
         R(gl(groups[0]), 12) + ' |' + R(this.fmtN(n1), 9) + R(G(T1), 12) + R(G(E1), 12), R(gl(groups[1]), 12) + ' |' + R(this.fmtN(n2), 9) + R(G(T2), 12) + R(G(E2), 12), '-------------+---------------------------------',
         R('Combined', 12) + ' |' + R(this.fmtN(n), 9) + R(G(T1 + T2), 12) + R(G(E1 + E2), 12), '', ...varLines([['Unadjusted variance', vu], ['Adjustment for ties', adj]]), ' '.repeat(21) + '----------', ...varLines([['Adjusted variance', va]]), '',
         'H0: ' + y + '(' + hl(groups[0]) + ') = ' + y + '(' + hl(groups[1]) + ')', '         z = ' + z.toFixed(3).padStart(6), 'Prob > |z| = ' + p4(p), ...(Number.isFinite(pe) ? ['Exact prob = ' + p4(pe)] : [])].join('\n'),
-        'wilcox.test(' + y + ' ~ ' + g + ', data = df, exact = FALSE, correct = FALSE)  # Stata: no continuity correction');
+        this.crRanksum(y, g, Number.isFinite(pe)));
     }
     if (v0 === 'signrank') {
       const mm = T.join(' ').match(/^(\S+)\s*=\s*(\S+)$/); if (!mm) return fail('signrank: use  signrank before = after   or   signrank y = #');
@@ -1509,7 +1512,7 @@
       const row = (l, k, s, e) => R(l, 12) + ' |' + R(this.fmtN(k), 9) + R(G(s), 12) + R(G(e), 12);
       return print(['', 'Wilcoxon signed-rank test', '', '        Sign |      Obs   Sum ranks    Expected', '-------------+---------------------------------', row('Positive', np, sp, E), row('Negative', nn, sn, E), row('Zero', n0, s0, s0), '-------------+---------------------------------', row('All', n, tot, tot), '',
         ...varLines([['Unadjusted variance', vu], ['Adjustment for ties', ta], ['Adjustment for zeros', za]]), ' '.repeat(21) + '----------', ...varLines([['Adjusted variance', va]]), '', 'H0: ' + mm[1] + ' = ' + mm[2], '         z = ' + z.toFixed(3).padStart(6), 'Prob > |z| = ' + p4(p), ...(Number.isFinite(pe) ? ['Exact prob = ' + p4(pe)] : [])].join('\n'),
-        isC ? 'wilcox.test(df$' + mm[1] + ', mu = ' + c + ', exact = FALSE, correct = FALSE)' : 'wilcox.test(df$' + mm[1] + ', df$' + mm[2] + ', paired = TRUE, exact = FALSE, correct = FALSE)  # R drops zero differences; Stata keeps them');
+        this.crSignrank(V(mm[1]), isC ? '' : V(mm[2]), c, Number.isFinite(pe)));
     }
     if (v0 === 'kwallis') {
       if (T.length !== 1 || !O.by) return fail('kwallis: use  kwallis y, by(group)');
@@ -1525,7 +1528,7 @@
       const line = '  +' + '-'.repeat(w1 + 2) + '-' + '-'.repeat(w2 + 2) + '-' + '-'.repeat(w3 + 2) + '+', mid = '  |' + '-'.repeat(w1 + 2) + '+' + '-'.repeat(w2 + 2) + '+' + '-'.repeat(w3 + 2) + '|';
       return print(['', 'Kruskal–Wallis equality-of-populations rank test', '', line, '  | ' + g.padEnd(w1) + ' | ' + R('Obs', w2) + ' | ' + R('Rank sum', w3) + ' |', mid, ...labs.map((l, j) => '  | ' + (left ? l.padEnd(w1) : R(l, w1)) + ' | ' + R(this.fmtN(ns[j]), w2) + ' | ' + R(Rs[j].toFixed(2), w3) + ' |'), line, '',
         '  chi2(' + df + ') = ' + H.toFixed(3), R('Prob', ('  chi2(' + df + ')').length) + ' = ' + p4(p), '', '  chi2(' + df + ') with ties = ' + Ht.toFixed(3), R('Prob', ('  chi2(' + df + ') with ties').length) + ' = ' + p4(pt)].join('\n'),   // build .153: as Stata 19's log
-        'kruskal.test(' + y + ' ~ ' + g + ', data = df)  # = the "with ties" line');
+        this.crKwallis(y, g));
     }
     const lv = this.cqLevel(O); if (lv.err) return fail(lv.err); const z0 = this.cqInv(t => this.cqPhi(t), 1 - lv.a / 2, -40, 40, true), lvl = +lv.lv.toFixed(2);
     const tails = (z, l) => ['', l[0], ' Pr(Z < z) = ' + p4(this.cqPhi(z)) + '         Pr(|Z| > |z|) = ' + p4(pz(z)) + '          Pr(Z > z) = ' + p4(1 - this.cqPhi(z))];
@@ -1551,7 +1554,7 @@
         return print([...head2,
           '       Group |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row(l1, p1, s1), row(l2, p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd),
           '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), ('        diff = prop(' + l1 + ') - prop(' + l2 + ')').padEnd(66) + 'z = ' + R(z.toFixed(4), 8), '    H0: diff = 0', '',
-          '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z, ['']).slice(2)].join('\n'), 'prop.test(table(df$' + g + ', df$' + y + ')[, 2:1], correct = FALSE)');
+          '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z, ['']).slice(2)].join('\n'), this.crPr({ pre: 'd <- na.omit(' + this.crCols([y, g, ...(clV ? [clV] : [])]) + ')\n', k: 'c(tapply(d$' + this.cdRq(y) + ', d$' + this.cdRq(g) + ', sum))', n: 'c(table(d$' + this.cdRq(g) + '))', ...(clV ? { rho, cl: 'd$' + this.cdRq(clV) + ', d$' + this.cdRq(g) } : {}) }, lvl));
       }
       const mm = T.join(' ').match(/^(\S+)\s*==\s*(\d*\.?\d+)$/); if (!mm) return fail('prtest: use  prtest y == 0.5   or   prtest y, by(group)');
       const y = V(mm[1]), p0 = Number(mm[2]); if (!(p0 > 0 && p0 < 1)) return fail('the hypothesized proportion must be between 0 and 1');
@@ -1562,7 +1565,7 @@
         : ['', 'One-sample test of proportion'.padEnd(48) + 'Number of obs      = ' + R(this.fmtN(n), 9), '', '-'.repeat(78)];
       return print([...head1, '    Variable |       Mean   Std. err.                     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64),
         R(this.abbr(y, 12), 12) + ' |' + R(G(ph), 11) + R(G(se), 11) + ' '.repeat(17) + R(G(ph - z0 * se), 13) + R(G(ph + z0 * se), 12), '-'.repeat(78), ('    p = proportion(' + y + ')').padEnd(66) + 'z = ' + R(z.toFixed(4), 8), 'H0: p = ' + p0, '',
-        '     Ha: p < ' + p0 + '                 Ha: p != ' + p0 + '                   Ha: p > ' + p0, ...tails(z, ['']).slice(2)].join('\n'), 'prop.test(sum(df$' + y + ', na.rm = TRUE), sum(!is.na(df$' + y + ')), p = ' + p0 + ', correct = FALSE)');
+        '     Ha: p < ' + p0 + '                 Ha: p != ' + p0 + '                   Ha: p > ' + p0, ...tails(z, ['']).slice(2)].join('\n'), this.crPr({ k: 'sum(df$' + this.cdRq(y) + ', na.rm = TRUE)', n: 'sum(!is.na(df$' + this.cdRq(y) + '))', p0, ...(clV ? { rho, cl: 'df$' + this.cdRq(clV) + '[!is.na(df$' + this.cdRq(y) + ')]' } : {}) }, lvl));
     }
     if (v0 === 'bitest') {
       const mm = T.join(' ').match(/^(\S+)\s*==\s*(\d*\.?\d+)$/); if (!mm) return fail('bitest: use  bitest y == 0.5');
@@ -1570,7 +1573,7 @@
       const x = Array.from(num(y)).filter(Number.isFinite); if (x.some(v => v !== 0 && v !== 1)) return fail(y + ' is not a 0/1 variable'); const n = x.length, k = sum(x); if (!n) return fail('no observations');
       const r = this.cqBinom(n, k, p0); this._cpR = { N: n, k, p_l: r.lo, p_u: r.hi, p: r.two };
       const L = this.cqBiText(this.abbr(y, 12), n, k, p0, r, O.detail);
-      return print(L.join('\n'), 'binom.test(sum(df$' + y + ', na.rm = TRUE), sum(!is.na(df$' + y + ')), p = ' + p0 + ')');
+      return print(L.join('\n'), 'k <- sum(df$' + y + ', na.rm = TRUE); n <- sum(!is.na(df$' + y + ')); binom.test(k, n, p = ' + p0 + ')\n' + this.crBinom('k', 'n', p0, O.detail));
     }
     return false;
   }
@@ -1714,7 +1717,7 @@
   cqBitestI(body, x, O, fail) {
     const [n, k, p0] = x; if (!(Number.isInteger(n) && n >= 1)) return fail('#N must be a whole number of 1 or more'); if (!(Number.isInteger(k) && k >= 0 && k <= n)) return fail('#successes must be a whole number from 0 to ' + n); if (!(p0 > 0 && p0 < 1)) return fail('#p must be between 0 and 1');
     const r = this.cqBinom(n, k, p0); this._cpR = { N: n, k, p_l: r.lo, p_u: r.hi, p: r.two };
-    this.pushLog({ t: 'stata', stata: body, r: 'binom.test(' + k + ', ' + n + ', p = ' + p0 + ')', tbl: this.cqBiText(null, n, k, p0, r, O.detail).join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ bitesti' }); return true;
+    this.pushLog({ t: 'stata', stata: body, r: 'binom.test(' + k + ', ' + n + ', p = ' + p0 + ')\n' + this.crBinom(k, n, p0, O.detail), tbl: this.cqBiText(null, n, k, p0, r, O.detail).join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ bitesti' }); return true;
   }
   cqBinom(n, k, p) {
     const lf = new Float64Array(n + 1); for (let i = 2; i <= n; i++) lf[i] = lf[i - 1] + Math.log(i);

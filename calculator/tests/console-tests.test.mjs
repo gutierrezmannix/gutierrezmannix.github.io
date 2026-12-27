@@ -208,7 +208,7 @@ test('cluster linkage and cluster generate: R hclust\'s groups for every linkage
   }
   // cut(h) on complete linkage's heights (R: cutree(h = 6) gives four groups); the R code it logs
   const c = await fresh(csv), r = await run(c, 'cluster completelinkage x y\ncluster generate gc = cut(6)'); assert.deepEqual(r.errs, []);
-  assert.equal(canon(c._raw.cols[c._raw.names.indexOf('gc')].a), '1,1,1,2,2,2,3,3,4,4,4,1,2,3'); assert.match(r.r, /hclust\(dist\(na\.omit\(df\[c\("x", "y"\)\]\)\), method = "complete"\)/); assert.match(r.r, /cutree\(h, h = 6\)/);
+  assert.equal(canon(c._raw.cols[c._raw.names.indexOf('gc')].a), '1,1,1,2,2,2,3,3,4,4,4,1,2,3'); assert.match(r.r, /hclust\(dist\(df\[c\("x", "y"\)\]\[i, \]\), method = "complete"\)/); assert.match(r.r, /cutree\(h, h = 6\)/);
   for (const [cmd, msg] of [['cluster generate z = groups(2), name(none)', /cluster none not found/], ['cluster completelinkage x y, measure(Gower)', /measure\(gower\) is not available/]]) { const q = await run(c, cmd); assert.match(q.errs[0] || '', msg, cmd); }
 });
 

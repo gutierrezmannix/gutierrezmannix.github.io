@@ -171,8 +171,8 @@
         ('t(' + (R.meta.G - 1) + ') = ').padStart(35) + x.t.toFixed(4).padStart(10), (plab + ' = ').padStart(35) + x.p.toFixed(4).padStart(10));
       if (x.ci) L.push('', lev + '% confidence set for null hypothesis expression: [' + this.stataCoef(x.ci[0]) + ', ' + this.stataCoef(x.ci[1]) + ']');
     });
-    const rr = ['library(fwildclusterboot)   # archived on CRAN: install it from its GitHub or r-universe page'].concat(R.res.map(x => 'boottest(m, param = "' + x.test.name + '", clustid = "' + clName + '", B = ' + o.B + ', type = "' + R.meta.type + '"' + (x.test.r ? ', r = ' + x.test.r : '') + (o.ptype === 'equaltail' ? ', p_val_type = "equal-tailed"' : '') + ')'));
-    return this.ceDone(s, L.join('\n'), rr.join('\n'), 'wild bootstrap · ' + R.res.map(x => x.test.name + ' p ' + this.fmtP(x.p)).join(', '));
+    const Rm = this.crM(e), rn = x => (Rm && Rm.names[kept[x.k]]) || x.test.name, rr = this.crWild(clName, o.B, R.meta.type, o.ptype, o.level, o.ci, [R.res.map(x => 'wild(' + JSON.stringify(rn(x)) + (x.test.r ? ', ' + this.crNum(x.test.r) : '') + ')').join('; ')]); const rs = (R.meta.enumerated ? '' : 'set.seed(' + o.seed + ')   # the draws are R\'s own: the p-values agree within simulation error\n') + rr;
+    return this.ceDone(s, L.join('\n'), rs, 'wild bootstrap · ' + R.res.map(x => x.test.name + ' p ' + this.fmtP(x.p)).join(', '));
   }
   // wildbootstrap regress y x … [if] [weight], cluster(c) [coefficients() rseed() reps() errorweight() level()]
   rbWildboot(s) {
@@ -204,8 +204,8 @@
       '-'.repeat(77), R2(this.abbr(D0.dep, 24), 24) + ' |' + R2('Estimate', 11) + R2('t', 7) + R2('p-value', 9) + '    [' + lev + '% conf. interval]', '-'.repeat(25) + '+' + '-'.repeat(51), 'constraints'.padEnd(25) + '|'];
     R.res.forEach(x => L.push(R2(this.abbr(x.test.name, 20) + ' = 0', 24) + ' |' + R2(this.stataCoef(x.b), 11) + R2(x.t.toFixed(2), 8) + R2(x.p.toFixed(3), 8) + R2(x.ci ? this.stataCoef(x.ci[0]) : '.', 12) + R2(x.ci ? this.stataCoef(x.ci[1]) : '.', 12)));
     L.push('-'.repeat(77));
-    const rhs = D0.terms ? (body.replace(/\s+if\s.*$/, '').replace(/\[[^\]]*\]/, '').trim().split(/\s+/).slice(1).join(' + ').replace(/\bi\.(\w+)/g, 'factor($1)')) : '';
-    const rr = ['library(fwildclusterboot)   # archived on CRAN: install it from its GitHub or r-universe page', 'm <- lm(' + D0.dep + ' ~ ' + (rhs || '1') + ', data = df' + (sp.wv ? ', weights = ' + sp.wv : '') + ')'].concat(R.res.map(x => 'boottest(m, param = "' + x.test.name + '", clustid = "' + o.cl + '", B = ' + o.B + ', type = "' + R.meta.type + '")'));
-    return this.ceDone(s, L.join('\n'), rr.join('\n'), 'wild cluster bootstrap · ' + G + ' clusters');
+    const T = this.crTerms(D0.cols, false), sub = [this.ceRowsR(sp) || '', '!is.na(' + this.cdRq(o.cl) + ')'].filter(Boolean).join(' & '), k = x => T.names[D0.est[x.k]] || x.test.name, rr = 'm <- lm(' + this.cdRq(D0.dep) + ' ~ ' + this.ceRhs(D0) + ', data = subset(df, ' + sub + ')' + (sp.wv ? ', weights = ' + this.cdRq(sp.wv) : '') + ')\n' + this.crWild(o.cl, o.B, R.meta.type, o.ptype, o.level, o.ci, ['table(g); t(sapply(c(' + R.res.map(x => JSON.stringify(k(x))).join(', ') + '), wild))']);
+    const rs = (R.meta.enumerated ? '' : 'set.seed(' + o.seed + ')   # the draws are R\'s own: the p-values agree within simulation error\n') + rr;
+    return this.ceDone(s, L.join('\n'), rs, 'wild cluster bootstrap · ' + G + ' clusters');
   }
   // GM26 robustness end

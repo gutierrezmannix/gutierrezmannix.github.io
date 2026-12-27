@@ -257,7 +257,8 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    the others explained); `contrast`, `xtreg, fe absorb()`, `estimates replay` and Stata's rule for collinear predictors (`CONSOLE.md`, `VALIDATION.md`).
 9. **Build .157, done:** Stata 19 answered part 7, the last pack: when it leaves out a collinear predictor, how it reads `2.x 3.x`, `dfabsorb`, weights in
    `xtpcse` and `xtgls`. `margins r.x` and the other contrasts of margins are new, with `over()`, `at()` and `marginsplot` (`CONSOLE.md`, `VALIDATION.md`).
-10. **Step 7:** the same coverage for R.
+10. **Step 7, done (build .158):** the same coverage for R. The R code of every command, Tests page and chart was run in R, and gives the calculator's numbers: 87% of them are
+    printed by R too (24% before), and 8 of 2,816 steps still stop (509 before), each with its reason (`CONSOLE.md`, `VALIDATION.md`, `tests/r-code/`).
 
 Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`; `centile`,
 `clonevar`, `expand`, `sktest`; `estat classification` and `lroc`; `ivregress` and `tobit`; `histogram, by()`; `matrix` and

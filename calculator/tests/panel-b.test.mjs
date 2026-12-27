@@ -206,7 +206,7 @@ test('after xtpcse: test, lincom, predict, margins, estimates, ereturn list, the
   await ok(c, 'estimates store m1'); await ok(c, 'xtpcse spend gdp'); await ok(c, 'estimates store m2'); assert.match(await ok(c, 'estimates table m1 m2, se stats(N r2 chi2)'), /chi2 \|/); await ok(c, 'estimates restore m1'); t = await ok(c, 'xtpcse, level(90)'); assert.match(t, /\[90% conf\. interval\]/); assert.match(t, /common AR\(1\)/);
   t = await ok(c, 'ereturn list'); for (const k of ['e(n_cv) =  21', 'e(missmeth) : "casewise"', 'e(balance) : "balanced"', 'e(Sigma) :  6 x 6', 'e(rhomat) :  1 x 1']) assert.ok(t.includes(k), k);
   // the logged R line is on the rows of the if, and makes a lag as a column first (both were run in R 4 and give the console's numbers)
-  const q = await run(c, 'xtpcse spend L.gdp left if id < 5, hetonly'), rl = q.added.map(z => z.r).join('\n'); assert.match(rl, /df\$L\.gdp <- as\.numeric\(lag\(P\$gdp, 1, shift = "time"\)\)\nd <- subset\(df, id < 5\)\nm <- lm\(spend ~ L\.gdp \+ left, data = d\)/);
+  const q = await run(c, 'xtpcse spend L.gdp left if id < 5, hetonly'), rl = q.added.map(z => z.r).join('\n'); assert.match(rl, /df\$L\.gdp <- as\.numeric\(lag\(P\$gdp, 1, shift = "time"\)\)\nd <- subset\(df, id < 5\)\nm0 <- lm\(spend ~ L\.gdp \+ left, data = d\)/);
   const d = await start(), r = await runDo(d, 'quietly xtpcse spend gdp left, correlation(ar1)\nlocal b = _b[gdp]\nforeach v in gdp left {\nxtpcse spend `v\', hetonly\n}\nbysort left: xtsum gdp\ndisplay `b\''); assert.equal(r.error, ''); assert.equal((r.text.match(/Het-corrected/g) || []).length, 2); near(Number(r.text.trim().split('\n').pop()), b, 1e-6, 'the local');
 });
 

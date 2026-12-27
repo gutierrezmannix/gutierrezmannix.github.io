@@ -95,6 +95,8 @@
   // Stata command text with the conditions in place of @IF@ (the typed if plus the Subgroup bar).
   cxCmd(d, dial) {
     const conds = [...(d.sg || []), ...(d.ifc || [])];
+    // build .158: tabulate, generate(): the new variables go to the data, not to the subset of the if
+    if (dial !== 'stata' && d.gen) { const w = conds.map(c => this.condExpr(c, 'r')).filter(Boolean).join(' & '), v = this.cdRq(d.gen.v); return this.withIf(d.r, conds, 'r') + '\nx <- ' + (w ? 'with(df, ifelse(' + w + ', ' + v + ', NA))' : 'df$' + v) + '; k <- sort(unique(x)); for (j in seq_along(k)) df[[paste0("' + d.gen.stub + '", j)]] <- as.integer(x == k[j])'; }
     if (dial !== 'stata') return this.withIf(d.r, conds, 'r');
     const ex = conds.map(c => this.condExpr(c, 'stata')).filter(Boolean).join(' & ');
     return String(d.stata).replace('@IF@', ex ? ' if ' + ex : '').replace(/@AND@/g, ex ? ' & ' + ex : '');
@@ -134,7 +136,7 @@
     let w = null; try { w = wv ? this.cxWeights(wv, wt, mk) : null; } catch (e) { return fail(e.message); }
     const wtxt = wv ? ' [' + wt + '=' + wv + ']' : '', otxt = P.opt ? ', ' + P.opt : '';
     const verb = P.verb.toLowerCase(), q = v => '"' + v + '"', rvec = vs => 'df[, c(' + vs.map(q).join(', ') + ')]';
-    let vars = L.vars, out, T = null;
+    let vars = L.vars, out, T = null, T0gen = null;
     // build .153: Stata's option names and abbreviations; an option it has and the calculator does not is refused
     const SP = { summarize: [['Detail', 'MEANonly', 'Format', 'SEParator'], ['collect', 'noempty', 'NOEMPTYcells', 'BASElevels', 'ALLBASElevels', 'NOOMITted', 'VSQUISH', 'FVWRAP', 'FVWRAPON']], correlate: [['Means', 'NOFormat', 'Covariance', 'Wrap'], ['collect']], pwcorr: [['Obs', 'SIG', 'Print', 'STar', 'Bonferroni', 'SIDak', 'LISTwise', 'CASEwise'], ['collect']], mean: [['Over', 'Level', 'noheader', 'NOHEADer'], ['stdize', 'stdweight', 'nostdrescale', 'dofsubpop', 'vce', 'coeflegend', 'nolegend', 'collect']], tab1: [this.tqTabSpec(), ['PLot', 'matcell', 'matrow', 'collect']] }[kind];
     if (SP) { try { T = this.tqSpec(P.opt, SP[0], SP[1], verb); } catch (e) { return fail(e.message); } } if (kind === 'tab2') { try { T = this.tqTab2Opts(P.opt, verb); } catch (e) { return fail(e.message); } }
@@ -154,8 +156,7 @@
         out.expl = what + ' for ' + (vars.length > 4 ? vars.length + ' variables' : vars.join(', ')) + (wv ? ', weighted by ' + wv : '');
         out.stata = verb + (P.toks.length ? ' ' + P.toks.join(' ') : '') + '@IF@' + wtxt + otxt;
         if (kind === 'mean') out.expl = out.expl.replace(/\d+% confidence/, +(T.level === undefined ? 100 * (1 - this.alpha()) : Number(T.level)).toFixed(2) + '% confidence');
-        const mR = () => { const cl = T.level === undefined ? '' : ', conf.level = ' + Number(T.level) / 100, f = '~' + vars.join(' + '), ov = T.over ? String(T.over).trim().split(/\s+/).join(' + ') : '', fn = verb === 'total' ? 'svytotal' : 'svymean'; return wv || verb === 'total' ? 'library(survey)\nd <- svydesign(~1, weights = ' + (wv ? '~' + wv : '~rep(1, nrow(df))') + ', data = df)\nm <- ' + (ov ? 'svyby(' + f + ', ~' + ov + ', d, ' + fn + ', na.rm = TRUE)' : fn + '(' + f + ', d, na.rm = TRUE)') + '\nm; confint(m' + (cl ? ', level = ' + Number(T.level) / 100 : '') + ', df = degf(d))' : ov ? 'aggregate(' + (vars.length > 1 ? 'cbind(' + vars.join(', ') + ')' : vars[0]) + ' ~ ' + ov + ', data = df, FUN = function(v) c(mean = mean(v), se = sd(v) / sqrt(length(v))))' : vars.length > 1 ? 'd <- na.omit(' + rvec(vars) + ')\nsapply(d, function(v) t.test(v' + cl + ')$conf.int)' : 't.test(df$' + vars[0] + cl + ')'; };
-        out.r = kind === 'mean' ? mR() : T && T.detail && kind === 'summarize' ? vars.map(v => 'summary(df$' + v + ', quantile.type = 2)\nquantile(df$' + v + ', c(0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99), type = 2, na.rm = TRUE)').join('\n') : 'summary(' + rvec(vars) + ')';
+        out.r = kind === 'mean' ? this.crMeans(vars, T.over ? this.cxVarlist(String(T.over)).vars : [], wv, wv ? wt : '', T.level === undefined ? 100 * (1 - this.alpha()) : Number(T.level), verb === 'total') : kind === 'tabstat' ? this.crTabstat(vars, this.tqSpec(P.opt, ['BY', 'STATistics', 'STATS', 'Statistics', 'LAbelwidth', 'VArwidth', 'Columns', 'Format', 'CAsewise', 'NOTotal', 'Missing', 'NOSEParator', 'LOngstub', 'save'], [], 'tabstat'), wv, wt) : this.crSummarize(vars, T, wv, wt);   // build .158: src/console-r.js
       } else if (kind === 'correlate' || kind === 'pwcorr') {
         if (vars.length < 2) return fail(verb + ' needs at least two variables, e.g.  ' + verb + ' x y z');
         if (wv && !/^(aw|fw)$/.test(wt)) return fail({ pw: 'pweight', iw: 'iweight' }[wt] + 's not allowed with ' + verb + '; it takes aweights and fweights, as Stata');
@@ -163,14 +164,14 @@
         if (kind === 'correlate' && wv && wt === 'aw' && out.tbl) { const cs = vars.map(v => this.cxNum(v, mk)), wc = this.cxNum(wv, mk); let t = 0; for (let i = 0; i < wc.length; i++) if (Number.isFinite(wc[i]) && Number.isFinite(w[i]) && cs.every(a => Number.isFinite(a[i]))) t += wc[i]; out.tbl = '(sum of wgt is ' + (Number.isInteger(+t.toPrecision(12)) ? this.fmtN(+t.toPrecision(12)) : this.cePop(t)) + ')\n' + out.tbl; }   // build .153
         out.expl = kind === 'correlate' ? 'Correlation matrix of ' + vars.join(', ') + ' using only rows complete on every variable' : 'Pairwise correlations of ' + vars.join(', ') + ': each pair uses all rows complete for that pair' + (O.sig ? ', with p-values' : '');
         out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt;
-        out.r = kind === 'correlate' ? 'cor(' + rvec(vars) + ', use = "complete.obs")' : (O.sig ? 'psych::corr.test(' + rvec(vars) + ', adjust = "none")' : 'cor(' + rvec(vars) + ', use = "pairwise.complete.obs")');
+        out.r = this.crCorrelate(vars, T || {}, wv, wt, kind === 'pwcorr');
       } else if (T && T.summarize !== undefined) {
         // build .123: tabulate x [z], summarize(y) — the mean, standard deviation and frequency of y in each category
         const yl = this.cxVarlist(String(T.summarize === true ? '' : T.summarize)); if (yl.bad.length || yl.vars.length !== 1) return fail('summarize() takes one numeric variable, e.g.  tabulate foreign, summarize(mpg)');
         if (vars.length > 2) return fail('tabulate …, summarize() takes one or two variables'); if (wv && !/^(aw|fw)$/.test(wt)) return fail({ pw: 'pweight', iw: 'iweight' }[wt] + 's not allowed');
         const yv = yl.vars[0], R1 = this.tqTabSum(vars, yv, mk, wv ? this.tqRaw(wv, wt, mk) : null, T); out = { tbl: R1.tbl, res: 'means of ' + yv + ' by ' + vars.join(' and ') }; this._cpR = R1.r;
         out.expl = 'Mean, standard deviation and count of ' + yv + ' in each category of ' + vars.join(' and '); out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt;
-        out.r = 'aggregate(' + yv + ' ~ ' + vars.join(' + ') + ', data = df, FUN = function(v) c(mean = mean(v), sd = sd(v), n = length(v)))\nc(mean = mean(df$' + yv + ', na.rm = TRUE), sd = sd(df$' + yv + ', na.rm = TRUE), n = sum(!is.na(df$' + yv + ')))';
+        out.r = this.crTabSum(yv, vars, wv, wt);
       } else if (kind === 'tab1') {
         if (!vars.length) return fail('tab1 needs a variable'); if (wt === 'pw' && wv) return fail('pweights not allowed; for survey weights:  svyset [pw=' + wv + ']  and then  svy: tabulate ' + vars[0]);
         if (T.means || T.standard || T.freq || T.obs || T.nomeans || T.nostandard || T.noobs) return fail('means, standard, freq and obs go with summarize(), e.g.  tabulate foreign, summarize(mpg)');
@@ -180,13 +181,13 @@
         const W1 = wv ? this.tqRaw(wv, wt, mk) : null, TT = vars.map(v => this.tqTab1(v, mk, W1, T)); this._cpR = TT[TT.length - 1].r;
         if (T.generate !== undefined) { const r = this.cxTabGen(vars[0], String(T.generate).trim(), mk); if (r.error) return fail(r.error); made = r.made; }
         out = { tbl: TT.map((x, j) => (vars.length > 1 ? '-> tabulation of ' + vars[j] + ' ' + (wtxt ? wtxt.trim() + ' ' : '') + '\n\n' : '') + x.tbl).join('\n\n'), res: vars.length + ' frequency table' + (vars.length === 1 ? '' : 's') + (made ? ' · made ' + made : '') };
-        out.expl = 'Frequency table of ' + vars.join(', '); out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = vars.map(v => 'table(df$' + v + ', useNA = "' + (T.missing ? 'ifany' : 'no') + '")').join('\n');
+        out.expl = 'Frequency table of ' + vars.join(', '); out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = vars.map(v => this.crTab1(v, T, wv, wt)).join('\n') + ''; if (T.generate !== undefined) T0gen = { v: vars[0], stub: String(T.generate).trim() };
       } else if (kind === 'tab2') {
         if (vars.length < 2) return fail('tab2 needs at least two variables'); if (wt === 'pw' && wv) return fail('pweights not allowed; for survey weights:  svyset [pw=' + wv + ']  and then  svy: tabulate ' + vars[0] + ' ' + vars[1]);
         const one = vars.length === 2 && !/^tab2$/i.test(verb);   // build .122: tabulate a b [fw=w] comes here — one table, no tab2 header
         const W2 = wv ? this.tqRaw(wv, wt, mk) : null, tabs = []; for (let i = 0; i < (T.firstonly ? 1 : vars.length); i++) for (let j = i + 1; j < vars.length; j++) { const t = this.tqTab2(vars[i], vars[j], mk, W2, T); if (t.error) return fail(t.error); this._cpR = t.r; tabs.push((one ? '' : '-> tabulation of ' + vars[i] + ' by ' + vars[j] + '\n\n') + t.tbl); }
         out = { tbl: tabs.join('\n\n'), res: one ? 'two-way table' : tabs.length + ' two-way tables' };
-        out.expl = one ? 'Two-way table of ' + vars.join(' by ') : 'Two-way tables of every pair of ' + vars.join(', '); out.stata = (one ? verb : 'tab2') + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = 'table(df$' + vars[0] + ', df$' + vars[1] + ')' + (T.chi2 ? '\nchisq.test(table(df$' + vars[0] + ', df$' + vars[1] + '), correct = FALSE)' : '') + (T.exact ? '\nfisher.test(table(df$' + vars[0] + ', df$' + vars[1] + '))' : '');
+        out.expl = one ? 'Two-way table of ' + vars.join(' by ') : 'Two-way tables of every pair of ' + vars.join(', '); out.stata = (one ? verb : 'tab2') + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = (T.firstonly ? [[0, 1]] : vars.flatMap((_, i) => vars.slice(i + 1).map((_, j) => [i, i + 1 + j]))).map(([i, j]) => this.crTab2(vars[i], vars[j], T, wv, wt)).join('\n');
       } else if (kind === 'ttestpool') {
         if (wv) return fail('ttest does not take weights — clear the weight (Settings) or use  regress ' + ctx.y + ' i.' + ctx.g + ' [pw=' + wv + ']');
         const y = this.cxVarFind(ctx.y), g = ctx.y2 ? null : this.cxVarFind(ctx.g); if (!y) return fail('variable ' + ctx.y + ' not found'); if (!g && !ctx.y2) return fail('variable ' + ctx.g + ' not found');
@@ -195,13 +196,13 @@
         const between = g ? 'the 2 groups of ' + g : 'the variables ' + y + ' and ' + ctx.y2, opt = (g ? ['by(' + g + ')'] : ['unpaired']).concat(ctx.unequal && !ctx.welch ? ['unequal'] : [], ctx.welch ? ['welch'] : [], ctx.reverse ? ['reverse'] : [], O.level ? ['level(' + O.level + ')'] : []).join(' ');
         out.expl = ctx.welch || ctx.unequal ? 'Two-sample t-test with unequal variances and ' + (ctx.welch ? 'Welch’s (1947)' : 'Satterthwaite’s') + ' degrees of freedom: does the mean' + (g ? ' of ' + y : '') + ' differ between ' + between + '?' : 'Two-sample t-test with equal variances (pooled standard deviation): does the mean' + (g ? ' of ' + y : '') + ' differ between ' + between + '?';
         out.stata = 'ttest ' + y + (g ? '' : ' == ' + ctx.y2) + '@IF@, ' + opt;
-        out.r = (ctx.welch ? '# R reports Satterthwaite’s degrees of freedom; Stata’s welch option uses Welch’s (1947) formula\n' : '') + 't.test(' + (g ? y + ' ~ ' + g + ', data = df' : 'df$' + y + ', df$' + ctx.y2) + ', var.equal = ' + (ctx.welch || ctx.unequal ? 'FALSE' : 'TRUE') + (ctx.alpha ? ', conf.level = ' + (1 - ctx.alpha) : O.level ? ', conf.level = ' + Number(O.level) / 100 : '') + ')';
+        out.r = this.crTt({ kind: 'two', y, g, y2: ctx.y2, uneq: !!ctx.unequal, welch: !!ctx.welch, rev: !!ctx.reverse, n1: !!(ctx.unequal && g && (() => { const a = this.ceNumA(y), q = this.ceFac(g).a, n = new Map(); for (let i = 0; i < a.length; i++) if ((!mk || mk[i]) && Number.isFinite(a[i]) && this.ceOk(q[i])) n.set(q[i], (n.get(q[i]) || 0) + 1); return [...n.values()].some(v => v < 2); })()) }, 100 * (1 - (ctx.alpha || (Number.isFinite(lev) && lev > 10 && lev < 100 ? 1 - lev / 100 : this.alpha()))));   // build .158: src/console-r.js
         if (ctx.dial === 'r') out.stata = 'ttest ' + y + '@IF@, by(' + g + ')' + (ctx.alpha ? ' level(' + Math.round(100 * (1 - ctx.alpha)) + ')' : '');
       } else return fail('Unknown command');
     } catch (e) { return fail(e.message || String(e)); }
     if (out.error) return fail(out.error); if (this.ctTable) out.tbl = this.ctTable(out.tbl, vars);
     if (P.wdef && out.tbl && kind !== 'mean') out.tbl = '(' + (wt === 'fw' ? 'frequency' : 'analytic') + ' weights assumed)\n' + out.tbl;   // build .153
-    this.pushLog({ t: 'cx', stata: out.stata, r: out.r, ifc: conds, tbl: out.tbl, res: out.res || '', expl: out.expl });
+    this.pushLog({ t: 'cx', stata: out.stata, r: out.r, ifc: conds, ...(T0gen ? { gen: T0gen } : {}), tbl: out.tbl, res: out.res || '', expl: out.expl });
     const lab = (s.length > 70 ? s.slice(0, 68) + '…' : s) + (conds.length ? '   · the if applies to this command only' : '');
     return ctx.done(lab, { mfPane: 'output', mfDock: true, mfMobile: 'dock' });
   }
@@ -329,8 +330,8 @@
     const O = this.cxOpts(P.opt), V = n => this.cxVarFind(n) || n;
     this.setState({ conSig: '' }); // log the table again even when the same crosstab is already on screen
     // build .153: r() of the table, and what Stata refuses is said before the page opens
-    try { const T = this.tqTab2Opts(P.opt, P.verb), wv = P.wv ? this._raw.names.find(n => n.toLowerCase() === P.wv.toLowerCase()) : this.state.weightVar, mk = this.tqMask(P.ifs), t = this.tqTab2(V(toks[0]), V(toks[1]), mk, wv ? this.tqRaw(wv, 'aw', mk) : null, T); if (t.error) return t.error; this._cpR = t.r; O.column = !!T.column; O.chi2 = !!T.chi2; O.nofreq = !!T.nofreq; O.row = !!T.row; O.cell = !!T.cell; O.v = !!T.v; } catch (e) { return e.message; }
-    this._cxPending = { t: kind, y: V(toks[0]), x: V(toks[1]), opts: O, stata, r: 'table(df$' + V(toks[0]) + ', df$' + V(toks[1]) + ')' + (O.chi2 ? '\nchisq.test(table(df$' + V(toks[0]) + ', df$' + V(toks[1]) + '), correct = FALSE)' : ''), at: Date.now() };
+    let wq = ''; try { const T = this.tqTab2Opts(P.opt, P.verb), wv = wq = P.wv ? this._raw.names.find(n => n.toLowerCase() === P.wv.toLowerCase()) : this.state.weightVar, mk = this.tqMask(P.ifs), t = this.tqTab2(V(toks[0]), V(toks[1]), mk, wv ? this.tqRaw(wv, 'aw', mk) : null, T); if (t.error) return t.error; this._cpR = t.r; O.column = !!T.column; O.chi2 = !!T.chi2; O.nofreq = !!T.nofreq; O.row = !!T.row; O.cell = !!T.cell; O.v = !!T.v; O.missing = !!T.missing; } catch (e) { return e.message; }
+    this._cxPending = { t: kind, y: V(toks[0]), x: V(toks[1]), opts: O, stata, r: this.crTab2(V(toks[0]), V(toks[1]), O, wq, 'aw'), at: Date.now() };
   }
   cxAdopt(d) {
     const p = this._cxPending; if (!d || !p || Date.now() - p.at > 15000 || d.t !== p.t || d.x !== p.x || d.y !== p.y) return d;
@@ -368,10 +369,12 @@
       return 'import delimited "' + f + '",' + (c.delim === ';' ? ' delimiters(";")' : c.delim === '|' ? ' delimiters("|")' : '') + (c.decComma ? ' decimalseparator(,) groupseparator(.)' : '') + ' case(preserve) clear';   // build .153: Stata turns names to lowercase unless told not to
     }
     if (xl) return 'df <- as.data.frame(readxl::read_excel("' + f + '"' + (sheet ? ', sheet = "' + sheet + '"' : '') + '))';
-    if (c.delim === ';') return c.decComma ? 'df <- read.csv2("' + f + '", na.strings = c("", "NA"))' : 'df <- read.csv("' + f + '", sep = ";", na.strings = c("", "NA"))';
-    if (c.delim === '\t') return 'df <- read.delim("' + f + '", na.strings = c("", "NA"))';
-    if (c.delim === '|') return 'df <- read.csv("' + f + '", sep = "|", na.strings = c("", "NA"))';
-    return 'df <- read.csv("' + f + '", na.strings = c("", "NA"))';
+    // build .158: names that read.csv() would change (my-var, 2020, _x) are kept as they are in the file
+    const odd = n => typeof n === 'string' && !/^([A-Za-z]|\.(?![0-9]))[\w.]*$/.test(n), cn = ((this._raw && this._raw.names) || []).some(odd) || (S.log || []).some(d => d && (odd(d.from) || odd(d.old) || /(names\(df\)|df)\[*names\(df\) == "[^"]*[^\w."][^"]*"|names\(df\) == "[\d_]/.test(String(d.r || '')))) ? ', check.names = FALSE)' : ')';
+    if (c.delim === ';') return c.decComma ? 'df <- read.csv2("' + f + '", na.strings = c("", "NA")' + cn : 'df <- read.csv("' + f + '", sep = ";", na.strings = c("", "NA")' + cn;
+    if (c.delim === '\t') return 'df <- read.delim("' + f + '", na.strings = c("", "NA")' + cn;
+    if (c.delim === '|') return 'df <- read.csv("' + f + '", sep = "|", na.strings = c("", "NA")' + cn;
+    return 'df <- read.csv("' + f + '", na.strings = c("", "NA")' + cn;
   }
   // Small coefficients keep two significant digits instead of rounding to 0.00.
   cxNum2(v, d) { if (!Number.isFinite(v)) return ''; if (Math.abs(v) >= 1e5) return v.toExponential(2); if (v !== 0 && Math.abs(v) < 0.5 * Math.pow(10, -d)) return Number(v.toPrecision(2)).toString().replace(/^(-?)0\./, '$10.'); return v.toFixed(d); }

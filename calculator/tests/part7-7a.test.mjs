@@ -69,10 +69,10 @@ test('contrasts of margins: what is not available says so, and nothing is run', 
   await no(c, 'margins rb9.arm', /level 9 of arm not found/); await no(c, 'margins gw.arm', /gw\. is not available/); await no(c, 'margins r.site', /site/); await no(c, 'margins, contrast', /needs the factors to compare/);
 });
 
-test('the R code of a contrast of margins names the hypothesis marginaleffects has, or writes its coefficients', async () => {
+test('the R code of a contrast of margins: the margins as a function of the coefficients, and the matrix of the contrasts', async () => {
   const c = await fresh(); await ok(c, 'logit d x i.arm##i.sex'); const code = async cmd => (await run(c, cmd)).added.map(d => d.r).join('');
-  assert.equal(await code('margins r.arm'), 'marginaleffects::avg_predictions(m, variables = "arm", hypothesis = ~ reference)'); assert.equal(await code('margins ar.arm'), 'marginaleffects::avg_predictions(m, variables = "arm", hypothesis = ~ sequential)');
-  assert.equal(await code('margins r.arm, over(sex)'), 'marginaleffects::avg_predictions(m, variables = "arm", by = c("arm", "sex"), hypothesis = ~ reference | sex)'); assert.equal(await code('margins a.arm'), 'marginaleffects::avg_predictions(m, variables = "arm", hypothesis = cbind(c(1, -1, 0), c(0, 1, -1)))'); assert.match(await code('margins r.arm, at(x=(0 1))'), /^# /);
+  const K = async cmd => /^K <- (rbind\(.*?\)\)); j/m.exec(await code(cmd))[1]; assert.equal(await K('margins r.arm'), 'rbind("(2 vs 1)" = c(-1, 1, 0), "(3 vs 1)" = c(-1, 0, 1))'); assert.equal(await K('margins ar.arm'), 'rbind("(2 vs 1)" = c(-1, 1, 0), "(3 vs 2)" = c(0, -1, 1))');
+  assert.match(await code('margins r.arm, over(sex)'), /"sex 1, arm 3" = P\(b, transform\(subset\(d, sex == 1\), arm = 3\)\)/); assert.equal(await K('margins a.arm'), 'rbind("(1 vs 2)" = c(1, -1, 0), "(2 vs 3)" = c(0, 1, -1))'); assert.match(await code('margins r.arm, at(x=(0 1))'), /"x = 1, arm 3" = P\(b, transform\(d, x = 1, arm = 3\)\)/);
 });
 
 test('poisson with an outcome that is no count says so; trace says that it prints steps only', async () => {

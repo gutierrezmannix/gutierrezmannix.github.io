@@ -45,7 +45,7 @@ test('a labelled group: the R and Stata commands use the codes, the page the lab
   const D = c.cmData(); assert.deepEqual(D.labels, ['Sur', 'Norte']);
   c.cmRender({});
   assert.equal(c._ttLast.stata, 'ttest y if inlist(g, 1, 3), by(g) unequal');
-  assert.match(c._ttLast.r, /^t\.test\(y ~ g, data = subset\(df, g %in% c\(1, 3\)\), var\.equal = FALSE, alternative = "greater"\)/);
+  assert.match(c._ttLast.r, /^d <- subset\(df, g %in% c\(1, 3\)\)\na <- t\.test\(y ~ g, data = d, var\.equal = FALSE, alternative = "greater", conf\.level = 0\.95\); a\n/);
   // R (on the same file): t = -6.0524, df = 17.939, CI -2.742949 to Inf for Norte minus Sur, "greater"
   assert.match(c._ttLast.tblR, /t = -6\.0524, df = 17\.939, p-value = 1\n/);
   assert.match(c._ttLast.tblR, /is greater than 0\n95 percent confidence interval:\n -2\.742949       Inf/);
@@ -58,9 +58,9 @@ test('text groups that R and Stata sort differently get their levels in the R co
   const c = make(await csv(rows.join('\n')), { tab: 'ttest', exploreVar: 'y', ttMode: 'groups', ttG: 'g', ttAlt: 'gt' });
   assert.equal(c.cmData().gg.first, 'B', 'Stata order: B before b');
   c.cmRender({}); c.cmRender({});
-  assert.match(c._ttLast.r, /^t\.test\(y ~ factor\(g, levels = c\("B", "b"\)\), data = df, var\.equal = FALSE, alternative = "greater"\)$/);
+  assert.match(c._ttLast.r, /^a <- t\.test\(y ~ factor\(g, levels = c\("B", "b"\)\), data = df, var\.equal = FALSE, alternative = "greater", conf\.level = 0\.95\); a\n/);
   const plain = make(await csv('y,g\n1,Hombre\n2,Hombre\n4,Mujer\n6,Mujer'), { tab: 'ttest', exploreVar: 'y', ttMode: 'groups', ttG: 'g' });
-  assert.equal(plain._ttLast.r, 't.test(y ~ g, data = df, var.equal = FALSE)', 'plain names keep the short command');
+  assert.match(plain._ttLast.r, /^a <- t\.test\(y ~ g, data = df, var\.equal = FALSE, conf\.level = 0\.95\); a\n/, 'plain names need no levels');
 });
 
 test('a test value typed with a decimal comma reaches the Stata and R tabs', async () => {

@@ -292,7 +292,7 @@
       const G = rows.map(r => cols.map(c => cellOf(tb.sel, r.sel, c.sel))), rk = rows.map((_, i) => i).filter(i => G[i].some(x => x !== undefined && x !== '')), ck = cols.map((_, j) => j).filter(j => rk.some(i => G[i][j] !== undefined && G[i][j] !== '')); if (!rk.length) continue;
       const head = tb.path.map(p => (p.d.t === 'v' ? this.tqLabel(p.d.v) + ' = ' : '') + p.l.t).join(', '); blocks.push((head ? head + '\n' : '') + this.tqLayout(rk.map(i => rows[i].path), ck.map(j => cols[j].path), rk.map(i => ck.map(j => G[i][j] || ''))));
     }
-    const y0 = st.find(q => q.v), rc = gv.length ? (y0 ? 'with(df, tapply(' + y0.v + ', list(' + gv.join(', ') + '), ' + ({ sd: 'sd', median: 'median', min: 'min', max: 'max', count: 'length', total: 'sum', variance: 'var' }[y0.k] || 'mean') + ', na.rm = TRUE))' : 'addmargins(table(' + gv.map(v => this.tqR(v)).join(', ') + '))' + (st.some(q => /percent/.test(q.k)) ? '\nproportions(table(' + gv.map(v => this.tqR(v)).join(', ') + ')) * 100' : '')) : y0 ? 'summary(' + this.tqR(y0.v) + ')' : 'nrow(df)';
+    const sets = Array.from({ length: nk }, (_, m) => gv.filter((v, j) => !(m >> j & 1))).filter(S => shown(gv.map(v => S.includes(v) ? 0 : 'T'))), rc = this.crIf(this.crTable(gv, st, W ? this._raw.names.find(n => n.toLowerCase() === String(P.wv).toLowerCase()) || P.wv : '', W ? W.kind : '', O, sets), P.ifs);   // build .158: src/console-r.js
     return this.tqDone(s, blocks.join('\n\n'), { N: W && W.kind === 'fw' ? use.reduce((a, i) => a + W.a[i], 0) : use.length }, '', rc);
   }
   // a total as table prints it: commas, and 6 digits when it has decimals (781.276, 1,618.89)
@@ -384,7 +384,7 @@
     const pair = (i, j) => { const x = [], y = []; for (let k = 0; k < N; k++) if (O.pw ? Number.isFinite(A[i][k]) && Number.isFinite(A[j][k]) : whole(k)) { x.push(A[i][k]); y.push(A[j][k]); } if (x.length < 2) return { n: x.length, rho: NaN, a: NaN, b: NaN, p: NaN, S: NaN, se: NaN }; if (tau && x.length > 20000) throw new Error('ktau compares every pair of observations; ' + this.fmtN(x.length) + ' are too many here (20,000 at most)'); return tau ? this.tqTau(x, y) : this.tqRho(x, y); };
     const kp = K * (K - 1) / 2, adj = p => O.bonferroni ? Math.min(1, p * kp) : O.sidak ? Math.min(1, 1 - Math.pow(1 - p, kp)) : p, f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', R = (v, n) => String(v).padStart(n), M = vars.map((_, i) => vars.slice(0, i + 1).map((_2, j) => pair(i, j))), last = M[K - 1][K - 2] || M[1][0], q = M[1][0];
     if (M.some(r => r.some(c => c.n < 2))) throw new Error('insufficient observations');
-    const rc = vars.length === 2 ? 'cor.test(' + this.tqR(vars[0]) + ', ' + this.tqR(vars[1]) + ', method = "' + (tau ? 'kendall' : 'spearman') + '", exact = FALSE)' : 'cor(df[, c(' + vars.map(v => '"' + v + '"').join(', ') + ')], method = "' + (tau ? 'kendall' : 'spearman') + '", use = "' + (O.pw ? 'pairwise.complete.obs' : 'complete.obs') + '")';
+    const rc = this.crIf(this.crRho(vars, O, tau), P.ifs);   // build .158: src/console-r.js
     const mat = { rows: K, cols: K }, ret = tau ? { p: last.p, se_score: last.se, score: last.S, tau_b: last.b, tau_a: last.a, N: last.n, P: mat, Se_Score: mat, Score: mat, Tau_b: mat, Tau_a: mat, Nobs: mat } : { p_u: last.hi, p_l: last.lo, p: last.p, rho: last.rho, N: last.n, P: mat, Rho: mat, Nobs: mat };
     if (K === 2 && !O.matrix) {
       const L = (k, v) => R(k, 22) + ' = ' + v, tx = tau ? [R('Number of observations', 24) + ' = ' + R(this.fmtN(q.n), 6), R("Kendall's tau-a", 24) + ' = ' + R(f4(q.a), 11), R("Kendall's tau-b", 24) + ' = ' + R(f4(q.b), 11), R("Kendall's score", 24) + ' = ' + R(this.stataG(q.S), 7), R('SE of score', 24) + ' = ' + R(q.se.toFixed(3), 11) + (new Set(A[0]).size < q.n || new Set(A[1]).size < q.n ? '   (corrected for ties)' : ''), '', 'Test of H0: ' + vars[0] + ' and ' + vars[1] + ' are independent', R('Prob > |z|', 24) + ' = ' + R(f4(q.p), 11) + '  (continuity corrected)'] : [L('Number of observations', R(this.fmtN(q.n), 6)), L("Spearman's rho", f4(q.rho)), '', 'Test of H0: ' + vars[0] + ' and ' + vars[1] + ' are independent', L('Prob', f4(q.p))];
@@ -424,7 +424,7 @@
     if (O.detail) { const same = C.every(q => q.every(c => c.n === C[0][0].n)), mat = (t, f) => { out.push('', t, ''); for (let a = 0; a < k; a += 4) { const js = all.slice(a, a + 4); if (a) out.push(''); out.push(R('', 13) + '|' + js.map(j => R(this.abbr(vars[j], 12), 14)).join(''), '-'.repeat(13) + '+' + '-'.repeat(14 * js.length)); for (let i = a; i < k; i++) out.push(R(this.abbr(vars[i], 12), 12) + ' |' + js.filter(j => j <= i).map(j => R(f(i, j), 14)).join('')); } };
       mat('Interitem ' + word + 's' + (O.asis && !rv.length ? '' : ' (reverse applied)') + ' (obs=' + (same ? this.fmtN(C[0][0].n) + ' in all pairs' : 'pairwise, see below') + ')', (i, j) => std ? (i === j ? '1.0000' : (sg[i] * sg[j] * C[i][j].r).toFixed(4)) : this.stataG(sg[i] * sg[j] * C[i][j].cov)); if (!same) mat('Pairwise number of observations', (i, j) => C[i][j].n); }
     if (O.generate) { const g = String(O.generate).trim(), bad = this.validName ? this.validName(g) : ''; if (bad) throw new Error(bad); this.addDerivedCol(g, { k: 'n', a: scale(all) }, 'mean(' + (std ? 'standardized' : 'unstandardized') + ' items)', 'gen'); if (this.cqSetType) this.cqSetType(g, 'float'); this.clearMemo(); }
-    return this.tqDone(typed, out.map(t => t.replace(/\s+$/, '')).join('\n'), r, 'alpha = ' + a4(T.a), 'psych::alpha(df[, c(' + vars.map(v => '"' + v + '"').join(', ') + ')]' + (O.asis ? '' : ', check.keys = TRUE') + ')');
+    return this.tqDone(typed, out.map(t => t.replace(/\s+$/, '')).join('\n'), r, 'alpha = ' + a4(T.a), this.crAlpha({ vars, sg, std, item: !!O.item, min: O.casewise ? k : min, miss: C.some(q => q.some(z => z.n !== C[0][0].n)) || nu < N, gen: O.generate ? String(O.generate).trim() : '', cond: P.ifs ? this.crCond(P.ifs, P.inm) : '' }));
   }
   // the sign of each item: its correlation with the score of the first principal factor
   tqSigns(A, use, C) {
@@ -609,7 +609,7 @@
     if (m && m.xt && !m.xe) { const i = m.xt.model === 'fe' ? q.indexOf('rank') + 1 : 20; if (m.xt.model === 'fe' && m.vce !== 'cluster') q = [...q.slice(i).reverse(), ...q.slice(0, i)]; else if (m.xt.model === 're') q = [...q.slice(0, i).reverse(), ...q.slice(i)]; }   // build .156: S6-fe:22 and S6-re:12
     q.forEach(k => { r[k] = e[k]; }); Object.assign(r, this.tqEmac());
     if (m && m.cols) { const k = m.cols.length, cons = m.cols.some(c => c.parts && !c.parts.length && !c.omit); Object.assign(r, { b: { rows: 1, cols: k }, V: { rows: k, cols: k } }, m.emat ? m.emat() : {}); if (reg && m.vce === 'ols' && /^(regress|anova)$/.test(m.cmd)) r.beta = { rows: 1, cols: k - (cons ? 1 : 0) }; if (/^(robust|cluster)$/.test(m.vce || '') && !m.svy && !(m.xt && m.xt.model !== 'fe') && !(m.cmd === 'xtpoisson' && m.model === 'fe')) r.V_modelbased = { rows: k, cols: k }; if (m.xl && m.xl.pa) r.R = { rows: m.xl.nR, cols: m.xl.nR }; } if (m && m.xe) Object.assign(r, m.xe.mat);   // build .155: e(Sigma)
-    const out = this.tqRetList('e', r); if (m && m.cols) out.push('', 'functions:', 'e(sample)'.padStart(22)); this.cqPrint(s, out.join('\n'), '# e(): keep the model object in R, e.g. m <- lm(…); summary(m)'); return ok();
+    const out = this.tqRetList('e', r); if (m && m.cols) out.push('', 'functions:', 'e(sample)'.padStart(22)); this.cqPrint(s, out.join('\n'), this.crEret(m, e) || '# e(): R keeps these numbers in the model object m: names(m) and names(summary(m)) list them'); return ok();
   }
 
   // ---- svy: tabulate ----
@@ -656,7 +656,7 @@
     }
     if (single) out.push('', 'note: missing standard errors because of stratum with single sampling unit');
     const f0 = 'svydesign(ids = ~' + (S.svyPsu || '1') + (S.svyStrata ? ', strata = ~' + S.svyStrata : '') + (S.weightVar ? ', weights = ~' + S.weightVar : '') + ', data = df, nest = TRUE)';
-    return this.tqDone(typed, out.map(t => t.replace(/\s+$/, '')).join('\n'), r, '', 'library(survey)\nd <- ' + f0 + '\n' + (two ? 'svytable(~' + vs.join(' + ') + ', d)\nsvychisq(~' + vs.join(' + ') + ', d)' : 'svymean(~factor(' + vs[0] + '), d, na.rm = TRUE)'));
+    return this.tqDone(typed, out.map(t => t.replace(/\s+$/, '')).join('\n'), r, '', this.crSvyTab(vs, items, O, P.ifs, lv, f0));
   }
   // a population size as Stata prints it: whole numbers with commas, others with 9 digits (228.08, 889.062959)
   tqPop(x) { return Math.abs(x - Math.round(x)) < 1e-6 * Math.max(1, Math.abs(x)) ? this.fmtN(Math.round(x)) : this.tqCommas(this.cqG0(x, 11)); }

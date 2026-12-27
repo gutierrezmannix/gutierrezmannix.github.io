@@ -213,13 +213,13 @@
   }
   // text of the session for Copy / Save log (.log) and the commands alone for Save do-file (.do)
   cpLogText(items, dial) {
-    return items.map(it => it.err ? (it.err.cmd ? '. ' + it.err.cmd + (it.err.msg ? '\n' : '') : '') + (it.err.msg || '') : this.cpCmdOf(it.d, dial).split('\n').map(l => (dial === 'r' ? '> ' : '. ') + l).join('\n') + (this.cpTblOf(it.d, dial) ? '\n\n' + this.cpTblOf(it.d, dial) : it.d.res && !/^predict \w/.test(it.d.res) ? '\n' + it.d.res : '')).join('\n\n');
+    return items.map(it => it.err ? (it.err.cmd ? (dial === 'r' && it.err.r ? it.err.r.split('\n').map(l => '> ' + l).join('\n') : '. ' + it.err.cmd) + (it.err.msg ? '\n' : '') : '') + (it.err.msg || '') : this.cpCmdOf(it.d, dial).split('\n').map(l => (dial === 'r' ? '> ' : '. ') + l).join('\n') + (this.cpTblOf(it.d, dial) ? '\n\n' + this.cpTblOf(it.d, dial) : it.d.res && !/^predict \w/.test(it.d.res) ? '\n' + it.d.res : '')).join('\n\n');
   }
   // the do-file: what was typed or run from the page, in order; a loop as typed; not the commands a loop or by-group ran
   cpDoFileText(items, dial) {
     const seen = new Set(), out = [];
     for (const it of items) {
-      if (it.err) { const e = it.err; if (e.kind === 'err' || e.inner || !e.cmd) continue; if (e.run && seen.has(e.run) && !e.raw) continue; if (e.run) seen.add(e.run); const x = e.raw || e.typed || e.cmd; out.push(dial === 'r' ? x.split('\n').map(l => e.kind === 'comment' ? '# ' + l.replace(/^\s*(\*|\/\/)\s?/, '') : '# Stata: ' + l).join('\n') : x); continue; }   // build .154: in the R script these Stata lines are comments (R stopped at the first one)
+      if (it.err) { const e = it.err; if (dial === 'r' && e.r && (e.inner || e.run && seen.has(e.run) && !e.raw)) { out.push(e.r); continue; } if (e.kind === 'err' || e.inner || !e.cmd) continue; if (e.run && seen.has(e.run) && !e.raw) continue; if (e.run) seen.add(e.run); const x = e.raw || e.typed || e.cmd; out.push(dial === 'r' ? x.split('\n').map(l => e.kind === 'comment' ? '# ' + l.replace(/^\s*(\*|\/\/)\s?/, '') : '# Stata: ' + l).join('\n') + (e.r ? '\n' + e.r : '') : x); continue; }   // build .154: in the R script these Stata lines are comments (R stopped at the first one)
       const d = it.d; if (d.src === 'inner' && dial !== 'r') continue;   // … and what a loop or by …: ran follows, one R line for each
       // build .119: a typed command the page ran with the active weight is saved as it ran ([aw=w]), so the do-file
       // gives the same numbers; the R line says when it is unweighted

@@ -53,6 +53,10 @@ const { chromium } = require('playwright'); const { pickBy } = require('./e2e-pi
   check(/values of ubica_geo recognised as Mexico.s municipalities/.test(await found(p)), 'ubica_geo recognised as municipalities (' + await found(p) + ')');
   m = await svgOf(p); check(/stroke="#3D3629"/.test(m), 'state borders over the municipalities');
   await shot(p, '2-municipalities');
+  // build .158: the map says nothing about areas with few observations until asked (Customize > Labels)
+  check(!/observations|url\(#cbmap-c-h\)/.test(m), 'no note about few observations');
+  await p.locator('.cb.ml').getByRole('tab', { name: 'Labels' }).click(); const few = p.getByLabel('Mark areas with few observations'); await few.check(); const less = p.getByLabel('Fewer observations than'); await less.fill('500'); await less.press('Tab'); await p.waitForTimeout(500); m = await svgOf(p); check(/>Fewer than 500 observations</.test(m), 'the note, when asked, with the number typed');
+  await few.uncheck(); await p.waitForTimeout(500); m = await svgOf(p); check(!/observations/.test(m), 'and gone again');
   await pickBy(p, p, 'Only in', { label: 'Jalisco' }); await p.waitForTimeout(800);
   m = await svgOf(p); check(/Guadalajara/.test(m) && !/Iztapalapa/.test(m), 'only Jalisco’s municipalities');
   // 3 · customize and download

@@ -185,8 +185,7 @@
   cmSummaryLog(D, r) {
     const T = D.T, n = v => String(Number(v)), N = this.cmName(D), lv = Math.round(100 * (1 - r.alpha)), lev = lv === 95 ? '' : ' level(' + lv + ')';
     const stata = N.mode === 'groups' ? 'ttesti ' + [D.g1.n, D.g1.mean, D.g1.sd, D.g2.n, D.g2.mean, D.g2.sd].map(n).join(' ') + (this.state.ttEqual ? '' : ', unequal') + (lev ? (this.state.ttEqual ? ',' : '') + lev : '') : 'ttesti ' + [D.g1.n, D.g1.mean, D.g1.sd, r.mu].map(n).join(' ') + (lev ? ',' + lev : '');
-    const alt = r.alt === 'two' ? '' : ', alternative = "' + (r.alt === 'gt' ? 'greater' : 'less') + '"';
-    const rc = N.mode === 'groups' ? 'BSDA::tsum.test(mean.x = ' + n(D.g1.mean) + ', s.x = ' + n(D.g1.sd) + ', n.x = ' + D.g1.n + ', mean.y = ' + n(D.g2.mean) + ', s.y = ' + n(D.g2.sd) + ', n.y = ' + D.g2.n + ', var.equal = ' + (this.state.ttEqual ? 'TRUE' : 'FALSE') + alt + ', conf.level = ' + (1 - r.alpha) + ')' : 'BSDA::tsum.test(mean.x = ' + n(D.g1.mean) + ', s.x = ' + n(D.g1.sd) + ', n.x = ' + D.g1.n + ', mu = ' + n(r.mu) + alt + ', conf.level = ' + (1 - r.alpha) + ')';
+    const rc = this.crTti(D.g1, N.mode === 'groups' ? D.g2 : null, r.mu, !this.state.ttEqual, 100 * (1 - r.alpha));   // build .158: src/console-r.js
     const tbl = [N.test + ' from summary statistics', ...r.groups.map((g, i) => (D.labels[i] || '') + '\tn = ' + g.n + '\tmean = ' + g.mean + '\tsd = ' + g.sd), 'difference\t' + r.estimate + '\t[' + r.lo + ', ' + r.hi + ']', 't = ' + this.fmt(r.t, 4) + '\tdf = ' + this.fmt(r.df, 4) + '\tp = ' + (r.p < 1e-4 ? r.p.toExponential(2) : r.p.toFixed(4)) + (r.alt === 'two' ? '' : ' (one-sided)')].join('\n');
     const X = this.cmSummaryText(D, r);
     return { t: 'ttestx', sg: [], stata, r: rc, tbl, tblStata: X.stata, tblR: X.r, res: N.test + ' (summaries): ' + this.cmApa(D, r), setup: { tab: 'ttest', ttMode: 'summary', ttSum: T, ttEqual: this.state.ttEqual, ttAlt: r.alt } };
@@ -273,7 +272,7 @@
           // or the groups picked high-to-low), "first > second" on the page is "less" in R.
           // (from the command as first recorded, so drawing the page twice never adds the alternative twice)
           const L = this._ttLast, flip = mode === 'groups' && this.ttGroups().flip, rAlt = (r.alt === 'gt') !== flip ? 'greater' : 'less', g0 = this.ttGroups(), rBase = L.rBase || L.r, resBase = L.resBase || L.res;
-          this._ttLast = Object.assign({}, L, { rBase, resBase, r: String(rBase).replace(/\)$/, ', alternative = "' + rAlt + '")') + (flip ? '\n# R subtracts ' + this.vlabel(S.ttG, g0.lo) + ' minus ' + this.vlabel(S.ttG, g0.hi) + ', the reverse of the page, so the one-sided alternative is reversed too' : ''), res: resBase + ' (one-sided p ' + this.apaP(r.p).replace(/^p /, '') + ')' });
+          this._ttLast = Object.assign({}, L, { rBase, resBase, r: String(rBase).replace(/, conf\.level = /, m => ', alternative = "' + rAlt + '"' + m) + (flip ? '\n# R subtracts ' + this.vlabel(S.ttG, g0.lo) + ' minus ' + this.vlabel(S.ttG, g0.hi) + ', the reverse of the page, so the one-sided alternative is reversed too' : ''), res: resBase + ' (one-sided p ' + this.apaP(r.p).replace(/^p /, '') + ')' });
         }
         const L = this._ttLast, used = N.mode === 'paired' ? r.groups[0].n : r.groups.reduce((t, g) => t + g.n, 0);
         const pill = h('span', { className: 'cm-pill ' + (r.sig ? 'sig' : 'ns') }, (r.sig ? 'SIGNIFICANT · ' : 'NOT SIGNIFICANT · ') + this.apaP(r.p) + (r.alt === 'two' ? '' : ' one-sided'));

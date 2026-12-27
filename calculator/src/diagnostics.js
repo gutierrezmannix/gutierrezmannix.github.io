@@ -123,7 +123,7 @@
           head.push(vars ? 'Variable' + (vars.length > 1 ? 's' : '') + ': ' + (O.rhs !== undefined ? 'All independent variables' : vars.map(v => v.name).join(' ')) : 'Variable: Fitted values of ' + dep);
           out = [...head, '', 'H0: Constant variance', '', ...(mode === 'fstat' ? this.dgKV([['F(' + all.df + ', ' + all.df_r + ')', all.F.toFixed(2).padStart(6)], ['Prob > F', this.dgP(all.p)]]) : this.dgKV([['chi2(' + all.df + ')', all.chi2.toFixed(2).padStart(6)], ['Prob > chi2', this.dgP(all.p)]]))];
         }
-        const rr = mode === 'normal' ? 'lmtest::bptest(m, ' + (vars ? '' : 'varformula = ~ fitted(m), ') + 'studentize = FALSE)' : 'lmtest::bptest(m' + (vars ? '' : ', varformula = ~ fitted(m)') + ')   # Koenker (studentized): N·R²';
+        const rr = this.crHettest(e, D, vars, mode, mt);
         return this.ceDone(s, out.join('\n'), rr, 'Breusch–Pagan ' + (mode === 'fstat' ? 'F ' : 'chi2 ') + val(all).toFixed(2) + ', p ' + this.dgP(all.p));
       }
       if (sub === 'szroeter') {
@@ -134,18 +134,18 @@
         const lines = varTable(vars, one.map((r, k) => R(Number.isFinite(r.chi2) ? r.chi2.toFixed(2) : '.', 10) + R(1, 5) + R(this.dgP(adj[k]), 9) + (Number.isFinite(adj[k]) ? star : '')));
         const out = ['', "Szroeter's test for homoskedasticity", '', 'H0: Variance constant', 'Ha: Variance monotonic in variables', '', line38, '    Variable |      chi2   df        p', sep38, ...lines, line38];
         out.push(foot(mt));
-        return this.ceDone(s, out.join('\n'), "# Szroeter's test has no standard R function: n * (sum(rank(x) * e^2) / sum(e^2) - mean(rank(x)))^2 / (2 * var_n(rank(x)))", "Szroeter's test");
+        return this.ceDone(s, out.join('\n'), this.crSzroeter(e, D, vars, mt), "Szroeter's test");
       }
       if (sub === 'ovtest') {
         const r = E.dgOvtest(D.X, D.y, I.fit, { rhs: O.rhs !== undefined, cons: D.cons, w: D.w });
         const out = ['', 'Ramsey RESET test for omitted variables', 'Omitted: Powers of ' + (O.rhs !== undefined ? 'independent variables' : 'fitted values of ' + dep), '', 'H0: Model has no omitted variables', '', ...this.dgKV([['F(' + r.df + ', ' + r.df_r + ')', r.F.toFixed(2).padStart(6)], ['Prob > F', this.dgP(r.p)]])];
-        return this.ceDone(s, out.join('\n'), O.rhs !== undefined ? 'lmtest::resettest(m, power = 2:4, type = "regressor")' : 'lmtest::resettest(m, power = 2:4, type = "fitted")', 'RESET F ' + r.F.toFixed(2) + ', p ' + this.dgP(r.p));
+        return this.ceDone(s, out.join('\n'), this.crOvtest(e, D, O.rhs !== undefined), 'RESET F ' + r.F.toFixed(2) + ', p ' + this.dgP(r.p));
       }
       const r = E.dgImtest(D.X, I.e, D.cons), L50 = '-'.repeat(50), S50 = '---------------------+----------------------------';
       const row = (lab, c) => R(lab, 20) + ' |' + R(c.chi2.toFixed(2), 11) + R(c.df, 7) + R(this.dgP(c.p), 10), out = [''];
       if (O.white !== undefined) out.push("White's test", 'H0: Homoskedasticity', 'Ha: Unrestricted heteroskedasticity', '', ...this.dgKV([['chi2(' + r.white.df + ')', r.white.chi2.toFixed(2).padStart(6)], ['Prob > chi2', this.dgP(r.white.p)]]), '');
       out.push("Cameron & Trivedi's decomposition of IM-test", '', L50, '              Source |       chi2     df         p', S50, row('Heteroskedasticity', r.het), row('Skewness', r.skew), row('Kurtosis', r.kurt), S50, row('Total', r.total), L50);
-      return this.ceDone(s, out.join('\n'), "# White's test (the first term): N·R² of resid(m)^2 on the regressors, their squares and cross-products", 'IM test chi2 ' + r.total.chi2.toFixed(2) + ', p ' + this.dgP(r.total.p));
+      return this.ceDone(s, out.join('\n'), this.crImtest(e, D, O.white !== undefined), 'IM test chi2 ' + r.total.chi2.toFixed(2) + ', p ' + this.dgP(r.total.p));
     } catch (er) { return this.ceFail(String(er.message || er)); }
   }
 
@@ -172,8 +172,8 @@
     const N = this._raw.n, a = new Float64Array(N); a.fill(NaN); D.rows.forEach((i, r) => { if (mk[i]) a[i] = src[r]; });
     let miss = 0; for (const i of this.exRows()) if (!Number.isFinite(a[i])) miss++;   // build .154: the rows drop if took out are not counted
     this.addDerivedCol(nm, { k: 'n', a }, lab, 'gen'); this.clearMemo(); if (this.cqSetType) this.cqSetType(nm, typ);   // build .154: a float unless a type is typed
-    const rr = { cooksd: 'cooks.distance(m)', leverage: 'hatvalues(m)', rstandard: 'rstandard(m)', rstudent: 'rstudent(m)', dfits: 'dffits(m)', covratio: 'covratio(m)', welsch: 'dffits(m) * sqrt((nobs(m) - 1) / (1 - hatvalues(m)))', stdr: 'sigma(m) * sqrt(1 - hatvalues(m))', dfbeta: 'dfbetas(m)[, ' + (q >= 0 ? JSON.stringify(e.cols[D.js[q]].name) : '1') + ']' }[st];
-    return this.ceDone(s, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', 'df$' + nm + ' <- NA; df$' + nm + '[as.integer(names(residuals(m)))] <- ' + rr, 'predict ' + nm + ', ' + st);
+    const rr = { cooksd: 'cooks.distance(m)', leverage: 'hatvalues(m)', rstandard: 'rstandard(m)', rstudent: 'rstudent(m)', dfits: 'dffits(m)', covratio: 'covratio(m)', welsch: 'dffits(m) * sqrt((nobs(m) - 1) / (1 - hatvalues(m)))', stdr: 'sigma(m) * sqrt(1 - hatvalues(m))', dfbeta: q >= 0 ? 'dfbetas(m)[, ' + JSON.stringify((this.crM(e) || { names: [] }).names[D.js[q]] || e.cols[D.js[q]].name) + ']' : '' }[st];
+    return this.ceDone(s, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', this.crPut(nm, rr, this.crCond(ifs, inm)), 'predict ' + nm + ', ' + st);
   }
   // dfbeta [varlist] [, stub(name)]: one DFBETA variable per coefficient
   dgDfbeta(s) {
@@ -192,7 +192,7 @@
     const N = this._raw.n, lines = ['Generating DFBETA variables ...', ''];
     qs.forEach((q, k) => { const src = I.dfbeta(q), a = new Float64Array(N); a.fill(NaN); D.rows.forEach((i, r) => { a[i] = src[r]; }); const lab = 'DFBETA ' + e.cols[D.js[q]].name; this.addDerivedCol(names[k], { k: 'n', a }, lab, 'gen'); if (this.cqSetType) this.cqSetType(names[k], 'float'); lines.push(names[k].padStart(13) + ': ' + lab); });
     this.clearMemo();
-    return this.ceDone(s, lines.join('\n'), 'dfbetas(m)', 'dfbeta · ' + names.length + ' variable' + (names.length === 1 ? '' : 's'));
+    return this.ceDone(s, lines.join('\n'), 'D <- dfbetas(m)\n' + qs.map((q, k) => 'df[rownames(D), ' + JSON.stringify(names[k]) + '] <- D[, ' + JSON.stringify((this.crM(e) || { names: [] }).names[D.js[q]] || e.cols[D.js[q]].name) + ']').join('; '), 'dfbeta · ' + names.length + ' variable' + (names.length === 1 ? '' : 's'));
   }
 
   // ---------- linktest: the model refitted on its prediction and the prediction squared ----------
@@ -215,10 +215,10 @@
     this.cxVarFind = function (v) { return v === '_hat' || v === '_hatsq' ? v : f0.call(self, v); };
     this.ceNumA = function (v) { return v === '_hat' ? hat : v === '_hatsq' ? sq : n0.call(self, v); };
     // as Stata 19, the model's own results are current again afterwards (estat ic after linktest describes the model)
-    const prev = { E: this._ceE, L: this._ceLast, Sp: this._ceSp };
+    const prev = { E: this._ceE, L: this._ceLast, Sp: this._ceSp }, done = this.ceDone, cond = this.crCond(ifs, inm); this.ceDone = function (a, b, r, d) { return done.call(self, a, b, self.crLink(e, r, cond), d); };
     try { const sp = this.ceSpecOf(fit); this._ceSp = sp; this._dgInf = null; return cmd === 'regress' ? this.ceFitLS(s, sp) : this.ceFitML(s, sp, cmd); }
     catch (er) { return this.ceFail(String(er.message || er)); }
-    finally { if (keep.find) this.cxVarFind = keep.find; else delete this.cxVarFind; if (keep.num) this.ceNumA = keep.num; else delete this.ceNumA; this._ceE = prev.E; this._ceLast = prev.L; this._ceSp = prev.Sp; this._dgInf = null; }
+    finally { delete this.ceDone; if (keep.find) this.cxVarFind = keep.find; else delete this.cxVarFind; if (keep.num) this.ceNumA = keep.num; else delete this.ceNumA; this._ceE = prev.E; this._ceLast = prev.L; this._ceSp = prev.Sp; this._dgInf = null; }
   }
 
   // ---------- estimates store / restore / dir / drop / clear ----------
@@ -231,12 +231,12 @@
       const name = rest.replace(/,.*$/, '').trim(); if (!/^[A-Za-z_]\w{0,26}$/.test(name)) return this.ceFail(name ? name + ' is not a valid name' : 'estimates store needs a name, e.g.  estimates store full');
       const e = this.ceE(mm => this.ceFail(mm)); if (!e) return true;
       E0.delete(name); E0.set(name, { e, npar: this.dgNpar(e) });
-      return this.ceDone(s, '', name + ' <- m   # keep the fitted model', '');
+      return this.ceDone(s, '', this.crStore(e, name), '');
     }
     if (/^res(t(o(r(e)?)?)?)?$/.test(sub)) {
       const name = rest.trim(), it = E0.get(name); if (!it) return this.ceFail(this.dgNoEst(name));
       this._ceE = it.e; this._ceLast = { kind: 'ce', cmd: it.e.cmd }; this._dgInf = null;
-      return this.ceDone(s, '(results ' + name + ' are active now)', 'm <- ' + name, '');   // build .154: Stata 19's line
+      return this.ceDone(s, '(results ' + name + ' are active now)', this.crStore(it.e, name, true), '');   // build .154: Stata 19's line
     }
     if (sub === 'dir') {
       // Stata 19's layout: name, command, dependent variable, the columns of e(b) and the title
@@ -249,15 +249,15 @@
     if (/^rep(l(ay?)?)?$/.test(sub)) {
       const nms = (rest ? rest.split(/\s+/) : ['.']).flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? [...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k)) : [n]), out = [], line = '-'.repeat(80); if (rest.includes(',')) return this.ceFail('estimates replay takes only the names of stored models here'); if (!nms.length) return this.ceFail('no stored models: store one with  estimates store name');
       for (const n of nms) { let e = null; if (n === '.') { e = this.ceE(m => this.ceFail(m)); if (!e) return true; } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); e = it.e; } const nm = n === '.' ? this.dgNameOf(e) : n; out.push('', line, nm ? 'Model ' + nm : 'Active results', line, ...(L => L[0] === '' ? L : ['', ...L])(this.dgAgain(e))); }
-      return this.ceDone(s, out.join('\n'), nms.map(n => 'summary(' + (n === '.' ? 'm' : n) + ')').join('; '), 'estimates replay');
+      return this.ceDone(s, out.join('\n'), this.crReplay(nms.map(n => [n, n === '.' ? this.ceE(() => {}) : E0.get(n).e])), 'estimates replay');
     }
     if (/^tab(l(e)?)?$/.test(sub)) return this.dgEstTable(s, rest);
     // build .154: estimates stats m1 m2: the information criteria side by side, estat ic's table with a row for each model
     if (/^stat(s)?$/.test(sub)) { const c0 = this.cxTopComma(rest), nn = c0 >= 0 ? Number((/^\s*n\(\s*(\d+)\s*\)\s*$/i.exec(rest.slice(c0 + 1)) || [])[1]) : 0; if (c0 >= 0 && !(nn > 0)) return this.ceFail('estimates stats takes only the option n(#) here');
       const nm0 = (c0 >= 0 ? rest.slice(0, c0) : rest).trim().split(/\s+/).filter(Boolean), nms = nm0.length ? nm0.flatMap(n => n === '_all' || n === '*' ? [...E0.keys()] : [n]) : ['.'], R = (x, w) => String(x).padStart(w), G = v => this.stataG(v), T = [];
       for (const k of nms) { const e = k === '.' ? this.ceE(m => this.ceFail(m)) : (E0.get(k) || {}).e; if (!e) return k === '.' ? true : this.ceFail(this.dgNoEst(k)); if (!Number.isFinite(e.ll)) return this.ceFail((k === '.' ? 'the current model' : k) + ' has no log likelihood; estimates stats needs one'); const N = nn || e.N, ic = -2 * e.ll, kd = this.ceIcDf(e); T.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(kd, 8) + R(G(ic + 2 * kd), 11) + R(G(ic + Math.log(N) * kd), 11)); }
-      const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), 'AIC(' + nms.filter(k => k !== '.').join(', ') + ')', 'estimates stats'); }
-    if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
+      const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), this.crIc(nms.map(k => [k, k === '.' ? this.ceE(() => {}) : E0.get(k).e, k]), nn || 0), 'estimates stats'); }
+    if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.map(n => this.crNm(n)).join(', ') + ')', ''); }
     if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
     return this.ceFail('estimates ' + sub + ' is not available here (store, restore, replay, table, stats, dir, drop and clear are)');
   }
@@ -321,7 +321,7 @@
       String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? k === 'N' ? g10(o[k]) : fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
     out.push(line); const lg = star ? 'Legend: ' + star.map((v, k) => '*'.repeat(k + 1) + ' p<' + String(v).replace(/^0/, k || v ? '' : '')).join('; ') : stat.length > 1 ? 'Legend: ' + stat.map(q => q[0]).join('/') : ''; if (lg) out.push(lg.padStart(line.length));
     this._cpR = { names: names.join(' ') };
-    return this.ceDone(s, out.map(l => l.replace(/\s+$/, '')).join('\n'), 'modelsummary::modelsummary(list(' + Ms.map(m => m.n + ' = ' + (m.n === 'Active' ? 'm' : m.n)).join(', ') + '))', 'estimates table · ' + Ms.length + ' model' + (Ms.length === 1 ? '' : 's'));
+    return this.ceDone(s, out.map(l => l.replace(/\s+$/, '')).join('\n'), this.crEstTab(Ms, O) || 'modelsummary::modelsummary(list(' + Ms.map(m => m.n + ' = ' + (m.n === 'Active' ? 'm' : m.n)).join(', ') + '))', 'estimates table · ' + Ms.length + ' model' + (Ms.length === 1 ? '' : 's'));
   }
   // ---------- lrtest A [B] [, stats force df(#)] ----------
   dgLrtest(s) {
@@ -352,7 +352,7 @@
       for (const [k, e] of [[nr, Rr], [nu, U]]) { const kd = this.ceIcDf(e), aic = -2 * e.ll + 2 * kd, bic = -2 * e.ll + Math.log(e.N) * kd; out.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(kd, 8) + R(G(aic), 11) + R(G(bic), 11)); }
       out.push(line, 'Note: BIC uses N = number of observations. See [R] IC note.');
     }
-    return this.ceDone(s, out.join('\n'), 'lmtest::lrtest(' + (nr === '.' ? 'm' : nr) + ', ' + (nu === '.' ? 'm' : nu) + ')', 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
+    return this.ceDone(s, out.join('\n'), this.crLr(nr, nu, df, [[nr, Rr], [nu, U]], O.stats !== undefined), 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
   }
 
   // ---------- rvfplot / rvpplot / lvr2plot / avplot / avplots: the Influence panel of the Regression page ----------

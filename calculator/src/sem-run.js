@@ -33,7 +33,7 @@
       let tblStata = '', tblR = '';
       try { tblStata = this.semStataText(fit, std) + (cmd ? '' : '\n\n' + this.semGofText(fit, ['all'])); tblR = this.semRText(fit); } catch (e) {}
       if (cmd) { done(); this.cpArm('typed'); }
-      this.pushLog({ t: 'sem', r: spec.r, stata, tbl: tblStata, tblStata, tblR, res: 'N = ' + this.fmtN(fit.N) + ' · CFI ' + this.fmt(fit.cfi, 3) + ' · RMSEA ' + this.fmt(this.state.dialect === 'r' ? fit.rmsea : fit.rmseaStata, 3) + ' · SRMR ' + this.fmt(fit.srmr, 3) });
+      this.pushLog({ t: 'sem', r: spec.r.replace(/\nfitMeasures\(.*$/, '') + '\n' + this.semRTab(fit, std) + (cmd ? '' : '\n' + this.semRGof(fit)), stata, tbl: tblStata, tblStata, tblR, res: 'N = ' + this.fmtN(fit.N) + ' · CFI ' + this.fmt(fit.cfi, 3) + ' · RMSEA ' + this.fmt(this.state.dialect === 'r' ? fit.rmsea : fit.rmseaStata, 3) + ' · SRMR ' + this.fmt(fit.srmr, 3) });
     }, 30);
   }
   // Stata-style  sem  output plus  estat gof  (unstandardized; variances get log-scale intervals, as Stata prints them)
@@ -89,6 +89,24 @@
     { const ts = (fit.method === 'adf' ? 'Discr.' : 'LR') + ' test of model vs. saturated: chi2(' + fit.df + ') = ' + (fit.df > 0 ? chisq : 0).toFixed(2), pr = 'Prob > chi2 = ' + (fit.df > 0 ? this._E.pChi2(chisq, fit.df).toFixed(4) : '.'); L.push(ts + pad(pr, W + 65 - ts.length)); }
     return L.join('\n');
   }
+  // build .158: Stata's own table in R: seven digits, confidence limits, the variances' limits on the log scale; for method(adf) the
+  // estimates of the discrepancy with the covariances over N and their errors from its second derivatives, which lavaan does not have
+  semRTab(fit, std) {
+    const adf = fit.method === 'adf', L = [];
+    if (std) L.push('e <- standardizedSolution(fit); names(e)[4] <- "est"; v <- e$op == "~~" & e$lhs == e$rhs   # Stata\'s standardized table');
+    else if (adf) L.push('# Stata\'s ADF: the covariances have divisor N, and the errors come from the second derivatives of the discrepancy', 'N <- nobs(fit); s <- lavInspect(fit, "sampstat"); s <- c(s$mean, s$cov[lower.tri(s$cov, TRUE)] * (N - 1) / N)', 'W <- lavInspect(fit, "WLS.V"); G <- lavInspect(fit, "free"); E <- lavInspect(fit, "est")', 'f <- function(p) { for (k in names(E)) E[[k]][G[[k]] > 0] <- p[G[[k]]]; A <- E$lambda; if (!is.null(E$beta)) A <- A %*% solve(diag(ncol(A)) - E$beta)', '  S <- A %*% E$psi %*% t(A) + E$theta; d <- s - c(E$nu, S[lower.tri(S, TRUE)]); drop(d %*% W %*% d) }', 'o <- optim(coef(fit), f, method = "BFGS", control = list(reltol = 1e-15, maxit = 500, ndeps = rep(1e-5, length(coef(fit)))))', 'b <- o$par; se <- sqrt(diag(2 * solve(numDeriv::hessian(f, b)) / N)); e <- data.frame(est = b, se = se, z = b / se, pvalue = 2 * pnorm(-abs(b / se)), ci.lower = b - qnorm(0.975) * se, ci.upper = b + qnorm(0.975) * se)', 'k <- strsplit(names(b), "~~", fixed = TRUE); v <- sapply(k, function(x) length(x) == 2 && x[1] == x[2])', 'c(discrepancy = o$value, chi2 = N * o$value, df = unname(fitMeasures(fit, "df")), p = pchisq(N * o$value, fitMeasures(fit, "df")[[1]], lower.tail = FALSE))');
+    else L.push('e <- parameterEstimates(fit); v <- e$op == "~~" & e$lhs == e$rhs   # Stata\'s table: the limits of a variance are on the log scale');
+    if (!adf) L.push('print(c(logLik(fit)), digits = 8)'); L.push('i <- which(v & e$se > 0); r <- exp(qnorm(0.975) * e$se[i] / e$est[i]); e$ci.lower[i] <- e$est[i] / r; e$ci.upper[i] <- e$est[i] * r'); L.push('class(e) <- "data.frame"; print(e, digits = 7)'); return L.join('\n');
+  }
+  semRGof(fit) {
+    const c = fit.method === 'adf' ? ' * (nobs(fit) - 1) / nobs(fit)' : '';
+    return ['m <- fitMeasures(fit); x <- m[["chisq"]]' + c + '; x0 <- m[["baseline.chisq"]]' + c + '; d <- m[["df"]]; d0 <- m[["baseline.df"]]; n <- (nobs(fit) - 1) * d   # Stata divides by N - 1 in the RMSEA' + (c ? ' and by N in the covariances' : ''),
+      'c(chi2_ms = x, df = d, p = pchisq(x, d, lower.tail = FALSE), chi2_bs = x0, df = d0, p = pchisq(x0, d0, lower.tail = FALSE))',
+      'nc <- function(p) if (pchisq(x, d) <= p) 0 else uniroot(function(l) pchisq(x, d, l) - p, c(0, 10 * x + 10), extendInt = "downX", tol = 1e-10)$root',
+      'if (d > 0) c(RMSEA = sqrt(max(0, x - d) / n), lower = sqrt(nc(0.95) / n), upper = sqrt(nc(0.05) / n), pclose = 1 - pchisq(x, d, n * 0.05^2))', ...(c ? [] : ['m[c("aic", "bic")]']),
+      't <- max(x0 - d0, x - d, 0); c(CFI = if (t > 0) 1 - max(0, x - d) / t else 1, TLI = if (d > 0) (x0 / d0 - x / d) / (x0 / d0 - 1) else 1' + (fit.method === 'mlmv' && fit.patterns > 1 ? ')' : ', SRMR = m[["srmr_bentler_nomean"]])'),
+      'E <- lavInspect(fit, "est"); k <- if (!is.null(E$beta)) colnames(E$beta)[rowSums(E$beta != 0) > 0]; a <- c(rownames(E$lambda), k); S <- lavInspect(fit, "cov.all")[a, a]', 'c(CD = 1 - exp(sum(log(diag(E$theta))) + sum(log(diag(E$psi)[k])) - c(determinant(S)$modulus)))   # the coefficient of determination'].join('\n');
+  }
   // estat gof [, stats(chi2 rmsea ic indices residuals | all)] ([SEM] estat gof): Stata's own table, also after the page's Run
   semGofText(fit, stats) {
     const X = fit.stx || { chisq: fit.chisq, chi0: NaN, npar: NaN, cd: NaN }, D = this._E.gmLib.dist, pad = (s, w) => String(s).padStart(w), f3 = v => Number.isFinite(v) ? v.toFixed(3) : '.', on = k => stats.includes('all') || stats.includes(k), N = fit.N, df = fit.df, c = df > 0 ? X.chisq : 0, bar = '-'.repeat(21) + '+' + '-'.repeat(54), L = ['', '-'.repeat(76), 'Fit statistic        |      Value   Description'];
@@ -107,7 +125,7 @@
     const L = this._ceLast, m = s.match(/^estat\s+gof\s*(?:,\s*([\s\S]*))?$/i); if (!L || L.kind !== 'sem' || !L.fit || !m) return false;
     const O = this.cxOpts(m[1] || ''), bad = Object.keys(O).find(k => !/^st(a(ts?)?)?$/.test(k)); if (bad) return this.ceFail('estat gof, ' + bad + ' is not available here');
     const all = ['chi2', 'rmsea', 'ic', 'indices', 'residuals', 'all'], T = String(Object.values(O)[0] || 'chi2').trim().split(/\s+/).map(q => all.find(a => a === q || q.length >= 3 && a.startsWith(q)) || q), no = T.find(q => !all.includes(q)); if (no) return this.ceFail('estat gof, stats(' + no + ') is not one of chi2, rmsea, ic, indices, residuals and all');
-    const text = this.semGofText(L.fit, T); this._cpR = this._semGofR; return this.ceDone(s, text, 'fitMeasures(fit)', 'estat gof');
+    const text = this.semGofText(L.fit, T); this._cpR = this._semGofR; return this.ceDone(s, text, this.semRGof(L.fit), 'estat gof');
   }
   // lavaan-style  summary(fit, fit.measures = TRUE, standardized = TRUE)  with the Std.all column
   semRText(fit) {

@@ -72,8 +72,8 @@ test('analytic weights are scaled to the rows used; a large sum of squares print
 });
 test('the code kept for a model is that of the model printed: mixed independent, ologit with robust errors, ib3., if, svy', async () => {
   const c = await open(), code = async s => { const r = await V.run(c, s), d = r.added.at(-1); assert.equal(r.error || '', '', s); return c.cmdText(d, 'stata') + '\n' + c.cmdText(d, 'r'); };
-  assert.match(await code('mixed y x || grp: x'), /covariance\(independent\)[\s\S]*\(1 \| grp\) \+ \(0 \+ x \| grp\)/); assert.match(await code('mixed y x || grp: x, covariance(unstructured)'), /covariance\(unstructured\)[\s\S]*\(1 \+ x \| grp\)/);
+  assert.match(await code('mixed y x || grp: x'), /covariance\(independent\)[\s\S]*\(1 \| grp\) \+ \(0 \+ I\(x \/ k1\) \| grp\)/); assert.match(await code('mixed y x || grp: x, covariance(unstructured)'), /covariance\(unstructured\)[\s\S]*\(1 \+ I\(\(x - k0\) \/ k1\) \| grp\)/);
   for (const s of ['ologit c x, vce(robust)', 'ologit c x, vce(cluster grp)', 'ologit c x']) { const t = (await code(s)).replace(/#.*$/gm, '').replace(/"[^"]*"/g, ''); assert.equal((t.match(/\(/g) || []).length, (t.match(/\)/g) || []).length, s + ': ' + t); }
-  assert.match(await code('regress y ib3.c x if g==1'), /relevel\(factor\(c\), ref = "3"\)[\s\S]*subset\(df, g == 1\)/); assert.match(await code('probit b x, vce(cluster grp)'), /vcovCL\(m, cluster = ~grp/);
+  assert.match(await code('regress y ib3.c x if g==1'), /factor\(c, c\(3, 0, 1, 2, 4\)\)[\s\S]*subset\(df, g == 1\)/); assert.match(await code('probit b x, vce(cluster grp)'), /S <- rowsum\(u\(x\) \* X, expand\.model\.frame\(m, ~ grp/);
   await V.run(c, 'svyset grp'); assert.match(await code('svy, subpop(g): logit b x'), /svyglm\(b ~ x, design = subset\(des, g != 0\), family = quasibinomial\(\)\)/);
 });
