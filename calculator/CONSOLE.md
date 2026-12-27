@@ -210,6 +210,41 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .161 — what Stata 19 answered to part 8 of the check pack
+
+Part 8 asked Stata 19 about the new commands of builds .159 and .160: 453 steps, of which 340 agreed in every number and line before and 429 do now. The rest differ in the last digits, for reasons listed in `VALIDATION.md`,
+or need a command that is still missing.
+
+**Results that were wrong, corrected**
+
+| What | What was off |
+|---|---|
+| Conditions on a variable whose value labels repeat: `if inlist(ord, 1, 3)`, `if ord == 3` where 1 and 3 are both "No" | the second code was not found, so its rows were left out. The codes count now, not their names |
+| `logit`, `logistic`, `probit` when the base category of a factor predicts the outcome perfectly (all rows of `1.ord` are failures) | stopped with "convergence not achieved". Stata drops those rows, says so in a note, shows the category as `(empty)` and leaves the last level out. So does the console |
+| `predict` after a 0/1 predictor whose 0 rows all fail | the other rows were set to missing |
+| `estat gof, group(10)` | with many equal fitted values the groups could be cut at other points than Stata's, and the warning about ties was missing |
+| `ivregress 2sls` and `liml` with `noconstant` | the joint test was printed as missing; and `estat firststage` gave another minimum eigenvalue than Stata |
+| `margins, predict(e(a,b))` and `predict(ystar(a,b))` after `ivregress` | gave an answer; Stata refuses, because the result depends on more than the coefficients |
+
+**New**
+
+| You can type now | What you get |
+|---|---|
+| `ivregress gmm …, igmm` (`eps()`, `weps()`, `iterate()`) · `center` | GMM repeated until nothing moves; the weight matrix of the centred moments |
+| `ivregress …, vce(hac nwest 4)` · `wmatrix(hac bartlett 4)` | errors that allow for autocorrelation, after `tsset`: kernels `nwest` (`bartlett`), `gallant` (`parzen`), `andrews` (`quadraticspectral`) |
+| `ivregress 2sls y x1 x2` | without instruments: ordinary least squares with normal-theory tests, as in Stata |
+| `regress y x [iw=w]` | importance weights: the number of observations is the sum of the weights |
+| `ci means y [aw=w]` · `[fw=n]` | weighted means and their confidence intervals |
+
+**Weights.** `[w=n]` picks Stata's usual kind for `mean`, `total`, `proportion`, `glm`, `qreg`, `kdensity`, `table`, `histogram` (frequency) and `ci` (analytic) too. The bins of a weighted `histogram` count the weights.
+`table x [fw=n]` heads its column `Sum of weights`. These are refused now, as in Stata: `[aw=]` with `nbreg` and `oprobit`, `[pw=]` with `vce(ols)`, frequency weights that are not whole in `histogram` and `kdensity`.
+
+**Layouts.** Stata prints a repeated label twice, so the console no longer adds the code (`No (3)`); `mlogit` calls such an equation `_eq_3`. Also: the headers of `ivregress`, `tobit` and `margins`, `estat vif` in the order of the model with
+the levels under their factor, `Root MSE` and sums of squares with an exponent, `kwallis`, `swilk`, `oneway, bonferroni`, `tabstat, by()`, `list` with labels longer than the format, and the label of the variable `expand, generate()` makes.
+
+**R code.** After a model with perfect prediction the logged code leaves out the same rows as Stata, and `predict` gives them no value. With `[pw=]` and clusters, rows with weight 0 are taken out first: R would count their clusters.
+`decode` writes the labels out, so it no longer depends on how the file was read.
+
 ## Build .160 — instrumental variables, `tobit`, `lroc`, `expand`; heart-disease labels; generic weights
 
 | You can type now | What you get |
@@ -240,7 +275,7 @@ estat overid              // small p: at least one instrument is doubtful
 
 | What | What was off |
 |---|---|
-| Two codes with the same label (0 "Inferior", 1 "Anterior", 2 "Inferior" in the manual's `heart.dta`) | the two groups were merged into one, or the base category was another one than Stata's. They stay two groups. Where Stata prints the same label twice, the console adds the code to the second: `No (3)` |
+| Two codes with the same label (0 "Inferior", 1 "Anterior", 2 "Inferior" in the manual's `heart.dta`) | the two groups were merged into one, or the base category was another one than Stata's. They stay two groups |
 | `tabulate x [w=n]` | took analytic weights, which rescale the counts to the number of rows; Stata takes frequency weights |
 | `logit y x [w=n]` and the other models for categories and counts | refused, though `[fw=n]` worked |
 | `anova` with small numbers | printed `9.7625e-2` where Stata prints `.09762518` |
@@ -248,7 +283,7 @@ estat overid              // small p: at least one instrument is doubtful
 **Not the same as Stata**
 
 - `tobit`: Stata stops its search a little before the maximum, so the sixth or seventh digit can differ. The calculator gives the numbers of R's `survreg`, at the maximum.
-- `ivregress`: `wmatrix(hac …)`, `vce(hac …)`, `center`, `igmm` and `vce(bootstrap)` are refused by name. So are `ivtobit` and `ivprobit`; `xtivreg` is answered with the `ivregress` command that gives the same coefficients.
+- `ivregress`: `vce(bootstrap)` and the automatic number of lags (`hac nwest opt`) are refused by name. So are `ivtobit` and `ivprobit`; `xtivreg` is answered with the `ivregress` command that gives the same coefficients.
 
 Every new command logs R code that was run in R and gives the same numbers (`VALIDATION.md`).
 

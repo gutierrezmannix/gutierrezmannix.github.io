@@ -92,7 +92,7 @@
   // Stata and R commands by variable name (a comment where there is no single equivalent) and the result tables.
   // build .153: anova's table as Stata prints it; terms: [name, partial SS, df, F, p]
   asAnovaText(terms,ssM,dfM,ssR,dfR){
-      const g8=v=>this.cqG0(v,10),rm=v=>String(Number(v<.1&&v>=.001?v.toFixed(6):v.toPrecision(6))).replace(/^0\./,'.'),R=(v,w)=>String(v).padStart(w);
+      const g8=v=>this.cqG0(v,10),rm=v=>this.cqG0(v,8),R=(v,w)=>String(v).padStart(w);
       const msR=ssR/dfR,ssT=ssM+ssR,dfT=dfM+dfR,N=dfT+1,FM=(ssM/dfM)/msR,r2=ssM/ssT;
       const lw=Math.max(10,...terms.map(r=>r[0].length));   // the rule under the longest term
       const row=(l,ss,df,F,p)=>R(l,24)+' |'+R(g8(ss),11)+R(df,11)+R(g8(ss/df),12)+(F==null?'  ':R(F.toFixed(2),10)+R(p.toFixed(4),8));
@@ -152,9 +152,10 @@
     const h={};I.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),nm=v=>this.asRelabel(String(v),result.labels),cr=T.rows.map(q=>[q[1]==='_cons'?'(Intercept)':q[1],...q.slice(4,10),q[2],q[3]]),W=this.asCoefW(cr,nm),cut=t=>t.length>W?t.slice(0,W-2)+'~'+t.slice(-1):t,line='-'.repeat(W+1)+'+'+'-'.repeat(64),lv=Math.round(h.level*1000)/10;
     const out=['-'.repeat(W+66),R(cut(nm(h.depvar)),W)+' | '+(h.rrr?'       RRR ':'Coefficient')+'  Std. err.      z    P>|z|     ['+lv+'% conf. interval]'];
     const order=String(h.order||'').split('\u0001').filter(Boolean),outs=order.length?order:[h.base,...[...new Set(T.rows.map(r=>r[0]))]];
-    for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(String(oc).slice(0,W).padEnd(W)+' |  (base outcome)');continue;}
+    const yD=nm(h.depvar),lbD=this._raw&&this._raw.vlabs&&this._raw.vlabs[yD],rvD=lbD?this._E.labRev(this._raw,yD):null,eqn=oc=>{const t=String(oc),k=rvD&&/ \(-?[\d.]+\)$/.test(t)?rvD.get(t):undefined;return k!==undefined&&String(lbD.get(Number(k)))!==t?'_eq_'+(outs.findIndex(x=>String(x)===t)+1):t;};   // build .161: the second outcome with a label used before is _eq_3, as in Stata
+    for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(eqn(oc).slice(0,W).padEnd(W)+' |  (base outcome)');continue;}
       // build .154: the rows by the rules of every other table (asCoefRows): short forms, interactions, blank lines
-      out.push(String(oc).slice(0,W).padEnd(W)+' |',...this.asCoefRows(cr.filter((q,i)=>String(T.rows[i][0])===String(oc)),W,nm,G));}
+      out.push(eqn(oc).slice(0,W).padEnd(W)+' |',...this.asCoefRows(cr.filter((q,i)=>String(T.rows[i][0])===String(oc)),W,nm,G));}
     out.push('-'.repeat(W+66));if(h.rrr)out.push('Note: _cons estimates baseline relative risk for each outcome.');return out.join('\n')+'\n';}
   asStText(result){const ST=(result.tables||[]).find(t=>t.title==='Stata st'),SH=(result.tables||[]).find(t=>t.title==='Stata st header');if(!ST||!SH)return '';
     const h={};SH.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),N=v=>this.fmtN?this.fmtN(v):String(v),nm=v=>this.asRelabel(String(v),result.labels),st=this._cpSt||{};
@@ -201,7 +202,7 @@
     const left=['Mixed-effects '+(reml?'REML':'ML')+' regression','Group variable: '+nm(h.groupvar),'','','','','',(reml?'Log restricted-likelihood = ':'Log likelihood = ')+ll];
     const out=left.map((l,i)=>{const [k,v]=right[i];return l.padEnd(col)+(v==null?k:k.padEnd(17)+'='+R(v,w+1));});
     // the fixed effects: Stata's factor blocks (asCoefRows); the table is one column wider with an unstructured REML fit
-    const W=reml&&h.cov==='unstructured'?13:this.asCoefW(T.rows,nm,[nm(h.depvar)]),wd='-'.repeat(W+66);
+    const W=reml&&h.cov==='unstructured'||h.cov==='unstructured'&&(VC.rows||[]).some(r=>/^cov\(/.test(String(r[0]))&&nm(String(r[0])).length===13)?13:this.asCoefW(T.rows,nm,[nm(h.depvar)]),wd='-'.repeat(W+66);
     out.push('',wd,R(this.abbr(nm(h.depvar),W),W)+' | Coefficient  Std. err.      z    P>|z|     ['+lv+'% conf. interval]','-'.repeat(W+1)+'+'+'-'.repeat(64),...this.asCoefRows(T.rows,W,nm,G),wd,'');
     // the variance components
     const covName={identity:'Identity',independent:'Independent',unstructured:'Unstructured'}[h.cov]||h.cov,vrow=r=>R(nm(r[0]),28)+' |'+R(G(r[1]),11)+R(G(r[2]),11)+R(G(r[3]),14)+R(G(r[4]),12),sep='-----------------------------+------------------------------------------------';
@@ -597,7 +598,7 @@
         ('    diff = mean('+ab(a.label)+') - mean('+ab(b.label)+')').padEnd(66)+'t = '+R(p4(t),8),'H0: diff = 0'.padEnd(33)+"Satterthwaite's degrees of freedom = "+R(this.cqG0(T.df,8),8),'','    Ha: diff < 0'.padEnd(33)+'Ha: diff != 0'.padEnd(30)+'Ha: diff > 0',' Pr(T < t) = '+p4(tl)+'         Pr(|T| > |t|) = '+p4(T.p)+'          Pr(T > t) = '+p4(1-tl)].join('\n');}
     const N=L.reduce((t,x)=>t+x.n,0),k=L.length,SW=L.reduce((t,x)=>t+x.sw,0),gm=L.reduce((t,x)=>t+x.sw*x.mean,0)/SW,sc=d.w?N/SW:1,ssb=sc*L.reduce((t,x)=>t+x.sw*(x.mean-gm)**2,0),ssw=sc*L.reduce((t,x)=>t+x.ssw,0),F=(ssb/(k-1))/(ssw/(N-k)),pF=E.pF(F,k-1,N-k);
     const bOk=false,sp=ssw/(N-k),bart=((N-k)*Math.log(sp)-L.reduce((t,x)=>t+(x.n-1)*Math.log(x.sd**2),0))/(1+(L.reduce((t,x)=>t+1/(x.n-1),0)-1/(N-k))/(3*(k-1))),pb=1-E.pChi2(bart,k-1);void pb;
-    const ss=v=>{if(!Number.isFinite(v))return '.';for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return g(v);},line='-'.repeat(72);
+    const ss=v=>this.ceSs(v),line='-'.repeat(72);
     return ['                        Analysis of variance','    Source              SS         df      MS            F     Prob > F',line,'Between groups'.padEnd(20)+R(ss(ssb),10)+R(k-1,7)+R(ss(ssb/(k-1)),13)+(ssw>0?R(Number.isFinite(F)?F.toFixed(2):'.',10)+R(p4(pF),11):''),' Within groups'.padEnd(20)+R(ss(ssw),10)+R(N-k,7)+R(ss(ssw/(N-k)),13),line,'    Total'.padEnd(20)+R(ss(ssb+ssw),10)+R(N-1,7)+R(ss((ssb+ssw)/(N-1)),13),...(bOk?['',"Bartlett's equal-variances test: chi2("+(k-1)+') = '+R(bart.toFixed(4),8)+'    Prob>chi2 = '+E.pChi2(bart,k-1).toFixed(3)]:[])].join('\n');}
   meansRText(d){const L=this.meansGroups(d);if(!L)return '';const E=this._E,f=(v,k)=>this.rFormat([v],k)[0].trim();
     if(L.length===2&&d.w&&d.t!=='anova'){const [a,b]=L,T=E.wDiff(a,b);if(T.error)return T.error;const pt=(b0,se)=>{const t=b0/se;return {b:b0,se,t,p:E.pT(t,T.df)};};
@@ -635,11 +636,15 @@
     // build .132: in the order the terms were typed (the console's d.ord), when it names every term of this model
     if(d.ord&&out.every(r=>d.ord.includes(r.k))){const at=r=>d.ord.indexOf(r.k);out.sort((a,b)=>at(a)-at(b));}
     const cons=Mo.coefs.find(q=>q.term==='(constant)');return {out,cons};}
+  // build .161: in Stata's table the second of two codes with one label carries the label alone (No, No); elsewhere it is "No (3)"
+  regPlain(q){const P=(v,l)=>{const m=this._raw.vlabs&&this._raw.vlabs[v];if(!m||!/ \(-?[\d.]+\)$/.test(String(l)))return l;const k=this._E.labRev(this._raw,v).get(String(l));return k!==undefined&&m.has(Number(k))?String(m.get(Number(k))):l;};
+    for(const r of q.out){if(r.kind!=='f')continue;const vs=r.v.split('#').filter(x=>!x.startsWith('c.'));r.levels=r.levels.map(z=>{const ls=(z.ls||[z.l]).map((l,j)=>P(vs[j],l));return z.ls?{...z,ls,l:ls.join('#')}:{...z,l:ls[0]};});}
+    return q;}
   regStataText(d){const Mo=this.regModelFor(d);if(!Mo){const er=this.regErrFor?this.regErrFor(d):'';return er?'The model was not fitted: '+er:'';}const E=this._E,R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),ols=d.m==='ols',rob=d.vce&&(d.vce.type==='robust'||d.vce.type==='cluster'),cl=d.vce&&d.vce.type==='cluster';
     const svy=!!(d.vce&&d.vce.type==='svy');if(d.vce&&!rob&&!svy)return '';
     // build .122: level(#), odds ratios / IRR (eform), beta
     const lev=d.level||d.lev0||95,al=1-lev/100,ef=!!d.eform&&!ols,bt=!!d.beta&&ols&&!cl&&!svy,/* build .153: set level (d.lev0) reaches these tables; beta with vce(robust) prints Beta, as [R] regress says */X=v=>ef?Math.exp(v):v,ciHead=('['+lev+'% conf. interval]').padStart(25);
-    const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>{if(Math.abs(v)>=999999999.5)return this.ssE(v);for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return G(v);};
+    const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>this.ceSs(v);
     // build .154: a level in the notes by its number, as Stata names it: note: 2.g omitted
     {const code=(v,t)=>{const R=this._E.labRev(this._raw,v);return R.has(String(t))?R.get(String(t)):t;};const nm=q=>q.split(' \u00d7 ').map(p=>{const k=p.indexOf(' = ');return k<0?p:code(p.slice(0,k),p.slice(k+3))+'.'+p.slice(0,k);}).join('#');L.push(...(Mo.omitted||[]).filter(o=>o.why==='empty'&&/ = .* \u00d7 .* = /.test(o.term)).map(o=>'note: '+nm(o.term)+' identifies no observations in the sample.'),...this.omitNotes(Mo).map(t=>t.replace(/^note: (.+) omitted because/,(m,q)=>'note: '+nm(q)+' omitted because')));}if(L.length)L.push('');   // build .156: an empty cell is named, as Stata does
     // build .132: with analytic or sampling weights Stata first gives their total over the estimation sample
@@ -671,7 +676,7 @@
     // one unlabelled level shown as 1.x, interaction cells as "1 2" ("Female#2" when a value label is involved), a label of 13 characters widening the column by one (as
     // Stata's lstretch at line size 80) and longer interactions wrapped at #; blank lines before every factor block and
     // interaction and after it, except after a one-level factor followed by a plain variable (checked on all Stata 19 tables)
-    const {out:out0,cons}=this.regRows(d,Mo),isIx=r=>r.v.includes('#'),lvs=(r,q)=>q.ls||[String(q.l)],shown=r=>r.levels.filter(q=>q.c),lone=r=>r.kind==='f'&&!isIx(r)&&shown(r).length===1&&/^-?\d+$/.test(String(shown(r)[0].l));
+    const {out:out0,cons}=this.regPlain(this.regRows(d,Mo)),isIx=r=>r.v.includes('#'),lvs=(r,q)=>q.ls||[String(q.l)],shown=r=>r.levels.filter(q=>q.c),lone=r=>r.kind==='f'&&!isIx(r)&&shown(r).length===1&&/^-?\d+$/.test(String(shown(r)[0].l));
     const out=out0.map(r=>lone(r)?{kind:'x',v:shown(r)[0].l+'.'+r.v,c:shown(r)[0].c,compact:true}:r),W0=out.some(r=>r.v.length===13||(r.v.length>13&&!isIx(r))||(r.kind!=='x'&&isIx(r)&&shown(r).some(q=>lvs(r,q).length>1?this.ceIxLong(lvs(r,q)):String(q.l).length>11))||(r.kind!=='x'&&!isIx(r)&&shown(r).some(q=>String(q.l).length>11)))?13:12,W=W0,cutL=t=>t.length<W?t:t.slice(0,W-3)+'..',TW=W+66,BL=' '.repeat(W+1)+'|';
     L.push('-'.repeat(TW));if(rob)L.push(d.vce&&d.vce.hc?BL+'             Robust '+d.vce.hc.toUpperCase():BL+'               Robust');if(svy)L.push(BL+'             Linearized');L.push(R(this.abbr(d.m==='logistic'&&d.yOne?d.y.slice(0,30)+'_1':d.y,W),W)+' | '+(ef?(d.m==='poisson'?'       IRR ':'Odds ratio '):'Coefficient')+'  '+(rob||svy?'std. err.':'Std. err.')+'      '+(svy?'t':zc)+'    P>|'+(svy?'t':zc)+'|'+(bt?'                     Beta':ciHead),'-'.repeat(W+1)+'+'+'-'.repeat(64));
     {let n0=0,after=false;const blank=()=>{if(n0&&L[L.length-1]!==BL)L.push(BL);},wrap=(v,last)=>{const ps=v.split('#');ps.slice(0,-1).forEach(q=>L.push(R(this.abbr(q,W-1)+'#',W+1)+'|'));return R(this.abbr(ps[ps.length-1],W),W);};
@@ -725,7 +730,7 @@
     return this.crPage(s,d);}   // build .158: what is printed after the model: src/console-r.js
   // The table shown under a console / Output entry. Regression entries are logged when Run model is pressed, before
   // the model is fitted, so their tables are filled in (and kept in the entry) once the same model is on screen.
-  conTable(d,dial){const t=this.conTab0(d,dial);return t&&d.wnote&&dial!=='r'?d.wnote+'\n'+t:t;}   // build .160: (analytic weights assumed)
+  conTable(d,dial){const t=this.conTab0(d,dial);return d.wnote&&dial!=='r'?d.wnote+(t?'\n'+t:''):t;}   // build .160: (analytic weights assumed)
   conTab0(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
     try{const cur=this.descFor&&this.descFor(),sig=x=>x&&JSON.stringify([x.m,x.y,x.xs,x.ix||[],x.vce||null,x.w||'']);if(!cur||sig(cur)!==sig(d))return '';const st=this.tableFor(d),r=this.regRText(d);if(st){d.tblStata=st;d.tbl=st;if(this.crKeep)this.crKeep(d);}if(r)d.tblR=r;return (dial==='r'?r:st)||'';}catch(e){return '';}}
   // Timeline commands that draw what the chart draws: the mean of each variable at each time (by group when lines

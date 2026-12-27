@@ -177,7 +177,7 @@ def integrate_component(c):
     const numStore = K[c.v] ? K[c.v].n : true;
     const bare = x => numStore && (x === '.' || (String(x).trim() !== '' && isFinite(Number(x))));
     // build .88: a value label (Sur) is written as its code (3): Stata and R (read_dta / read_sav) keep the codes
-    const vl = numStore && K[c.v] && K[c.v].l, code = x => { if (vl && !bare(x)) for (const [k, l] of vl) if (String(l) === String(x)) return this._E.numLab(k); return x; };
+    const vl = numStore && K[c.v] && K[c.v].l, code = x => { if (vl && !bare(x)) { for (const [k, l] of vl) if (String(l) === String(x)) return this._E.numLab(k); const R = this._raw && this._raw.names.includes(c.v) ? this._E.labRev(this._raw, c.v) : null; if (R && R.has(String(x))) return this._E.numLab(R.get(String(x))); } return x; };
     const q = x => { x = code(x); return isCat && !bare(x) ? '"' + x + '"' : x; };""", 'condExpr quoting')
     c = _one(c, """    return c.v + ' ' + c.op + ' ' + (c.cat ? '"' + c.val + '"' : c.val);
   }

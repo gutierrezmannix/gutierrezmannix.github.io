@@ -132,10 +132,10 @@
     if (e.xl) return this.xlEres(e);   // build .155: src/console-xtl.js
     if (e.xe) return Object.assign({}, e.xe.num);   // build .155: xtpcse and xtgls keep the numbers their manual entries list (src/console-xtd.js)
     const o = { N: e.N }, cons = (e.cols || []).some(c => c.parts && !c.parts.length && !c.omit), put = (k, v) => { if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; };
-    if (e.eres) { delete o.N; Object.entries(e.eres()).forEach(([k, v]) => put(k, v)); return o; }   // build .155: a model that lists its own e() (xtreg)
+    if (e.eres) { delete o.N; Object.entries(e.eres()).forEach(([k, v]) => { if (k === 'df_r' && e.cmd === 'ivregress') o[k] = v; else put(k, v); }); return o; }   // build .155: a model that lists its own e() (xtreg)
     if (e.minimal) { put('ll', e.ll); put('ll_0', e.ll0); put('rank', e.rank); return o; }
     if (e.cmd === 'qreg') { delete o.N; Object.entries({ rank: e.rank, sparsity: e.sparsity, bwidth: e.bwidth, df_m: e.rank - (cons ? 1 : 0), df_r: e.df_r, f_r: 1 / e.sparsity, N: e.N, sum_w: e.N, q_v: e.q_v, q: e.q, sum_rdev: e.sum_rdev, sum_adev: e.sum_adev, convcode: 0, r2_p: 1 - e.sum_adev / e.sum_rdev }).forEach(([k, v]) => put(k, v)); return o; }   // build .154
-    if (e.family === 'mlogit') { Object.entries({ rank: e.rank, N: e.N, k: e.cols.length, k_dv: 1, converged: 1, rc: 0, ll: e.ll, ll_0: e.ll0, df_m: e.chi2df, chi2: e.chi2, p: this._E.pChi2(e.chi2, e.chi2df), N_cd: 0, ibaseout: e.base + 1, baseout: e.ylev[e.base], k_eq: e.J, k_eq_model: e.J, k_eq_base: e.base + 1, r2_p: 1 - e.ll / e.ll0, k_out: e.J, ...(e.G && e.G.length ? { N_clust: e.G[0] } : {}) }).forEach(([k, v]) => { delete o[k]; put(k, v); }); if (e.svy) { ['ll', 'll_0', 'r2_p', 'chi2', 'p'].forEach(k => delete o[k]); put('df_r', e.df_r); put('F', e.F); if (e.svyD) Object.entries({ N_strata: e.svyD.L, N_psu: e.svyD.nP, N_pop: e.svyD.pop }).forEach(([k, v]) => put(k, v)); } return o; }   // build .154
+    if (e.family === 'mlogit') { Object.entries({ rank: e.rank, N: e.N, k: e.cols.length * (e.J - 1) / e.J, ic: e.it, k_dv: 1, converged: 1, rc: 0, ll: e.ll, ll_0: e.ll0, df_m: e.chi2df, chi2: e.chi2, p: this._E.pChi2(e.chi2, e.chi2df), N_cd: 0, ibaseout: e.base + 1, baseout: e.ylev[e.base], k_eq: e.J, k_eq_model: e.J, k_eq_base: e.base + 1, r2_p: 1 - e.ll / e.ll0, k_out: e.J, ...(e.G && e.G.length ? { N_clust: e.G[0] } : {}) }).forEach(([k, v]) => { delete o[k]; put(k, v); }); if (e.svy) { ['ll', 'll_0', 'r2_p', 'chi2', 'p'].forEach(k => delete o[k]); put('df_r', e.df_r); put('F', e.F); if (e.svyD) Object.entries({ N_strata: e.svyD.L, N_psu: e.svyD.nP, N_pop: e.svyD.pop }).forEach(([k, v]) => put(k, v)); } return o; }   // build .154
     const cuts = (e.cols || []).filter(c => !c.parts).length, dfm = e.rank - cuts - (cons ? 1 : 0); put('df_m', dfm); if (e.df_r > 0) put('df_r', e.df_r);
     if (e.family === 'gaussian' && e.link === 'identity' && e.rss !== undefined) {
       put('mss', e.mss); put('rss', e.rss); put('r2', e.mss / (e.mss + e.rss)); put('rmse', e.rmse);
@@ -652,7 +652,7 @@
     const maskOf = () => { let conds = []; if (P.ifs) { const r = this.stataConds(P.ifs); if (r.err) throw new Error(r.err); conds = r.conds; } return this.cxMaskFor(conds); };
     const say = (msg, okMsg) => { this.pushLog({ t: 'stata', stata: s, r: '# ' + w0 + ' changes nothing in R', tbl: msg || '', res: '' }); return ok(okMsg); };
     const meta = v => this.effMeta(v) || {}, rcode = v => 'df$' + (/^[A-Za-z.][\w.]*$/.test(v) ? v : '`' + v + '`');
-    if (P.wt) return fail(w0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']');
+    if (P.wt && !(w0 === 'ci' && /^\S+\s+(mean|means)\b/i.test(P.body || s) && /^(aw|fw)$/.test(P.wt) && !/,.*\b(poisson|exposure)/i.test(s))) return fail(w0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']');   // build .161: ci means takes aweights and fweights
     switch (w0) {
       case 'lookfor': case 'lookf': {
         const terms = T.map(t => t.toLowerCase()); if (!terms.length) return fail('lookfor needs a word, e.g.  lookfor age');
@@ -702,7 +702,7 @@
       case 'swilk': {
         const vars = list(T); if (!vars.length) return fail('swilk needs a variable'); const mk = maskOf(), rows = [], notes = [];
         for (const v of vars) { const a = this.cxNum(v, mk); if (!a) { notes.push(v + ' is text'); continue; } const x = Array.from(a).filter(Number.isFinite); const r = this.cqSwilk(x); if (r.err) { notes.push(v + ': ' + r.err); continue; } this._cpR = { N: r.n, W: r.w, V: r.v, z: r.z, p: r.p };
-          rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(r.n), 11) + R(r.w.toFixed(5), 10) + R(this.cqSig(r.v, 4), 11) + R(r.z.toFixed(3), 10) + R(r.p.toFixed(5), 11)); }
+          rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(r.n), 11) + R(r.w.toFixed(5), 11) + R(r.v.toFixed(3), 11) + R(r.z.toFixed(3), 10) + R(r.p.toFixed(5), 11)); }
         const tbl = ['', '                   Shapiro–Wilk W test for normal data', '', '    Variable |        Obs       W           V         z       Prob>z', '-------------+------------------------------------------------------', ...rows, ...notes.map(n => 'note: ' + n)].join('\n');
         this.cqPrint(s, tbl, vars.map(v => 'shapiro.test(' + rcode(v) + ')').join('\n')); return ok();
       }
@@ -727,7 +727,7 @@
         const vl = raw.vlabs && raw.vlabs[v]; if (!vl || !vl.size) return fail(v + ' not labeled\n(it has no value label)'); const cutAt = Number(O.maxlength || 0);
         const a = Array.from(c.a, (x, i) => { if (mk && !mk[i]) return ''; const k = Number.isFinite(x) ? x : c.x && c.x[i] ? 2147483621 + c.x[i] : NaN; const l = vl.has(k) ? String(vl.get(k)) : ''; return cutAt ? l.slice(0, cutAt) : l; });
         this.addDerivedCol(gen, { k: 's', a }, raw.labels[i0] || '', 'gen'); this.clearMemo();
-        this.pushLog({ t: 'stata', stata: s, r: rcode(gen) + ' <- as.character(haven::as_factor(' + rcode(v) + '))', tbl: '', res: '' }); return ok(gen + ' created as text');
+        this.pushLog({ t: 'stata', stata: s, r: (vl.size > 60 ? 'l <- attr(' + rcode(v) + ', "labels"); ' : '') + rcode(gen) + ' <- ' + (cutAt ? 'substr(' : '') + (vl.size > 60 ? 'names(l)[match(as.numeric(' + rcode(v) + '), l)]' : (L => 'c(' + L.map(([, t]) => this.crStr(String(t))).join(', ') + ')[match(as.numeric(' + rcode(v) + '), c(' + L.map(([k]) => k).join(', ') + '))]')([...vl.entries()].filter(([k]) => k < 2147483621))) + (cutAt ? ', 1, ' + cutAt + ')' : '') + (mk ? (z => (z ? '; ' + rcode(gen) + '[!(' + (/\bdf\$/.test(z) ? z : 'with(df, ' + z + ')') + ')] <- NA' : ''))(this.crCond(P.ifs, P.inr)) : '') + '   # the value label of each number', tbl: '', res: '' }); return ok(gen + ' created as text');
       }
       case 'xtile': {
         const m = s.match(/^xtile\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)/i); if (!m) return fail('xtile: use  xtile newvar = var, nquantiles(4)');
@@ -822,7 +822,7 @@
     const ifs = this.cxSplit(s).ifs, E = this._E, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), lv = this.cqLevel(O); if (lv.err) return fail(lv.err);
     let kind = 'means', toks = T; if (T[0] && /^(mean|means|prop|propo|propor|proport|proporti|proportio|proportion|proportions|var|vari|varia|varian|varianc|variance|variances|pois|poiss|poisso|poisson)$/i.test(T[0])) { kind = /^m/i.test(T[0]) ? 'means' : /^p(r|$)/i.test(T[0]) && !/^pois/i.test(T[0]) ? 'props' : /^v/i.test(T[0]) ? 'vars' : 'pois'; toks = T.slice(1); }
     if (O.binomial || O.b) kind = 'props';
-    if (w0 === 'cii') return this.cqCii(s, kind, toks, O, lv, fail, ok);
+    if (w0 === 'cii') return this.cqCii(s, kind, toks, O, lv, fail, ok); const PW = this.cxSplit(s), wm = PW.wt ? maskOf() : null, wv = PW.wt ? list([PW.wv])[0] : '', WT = PW.wt ? this.tqRaw(wv, PW.wt, wm) : null;
     if (kind === 'pois') return fail('ci ' + T[0] + ' is not available here — use ci means, poisson');
     if (kind === 'vars') { if (O.bonett || O.bon || O.bone || O.bonet) return fail('ci variances, bonett is not available here; cii variances #obs #variance #kurtosis, bonett takes the kurtosis');
       const sdo = !!(O.sd || O.sds || O.stddev), vars = list(toks); if (!vars.length) return fail('ci needs a variable'); const mk = maskOf(), lvl = +lv.lv.toFixed(2), rows = [];
@@ -853,6 +853,9 @@
     for (const v of vars) { const G = this.cxOwnFmt(v);   // build .153: ci follows the variable's display format
       const a = this.cxNum(v, mk); if (!a) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
       const x = Array.from(a).filter(Number.isFinite), n = x.length; if (!n) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; }
+      // build .161: analytic weights (N counts the rows) and frequency weights (N is their sum)
+      if (WT) { let sw = 0, q = 0, m = 0, ss = 0; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && Number.isFinite(WT.a[i])) { q++; sw += WT.a[i]; m += WT.a[i] * a[i]; } if (!q) { rows.push(R(this.abbr(v, 12), 12) + ' |' + R(0, 11)); continue; } m /= sw; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && Number.isFinite(WT.a[i])) ss += WT.a[i] * (a[i] - m) ** 2; const N = PW.wt === 'fw' ? sw : q, se = Math.sqrt(ss / sw / (N - 1)), t = N > 1 ? E.critInv(lv.a, N - 1) : NaN; this._cpR = { N, mean: m, se, lb: m - t * se, ub: m + t * se, level: lvl };
+        rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(N), 11) + R(G(m), 12) + R(G(se), 12) + R(G(m - t * se), 16) + R(G(m + t * se), 12)); continue; }
       if (kind === 'means') { const st = E.descNum(Float64Array.from(x), null), se = st.sd / Math.sqrt(n), t = n > 1 ? E.critInv(lv.a, n - 1) : NaN; this._cpR = { N: n, mean: st.mean, se, lb: st.mean - t * se, ub: st.mean + t * se, level: lvl };
         rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(n), 11) + R(G(st.mean), 12) + R(G(se), 12) + R(G(st.mean - t * se), 16) + R(G(st.mean + t * se), 12)); }
       else { if (x.some(z => z !== 0 && z !== 1)) return fail(v + ' is not a 0/1 variable'); const k = x.reduce((u, z) => u + z, 0), r = this.cqPropCi(k, n, lv.a, O); this._cpR = { N: n, proportion: k / n, se: Math.sqrt(k / n * (1 - k / n) / n), lb: r[0], ub: r[1], level: lvl };
@@ -860,7 +863,7 @@
     }
     if (rows.some(r => /\*$/.test(r))) rows.push('', '(*) one-sided, ' + +(100 - lv.a * 50).toFixed(2) + '% confidence interval');
     const tbl = [...head, '-------------+---------------------------------------------------------------', ...rows].join('\n');
-    this.cqPrint(s, tbl, this.crIf(kind === 'means' ? this.crCiF(lvl) + '\nt(sapply(' + this.crCols(vars) + ', function(x) ci(as.numeric(x))))' : vars.map(v => this.crPropI('sum(df$' + this.cdRq(v) + ', na.rm = TRUE)', 'sum(!is.na(df$' + this.cdRq(v) + '))', O, lv.a)).join('\n'), ifs)); return ok();
+    this.cqPrint(s, tbl, this.crIf(kind === 'means' && WT ? this.crCiF(lvl, PW.wt) + '\nt(sapply(' + this.crCols(vars) + ', function(x) ci(as.numeric(x), df$' + this.cdRq(wv) + ')))' : kind === 'means' ? this.crCiF(lvl) + '\nt(sapply(' + this.crCols(vars) + ', function(x) ci(as.numeric(x))))' : vars.map(v => this.crPropI('sum(df$' + this.cdRq(v) + ', na.rm = TRUE)', 'sum(!is.na(df$' + this.cdRq(v) + '))', O, lv.a)).join('\n'), ifs)); return ok();
   }
   // build .132: interval for a variance (or, with sd, a standard deviation): chi-squared, or Bonett (2006) given the kurtosis
   cqVarCi(n, v, k, bon, sdo, lv) {
@@ -1521,13 +1524,13 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       const n = xs.length, k = groups.length; if (k < 2) return fail('only one group found');
       const { r, ties } = this.cqRank(xs), Rs = new Array(k).fill(0), ns = new Array(k).fill(0); r.forEach((v, i) => { Rs[gi[i]] += v; ns[gi[i]]++; });
       const H = 12 / (n * (n + 1)) * Rs.reduce((s, v, j) => s + v * v / ns[j], 0) - 3 * (n + 1), Ht = H / (1 - ties / (n * n * n - n)), df = k - 1, E = this._E;
-      const p = E.pChi2(H, df), pt = E.pChi2(Ht, df);
+      const p = E.pChi2(H, df), pt = E.pChi2(Ht, df); const pk = p => p < 0.00005 ? ' 0.0001' : p4(p);   // build .161: Stata prints 0.0001, with one space more, where four decimals would be 0
       this._cpR = { df, chi2: H, chi2_adj: Ht };
       const labs = groups.map(x => this.abbr(this.cqValText(g, x[0]), 20)), w1 = Math.max(g.length, ...labs.map(l => l.length)), w2 = Math.max(3, ...ns.map(v => this.fmtN(v).length)), w3 = Math.max(8, ...Rs.map(v => v.toFixed(2).length));
       const left = /^%-/.test(String((raw.vfmts && raw.vfmts[g]) || (raw.fmts && raw.fmts[g]) || ''));   // build .154: as the variable's display format aligns it
       const line = '  +' + '-'.repeat(w1 + 2) + '-' + '-'.repeat(w2 + 2) + '-' + '-'.repeat(w3 + 2) + '+', mid = '  |' + '-'.repeat(w1 + 2) + '+' + '-'.repeat(w2 + 2) + '+' + '-'.repeat(w3 + 2) + '|';
-      return print(['', 'Kruskal–Wallis equality-of-populations rank test', '', line, '  | ' + g.padEnd(w1) + ' | ' + R('Obs', w2) + ' | ' + R('Rank sum', w3) + ' |', mid, ...labs.map((l, j) => '  | ' + (left ? l.padEnd(w1) : R(l, w1)) + ' | ' + R(this.fmtN(ns[j]), w2) + ' | ' + R(Rs[j].toFixed(2), w3) + ' |'), line, '',
-        '  chi2(' + df + ') = ' + H.toFixed(3), R('Prob', ('  chi2(' + df + ')').length) + ' = ' + p4(p), '', '  chi2(' + df + ') with ties = ' + Ht.toFixed(3), R('Prob', ('  chi2(' + df + ') with ties').length) + ' = ' + p4(pt)].join('\n'),   // build .153: as Stata 19's log
+      return print(['', 'Kruskal–Wallis equality-of-populations rank test', '', line, '  | ' + (left ? g.padEnd(w1) : R(g, w1)) + ' | ' + R('Obs', w2) + ' | ' + R('Rank sum', w3) + ' |', mid, ...labs.map((l, j) => '  | ' + (left ? l.padEnd(w1) : R(l, w1)) + ' | ' + R(this.fmtN(ns[j]), w2) + ' | ' + R(Rs[j].toFixed(2), w3) + ' |'), line, '',
+        '  chi2(' + df + ') = ' + H.toFixed(3), R('Prob', ('  chi2(' + df + ')').length) + ' = ' + pk(p), '', '  chi2(' + df + ') with ties = ' + Ht.toFixed(3), R('Prob', ('  chi2(' + df + ') with ties').length) + ' = ' + pk(pt)].join('\n'),   // build .153: as Stata 19's log
         this.crKwallis(y, g));
     }
     const lv = this.cqLevel(O); if (lv.err) return fail(lv.err); const z0 = this.cqInv(t => this.cqPhi(t), 1 - lv.a / 2, -40, 40, true), lvl = +lv.lv.toFixed(2);

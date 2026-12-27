@@ -168,7 +168,7 @@ test('console weights follow Stata: [pw=] robust, [aweight=] ordinary, wrong wei
   c = await run('regress y x2 inc_k [pweight=w]'); assert.equal(c.state.mfCmdErr, ''); assert.equal(c.state.regVce, 'robust');
   c = await run('regress y x2 inc_k [aweight=w]'); assert.equal(c.state.regVce, 'classical'); fit(c, {}); assert.match(c.cmdText(c.descFor(), 'stata'), /\[aw=w\]$/);
   c = await run('logit e x2 [iw=w]'); assert.equal(c.state.mfCmdErr, ''); fit(c, {}); assert.match(c.cmdText(c.descFor(), 'stata'), /^logit e x2 \[iw=w\]$/);
-  for (const bad of ['logit e x2 [aw=w]', 'regress y x2 [fw=w]', 'regress y x2 [iw=w]']) { c = await run(bad); assert.notEqual(c.state.mfCmdErr, '', bad); }
+  for (const bad of ['logit e x2 [aw=w]', 'regress y x2 [fw=w]', 'regress y x2 [iw=w], vce(robust)']) { c = await run(bad); assert.notEqual(c.state.mfCmdErr, '', bad); }
 });
 
 test('earlier fixes: one-sided t-test after a swap, ttest options, weighted correlation, default variables, imputation code, big means', async () => {

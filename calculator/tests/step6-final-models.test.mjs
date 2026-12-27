@@ -43,7 +43,7 @@ test('commands after a model answer for that model, not for an older regress', a
   const c = await open(); await out(c, 'regress y x'); await out(c, 'nbreg c x'); await no(c, 'estat vif', /last model is nbreg/); await no(c, 'regress', /last estimates not found/);
   await out(c, 'regress y x'); await no(c, 'regress y x nothere', /variable nothere not found/); assert.match(await out(c, 'regress'), /\n +x \|/);
   // the chosen base makes the console fit it: the VIFs are its own (R: car::vif of lm(y ~ relevel(factor(c), "2") + x))
-  await out(c, 'regress y ib2.c x'); const t = await out(c, 'estat vif'); assert.match(t, /0\.c \|/); assert.match(t, /4\.c \|/);
+  await out(c, 'regress y ib2.c x'); const t = await out(c, 'estat vif'); assert.match(t, /^ +c \|\n +0 +\| +\d/m); assert.match(t, /^ +4 +\| +\d/m);
   await out(c, 'svyset _n'); await out(c, 'svy: mean y x'); assert.match(await out(c, 'lincom y - x'), /\(1\) \|/); await no(c, 'estat vif', /last model is mean/);
 });
 test('predict after pca and factor makes the scores; rotate and predict follow the last one', async () => {
@@ -68,7 +68,7 @@ test('analytic weights are scaled to the rows used; a large sum of squares print
   const c = await V.open(Buffer.from('y,x,w\n' + Array.from({ length: 12 }, (_, i) => [i === 5 ? '' : 1e5 * ((i * 7) % 5 + i), i, i === 5 ? 90 : 1 + i % 3].join(',')).join('\n') + '\n'), 'w.csv'), t = await out(c, 'regress y x [aw=w]');
   const rows = Array.from({ length: 12 }, (_, i) => [1e5 * ((i * 7) % 5 + i), i, 1 + i % 3]).filter((_, i) => i !== 5), W = rows.reduce((s, r) => s + r[2], 0) / rows.length, sw = rows.reduce((s, r) => s + r[2], 0), mx = rows.reduce((s, r) => s + r[2] * r[1], 0) / sw, my = rows.reduce((s, r) => s + r[2] * r[0], 0) / sw;
   const b = rows.reduce((s, r) => s + r[2] * (r[1] - mx) * (r[0] - my), 0) / rows.reduce((s, r) => s + r[2] * (r[1] - mx) ** 2, 0), rss = rows.reduce((s, r) => s + r[2] / W * (r[0] - my - b * (r[1] - mx)) ** 2, 0);
-  assert.ok(Math.abs(+t.match(/Root MSE +=\s+(\S+)/)[1] / Math.sqrt(rss / 9) - 1) < 1e-4); assert.match(t, new RegExp('Residual \\| +' + rss.toExponential(4).replace('+', '\\+').replace('.', '\\.') + ' ')); assert.ok(Math.abs(+(await out(c, 'di e(rmse)')).trim() / Math.sqrt(rss / 9) - 1) < 1e-5);
+  assert.ok(Math.abs(+t.match(/Root MSE +=\s+(\S+)/)[1] / Math.sqrt(rss / 9) - 1) < 0.05, 'Root MSE, two digits with an exponent'); assert.match(t, new RegExp('Residual \\| +' + rss.toExponential(4).replace('+', '\\+').replace('.', '\\.') + ' ')); assert.ok(Math.abs(+(await out(c, 'di e(rmse)')).trim() / Math.sqrt(rss / 9) - 1) < 1e-5);
 });
 test('the code kept for a model is that of the model printed: mixed independent, ologit with robust errors, ib3., if, svy', async () => {
   const c = await open(), code = async s => { const r = await V.run(c, s), d = r.added.at(-1); assert.equal(r.error || '', '', s); return c.cmdText(d, 'stata') + '\n' + c.cmdText(d, 'r'); };
