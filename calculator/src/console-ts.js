@@ -145,12 +145,13 @@
   // ---------- tsset and xtset ----------
   // build .154: xtset panelvar alone, both commands alone (the setting in use), delta((exp)), delta(1 hour) on clock times,
   // the format a unit option leaves on the variable, and Stata's messages, from its Stata 19 run
-  ctTsset(s) {
+  // as: iis or tis as typed, which set the same and print nothing
+  ctTsset(s, as) {
     const ci = this.cxTopComma(s), opt = ci >= 0 ? s.slice(ci + 1) : '', body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, '').trim(), OL = this.ceOptList(opt), xt = /^xt/i.test(s), S = this.state, raw = this._raw;
     const toks = body.split(/\s+/).filter(Boolean), sort = L => { if (this.exSort) this.exSort(L.filter(Boolean).map(v => ({ v }))); };
     if (OL.some(o => o.k === 'clear')) { if (toks.length) return this.ceFail('option clear may not be combined with a varlist'); raw.tsOff = true; this._cpXt = null; this.setState({ tsT: '', tsU: '', tsDelta: 1, tsFmt: '', tsFmtVar: '' }); return this.ceDone(s, '', 'df <- df  # no time structure', ''); }
     const fmts = { clocktime: '%tc', daily: '%td', weekly: '%tw', monthly: '%tm', quarterly: '%tq', halfyearly: '%th', yearly: '%ty', generic: '%tg' }, per = { '%tc': 'clocktime', '%tC': 'clocktime', '%td': 'daily', '%tw': 'weekly', '%tm': 'monthly', '%tq': 'quarterly', '%th': 'halfyearly', '%ty': 'yearly', '%tg': 'generic' };
-    let fmt = '', unit = false, dt = null, quiet = false;
+    let fmt = '', unit = false, dt = null, quiet = !!as;
     for (const o of OL) {
       const w = Object.keys(fmts).find(f => f.startsWith(o.k));
       if (w && o.v === true) { if (fmt) return this.ceFail('only one of ' + Object.keys(fmts).join(', ') + ' or format() allowed'); fmt = fmts[w]; unit = true; }
@@ -172,8 +173,8 @@
     for (const v of [u, t]) if (v && this.cdNum && !this.cdNum(v) && !this.ctDateNum(v)) return this.ceFail('string variables not allowed in varlist;\n' + v + ' is a string variable' + this.ctStrHint(v, v === u ? t || 'year' : '', v === u ? '' : u));
     if (!t) {   // xtset panelvar: panels without a time variable
       if (OL.length) return this.ceFail(dt !== null ? 'option delta() not allowed; it needs a time variable' : 'option ' + OL[0].k + ' needs a time variable');
-      this._cpXt = { id: u, t: '' }; sort([u]); this.ctStored(u, '', 1, '', this.ctPanelText(u)); this.pushLog({ t: 'stata', stata: s, r: 'pdf <- plm::pdata.frame(df, index = "' + u + '")', tbl: this.ctPanelText(u), res: '' });
-      this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s, tsT: '', tsU: u, tsDelta: 1, tsFmt: '', tsFmtVar: '' }); return true;
+      this._cpXt = { id: u, t: '' }; sort([u]); this.ctStored(u, '', 1, '', this.ctPanelText(u)); this.pushLog({ t: 'stata', stata: as || s, r: 'pdf <- plm::pdata.frame(df, index = "' + u + '")', tbl: as ? '' : this.ctPanelText(u), res: '' });
+      this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + (as || s), tsT: '', tsU: u, tsDelta: 1, tsFmt: '', tsFmtVar: '' }); return true;
     }
     const dn = this.ctDateNum(t), tc = dn ? { a: dn } : this.numCore(t), inM = this.ctIn(); if (!tc) return this.ceFail('time variable must contain only integer values'); for (let i = 0; i < raw.n; i++) if (inM(i) && Number.isFinite(tc.a[i]) && !Number.isInteger(tc.a[i])) return this.ceFail('time variable must contain only integer values');
     const old = this.ctFmtOf(t) || (/^%-?tg/.test(raw.vfmts && raw.vfmts[t] || '') ? '%tg' : ''), okd = this.ctKind(old) || (old ? '%tg' : ''); let warn = '';
@@ -188,15 +189,26 @@
     // build .148: the Time series tab reads the dates in their format (%td days, %tm months …), not as integer periods
     const patch = { tsInputMode: 'existing', tsFreq: ({ '%td': 'daily', '%tm': 'monthly', '%tq': 'quarterly', '%ty': 'yearly' })[kind] || 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
     this._cpXt = u ? { id: u, t } : null; sort([u, t]); this.ctStored(u, t, d, fmt, text);
-    this.pushLog({ t: 'stata', stata: s, r: u ? 'pdf <- plm::pdata.frame(df, index = c("' + u + '", "' + t + '"))' : 'ts(df, start = min(df$' + t + '))', tbl: quiet ? '' : warn + text, res: '' });
+    this.pushLog({ t: 'stata', stata: as || s, r: u ? 'pdf <- plm::pdata.frame(df, index = c("' + u + '", "' + t + '"))' : 'ts(df, start = min(df$' + t + '))', tbl: quiet ? '' : warn + text, res: '' });
     this.setState(Object.assign({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s, tab: 'ts', mfMobile: 'analysis' }, patch));
     return true;
   }
+  // build .156: iis and tis, the names of before Stata 10, still run (S6-refusals:20-22): alone they say what is set, with a variable they
+  // set it, without output, and keep the other one (iis drops a time variable that repeats within the new panels)
+  ctIis(s, w0) {
+    const pan = w0 === 'iis', rest = s.replace(/^\w+\s*/, '').trim(), q = this.ctXt(), id = (this._cpXt && this._cpXt.id) || (q && q.u) || '', t = (q && q.t) || (this._cpXt && this._cpXt.t) || '', v0 = pan ? id : t;
+    if (/^,\s*clear$/.test(rest)) return this.ctTsset(pan ? (t ? 'tsset ' + t : 'xtset, clear') : id ? 'xtset ' + id : 'xtset, clear', s); if (!rest) return v0 ? this.ceDone(s, (pan ? 'i() is ' : 't() is ') + v0, '', '') : this.ceFail(pan ? 'panel variable not set; use xtset varname ...' : 'time variable not set, use tsset varname ...');
+    if (/\s|,/.test(rest)) return this.ceFail(/,/.test(rest) ? 'option ' + rest.split(',')[1].trim() + ' not allowed' : 'too many variables specified'); const v = this.cxVarFind(rest); if (!v) return this.ceFail('variable ' + rest + ' not found');
+    if (this.cdNum && !this.cdNum(v) && !this.ctDateNum(v)) return this.ceFail('string variables not allowed in varlist;\n' + v + ' is a string variable'); if (!pan) return this.ctTsset(id && id !== v ? 'xtset ' + id + ' ' + v : 'tsset ' + v, s);
+    if (t && t !== v && this._raw) { const a = this.ceFac(v).a, b = this.ceNumA(t), inM = this.ctIn(), seen = new Set(); let dup = false; for (let i = 0; i < a.length && !dup; i++) { if (!inM(i) || !this.ceOk(a[i]) || !Number.isFinite(b[i])) continue; const k = a[i] + '|' + b[i]; dup = seen.has(k); seen.add(k); } if (!dup) return this.ctTsset('xtset ' + v + ' ' + t, s); }
+    return this.ctTsset('xtset ' + v, s);
+  }
   // build .155: r() of xtset and tsset ([XT] xtset, Stored results), read off what it printed
   ctStored(u, t, d, fmt, text) {
-    const r = {}, inM = this.ctIn(), rng = v => { const a = this.numCore(v), z = [Infinity, -Infinity]; if (a) for (let i = 0; i < a.a.length; i++) { const x = a.a[i]; if (inM(i) && Number.isFinite(x)) { if (x < z[0]) z[0] = x; if (x > z[1]) z[1] = x; } } return z; };
+    const r = Object.fromEntries('tdelta tmax tmin gaps imax imin panelvar'.split(' ').map(k => [k, undefined])), inM = this.ctIn(),   // build .156: in Stata's order (S6-stored:0)
+      rng = v => { const a = this.numCore(v), z = [Infinity, -Infinity]; if (a) for (let i = 0; i < a.a.length; i++) { const x = a.a[i]; if (inM(i) && Number.isFinite(x)) { if (x < z[0]) z[0] = x; if (x > z[1]) z[1] = x; } } return z; };
     if (u) [r.imin, r.imax] = rng(u); if (t) { [r.tmin, r.tmax] = rng(t); r.tdelta = d; r.gaps = /, but with /.test(text) ? 1 : 0; } if (u) r.panelvar = u;
-    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['generic', '']; Object.assign(r, { timevar: t, tdeltas: this.ctUnit(fmt, d), tmins: this.ctFmtTime(r.tmin, fmt), tmaxs: this.ctFmtTime(r.tmax, fmt), tsfmt: fmt || '%9.0g', unit: U[0], unit1: U[1] }); }
+    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['', '.']; Object.assign(r, { timevar: t, ...(U[0] ? { unit: U[0] } : {}), unit1: U[1], tsfmt: fmt || '%9.0g', tdeltas: this.ctUnit(fmt, d), tmaxs: this.ctFmtTime(r.tmax, fmt), tmins: this.ctFmtTime(r.tmin, fmt) }); }
     if (u) r.balanced = (/\((strongly balanced|weakly balanced|unbalanced|balanced)\)/.exec(text) || ['', ''])[1]; this._cpR = r;
   }
   // words set in lines of at most w characters, the later lines indented
@@ -340,7 +352,7 @@
   // ---------- the commands ----------
   ctRun(s, w0) {
     if (this.cvRun) { const r = this.cvRun(s, w0); if (r !== false) return r; }   // build .153: survival-time data (src/console-st.js)
-    if (/^(tsset|xtset)$/.test(w0)) return this.ctTsset(s);
+    if (/^(tsset|xtset)$/.test(w0)) return this.ctTsset(s); if (/^[it]is$/.test(w0)) return this.ctIis(s, w0);
     if (w0 === 'tsfill') { try { return this.ctTsfill(s); } catch (er) { return this.ceFail(String(er && er.message || er)); } }
     // build .135: format varlist %tq (and the other date formats) is kept, so tsset reads the dates as Stata does
     // build .153: and number formats (%9.2f, %12.0gc), before or after the names; list, describe, ci and summarize, format use them
@@ -424,7 +436,7 @@
   ctSampleLine(S) { return 'Sample: ' + this.ctFmtTime(S.t0, S.fmt) + ' thru ' + this.ctFmtTime(S.t1, S.fmt) + (S.gaps ? ', but with gaps' : ''); }
   ctF4(v) { return Number.isFinite(v) ? v.toFixed(4) : '.'; }
   // Wald test that the coefficients js are zero
-  ctWald(b, V, js) { if (!js.length) return { W: 0, q: 0 }; const Q = js.map(a => js.map(c => V[a][c])), iv = this.ceInvsym(Q, 1e-12); let W = 0; js.forEach((a, x) => js.forEach((c, y) => { W += b[a] * iv.inv[x][y] * b[c]; })); return { W, q: iv.rank }; }
+  ctWald(b, V, js) { if (!js.length) return { W: 0, q: 0 }; const Q = js.map(a => js.map(c => V[a][c])), iv = this.ceInvP(Q, 1e-12); let W = 0; js.forEach((a, x) => js.forEach((c, y) => { W += b[a] * iv.inv[x][y] * b[c]; })); return { W, q: iv.rank }; }
 
   // the tests of one series take a model fitted on one panel (regress y x if id == 1), as in Stata (build .155)
   ctOnePanel(I, sm) { if (!I.ua) return; let k; for (let i = 0; i < I.N; i++) if (sm[i]) { if (k === undefined) k = I.ua[i]; else if (I.ua[i] !== k) throw new Error('sample may not include multiple panels'); } }
@@ -536,7 +548,7 @@
     ev.head = [...(nGap ? ['', 'Number of gaps in sample = ' + nGap, 'note: computations for rho restarted at each gap.', ''] : []), ...(nolog ? [] : [...log, '']), ttl, '',
       H('      Source |       SS           df       MS   ', 'Number of obs', this.fmtN(nE)), H(top, 'F(' + dfM + ', ' + dfR + ')', Number.isFinite(F) ? F.toFixed(2) : '.'),
       H('       Model |' + R(ss(mss), 12) + R(dfM, 10) + R(ss(mss / dfM), 12), 'Prob > F', this.ctF4(this._E.pF(F, dfM, dfR))), H('    Residual |' + R(ss(fit.rss), 12) + R(dfR, 10) + R(ss(s2), 12), 'R-squared', this.ctF4(R2)),
-      H(top, 'Adj R-squared', this.ctF4(aR2)), H('       Total |' + R(ss(tss), 12) + R(nE - c, 10) + R(ss(tss / (nE - c)), 12), 'Root MSE', this.cqNum ? String(Number(Math.sqrt(s2).toPrecision(5))).replace(/^(-?)0\./, '$1.') : Math.sqrt(s2).toFixed(4)), ''];
+      H(top, 'Adj R-squared', this.ctF4(aR2)), H('       Total |' + R(ss(tss), 12) + R(nE - c, 10) + R(ss(tss / (nE - c)), 12), 'Root MSE', this.ceRmse(Math.sqrt(s2))), ''];
     ev.after = ['-------------+----------------------------------------------------------------', R('rho', 12) + ' |' + R(this.stataG(rho), 11)];
     ev.foot = ['Durbin–Watson statistic (original)    = ' + ev.dw0.toFixed(6), 'Durbin–Watson statistic (transformed) = ' + ev.dw.toFixed(6)];
     return this.ceFinish(s, ev, 'orcutt::cochrane.orcutt(lm(' + this.ctRName(D.dep) + ' ~ ' + this.ceRhs(D) + ', data = df))  # prais::prais_winsten for Prais–Winsten');

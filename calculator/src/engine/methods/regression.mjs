@@ -72,7 +72,7 @@ register('multinomial', ctx => {
   // build .123: options.base — the outcome compared with (Stata's baseoutcome(); the first level otherwise)
   const des = start(ctx), yf0 = ctx.group(ctx.value('y')), bsel = ctx.opt('base', null);
   let yf = yf0; if (bsel != null && bsel !== '') { const k0 = yf0.levels.indexOf(String(bsel)); need(k0 >= 0, 'base(): the outcome has no value ' + bsel + '.'); const ord = [k0, ...yf0.levels.map((_, k) => k).filter(k => k !== k0)], inv = new Map(ord.map((k, i) => [k, i])); yf = { nlevels: yf0.nlevels, levels: ord.map(k => yf0.levels[k]), codes: yf0.codes.map(c => c == null ? c : inv.get(c)) }; }
-  need(yf.nlevels >= 3, 'Select an outcome with at least three categories.');
+  need(yf.nlevels >= (ctx.opt('stataHead', false) ? 2 : 3), 'Select an outcome with at least three categories.');   // build .156: Stata's mlogit fits two outcomes too
   // nnet with size = 0, skip = TRUE, softmax: per output unit the weights [bias, x1…xp]; class 1 and biases fixed at 0
   const X = des.X, n = X.length, p = X[0].length, K = yf.nlevels, lev = yf.levels, cls = yf.codes, np1 = p + 1, nw = K * np1;
   const mask = Array.from({ length: nw }, (_, i) => i >= np1 && i % np1 !== 0), P = new Float64Array(K);
@@ -86,11 +86,13 @@ register('multinomial', ctx => {
   const hessAt = ww => { const H = L.zeros(q, q); for (let i = 0; i < n; i++) { const xi = X[i], pi = Array.from(probs(ww, i, new Float64Array(K))); for (let a = 1; a < K; a++) for (let b = 1; b < K; b++) { const c = (a === b ? pi[a] : 0) - pi[a] * pi[b]; if (c === 0) continue; for (let r = 0; r < p; r++) { const v = c * xi[r]; for (let s = 0; s < p; s++) H[(a - 1) * p + r][(b - 1) * p + s] += v * xi[s]; } } } return H; };
   // build .122: Stata's mlogit runs to full convergence; nnet stops at reltol 1e-8 (5th digit). The console asks for
   // Newton steps from nnet's answer until they are below 1e-13 (options.tight); the Tests page keeps nnet's.
-  if (ctx.opt('tight', false)) for (let it = 0; it < 50; it++) {
-    const g = gr(w), gq = []; for (let a = 1; a < K; a++) for (let j = 0; j < p; j++) gq.push(g[a * np1 + 1 + j]);
+  if (ctx.opt('tight', false)) for (let it = 0, v0 = fn(w); it < 50; it++) {
+    const w0 = w.slice(), g = gr(w), gq = []; for (let a = 1; a < K; a++) for (let j = 0; j < p; j++) gq.push(g[a * np1 + 1 + j]);
     let st; try { st = L.solve(hessAt(w), gq); } catch (e) { break; }
     let big = 0; for (let a = 1; a < K; a++) for (let j = 0; j < p; j++) { const d = st[(a - 1) * p + j]; w[a * np1 + 1 + j] -= d; big = Math.max(big, Math.abs(d) / (1 + Math.abs(w[a * np1 + 1 + j]))); }
-    if (big < 1e-13) break;
+    // build .156: a step that lowers the likelihood is halved until it does not
+    let v1 = fn(w); for (let h = 0; h < 30 && !(v1 <= v0 + 1e-9 * (1 + Math.abs(v0))); h++) { for (let i = 0; i < nw; i++) w[i] = (w[i] + w0[i]) / 2; v1 = fn(w); }
+    v0 = v1; if (big < 1e-13) break;
   }
   if (ctx.opt('tight', false)) fit.value = fn(w);
   const H = hessAt(w);
@@ -100,7 +102,7 @@ register('multinomial', ctx => {
   const dg = H.map((r, i) => r[i] > 0 ? 1 / Math.sqrt(r[i]) : 1), Vs = ginv(H.map((r, i) => r.map((v, j) => v * dg[i] * dg[j])));
   const V = Vs.map((r, i) => r.map((v, j) => v * dg[i] * dg[j])), coef = [], se = [];
   for (let a = 1; a < K; a++) { coef.push(Array.from({ length: p }, (_, j) => w[a * np1 + 1 + j])); se.push(Array.from({ length: p }, (_, j) => Math.sqrt(V[(a - 1) * p + j][(a - 1) * p + j]))); }
-  need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Multinomial coefficients or standard errors are not estimable.');
+  need(coef.flat().every(Number.isFinite) && se.flat().every(v => Number.isFinite(v) && v > 0), 'Some multinomial coefficients cannot be estimated: an outcome never occurs at some value of a predictor (tabulate the outcome with each factor), or the predictors repeat one another.');
   const zc = D.qnorm(1 - ctx.alpha / 2), rows = [];
   for (let a = 0; a < K - 1; a++) for (let j = 0; j < p; j++) { const b = coef[a][j], s = se[a][j], z = b / s; rows.push([lev[a + 1], des.names[j], b, s, z, 2 * D.pnorm(-Math.abs(z)), b - zc * s, b + zc * s]); }
   ctx.table('Multinomial coefficients', ['Outcome', 'Term', 'Estimate', 'SE', 'Z', 'P', 'Lower', 'Upper'], rows);

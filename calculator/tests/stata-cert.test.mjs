@@ -10,7 +10,7 @@
 // at full precision as well as e(b), and boottest's r() against the console's boottest (compare.mjs, compareBoot).
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadRun, allCases, compareCase } from './stata-cert/compare.mjs';
-const DIR = new URL('./stata-cert/results/', import.meta.url), runs = fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(f => f.endsWith('.results.txt.gz')).map(f => f.replace('.results.txt.gz', '')).filter(f => !/-part5$/.test(f)) : [];   // part 5 has its own file, stata-cert-part5.test.mjs
+const DIR = new URL('./stata-cert/results/', import.meta.url), runs = fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(f => f.endsWith('.results.txt.gz')).map(f => f.replace('.results.txt.gz', '')).filter(f => !/-part[56]$/.test(f)) : [];   // parts 5 and 6 have their own files, stata-cert-part5.test.mjs and stata-cert-part6.test.mjs
 const known = JSON.parse(fs.readFileSync(new URL('./stata-cert/known-differences.json', import.meta.url), 'utf8')), explained = new Set([...known.float.steps, ...known.convergence.steps]);
 
 for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async () => {
@@ -19,7 +19,7 @@ for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async (
   let n = 0, ok = 0, exact = 0, boots = 0, lines = 0, same = 0; const bad = [], refused = [], loose = [], boot = [], layout = [];
   for (const r of out) for (const s of r.steps || []) {
     const id = r.id + ':' + s.k, supported = r.status !== 'gap';
-    if (s.printed && !s.random && supported) { n += s.printed.n; ok += s.printed.ok; const op = known.open.steps[id], left = op ? s.printed.bad.filter(b => Number(b.stata) !== Number(op.stata)) : s.printed.bad; if (op && left.length === s.printed.bad.length) bad.push(id + ' ' + s.cmd + ' — the number listed as open (' + op.stata + ') agrees now: take it out of known-differences.json');
+    if (s.printed && !s.random && supported) { n += s.printed.n; ok += s.printed.ok; const left = s.printed.bad;
       if (left.length && !explained.has(id)) bad.push(id + ' ' + s.cmd + ' — ' + left.slice(0, 3).map(b => b.where + ': Stata ' + b.stata + ', calculator ' + b.calc).join('; ')); }
     if (s.layout && !s.random && supported) { lines += s.layout.n; same += s.layout.n - s.layout.stata.length - s.layout.digits.length; if (s.layout.stata.length && !known.layout.steps[id]) layout.push(id + ' ' + s.cmd + ' — Stata prints |' + s.layout.stata[0] + '|' + (s.layout.calc[0] ? ', the calculator |' + s.layout.calc[0] + '|' : '')); }   // build .153: every line, character by character
     if (s.exact && !s.random) { exact++; if (s.exact.maxB > 1e-6 && !explained.has(id)) loose.push(id + ' ' + s.cmd + ' — e(b) differs by ' + s.exact.maxB.toExponential(2) + ' (' + s.exact.worst.name + ')');

@@ -1,4 +1,4 @@
-# Console coverage: the code behind every button (builds .142–.155)
+# Console coverage: the code behind every button (builds .142–.156)
 
 Every button that computes or draws should leave code that does the same thing when typed in the console. This
 file tracks, for Stata first (R comes later):
@@ -253,7 +253,10 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    mundlak`, `xtsum`, `xttab`, `xttrans`, `xtdescribe`, `xtpcse`, `xtgls`, `xtlogit`, `xtprobit`, `xtpoisson`, `clogit` and `xtgee` are new
    (`CONSOLE.md`). A short check pack for Stata 19, part 6 (`gm26_certify_part6.do`, on 15 invented countries), asks about
    the layouts that no Stata log or manual example shows (`VALIDATION.md`).
-8. **Step 7:** the same coverage for R.
+8. **Build .156, done:** the panel commands print what Stata 19 printed for part 6 of the pack (626 of 651 commands in every number and line,
+   the others explained); `contrast`, `xtreg, fe absorb()`, `estimates replay` and Stata's rule for collinear predictors (`CONSOLE.md`, `VALIDATION.md`).
+   Part 7, a last short pack, asks about the rules that rest on one example.
+9. **Step 7:** the same coverage for R.
 
 Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`; `centile`,
 `clonevar`, `expand`, `sktest`; `estat classification` and `lroc`; `ivregress` and `tobit`; `histogram, by()`; `matrix` and

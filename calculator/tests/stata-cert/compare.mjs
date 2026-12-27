@@ -45,7 +45,7 @@ function pairsOf(line, out) {
     const name = norm(line.slice(k + 1, j + 1)); if (name && /^[A-Za-z]/.test(name) && !out.has(name)) out.set(name, plain(val));
   }
 }
-const SKIP = /^\s*(Iteration \d+|Refining|Fitting|Computing|Performing|Calculating|note:|Note:|Warning)|P>\||conf\. interval\]|\[\d+% conf/i;
+const SKIP = /^\s*(Iteration \d+|(?:tau|rho) =\s+\d\.\d\s+Log likelihood|Refining|Fitting|Computing|Performing|Calculating|note:|Note:|Warning)|P>\||conf\. interval\]|\[\d+% conf/i;
 // the rows (label@n → numbers, "name = value" pairs taken out) and the pairs of a printed output
 export function rowsOf(text) {
   const rows = new Map(), pairs = new Map(), seen = new Map();
@@ -131,7 +131,7 @@ export function compareBoot(st, L) {
   return out;
 }
 // the lines of an output that carry it: no blank lines, no iteration log, no spaces at the end
-export const layoutLines = t => String(t || '').split('\n').map(s => s.replace(/\s+$/, '')).filter(x => x.trim() && !/^\s*(Iteration \d+|Refining|Fitting|Computing|Performing|Calculating|Getting|Optimizing|Grid|\((setting|switching) optimization)/.test(x));
+export const layoutLines = t => String(t || '').split('\n').map(s => s.replace(/\s+$/, '')).filter(x => x.trim() && !/^\s*(Iteration \d+|(?:tau|rho) =\s+\d\.\d\s+Log likelihood|Refining|Fitting|Computing|Performing|Calculating|Getting|Optimizing|Grid|\((setting|switching) optimization|(Halperin|Cimmino) APM for |(D|Ind)ependent variables?:$)/.test(x));
 // build .153: Stata's lines without an identical one in the calculator's output, and the calculator's lines left over.
 // A line whose only difference is the digits of a number, in the same columns, is counted apart (digits): the numbers are
 // compared by compareText, with the explained differences of known-differences.json
@@ -149,7 +149,7 @@ export function loadRun(dir) {
 export function allCases() {
   const VAL = path.join(HERE, '..', 'validation', 'cases'), out = [];
   for (const d of fs.readdirSync(VAL).sort()) for (const f of fs.readdirSync(path.join(VAL, d)).sort()) out.push(JSON.parse(fs.readFileSync(path.join(VAL, d, f), 'utf8')));
-  for (const f of ['extra-cases.json', 'part5-cases.json', 'part5-pages.json']) if (fs.existsSync(path.join(HERE, f))) out.push(...JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')));   // build .153: part 5
+  for (const f of ['extra-cases.json', 'part5-cases.json', 'part5-pages.json', 'part6-cases.json']) if (fs.existsSync(path.join(HERE, f))) out.push(...JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')));   // build .153: part 5
   return out;
 }
 // one case: open the data, run each command, compare it with Stata's step

@@ -30,7 +30,7 @@ test('the log keeps the model line of a variable that is dropped later', async (
 test('one-letter codes of %td; and / or in a condition; the header of svy: mean and of a clustered xtreg', async () => {
   const c = await open(); assert.equal((await out(c, 'display %tdCYND td(22dec2026)')).trim(), '20261222'); assert.equal((await out(c, 'display %tdCY-N-D td(02jan2026)')).trim(), '2026-01-02'); assert.equal((await out(c, 'display %tdDDmonCCYY td(02jan2026)')).trim(), '02jan2026');
   await no(c, 'sum y if g == 1 and x > 3', /unexpected "and": & is and, \| is or/); await out(c, 'gen w = 20 + y/3\nsvyset id [pw=w]'); assert.match(await out(c, 'svy: mean y'), /Population size = 1,\d{3}\.\d/);
-  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y x i.g i.t, fe vce(cluster u)'), /F\(3, 4\)\s+=\s+\.\n/);
+  await out(c, 'gen u = mod(id, 5)\ngen t = ceil(id/5)\nxtset u t'); assert.match(await out(c, 'xtreg y x i.g i.t, fe vce(cluster u)'), /F\(4, 4\)\s+=\s+\.\n/);   // build .156: clusters less 1 (S6-terms:12)
 });
 test('estimates table names a factor before the continuous variable, as the regression table does', async () => {
   const c = await open(); await out(c, 'regress y c.x##i.g'); await out(c, 'estimates store a'); assert.match(await out(c, 'estimates table a'), /g#c\.x|g#\|\n\s+c\.x/); await out(c, 'estimates store ab'); assert.match(await out(c, 'est tab a*, b(%7.3f)'), /\sa\s+ab/);
@@ -75,9 +75,9 @@ test('a format narrower than its number prints the number, not 5e-01', async () 
   const c = await open(), D = async s => (await out(c, 'display ' + s)).trim(); for (const [f, v] of [['%4.3f .517', '0.517'], ['%5.4f .59684', '0.5968'], ['%3.2f 12.345', '12.35'], ['%4.2f 1000', '1000.00'], ['%4.2f -.55', '-0.55'], ['%9.2f 1234567.891', '1.23e+06'], ['%9.2f 1.7e300', '1.7e+300'], ['%12.2fc 1234567890.123', '1.23e+09']]) assert.equal(await D(f), v, f);
 });
 test('rows of an interaction with long labels stay apart: margins, regress, estimates table; version #: command', async () => {
-  const c = await open(); await out(c, 'gen h = mod(id, 2)\nlabel define a 0 "Democrat" 1 "Republican" 2 "Independent"\nlabel define b 0 "No college" 1 "College"\nlabel values g a\nlabel values h b'); const r = await out(c, 'version 16: regress y i.g##i.h'); assert.match(r, /\n *Republican#College  \|/);
-  const m = await out(c, 'margins g#h'); for (const x of ['Democrat#No college', 'Republican#College', 'Independent#No college']) assert.ok(m.includes(x + '  |'), x); await out(c, 'estimates store a'); assert.match(await out(c, 'estimates table a'), /Republican#College  \|/);
-  const w = r.split('\n').filter(l => /[|+]/.test(l) && /Coefficient|College  \||_cons|-\+-/.test(l)).map(l => l.search(/[|+]/)).filter(k => k > 13); assert.equal(new Set(w).size, 1);
+  const c = await open(); await out(c, 'gen h = mod(id, 2)\nlabel define a 0 "Democrat" 1 "Republican" 2 "Independent"\nlabel define b 0 "No college" 1 "College"\nlabel values g a\nlabel values h b'); const r = await out(c, 'version 16: regress y i.g##i.h'); assert.match(r, /\n Republican #\|\n {4}College  \|/);   // build .156: Stata 19 splits the levels at #, in a column of 12 or 13
+  const m = await out(c, 'margins g#h'); for (const x of ['   Democrat #|\n No college  |', ' Republican #|\n    College  |', 'Independent #|\n No college  |']) assert.ok(m.includes(x), x); await out(c, 'estimates store a'); assert.match(await out(c, 'estimates table a'), / Republican #\|\n {4}College  \|/);
+  const w = r.split('\n').filter(l => /[|+]/.test(l) && /Coefficient|College  \||_cons|-\+-/.test(l)).map(l => l.search(/[|+]/)).filter(k => k > 12); assert.equal(new Set(w).size, 1);
 });
 test('tabulate and levelsof look the format up once; more than 12,000 values are refused as in Stata', async () => {
   const N = 13000, c = await V.open(Buffer.from('id,k\n' + Array.from({ length: N }, (_, i) => (i + 1) + ',' + (i % 11000)).join('\n') + '\n'), 'big.csv'); const t0 = Date.now(); await no(c, 'tabulate id', /too many values/); await out(c, 'tabulate k'); await out(c, 'levelsof id'); assert.ok(Date.now() - t0 < 4000, 'took ' + (Date.now() - t0));

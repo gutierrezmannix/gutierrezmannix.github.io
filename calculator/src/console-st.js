@@ -360,12 +360,12 @@
     const c = vm ? vm[1] : cO !== undefined && cO !== true ? String(cO).trim() : ''; let v = ''; if (c) { v = this.cxVarFind(c); if (!v) throw new Error('variable ' + c + ' not found'); } else if (rob && st.id) v = st.id; return { on: !!c || rob, v };
   }
   // the design of a model on _t: the terms typed, on the st records
-  cvDesign(sp, cons, extra, cut) { const q = Object.assign({}, sp, { toks: ['_t', ...sp.toks], wt: '', wv: '', OL: [] }); return this.ceDesign(q, { cons, cutCons: !!cut, extra }); }
+  cvDesign(sp, cons, extra, cut) { const q = Object.assign({}, sp, { toks: ['_t', ...sp.toks], wt: '', wv: '', OL: [] }); return this.ceDesign(q, { rm: true, cons, cutCons: !!cut, extra }); }
   // the linear prediction of the main equation (tvc and ancillary equations are not part of it)
   cvXb(e, i) { let s = e.offset ? e.offset[i] : 0; e.cols.forEach((c, j) => { if (c.omit || !c.parts || c.eq || !e.b[j]) return; s += this.ceColVal(c, i) * e.b[j]; }); return s; }
   // subjects, failures and time at risk of the estimation sample
   cvStats(e, R, rows, st) { const w = i => R.W ? R.W[i] : 1; let nf = 0, risk = 0, N = 0; const sub = new Map(), ia = st.id ? this.ceFac(st.id).a : null; rows.forEach(i => { nf += w(i) * R.D[i]; risk += w(i) * (R.T[i] - R.T0[i]); N += st.wt === 'fweight' ? w(i) : 1; sub.set(ia ? ia[i] : 'r' + i, w(i)); }); e.N = N; e.N_fail = nf; e.risk = risk; e.N_sub = [...sub.values()].reduce((a, b) => a + b, 0); }
-  cvWald(e) { const js = e.cols.map((c, j) => j).filter(j => { const c = e.cols[j]; return c.parts && c.parts.length && !c.omit && (!c.eq || c.eq === 'tvc'); }); if (!js.length) return { W: 0, q: 0 }; const iv = this.ceInvsym(js.map(a => js.map(b => e.V[a][b])), 1e-12); let W = 0; js.forEach((a, x) => js.forEach((b, y) => { W += e.b[a] * iv.inv[x][y] * e.b[b]; })); return { W, q: iv.rank }; }
+  cvWald(e) { const js = e.cols.map((c, j) => j).filter(j => { const c = e.cols[j]; return c.parts && c.parts.length && !c.omit && (!c.eq || c.eq === 'tvc'); }); if (!js.length) return { W: 0, q: 0 }; const iv = this.ceInvP(js.map(a => js.map(b => e.V[a][b])), 1e-12); let W = 0; js.forEach((a, x) => js.forEach((b, y) => { W += e.b[a] * iv.inv[x][y] * e.b[b]; })); return { W, q: iv.rank }; }
   cvFinish(s, e, rcode, head) { this._ceE = e; this._ceLast = { kind: 'ce', cmd: e.cmd }; e.rcode = rcode; this._cvE = e; return this.ceDone(s, [...head, ...(head.length ? [''] : []), ...this.cvShow(e, {})].join('\n'), rcode, e.title + ' · N = ' + this.fmtN(e.N)); }
   cvReplay(s, cmd, OL) {
     const e = this._ceE; if (!e || e.cmd !== cmd || !this._ceLast || this._ceLast.kind !== 'ce') return this.ceFail(this.cvSet() ? 'last estimates not found\n  ' + cmd + ' needs covariates, e.g.  ' + cmd + ' x1 x2' : 'data not st\n  use stset first:  stset time, failure(event)');
