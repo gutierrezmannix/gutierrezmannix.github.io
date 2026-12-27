@@ -416,9 +416,12 @@ imputation.
     - `[aw=]` / `[aweight=]` gives ordinary standard errors in `regress`.
     - `[iw=]` does the same in `logit`, `poisson` and `ologit`.
     - `[fw=]` counts each row that many times, in all of these commands (build .159).
+    - `[w=]` is `[aw=]` in `regress` and `[fw=]` in the others, and the first line says so, as in Stata (build .160).
     - Refused, with the reason: `[aw=]` with logit, as in Stata, and `[iw=]` with regress.
   - On the page, the logged command names the weight type that matches what was computed: `[aw=]` / `[iw=]` with
     ordinary SEs, and `[pw=]` with robust, clustered or survey SEs. A note under the variance choice says so.
+- **Two codes with one label** (1 "No", 3 "No") are two groups, in the order of the codes; the second is shown as `No (3)`.
+  Before build .160 they were merged into one, on the page and in the console.
 - **Robust R code** for logit, Poisson and ordinal logit uses `vcovCL(m, type = "HC0")`, which is Stata's n/(n−1).
   Linear regression keeps `vcovHC(m, type = "HC1")`.
 
