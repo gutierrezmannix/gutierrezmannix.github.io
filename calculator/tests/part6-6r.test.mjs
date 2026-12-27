@@ -56,3 +56,13 @@ test('an outcome that never changes within a panel: no finite panel effect, and 
   const { z } = lcg(31), L = ['id,t,x,b']; for (let g = 1; g <= 40; g++) for (let t = 1; t <= 5; t++) L.push([g, t, z().toFixed(3), g > 20 ? 1 : 0].join(','));
   const c = await load(L.join('\n') + '\n'); await ok(c, 'xtset id t'); for (const m of ['xtlogit b x', 'xtprobit b x']) { const r = await run(c, m); assert.match(r.error || r.text.replace(/\s+/g, ' '), /never changes within a panel/, m); }
 });
+
+// [R] test, the technical note after example 10: with inconsistent constraints the one dropped is the one whose variance is used up
+// first when the largest variance enters first. Here the same three constraints on made-up data
+test('test with one constraint too many: the largest variance enters first; contrast says what an empty cell does', async () => {
+  const { z, u } = lcg(5150), L = ['g,h,x,y,id,t']; for (let i = 0; i < 90; i++) { const g = 1 + Math.floor(3 * u()), h = 1 + Math.floor(3 * u()); if (g === 2 && h === 3) continue; const x = z().toFixed(3); L.push([g, h, x, (g + 0.5 * x + z()).toFixed(3), 1 + i % 18, 1 + Math.floor(i / 18)].join(',')); }
+  const c = await load(L.join('\n') + '\n'); await ok(c, 'regress y x i.g'); const v = []; for (const k of ['_se[2.g]', '_se[3.g]']) v.push(await val(c, k)); await ok(c, 'lincom 2.g - 3.g'); const d = await val(c, 'r(se)');
+  const t = await ok(c, 'test (2.g = 3.g) (2.g = 20) (3.g = 21)'), var3 = [d, v[0], v[1]].map(s => s * s); assert.match(t, /Constraint \d dropped/); const first = var3.indexOf(Math.max(...var3)), out = Number(t.match(/Constraint (\d) dropped/)[1]) - 1; assert.notEqual(out, first);
+  await ok(c, 'regress y i.g##i.h'); assert.match(await ok(c, 'contrast g'), /\(not testable\)[^]*contrast g, emptycells\(reweight\)/); assert.doesNotMatch(await ok(c, 'contrast g, emptycells(reweight)'), /not testable/);
+  await ok(c, 'gen w = mod(id, 3)'); await ok(c, 'xtset id t'); await ok(c, 'xtreg y i.w x, fe'); assert.doesNotMatch(await ok(c, 'contrast w'), /emptycells/);
+});
