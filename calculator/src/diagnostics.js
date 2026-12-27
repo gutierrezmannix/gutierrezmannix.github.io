@@ -352,7 +352,7 @@
       for (const [k, e] of [[nr, Rr], [nu, U]]) { const kd = this.ceIcDf(e), aic = -2 * e.ll + 2 * kd, bic = -2 * e.ll + Math.log(e.N) * kd; out.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(kd, 8) + R(G(aic), 11) + R(G(bic), 11)); }
       out.push(line, 'Note: BIC uses N = number of observations. See [R] IC note.');
     }
-    return this.ceDone(s, out.join('\n'), this.crLr(nr === '.' ? 'm' : nr, nu === '.' ? 'm' : nu, df, O.stats !== undefined ? [[nr, Rr], [nu, U]] : null), 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
+    return this.ceDone(s, out.join('\n'), this.crLr(nr === '.' ? 'm' : nr, nu === '.' ? 'm' : nu, df, [[nr, Rr], [nu, U]], O.stats !== undefined), 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
   }
 
   // ---------- rvfplot / rvpplot / lvr2plot / avplot / avplots: the Influence panel of the Regression page ----------

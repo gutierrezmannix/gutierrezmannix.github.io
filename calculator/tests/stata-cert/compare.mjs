@@ -10,6 +10,7 @@
 // Commands with random draws (wildbootstrap, boottest, bootstrap …) are reported apart: their numbers agree only
 // within simulation error.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
+import { check as checkR, codeOf } from '../r-code/lib.mjs';
 import * as V from '../validation/runner.mjs'; import { readStataResults } from './results.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NUM = /[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi, plain = s => String(s).replace(/,/g, '');
@@ -164,6 +165,7 @@ export async function compareCase(cs, run) {
     const stErr = st.find(x => x.kind === 'error'), skip = st.find(x => x.kind === 'skip');
     c._rbLastBoot = null; let r; try { r = code ? await V.runDo(c, code) : await V.run(c, cmd); } catch (e) { r = { error: String(e && e.message || e) }; }
     const step = { k, cmd, random: RANDOM.test(cmd) || !!c0.random || !!cs.random };
+    const rw = checkR(cs.id, k, codeOf(c, r), (r.added || []).map(d => V.logText(c, d)).join('\n').slice(0, 60000)); if (rw) step.rcode = rw;   // build .158: the logged R code, against what R answered
     if (skip) step.stata = 'skipped (' + skip.name + ')'; else if (stErr) step.stata = 'error r(' + stErr.text + ')';
     if (r.error) step.calc = 'error: ' + String(r.error).slice(0, 160);
     if (!skip && !stErr && !r.error && /^\s*boottest\b/.test(cmd) && c._rbLastBoot && st.length) step.boot = compareBoot(st, c._rbLastBoot);

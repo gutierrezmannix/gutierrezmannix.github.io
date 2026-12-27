@@ -29,6 +29,7 @@ check('e(b) and the standard errors at full precision', 'exact', s => !s.random 
 check('the lines Stata printed, character by character', 'lines', s => !s.random && s.layout && s.layout.stata.length && 'Stata |' + s.layout.stata[0] + '|' + (s.layout.calc[0] ? ', calculator |' + s.layout.calc[0] + '|' : ''));
 check('no command is refused that Stata runs', 'refused', s => s.calc && !s.stata && s.calc);
 check('no command runs that Stata refuses', 'accepted', s => (s.stata || '').startsWith('error') && !s.calc && s.stata);
+check('the logged R code is the code that R ran, and R\'s numbers are still printed (tests/r-code/run.mjs)', 'rcode', s => s.rcode);
 test('part 5: how much of the run is compared', () => {
   let n = 0, ok = 0, ln = 0, same = 0; for (const r of out) for (const s of r.steps) { if (s.random) continue; if (s.printed) { n += s.printed.n; ok += s.printed.ok; } if (s.layout) { ln += s.layout.n; same += s.layout.n - s.layout.stata.length - s.layout.digits.length; } }
   console.log('  ' + ok + ' of ' + n + ' printed numbers within the last digit Stata printed; ' + same + ' of ' + ln + ' lines identical'); assert.ok(n > 14000 && ln > 13000, n + ' numbers, ' + ln + ' lines');

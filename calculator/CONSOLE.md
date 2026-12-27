@@ -209,6 +209,43 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .158 — the R code gives the same numbers in R
+
+Every command in the console logs R code beside the Stata code. Until now nobody had run that code. Now all of it was run in R 4.3: the 262 examples of the
+Stata manuals, the cases of the Stata 19 checks, every Tests page and every chart.
+
+| | Build .157 | Build .158 |
+|---|---|---|
+| Steps whose R code stops with an error | 551 | @ERR@ |
+| Numbers on the screen that R prints too | 28% | @PCT@ |
+| Commands that print numbers but log only a comment | 138 | @COM@ |
+
+**How the code looks now.** A model is fitted with R's usual function (`lm`, `glm`, `plm`, `lme4`, `survival`, `survey`, `lavaan` and others). The lines under it print Stata's table:
+coefficients, standard errors, test, p-value and confidence interval, then the statistics of the header. Where R's function has other standard errors than Stata, or
+stops before the best fit, the code works out Stata's, with a comment that says so. `test`, `lincom`, `margins`, `predict` and the other commands after a model go on with that model in R.
+
+**Worth knowing if you use R**
+
+- `glm`, `polr` and `multinom` stop earlier than Stata; the logged code asks for a tighter fit.
+- With a calendar year that is not centred, `polr` gives wrong standard errors and `multinom` stops before the best fit, without a warning. The logged code finds the
+  best fit itself. Centring the year avoids the problem everywhere.
+- R's `round(2.5)` is 2; Stata's is 3. The logged code rounds as Stata does.
+- Some models need packages: `plm`, `lme4`, `survey`, `sandwich`, `car`, `numDeriv`, `marginaleffects` and others. R says which one is missing; `install.packages("plm")` adds it.
+
+**Results of the calculator that were off, corrected**
+
+| Command or page | What was off |
+|---|---|
+| `zip`, `zinb` | the model with a constant only could stop at a lower maximum, which made LR chi2 too large; a model can have several maxima, and the best one is kept now |
+| Mixed logistic page with a random slope, where the correlation of the effects is 1 or -1 | the fit could stop a little before the best one |
+
+**New:** `zip` and `zinb` take `exposure()` and `offset()`, and `inflate(…, offset())`.
+
+**What R still does not print.** `return list` after most commands, the labels of `describe`, a few extended missing values (`.a`), and commands that only steer the screen. Each
+of the @ERR@ steps that stop in R has its reason in `tests/r-code/known.json`. Results that rest on random draws (bootstrap, permutation, wild bootstrap, imputation) differ between Stata, R and the calculator.
+
+`tests/r-code/README.md` tells how the check works. It keeps R's answers, so a later change to the R code is noticed without R.
+
 ## Build .157 — what Stata 19 answered to the last check pack
 
 Part 7 of the check pack was run in Stata 19 on 26 December 2026: 22 cases, 195 steps. It asked about the rules of build .156 that rested on
@@ -777,8 +814,10 @@ round-trip test (`tests/button-code.test.mjs`) now runs these nine pages and com
   - The manual's fish examples match every printed digit: `/lnalpha` .5110429, alpha 1.667029, LR chi2(2) = 82.23
     (R-zinb-1, R-zip-1).
   - The LR test compares against the model with only a constant in the count equation, as Stata does.
+  - The fit starts from several points and keeps the best maximum (build .158).
   - When alpha goes to 0 (a boundary), the Newton steps are not used and pscl's answer is kept.
-  - `irr`, `vce()`, `exposure()`, `offset()` and `probit` are refused.
+  - `exposure()` and `offset()` work in the count equation, and `offset()` inside `inflate()` (build .158).
+  - `irr`, `vce()` and `probit` are refused.
 - **`permute g stat = (exp), reps(#) rseed(#): ttest y, by(g)`**, and the same with `ranksum`. Stata's table:
   - T(obs);
   - for each side, the count c, n, p, and its standard error and interval (exact binomial for the one-sided tests,

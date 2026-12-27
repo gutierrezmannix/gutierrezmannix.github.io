@@ -260,6 +260,22 @@ The standard errors of `melogit` and `mepoisson` come from wide, extrapolated di
 steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
 computation in 40-digit arithmetic.
 
+### Build .158: the logged R code, run in R
+
+The R code of @STEPS@ steps was run in R 4.3.3: every manual example, the cases of the Stata 19 runs, 142 settings of the Tests pages, and 33 charts. Each case ran in an R session of its
+own, line after line, on the same data. R prints @SAME@ of the @ALL@ numbers the calculator prints for them (@PCT@); before, it was 28%, and 551 steps stopped with an error.
+
+- A number counts when R's rounds to the one on the screen, or agrees with it to 2e-5: two optimizers stop at slightly different points.
+- The rest are mostly values R has no line for (`return list`), rows beyond the tenth of a list of predictions, random draws, and models that are not identified, where
+  any answer is as good as another.
+- @ERR@ steps still stop in R. `tests/r-code/known.json` gives the reason of each.
+
+Running the code also tested the calculator against a second program. It found two fits that stopped at a lower maximum, both corrected (`CONSOLE.md`): the constant-only model of `zip`
+and `zinb`, and the Mixed logistic page with a random slope at the edge of what is possible.
+
+`tests/r-code/answers.json.gz` keeps what R confirmed. `tests/r-code.test.mjs` and the `stata-cert` tests fail when the R code changes without a new run in R, or when the calculator no
+longer prints a number R confirmed (`tests/r-code/README.md`).
+
 ### Build .157: part 7 in Stata 19
 
 Part 7 (`gm26_certify_part7.do`) was run in Stata 19 on 26 December 2026: 22 cases, 195 steps on invented countries. The log and the results are in
@@ -629,6 +645,8 @@ means, formative (MIMIC) paths, second-order factors, and summary-statistics (SS
 - `node --test calculator/tests/distributions.test.mjs calculator/tests/nist.test.mjs`: offline, a few seconds.
 - `node --test calculator/tests/post-estimation.test.mjs`: offline; the post-estimation commands and the console's
   own models against R (`Rscript calculator/tests/r/post-estimation-reference.R` regenerates the data and the references).
+- `node --test calculator/tests/r-code.test.mjs`: the R code of the Tests pages and charts against R's kept answers (a few seconds;
+  R is not needed). `node calculator/tests/r-code/run.mjs` runs all the R code in R again (about 15 minutes).
 - `node --test calculator/tests/stata-cert.test.mjs`: the calculator against the Stata 19 runs (about 2 minutes;
   needs the cached example datasets, as below). `node calculator/tests/stata-cert/compare.mjs` prints the same
   comparison; `--only <ids>` limits it to some cases, `--json <file>` keeps the details.

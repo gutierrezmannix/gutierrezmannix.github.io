@@ -16,9 +16,9 @@ const known = JSON.parse(fs.readFileSync(new URL('./stata-cert/known-differences
 for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async () => {
   const R = loadRun(new URL(run, DIR).pathname), out = [];
   for (const cs of allCases()) if (R.results.has(cs.id) || R.blocks.has(cs.id + '|0')) out.push(await compareCase(cs, R));   // a case that leaves nothing in e() or r() (tabstat) still has its log
-  let n = 0, ok = 0, exact = 0, boots = 0, lines = 0, same = 0; const bad = [], refused = [], loose = [], boot = [], layout = [];
+  let n = 0, ok = 0, exact = 0, boots = 0, lines = 0, same = 0; const bad = [], refused = [], loose = [], boot = [], layout = [], rcode = [];
   for (const r of out) for (const s of r.steps || []) {
-    const id = r.id + ':' + s.k, supported = r.status !== 'gap';
+    const id = r.id + ':' + s.k, supported = r.status !== 'gap'; if (s.rcode) rcode.push(id + ' ' + s.cmd + ' — ' + s.rcode);   // build .158
     if (s.printed && !s.random && supported) { n += s.printed.n; ok += s.printed.ok; const left = s.printed.bad;
       if (left.length && !explained.has(id)) bad.push(id + ' ' + s.cmd + ' — ' + left.slice(0, 3).map(b => b.where + ': Stata ' + b.stata + ', calculator ' + b.calc).join('; ')); }
     if (s.layout && !s.random && supported) { lines += s.layout.n; same += s.layout.n - s.layout.stata.length - s.layout.digits.length; if (s.layout.stata.length && !known.layout.steps[id]) layout.push(id + ' ' + s.cmd + ' — Stata prints |' + s.layout.stata[0] + '|' + (s.layout.calc[0] ? ', the calculator |' + s.layout.calc[0] + '|' : '')); }   // build .153: every line, character by character
@@ -37,5 +37,6 @@ for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async (
   assert.deepEqual(loose, [], 'coefficients or standard errors that differ from Stata at full precision, not explained');
   assert.deepEqual(refused, [], 'commands the calculator refuses in cases it supports');
   assert.deepEqual(boot, [], 'boottest results that differ from Stata\'s');
+  assert.deepEqual(rcode, [], 'the logged R code is the code that R ran, and R\'s numbers are still printed (tests/r-code/run.mjs)');
   if (boots) console.log('  ' + run + ': ' + boots + ' boottest runs compared with Stata\'s r() (t, p, the p-value curve, the bounds)');
 });
