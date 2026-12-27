@@ -726,6 +726,74 @@ capture noisily contrast a@b
 gm26_save "S7-labels2" 10 `=_rc'
 
 * ======================================================================
+* S7-big-u · a very large panel effect: 12 points, predict and margins
+display as text _n "==== S7-big-u"
+global GM26_LASTE ""
+capture ereturn clear
+capture estimates clear
+set level 95
+capture noisily gm26_use "gm26_countries.csv" ""
+if _rc file write gm26 "S7-big-u" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
+display as text _n "#### S7-big-u step 0"
+capture noisily do "code/S7-big-u-0.do"
+gm26_save "S7-big-u" 0 `=_rc'
+display as text _n "#### S7-big-u step 1"
+capture noisily xtpoisson n x, normal
+gm26_save "S7-big-u" 1 `=_rc'
+display as text _n "#### S7-big-u step 2"
+capture noisily xtlogit b x, re
+gm26_save "S7-big-u" 2 `=_rc'
+display as text _n "#### S7-big-u step 3"
+capture noisily predict p, pr
+gm26_save "S7-big-u" 3 `=_rc'
+display as text _n "#### S7-big-u step 4"
+capture noisily summarize p
+gm26_save "S7-big-u" 4 `=_rc'
+display as text _n "#### S7-big-u step 5"
+capture noisily margins, dydx(x)
+gm26_save "S7-big-u" 5 `=_rc'
+display as text _n "#### S7-big-u step 6"
+capture noisily xtprobit b x, re
+gm26_save "S7-big-u" 6 `=_rc'
+
+* ======================================================================
+* S7-review · few clusters after cre, absorb() inside the panels, empty cells and weights of contrast
+display as text _n "==== S7-review"
+global GM26_LASTE ""
+capture ereturn clear
+capture estimates clear
+set level 95
+capture noisily gm26_use "gm26_countries.csv" ""
+if _rc file write gm26 "S7-review" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
+display as text _n "#### S7-review step 0"
+capture noisily quietly xtset cid year
+gm26_save "S7-review" 0 `=_rc'
+display as text _n "#### S7-review step 1"
+capture noisily xtreg turnout democ lgdp trade conflict protests, cre vce(cluster region)
+gm26_save "S7-review" 1 `=_rc'
+display as text _n "#### S7-review step 2"
+capture noisily estat mundlak
+gm26_save "S7-review" 2 `=_rc'
+display as text _n "#### S7-review step 3"
+capture noisily xtreg turnout democ lgdp, fe absorb(region)
+gm26_save "S7-review" 3 `=_rc'
+display as text _n "#### S7-review step 4"
+capture noisily xtreg turnout democ lgdp, fe absorb(region) dfabsorb
+gm26_save "S7-review" 4 `=_rc'
+display as text _n "#### S7-review step 5"
+capture noisily quietly regress turnout i.regime##i.colony
+gm26_save "S7-review" 5 `=_rc'
+display as text _n "#### S7-review step 6"
+capture noisily contrast regime regime#colony
+gm26_save "S7-review" 6 `=_rc'
+display as text _n "#### S7-review step 7"
+capture noisily quietly regress turnout i.region##i.conflict
+gm26_save "S7-review" 7 `=_rc'
+display as text _n "#### S7-review step 8"
+capture noisily contrast gw.region@conflict pw.region, effects
+gm26_save "S7-review" 8 `=_rc'
+
+* ======================================================================
 * S7-collin-year · a year and its square over 25, 50 and 100 years, and what the hint suggests
 display as text _n "==== S7-collin-year"
 global GM26_LASTE ""
@@ -779,4 +847,4 @@ gm26_save "S7-collin-year" 13 `=_rc'
 
 file close gm26
 log close gm26
-display as result _n "Done: 18 cases, 163 commands. Please send gm26_results_part7.txt and gm26_certify_part7.log."
+display as result _n "Done: 20 cases, 179 commands. Please send gm26_results_part7.txt and gm26_certify_part7.log."
