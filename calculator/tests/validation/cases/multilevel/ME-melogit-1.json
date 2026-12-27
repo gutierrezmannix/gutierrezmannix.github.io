@@ -66,9 +66,25 @@
           "0.000",
           "-1.978892",
           "-1.399687"
+        ],
+        "var(_cons)": [
+          ".2156188",
+          ".0733222",
+          ".1107208",
+          ".4198954"
         ]
+      },
+      "converged": {
+        "rows": {
+          "var(_cons)": [
+            ".2156185",
+            ".0733234",
+            ".11072",
+            ".4199004"
+          ]
+        }
       }
     }
   ],
-  "note": "nofvlabel (display only) dropped. The variance of the random intercept is not compared: the manual prints .2156188 (standard error .0733222), the calculator .2156185 (.0733234), and lme4::glmer(nAGQ = 7) gives .2156187: the last digits depend on where the iterations stop."
+  "note": "nofvlabel (display only) dropped. Stata stops its iterations a little early: the seven-point adaptive likelihood, maximized in R to a tolerance of 1e-15 and differentiated with numDeriv, has its maximum at var(_cons) .2156185473 (standard error .0733234008, interval .1107199540 to .4199004451)."
 }
