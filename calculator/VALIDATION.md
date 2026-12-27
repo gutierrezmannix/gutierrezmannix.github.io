@@ -262,16 +262,20 @@ computation in 40-digit arithmetic.
 
 ### Build .158: the logged R code, run in R
 
-The R code of @STEPS@ steps was run in R 4.3.3: every manual example, the cases of the Stata 19 runs, 142 settings of the Tests pages, and 33 charts. Each case ran in an R session of its
-own, line after line, on the same data. R prints @SAME@ of the @ALL@ numbers the calculator prints for them (@PCT@); before, it was 28%, and 551 steps stopped with an error.
+The R code of 2,816 steps was run in R 4.3.3: every manual example, the cases of the Stata 19 runs, 140 settings of the Tests pages, and 33 charts. Each case ran in an R session of its
+own, line after line, on the same data. R prints 44,521 of the 51,463 numbers the calculator prints for them (87%); in build .157 it was 24%, and 509 steps stopped with an error.
 
 - A number counts when R's rounds to the one on the screen, or agrees with it to 2e-5: two optimizers stop at slightly different points.
-- The rest are mostly values R has no line for (`return list`), rows beyond the tenth of a list of predictions, random draws, and models that are not identified, where
-  any answer is as good as another.
-- @ERR@ steps still stop in R. `tests/r-code/known.json` gives the reason of each.
+- The rest are mostly long lists: the steps of iteration logs, and the rows after the tenth of a list of predictions. Then come values R has no line for (`return list`), random
+  draws, and models that are not identified, where any answer is as good as another.
+- 8 steps still stop in R. `tests/r-code/known.json` gives the reason of each.
 
 Running the code also tested the calculator against a second program. It found two fits that stopped at a lower maximum, both corrected (`CONSOLE.md`): the constant-only model of `zip`
-and `zinb`, and the Mixed logistic page with a random slope at the edge of what is possible.
+and `zinb`, and the Mixed logistic page with a random slope at the edge of what is possible. Comparing frequency weights with repeated rows found a third: robust standard errors with
+frequency weights were wrong in nine commands (`tests/fweight-robust.test.mjs`).
+
+The comparison with the Stata 19 logs is stricter too. It used to read the numbers of tables and of lines like `name = value`; now it reads every number of a line. That found the
+R-squared of `var, noconstant`, `lassogof` without `if`, and `r(tsfmt)`, all corrected.
 
 `tests/r-code/answers.json.gz` keeps what R confirmed. `tests/r-code.test.mjs` and the `stata-cert` tests fail when the R code changes without a new run in R, or when the calculator no
 longer prints a number R confirmed (`tests/r-code/README.md`).

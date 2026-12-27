@@ -773,7 +773,7 @@
       if (prev !== undefined && (fac ? prev !== z.v : prev !== '')) T.push(blank); if (fac && prev !== z.v) T.push(Rp(this.abbr(z.v, 12), 12) + ' |');
       T.push((fac ? Rp(this.abbr(num || !this.vlabel ? String(z.l) : this.vlabel(z.v, z.l), 11), 11) + '  |' : Rp(this.abbr(k, 12), 12) + ' |') + cells); prev = fac ? z.v : ''; }
     T.push(rule); if (!Object.keys(O).some(k => 'nolegend'.startsWith(k) && k.length >= 4)) T.push('Legend:', '  b - base level', '  e - empty cell', '  o - omitted', ...(D ? [] : ['  x - estimated']));
-    const L = E[0].L, sel = L.b.slice(1).map((v, j) => v !== 0 ? j : -1).filter(j => j >= 0), rr = (D && D.kind === 'postselection' ? this.crLassoPost(L) + '\n' : D && D.kind === 'standardized' ? 'b <- coef(m, s = ' + L.at + ')[, 1]; b <- c(b[-1] * apply(X, 2, function(x) sqrt(mean((x - mean(x))^2))), b[1])   # glmnet standardizes with the N divisor\n' : 'b <- coef(m, s = ' + L.at + ')[, 1]; ') + (D && D.eform ? 'exp(b[b != 0])' : D ? 'b[b != 0]' : 'names(b)[b != 0]');
+    const L = E[0].L, sel = L.b.slice(1).map((v, j) => v !== 0 ? j : -1).filter(j => j >= 0), rr = (D && D.kind === 'postselection' ? this.crLassoPost(L) + '\n' : D && D.kind === 'standardized' ? 'b <- coef(m, s = ' + L.at + ')[, 1]; b <- c(b[-1] * apply(X, 2, function(x) sqrt(mean((x - mean(x))^2))), b[1])   # glmnet standardizes with the N divisor\n' : 'b <- coef(m, s = ' + L.at + ')[, 1]; ') + (D && D.ef ? 'exp(b[b != 0])' : D ? 'b[b != 0]' : 'names(b)[b != 0]');
     this.pushLog({ t: 'stata', stata: s, r: rr, tbl: T.join('\n') + '\n', res: '' }); this.cdOk(s);
   }
   // an error with its own return code, shown as the command's error (_rc)

@@ -137,7 +137,7 @@ function mlDraw(C, M) {
   else if (method === 'continuous') { ramp = mlRamp(scheme === 'chart' || !ML_SCHEMES[scheme] ? (C.pal[0] || '#2E7D58') : ML_SCHEMES[scheme] === 'div' ? '#2E7D58' : ML_SCHEMES[scheme], 9, !!o.reverse, scheme === 'diverging', C.pal); }
   else { breaks = mlBreaks(vals, method, k, o.breaks); ramp = mlRamp(scheme === 'chart' || !ML_SCHEMES[scheme] ? (C.pal[0] || '#2E7D58') : ML_SCHEMES[scheme] === 'div' ? '#2E7D58' : ML_SCHEMES[scheme], breaks.length + 1, !!o.reverse, scheme === 'diverging', C.pal); }
   const vmin = vals.length ? Math.min(...vals) : 0, vmax = vals.length ? Math.max(...vals) : 1;
-  const noData = o.noData || '#E4DFD5';
+  const noData = o.noData || '#EAEAEA', without = fi => (isCat ? M.cats[fi] == null || M.cats[fi] === '' : !(M.values && typeof M.values[fi] === 'number' && isFinite(M.values[fi])));
   const classOf = v => { let i = 0; while (i < breaks.length && v > breaks[i] + 1e-12 * Math.abs(breaks[i])) i++; return i; };
   const colorOf = fi => {
     if (isCat) { const c = M.cats[fi]; if (c == null || c === '') return noData; const j = catKeys.indexOf(c); return C.col(c, j); }
@@ -172,7 +172,9 @@ function mlDraw(C, M) {
   const pathOf = (fi, P) => P.rings.map(r => line(fi, r, true)).join('');
   const parts = [head.markup], plot = [], clip = (o.clipId || 'ml') + '-c';
   C.defs.push(`<clipPath id="${clip}"><rect x="24" y="${T}" width="${PW}" height="${PH}"/></clipPath>`);
-  if (minN) C.defs.push(`<pattern id="${clip}-h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#1A1711" stroke-width="1.1" stroke-opacity=".5"/></pattern>`);
+  // build .158: an area without data is gray with diagonal lines, so that it is not taken for the lightest color of the scale; few observations (when asked) are dots
+  C.defs.push(`<pattern id="${clip}-n" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${noData}"/><line x1="2.5" y1="0" x2="2.5" y2="5" stroke="#8F8F8F" stroke-width="1"/></pattern>`);
+  if (minN) C.defs.push(`<pattern id="${clip}-h" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="1.05" fill="#1A1711" stroke="#FFFFFF" stroke-width=".55"/><circle cx="6.75" cy="6.75" r="1.05" fill="#1A1711" stroke="#FFFFFF" stroke-width=".55"/></pattern>`);
   const many = fis.length > 400, ownStroke = G.kind !== 'topo';
   const label = fi => (M.names && M.names[fi]) || '';
   const fmtV = v => C.vfmt(v, M.pct);
@@ -181,7 +183,7 @@ function mlDraw(C, M) {
     if (!shown(fi)) continue; const fp = PJ.featPolys.get(fi) || []; let d = '';
     for (const P of fp) { if (LY.inCore && !frames.has(fi) && !LY.inCore.has(P)) continue; const pxA = P.area * (frames.has(fi) ? frames.get(fi).s * frames.get(fi).s : sc * sc); if (pxA < 0.15 && fp.length > 1) continue; d += pathOf(fi, P); }
     if (!d) continue; const fc = colorOf(fi);
-    plot.push(`<path d="${d}" fill="${fc}" fill-rule="evenodd" stroke="${ownStroke ? '#FFFFFF' : fc}" stroke-width="${ownStroke ? (many ? 0.3 : 0.7) : 0.35}" stroke-linejoin="round"><title>${cbEsc(tip(fi))}</title></path>`);
+    plot.push(`<path d="${d}" fill="${without(fi) ? `url(#${clip}-n)` : fc}" fill-rule="evenodd" stroke="${ownStroke ? '#FFFFFF' : fc}" stroke-width="${ownStroke ? (many ? 0.3 : 0.7) : 0.35}" stroke-linejoin="round"><title>${cbEsc(tip(fi))}</title></path>`);
     const n = M.n ? M.n[fi] : null; if (minN && n != null && n < minN && M.values && isFinite(M.values[fi])) plot.push(`<path d="${d}" fill="url(#${clip}-h)" fill-rule="evenodd" pointer-events="none"/>`);
   }
   // borders, each drawn once: between areas (white), between larger areas (dark), the outline (gray); none inside a group
@@ -244,12 +246,12 @@ function mlDraw(C, M) {
       }
     }
     const nx = 24 + Math.min(PW - 110, (method === 'continuous' ? Math.min(320, PW * 0.5) : Math.min(110, (PW - 120) / ramp.length) * ramp.length) + 22);
-    parts.push(`<rect x="${nx}" y="${ly}" width="13" height="13" fill="${noData}" stroke="#CFC7B8"/>`, C.T(nx + 19, ly + 11, 'No data', `fill="${CBC.mut}"`, C.F.leg));
+    parts.push(`<rect x="${nx}" y="${ly}" width="13" height="13" fill="url(#${clip}-n)" stroke="#8F8F8F" stroke-width=".6"/>`, C.T(nx + 19, ly + 11, 'No data', `fill="${CBC.mut}"`, C.F.leg));
     ly += 46;
   }
   const hatched = minN && !isCat && fis.some(fi => shown(fi) && M.n && M.n[fi] != null && M.n[fi] < minN && M.values && isFinite(M.values[fi]));
   res0.hatched = hatched;
-  if (hatched) { parts.push(`<rect x="24" y="${ly - 6}" width="13" height="13" fill="url(#${clip}-h)" stroke="#CFC7B8"/>`, C.T(43, ly + 5, 'Fewer than ' + minN + ' observations: value not reliable', `fill="${CBC.mut}"`, C.F.leg)); }
+  if (hatched) { parts.push(`<rect x="24" y="${ly - 6}" width="13" height="13" fill="url(#${clip}-h)" stroke="#CFC7B8"/>`, C.T(43, ly + 5, o.fewText || 'Fewer than ' + minN + ' observations', `fill="${CBC.mut}"`, C.F.leg)); }
   parts.push(cbFoot(C, M, W, H).markup);
   const table = fis.map(fi => [label(fi), M.codes ? M.codes[fi] : '', isCat ? M.cats[fi] : (M.values ? M.values[fi] : null), M.n ? M.n[fi] : null]);
   const res = cbSvg(C, W, H, parts, M);

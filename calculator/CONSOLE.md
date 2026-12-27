@@ -216,9 +216,11 @@ Stata manuals, the cases of the Stata 19 checks, every Tests page and every char
 
 | | Build .157 | Build .158 |
 |---|---|---|
-| Steps whose R code stops with an error | 551 | @ERR@ |
-| Numbers on the screen that R prints too | 28% | @PCT@ |
-| Commands that print numbers but log only a comment | 138 | @COM@ |
+| Steps whose R code stops with an error | 509 | 8 |
+| Numbers on the screen that R prints too | 24% | 87% |
+| Commands that print numbers but log only a comment | 132 | 9 |
+
+(The same 949 cases, counted in the same way for both builds.)
 
 **How the code looks now.** A model is fitted with R's usual function (`lm`, `glm`, `plm`, `lme4`, `survival`, `survey`, `lavaan` and others). The lines under it print Stata's table:
 coefficients, standard errors, test, p-value and confidence interval, then the statistics of the header. Where R's function has other standard errors than Stata, or
@@ -238,11 +240,16 @@ stops before the best fit, the code works out Stata's, with a comment that says 
 |---|---|
 | `zip`, `zinb` | the model with a constant only could stop at a lower maximum, which made LR chi2 too large; a model can have several maxima, and the best one is kept now |
 | Mixed logistic page with a random slope, where the correlation of the effects is 1 or -1 | the fit could stop a little before the best one |
+| `[fw=…]` with `vce(robust)`: `probit`, `oprobit`, `nbreg`, `glm`, `areg`, `tpoisson`, `tnbreg`, `stcox`, `streg` | the weight was squared, so the standard errors were wrong, often by half or more. Now they are those of the data with each row repeated. Without `vce(robust)`, with clusters, and with other weights they were right |
+| `var …, noconstant` | R-sq was taken about the mean; Stata takes it about zero |
+| `lassogof` without `if`, after a lasso with `if` | it used the rows of the lasso only; Stata uses all rows |
+| `estat phtest` with frequency weights | the weights were left out |
+| `r(tsfmt)` after `tsset` | the format of the time variable was not Stata's for whole numbers |
 
 **New:** `zip` and `zinb` take `exposure()` and `offset()`, and `inflate(…, offset())`.
 
-**What R still does not print.** `return list` after most commands, the labels of `describe`, a few extended missing values (`.a`), and commands that only steer the screen. Each
-of the @ERR@ steps that stop in R has its reason in `tests/r-code/known.json`. Results that rest on random draws (bootstrap, permutation, wild bootstrap, imputation) differ between Stata, R and the calculator.
+**What R still does not print.** Most of it is long lists: the steps of an iteration log, and the rows after the tenth of a list of predictions or scores on a Tests page. Then `return list` after most commands, the labels of `describe`, a few extended missing values (`.a`), and commands that only steer the screen. Each
+of the 8 steps that stop in R has its reason in `tests/r-code/known.json`. Results that rest on random draws (bootstrap, permutation, wild bootstrap, imputation) differ between Stata, R and the calculator.
 
 **Where R's numbers are a little different.** `xtlogit`, `xtprobit` and `melogit` average over the group effects with a few integration points. Stata stops moving those points before the
 end, R's code moves them to the end. With long panels and strong group effects the third or fourth digit can differ (`xtlogit union …` in the Stata manual: 2.398 and 2.408 for sigma_u).

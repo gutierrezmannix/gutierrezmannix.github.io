@@ -27,7 +27,7 @@ The first form is quick and leaves the other answers as they are; everything tak
 The output lists what fails in R and where R prints fewer numbers than the calculator. Look at both before you commit `answers.json.gz`.
 
 **Packages:** jsonlite, haven, dplyr, tidyr, lubridate, ggplot2, numDeriv, MASS, car, lmtest, sandwich, survival, survey, lme4, plm, fixest,
-marginaleffects, emmeans, multcomp, afex, nnet, pscl, quantreg, mgcv, glmnet, rpart, lavaan, psych, GPArotation, boot, coin, mice, pwr. The answers here come from R 4.3.
+marginaleffects, emmeans, multcomp, afex, nnet, pscl, quantreg, mgcv, glmnet, rpart, lavaan, psych, GPArotation, boot, coin, mice, pwr, FinTS. The answers here come from R 4.3.
 
 **When does a number count as confirmed?** R prints a number that rounds to the calculator's, or three digits or more of it. From five digits on, a
 difference of 2e-5 (relative) is allowed: two optimizers stop at slightly different points.

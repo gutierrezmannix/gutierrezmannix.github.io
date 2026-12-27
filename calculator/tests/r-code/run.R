@@ -12,7 +12,7 @@ ev <- function(code, env, limit = 120) {
   list(st = if (nzchar(err)) "error" else "ran", err = err, out = substr(paste(o, collapse = "\n"), 1, 60000), warn = as.list(unique(W)))
 }
 one <- function(x) {
-  if (!is.null(x$skip)) return(list(id = x$id, skip = x$skip)); pdf(NULL); d <- tempfile("case", top); dir.create(d); file.symlink(normalizePath(x$file), file.path(d, basename(x$file))); setwd(d); env <- new.env(parent = globalenv())
+  if (!is.null(x$skip)) return(list(id = x$id, skip = x$skip)); pdf(NULL); d <- tempfile("case", top); dir.create(d, recursive = TRUE); file.symlink(normalizePath(x$file), file.path(d, basename(x$file))); setwd(d); env <- new.env(parent = globalenv())
   list(id = x$id, head = ev(x$head, env), steps = lapply(x$steps, function(s) ev(s$r, env)))
 }
 fork <- function(x) {

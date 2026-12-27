@@ -155,6 +155,22 @@ test('your own boundary file (GeoJSON), the older boundary page, colors and clas
   assert.deepEqual(E.mlBreaks([1, 2, 3, 4, 5], 'custom', 0, '2.5, 4'), [2.5, 4]);
   c.cbSet({ classes: 'custom', breaks: '2.5', scheme: 'blues' }); r = render(c); assert.deepEqual(r.alerts, []);
   const sc = E.cbScene({ type: 'map', geo: E.mlFromGeoJSON(gj), scope: 'country', values: [1, 2, 3, 4], n: [5, 50, 50, 50], names: ['N', 'S', 'E', 'W'], valueTitle: 'v' }, { minN: 30 });
-  assert.ok(sc.hatched, 'an area with too few observations is hatched'); assert.match(sc.markup, /Fewer than 30 observations/);
+  assert.ok(sc.hatched, 'an area with too few observations is hatched'); assert.match(sc.markup, />Fewer than 30 observations</); assert.ok(!/reliable/.test(sc.markup));
   assert.ok(!/NaN|undefined/.test(sc.markup));
+});
+
+test('few observations per area: the map says nothing until asked (Customize > Labels), and then with your number and text', async () => {
+  // invented deputies: two or three for each state
+  const c = await make('state,age\nSonora,40\nSonora,50\nChihuahua,45\nChihuahua,55\nChihuahua,47\nJalisco,52\nJalisco,39\nOaxaca,60\nOaxaca,41');
+  c.state.csPages.map = { scope: 'country', country: 'MEX', id: 'state', stat: 'mean', y: 'age', mlTab: 'labels' };
+  let r = render(c); assert.match(r.markup, /Mean of age by/); assert.ok(!/observations|cbmap-c-h/.test(r.markup), 'no note and no dots');
+  // the 28 states without data: gray with lines, on the map and in the legend; the four with data in their color
+  assert.equal((r.markup.match(/<path[^>]*fill="url\(#cbmap-c-n\)"/g) || []).length, 28); assert.match(r.markup, /<rect[^>]*fill="url\(#cbmap-c-n\)"[^>]*\/><text[^>]*>No data</); assert.match(r.markup, /<pattern id="cbmap-c-n"[^>]*>.*?<line /);
+  assert.equal((r.markup.match(/<path[^>]*fill="#[0-9a-f]{6}"[^>]*><title>(Sonora|Chihuahua|Jalisco|Oaxaca): /gi) || []).length, 4); assert.ok(!/Dotted areas/.test(r.text)); assert.match(r.text, /Mark areas with few observations/); assert.ok(!/Text of the note/.test(r.text));
+  c.cbSet({ fewN: true }); r = render(c); assert.match(r.markup, />Fewer than 30 observations</); assert.match(r.markup, /cbmap-c-h/); assert.match(r.text, /Dotted areas: fewer than 30/); assert.match(r.text, /Text of the note/);
+  c.cbSet({ minN: '3', fewText: 'Two deputies <or fewer>' }); r = render(c); assert.match(r.markup, />Two deputies &lt;or fewer&gt;</); assert.equal((r.markup.match(/<path[^>]*fill="url\(#cbmap-c-h\)"/g) || []).length, 3, 'Chihuahua has three rows');
+  c.cbSet({ minN: '2' }); r = render(c); assert.ok(!/deputies|cbmap-c-h\)/.test(r.markup)); assert.match(r.text, /No area on this map has fewer than 2 observations/);
+  c.cbSet({ fewN: false }); r = render(c); assert.ok(!/deputies|cbmap-c-h/.test(r.markup)); c.cbSet({ mlTab: 'map' }); r = render(c); assert.ok(!/observations/.test(r.text));
+  // a map saved with a number typed in an earlier build keeps its mark
+  c.state.csPages.map = { scope: 'country', country: 'MEX', id: 'state', stat: 'mean', y: 'age', minN: '10' }; r = render(c); assert.match(r.markup, />Fewer than 10 observations</);
 });
