@@ -17613,6 +17613,7 @@ class Component extends DCLogic {
     const one = (t, ix) => {
       const q = cut(t, /\./), v = q.pop(); if (!q.length) { return /^\(.*\)$/.test(v) ? cut(v.slice(1, -1), /\s/).filter(Boolean).flatMap(x => term(x, true)).flatMap(x => ix && !/[#.]/.test(x) ? ['i.' + x] : [x]) : /[*?~]|^\w+-\w+$/.test(v) && ix ? names(v) : [v]; }
       const ops = q.map((z, k) => (k && /^\d/.test(z) ? 'i' : '') + z).join('').toLowerCase(), P = { f: false, c: false, lv: null, base: '', o: null, ts: [''] }; let r = ops, m;
+      if (/^i?\d+b$/.test(ops)) return [];   // build .156: 1b.x is the base level, a column of zeros ([U] 11.4.3: i.x is 1b.x 2.x 3.x)
       while (r) {
         if ((m = r.match(/^i?(\d+)/))) { P.f = true; P.lv = [Number(m[1])]; }
         else if ((m = r.match(/^i?o(\d+|\([\d\s/]+\))?/))) P.o = m[1] ? nl(m[1]) : true;
@@ -18730,12 +18731,13 @@ class Component extends DCLogic {
       return lab + ' |' + R(G(X(b)), 11) + R(G(ef ? Math.exp(b) * s : s), 11) + R(this.ctZ ? this.ctZ(t) : t.toFixed(2), 9) + R(Number.isFinite(p) ? p.toFixed(3) : '.', 8) + R(G(X(b - crit * s)), 13) + R(G(X(b + crit * s)), 12); };
     const main = e.cols.map((c, j) => ({ c, j })).filter(o => o.c.parts && o.c.parts.length && o.c.omit !== 'b' && !o.c.eq);
     // the items: a plain row (a variable, or a factor's compact 2.race), an interaction of numbers (c.age#c.age), a factor block
-    const items = []; let i = 0;
+    const items = [], keyOf = c => c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#'); let i = 0;
     while (i < main.length) {
-      const o0 = main[i], gk = o0.c.term || o0.c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#'), fac = o0.c.parts.some(p => p.f);
+      // build .156: 2.x 3.x typed one by one are lines of one block, as after i.x: the table is made from the names of the coefficients
+      const o0 = main[i], gk = keyOf(o0.c), fac = o0.c.parts.some(p => p.f);
       if (!fac) { const lab = this.ceColLab(o0.c)[0]; items.push({ t: o0.c.parts.length > 1 ? 'ix1' : 'plain', lab, j: o0.j }); i++; continue; }
-      const grp = []; while (i < main.length && (main[i].c.term || main[i].c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#')) === gk) grp.push(main[i++]);
-      const inB = e.cols.filter(c => c.parts && c.parts.length && (c.term || c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#')) === gk).length;
+      const grp = []; while (i < main.length && keyOf(main[i].c) === gk) grp.push(main[i++]);
+      const inB = e.cols.filter(c => c.parts && c.parts.length && keyOf(c) === gk).length;
       const shown = grp.filter(o => o.c.omit !== 'b'), lone = o0.c.parts.length === 1 && shown.length === 1, plain = lone && (() => { const p = o0.c.parts[0]; return typeof p.code !== 'number' || this.ceLevLab(p.v, p.code) === String(p.code); })();
       // Stata's compact label: one level shown and no value label (1.south, 2.race); build .155: with a value label it is a block (race | Black), typed alone or not
       if (inB === 1 && o0.c.parts.length > 1 && e.src !== 'reg' || (lone && plain)) { const c = shown[0].c; items.push({ t: 'plain', lab: c.name.replace(/^(\d+)o?\./, '$1.'), j: shown[0].j }); continue; }

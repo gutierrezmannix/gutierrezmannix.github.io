@@ -62,3 +62,9 @@ test('svy: logit, poisson and ologit leave the square of a year out as logit doe
   assert.doesNotMatch(await ok(c, 'svy: regress y x c.year##c.year'), /omitted/); await ok(c, 'svy: logit d x c.year##c.year'); const b = await val(c, '_b[x]'), s = await val(c, '_se[x]'); await ok(c, 'svy: logit d x year'); near(await val(c, '_b[x]'), b, 1e-7, 'b'); near(await val(c, '_se[x]'), s, 1e-6, 'se');
   await ok(c, 'regress y i.arm##c.x'); await no(c, 'contrast x', /x is continuous in the model\n\(test x {2}tests its slope; {2}contrast group#c\.x {2}tests whether its slope differs/);
 });
+
+test('1b.x 2.x 3.x is i.x, and levels typed one by one stand in one block of the table ([U] 11.4.3)', async () => {
+  const c = await fresh(), table = t => t.slice(t.indexOf('Coefficient')).split('\n').filter(l => l.includes('|')); await ok(c, 'label define A 1 "Control" 2 "Low" 3 "High"'); await ok(c, 'label values arm A');
+  const a = table(await ok(c, 'regress y x i.arm')); assert.deepEqual(table(await ok(c, 'regress y x 1b.arm 2.arm 3.arm')), a); assert.deepEqual(table(await ok(c, 'regress y x 2.arm 3.arm')), a);
+  const t = await ok(c, 'regress y 2.arm x 3.arm'); assert.equal(t.match(/^ +arm \|$/gm).length, 2, 'not next to one another: two blocks');
+});
