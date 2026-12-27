@@ -8600,7 +8600,7 @@ class Component extends DCLogic {
           // or the groups picked high-to-low), "first > second" on the page is "less" in R.
           // (from the command as first recorded, so drawing the page twice never adds the alternative twice)
           const L = this._ttLast, flip = mode === 'groups' && this.ttGroups().flip, rAlt = (r.alt === 'gt') !== flip ? 'greater' : 'less', g0 = this.ttGroups(), rBase = L.rBase || L.r, resBase = L.resBase || L.res;
-          this._ttLast = Object.assign({}, L, { rBase, resBase, r: String(rBase).replace(/\)$/, ', alternative = "' + rAlt + '")') + (flip ? '\n# R subtracts ' + this.vlabel(S.ttG, g0.lo) + ' minus ' + this.vlabel(S.ttG, g0.hi) + ', the reverse of the page, so the one-sided alternative is reversed too' : ''), res: resBase + ' (one-sided p ' + this.apaP(r.p).replace(/^p /, '') + ')' });
+          this._ttLast = Object.assign({}, L, { rBase, resBase, r: String(rBase).replace(/, conf\.level = /, m => ', alternative = "' + rAlt + '"' + m) + (flip ? '\n# R subtracts ' + this.vlabel(S.ttG, g0.lo) + ' minus ' + this.vlabel(S.ttG, g0.hi) + ', the reverse of the page, so the one-sided alternative is reversed too' : ''), res: resBase + ' (one-sided p ' + this.apaP(r.p).replace(/^p /, '') + ')' });
         }
         const L = this._ttLast, used = N.mode === 'paired' ? r.groups[0].n : r.groups.reduce((t, g) => t + g.n, 0);
         const pill = h('span', { className: 'cm-pill ' + (r.sig ? 'sig' : 'ns') }, (r.sig ? 'SIGNIFICANT · ' : 'NOT SIGNIFICANT · ') + this.apaP(r.p) + (r.alt === 'two' ? '' : ' one-sided'));
