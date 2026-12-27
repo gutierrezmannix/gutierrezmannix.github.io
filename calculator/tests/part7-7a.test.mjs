@@ -49,6 +49,19 @@ test('differences between the contrasts: an operator in over(), contrast(atcontr
   await ok(c, 'logit d x i.arm##i.sex'); const at = nums(last(await ok(c, 'margins, at(x=(-1 1)) contrast(atcontrast(r))')), /\)/)[0]; near(at[0], w[0], 1e-5, 'at levels'); near(at[1], w[1], 1e-5, 'at levels se');
 });
 
+test('contrasts of margins after ologit and mlogit: every outcome, as marginaleffects gives them after polr and multinom', async () => {
+  const c = await fresh(); await ok(c, 'ologit three x i.arm'); const t = await ok(c, 'margins r.arm'); assert.match(t, /^1\._predict: Pr\(three==1\), predict\(pr outcome\(1\)\)\n2\._predict: [^\n]+\n3\._predict: /m); assert.match(t, /^arm@_predict \|$/m);
+  pairs(t, [[-0.172880354, 0.039710237], [0.127723752, 0.029350278], [0.045156602, 0.013515939], [-0.327186479, 0.064076738], [0.203008734, 0.029900544], [0.124177746, 0.044543514]], 'ologit'); joint(t, 4, 957.457, 'ologit');
+  pairs(await ok(c, 'margins r.arm, predict(outcome(2))'), [[0.127723752, 0.029350278], [0.203008734, 0.029900544]], 'outcome(2)'); assert.match(await ok(c, 'margins r.arm, contrast(predictjoint)'), /^\(joint\) \(2 vs 1\) {2}\| +2 /m); await ok(c, 'margins r.arm'); assert.match(await ok(c, 'marginsplot'), /margins: arm _outcome$/m);
+  await ok(c, 'mlogit three x i.arm'); pairs(await ok(c, 'margins r.arm'), [[-0.174470268, 0.042743087], [0.124487314, 0.047931365], [0.049982954, 0.025536543], [-0.300241944, 0.072200505], [0.121232923, 0.109013400], [0.179009021, 0.090468184]], 'mlogit');
+});
+
+test('marginsplot after contrasts of margins draws the contrasts, not the margins of an earlier command', async () => {
+  const c = await fresh(); await ok(c, 'logit d x i.arm##i.sex'); await ok(c, 'margins arm'); await ok(c, 'margins r.arm, over(sex)'); assert.match(await ok(c, 'marginsplot'), /^Variables that uniquely identify margins: arm sex$/m);
+  let x = c._plots[c._plots.length - 1].xml; assert.match(x, />Contrasts of predictive margins of arm with 95% CIs</); assert.match(x, />2 vs 1</); assert.match(x, />3 vs 1</); assert.match(x, />Contrasts of Pr\(d\)</);
+  await ok(c, 'margins r.arm, at(x=(-1 0 1))'); assert.match(await ok(c, 'marginsplot'), /margins: x arm$/m); await ok(c, 'margins, at(x=(-1 0 1)) contrast(atcontrast(r))'); assert.match(await ok(c, 'marginsplot'), /margins: _at$/m); await ok(c, 'margins r.arm r.sex'); await no(c, 'marginsplot', /draws margins of one term at a time/);
+});
+
 test('contrasts of margins: what is not available says so, and nothing is run', async () => {
   const c = await fresh(); await ok(c, 'regress y x i.arm##i.sex');
   await no(c, 'margins r.arm, dydx(x)', /^dydx\(\) is not available with contrasts of margins here\. Nothing was run\./); await no(c, 'margins r.arm, contrast(marginswithin)', /^contrast\(marginswithin\) is not available/); await no(c, 'margins r.arm, over(sex) at(x=1)', /at\(\) together with over\(\) is not available/);

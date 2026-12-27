@@ -255,8 +255,9 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
    the layouts that no Stata log or manual example shows (`VALIDATION.md`).
 8. **Build .156, done:** the panel commands print what Stata 19 printed for part 6 of the pack (626 of 651 commands in every number and line,
    the others explained); `contrast`, `xtreg, fe absorb()`, `estimates replay` and Stata's rule for collinear predictors (`CONSOLE.md`, `VALIDATION.md`).
-   Part 7, a last short pack, asks about the rules that rest on one example.
-9. **Step 7:** the same coverage for R.
+9. **Build .157, done:** Stata 19 answered part 7, the last pack: when it leaves out a collinear predictor, how it reads `2.x 3.x`, `dfabsorb`, weights in
+   `xtpcse` and `xtgls`. `margins r.x` and the other contrasts of margins are new, with `over()`, `at()` and `marginsplot` (`CONSOLE.md`, `VALIDATION.md`).
+10. **Step 7:** the same coverage for R.
 
 Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`; `centile`,
 `clonevar`, `expand`, `sktest`; `estat classification` and `lroc`; `ivregress` and `tobit`; `histogram, by()`; `matrix` and
