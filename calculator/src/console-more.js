@@ -746,7 +746,7 @@
         if (w0 === 'ereturn') { const e = this.cqEres(), ke = Object.keys(e); if (!ke.length) return fail('no model results in memory — run regress, logit, poisson … first');
           return this.tqEreturn(s, e, ok); }
         const out = this.tqRetList('r', this._cpR || {});
-        this.cqPrint(s, out.join('\n'), '# r(): in R, keep the result object, e.g. s <- summary(x)'); return ok();
+        this.cqPrint(s, out.join('\n'), this.crRet() || '# r(): R has no such list; a call returns its numbers, e.g. s <- summary(x); s[["Mean"]]'); return ok();
       }
       case 'kdensity': case 'kdens': {
         if (T.length !== 1) return fail('kdensity takes one variable'); const v = list(T)[0]; if (raw.cols[raw.names.indexOf(v)].k !== 'n') return fail(v + ' is not numeric');
@@ -1390,7 +1390,7 @@
       '        rel. diff.'.padEnd(19) + R(G(Pe), 9) + R(G(Pe - z * sPe), 14) + R(G(Pe + z * sPe), 11), '',
       '        odds ratio'.padEnd(19) + R(G(psi), 9) + R(b + c ? G(orL) : '.', 14) + R(Number.isFinite(orU) && b + c ? G(orU) : '.', 11) + '   (exact)'];
     this._cpR = { p_exact: pex, ub_RD_f: Pe + z * sPe, lb_RD_f: Pe - z * sPe, RD_f: Pe, ub_R_f: Pr * Math.exp(z * sLr), lb_R_f: Pr * Math.exp(-z * sLr), R_f: Pr, ub_D_f: Pd + hw, lb_D_f: Pd - hw, D_f: Pd, ub_or: b + c ? orU : NaN, lb_or: b + c ? orL : NaN, or: psi, chi2 };
-    this.pushLog({ t: 'stata', stata: body, r: 'mcnemar.test(matrix(c(' + [a, c, b, d].join(', ') + '), 2), correct = FALSE)  # Stata reports chi2 without the continuity correction', tbl: out.join('\n'), res: '' });
+    this.pushLog({ t: 'stata', stata: body, r: this.crMcc(a, b, c, d, lvl), tbl: out.join('\n'), res: '' });
     this.setState({ mfCmdOk: '✓ ' + (immediate ? 'mcci' : 'mcc') }); return true;
   }
   // build .142: estat bootstrap after bootstrap: the observed value, bias, bootstrap standard error and the intervals

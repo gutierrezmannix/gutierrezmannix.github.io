@@ -155,12 +155,13 @@
     const mk = this.cxMaskFor(conds), A = V.map(v => { const a = this.cxNum(v, mk); if (!a) throw new Error(v + ' is not numeric'); return a; }), y = [], x = [];
     for (let i = 0; i < this._raw.n; i++) if ((!inm || inm.mk[i]) && Number.isFinite(A[0][i]) && Number.isFinite(A[1][i])) { const k = fa ? fa[i] : 1; if (!(k > 0)) continue; if (k !== Math.round(k)) throw new Error('may not use noninteger frequency weights'); if (y.length + k > 2e6) throw new Error('the frequency weights add up to more than 2,000,000 observations — too many here'); for (let q = 0; q < k; q++) { y.push(A[0][i]); x.push(A[1][i]); } }
     if (!y.length) throw new Error('no observations'); const lv = [...new Set(y)].sort((a, b) => a - b); if (lv.length !== 2 || lv[0] !== 0 || lv[1] !== 1) throw new Error(cmd === 'brier' ? V[0] + ' must be 0/1' : 'true status variable ' + V[0] + ' cannot take on ' + (lv.length < 2 ? 'only one value' : 'values other than 0 or 1'));
-    return { O, V, y, x };
+    const cd = im[2] || inm ? this.crCond(im[2], inm) : '', ds = 'd <- na.omit(' + (cd ? 'subset(df, ' + cd + ')' : 'df') + '[c(' + V.concat(fw ? [fw] : []).map(v => JSON.stringify(v)).join(', ') + ')])' + (fw ? '; d <- d[rep(seq_len(nrow(d)), pmax(0, d[[3]])), ]' : '');   // build .158: the rows and frequencies in R
+    return { O, V, y, x, ds };
   }
   // ---------- roctab refvar classvar [, detail summary table binomial hanley bamber level(#)] ----------
   czRoctab(s) {
     let q; try { q = this.czTwo(s, 'roctab'); } catch (e) { return this.ceFail(String(e.message || e)); }
-    const { O, V, y, x } = q, R = this.czR, bad = Object.keys(O).find(k => !/^(detail|det|d|summary|sum|table|tab|binomial|bin|hanley|han|bamber|bam|level|l|graph|gr)$/.test(k)); if (bad) return this.ceFail('roctab, ' + bad + ' is not available here');
+    const { O, V, y, x, ds } = q, R = this.czR, bad = Object.keys(O).find(k => !/^(detail|det|d|summary|sum|table|tab|binomial|bin|hanley|han|bamber|bam|level|l|graph|gr)$/.test(k)); if (bad) return this.ceFail('roctab, ' + bad + ' is not available here');
     if (O.graph || O.gr) return this.ceFail('roctab, graph: the ROC curve is drawn by Tests ▾ Classification check; roctab without graph prints its area');
     const N = y.length, pos = x.filter((_, i) => y[i] === 1), neg = x.filter((_, i) => y[i] === 0), m = pos.length, n = neg.length, lvl = Number(O.level || O.l || +(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2)), z = this._E.critInv(1 - lvl / 100, 0);
     // DeLong, DeLong and Clarke-Pearson (1988): each value's placement among the other group, by midranks
@@ -186,12 +187,12 @@
       out.push('', 'Detailed report of sensitivity and specificity', '-'.repeat(78), R('Correctly', 52), 'Cutpoint      Sensitivity   Specificity   classified          LR+          LR-', '-'.repeat(78), ...rows, '-'.repeat(78), '', ''); }
     out.push('                      ROC      ' + l2.padEnd(6) + ' '.repeat(cl[0] === 'B' ? 11 : 9) + cl, '           Obs       area     ' + (l2 ? 'std. err.' : lab) + '      [' + lvl + '% conf. interval]', '     ' + '-'.repeat(60), R(this.fmtN(N), 14) + R(area.toFixed(4), 11) + R(se.toFixed(4), 13) + R(lo.toFixed(5), 15) + R(hi.toFixed(5), 12));
     this._cpR = { N, area, se, lb: lo, ub: hi, level: lvl };
-    return this.ceDone(s, out.join('\n'), 'pROC::ci.auc(pROC::roc(df$' + V[0] + ', df$' + V[1] + ', direction = "<"))', 'ROC area = ' + area.toFixed(4));
+    return this.ceDone(s, out.join('\n'), this.crRoc({ d: ds, table: !!(O.table || O.tab), detail: !!(O.detail || O.det || O.d), kind: l2, binom: !!(O.binomial || O.bin), lvl }), 'ROC area = ' + area.toFixed(4));
   }
   // ---------- brier outcome forecast [, group(#)] ----------
   czBrier(s) {
     let q; try { q = this.czTwo(s, 'brier'); } catch (e) { return this.ceFail(String(e.message || e)); }
-    const { O, V, y, x: f } = q, R = this.czR, gk = Object.keys(O).find(k => /^g(r(o(up?)?)?)?$/.test(k)), bad = Object.keys(O).find(k => k !== gk); if (bad) return this.ceFail('brier, ' + bad + ' is not available here');
+    const { O, V, y, x: f, ds } = q, R = this.czR, gk = Object.keys(O).find(k => /^g(r(o(up?)?)?)?$/.test(k)), bad = Object.keys(O).find(k => k !== gk); if (bad) return this.ceFail('brier, ' + bad + ' is not available here');
     if (f.some(v => v < 0 || v > 1)) return this.ceFail('second variable must be probability — ' + V[1] + ' has values below 0 or above 1'); const K = gk ? Number(O[gk]) : 10; if (!(Number.isInteger(K) && K >= 2 && K <= 1000)) return this.ceFail('group() takes a whole number of 2 or more');
     const N = y.length, mean = a => a.reduce((t, v) => t + v, 0) / a.length, S = g => y.reduce((t, v, i) => t + g(v, f[i], i), 0) / N, d = mean(y), fb = mean(f), f1 = mean(f.filter((_, i) => y[i] === 1)), f0 = mean(f.filter((_, i) => y[i] === 0)), m = y.filter(v => v === 1).length, n = N - m;
     const st = this._E.descNum(Float64Array.from(f), null), cut = Array.from({ length: K - 1 }, (_, k) => this.cxPct(st, (k + 1) / K)), grp = f.map(v => { let k = 0; while (k < cut.length && v > cut[k]) k++; return k; }), gs = new Map(); grp.forEach((g, i) => { const o = gs.get(g) || { n: 0, f: 0, d: 0 }; o.n++; o.f += f[i]; o.d += y[i]; gs.set(g, o); });
@@ -200,7 +201,7 @@
     const { r, ties } = this.cqRank(f), W = r.reduce((t, v, i) => t + (y[i] === 1 ? v : 0), 0), area = (W - m * (m + 1) / 2) / (m * n), vW = m * n * (N + 1) / 12 - (N > 1 ? m * n * ties / (12 * N * (N - 1)) : 0), pr = up((W - m * (N + 1) / 2) / Math.sqrt(vW)), corr = cov2 / 2 / Math.sqrt(vf * oiv);
     const bs = S((a, b, i) => { const o = gs.get(grp[i]); return (a - o.f / o.n) ** 2; }), sand = GS(o => o.d * (1 - o.d)), mur = GS(o => (o.d - d) ** 2), rs = GS(o => (o.d - o.f) ** 2), rl = (fb - d) ** 2, f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', L = (l, v, p) => l.padEnd(29) + R(f4(v), 7) + (p === undefined ? '' : '  p = ' + R(f4(p), 6));
     this._cpR = { p_roc: pr, roc_area: area, p: up(z), z, brier, brier_s: bs, sanders: sand, oiv, murphy: mur, relinsm: rs, Var_f: vf, Var_fex: vf - vmin, Var_fmin: vmin, relinla: rl, cov_2f: cov2 };
-    return this.ceDone(s, ['', L('Mean probability of outcome', d), L('                 of forecast', fb), '', L('Correlation', corr), L('ROC area', area, pr), '', L('Brier score', brier), L('Spiegelhalter\'s z-statistic', z, up(z)), L('Sanders-modified Brier score', bs), L('Sanders resolution', sand), L('Outcome index variance', oiv), L('Murphy resolution', mur), L('Reliability-in-the-small', rs), L('Forecast variance', vf), L('Excess forecast variance', vf - vmin), L('Minimum forecast variance', vmin), L('Reliability-in-the-large', rl), L('2*Forecast-Outcome-Covar', cov2)].join('\n'), 'with(na.omit(df[c("' + V[0] + '", "' + V[1] + '")]), mean((' + V[1] + ' - ' + V[0] + ')^2))   # the Brier score', 'Brier score = ' + brier.toFixed(4));
+    return this.ceDone(s, ['', L('Mean probability of outcome', d), L('                 of forecast', fb), '', L('Correlation', corr), L('ROC area', area, pr), '', L('Brier score', brier), L('Spiegelhalter\'s z-statistic', z, up(z)), L('Sanders-modified Brier score', bs), L('Sanders resolution', sand), L('Outcome index variance', oiv), L('Murphy resolution', mur), L('Reliability-in-the-small', rs), L('Forecast variance', vf), L('Excess forecast variance', vf - vmin), L('Minimum forecast variance', vmin), L('Reliability-in-the-large', rl), L('2*Forecast-Outcome-Covar', cov2)].join('\n'), this.crBrier(ds, K), 'Brier score = ' + brier.toFixed(4));
   }
   // ---------- mkspline: linear splines at given knots or in # pieces, and restricted cubic splines ----------
   czMkspline(s) {

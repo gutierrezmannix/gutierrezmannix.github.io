@@ -513,7 +513,11 @@
     const js = ev.cols.map((c, j) => j).filter(j => ev.cols[j].parts && ev.cols[j].parts.length && !ev.cols[j].omit), wa = this.ctWald(ev.b, ev.V, js), q = wa.q, F = q ? wa.W / q : NaN;
     ev.F = F; ev.df_m = q; if (w) { ev.wtype = 'aweight'; ev.w = D.wfull; }
     ev.head = [...(w ? ['(sum of wgt is ' + this.fmtN(n) + ')', ''] : []), this.ctHead('Regression with Newey–West standard errors', 'Number of obs', this.fmtN(n)), this.ctHead('Maximum lag = ' + m, 'F(' + String(q).padStart(3) + ',' + String(n - k).padStart(10) + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), this.ctHead('', 'Prob > F', this.ctF4(this._E.pF(F, q, n - k))), ''];
-    return this.ceFinish(s, ev, 'm <- lm(' + this.cdRq(D.dep) + ' ~ ' + this.ceRhs(D) + ', data = df)\nlmtest::coeftest(m, vcov. = sandwich::NeweyWest(m, lag = ' + m + ', prewhite = FALSE, adjust = TRUE))');
+    // build .158: sandwich's NeweyWest takes the rows as they stand, one step apart; with gaps, panels or rows out of order the pairs are looked up by time
+    const own = gaps || D.rows.some((i, q) => q && I.ta[i] < I.ta[D.rows[q - 1]]), tq = this.cdRq(I.ts.t), uq = I.ua ? this.cdRq(I.ts.u) : '', id = l => (uq ? 'paste(d$' + uq + ', ' : '') + 'd$' + tq + (l ? ' - l' + (I.ts.d === 1 ? '' : ' * ' + this.crNum(I.ts.d)) : '') + (uq ? ')' : '');
+    const mr = 'm <- lm(' + this.cdRq(D.dep) + ' ~ ' + (nocons ? '0 + ' : '') + this.ceRhs(D) + ', data = df' + (w ? ', weights = ' + this.cdRq(sp.wv) : '') + ')';
+    if (own) return this.ceFinish(s, ev, mr + '\nd <- expand.model.frame(m, ~ ' + (uq ? uq + ' + ' : '') + tq + ', na.expand = TRUE); u <- resid(m) * ' + (w ? 'm$weights * ' : '') + 'model.matrix(m); S <- crossprod(u)\nfor (l in seq_len(' + m + ')) { i <- match(' + id(1) + ', ' + id(0) + '); k <- !is.na(i); G <- crossprod(u[k, , drop = FALSE], u[i[k], , drop = FALSE]); S <- S + (1 - l / ' + (m + 1) + ') * (G + t(G)) }   # the pairs of rows l periods apart; a gap has none\nB <- summary(m)$cov.unscaled; V <- nrow(u) / (nrow(u) - ncol(u)) * B %*% S %*% B\nlmtest::coeftest(m, vcov. = V)');
+    return this.ceFinish(s, ev, mr + '\nlmtest::coeftest(m, vcov. = sandwich::NeweyWest(m, lag = ' + m + ', prewhite = FALSE, adjust = TRUE))');
   }
   ctRName(v) { return String(v).replace(/^([A-Z0-9]+)\.(\w+)$/, (m0, o, x) => o + '_' + x); }
 
