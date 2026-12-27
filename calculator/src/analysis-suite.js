@@ -197,7 +197,7 @@
     const lv=Math.round(Number(h.level)*1000)/10,reml=!!Number(h.reml),dash='-'.repeat(78);
     // the header: the left column and Stata's right column (its values share one width)
     const right=[['Number of obs',N(h.N)],['Number of groups',N(h.G)],['Obs per group:',null],['             min',N(h.Tmin)],['             avg',Number(h.Tavg).toFixed(1)],['             max',N(h.Tmax)],['Wald chi2('+h.waldDf+')',Number.isFinite(Number(h.wald))?Number(h.wald).toFixed(2):'.'],['Prob > chi2',f4(Number(h.waldP))]];
-    const w=Math.max(...right.filter(r=>r[1]!=null).map(r=>r[1].length)),col=78-(18+w+1),ll=String(Number(Number(h.ll).toPrecision(8))).replace(/^(-?)0\./,'$1.');
+    const w=Math.max(...right.filter(r=>r[1]!=null).map(r=>r[1].length)),col=78-(18+w+1),ll=String(Number(Number(h.ll).toPrecision(8))).replace(/^(-?)0\./,'$1.').padStart(reml?0:10);
     const left=['Mixed-effects '+(reml?'REML':'ML')+' regression','Group variable: '+nm(h.groupvar),'','','','','',(reml?'Log restricted-likelihood = ':'Log likelihood = ')+ll];
     const out=left.map((l,i)=>{const [k,v]=right[i];return l.padEnd(col)+(v==null?k:k.padEnd(17)+'='+R(v,w+1));});
     // the fixed effects: Stata's factor blocks (asCoefRows); the table is one column wider with an unstructured REML fit

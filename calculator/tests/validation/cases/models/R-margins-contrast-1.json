@@ -1,0 +1,50 @@
+{
+  "id": "R-margins-contrast-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] margins, contrast",
+    "where": "Example 1: margins r.sex, and margins sex group, contrast",
+    "url": "https://www.stata.com/manuals/rmarginscontrast.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/margex.dta",
+  "commands": [
+    "logistic outcome i.sex i.group",
+    "margins r.sex",
+    "margins sex group, contrast"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "sex": [
+          "1",
+          "16.61",
+          "0.0000"
+        ],
+        "(Female vs Male)": [
+          ".0618291",
+          ".0151719",
+          ".0320927",
+          ".0915656"
+        ]
+      }
+    },
+    {
+      "after": 2,
+      "rows": {
+        "sex": [
+          "1",
+          "16.61",
+          "0.0000"
+        ],
+        "group": [
+          "2",
+          "225.76",
+          "0.0000"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "From build .157: contrasts of margins."
+}

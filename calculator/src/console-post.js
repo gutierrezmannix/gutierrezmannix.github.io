@@ -750,7 +750,7 @@
     for (const o of OL.filter(q => q.k === 'predict')) { const t = o.v === true ? '' : String(o.v).trim(), om = t.match(/outcome\(\s*([^)]*)\)/i), rest = t.replace(/outcome\([^)]*\)/i, '').trim().toLowerCase(); let stat = def, outK = -1;
       if (rest) { const k = { xb: 'xb', pr: 'pr', p: 'pr', n: 'n', mu: 'mu', ir: 'ir', cm: 'cm' }[rest] || (e.mg && e.mg.ok.includes(rest) ? rest : ''), ok = e.mg ? e.mg.ok : ['xb', ...(ord || def === 'pr' ? ['pr'] : []), ...(def === 'n' ? ['n', 'ir'] : []), ...(def === 'mu' ? ['mu'] : []), ...(e.family === 'truncated' ? ['cm'] : [])]; if ((!k || !ok.includes(k)) && (e.xt && /^(stdp|ue|xbu|u|e)$/.test(rest) || (e.xl || e.xe) && rest === 'stdp')) return this.ceFail('prediction is a function of possibly stochastic quantities other than e(b)\n(margins after ' + (e.cmd2 || e.cmd) + ' takes predict(' + ok.join('), predict(') + '))'); if (e.xt && !k) return this.ceFail('option ' + rest + ' not allowed'); if (!k || !ok.includes(k)) return this.ceFail('margins, predict(' + t + ') is not available after ' + (e.cmd2 || e.cmd) + ' here (' + ok.join(', ') + (ord ? ', outcome(#)' : '') + '). Nothing was run.'); stat = k; }
       if (om) { if (!ord) return this.ceFail('outcome() goes with ologit, oprobit and mlogit'); const x = om[1].trim(); outK = mul ? this.czMlEq(e, x) : /^#\d+$/.test(x) ? Number(x.slice(1)) - 1 : e.ylev.findIndex(v => String(v) === x || String(this.ceLevLab(dep, v)) === x); if (!(outK >= 0 && outK < e.J)) return this.ceFail('outcome(' + x + ') not found: ' + dep + ' takes ' + e.ylev.join(', ')); }
-      if ((ord && stat === 'pr' || mul) && outK < 0) outK = 0; preds.push({ stat, outK, lab: labOf(stat, outK), opt: t }); }
+      if ((ord && stat === 'pr' || mul) && outK < 0) outK = 0; preds.push({ stat, outK, lab: e.xe && stat === 'xb' ? 'Fitted values' : labOf(stat, outK), opt: t }); }
     if (!preds.length) { if (ord) e.ylev.forEach((v, k) => preds.push({ stat: 'pr', outK: k, lab: labOf('pr', k), opt: 'pr outcome(' + v + ')' })); else preds.push({ stat: def, outK: -1, lab: e.xe ? 'Fitted values' : labOf(def, -1), opt: e.mg ? e.mg.opt : '' }); }   // build .155: e(marginsdefault); build .156: after xtpcse and xtgls the default is called Fitted values
     const atmeans = OL.some(o => o.k === 'atmeans'), asbal = OL.some(o => o.k === 'asbalanced');
     // at(): sets of values (each at() gives the combinations of its lists, the last one changing fastest; several at()s
@@ -1370,7 +1370,7 @@
     // build .155: noheader is carried out here (the Regression page took the option and printed the header)
     const nohd = has('noheader', 3) && !/^\s*svy\b/i.test(s) && !!body.replace(/\s+(if|in)\s.*$/, '').trim(); if (nohd && has('beta', 4)) return this.ceFail('noheader together with beta is not available here. The model was not run.');
     if (W === 'regress' && !(nohd || has('noconstant', 5) || has('hascons', 7) || has('clustertable', 8) || fvBase || multi)) return false;
-    if (W === 'poisson' && !(nohd || has('exposure', 3) || has('offset', 3) || has('noconstant', 5) || fvBase || multi)) return false;
+    if (W === 'poisson' && !(nohd || has('exposure', 3) || has('offset', 3) || has('noconstant', 5) || fvBase || multi || !/^\s*svy\b/i.test(s) && this.ceNonCount(body.trim().split(/[\s,]+/)[0]))) return false;
     if ((W === 'logit' || W === 'logistic') && !(nohd || has('offset', 3) || has('noconstant', 5) || fvBase || multi)) return false;
     if ((W === 'logit' || W === 'logistic') && /^\s*svy\b/i.test(s)) return false;
     if (W === 'ologit' && !fvBase && !nohd) return false;
@@ -1414,7 +1414,8 @@
     } catch (er) { return ''; }
   }
   // options a model refuses rather than ignores
-  ceCheckOpts(sp, cmd, ok) { const bad = sp.OL.find(o => !ok.some(f => typeof f === 'string' ? f === o.k : f.test(o.k))); if (bad) throw new Error('option ' + bad.k + (bad.v === true ? '' : '()') + ' is not available with ' + cmd + ' here. The model was not run (its results would differ from Stata\'s).'); }
+  // build .157: trace, hessian, gradient and showstep only print the steps of the maximization: the results are the same without them
+  ceCheckOpts(sp, cmd, ok) { const bad = sp.OL.find(o => !ok.some(f => typeof f === 'string' ? f === o.k : f.test(o.k))); if (bad && /^(trace|grad(i(e(nt?)?)?)?|hess(i(an?)?)?|showstep)$/.test(bad.k)) throw new Error('option ' + bad.k + ' prints the steps of the maximization, which are not shown here. The model was not run; leave the option out: the results are the same.'); if (bad) throw new Error('option ' + bad.k + (bad.v === true ? '' : '()') + ' is not available with ' + cmd + ' here. The model was not run (its results would differ from Stata\'s).'); }
   ceLevelOf(sp, min) { const v = this.ceOptGet(sp.OL, 'level', min || 1); if (v === undefined) return +(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2); const lv = Number(v); if (!(lv >= 10 && lv <= 99.99)) throw new Error('level() takes a confidence level between 10 and 99.99'); return lv; }
   // an offset: offset(var) as it is, exposure(var) as ln(var)
   ceOffsetOf(sp) {
@@ -1463,6 +1464,8 @@
     return D.cols.filter(c => c.parts && c.parts.length && !c.omit).map(c => c.parts.map(p => p.f ? F(p.v) : p.v).join(':')).filter((x, i, a) => a.indexOf(x) === i).join(' + ') || '1'; }
 
   // probit, and poisson with exposure() / offset(): maximum likelihood with the observed information
+  // has a numeric outcome values that are not whole numbers? (poisson then shows Stata's note)
+  ceNonCount(v) { let a = null; try { a = this._raw.names.includes(v) ? this.ceNumA(v) : null; } catch (e) { a = null; } if (!a) return false; for (const x of a) if (Number.isFinite(x) && x !== Math.floor(x)) return true; return false; }
   ceFitML(s, sp, cmd) {
     const lgt = cmd === 'logit' || cmd === 'logistic';
     this.ceCheckOpts(sp, cmd, [/^noh(e|$)/, 'nolog', 'nolo', 'log', 'level', 'l', 'vce', 'robust', 'r', 'cluster', 'cl', ...(cmd === 'poisson' ? [/^exp/, 'irr'] : []), /^off/, /^nocon/, 'asis', 'iterate', 'difficult', ...(cmd === 'logit' ? ['or'] : cmd === 'logistic' ? ['coef'] : [])]);
@@ -1474,6 +1477,7 @@
     const offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null;
     if (fam === 'binomial') { for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0; if (D.y.every(v => v === D.y[0])) throw new Error('outcome does not vary; remember:\n                                  0 = negative outcome,\n        all other nonmissing values = positive outcome'); }
     else if (D.y.some(v => v < 0)) throw new Error(D.dep + ' must be greater than or equal to zero');
+    else if (D.y.some(v => v !== Math.floor(v))) D.notes.push(...(this.ceOptGet(sp.OL, 'vce', 3) || this.ceOptGet(sp.OL, 'robust', 1) || this.ceOptGet(sp.OL, 'cluster', 2) || sp.wt === 'pw' ? ['note: noncount dependent variable encountered; results correspond to an', '      exponential-mean model rather than a poisson model.'] : ['note: noncount dependent variable encountered; if you are fitting an', '      exponential-mean model, consider using robust standard errors.']));   // build .157: Stata 19's note (S7-gamma:6; with vce(robust): [R] margins, contrast)
     const fit = this.ceGlmFit(D, fam, link, null, null, offR, 0);
     if (!fit.conv) throw new Error('convergence not achieved — the model may be separated (a predictor perfectly predicts the outcome)');
     const N = D.w && sp.wt === 'fw' ? D.w.reduce((t, v) => t + v, 0) : D.y.length, k = D.est.length;

@@ -16,10 +16,10 @@ const val = async (c, ex) => Number((await ok(c, 'display %21.0g ' + ex)).trim()
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b)), what + ': ' + a + ' for ' + b);
 // the numbers of a table's rows whose label matches
 const rowsOf = (t, re) => t.split('\n').filter(l => /\|/.test(l) && re.test(l.split('|')[0])).map(l => l.split('|')[1].trim().split(/\s+/).map(Number));
-test('a slope that differs by group stays in the model over 20 years; the note says that Stata may leave it out and how to centre', async () => {
+test('a slope that differs by group stays in the model over 20 years, without a note: its residual is far above 1e-9 of its squares (the Stata 19 run of part 7)', async () => {
   const c = await fresh(); await ok(c, 'generate double cy = year - 2005');
   for (const [m, o] of [['logit d', ''], ['probit d', ''], ['poisson k', ''], ['ologit three', ''], ['glm y', ''], ['xtreg y', ', re'], ['xtreg y', ', mle'], ['xtlogit d', ''], ['mlogit three', ''], ['mixed y', ' || id:']]) {
-    const t = await ok(c, m + ' x i.sex##c.year' + o); assert.doesNotMatch(t, /omitted/, m); assert.match(t, /year is far from 0, so 1\.sex#c\.year nearly repeats the terms before\s+it,\s+and Stata\s+may leave it out\. To be safe, centre year first:\n {11}generate t = year - 2005\n {7}and use t in place of year\)/, m);
+    const t = await ok(c, m + ' x i.sex##c.year' + o); assert.doesNotMatch(t, /omitted|far from 0|may leave/, m);
     const u = await ok(c, m + ' x i.sex##c.cy' + o); assert.doesNotMatch(u, /omitted|far from 0/, m); }
   // the same model as with the year centred (R: glm(d ~ x + sex * year, binomial))
   await ok(c, 'logit d x i.sex##c.year'); const b = await val(c, '_b[1.sex#c.year]'), s = await val(c, '_se[1.sex#c.year]'); near(b, 0.05479136361, 1e-6, 'b'); near(s, 0.0378551686018, 1e-6, 'se');
@@ -32,12 +32,12 @@ test('a square made by hand is recognized: the note names both variables to make
   await ok(c, 'generate t = year - 2005'); await ok(c, 'generate t2 = t^2'); assert.doesNotMatch(await ok(c, 'logit d x t t2'), /omitted|far from/);
 });
 
-test('the pages of the Tests menu say in their Stata code that Stata leaves out a year or its square, or may do so', async () => {
+test('the pages of the Tests menu say in their Stata code that Stata leaves out the square of a year; a product with a group stays', async () => {
   const c = await fresh(); await ok(c, 'generate double year2 = year^2'); await ok(c, 'generate double c2 = (year - 2005)^2'); await ok(c, 'generate double treatyear = sex*year');
   const code = (id, predictors, more) => { const info = c.asCatalog().find(i => i.id === id); assert.ok(info, id); c.asOpen(id); c.asSet({ fields: { y: ['d'], predictors, ...more } }); return c.asCmdIf(info, c.asPacket(info, c.state.analysisPages[id])).stata; };
   for (const [id, cmd, more] of [['probit', 'probit', {}], ['panel_re', 'xtreg', { subject: ['id'], time: ['year'] }], ['negbin', 'nbreg', {}], ['multinomial', 'mlogit', {}]]) {
     assert.match(code(id, ['x', 'year', 'year2'], more), new RegExp("^\\* Stata's " + cmd + ' leaves out year2 here \\(nearly collinear'), id);
-    assert.match(code(id, ['sex', 'year', 'treatyear'], more), new RegExp("^\\* Stata's " + cmd + ' may leave out treatyear here'), id);
+    assert.doesNotMatch(code(id, ['sex', 'year', 'treatyear'], more), /leaves? out/, id);
     assert.doesNotMatch(code(id, ['x', 'year', 'c2'], more), /leaves? out/, id); }
   assert.doesNotMatch(code('panel_fe', ['x', 'year', 'year2'], { subject: ['id'], time: ['year'] }), /leaves? out/);
 });
@@ -48,12 +48,12 @@ test('margins and pwcompare take chosen levels, i(2/3).x; contrast points to r(2
   assert.deepEqual(rows(await ok(c, 'margins i(2 9).site')), rows(all).slice(1, 2)); await no(c, 'margins i(8 9).site', /level 8 9 of site not found in the estimation sample/);
   // the pairs among the levels 2, 3 and 4 only; the adjustment counts three comparisons
   const pw = await ok(c, 'pwcompare i(2/4).site, effects mcompare(bonferroni)'), P = rowsOf(pw, / vs /); assert.equal(P.length, 3); await ok(c, 'lincom 3.site - 2.site'); near(P[0][0], await val(c, 'r(estimate)'), 1e-6, 'pair'); near(P[0][3], Math.min(1, 3 * await val(c, 'r(p)')), 1e-2, 'p');
-  await no(c, 'pwcompare 2.site', /there are not two of these levels/); await no(c, 'contrast i(2/4).site', /contrast r\(2 3 4\)\.site {2}compares these levels with the base/); await no(c, 'margins r.site', /\(contrast r\.site, effects {2}makes this comparison/);
+  await no(c, 'pwcompare 2.site', /there are not two of these levels/); await no(c, 'contrast i(2/4).site', /contrast r\(2 3 4\)\.site {2}compares these levels with the base/); assert.match(await ok(c, 'margins r.site'), /^Contrasts of adjusted predictions|^Contrasts of predictive margins/);
   await ok(c, 'logit d x i.arm'); const b = rowsOf(await ok(c, "pwcompare arm, effects"), / vs /), o = rowsOf(await ok(c, 'pwcompare arm, effects or'), / vs /); near(o[0][0], Math.exp(b[0][0]), 1e-6, 'odds ratio'); near(o[0][1], Math.exp(b[0][0]) * b[0][1], 1e-6, 'se'); near(o[0][4], Math.exp(b[0][4]), 1e-6, 'limit');
 });
 
 test('estimates table: varlabel writes the labels out, and a number longer than its format widens its column', async () => {
-  const c = await fresh(); await ok(c, 'label variable x "Schooling of the parents"'); await ok(c, 'regress y x i.sex'); await ok(c, 'estimates store a'); const t = await ok(c, 'estimates table a, b(%4.3f) se varlabel');
+  const c = await fresh(); await ok(c, 'label variable x "Schooling of the parents"'); await ok(c, 'regress y x i.sex'); await ok(c, 'estimates store a'); await no(c, 'estimates table a, varlabel', /^0\.sex invalid name\n\(varlabel needs a value label for every level of a factor/); await ok(c, 'label define S 0 "Boys" 1 "Girls"'); await ok(c, 'label values sex S'); await ok(c, 'regress y x i.sex'); await ok(c, 'estimates store a'); const t = await ok(c, 'estimates table a, b(%4.3f) se varlabel');
   assert.match(t, /^ {2}Schooling of the parents \| +0\.\d{3}$/m); assert.match(t, /^ +Constant \|/m); assert.doesNotMatch(t, /_cons|\|-?\d/); assert.match(await ok(c, 'estimates table a'), /^ +_cons \|/m);
 });
 
@@ -63,10 +63,13 @@ test('svy: logit, poisson and ologit leave the square of a year out as logit doe
   await ok(c, 'regress y i.arm##c.x'); await no(c, 'contrast x', /x is continuous in the model\n\(test x {2}tests its slope; {2}contrast group#c\.x {2}tests whether its slope differs/);
 });
 
-test('1b.x 2.x 3.x is i.x, and levels typed one by one stand in one block of the table ([U] 11.4.3)', async () => {
+test('1b.x 2.x 3.x is i.x; 2.x 3.x without a base of their own is i(2 3).x, whose level 2 is the base (the Stata 19 run of part 7)', async () => {
   const c = await fresh(), table = t => t.slice(t.indexOf('Coefficient')).split('\n').filter(l => l.includes('|')); await ok(c, 'label define A 1 "Control" 2 "Low" 3 "High"'); await ok(c, 'label values arm A');
-  const a = table(await ok(c, 'regress y x i.arm')); assert.deepEqual(table(await ok(c, 'regress y x 1b.arm 2.arm 3.arm')), a); assert.deepEqual(table(await ok(c, 'regress y x 2.arm 3.arm')), a);
-  const t = await ok(c, 'regress y 2.arm x 3.arm'); assert.equal(t.match(/^ +arm \|$/gm).length, 2, 'not next to one another: two blocks');
+  const a = table(await ok(c, 'regress y x i.arm')); assert.deepEqual(table(await ok(c, 'regress y x 1b.arm 2.arm 3.arm')), a);
+  // one coefficient, 3 against 1 and 2 together: the same as with a dummy for level 3
+  const b = await ok(c, 'regress y x 2.arm 3.arm'); assert.equal(b.match(/^ +arm \|$/gm).length, 1); assert.doesNotMatch(b, /^ +Low {2}\|/m); assert.deepEqual(table(await ok(c, 'regress y x i(2 3).arm')), table(b)); const h = rowsOf(b, /^ +High/)[0]; await ok(c, 'generate byte high = arm == 3'); assert.deepEqual(rowsOf(await ok(c, 'regress y x high'), /^ +high/)[0], h);
+  const t = await ok(c, 'regress y 2.arm x 3.arm'); assert.equal(t.match(/^ +arm \|$/gm).length, 1, 'read together at the place of the first'); assert.ok(t.indexOf('arm |') < t.search(/^ +x \|/m));
+  await ok(c, 'regress y x 2.arm 3.arm'); const m = await ok(c, 'margins 2.arm 3.arm'); assert.match(m, /^ +Low {2}\| +\. {2}\(not estimable\)$/m); assert.match(m, /^ +High {2}\| +\d/m);
 });
 
 test('contrast says what (not testable) means; an empty cell does not run out of a narrow column of estimates table', async () => {

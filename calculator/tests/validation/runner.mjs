@@ -62,10 +62,13 @@ export async function open(buf, name) {
   return c;
 }
 
+// the entries that came after those of `old` (build .157: the log keeps its last 500 entries, so the count of the old ones is not enough)
+const newOf = (old, now) => { const i = old.length ? now.lastIndexOf(old[old.length - 1]) : -1; return i >= 0 ? now.slice(i + 1) : now.slice(now.length >= 500 ? 0 : old.length); };
+
 // one console command, typed in the console page as a student would (cpRun: by-groups, quietly, loops, the Tests
 // engine's notes and errors); returns { text, error, notes } — what the console prints for it
 export async function run(c, cmd) {
-  const before = (c.state.conLog || []).length, e0 = (c.state.cpErrs || []).length; let finished = false;
+  const before = c.state.conLog || [], e0 = (c.state.cpErrs || []).length; let finished = false;
   const cycle = () => { try { c.renderVals(); } catch (e) { if (process.env.GM_DEBUG) console.error('render:', e.message); } try { c.componentDidUpdate(); } catch (e) { if (process.env.GM_DEBUG) console.error('update:', e.message); } };
   c.setState({ mfCmdErr: '' });
   try {
@@ -77,7 +80,7 @@ export async function run(c, cmd) {
   const t0 = Date.now(), busy = () => !finished || Object.keys(c._jobs || {}).length || c._cpEngBusy || (c._cpWaitUntil || 0) > Date.now();
   do { cycle(); await new Promise(r => setTimeout(r, 15)); } while (busy() && Date.now() - t0 < 180000);
   await new Promise(r => setTimeout(r, 30)); cycle();
-  const added = (c.state.conLog || []).slice(before), msgs = (c.state.cpErrs || []).slice(e0);
+  const added = newOf(before, c.state.conLog || []), msgs = (c.state.cpErrs || []).slice(e0);
   const text = added.map(d => { let t = ''; try { t = c.conTable(d, 'stata') || ''; } catch (e) {} if (!t && d.t === 'reg') { try { t = c.regStataText(d) || ''; } catch (e) {} } return [t, t && d.tbl && t.includes(d.tbl) ? '' : d.tbl, d.res].filter(Boolean).join('\n'); }).join('\n');
   const error = [c.state.mfCmdErr, ...msgs.filter(m => m.kind === 'err').map(m => m.msg)].filter(Boolean).join('\n');
   const notes = msgs.filter(m => m.kind !== 'err' && m.msg).map(m => m.msg).join('\n');
@@ -86,11 +89,11 @@ export async function run(c, cmd) {
 
 // several lines at once, as a do-file (cpRunMany): the code a page logs, with its loops and preserve … restore (build .153)
 export async function runDo(c, text) {
-  const before = (c.state.conLog || []).length, e0 = (c.state.cpErrs || []).length, t0 = Date.now();
+  const before = c.state.conLog || [], e0 = (c.state.cpErrs || []).length, t0 = Date.now();
   const cycle = () => { try { c.renderVals(); } catch (e) { if (process.env.GM_DEBUG) console.error('render:', e.message); } try { c.componentDidUpdate(); } catch (e) { if (process.env.GM_DEBUG) console.error('update:', e.message); } };
   c.cpRunMany(text); do { cycle(); await new Promise(r => setTimeout(r, 15)); } while (c._cpBatch && Date.now() - t0 < 300000);
   await new Promise(r => setTimeout(r, 60)); cycle();
-  const added = (c.state.conLog || []).slice(before), msgs = (c.state.cpErrs || []).slice(e0).filter(m => m.msg && !/^end of do-file/.test(m.msg));
+  const added = newOf(before, c.state.conLog || []), msgs = (c.state.cpErrs || []).slice(e0).filter(m => m.msg && !/^end of do-file/.test(m.msg));
   return { text: added.map(d => logText(c, d)).join('\n'), error: msgs.filter(m => m.kind === 'err').map(m => (m.cmd ? m.cmd + ' → ' : '') + m.msg).join('\n'), notes: msgs.filter(m => m.kind !== 'err').map(m => m.msg).join('\n'), added };
 }
 // what the console shows under one logged command: the table, without the log's own one-line summary (d.res)
