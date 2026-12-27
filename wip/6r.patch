@@ -1,8 +1,16 @@
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index cfdf88c..f3b09ff 100644
+index cfdf88c..6fd7af5 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
-@@ -12690,6 +12690,17 @@ class Component extends DCLogic {
+@@ -12457,6 +12457,7 @@ class Component extends DCLogic {
+         for (const r of t.rows) { r.se = Math.sqrt(this.ceQuad(e.V, r.g)); r.t = r.b / r.se; r.p = adj(df ? E.pT(r.t, df) : E.pZ(r.t), r.t); r.lo = r.b - crit * r.se; r.hi = r.b + crit * r.se; } for (const u of t.units) if (u.one && !u.w.nt) u.pa = u.R[0].p; }
+       const allR = T.flatMap(t => t.rows), ov = on('overall', 4) ? wald(allR) : null, ef = [['or', 2, 'Odds ratio'], ['irr', 3, 'IRR'], ['rrr', 3, 'RRR'], ['hr', 2, 'Haz. ratio'], ['eform', 4, 'exp(b)']].find(q => on(q[0], q[1])), show = on('noeffects', 5) ? '' : on('pveffects', 2) ? 'pv' : on('cieffects', 2) ? 'ci' : on('effects', 3) ? 'effects' : mc !== 'noadjust' || T.some(t => t.ind) ? 'ci' : '', typed = on('effects', 3) || on('pveffects', 2) || on('cieffects', 2) || mc !== 'noadjust';
+       const TE = T.filter(t => typed || t.ind), out = ['', 'Contrasts of marginal linear predictions', '', ...(rew ? ['Margins:     as' + (obs ? 'observed' : 'balanced'), 'Empty cells: reweight'] : ['Margins: as' + (obs ? 'observed' : 'balanced')]), ...(on('nowald', 6) ? [] : this.czCoWald(T, { df, ov, mc, noat: on('noatlevels', 4) })), ...(show ? this.czCoEff(TE, { df, mc, lvl, show, ef: ef ? ef[2] : '', sort: on('sort', 4) }) : [])];
++      const hole = c => { const F = (c.parts || []).filter(p => p.f).map(p => [this.ceFac(p.v).a, p.code]); return F.length > 1 && !rows0.some(i => F.every(([a, z]) => a[i] === z)); }, nt = rew || !e.cols.some(hole) ? null : T.find(t => t.lhs.length === 1 && !t.rhs.length && !t.cv.length && t.units.some(u => u.w.nt)); if (nt) out.push(...this.xtWrap('(not testable: a combination of levels has no observations, so its share of the averages is unknown.  contrast ' + nt.key + ', emptycells(reweight)  averages the combinations there are)'));
+       const e0 = this._cpR = { k_terms: T.length, level: lvl, ...(df ? { df_r: df } : {}), cmd: 'contrast', cmdline: s, est_cmd: e.cmd, title: 'Contrasts of marginal linear predictions', ...(rew ? { emptycells: 'reweight' } : {}), ...(mc !== 'noadjust' ? { mcmethod: mc } : {}), margin_method: obs ? 'asobserved' : 'asbalanced' }; if (e.cmdline) e0.est_cmdline = e.cmdline;
+       const simple = T.every(t => !t.user && !t.cv.length && !t.rhs.length && t.lhs.every(p => !p.op)), v1 = T[0].lhs.map(p => p.v).join(' * ') + (T[0].rhs.length ? ' | ' + T[0].rhs.map(p => p.v).join(' * ') : ''), M1 = { r: 'trt.vs.ctrl', a: 'consec', ar: 'consec', g: 'eff', h: 'helmert', p: 'poly' }[T[0].lhs[0].op];
+       const rc = simple ? 'emmeans::joint_tests(m)   # the row' + (T.length > 1 ? 's ' : ' ') + T.map(t => t.key.replace(/#/g, ':')).join(', ') : T[0].cv.length ? '# the coefficients of ' + T[0].key + ' in summary(m), tested together with car::linearHypothesis()' : 'emmeans::contrast(emmeans::emmeans(m, ~ ' + v1 + ')' + (T[0].user ? ', list(c(' + T[0].user[0].join(', ') + '))' : ', "' + (M1 || 'trt.vs.ctrl') + '"') + ')';
+@@ -12690,6 +12691,17 @@ class Component extends DCLogic {
          mx = Math.max(mx, Math.abs(q)); d[i] += q; e[i] = z[i]; } if (mx <= 4e-15 * top || it > 200 && mx <= 1e-11 * top) break; }
      return { u, d, e };
    }
@@ -20,7 +28,7 @@ index cfdf88c..f3b09ff 100644
    // the variables of absorb(): a varlist, then the method (halperin or cimmino: the same estimates by other steps)
    xtAbsVars(sp, id) {
      const o = this.ceOptGet(sp.OL, 'absorb', 3); if (o === undefined) return []; const t = String(o), ci = t.indexOf(','), m = ci >= 0 ? t.slice(ci + 1).trim() : ''; if (m && !/^(halperin|cimmino)$/.test(m)) throw new Error('option ' + m.split(/[\s(]/)[0] + ' not allowed\n(absorb(varlist, halperin) or absorb(varlist, cimmino); both give the same estimates)');
-@@ -12818,10 +12829,15 @@ class Component extends DCLogic {
+@@ -12818,10 +12830,15 @@ class Component extends DCLogic {
      if (ab) { x.abs = ab.L.map(g => ({ v: g.v, G: g.G })); x.apm = /,\s*cimmino\b/.test(String(this.ceOptGet(c.sp.OL, 'absorb', 3))) ? 'cimmino' : 'halperin'; const at = vc.kind === 'cluster' ? e.head.length - 1 : e.head.length; e.head.splice(at, 0, '-'.repeat(26), 'Absorbed variable | Levels', '-'.repeat(18) + '+-------', ...x.abs.map(g => this.abbr(g.v, 17).padStart(17) + ' |' + this.fmtN(g.G).padStart(7)), '-'.repeat(26)); }
      if (noui) x.F_f = x.p_f = NaN;
      if (vc.kind !== 'cluster' && G > 1 && !noui) e.foot = [('F test that all u_i=0: F(' + (G - 1) + ', ' + dfe + ') = ' + (Number.isFinite(Ff) ? Ff.toFixed(2) : '.')).padEnd(61) + 'Prob > F = ' + (Number.isFinite(x.p_f) ? x.p_f.toFixed(4) : '.')];
@@ -40,7 +48,7 @@ index cfdf88c..f3b09ff 100644
      // for margins: an omitted predictor is, within the panels, a constant plus the others (its overall mean is estimable, another value is not)
      e._alias = js.map((j, a) => [j, a]).filter(([, a]) => !f.on.includes(a)).map(([j, a]) => { const r = this.xtLsR(f.on.map(z => p.dX[z]), p.dX[a], w, 1e-12), bb = r.on.map((z, q2) => [D.est[z], r.b[q2]]).filter(z => Math.abs(z[1]) > 1e-9), m = p.xb[a] - bb.reduce((t, [r2j, v]) => t + v * p.xb[js.indexOf(r2j)], 0); return { j, a: [...bb, [jc, m]], c0: 0 }; });
      // with clusters Stata keeps the rank of V without the constant, df_m as that rank less 1, and the root mean squared error of least squares on the deviations
-@@ -13569,12 +13585,12 @@ class Component extends DCLogic {
+@@ -13569,12 +13586,12 @@ class Component extends DCLogic {
        const A = on ? R.map(p => { const q = Float64Array.from(c.H, h => -dot(h, p)); return Float64Array.from(R, r => dot(r, q)); }) : c.H.map(h => Float64Array.from(h, v => -v)), E = this.xlEig(A), top = Math.max(...E.l), st = new Float64Array(K), up = new Float64Array(K); let gg = 0;
        E.l.forEach((l, m) => { const v = E.V.map(r => r[m]), q = dot(v, g); if (l > 0 && l > 1e-14 * top) for (let j = 0; j < K; j++) st[j] += q / l * v[j]; else { gg += q * q; for (let j = 0; j < K; j++) up[j] += q * v[j]; } });
        if (gg > 0) for (let j = 0; j < K; j++) st[j] += 0.0025 * Math.abs(c.ll) / gg * up[j]; return st.every(Number.isFinite) ? on ? O.to(st) : st : null; };
@@ -55,7 +63,7 @@ index cfdf88c..f3b09ff 100644
        if (Math.abs(cur.ll - p) < 1e-6 * Math.abs(p)) ad = false; if (!iv) continue;
        let tol = 0; for (let j = 0; j < K; j++) tol = Math.max(tol, Math.abs(l * db[j]) / (1 + Math.abs(b0[j]))); const nr = dot(stp(iv, cur.g), cur.g);
        if ((Math.abs(cur.ll - p) < 1e-7 * (1 + Math.abs(p)) || tol < 1e-6) && nr < 1e-5) return { th, ...cur, conv: true, it }; if (none && !was) return null;   // no step helps although the points stay
-@@ -13599,18 +13615,28 @@ class Component extends DCLogic {
+@@ -13599,18 +13616,28 @@ class Component extends DCLogic {
    // the log likelihood of a model with a normal random effect, by adaptive (mvaghermite) or nonadaptive (ghermite) Gauss–Hermite
    // quadrature with M points, with its gradient and Hessian: θ = the coefficients and ln σ²_u. adapt: the points of every panel
    // are first moved to the mean and the standard deviation of its random effect given its outcomes (Naylor and Smith 1982)
@@ -91,7 +99,7 @@ index cfdf88c..f3b09ff 100644
            for (let m = 0; m < M; m++) tau[m] = S2 * sd[q] * Q.x[m] + mu[q]; }
          mx = -Infinity;
          for (let m = 0; m < M; m++) { const t = tau[m], gm = Gm[m]; let l = plain ? Q.lw[m] : aw[m] - t * t * i2, ss = 0; gm.fill(0);
-@@ -13628,14 +13654,30 @@ class Component extends DCLogic {
+@@ -13628,14 +13655,30 @@ class Component extends DCLogic {
        }
        if (H) for (let j = 0; j < K; j++) for (let l = 0; l < j; l++) H[l][j] = H[j][l]; return { ll: LL, g, H, S };
      };
@@ -123,7 +131,7 @@ index cfdf88c..f3b09ff 100644
      const v1 = P.fam === 'logit' ? Math.PI * Math.PI / 3 : 1, f0 = this.xlQuadF(P, M, true), f = this.xlQuadF(P, M, plain), K = P.k + 1; let best = null;
      for (let r = 1; r < 10; r++) { const s2 = v1 * r / (10 - r), u = f0([...b0, Math.log(s2)], false).ll; if (best && !(u > best.ll)) break; if (Number.isFinite(u)) best = { ll: u, ls: Math.log(s2) }; }
      let th = Float64Array.from([...b0, best ? best.ls : -3]), cur = f(th, true, true), last = -Infinity;
-@@ -13648,7 +13690,7 @@ class Component extends DCLogic {
+@@ -13648,7 +13691,7 @@ class Component extends DCLogic {
      const fz = (t, h) => f(t, h, false), edge = t => t[t.length - 1] < -14, best1 = t => { try { return this.xlNewton(fz, t, edge, O); } catch (er) { throw new Error('convergence not achieved\n(the panels may hold too little information for a random effect: try the pooled model with vce(cluster) or the population-averaged one, pa)'); } };
      // the points are moved once more to where the maximum was found, until that changes nothing: the result then does not depend on the start
      let r = best1(th); for (let it = 0; it < 12 && !plain && !edge(r.th) && !r.sep; it++) { f(r.th, false, true); const q = best1(r.th), d = Math.max(...q.th.map((v, j) => Math.abs(v - r.th[j]) / (1 + Math.abs(r.th[j])))); r = q; if (d < 1e-9) break; }
@@ -132,7 +140,7 @@ index cfdf88c..f3b09ff 100644
    }
  
    // xtpoisson, re: the random effect exp(u) is gamma with mean 1 and variance alpha; θ = the coefficients and ln(alpha)
-@@ -13740,12 +13782,18 @@ class Component extends DCLogic {
+@@ -13740,12 +13783,18 @@ class Component extends DCLogic {
      const fit = fitOf(P, pool.b, O, pool.ll), k = D.est.length, iv = this.ceInvsym(fit.H.map(r => Array.from(r, v => -v))), lna = nrm ? 'lnsig2u' : 'lnalpha'; let V = iv.inv, G = null, clv = null;
      // build .156: the robust errors of the gamma model are Stata's own, which are odd: the score of ln(alpha), one number for a panel,
      // is counted once for each of its observations, and there is no correction G/(G - 1)
@@ -153,7 +161,7 @@ index cfdf88c..f3b09ff 100644
      if (on('lrmodel', 7)) { if (rob || nocons) throw new Error('option lrmodel not allowed with ' + (rob ? 'robust standard errors' : 'noconstant')); const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w, rows: D.rows, est: [0], cols: [{ parts: [] }] }, p0 = this.xlPool(D0, fam, offR), P0 = this.xlPack(D0, id, offR, fam); P0.gw = P.gw; const f0 = fitOf(P0, p0.b, null, p0.ll); e.ll0 = f0.ll; e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; e.chi2type = 'LR'; }
      e.mg = this.xlStats(e); const rf = D.dep + ' ~ ' + this.ceRhs(D) + (nocons ? ' - 1' : ''), of = off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '';
      const Rw = t => D.w && /^m <-/.test(t) ? this.xlRiw(t, sp, id) : t, Rr = rob ? '\n# ' + (nrm ? 'summary() has the ordinary standard errors, not the robust ones' : 'summary() has the ordinary standard errors. Stata\'s robust ones count the score of ln(alpha) once for every observation of a\n# panel and can be far too large: xtpoisson, normal vce(robust) and xtpoisson, fe vce(robust) are better choices') : '';
-@@ -13897,7 +13945,7 @@ class Component extends DCLogic {
+@@ -13897,7 +13946,7 @@ class Component extends DCLogic {
      if (ef && x.ja !== undefined) note('Note: Estimates are transformed only in the first equation to ' + ({ 'Odds ratio': 'odds ratios', IRR: 'incidence-rate ratios' }[ef] || 'exponentiated coefficients') + '.');
      if (base && e.cols.some(c => c.parts && !c.parts.length && !c.omit)) note('Note: _cons estimates baseline ' + base + ' (conditional on zero random effects).');
      if (x.ja !== undefined && Number.isFinite(x.chi2c)) { const c = x.chi2c, z = !(c > 0) || e.b[x.ja] <= -14, l = 'LR test of ' + x.test + '=0: chibar2(01) = ' + (z ? '0.00' : c > 0.005 && c < 1e4 ? c.toFixed(2) : c.toExponential(1).replace(/e([+-])(\d)$/, 'e$10$2')); out.push(l + ('Prob >= chibar2 = ' + (z ? 1 : this._E.pChi2(c, 1) / 2).toFixed(3)).padStart(78 - l.length)); }
@@ -162,7 +170,7 @@ index cfdf88c..f3b09ff 100644
    }
    // the rows under /lnsig2u and /lnalpha: sigma_u and rho, or alpha, with their delta-method errors and transformed intervals
    xlAnc(e, lvl, W) {
-@@ -13930,7 +13978,11 @@ class Component extends DCLogic {
+@@ -13930,7 +13979,11 @@ class Component extends DCLogic {
      // as predict says: (using 12 quadrature points). a: the derivatives in ln sigma²_u
      const Q = this.xlHermite(x.M), hw = Float64Array.from(Q.lw, v => Math.exp(v) / Math.sqrt(Math.PI)), pr = eta => { const sg = Math.SQRT2 * Math.sqrt(sv()); let m = 0, d1 = 0, d2 = 0, a1 = 0, a2 = 0;
        for (let q = 0; q < x.M; q++) { const t = sg * Q.x[q], L = lf(eta + t), w = hw[q]; m += w * L[0]; d1 += w * L[1]; d2 += w * L[2]; a1 += w * L[1] * t / 2; a2 += w * L[2] * t / 2; } return { F: [m, d1, d2], a: [a1, a2] }; };
@@ -175,7 +183,7 @@ index cfdf88c..f3b09ff 100644
    }
    xlPredict(s, e) {
      const x = e.xl, cn = e.cmd2 || e.cmd, md = e.model || '', cap = cn + (md ? ', ' + md : ''); let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
-@@ -13954,7 +14006,7 @@ class Component extends DCLogic {
+@@ -13954,7 +14007,7 @@ class Component extends DCLogic {
      if (grp) { const tot = new Map(); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) tot.set(grp[i], (tot.get(grp[i]) || 0) + Math.exp(etaA[i] - sum.get(grp[i]))); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) out[i] = Math.exp(etaA[i] - sum.get(grp[i])) / tot.get(grp[i]); }
      const lab = st === 'stdp' ? 'S.E. of the prediction' : pa ? 'Pr(' + e.depvar + (pa.length > 1 ? ' in ' + String(st0[0].v).replace(/\s/g, '') : '=' + st0[0].v) + ')' : e.mg.lab[st] || st, notes = []; let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(out[i])) miss++;
      if (!st0.length) notes.push('(option ' + def + ' assumed; ' + (def === 'pc1' ? 'probability of success given one success within group' : def === 'xb' ? 'linear prediction' : /^(Pr\(|Expon)/.test(lab) ? lab : lab.charAt(0).toLowerCase() + lab.slice(1)) + ')');
@@ -184,7 +192,7 @@ index cfdf88c..f3b09ff 100644
      this.addDerivedCol(nm, { k: 'n', a: out }, lab, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)'); this.clearMemo();
      const q = 'df$' + this.cdRq(nm) + ' <- ', id = 'df$' + this.cdRq(x.id), glmer = x.normal, P1 = t => 'predict(m, newdata = df, ' + (glmer ? 're.form = NA, ' : '') + 'type = "' + t + '"' + (x.fe && bin ? ', reference = "zero"' : '') + ')', lp = x.fe && bin ? 'lp' : 'link';
      const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); J <- matrix(0, ' + x.M + ', ' + x.M + '); J[cbind(1:' + (x.M - 1) + ', 2:' + x.M + ')] <- J[cbind(2:' + x.M + ', 1:' + (x.M - 1) + ')] <- sqrt(1:' + (x.M - 1) + '); g <- eigen(J, symmetric = TRUE); ' + q + 'drop(sapply(g$values, function(z) ' + (e.link === 'probit' ? 'pnorm' : 'plogis') + '(eta + su * z)) %*% g$vectors[1, ]^2)' : q + P1('response');
-@@ -18398,7 +18450,7 @@ class Component extends DCLogic {
+@@ -18398,7 +18451,7 @@ class Component extends DCLogic {
        const L = o.results.filter(q => q.dd.v === v); if (!L.length) continue; const eq = t => { if (body.length) body.push(sep); body.push(ab(t, W).padEnd(W) + ' |'); };
        if (L[0].dd.c) { eq(v); byTerm(L); continue; }
        eq(this.fvName(v, L[0].dd.base)); body[body.length - 1] += '  (base outcome)'; for (const c of [...new Set(L.map(q => q.dd.L))]) { eq(this.fvName(v, c)); byTerm(L.filter(q => q.dd.L === c)); } }
@@ -193,6 +201,18 @@ index cfdf88c..f3b09ff 100644
      return [...out, '', line, BL + '            Delta-method', BL + head + '   std. err.      ' + st + '    P>|' + st + '|     [' + o.lvl + '% conf. interval]', sep, ...body, line, ...tail].join('\n');
    }
  
+diff --git a/calculator/src/console-models.js b/calculator/src/console-models.js
+index e1ad1d8..3664109 100644
+--- a/calculator/src/console-models.js
++++ b/calculator/src/console-models.js
+@@ -464,6 +464,7 @@
+         for (const r of t.rows) { r.se = Math.sqrt(this.ceQuad(e.V, r.g)); r.t = r.b / r.se; r.p = adj(df ? E.pT(r.t, df) : E.pZ(r.t), r.t); r.lo = r.b - crit * r.se; r.hi = r.b + crit * r.se; } for (const u of t.units) if (u.one && !u.w.nt) u.pa = u.R[0].p; }
+       const allR = T.flatMap(t => t.rows), ov = on('overall', 4) ? wald(allR) : null, ef = [['or', 2, 'Odds ratio'], ['irr', 3, 'IRR'], ['rrr', 3, 'RRR'], ['hr', 2, 'Haz. ratio'], ['eform', 4, 'exp(b)']].find(q => on(q[0], q[1])), show = on('noeffects', 5) ? '' : on('pveffects', 2) ? 'pv' : on('cieffects', 2) ? 'ci' : on('effects', 3) ? 'effects' : mc !== 'noadjust' || T.some(t => t.ind) ? 'ci' : '', typed = on('effects', 3) || on('pveffects', 2) || on('cieffects', 2) || mc !== 'noadjust';
+       const TE = T.filter(t => typed || t.ind), out = ['', 'Contrasts of marginal linear predictions', '', ...(rew ? ['Margins:     as' + (obs ? 'observed' : 'balanced'), 'Empty cells: reweight'] : ['Margins: as' + (obs ? 'observed' : 'balanced')]), ...(on('nowald', 6) ? [] : this.czCoWald(T, { df, ov, mc, noat: on('noatlevels', 4) })), ...(show ? this.czCoEff(TE, { df, mc, lvl, show, ef: ef ? ef[2] : '', sort: on('sort', 4) }) : [])];
++      const hole = c => { const F = (c.parts || []).filter(p => p.f).map(p => [this.ceFac(p.v).a, p.code]); return F.length > 1 && !rows0.some(i => F.every(([a, z]) => a[i] === z)); }, nt = rew || !e.cols.some(hole) ? null : T.find(t => t.lhs.length === 1 && !t.rhs.length && !t.cv.length && t.units.some(u => u.w.nt)); if (nt) out.push(...this.xtWrap('(not testable: a combination of levels has no observations, so its share of the averages is unknown.  contrast ' + nt.key + ', emptycells(reweight)  averages the combinations there are)'));
+       const e0 = this._cpR = { k_terms: T.length, level: lvl, ...(df ? { df_r: df } : {}), cmd: 'contrast', cmdline: s, est_cmd: e.cmd, title: 'Contrasts of marginal linear predictions', ...(rew ? { emptycells: 'reweight' } : {}), ...(mc !== 'noadjust' ? { mcmethod: mc } : {}), margin_method: obs ? 'asobserved' : 'asbalanced' }; if (e.cmdline) e0.est_cmdline = e.cmdline;
+       const simple = T.every(t => !t.user && !t.cv.length && !t.rhs.length && t.lhs.every(p => !p.op)), v1 = T[0].lhs.map(p => p.v).join(' * ') + (T[0].rhs.length ? ' | ' + T[0].rhs.map(p => p.v).join(' * ') : ''), M1 = { r: 'trt.vs.ctrl', a: 'consec', ar: 'consec', g: 'eff', h: 'helmert', p: 'poly' }[T[0].lhs[0].op];
+       const rc = simple ? 'emmeans::joint_tests(m)   # the row' + (T.length > 1 ? 's ' : ' ') + T.map(t => t.key.replace(/#/g, ':')).join(', ') : T[0].cv.length ? '# the coefficients of ' + T[0].key + ' in summary(m), tested together with car::linearHypothesis()' : 'emmeans::contrast(emmeans::emmeans(m, ~ ' + v1 + ')' + (T[0].user ? ', list(c(' + T[0].user[0].join(', ') + '))' : ', "' + (M1 || 'trt.vs.ctrl') + '"') + ')';
 diff --git a/calculator/src/console-post.js b/calculator/src/console-post.js
 index dac88cf..21c37af 100644
 --- a/calculator/src/console-post.js
@@ -411,10 +431,10 @@ index cab5f03..3ece607 100644
    await ok(c, 'xtreg y x w, fe absorb(yr) vce(cluster id)'); await all(c, [['_se[x]', 0.0618575701555], ['_se[w]', 0.083850350166]], 1e-9, 'clustered: the factor counts the years');
 diff --git a/calculator/tests/part6-6r.test.mjs b/calculator/tests/part6-6r.test.mjs
 new file mode 100644
-index 0000000..1af428e
+index 0000000..6b6c7e2
 --- /dev/null
 +++ b/calculator/tests/part6-6r.test.mjs
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,68 @@
 +// Build .156, review: rules of the panel commands tried on data of another shape than the check pack's:
 +//   node --test calculator/tests/part6-6r.test.mjs
 +// All data are made up here; the references come from R 4.3 (lme4, or the formula written out) unless a test says otherwise.
@@ -472,4 +492,14 @@ index 0000000..1af428e
 +test('an outcome that never changes within a panel: no finite panel effect, and the console says why', async () => {
 +  const { z } = lcg(31), L = ['id,t,x,b']; for (let g = 1; g <= 40; g++) for (let t = 1; t <= 5; t++) L.push([g, t, z().toFixed(3), g > 20 ? 1 : 0].join(','));
 +  const c = await load(L.join('\n') + '\n'); await ok(c, 'xtset id t'); for (const m of ['xtlogit b x', 'xtprobit b x']) { const r = await run(c, m); assert.match(r.error || r.text.replace(/\s+/g, ' '), /never changes within a panel/, m); }
++});
++
++// [R] test, the technical note after example 10: with inconsistent constraints the one dropped is the one whose variance is used up
++// first when the largest variance enters first. Here the same three constraints on made-up data
++test('test with one constraint too many: the largest variance enters first; contrast says what an empty cell does', async () => {
++  const { z, u } = lcg(5150), L = ['g,h,x,y,id,t']; for (let i = 0; i < 90; i++) { const g = 1 + Math.floor(3 * u()), h = 1 + Math.floor(3 * u()); if (g === 2 && h === 3) continue; const x = z().toFixed(3); L.push([g, h, x, (g + 0.5 * x + z()).toFixed(3), 1 + i % 18, 1 + Math.floor(i / 18)].join(',')); }
++  const c = await load(L.join('\n') + '\n'); await ok(c, 'regress y x i.g'); const v = []; for (const k of ['_se[2.g]', '_se[3.g]']) v.push(await val(c, k)); await ok(c, 'lincom 2.g - 3.g'); const d = await val(c, 'r(se)');
++  const t = await ok(c, 'test (2.g = 3.g) (2.g = 20) (3.g = 21)'), var3 = [d, v[0], v[1]].map(s => s * s); assert.match(t, /Constraint \d dropped/); const first = var3.indexOf(Math.max(...var3)), out = Number(t.match(/Constraint (\d) dropped/)[1]) - 1; assert.notEqual(out, first);
++  await ok(c, 'regress y i.g##i.h'); assert.match(await ok(c, 'contrast g'), /\(not testable\)[^]*contrast g, emptycells\(reweight\)/); assert.doesNotMatch(await ok(c, 'contrast g, emptycells(reweight)'), /not testable/);
++  await ok(c, 'gen w = mod(id, 3)'); await ok(c, 'xtset id t'); await ok(c, 'xtreg y i.w x, fe'); assert.doesNotMatch(await ok(c, 'contrast w'), /emptycells/);
 +});
