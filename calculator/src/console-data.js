@@ -26,7 +26,7 @@
   }
   cdGuard(f) { try { const m = f(); if (typeof m === 'string') this.setState({ mfCmdErr: m, mfCmdOk: '' }); return true; } catch (e) { this.setState({ mfCmdErr: String(e && e.message || e), mfCmdOk: '' }); return true; } }
   cdOk(s) { this.setState({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }); }
-  cdRq(n) { return /^[A-Za-z.][\w.]*$/.test(n) && !/^\.\d/.test(n) ? n : '`' + n + '`'; }
+  cdRq(n) { return /^[A-Za-z.][\w.]*$/.test(n) && !/^\.\d/.test(n) && !/^(if|else|repeat|while|function|for|in|next|break|TRUE|FALSE|NULL|Inf|NaN|NA)$/.test(n) ? n : '`' + n + '`'; }
 
   // ---------- dates: Stata counts days from 01jan1960 (%td), months from 1960m1 (%tm), quarters, halves, weeks, years
   cdDays(y, m, d) {

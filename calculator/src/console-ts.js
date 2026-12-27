@@ -189,7 +189,7 @@
     // build .148: the Time series tab reads the dates in their format (%td days, %tm months …), not as integer periods
     const patch = { tsInputMode: 'existing', tsFreq: ({ '%td': 'daily', '%tm': 'monthly', '%tq': 'quarterly', '%ty': 'yearly' })[kind] || 'generic', tsTarget: 'same', tsAggregate: 'none', tsT: t, tsU: u, tsDelta: d, tsFmt: fmt, tsFmtVar: t };
     this._cpXt = u ? { id: u, t } : null; sort([u, t]); this.ctStored(u, t, d, fmt, text);
-    this.pushLog({ t: 'stata', stata: as || s, r: u ? 'pdf <- plm::pdata.frame(df, index = c("' + u + '", "' + t + '"))' : 'ts(df, start = min(df$' + t + '))', tbl: quiet ? '' : warn + text, res: '' });
+    this.pushLog({ t: 'stata', stata: as || s, r: 'df <- df[order(' + [u, t].filter(Boolean).map(x => 'df$' + this.cdRq(x)).join(', ') + '), ]   # in time order; the lags and models below use the time variable itself\n' + (u ? 'length(unique(df$' + this.cdRq(u) + ')); ' : '') + 'range(df$' + this.cdRq(t) + ', na.rm = TRUE)', tbl: quiet ? '' : warn + text, res: '' });
     this.setState(Object.assign({ mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s, tab: 'ts', mfMobile: 'analysis' }, patch));
     return true;
   }
@@ -513,7 +513,7 @@
     const js = ev.cols.map((c, j) => j).filter(j => ev.cols[j].parts && ev.cols[j].parts.length && !ev.cols[j].omit), wa = this.ctWald(ev.b, ev.V, js), q = wa.q, F = q ? wa.W / q : NaN;
     ev.F = F; ev.df_m = q; if (w) { ev.wtype = 'aweight'; ev.w = D.wfull; }
     ev.head = [...(w ? ['(sum of wgt is ' + this.fmtN(n) + ')', ''] : []), this.ctHead('Regression with Newey–West standard errors', 'Number of obs', this.fmtN(n)), this.ctHead('Maximum lag = ' + m, 'F(' + String(q).padStart(3) + ',' + String(n - k).padStart(10) + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), this.ctHead('', 'Prob > F', this.ctF4(this._E.pF(F, q, n - k))), ''];
-    return this.ceFinish(s, ev, 'm <- lm(' + this.ctRName(D.dep) + ' ~ ' + this.ceRhs(D) + ', data = df)\nlmtest::coeftest(m, vcov. = sandwich::NeweyWest(m, lag = ' + m + ', prewhite = FALSE, adjust = TRUE))');
+    return this.ceFinish(s, ev, 'm <- lm(' + this.cdRq(D.dep) + ' ~ ' + this.ceRhs(D) + ', data = df)\nlmtest::coeftest(m, vcov. = sandwich::NeweyWest(m, lag = ' + m + ', prewhite = FALSE, adjust = TRUE))');
   }
   ctRName(v) { return String(v).replace(/^([A-Z0-9]+)\.(\w+)$/, (m0, o, x) => o + '_' + x); }
 
@@ -551,7 +551,7 @@
       H(top, 'Adj R-squared', this.ctF4(aR2)), H('       Total |' + R(ss(tss), 12) + R(nE - c, 10) + R(ss(tss / (nE - c)), 12), 'Root MSE', this.ceRmse(Math.sqrt(s2))), ''];
     ev.after = ['-------------+----------------------------------------------------------------', R('rho', 12) + ' |' + R(this.stataG(rho), 11)];
     ev.foot = ['Durbin–Watson statistic (original)    = ' + ev.dw0.toFixed(6), 'Durbin–Watson statistic (transformed) = ' + ev.dw.toFixed(6)];
-    return this.ceFinish(s, ev, 'orcutt::cochrane.orcutt(lm(' + this.ctRName(D.dep) + ' ~ ' + this.ceRhs(D) + ', data = df))  # prais::prais_winsten for Prais–Winsten');
+    return this.ceFinish(s, ev, this.crPrais(D, sp, { corc, two, nocons, nolog, lvl, maxit, tol, dfR, dfM, n: nE }));
   }
 
   // ---------- dfuller ----------
@@ -602,7 +602,7 @@
       '--------------------------------------------------------------', ' Z(t)' + R(Zt.toFixed(3), 18) + cv.map(c => R(c.toFixed(3), 13)).join(''), '--------------------------------------------------------------'); if (pLine) out.push(pLine);
     if (reg) { const tb = this.ctEqTable({ depvar: Dn, df: dfR, level: 95, eqs: [{ name: '', items: this.ctItems(names.map((nm, j) => nm), f.b, se) }] }); out.push('', 'Regression table', ...tb); }
     this._ctDf = { Zt, p, cv, n, lags: L };
-    return this.ceDone(s, out.join('\n'), 'tseries::adf.test(df$' + this.ctRName(vlab) + ', k = ' + L + ')  # urca::ur.df(df$' + vb + ', type = "' + (nocons ? 'none' : trend ? 'trend' : 'drift') + '", lags = ' + L + ')', 'Z(t) = ' + Zt.toFixed(3) + ', p = ' + p.toFixed(4));
+    return this.ceDone(s, out.join('\n'), this.crDf(sp, Dn, names, { nocons, trend, drift, reg, Zt, cv, kind }), 'Z(t) = ' + Zt.toFixed(3) + ', p = ' + p.toFixed(4));
   }
 
   // ---------- corrgram ----------
@@ -640,7 +640,7 @@
       out.push(noplot ? line.padEnd(62) : (line + '  ' + bar(ac[k - 1]) + '  ' + (Number.isFinite(pac[k - 1]) ? bar(pac[k - 1]) : '')).padEnd(79)); }
     if (S.gaps) out.unshift('(note: time series has ' + S.nGap + ' gap' + (S.nGap === 1 ? '' : 's') + ')');
     this._ctCg = { ac, pac, Q };
-    return this.ceDone(s, out.join('\n'), 'acf(df$' + v + ', lag.max = ' + K + ', plot = FALSE); Box.test(df$' + v + ', lag = ' + K + ', type = "Ljung-Box")', 'Q(' + K + ') = ' + Q[K - 1].toFixed(2));
+    return this.ceDone(s, out.join('\n'), this.crCg(v, sp, K, sp.OL.some(o => /^yw/.test(o.k))), 'Q(' + K + ') = ' + Q[K - 1].toFixed(2));
   }
 
   // ---------- arima ----------
@@ -729,7 +729,7 @@
     const sample = new Uint8Array(this._raw.n); rows.forEach(i => { sample[i] = 1; });
     this._ceE = { cmd: 'arima', title: 'ARIMA regression', depvar: yN, cols, b: Float64Array.from(th.slice(0, kb)), V: V.slice(0, kb).map(r => Float64Array.from(r.slice(0, kb))), N: n, df_r: 0, ll, rank: P, sample, w: null, wtype: '', vce: vo, vcetype: vo.toUpperCase(), level: lvl, family: 'gaussian', link: 'identity', notes: [], sigma: th[P - 1], ar: arL, ma: maL, phi: unpack(th).phi, tht: unpack(th).tht };
     this._ceLast = { kind: 'ce', cmd: 'arima' };
-    return this.ceDone(s, [...head, ...tbl, ...foot].join('\n'), 'm <- arima(df$' + yb + ', order = c(' + p + ', ' + d + ', ' + q + ')' + (xN.length ? ', xreg = df[, c(' + xN.map(v => '"' + v + '"').join(', ') + ')]' : '') + ', method = "ML")', 'ARIMA regression · N = ' + this.fmtN(n));
+    return this.ceDone(s, [...head, ...tbl, ...foot].join('\n'), this.crArima(sp, yN, xN, { arL, maL, nocons, vo, lvl, th: Array.from(th), sing: se.some(x => !Number.isFinite(x)) }), 'ARIMA regression · N = ' + this.fmtN(n));
   }
   // build .154: predict after arima as [TS] arima postestimation has it: one step ahead, with the ARMA terms (it gave the
   // regression part alone, a constant when there are no covariates). what: xb, y, mse, residuals, yresiduals; o.structural: without
@@ -821,7 +821,7 @@
     if (dfk) tbl.push('Note: Small-sample degrees-of-freedom adjustment applied when estimating', '      covariance matrix of residuals.');
     this._ceE = null; this._ceLast = { kind: 'var', cmd: 'var' };
     this._ctVarE = { Y, names, fits, Sig, N, ll, aic, hqic, sbic, fpe, det };
-    return this.ceDone(s, [...head, ...tbl].join('\n'), 'vars::VAR(df[, c(' + Y.map(v => '"' + this.ctRName(v) + '"').join(', ') + ')], p = ' + Math.max(...lags) + ', type = "' + (nocons ? 'none' : 'const') + '")', 'Vector autoregression · N = ' + this.fmtN(N));
+    return this.ceDone(s, [...head, ...tbl].join('\n'), this.crVar(sp, Y, [...lagN, ...exo], { nocons, dfk, small, lvl }), 'Vector autoregression · N = ' + this.fmtN(N));
   }
   // corrgram's Q: five significant digits (%8.5g)
   ctQ(v) { if (!Number.isFinite(v)) return '.'; const t = String(Number(v.toPrecision(5))); return t.includes('e') ? v.toFixed(0) : t; }

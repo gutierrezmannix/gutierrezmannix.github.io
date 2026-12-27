@@ -89,7 +89,27 @@
     raw.st = st; raw.stOff = false; this._cvDist = this._cvDist || '';
     return this.ceDone(s, r.text.join('\n'), this.cvSurvR(st, ifs), '');
   }
-  cvSurvR(st, ifs) { const q = x => 'df$' + x, d = st.d ? (st.codes ? q(st.d) + ' %in% c(' + st.codes.replace(/\s+/g, ', ').replace(/\//g, ':') + ')' : q(st.d) + ' != 0 & !is.na(' + q(st.d) + ')') : 'rep(1, nrow(df))'; return 'library(survival)\nS <- Surv(' + (st.t0 ? q(st.t0) + ', ' : '') + q(st.t) + ', ' + d + ')' + (st.d ? '' : '   # every record fails') + (ifs ? '   # rows: ' + ifs : '') + (st.id ? '   # several records per ' + st.id + ' start where the one before ended' : ''); }
+  cvSurvR(st, ifs) {
+    const q = x => 'df$' + this.cdRq(x), T = v => { const m = /^(?:time\s+)?([\w.+-]+)$/i.exec(String(v).trim()); return !m ? null : Number.isFinite(Number(m[1])) ? m[1] : this._raw.names.includes(m[1]) ? q(m[1]) : null; }, L = ['library(survival)'], or = st.origin ? T(st.origin) : '', en = st.enter ? T(st.enter) : '', ex = st.exit ? (/^time\s+\.$/.test(st.exit) ? '' : T(st.exit)) : '';
+    if (or === null || en === null || ex === null) return '# in R: the analysis times of stset with origin(), enter() or exit() on an event are worked out here; save the data (_t0, _t, _d, _st) and use  subset(df, `_st` == 1)';
+    L.push('t <- as.numeric(' + q(st.t) + '); d <- ' + (st.d ? (st.codes ? 'as.integer(' + q(st.d) + ' %in% c(' + st.codes.replace(/\s+/g, ', ').replace(/\//g, ':') + '))' : 'as.integer(!is.na(' + q(st.d) + ') & ' + q(st.d) + ' != 0)') : 'rep(1L, nrow(df))') + (st.d ? '' : '   # every record fails'));
+    L.push('ok <- !is.na(t)' + (ifs ? ' & with(df, ' + this.ckRCond(ifs) + ') %in% TRUE' : '') + (st.id ? ' & !is.na(' + q(st.id) + ')' : '') + (st.wv ? ' & ' + q(st.wv) + ' %in% ' + q(st.wv) + '[' + q(st.wv) + ' > 0]' : '') + (st.t0 ? ' & !is.na(' + q(st.t0) + ')' : ''));
+    L.push(st.t0 ? 't0 <- as.numeric(' + q(st.t0) + ')' : 't0 <- rep(0, nrow(df))');
+    if (st.id) { L.push('i <- which(ok); i <- i[order(' + q(st.id) + '[i], t[i])]' + (st.t0 ? '' : '; t0[i] <- c(0, head(t[i], -1)) * duplicated(' + q(st.id) + '[i])   # a record starts where the one before it ended')); if (!st.exit) L.push('ok[i[ave(d[i], ' + q(st.id) + '[i], FUN = function(x) cumsum(x) - x) > 0]] <- FALSE   # nothing after the first failure'); }
+    if (or) L.push('t0 <- pmax(t0, ' + or + ')'); if (en) L.push('t0 <- pmax(t0, ' + en + ')'); if (ex) L.push('d[ok & t > ' + ex + '] <- 0L; t <- pmin(t, ' + ex + ')');
+    const sh = x => (or ? '(' + x + ' - ' + or + ')' : x) + (st.scale !== 1 ? ' / ' + st.scale : '');
+    L.push('ok <- ok & t > t0; df$`_st` <- as.integer(ok); df$`_d` <- ifelse(ok, d, NA); df$`_t` <- ifelse(ok, ' + sh('t') + ', NA); df$`_t0` <- ifelse(ok, ' + sh('t0') + ', NA)');
+    const w = st.wt === 'fweight' ? this.cdRq(st.wv) : ''; L.push('with(subset(df, `_st` == 1), c(' + (st.id ? 'subjects = length(unique(' + this.cdRq(st.id) + ')), ' : '') + 'obs = ' + (w ? 'sum(' + w + ')' : 'length(`_t`)') + ', failures = sum(' + (w ? w + ' * ' : '') + '`_d`), at_risk = sum(' + (w ? w + ' * (`_t` - `_t0`)' : '`_t` - `_t0`') + '), last_exit = max(`_t`)))');
+    return L.join('\n');
+  }
+  // R: the records in use, and the ending of a Cox or parametric survival model
+  cvSubR(ifs) { return 'subset(df, `_st` == 1' + (ifs ? ' & ' + this.ckRCond(ifs) : '') + ')'; }
+  cvTailR(e) {
+    const c = e.cv, lvl = e.level || 95, rob = e.vce !== 'oim', d = 'd <- ' + 'model.frame(m)', n = e.cols.filter(x => x.parts && x.parts.length && !x.omit && (!x.eq || x.eq === 'tvc')).length, out = [], ty = '(N <- length(unique(' + (e.clv ? 'expand.model.frame(m, ~ ' + this.cdRq(e.clv[0]) + ')$' + this.cdRq(e.clv[0]) : 'seq_len(m$n)') + ')))';
+    if (e.cmd === 'stcox') { out.push(rob ? 'N <- ' + (e.G && e.G[0] ? e.G[0] : 'm$n') + '; V <- vcov(m) * N / (N - 1)   # Stata\'s robust standard errors have this factor' : 'V <- vcov(m)', this.crTab('coef(m)', 'sqrt(diag(V))', lvl, 0, e.eform ? 'HR' : ''));
+      out.push(rob ? 'W <- sum(coef(m) * solve(V, coef(m))); c(ll = m$loglik[2], Wald = W, p = pchisq(W, ' + n + ', lower.tail = FALSE))' : 'LR <- 2 * diff(m$loglik); c(ll = m$loglik[2], LR = LR, p = pchisq(LR, ' + n + ', lower.tail = FALSE))', 'with(as.data.frame(unclass(m$y)), c(failures = sum(status), at_risk = sum(stop - start)))'); }
+    return out.join('\n');
+  }
   cvMask(ifs, inm) { const mk = Uint8Array.from(this.ceIfMask(ifs, null)); if (inm) for (let i = 0; i < mk.length; i++) mk[i] &= inm.mk[i]; return mk; }
   // the records in use and their analysis times, worked out as [ST] stset describes, with the summary it prints
   cvWork(st, mk) {
@@ -226,7 +246,7 @@
     { const q = groups[groups.length - 1].L; this._cpR = { N: R.rows.length, S: q[q.length - 1].S }; }
     return this.ceDone(s, out.join('\n'), this.cvKmR(gv, sp.ifs), title);
   }
-  cvKmR(gv, ifs) { return 'summary(survival::survfit(survival::Surv(_t0, _t, _d) ~ ' + (gv.join(' + ') || '1') + ', data = subset(df, _st == 1' + (ifs ? ' & ' + (this.rIf ? this.rIf(ifs) : ifs) : '') + '), conf.type = "log-log"))'; }
+  cvKmR(gv, ifs, lvl) { const st = this.cvSet(), fw = st && st.wt === 'fweight' ? ', weights = ' + this.cdRq(st.wv) : ''; return 'print(summary(survival::survfit(survival::Surv(`_t0`, `_t`, `_d`) ~ ' + (gv.map(v => this.cdRq(v)).join(' + ') || '1') + ', data = ' + this.cvSubR(ifs) + fw + ', conf.type = "log-log"' + (lvl && lvl !== 95 ? ', conf.int = ' + lvl / 100 : '') + '), censored = TRUE), digits = 5)'; }
   // adjustfor(x …, at(x=#) | atmeans): the baseline survivor function of a Cox model on x at those values, one model per
   // by() group or one stratified model (strata())
   cvAdjust(txt, R, groups, strat) {
@@ -279,8 +299,11 @@
     else out.push(' '.repeat(ind) + 'chi2(' + df + ') =' + cl(chi), ' '.repeat(ind) + 'Pr>chi2 = ' + this._E.pChi2(chi, df).toFixed(4));
     if (get('trend', 5) !== undefined) { if (kind === 'cox') throw new Error('trend is not available with the Cox test'); if (k < 3) throw new Error('trend needs three or more groups'); if (gv.length > 1 || groups.some(g => typeof g.key[0] !== 'number')) throw new Error('trend needs one numeric group variable'); const a = groups.map(g => g.key[0]); let nu = 0, de = 0; a.forEach((x, i) => { nu += x * u[i]; a.forEach((y, j) => { de += x * V[i][j] * y; }); }); const c2 = nu * nu / de; out.push('', 'Test for trend in survivor functions', '', ' '.repeat(ind) + 'chi2(1) =' + cl(c2), ' '.repeat(ind) + 'Pr>chi2 = ' + this._E.pChi2(c2, 1).toFixed(4)); this._cpR = { chi2: chi, df, chi2_tr: c2, df_tr: 1 }; }
     else this._cpR = { chi2: chi, df };
-    const rho = kind === 'l' ? '' : '   # R gives the log-rank test (rho = 0) and Peto–Peto (rho = 1)';
-    return this.ceDone(s, out.join('\n'), 'survival::survdiff(survival::Surv(_t, _d) ~ ' + gv.join(' + ') + (sv.length ? ' + strata(' + sv.join(', ') + ')' : '') + ', data = subset(df, _st == 1))' + rho, ttl);
+    const qv = gv.map(v => this.cdRq(v)), qs = sv.map(v => this.cdRq(v)), sd = this.cvSubR(sp.ifs), gx = qv.length > 1 ? 'interaction(' + qv.join(', ') + ', drop = TRUE, lex.order = TRUE)' : 'factor(' + qv[0] + ')', t0s = R.rows.some(i => R.T0[i] > 0) || !!R.W; let rc = '';
+    if (kind === 'l' && !t0s) rc = 'r <- survival::survdiff(survival::Surv(`_t`, `_d`) ~ ' + qv.join(' + ') + (qs.length ? ' + strata(' + qs.join(', ') + ')' : '') + ', data = ' + sd + ')\ncbind(observed = rowSums(as.matrix(r$obs)), expected = rowSums(as.matrix(r$exp))); c(total = sum(r$obs), chi2 = r$chisq, p = pchisq(r$chisq, ' + df + ', lower.tail = FALSE))';
+    else if (kind === 'cox') rc = 'm <- survival::coxph(survival::Surv(`_t0`, `_t`, `_d`) ~ ' + gx + (qs.length ? ' + strata(' + qs.join(', ') + ')' : '') + ', data = ' + sd + (R.W ? ', weights = ' + this.cdRq(st.wv) + ', robust = TRUE' : '') + ', ties = "breslow")\nsummary(m)';
+    else rc = 'd <- ' + sd + '; g <- ' + gx.replace(/^(\w+)\(/, 'with(d, $1(') + '); w <- ' + (R.W ? 'd$' + this.cdRq(st.wv) : 'rep(1, nrow(d))') + '; O <- E <- u <- numeric(nlevels(g)); V <- 0\nfor (z in split(seq_len(nrow(d)), ' + (qs.length ? 'with(d, interaction(' + qs.join(', ') + ', drop = TRUE))' : 'rep(1, nrow(d))') + ')) { e <- d[z, ]; S <- 1\n  for (t in sort(unique(e$`_t`[e$`_d` == 1]))) { r <- c(tapply(w[z] * (e$`_t0` < t & e$`_t` >= t), g[z], sum)); f <- c(tapply(w[z] * (e$`_t` == t & e$`_d` == 1), g[z], sum)); r[is.na(r)] <- 0; f[is.na(f)] <- 0; n <- sum(r); S <- S * (1 - sum(f) / (n + 1))\n    a <- ' + { l: '1', w: 'n', t: 'sqrt(n)', p: 'S' }[kind] + '   # the weight of this failure time\n    O <- O + f; E <- E + r * sum(f) / n; u <- u + a * (f - r * sum(f) / n); if (n > 1) V <- V + a^2 * sum(f) * (n - sum(f)) / (n - 1) * (diag(r / n) - tcrossprod(r / n)) } }\ncbind(observed = O, expected = E, sum_of_ranks = u); k <- length(u) - 1; X <- sum(u[1:k] * solve(V[1:k, 1:k], u[1:k])); c(total = sum(O), chi2 = X, p = pchisq(X, k, lower.tail = FALSE))';
+    return this.ceDone(s, out.join('\n'), rc, ttl);
   }
 
   // ---------- the Cox partial likelihood on (t0, t] records ----------
@@ -348,7 +371,7 @@
     { const seen = new Set(); let tie = false; o.t.forEach((t, i) => { if (!o.d[i]) return; const k = (code ? code[i] : 0) + '|' + t; if (seen.has(k) || (o.w && st.wt === 'fweight' && o.w[i] > 1)) tie = true; seen.add(k); }); if (!tie) e.title = e.title.replace(/ with (Efron|Breslow) method for ties$/, ' with no ties'); }   // build .154
     e.sub = sv.length ? ['Strata variable' + (sv.length > 1 ? 's' : '') + ': ' + sv.join(' ')] : []; if (Z.length) e.end = ['Note: Variables in tvc equation interacted with ' + (tx !== undefined ? String(tx).replace(/\s+/g, '') : '_t') + '.'];
     this.cvStats(e, R, rows, st); if (C.on) { const wa = this.cvWald(e); e.chi2 = wa.W; e.chi2df = wa.q; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = q; }
-    const rhs = this.ceRhs(D) + sv.map(v => ' + strata(' + v + ')').join('') + Z.map(v => ' + tt(' + v + ')').join(''), rc = 'm <- survival::coxph(survival::Surv(_t0, _t, _d) ~ ' + rhs + ', data = subset(df, _st == 1), ties = "' + ties + '"' + (C.on ? ', ' + (C.v ? 'cluster = ' + C.v : 'robust = TRUE') : '') + (Z.length ? ', tt = function(x, t, ...) x * t' : '') + ')\nsummary(m)';
+    const rhs = this.ceRhs(D) + sv.map(v => ' + strata(' + v + ')').join('') + Z.map(v => ' + tt(' + v + ')').join(''), TX = tx !== undefined ? this.rExpr(String(tx).replace(/\b_t\b/g, 't')) : 't', rc = 'm <- survival::coxph(survival::Surv(`_t0`, `_t`, `_d`) ~ ' + rhs + (off ? ' + offset(' + this.cdRq(off) + ')' : '') + ', data = ' + this.cvSubR(sp.ifs) + (R.W ? ', weights = ' + this.cdRq(st.wv) : '') + ', ties = "' + ties + '"' + (C.on ? ', ' + (C.v ? 'cluster = ' + this.cdRq(C.v) : 'robust = TRUE') : '') + (Z.length ? ', tt = function(x, t, ...) x * ' + (/^\w+$/.test(TX) ? TX : '(' + TX + ')') : '') + ', control = survival::coxph.control(eps = 1e-12, iter.max = 50))\n' + this.cvTailR(e);
     return this.cvFinish(s, e, rc, this.cvHead(st, get('noshow', 4) !== undefined));
   }
   // texp(): a function of _t
@@ -445,10 +468,29 @@
     const e = { cmd: 'streg', depvar: '_t', ...Mk, df_r: 0, ll: F.ll, ll0: f0 ? f0.ll : NaN, rank: F.th.length, family: 'survival', link: 'log', sample: D.sample, w: null, wtype: st.wt, vce: C.on ? (C.v ? 'cluster' : 'robust') : 'oim', vcetype: C.on ? 'Robust' : '', G: C.v ? [G] : null, clv: C.v ? [C.v] : null, offset: off ? this.ceNumA(off) : null, offName: off, offKind: 'offset', level: lvl, notes: D.notes, title: dn + (ph ? ' PH' : ' AFT') + ' regression', sub: sT !== undefined ? ['Strata variable: ' + this.cvVars(sT, 'strata').join(' ')] : [], ph, anceq: !!AD, cons: cj >= 0, eform: AD || nohr ? '' : ph ? 'Haz. ratio' : tr ? 'Time ratio' : '', cv: { dist, aft, rows, st, kx, nm, AD } };
     this.cvStats(e, R, rows, st); const slopes = D.est.filter(j => D.cols[j].parts.length).length; if (C.on || nocons) { const wa = this.cvWald(e); e.chi2 = wa.W; e.chi2df = wa.q; if (nocons) e.vceWald = true; } else { e.chi2 = slopes ? 2 * (e.ll - e.ll0) : 0; e.chi2df = slopes; } if (!slopes) e.chi2 = NaN;
     this._cvDist = dist;
-    const rd = { exponential: 'exponential', weibull: 'weibull', lognormal: 'lognormal', loglogistic: 'loglogistic' }[dist], rhs = this.ceRhs(D), rc = rd && !R.rows.some(i => R.T0[i] > 0) && !AD ? 'm <- survival::survreg(survival::Surv(_t, _d) ~ ' + rhs + ', data = subset(df, _st == 1), dist = "' + rd + '")\nsummary(m)' + (ph ? '   # accelerated failure-time metric; the hazard metric is -b/scale' : '') : 'm <- flexsurv::flexsurvreg(survival::Surv(_t0, _t, _d) ~ ' + rhs + ', data = subset(df, _st == 1), dist = "' + ({ exponential: 'exp', weibull: aft ? 'weibull' : 'weibullPH', gompertz: 'gompertz', lognormal: 'lnorm', loglogistic: 'llogis', ggamma: 'gengamma' }[dist]) + '")\nm';
+    const rc = this.cvStregR(e, D, sp, st, R, { dist, aft, ph, AD, C, off, nocons, lvl });
     return this.cvFinish(s, e, rc, this.cvHead(st, get('noshow', 4) !== undefined));
   }
 
+  // R: streg's parameters from survreg (accelerated failure time; the hazard metric is -b/scale), or from flexsurv where survreg has no such model
+  cvStregR(e, D, sp, st, R, o) {
+    const { dist, ph, AD, C, off, nocons, lvl } = o, rhs = (nocons ? '0 + ' : '') + this.ceRhs(D) + (off ? ' + offset(' + this.cdRq(off) + ')' : ''), w = R.W ? ', weights = ' + this.cdRq(st.wv) : '', dat = this.cvSubR(sp.ifs), ld = { exponential: '', weibull: 'ln_p', gompertz: 'gamma', lognormal: 'lnsigma', loglogistic: 'lngamma', ggamma: 'lnsigma' }[dist], L = [], K = D.est.length, rob = C.on, ef = e.eform;
+    if (AD || rob && dist === 'ggamma') return '# in R: flexsurv::flexsurvreg() fits this model' + (AD ? '; its anc = list() takes the ancillary equation' : '; robust standard errors are not available there');
+    if (/^(exponential|weibull|lognormal|loglogistic)$/.test(dist) && !R.rows.some(i => R.T0[i] > 0)) {
+      L.push('m <- survival::survreg(survival::Surv(`_t`, `_d`) ~ ' + rhs + ', data = ' + dat + w + ', dist = "' + dist + '"' + (rob ? C.v ? ', cluster = ' + this.cdRq(C.v) : ', robust = TRUE' : '') + ', control = survival::survreg.control(rel.tolerance = 1e-12, maxiter = 100))', 'b <- coef(m); k <- length(b); s <- m$scale; V <- vcov(m)' + (rob ? (e.G && e.G[0] ? '; N <- ' + e.G[0] : '; N <- nrow(m$y)') + '; V <- V * N / (N - 1)' : ''));
+      if (dist === 'exponential') { if (ph) L.push('b <- -b   # the hazard metric'); }
+      else L.push(ph ? 'J <- rbind(cbind(-diag(k) / s, b / s), c(rep(0, k), -1)); b <- c(-b / s, ln_p = -log(s)); V <- J %*% V %*% t(J)   # the hazard metric is -b/scale' : dist === 'weibull' ? 'J <- diag(c(rep(1, k), -1)); b <- c(b, ln_p = -log(s)); V <- J %*% V %*% t(J)' : 'b <- c(b, ' + ld + ' = log(s))');
+      L.push('d <- as.data.frame(unclass(m$y)); w <- ' + (R.W ? 'm$weights' : '1') + '; ll <- m$loglik + sum(w * d[, 2] * d[, 1])   # Stata\'s log likelihood is that of ln(t)');
+      L.push('se <- sqrt(diag(V))');
+    } else { const fd = { exponential: 'exp', weibull: ph ? 'weibullPH' : 'weibull', gompertz: 'gompertz', lognormal: 'lnorm', loglogistic: 'llogis', ggamma: 'gengamma' }[dist], loc = { exp: 1, weibullPH: 2, weibull: 2, gompertz: 2, lnorm: 1, llogis: 2, gengamma: 1 }[fd], na = { exp: 0, gengamma: 2 }[fd], n = na === undefined ? 1 : na, anc = fd === 'exp' ? '' : fd === 'gengamma' ? '2, 3' : loc === 1 ? '2' : '1', sg = fd === 'llogis' ? '-' : '';
+      L.push('m <- flexsurv::flexsurvreg(survival::Surv(`_t0`, `_t`, `_d`) ~ ' + (rhs || '1') + ', data = ' + dat + w + ', dist = "' + fd + '")', 'j <- c(' + [loc, K > 1 ? (n + 2) + ':' + (n + K) : '', anc].filter(Boolean).join(', ') + ')   # the constant, the slopes, then the ancillary parameters', 'b <- m$res.t[j, "est"]; V <- vcov(m)[j, j]; k <- ' + K);
+      if (sg) L.push('b[k + 1] <- -b[k + 1]   # ln(gamma) is minus the log of the shape'); if (!ph && fd === 'exp') L.push('b <- -b'); L.push('ll <- m$loglik + sum(m$data$Y[, "status"] * log(m$data$Y[, "stop"]))   # Stata\'s log likelihood is that of ln(t)', 'se <- sqrt(diag(V))'); }
+    L.push(this.crTab('b', 'se', lvl, 0, ''));
+    if (ef) L.push(this.crTab('b[1:k]', 'se[1:k]', lvl, 0, ef === 'Haz. ratio' ? 'HR' : 'TR')); { const z = 'qnorm(' + (0.5 + lvl / 200) + ')', x = { weibull: 'p', lognormal: 'sigma', loglogistic: 'gamma', ggamma: 'sigma' }[dist]; if (x) L.push('a <- b[k + 1]; h <- ' + z + ' * se[k + 1]; rbind(' + x + ' = c(exp(a), exp(a) * se[k + 1], exp(a - h), exp(a + h))' + (dist === 'weibull' ? ', `1/p` = c(exp(-a), exp(-a) * se[k + 1], exp(-a - h), exp(-a + h))' : '') + ')'); }
+    const sl = D.est.filter(j => D.cols[j].parts.length).length, r2 = rob || nocons;
+    L.push(r2 && sl ? 'i <- ' + (nocons ? '1:k' : '2:k') + '; W <- sum(b[i] * solve(V[i, i], b[i])); c(ll = ll, Wald = W, p = pchisq(W, ' + sl + ', lower.tail = FALSE))' : sl ? 'll0 <- update(m, . ~ 1' + (off ? ' + offset(' + this.cdRq(off) + ')' : '') + ')$loglik; LR <- 2 * (m$loglik - ll0); '.replace('$loglik; LR', '$loglik' + '; LR') + 'c(ll = ll, LR = LR[length(LR)], p = pchisq(LR[length(LR)], ' + sl + ', lower.tail = FALSE))' : 'c(ll = ll)');
+    L.push('with(subset(df, `_st` == 1), c(failures = sum(`_d`), at_risk = sum(`_t` - `_t0`)))'); return L.join('\n');
+  }
   // ---------- after stcox and streg ----------
   cvPredict(s) {
     const e = this._ceE; let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }

@@ -38,6 +38,51 @@
     const L = []; for (const v of new Set(vs)) { const s = this.ctSplit && this.ctSplit(v); if (!s) continue; let r = ''; try { r = this.ctRx(this.ctOps(s.op), s.v); } catch (er) { r = ''; } L.push(r ? 'df$' + this.cdRq(v) + ' <- with(df, ' + r + ')' : '# make the column ' + v + ' first'); }
     return L.length ? L.join('\n') + '\n' : '';
   }
+  // the rows of a time-series command, in time order: d holds the time variable and the columns named; at: the period of each row, from 1
+  crSer(names, sp, at) {
+    const ts = this.ctNeed(), q = this.cdRq(ts.t), c = ts.d / (this.ctDateNum(ts.t) && /^%tc$/i.test(this.ctKind(ts.fmt)) ? 1000 : 1), src = sp.ifs ? 'subset(df, ' + this.ckRCond(sp.ifs) + ')' : 'df', inm = sp.inm ? '[' + (sp.inm.lo || 1) + ':' + (sp.inm.hi || 'nrow(df)') + ', ]' : '';
+    return this.crTs(names) + 'd <- na.omit(' + src + inm + '[' + this.crNames2([...new Set([ts.t, ...names])]) + ']); d <- d[order(d$' + q + '), ]; t <- as.numeric(d$' + q + ')' + (at ? '; at <- round((t - min(t)) / ' + this.crNum(c) + ') + 1' : '');
+  }
+  crNames2(v) { return 'c(' + v.map(x => JSON.stringify(x)).join(', ') + ')'; }
+  crStep() { const ts = this.ctNeed(); return this.crNum(ts.d / (this.ctDateNum(ts.t) && /^%tc$/i.test(this.ctKind(ts.fmt)) ? 1000 : 1)); }
+  crPrais(D, sp, o) {
+    const nm = [...new Set(D.cols.flatMap(c => (c.parts || []).map(p => p.v)))], it = o.nolog ? '' : '; cat("rho =", round(rho, 4), "\\n")';
+    return this.crSer([D.dep, ...nm], sp) + '\n' + ['y <- d$' + this.cdRq(D.dep) + '; X <- model.matrix(~ ' + (o.nocons ? '0 + ' : '') + this.ceRhs(D) + ', d); n <- nrow(X); s0 <- c(TRUE, diff(t) > ' + this.crStep() + ' * 1.0000001)   # s0: where the series starts, and starts again after a gap',
+      o.corc ? 'g <- function(r, Z) (Z - r * rbind(0, Z[-n, , drop = FALSE]))[!s0, , drop = FALSE]   # the Cochrane–Orcutt transformation' : 'g <- function(r, Z) { W <- Z - r * rbind(0, Z[-n, , drop = FALSE]); W[s0, ] <- sqrt(1 - r^2) * Z[s0, ]; W }   # the Prais–Winsten transformation',
+      'rho <- 0; for (i in 1:' + (o.two ? 1 : o.maxit + 1) + ') { b <- if (i == 1) qr.coef(qr(X), y) else qr.coef(qr(g(rho, X)), g(rho, cbind(y))); e <- drop(y - X %*% b); r <- sum((e[-1] * e[-n])[!s0[-1]]) / sum((e[-n]^2)[!s0[-1]]); z <- abs(r - rho); rho <- r' + it + '; if (z < ' + this.crNum(o.tol) + ') break }',
+      'm <- lm(g(rho, cbind(y)) ~ 0 + g(rho, X)); names(m$coefficients) <- colnames(X); e <- drop(y - X %*% qr.coef(qr(X), y)); u <- residuals(m)', this.crTab('coef(m)', 'sqrt(diag(vcov(m)))', o.lvl, o.dfR, ''),
+      'Y <- g(rho, cbind(y)); R <- sum(u^2); T <- sum(' + (o.nocons ? 'Y^2' : '(Y - mean(Y))^2') + '); F <- (T - R) / ' + o.dfM + ' / (R / ' + o.dfR + ')', 'rbind(Model = c(SS = T - R, df = ' + o.dfM + ', MS = (T - R) / ' + o.dfM + '), Residual = c(R, ' + o.dfR + ', R / ' + o.dfR + '), Total = c(T, ' + (o.dfM + o.dfR) + ', T / ' + (o.dfM + o.dfR) + '))',
+      'c(n = length(Y), F = F, p = pf(F, ' + o.dfM + ', ' + o.dfR + ', lower.tail = FALSE), R2 = 1 - R / T, adjR2 = 1 - (R / T) * ' + (o.dfM + o.dfR) + ' / ' + o.dfR + ', RMSE = sqrt(R / ' + o.dfR + '), rho = rho)', 's2 <- ' + (o.corc ? 's0[which(!s0) - 1]' : 's0') + '; c(DW = sum(diff(e)[!s0[-1]]^2) / sum(e^2), DW_transformed = sum(diff(u)[!s2[-1]]^2) / sum(u^2))'].join('\n');
+  }
+  crDf(sp, dn, names, o) {
+    const ts = this.ctNeed(), vs = names.filter(n => !/^_/.test(n)), tr = names.includes('_trend'), q = this.cdRq(ts.t), P = { n: [-1.04, [0.6344, 1.2378, 0.032496], [0.4797, 0.93557, -0.06999, 0.033066]], c: [-1.61, [2.1659, 1.4412, 0.038269], [1.7339, 0.93202, -0.12745, -0.010368]], ct: [-2.89, [3.2512, 1.6047, 0.049588], [2.5261, 0.61654, -0.37956, -0.060285]] }[o.kind], c = o.Zt <= P[0] ? P[1] : P[2];
+    return this.crTs([dn, ...vs]) + (tr ? 'df$trend <- match(df$' + q + ', sort(unique(df$' + q + '))) - 1\n' : '') + ['m <- lm(' + dn + ' ~ ' + [...(o.nocons ? ['0'] : []), ...vs, ...(tr ? ['trend'] : [])].join(' + ') + ', data = ' + (sp.ifs ? 'subset(df, ' + this.ckRCond(sp.ifs) + ')' : 'df') + '); z <- coef(summary(m))[' + JSON.stringify(vs[0]) + ', "t value"]',
+      o.drift ? 'c(n = nobs(m), `Z(t)` = z, qt(c(`1%` = .01, `5%` = .05, `10%` = .1), df.residual(m)), p = pt(z, df.residual(m)))' : 'c(n = nobs(m), `Z(t)` = z, ' + ['1%', '5%', '10%'].map((l, j) => '`' + l + '` = ' + this.crNum(+o.cv[j].toFixed(3))).join(', ') + (o.nocons ? '' : ', p = pnorm(sum(c(' + c.join(', ') + ') * z^(0:' + (c.length - 1) + ')))') + ')   # critical values: Fuller (1976), interpolated at this n' + (o.nocons ? '' : '; p: MacKinnon (1994)'), ...(o.reg ? [this.crTab('coef(m)', 'sqrt(diag(vcov(m)))', 95, 0, '').replace(/pnorm\(-abs\(b \/ s\)\)/, 'pt(-abs(b / s), df.residual(m))').replace(/qnorm\(([\d.]+)\)/g, 'qt($1, df.residual(m))')] : [])].join('\n');
+  }
+  crCg(v, sp, K, yw) {
+    return this.crSer([v], sp, true) + '\n' + ['x <- rep(NA, max(at)); x[at] <- d$' + this.cdRq(v) + '; n <- nrow(d); N <- length(x); u <- x - mean(x, na.rm = TRUE); K <- ' + K, 'AC <- sapply(1:K, function(k) sum(u[-(1:k)] * u[1:(N - k)], na.rm = TRUE) / sum(u^2, na.rm = TRUE)); Q <- n * (n + 2) * cumsum(AC^2 / (n - 1:K))',
+      yw ? 'PAC <- sapply(1:K, function(k) solve(toeplitz(c(1, AC[seq_len(k - 1)])), AC[1:k])[k])' : 'PAC <- sapply(1:K, function(k) { Z <- na.omit(embed(x, k + 1)); if (nrow(Z) > k + 1) lm.fit(cbind(1, Z[, -1]), Z[, 1])$coefficients[[k + 1]] else NA })', 'cbind(lag = 1:K, AC, PAC, Q, p = pchisq(Q, 1:K, lower.tail = FALSE))'].join('\n');
+  }
+  crArima(sp, y, xs, o) {
+    const p = Math.max(0, ...o.arL), q = Math.max(0, ...o.maL), kb = xs.length + (o.nocons ? 0 : 1), na = o.arL.length, nm = o.maL.length, P = kb + na + nm + 1, c = v => v.length ? 'c(' + v.join(', ') + ')' : 'numeric()', full = p === na && q === nm, r2 = v => String(+(+v).toPrecision(2)), slot = (L, m, at) => Array.from({ length: m }, (_, j) => L.includes(j + 1) ? 'th[' + (at + L.indexOf(j + 1) + 1) + ']' : '0');
+    const fx = full ? '' : ', transform.pars = FALSE, fixed = ' + c([...Array.from({ length: p }, (_, j) => o.arL.includes(j + 1) ? 'NA' : '0'), ...Array.from({ length: q }, (_, j) => o.maL.includes(j + 1) ? 'NA' : '0'), ...Array(kb).fill('NA')]);
+    const cf = [...(xs.length ? [(o.nocons ? p + q + 1 : p + q + 2) + ':' + (p + q + kb)] : []), ...(o.nocons ? [] : [p + q + 1]), ...o.arL, ...o.maL.map(l => p + l)], nms = [...xs, ...(o.nocons ? [] : ['_cons']), ...o.arL.map(l => 'ar.L' + l), ...o.maL.map(l => 'ma.L' + l), 'sigma'], W = [...Array(P - 1).keys()].filter(j => o.nocons || j !== kb - 1).map(j => j + 1);
+    return this.crSer([y, ...xs], sp, true) + '\n' + ['N <- max(at); y <- rep(NA, N); y[at] <- d$' + this.cdRq(y) + (xs.length ? '; X <- matrix(NA, N, ' + xs.length + '); X[at, ] <- as.matrix(d[' + this.crNames2(xs) + '])' : ''),
+      'm <- arima(y, order = c(' + p + ', 0, ' + q + ')' + (xs.length ? ', xreg = X' : '') + (o.nocons ? ', include.mean = FALSE' : '') + fx + (nm && o.th ? ', init = ' + c([...Array.from({ length: p }, (_, j) => o.arL.includes(j + 1) ? r2(o.th[kb + o.arL.indexOf(j + 1)]) : '0'), ...Array.from({ length: q }, (_, j) => o.maL.includes(j + 1) ? r2(o.th[kb + na + o.maL.indexOf(j + 1)] * 0.99) : '0'), ...(o.nocons ? [] : [r2(o.th[kb - 1])]), ...xs.map((_, j) => r2(o.th[j]))]) : '') + ', method = "ML", optim.control = list(reltol = 1e-15, maxit = 1000))', 'th <- setNames(c(coef(m)[' + c(cf) + '], sqrt(m$sigma2)), ' + this.crNames2(nms) + ')',
+      '# the log likelihood of each period, for ' + (o.vo === 'opg' ? 'Stata\'s default standard errors (the outer product of the gradients; arima() has the inverse Hessian)' : 'the observed information'), 'f <- function(th) { phi <- ' + c(slot(o.arL, p, kb)) + '; tht <- ' + c(slot(o.maL, q, kb + na)) + '; g <- makeARIMA(phi, tht, numeric())$Pn[1, 1] * ARMAacf(phi, tht, N - 1)',
+      '  U <- chol(toeplitz(as.numeric(g))[at, at]); z <- backsolve(U, y[at]' + (kb ? ' - ' + (xs.length ? 'X[at, , drop = FALSE] %*% th[1:' + xs.length + ']' : '') + (o.nocons ? '' : (xs.length ? ' - ' : '') + 'th[' + kb + ']') : '') + ', transpose = TRUE) / th[' + P + ']; drop(dnorm(z, log = TRUE)) - log(diag(U) * th[' + P + ']) }',
+      ...(o.sing ? [] : ['for (i in 1:4) th <- th - solve(numDeriv::hessian(function(z) sum(f(z)), th), numDeriv::grad(function(z) sum(f(z)), th))   # to the exact maximum: optim() stops a little before it']),
+      o.vo === 'opg' ? 'G <- sapply(seq_along(th), function(j) { h <- numeric(length(th)); h[j] <- 1e-5 * max(1, abs(th[j])); (f(th + h) - f(th - h)) / (2 * h[j]) }); V <- solve(crossprod(G))' : 'V <- solve(-numDeriv::hessian(function(z) sum(f(z)), th))', this.crTab('th', 'sqrt(diag(V))', o.lvl, 0, ''),
+      ...(W.length ? ['j <- ' + c(W) + '; W <- sum(th[j] * solve(V[j, j], th[j])); c(n = nrow(d), ll = sum(f(th)), Wald = W, p = pchisq(W, ' + W.length + ', lower.tail = FALSE))'] : ['c(n = nrow(d), ll = sum(f(th)))'])].join('\n');
+  }
+  crVar(sp, Y, X, o) {
+    const q = v => this.cdRq(v);
+    return this.crSer([...Y, ...X], sp) + '\n' + ['m <- lm(cbind(' + Y.map(q).join(', ') + ') ~ ' + [...(o.nocons ? ['0'] : []), ...X.map(q)].join(' + ') + ', data = d); b <- coef(m); E <- residuals(m); n <- nrow(E); k <- nrow(b); K <- ncol(b); S <- crossprod(E) / n; Z <- solve(crossprod(model.matrix(m)))' + (o.dfk ? ' * n / (n - k)   # dfk: the small-sample divisor' : ''),
+      'll <- -n / 2 * (K * (log(2 * pi) + 1) + log(det(S))); p <- k * K; c(n = n, ll = ll, FPE = det(S) * ((n + k) / (n - k))^K, `Det(Sigma)` = det(S), AIC = (-2 * ll + 2 * p) / n, HQIC = (-2 * ll + 2 * log(log(n)) * p) / n, SBIC = (-2 * ll + log(n) * p) / n)',
+      'i <- ' + (o.nocons ? '1:k' : '2:k') + '; for (j in 1:K) { V <- S[j, j] * Z; s <- sqrt(diag(V)); a <- b[, j]; W <- sum(a[i] * solve(V[i, i], a[i]))' + (o.small ? ' / length(i)' : '') + '; y <- model.response(model.frame(m))[, j]; cat("\\n", colnames(b)[j], "\\n")',
+      '  print(c(RMSE = sqrt(sum(E[, j]^2) / (n - k)), R2 = 1 - sum(E[, j]^2) / sum(' + (o.nocons ? 'y^2' : '(y - mean(y))^2') + '), ' + (o.small ? 'F = W, p = pf(W, length(i), n - k, lower.tail = FALSE)' : 'chi2 = W, p = pchisq(W, length(i), lower.tail = FALSE)') + '))',
+      '  h <- ' + (o.small ? 'qt(' : 'qnorm(') + this.crNum(0.5 + o.lvl / 200) + (o.small ? ', n - k' : '') + ') * s; print(cbind(b = a, SE = s, ' + (o.small ? 't' : 'z') + ' = a / s, p = 2 * ' + (o.small ? 'pt(-abs(a / s), n - k)' : 'pnorm(-abs(a / s))') + ', lower = a - h, upper = a + h)) }'].join('\n');
+  }
   // estimates b with standard errors s as Stata's table has them: the statistic, its p-value and the confidence limits
   crTab(b, s, lvl, df, ef) {
     const h = this.crNum(0.5 + lvl / 200), q = df > 0 ? 'qt(' + h + ', ' + this.crNum(df) + ')' : 'qnorm(' + h + ')', p = df > 0 ? '2 * pt(-abs(b / s), ' + this.crNum(df) + ')' : '2 * pnorm(-abs(b / s))';
@@ -113,11 +158,24 @@
   // quietly and capture: of the R code of the commands that printed nothing, the statements that change the data, keep a model or load
   // a package; the ones that only print are left out
   crQuiet(L, notes) {
-    const out = []; (notes || []).forEach(n => { if (n.r) out.push(n.r); }); const tmp = /^(a|k|b|s|D|P|LR|ll|ll0|W|i|h|w|R|m0|mp|d0|tb)$/;
+    const out = []; (notes || []).forEach(n => { if (n.r) out.push(n.r); }); const tmp = /^(a|k|b|s|t|d|D|P|LR|ll|ll0|W|i|j|h|w|x|n|r|z|f|u|e|o|ok|t0|R|N|G|X|Z|S|J|K|O|E|se|th|m0|mp|d0|tb|mf)$/;
     for (const d of L) { let t = ''; try { t = this.cmdText(d, 'r') || ''; } catch (er) { t = ''; } if (!t || /^#[^\n]*$/.test(t)) continue;
-      const st = this.crSplit(t), last = st.reduce((q, x, j) => /^(m|V) <- /.test(x) || /^names\(m\$/.test(x) ? j : q, -1);
-      st.forEach((x, j) => { const as = /^`?([\w.]+)`?((?:\$|\[)[^\n]*?)? <- /.exec(x); if (/^(library|options|set\.seed|names\(|levels\(|attr\(|dimnames\(|rm\(|for \()/.test(x) && !/^for \(.*print\(/.test(x) || as && (j <= last || !(as[1] && !as[2] && tmp.test(as[1])))) out.push(x); }); }
+      const st = this.crSplit(t), last = st.reduce((q, x, j) => /^(m|V) <- /.test(x) || /^names\(m\$/.test(x) ? j : q, -1), keep = []; let later = '';
+      for (let j = st.length - 1; j >= 0; j--) { const x = st[j], as = /^`?([\w.]+)`?((?:\$|\[)[^\n]*?)? <- /.exec(x), own = as && !as[2] && tmp.test(as[1]) && !(j <= last && /^(m|V)$/.test(as[1]));
+        if (/^(library|options|set\.seed|rm\(|for \()/.test(x) && !/^for \([\s\S]*(print|cat)\(/.test(x) || (as ? !own || new RegExp('(^|[^\\w.$])' + as[1].replace(/\./g, '\\.') + '([^\\w.(]|$)').test(later) : /^(names|levels|attr|dimnames|colnames)\([^\n]*\) ?(\[[^\n]*\] ?)?<- /.test(x))) { keep.unshift(x); later += '\n' + x; } }
+      out.push(...keep); }
     return out.join('\n');
+  }
+  // the lags a typed command names (list L.y, summarize D.y …), made as columns first when its R code uses them
+  crLags(t, st) {
+    if (!t || !this.ctSplit || !/\b[LFDS]\d*(?:[LFDS]\d*)*\.\w/i.test(String(st || '')) || !/^(?!\s*#)/.test(t)) return t; let x = String(t); const got = new Set(), NM = new Set((this._raw && this._raw.names) || []);
+    x = x.replace(/\b((?:[LFDS]\d*)+)([._])([A-Za-z]\w*)\b/g, (m, op, dot, v) => { if (!NM.has(v) || NM.has(m) || !this.ctOps(op)) return m; const nm = op + '.' + v; if (x.includes('df$' + nm + ' <- ')) return m; got.add(nm); return nm; });
+    if (!got.size) return t; let pre = ''; try { pre = this.crTs([...got]); } catch (er) { return t; } return pre + x;
+  }
+  // names that R reads only in backticks: a leading underscore (_t, _merge) or one of R's own words (function, for) used as a column
+  crNames(t) {
+    const rw = /^(if|else|repeat|while|function|for|in|next|break|TRUE|FALSE|NULL|Inf|NaN|NA)$/, own = new Set(((this._raw && this._raw.names) || []).filter(n => rw.test(n))); if (!own.size && !/(^|[^\w.`])_\w/.test(t)) return t;
+    return String(t).replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`|#[^\n]*)|([A-Za-z_.][\w.]*)(\s*\()?/g, (m, q, w, par, at, all) => q !== undefined ? m : w[0] === '_' ? (w === '_n' ? 'seq_len(nrow(df))' : w === '_N' ? 'nrow(df)' : '`' + w + '`') + (par || '') : own.has(w) && !par && !(w === 'in' && /for \(\w+ $/.test(all.slice(0, at))) && !(/^(TRUE|FALSE|NA|NULL|else|next|break|Inf|NaN)$/.test(w) && !/[$~]\s*$/.test(all.slice(0, at))) ? '`' + w + '`' : m);
   }
   // the statements of R code (brackets and quotes balanced), comments dropped
   crSplit(t) {
@@ -181,4 +239,58 @@
   }
   // the rows of the last model as R code: the complete rows of its variables ('' when that is not what they are)
   crRowsOf(e) { const L0 = this._ceSampE; this._ceSampE = e; try { return this.xdSampleR(); } catch (er) { return ''; } finally { this._ceSampE = L0; } }
+  // ---------- describing data: summarize, mean, tabstat, correlate and the tables, with the numbers Stata prints ----------
+  // the weighted parts: w is the weight column; n counts rows with analytic weights and sums them with frequency weights
+  crW(wv, wt) { return wv ? { w: 'df$' + this.cdRq(wv), n: wt === 'fw' ? 'sum(w)' : 'length(x)' } : null; }
+  crCols(vs) { return 'df[c(' + vs.map(v => JSON.stringify(v)).join(', ') + ')]'; }
+  crSummarize(vars, T, wv, wt) {
+    const num = vars.filter(v => this.cdNum(v) || /^[LFDS]\d*\w*\./.test(v)), txt = vars.filter(v => !num.includes(v)), W = this.crW(wv, wt), note = txt.length ? '\n# text, so without statistics: ' + txt.join(', ') : '';
+    if (!num.length) return 'summary(' + this.crCols(vars) + ')';
+    if (T && T.detail) return num.map(v => this.crDetail('df$' + this.cdRq(v), W)).join('\n') + note;
+    if (!W) return 't(sapply(' + this.crCols(num) + ', function(x) { x <- as.numeric(x[!is.na(x)]); c(n = length(x), mean = mean(x), sd = sd(x), min = min(x), max = max(x)) }))' + note;
+    return 't(sapply(' + this.crCols(num) + ', function(x) { w <- ' + W.w + '; i <- !is.na(x) & !is.na(w) & w > 0; x <- as.numeric(x[i]); w <- w[i]; n <- ' + W.n + '; m <- sum(w * x) / sum(w)\n  c(n = n, weight = sum(w), mean = m, sd = sqrt(sum(w * (x - m)^2) / sum(w) * n / (n - 1)), min = min(x), max = max(x)) }))' + note;
+  }
+  crDetail(x, W) {
+    const p = 'c(.01, .05, .1, .25, .5, .75, .9, .95, .99)';
+    return W ? 'x <- as.numeric(' + x + '); w <- ' + W.w + '; i <- which(!is.na(x) & !is.na(w) & w > 0); i <- i[order(x[i])]; x <- x[i]; w <- w[i]; n <- ' + W.n + '; m <- sum(w * x) / sum(w)\nsapply(' + p + ', function(p) { C <- cumsum(w); P <- p * sum(w); j <- which(C > P * (1 + 1e-12))[1]; if (j > 1 && abs(C[j - 1] - P) < 1e-9 * P) (x[j - 1] + x[j]) / 2 else x[j] })   # percentiles 1 5 10 25 50 75 90 95 99\nrbind(smallest = head(x, 4), largest = tail(x, 4))\nh <- function(k) sum(w * (x - m)^k) / sum(w); v <- h(2) * n / (n - 1); c(n = n, weight = sum(w), mean = m, sd = sqrt(v), variance = v, skewness = h(3) / h(2)^1.5, kurtosis = h(4) / h(2)^2)'
+      : 'x <- sort(as.numeric(' + x + ')); n <- length(x); m <- mean(x)\nquantile(x, ' + p + ', type = 2)\nrbind(smallest = head(x, 4), largest = tail(x, 4))\nc(n = n, mean = m, sd = sd(x), variance = var(x), skewness = mean((x - m)^3) / mean((x - m)^2)^1.5, kurtosis = mean((x - m)^4) / mean((x - m)^2)^2)';
+  }
+  crMeans(vars, ov, wv, wt, lvl, tot) {
+    const cs = [...new Set([...vars, ...ov, ...(wv ? [wv] : [])])], pw = wv && wt === 'pw', fw = wv && wt === 'fw', w = wv ? 'd$' + this.cdRq(wv) : 'rep(1, nrow(d))';
+    const se = tot ? (fw ? 'z <- y * i; s <- sqrt(n / (n - 1) * sum(w * (z - sum(w * z) / n)^2))' : 's <- sqrt(n * var(w * y * i))') : pw ? 's <- sqrt(n / (n - 1) * sum((w * i * (y - m))^2)) / sum(w * i)' : 's <- sqrt(sum(w * i * (y - m)^2) / (' + (fw ? 'sum(w * i)' : 'sum(i)') + ' - 1) / sum(w * i))';
+    return ['d <- na.omit(' + this.crCols(cs) + '); w <- ' + w + '; n <- ' + (fw ? 'sum(w)' : 'nrow(d)') + '; g <- ' + (ov.length ? 'interaction(d[c(' + ov.map(v => JSON.stringify(v)).join(', ') + ')], drop = TRUE, lex.order = TRUE)' : 'factor(rep("all", nrow(d)))') + '; n',
+      'for (v in c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')) { cat(v, "\\n"); print(t(sapply(levels(g), function(k) { y <- as.numeric(d[[v]]); i <- g == k; m <- ' + (tot ? 'sum(w * y * i)' : 'sum(w * y * i) / sum(w * i)') + '; ' + se, '  h <- qt(' + this.crNum(0.5 + lvl / 200) + ', n - 1) * s; c(' + (tot ? 'total' : 'mean') + ' = m, SE = s, lower = m - h, upper = m + h) }))) }'].join('\n');
+  }
+  crTabstat(vars, O, wv, wt) {
+    const st = { mean: 'mean = m', sd: 'sd = sqrt(v)', n: 'N = n', count: 'N = n', sum: 'sum = sum(w * x)', min: 'min = min(x)', max: 'max = max(x)', range: 'range = max(x) - min(x)', var: 'variance = v', variance: 'variance = v', cv: 'cv = sqrt(v) / m', semean: 'se = sqrt(v / n)', median: 'p50 = q(.5)', iqr: 'iqr = q(.75) - q(.25)', skewness: 'skewness = h(3) / h(2)^1.5', kurtosis: 'kurtosis = h(4) / h(2)^2' };
+    const want = String(O.statistics || O.stats || 'mean').toLowerCase().split(/[\s,]+/).filter(Boolean).flatMap(x => x === 'q' ? ['p25', 'p50', 'p75'] : [x]).map(x => st[x] || /^p\d+$/.test(x) ? x : Object.keys(st).find(k => k.startsWith(x)) || 'mean'), L = want.map(x => st[x] || x + ' = q(' + Number(x.slice(1)) / 100 + ')'), by = O.by ? this.cxVarFind(String(O.by).trim()) : '', need = r => L.some(l => r.test(l));
+    const body = ['i <- !is.na(x) & !is.na(w); x <- as.numeric(x[i]); w <- w[i]; n <- ' + (wt === 'fw' ? 'sum(w)' : 'length(x)'), ...(need(/\bm\b|\bv\b|h\(/) ? ['m <- sum(w * x) / sum(w)'] : []), ...(need(/h\(/) || need(/\bv\b/) ? ['h <- function(k) sum(w * (x - m)^k) / sum(w)'] : []), ...(need(/\bv\b/) ? ['v <- h(2) * n / (n - 1)'] : [])].join('; '), qf = need(/q\(/) ? (wv ? '\n  q <- function(p) { o <- order(x); C <- cumsum(w[o]); P <- p * sum(w); j <- which(C > P * (1 + 1e-12))[1]; if (j > 1 && abs(C[j - 1] - P) < 1e-9 * P) (x[o][j - 1] + x[o][j]) / 2 else x[o][j] }' : '\n  q <- function(p) quantile(x, p, type = 2, names = FALSE)') : '';
+    const cs = 'c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')', src = O.casewise || by ? 'd <- ' + (by && !O.missing ? 'df[!is.na(df$' + this.cdRq(by) + '), ]' : 'df') + (O.casewise ? '; d <- d[complete.cases(d[' + cs + ']), ]' : '') + '\n' : '', D = src ? 'd' : 'df', wd = z => wv ? z + '$' + this.cdRq(wv) : 'rep(1, nrow(' + z + '))';
+    return 's <- function(x, w) { ' + body + qf + '\n  c(' + L.join(', ') + ') }\n' + src + (by ? 'by(d, ' + (O.missing ? 'addNA(factor(d$' + this.cdRq(by) + '))' : 'd$' + this.cdRq(by)) + ', function(z) print(sapply(z[' + cs + '], s, ' + wd('z') + '))) -> r\n' : '') + (by && O.nototal ? '' : 'sapply(' + D + '[' + cs + '], s, ' + wd(D) + ')' + (by ? '   # total' : ''));
+  }
+  crCorrelate(vars, T, wv, wt, pair) {
+    const W = !!wv, dd = pair && !(T.listwise || T.casewise) && !W ? 'd <- ' + this.crCols(vars) : 'd <- na.omit(' + this.crCols([...vars, ...(W ? [wv] : [])]) + ')';
+    if (W) return dd + '; w <- d[[' + JSON.stringify(wv) + ']]; X <- as.matrix(d[c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')]); n <- ' + (wt === 'fw' ? 'sum(w)' : 'nrow(d)') + '; V <- cov.wt(X, w, method = "ML")$cov * n / (n - 1); n\n' + (T.covariance ? 'V' : 'cov2cor(V)') + (pair && T.sig ? '\nr <- cov2cor(V); 2 * pt(-abs(r) * sqrt((n - 2) / (1 - r^2)), n - 2)' : '');
+    if (!pair) return dd + '; nrow(d)\n' + (T.means ? 't(sapply(d, function(x) c(mean = mean(x), sd = sd(x), min = min(x), max = max(x))))\n' : '') + (T.covariance ? 'cov(d)' : 'cor(d)');
+    const m = vars.length * (vars.length - 1) / 2, sg = T.sig || T.star || T.print || T.bonferroni || T.sidak;
+    return dd + '; r <- cor(d, use = "pairwise.complete.obs"); r' + (T.obs || sg ? '\nn <- crossprod(!is.na(d))' + (T.obs ? '; n   # the rows of each pair' : '') : '') + (sg ? '\np <- 2 * pt(-abs(r) * sqrt((n - 2) / (1 - r^2)), n - 2)' + (T.bonferroni ? '; p <- pmin(p * ' + m + ', 1)   # Bonferroni' : T.sidak ? '; p <- 1 - (1 - p)^' + m + '   # Sidak' : '') + '\nround(p, 4)' : '');
+  }
+  crTab1(v, T, wv, wt) {
+    const x = 'df$' + this.cdRq(v), na = T.missing ? ', useNA = "ifany"' : '', w = 'df$' + this.cdRq(wv || '');
+    return (wv ? 'n <- tapply(' + w + ', ' + (T.missing ? 'addNA(factor(' + x + '), ifany = TRUE)' : x) + ', sum, na.rm = TRUE)' + (wt === 'aw' ? '; n <- n * sum(!is.na(' + w + ')' + (T.missing ? '' : ' & !is.na(' + x + ')') + ') / sum(n)   # analytic weights: rescaled to the number of rows' : '') : 'n <- table(' + x + na + ')') + (T.sort ? '; n <- sort(n, decreasing = TRUE)' : '') + '\nn <- c(n); cbind(Freq = n, Percent = 100 * n / sum(n), Cum = 100 * cumsum(n) / sum(n)); sum(n)';
+  }
+  crTab2(a, b, T, wv, wt) {
+    const q = v => 'df$' + this.cdRq(v), na = T.missing ? ', useNA = "ifany"' : '', L = ['n <- ' + (wv ? 'unclass(xtabs(' + this.cdRq(wv) + ' ~ ' + this.cdRq(a) + ' + ' + this.cdRq(b) + ', data = df' + (T.missing ? ', addNA = TRUE' : '') + '))' + (wt === 'aw' ? '; n <- n * sum(complete.cases(' + this.crCols([a, b, wv]) + ')) / sum(n)' : '') : 'table(' + q(a) + ', ' + q(b) + na + ')') + '; N <- sum(n)'], z = [];
+    if (!T.nofreq) L.push('m <- addmargins(n); m'); else if (T.row || T.column || T.cell) L.push('m <- addmargins(n)'); if (T.row) L.push('100 * m / m[, ncol(m)]   # row percentages'); if (T.column) L.push('100 * sweep(m, 2, m[nrow(m), ], "/")   # column percentages'); if (T.cell) L.push('100 * m / N   # cell percentages');
+    if (T.chi2 || T.lrchi2 || T.v || T.all || T.expected || T.cchi2 || T.clrchi2) L.push('e <- outer(rowSums(n), colSums(n)) / N; k <- (nrow(n) - 1) * (ncol(n) - 1)' + (T.expected ? '; e' : '') + (T.cchi2 ? '; (n - e)^2 / e' : ''));
+    if (T.chi2 || T.all) L.push('X <- sum((n - e)^2 / e); c(chi2 = X, df = k, p = pchisq(X, k, lower.tail = FALSE))'); if (T.lrchi2 || T.all) L.push('X <- 2 * sum(n * log(n / e), na.rm = TRUE); c(LRchi2 = X, df = k, p = pchisq(X, k, lower.tail = FALSE))');
+    if (T.v || T.all) L.push('X <- sum((n - e)^2 / e); if (all(dim(n) == 2)) (n[1, 1] * n[2, 2] - n[1, 2] * n[2, 1]) / sqrt(prod(rowSums(n), colSums(n))) else sqrt(X / (N * (min(dim(n)) - 1)))   # Cramér\'s V');
+    if (T.gamma || T.taub || T.all) L.push('r <- row(n); s <- col(n); C <- D <- n * 0; for (i in seq_len(nrow(n))) for (j in seq_len(ncol(n))) { C[i, j] <- sum(n[(r < i & s < j) | (r > i & s > j)]); D[i, j] <- sum(n[(r < i & s > j) | (r > i & s < j)]) }; P <- sum(n * C); Q <- sum(n * D)');
+    if (T.gamma || T.all) L.push('c(gamma = (P - Q) / (P + Q), ASE = 4 * sqrt(sum(n * (Q * C - P * D)^2)) / (P + Q)^2)'); if (T.taub || T.all) L.push('a <- N^2 - sum(rowSums(n)^2); b <- N^2 - sum(colSums(n)^2); w <- sqrt(a * b); t <- (P - Q) / w; v <- outer(rowSums(n) * b, colSums(n) * a, "+"); c(taub = t, ASE = sqrt(sum(n * (2 * w * (C - D) + t * v)^2) - N^3 * t^2 * (a + b)^2) / w^2)');
+    if (T.exact) L.push('p <- fisher.test(n)$p.value; c(exact = p' + ', one_sided = if (all(dim(n) == 2)) min(fisher.test(n, alternative = "less")$p.value, fisher.test(n, alternative = "greater")$p.value))'); return L.join('\n');
+  }
+  crTabSum(y, vs, wv, wt) {
+    const f = wv ? 's <- function(z) { x <- z$' + this.cdRq(y) + '; w <- z$' + this.cdRq(wv) + '; n <- ' + (wt === 'fw' ? 'sum(w)' : 'length(x)') + '; m <- sum(w * x) / sum(w); c(mean = m, sd = sqrt(sum(w * (x - m)^2) / sum(w) * n / (n - 1)), n = ' + (wt === 'fw' ? 'n' : 'sum(w)') + ', obs = length(x)) }' : 's <- function(z) c(mean = mean(z$' + this.cdRq(y) + '), sd = sd(z$' + this.cdRq(y) + '), n = nrow(z))', g = vs.map(v => 'd$' + this.cdRq(v));
+    return 'd <- na.omit(' + this.crCols([y, ...vs, ...(wv ? [wv] : [])]) + '); ' + f + '\nt(sapply(split(d, ' + (g.length > 1 ? 'interaction(' + g.join(', ') + ', drop = TRUE, lex.order = TRUE)' : g[0]) + '), s))' + (g.length > 1 ? '\n' + g.map(x => 't(sapply(split(d, ' + x + '), s))').join('; ') + '   # the totals' : '') + '\ns(d)';
+  }
   // GM26 console R code end
