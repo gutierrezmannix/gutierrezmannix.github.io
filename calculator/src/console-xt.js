@@ -413,7 +413,7 @@
     if (!e || e.cmd !== 'xtreg' || !e.xt) throw new Error('last estimates not found\n(xtreg alone shows the last xtreg model again; type the model:  xtreg y x1 x2, fe)');
     for (const o of OL) { if (/^l(e(v(el?)?)?)?$/.test(o.k)) { const v = Number(o.v); if (!(v >= 10 && v <= 99.99)) throw new Error('level() takes a confidence level between 10 and 99.99'); continue; } if (o.k === 'eform' || o.k === e.xt.model || o.k === 'nolog' || /^nohead/.test(o.k) || e.xt.model === 'cre' && o.k === 'nomeans') continue; throw new Error(/^(fe|re|be|mle|cre|pa)$/.test(o.k) ? 'last estimates not found\n(the last model is xtreg, ' + e.xt.model + '; type the variables to fit xtreg, ' + o.k + ')' : 'option ' + o.k + (o.v === true ? '' : '()') + ' not allowed'); }
     const text = this.ceShow({ ...e, eform: '', notes: [], nomeans: e.nomeans || OL.some(o => o.k === 'nomeans') }, OL).join('\n');   // the notes belong to the fit
-    return this.ceDone(s, text, e.rcode, e.title);
+    return this.ceDone(s, text, this.crAgain({ ...e, rc0: '', eform: '' }, OL.map(o => /^l(e(v(el?)?)?)?$/.test(o.k) ? { k: 'level', v: o.v } : o)), e.title);
   }
 
   // ---------- margins of a linear prediction ----------

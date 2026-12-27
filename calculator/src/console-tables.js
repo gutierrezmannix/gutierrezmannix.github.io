@@ -656,7 +656,7 @@
     }
     if (single) out.push('', 'note: missing standard errors because of stratum with single sampling unit');
     const f0 = 'svydesign(ids = ~' + (S.svyPsu || '1') + (S.svyStrata ? ', strata = ~' + S.svyStrata : '') + (S.weightVar ? ', weights = ~' + S.weightVar : '') + ', data = df, nest = TRUE)';
-    return this.tqDone(typed, out.map(t => t.replace(/\s+$/, '')).join('\n'), r, '', 'library(survey)\nd <- ' + f0 + '\n' + (two ? 'svytable(~' + vs.join(' + ') + ', d)\nsvychisq(~' + vs.join(' + ') + ', d)' : 'svymean(~factor(' + vs[0] + '), d, na.rm = TRUE)'));
+    return this.tqDone(typed, out.map(t => t.replace(/\s+$/, '')).join('\n'), r, '', this.crSvyTab(vs, items, O, P.ifs, lv, f0));
   }
   // a population size as Stata prints it: whole numbers with commas, others with 9 digits (228.08, 889.062959)
   tqPop(x) { return Math.abs(x - Math.round(x)) < 1e-6 * Math.max(1, Math.abs(x)) ? this.fmtN(Math.round(x)) : this.tqCommas(this.cqG0(x, 11)); }
