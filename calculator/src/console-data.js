@@ -362,21 +362,22 @@
       if (keepT && raw.vlabs && raw.vlabs[it.src]) vlabs[it.tg] = raw.vlabs[it.src];
     }
     // R: dplyr's group_by and summarise, with the same rows
-    const rq = v => this.cdRq(v), wr = wv ? rq(wv) : null, RS = it => { const x = rq(it.src), st = it.stat, q = p => 'quantile(' + x + ', ' + p + ', type = 2, na.rm = TRUE)';
-      if (st === 'mean') return wr ? 'weighted.mean(' + x + ', ' + wr + ', na.rm = TRUE)' : 'mean(' + x + ', na.rm = TRUE)';
+    // build .158: weighted sd, semean and percentiles; percent; a group without a value; rows without a weight
+    const rq = v => this.cdRq(v), wr = wv ? rq(wv) : null, help = new Set(), RS = it => { const x = rq(it.src), st = it.stat, q = p => wr ? (help.add('wq'), 'wq(' + x + ', ' + wr + ', ' + p + ')') : 'quantile(' + x + ', ' + p + ', type = 2, na.rm = TRUE)', n = wr && wt !== 'aw' ? 'sum(' + wr + '[!is.na(' + x + ')])' : 'sum(!is.na(' + x + '))', M = wr ? 'weighted.mean(' + x + ', ' + wr + ', na.rm = TRUE)' : 'mean(' + x + ', na.rm = TRUE)', sd = wr ? 'wsd(' + x + ', ' + wr + ')' : 'sd(' + x + ', na.rm = TRUE)', emp = !isStr(it.src) && groups.some(g => g.rows.length && !g.rows.some(i => !miss(it.src, i))) ? 'if (all(is.na(' + x + '))) NA else ' : ''; if (wr && /^(sd|semean)$/.test(st)) help.add('wsd');
+      if (st === 'mean') return M;
       if (st === 'sum') return wr ? 'sum(' + (wt === 'aw' ? wr + ' / sum(' + wr + '[!is.na(' + x + ')]) * sum(!is.na(' + x + '))' : wr) + ' * ' + x + ', na.rm = TRUE)' : 'sum(' + x + ', na.rm = TRUE)';
-      if (st === 'rawsum') return 'sum(' + x + ', na.rm = TRUE)'; if (st === 'count') return wr && wt !== 'aw' ? 'sum(' + wr + '[!is.na(' + x + ')])' : 'sum(!is.na(' + x + '))';
-      if (st === 'max') return 'max(' + x + ', na.rm = TRUE)'; if (st === 'min') return 'min(' + x + ', na.rm = TRUE)';
-      if (st === 'median') return wr ? 'Hmisc::wtd.quantile(' + x + ', ' + wr + ', 0.5)   # weighted' : 'median(' + x + ', na.rm = TRUE)';
-      if (st === 'iqr') return 'IQR(' + x + ', na.rm = TRUE, type = 2)'; if (st[0] === 'p') return q(+st.slice(1) / 100);
-      if (st === 'sd') return 'sd(' + x + ', na.rm = TRUE)'; if (st === 'semean') return 'sd(' + x + ', na.rm = TRUE) / sqrt(sum(!is.na(' + x + ')))';
+      if (st === 'rawsum') return 'sum(' + x + ', na.rm = TRUE)'; if (st === 'count' || st === 'percent') return n;
+      if (st === 'max') return emp + 'max(' + x + ', na.rm = TRUE)'; if (st === 'min') return emp + 'min(' + x + ', na.rm = TRUE)';
+      if (st === 'median') return wr ? q(0.5) : 'median(' + x + ', na.rm = TRUE)';
+      if (st === 'iqr') return wr ? q(0.75) + ' - ' + q(0.25) : 'IQR(' + x + ', na.rm = TRUE, type = 2)'; if (/^p\d/.test(st)) return q(+st.slice(1) / 100);
+      if (st === 'sd') return sd; if (st === 'semean') return sd + ' / sqrt(' + n + ')'; if (st === 'sebinomial') return 'sqrt(' + M + ' * (1 - ' + M + ') / ' + n + ')'; if (st === 'sepoisson') return 'sqrt(' + M + ' / ' + n + ')';
       if (st === 'first') return 'dplyr::first(' + x + ')'; if (st === 'last') return 'dplyr::last(' + x + ')';
       if (st === 'firstnm') return 'dplyr::first(na.omit(' + x + '))'; if (st === 'lastnm') return 'dplyr::last(na.omit(' + x + '))';
-      if (st === 'percent') return 'sum(!is.na(' + x + '))   # then 100 * n / sum(n)';
-      return 'NA   # (' + st + '): no R line written here'; };
+      return 'NA'; };
     // build .154: summarise() sees the new price once price = mean(price) is made, so a variable replaced by its own statistic comes last
     const last = it => items.some(z => z !== it && z.src === it.tg), late = [...items.filter(it => !last(it)), ...items.filter(last)];
-    const rIf = P.ifs ? (this.stataCond(P.ifs, { rOnly: true }).r || '') : '', rl = ['library(dplyr)', 'df <- df' + (rIf ? ' |>\n  filter(' + rIf + ')' : '') + (by.vars.length ? ' |>\n  group_by(' + by.vars.map(rq).join(', ') + ')' : '') + ' |>\n  summarise(' + late.map(it => rq(it.tg) + ' = ' + RS(it)).join(',\n            ') + (by.vars.length ? ', .groups = "drop"' : '') + ')'];
+    const rIf = P.ifs ? (this.stataCond(P.ifs, { rOnly: true }).r || '') : '', pct = late.filter(it => it.stat === 'percent'), w0 = wr && Array.from(col(wv).a).some(v => !(v > 0)), body = late.map(it => rq(it.tg) + ' = ' + RS(it)).join(',\n            '),
+      rl = ['library(dplyr)', ...(help.has('wsd') ? ['wsd <- function(x, w) { k <- !is.na(x); x <- x[k]; w <- w[k]; n <- ' + (wt === 'aw' ? 'length(x)' : 'sum(w)') + '; sqrt(sum(w * (x - weighted.mean(x, w))^2) / sum(w) * n / (n - 1)) }   # the weighted sd'] : []), ...(help.has('wq') ? ['wq <- function(x, w, p) { i <- order(x, na.last = NA); x <- x[i]; s <- cumsum(w[i]); T <- s[length(s)]; i <- which(s >= p * T - 1e-9 * T)[1]; if (abs(s[i] - p * T) < 1e-9 * T && i < length(x)) mean(x[i + 0:1]) else x[i] }   # the weighted percentile'] : []), 'df <- df' + (rIf ? ' |>\n  filter(' + rIf + ')' : '') + (w0 ? ' |>\n  filter(' + wr + ' > 0)' : '') + (by.vars.length ? ' |>\n  group_by(' + by.vars.map(rq).join(', ') + ')' : '') + ' |>\n  summarise(' + body + (by.vars.length ? ', .groups = "drop"' : '') + ')' + (pct.length ? ' |>\n  mutate(' + pct.map(it => rq(it.tg) + ' = 100 * ' + rq(it.tg) + ' / sum(' + rq(it.tg) + ')').join(', ') + ')' : '')];
     this.cdReplace({ n: G, names, labels, cols, stype, vfmts, fmts, vlabs, sortBy: by.vars.length ? by.vars.slice() : null }, 'collapse');
     this.pushLog({ t: 'stata', stata: s, r: rl.join('\n'), tbl: wt === 'aw' && items.some(it => it.stat === 'count') ? '(note: aweights not used to compute counts)' : '', res: '' });
     this.cdOk(s);
@@ -1100,7 +1101,7 @@
     else { if (rev.length && !(rv && rv !== true)) out.push('Reversed item' + (rev.length > 1 ? 's' : '') + ': ' + rev.join(' ')); out.push('', ('Average interitem ' + (std ? 'correlation:' : 'covariance:')).padEnd(32) + R(cv(T), 10), 'Number of items in the scale:'.padEnd(32) + R(k, 10), 'Scale reliability coefficient:'.padEnd(32) + R(F4(T.a), 10)); }
     const g = has('generate', 1); if (g && g !== true) { const nm = String(g).trim(), e = this.exBadName(nm) || (raw.names.includes(nm) ? 'variable ' + nm + ' already defined' : ''); if (e) return e; const a = new Float64Array(raw.n).fill(NaN), sc = scale(all); rows.forEach((i, r) => { a[i] = Math.fround(sc[r]); }); raw.stype = raw.stype || {}; raw.stype[nm] = 'float'; this.addDerivedCol(nm, { k: 'n', a }, 'mean(' + (std ? '' : 'un') + 'standardized items)', 'gen'); this.clearMemo(); }
     this._cpR = Object.assign({ alpha: T.a, k }, std ? { rho: T.r } : { cov: T.c });
-    this.pushLog({ t: 'stata', stata: s, r: 'psych::alpha(df[c(' + V.map(v => JSON.stringify(v)).join(', ') + ')]' + (rev.length ? ', keys = c(' + rev.map(v => JSON.stringify(v)).join(', ') + ')' : '') + ')   # ' + (std ? 'std.alpha' : 'raw_alpha'), tbl: out.join('\n'), res: '' }); this.cdOk(s);
+    this.pushLog({ t: 'stata', stata: s, r: this.crAlpha({ vars: V, sg, std, item, min: mn, miss: S2.some(r => r.some(q => q.n !== S2[0][0].n)) || rows.length < (mk ? Array.from(mk).filter(Boolean).length : raw.n), gen: g && g !== true ? String(g).trim() : '', cond: P.ifs || P.inr ? this.crCond(P.ifs, P.inr ? { mk: this.cdRows('', P.inr) } : null) : '' }), tbl: out.join('\n'), res: '' }); this.cdOk(s);
   }
   // does a variable hold whole numbers only (a condition such as x == 3 then means the same on the page and in Stata)
   exWhole(v) { const raw = this._raw, c = raw.cols[raw.names.indexOf(v)]; return !!c && (c.k !== 'n' || this.memo('whole|' + v, () => { const a = c.a; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && !Number.isInteger(a[i])) return false; return true; })); }
