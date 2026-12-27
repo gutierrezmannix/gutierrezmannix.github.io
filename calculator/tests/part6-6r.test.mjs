@@ -51,3 +51,8 @@ test('absorb(): the test with the absorbed variables in both models, and degrees
   const c = await load(await dump('absorb', L.join('\n') + '\n')); await ok(c, 'xtset id yr');
   for (const [v, f] of [['reg', ABS.reg], ['yr', ABS.yr], ['yr reg', ABS.both]]) { const t = (await ok(c, 'xtreg y x, fe absorb(' + v + ')')).replace(/\s+/g, ' '); assert.ok(t.includes(f), v + ': ' + t.slice(-600)); assert.equal(/freedom are taken twice/.test(t), v !== 'yr', v); }
 });
+
+test('an outcome that never changes within a panel: no finite panel effect, and the console says why', async () => {
+  const { z } = lcg(31), L = ['id,t,x,b']; for (let g = 1; g <= 40; g++) for (let t = 1; t <= 5; t++) L.push([g, t, z().toFixed(3), g > 20 ? 1 : 0].join(','));
+  const c = await load(L.join('\n') + '\n'); await ok(c, 'xtset id t'); for (const m of ['xtlogit b x', 'xtprobit b x']) { const r = await run(c, m); assert.match(r.error || r.text.replace(/\s+/g, ' '), /never changes within a panel/, m); }
+});
