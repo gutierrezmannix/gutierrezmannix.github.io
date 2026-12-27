@@ -35,7 +35,7 @@
     if (!(se > 0)) out.push(R('(1)', 12) + ' |' + R(G(X(est)), 11) + '  (omitted)');
     else out.push(R('(1)', 12) + ' |' + R(G(X(est)), 11) + R(G(ef ? Math.exp(est) * se : se), 11) + R(t.toFixed(2), 9) + R(p.toFixed(3), 8) + R(G(X(lo)), 13) + R(G(X(hi)), 12));
     out.push(line); this._cpR = Object.assign(df ? { df } : {}, { ub: X(hi), lb: X(lo), p, [zc]: t, level: lvl, se: ef ? Math.exp(est) * se : se, estimate: X(est) });
-    return this.ceDone(s, out.join('\n'), 'car::linearHypothesis(m, ' + JSON.stringify(this.ceShowCon(e, L.g, L.k ? -L.k : 0)) + ')   # the estimate and its SE: multcomp::glht()', 'lincom · ' + this.fmt(X(est)));
+    return this.ceDone(s, out.join('\n'), this.crLincom(e, L, lvl, ef ? { 'Odds ratio': 'OR', 'Haz. ratio': 'HR', 'exp(b)': 'expb' }[ef] || ef : '') || '# in R: marginaleffects::hypotheses(m, "' + this.ceShowCon(e, L.g, L.k ? -L.k : 0) + '") with the names R gives the coefficients', 'lincom · ' + this.fmt(X(est)));
   }
 
   // ---------- mlogit's results: e(b) with one equation per outcome ----------

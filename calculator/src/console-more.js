@@ -395,6 +395,7 @@
     run(() => {
       this._cqMute--; const noi = l => l.slice(n0).filter(d => d.noi); if (kind === 'q') this._cqQuiet--; if (kind === 'c') this._cqDispBuf = '';
       const S = this.state, base = (S.cpErrs || []).slice(0, e0), added = (S.cpErrs || []).slice(e0), errs = added.filter(e => e.kind === 'err'), patch = {}, echo = { at: n0, cmd: shown, msg: '', kind: 'note', run: rid, typed: rtx };
+      if (kind === 'q' || !noisy) { const r = this.crQuiet(S.conLog.slice(n0).filter(d => !d.noi), added); if (r) echo.r = r; }   // build .158: what it does to the data and the models, for the R script
       if (kind === 'c') { this._cqRc = errs.length ? this._cqRc || this.exRc(errs[0].msg) : 0; this._cqErrN = k0; }
       if (kind === 'q') { patch.conLog = [...S.conLog.slice(0, n0), ...noi(S.conLog)]; patch.cpErrs = [...base, echo, ...errs.map(e => Object.assign({}, e, { at: n0 }))]; }
       else if (!noisy) { patch.conLog = [...S.conLog.slice(0, n0), ...noi(S.conLog)]; patch.cpErrs = [...base, echo]; }

@@ -231,12 +231,12 @@
       const name = rest.replace(/,.*$/, '').trim(); if (!/^[A-Za-z_]\w{0,26}$/.test(name)) return this.ceFail(name ? name + ' is not a valid name' : 'estimates store needs a name, e.g.  estimates store full');
       const e = this.ceE(mm => this.ceFail(mm)); if (!e) return true;
       E0.delete(name); E0.set(name, { e, npar: this.dgNpar(e) });
-      return this.ceDone(s, '', name + ' <- m   # keep the fitted model', '');
+      return this.ceDone(s, '', this.crStore(e, name), '');
     }
     if (/^res(t(o(r(e)?)?)?)?$/.test(sub)) {
       const name = rest.trim(), it = E0.get(name); if (!it) return this.ceFail(this.dgNoEst(name));
       this._ceE = it.e; this._ceLast = { kind: 'ce', cmd: it.e.cmd }; this._dgInf = null;
-      return this.ceDone(s, '(results ' + name + ' are active now)', 'm <- ' + name, '');   // build .154: Stata 19's line
+      return this.ceDone(s, '(results ' + name + ' are active now)', this.crStore(it.e, name, true), '');   // build .154: Stata 19's line
     }
     if (sub === 'dir') {
       // Stata 19's layout: name, command, dependent variable, the columns of e(b) and the title

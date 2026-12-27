@@ -719,8 +719,7 @@
       return pre.length?pre.join('\n')+'\n'+s:s;}
     if(one)s=s.replace(new RegExp('\\(\\s*'+esc(d.y)+' ~','g'),'(I('+d.y+' == '+lit+') ~');
     if(d.vce&&d.vce.type==='cluster')s=s.replace(/data = (df|sub)\b/,(m,x)=>'data = subset('+x+', !is.na('+d.vce.cl+'))');
-    if(!d.vce&&d.m!=='ologit'){const lines=s.split('\n'),last=lines.pop(),mm=last.match(/^summary\(((?:lm|glm)\([\s\S]*\))\)\s*$/);if(mm)return [...lines,'library(lmtest)','m <- '+mm[1],'coeftest(m)'].join('\n');}
-    return s;}
+    return this.crPage(s,d);}   // build .158: what is printed after the model: src/console-r.js
   // The table shown under a console / Output entry. Regression entries are logged when Run model is pressed, before
   // the model is fitted, so their tables are filled in (and kept in the entry) once the same model is on screen.
   conTable(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
