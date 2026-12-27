@@ -2335,7 +2335,7 @@ class Component extends DCLogic {
         return [part?L(['* the page uses the subjects with a value in every condition ('+K.size+')','preserve',keepOk(Y,S,G),'egen rm_n = count('+Y+'), by('+S+')','keep if rm_n == '+K.size,...enc([gk,sk]),A,'restore']):L([...enc([gk,sk]),A]),L([naD([Y,S,G]),'d <- d[ave(seq_len(nrow(d)), '+col('d',S)+', FUN = length) == length(unique('+col('d',G)+')), ]','summary(aov('+q(Y)+' ~ factor('+q(G)+') + Error(factor('+q(S)+') / factor('+q(G)+')), data = d))'])];},
       // build .154: the base that was used (it said baseoutcome(1) whatever was typed): the page's is the lowest code, the console's the most frequent outcome or the one typed
       multinomial:()=>{const m0=str(yk)?'1':minCode(Y),lb=!str(yk)&&o.base!=null&&String(o.base)!==''?String(o.base):'',vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[Y],hit=lb&&vl&&vl.forEach?[...vl].find(([k,t])=>String(t)===lb):null,base=hit?String(hit[0]):lb||m0;
-        return [L([...enc([yk]),...stPre,so('mlogit '+sv(yk)+' '+stX+', baseoutcome('+base+')'+(o.rrr?' rrr':''),lvS)]),'nnet::multinom('+(base!==m0?'relevel(factor('+q(Y)+'), ref = '+JSON.stringify(base)+')':cat(yk)&&!str(yk)?'factor('+q(Y)+')':q(Y))+' ~ '+rX+', data = df)'];},
+        return [L([...enc([yk]),...stPre,so('mlogit '+sv(yk)+' '+stX+', baseoutcome('+base+')'+(o.rrr?' rrr':''),lvS)]),this.crMlogit(base!==m0?'relevel(factor('+q(Y)+'), ref = '+JSON.stringify(base)+')':cat(yk)||str(yk)?'factor('+q(Y)+')':q(Y),rX,Math.round((1-this.alpha())*10000)/100,!!o.rrr)];},
       probit:()=>{const lv=str(yk)?levelsOf(yk):null;return [L([lv?'generate byte '+Y+'_1 = '+Y+' == '+JSON.stringify(lv[1]||'')+' if '+Y+' != ""':null,...stPre,o.information==='observed'?'':'* the page\'s standard errors use the expected information (R\'s glm); Stata\'s probit uses the observed information, so they differ slightly',so('probit '+(lv?Y+'_1':Y)+' '+stX,lvS)]),'glm('+(lv?'factor('+q(Y)+')':q(Y))+' ~ '+rX+', family = binomial(link = "probit"), data = df)'];},
       negbin:()=>[L([...stPre,'* the page reports theta (R\'s glm.nb); Stata reports alpha = 1 / theta. glm.nb\'s standard errors treat theta as known, so Stata\'s differ slightly',so('nbreg '+Y+' '+stX,lvS)]),'MASS::glm.nb('+q(Y)+' ~ '+rX+', data = df)'],
       quantile:()=>[L([...stPre,'* the page\'s standard errors are R\'s nid (Hall–Sheather); Stata\'s qreg default assumes iid errors, so its SEs differ',so('qreg '+Y+' '+stX+', quantile('+(num('tau')??0.5)+')',lvS)]),'summary(quantreg::rq('+q(Y)+' ~ '+rX+', tau = '+(num('tau')??0.5)+', data = df), se = "nid")'],
@@ -2344,7 +2344,7 @@ class Component extends DCLogic {
         return [L([...stPre,'* Huber M-estimation, as R\'s MASS::rlm: least squares repeated with weights min(1, 1.345/|residual/scale|)','* (repeated until it settles; rlm stops a little earlier, so its last digits differ)','* Stata\'s own rreg goes on to biweights, so its estimates differ a little: rreg '+Y+' '+stX,'preserve',keepOk(Y,...X,ofs),ofs?'generate double '+yy+' = '+Y+' - '+ofs:null,'quietly regress '+yy+' '+stX,'scalar rr_p = e(df_m) + 1','quietly predict double rr_r, residuals','quietly generate double rr_a = abs(rr_r)','quietly generate double rr_w = 1','forvalues i = 1/40 {','    quietly summarize rr_a, detail','    scalar rr_s = r(p50)/.6745','    quietly replace rr_w = min(1, 1.345*rr_s/rr_a)','    quietly regress '+yy+' '+stX+' [aweight = rr_w]','    quietly replace rr_r = '+yy+' - (_b[_cons]'+terms.slice(0,-1).map(([t])=>{const z=/^(\d+)\.(.+)$/.exec(t);return ' + _b['+t+']*'+(z?'('+z[2]+' == '+z[1]+')':t);}).join('')+')','    quietly replace rr_a = abs(rr_r)','}',...terms.map(([t],i)=>'scalar rr_b'+(i+1)+' = _b['+t+']'),
           'quietly summarize rr_a, detail','scalar rr_s = r(p50)/.6745','quietly generate double rr_q = (min(rr_a, 1.345*rr_s))^2','quietly summarize rr_q','scalar rr_v = r(sum)/(r(N) - rr_p)','quietly generate byte rr_in = rr_a <= 1.345*rr_s','quietly summarize rr_in','scalar rr_k = sqrt(rr_v)*(1 + rr_p*r(Var)/(r(N)*r(mean)^2))/r(mean)','quietly regress '+yy+' '+stX,
           'display "'+Y.slice(0,W2-2)+'" _col('+W2+') "  Coefficient   Std. err.         t"',...terms.map(([t,l],i)=>'display "'+l.replace(/["`$]/g,'').slice(0,W2-2)+'" _col('+W2+') %13.6f rr_b'+(i+1)+' %12.6f _se['+t+']/e(rmse)*rr_k %10.3f rr_b'+(i+1)+'/(_se['+t+']/e(rmse)*rr_k)'),'display "scale (sigma) = " %9.6f rr_s','restore']),'summary(MASS::rlm('+q(Y)+' ~ '+rX+', data = df, maxit = 200))   # Huber M-estimation; not the same estimator as Stata\'s rreg'];},
-      zeroinfl:()=>{const nb=(o.countFamily||'negbin')==='negbin';return [L([...stPre,so((nb?'zinb ':'zip ')+Y+' '+stX+', inflate('+stX+')',lvS)]),'summary(pscl::zeroinfl('+q(Y)+' ~ '+rX+', data = df, dist = "'+(o.countFamily||'negbin')+'"))'];},
+      zeroinfl:()=>{const nb=(o.countFamily||'negbin')==='negbin';return [L([...stPre,so((nb?'zinb ':'zip ')+Y+' '+stX+', inflate('+stX+')',lvS)]),this.crZi(q(Y),rX,rX,nb,Math.round((1-this.alpha())*10000)/100,pk.length?rX.split(' + ').length:0)];},
       hurdle:()=>{const any=newVar('any_'+Y),of=one('offset'),lo=of?newVar('ln_'+of):'',ro=of?', offset('+lo+')':'',cf=o.countFamily||'negbin';
         return [L([...stPre,'* A hurdle model is two models: any count at all (logit), then the size of the counts above 0 (truncated at 0)',of?'generate double '+lo+' = ln('+of+')':null,'generate byte '+any+' = '+Y+' > 0 if !missing('+Y+')','logit '+any+' '+stX+ro,(cf==='poisson'?'tpoisson ':'tnbreg ')+Y+' '+stX+' if '+Y+' > 0, ll(0)'+(of?' offset('+lo+')':'')]),'summary(pscl::hurdle('+q(Y)+' ~ '+rX+(one('offset')?' + offset(log('+q(one('offset'))+'))':'')+', data = df, dist = "'+(o.countFamily||'negbin')+'"))'];},
       // Difference GMM (plm::pgmm, two-step, collapsed instruments, Windmeijer SEs) = xtabond2 … noleveleq twostep robust
@@ -2352,8 +2352,8 @@ class Component extends DCLogic {
         const st=['* xtabond2 is user-written: ssc install xtabond2',...stPre,...sEnc,'xtset '+Ss+' '+T,'xtabond2 '+Y+' L.'+Y+' '+stX+', gmm(L.'+Y+', laglimits(1 '+(Lg-1)+') collapse) iv('+stX+') noleveleq twostep robust'].join('\n');
         const r=['library(plm)','d <- na.omit(df[c('+[Y,...pk.map(k=>nm(k)),S,T].map(x=>JSON.stringify(x)).join(', ')+')])','X <- model.matrix(~ '+rX+', d)[, -1, drop = FALSE]; colnames(X) <- make.names(colnames(X), unique = TRUE)','pd <- pdata.frame(cbind(d, X), index = c('+JSON.stringify(S)+', '+JSON.stringify(T)+'))','m <- pgmm(as.formula(paste('+JSON.stringify(Y+' ~ lag('+Y+', 1) +')+', paste(colnames(X), collapse = " + "), '+JSON.stringify('| lag('+Y+', 2:'+Lg+')')+')), data = pd, effect = "individual", model = "twosteps", transformation = "d", collapse = TRUE)','summary(m, robust = TRUE)'].join('\n');return [st,r];},
       // build .154: covariance(independent), Stata's default, was written unstructured: another model than the one printed
-      mixed:()=>{const sl=o.randomSlope?nm(o.randomSlope):'';return [L([...stPre,...sEnc,so('mixed '+Y+' '+stX+' || '+Ss+':'+(sl?' '+sl+(o.covariance==='independent'?', covariance(independent)':', covariance(unstructured)')+(o.reml===false?' mle':' reml'):(o.reml===false?', mle':', reml')),lvS)]),'summary(lme4::lmer('+q(Y)+' ~ '+rX+(sl&&o.covariance==='independent'?' + (1 | '+q(S)+') + (0 + '+q(sl)+' | '+q(S)+')':' + (1'+(sl?' + '+q(sl):'')+' | '+q(S)+')')+', data = df'+(o.reml===false?', REML = FALSE':'')+'))'];},
-      glmm:()=>{const fam=o.family||'binomial',sl=o.randomSlope?nm(o.randomSlope):'',re=' + (1'+(sl?' + '+q(sl):'')+' | '+q(S)+')';return [L([...stPre,...sEnc,o.stata&&!sl?so(({binomial:'melogit',poisson:'mepoisson',negbin:'menbreg'})[fam]+' '+Y+' '+stX+' || '+Ss+':',o.intmethodTyped?'intmethod('+o.intmethod+')':'',o.intpointsTyped?'intpoints('+o.intpoints+')':'',lvS):so(({binomial:'melogit',poisson:'mepoisson',negbin:'menbreg'})[fam]+' '+Y+' '+stX+' || '+Ss+':'+(sl?' '+sl+', covariance(unstructured) intmethod(laplace)':', intmethod(laplace)'),lvS)]),fam==='negbin'?'summary(lme4::glmer.nb('+q(Y)+' ~ '+rX+re+', data = df))':'summary(lme4::glmer('+q(Y)+' ~ '+rX+re+', data = df, family = '+fam+'))'];},
+      mixed:()=>{const sl=o.randomSlope?nm(o.randomSlope):'';return [L([...stPre,...sEnc,so('mixed '+Y+' '+stX+' || '+Ss+':'+(sl?' '+sl+(o.covariance==='independent'?', covariance(independent)':', covariance(unstructured)')+(o.reml===false?' mle':' reml'):(o.reml===false?', mle':', reml')),lvS)]),this.crMixed(q(Y),rX,q(S),sl?q(sl):'',o.covariance||'unstructured',o.reml!==false,Math.round((1-this.alpha())*10000)/100)];},
+      glmm:()=>{const fam=o.family||'binomial',sl=o.randomSlope?nm(o.randomSlope):'',re=' + (1'+(sl?' + '+q(sl):'')+' | '+q(S)+')';return [L([...stPre,...sEnc,o.stata&&!sl?so(({binomial:'melogit',poisson:'mepoisson',negbin:'menbreg'})[fam]+' '+Y+' '+stX+' || '+Ss+':',o.intmethodTyped?'intmethod('+o.intmethod+')':'',o.intpointsTyped?'intpoints('+o.intpoints+')':'',lvS):so(({binomial:'melogit',poisson:'mepoisson',negbin:'menbreg'})[fam]+' '+Y+' '+stX+' || '+Ss+':'+(sl?' '+sl+', covariance(unstructured) intmethod(laplace)':', intmethod(laplace)'),lvS)]),fam==='negbin'?'summary(lme4::glmer.nb('+q(Y)+' ~ '+rX+re+', data = df))':!sl&&this.crQuad({y:q(Y),rhs:rX,S:q(S),fam,Q:Number(o.intpoints)||7,method:o.stata?o.intmethod:'laplace',lvl:Math.round((1-this.alpha())*10000)/100})||'summary(lme4::glmer('+q(Y)+' ~ '+rX+re+', data = df, family = '+fam+'))'];},
       panel_fe:()=>C.panel_x(true),panel_re:()=>C.panel_x(false),
       panel_x:fe=>{const eff=o.effects||'individual',tm=eff==='time'||eff==='twoways';
         // build .142: typed in the console (o.stata), the command is the one computed: conventional SEs unless vce() was typed
@@ -10604,7 +10604,7 @@ class Component extends DCLogic {
     const notes = [!m.converged ? 'convergence not achieved' : '', ...(m.warnings || [])].filter(Boolean).map(t => 'note: ' + t);
     const txt = [...notes, ...head, '', ...tbl].join('\n');
     this._ceLast = null;   // predict and test after zinb are not available here; the earlier model's are cleared
-    const rx = ts => ts.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') || '1', rr = 'summary(pscl::zeroinfl(' + y + ' ~ ' + rx(xt) + ' | ' + rx(zt) + ', data = df, dist = "' + (nb ? 'negbin' : 'poisson') + '"))   # R reports log(theta) = −lnalpha';
+    const rx = ts => ts.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') || '1', rr = this.crIf(this.crZi(this.cdRq(y), rx(xt), rx(zt), nb, lvl, xs.length), P.ifs);
     this.pushLog({ t: 'stata', stata: s, r: rr, tbl: txt + '\n', res: (nb ? 'Zero-inflated negative binomial' : 'Zero-inflated Poisson') + ' · N = ' + rows.length });
     this.cdOk(s);
   }
@@ -12057,7 +12057,8 @@ class Component extends DCLogic {
     ylev.forEach((v, j) => D.cols.forEach((c, q) => cols.push({ ...c, name: c.name, eq: eqn[j], eqk: j, omit: j === base ? c.omit || 'o' : c.omit, ...(j === base && c.omit !== 'b' ? { show: c.name.split('#').map(z => /^\d+b?\./.test(z) ? z.replace(/^(\d+)\./, '$1o.') : /^c\./.test(z) ? 'co' + z.slice(1) : /^c?o\./.test(z) ? z : 'o.' + z).join('#') } : {}) })));
     for (const j of eqs) D.est.forEach((q, a) => { map[at[j] + a] = j * K + q; }); map.forEach((r, a) => { b[r] = fit.th[a]; map.forEach((c, d) => { V[r][c] = iv.inv[a][d]; }); });
     const ll0 = cnt.reduce((t, c) => t + c * Math.log(c / n), 0), lv = sp.OL.find(o => o.k === 'level' || o.k === 'l');
-    return { cmd: 'mlogit', title: 'Multinomial logistic regression', depvar: D.dep, cols, b, V, N: n, df_r: 0, ll: fit.ll, ll0, rank: iv.rank, family: 'mlogit', link: 'logit', J, K, ylev, base, eqn, ref: eqs[0] * K, sample: D.sample, w: null, wtype: '', vce: 'oim', vcetype: '', level: lv ? Number(lv.v) : 95, notes: D.notes, head: [], chi2: 2 * (fit.ll - ll0), chi2df: iv.rank - (ic >= 0 ? J - 1 : 0) };
+    const nm = this.crTerms(D.cols, false).names; cols.forEach((c, q) => { c.rn = c.eqk === base ? '' : (J > 2 ? ylev[c.eqk] + ':' : '') + (nm[q % K] || ''); });   // build .158: the names in vcov(m) of R's multinom
+    return { rcode: 'm <- nnet::multinom(', cmd: 'mlogit', title: 'Multinomial logistic regression', depvar: D.dep, cols, b, V, N: n, df_r: 0, ll: fit.ll, ll0, rank: iv.rank, family: 'mlogit', link: 'logit', J, K, ylev, base, eqn, ref: eqs[0] * K, sample: D.sample, w: null, wtype: '', vce: 'oim', vcetype: '', level: lv ? Number(lv.v) : 95, notes: D.notes, head: [], chi2: 2 * (fit.ll - ll0), chi2df: iv.rank - (ic >= 0 ? J - 1 : 0) };
   }
   // ereturn list after qreg, nbreg and mlogit: the numbers in the order they are stored, then the names Stata keeps ([R] qreg,
   // nbreg and mlogit, Stored results; the order of the first two is the Stata 19 log's). e(ic), the number of iterations, is not there
@@ -12138,7 +12139,7 @@ class Component extends DCLogic {
     if (nb) { const ja = e.cols.length - 1, la = e.b[ja], sla = Math.sqrt(e.V[ja][ja]), cr = this._E.critInv(1 - lvl / 100, 0);
       e.after = this.ceAlphaRow(la, sla, cr);
       if (!rob && this.ceOptGet(sp.OL, 'nolrtest', 4) === undefined) { const lr = Math.max(0, 2 * (fit.ll - fitP.ll)), pv = lr > 0 ? this._E.pChi2(lr, 1) / 2 : 1; e.foot = [this.ceLrAlpha(lr, pv, la)]; } }
-    return this.ceFinish(s, e, nb ? '# the count part of pscl::hurdle(' + D.dep + ' ~ ' + this.ceRhs(D) + ', data = df, dist = "negbin"); Log(theta) = -/lnalpha' : '# the count part of pscl::hurdle(' + D.dep + ' ~ ' + this.ceRhs(D) + ', data = df, dist = "poisson")');
+    return this.ceFinish(s, e, 'm <- glm(' + D.dep + ' ~ ' + (nocons ? '0 + ' : '') + this.ceRhs(D) + (off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '') + ', family = poisson, data = df)\nsummary(m)');
   }
 
   // the two variables of roctab and brier: a 0/1 outcome and a number, on the rows with both
@@ -13883,7 +13884,7 @@ class Component extends DCLogic {
     if (on('lrmodel', 7)) { if (rob || nocons) throw new Error('option lrmodel not allowed with ' + (rob ? 'robust standard errors' : 'noconstant')); const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w, rows: D.rows, est: [0], cols: [{ parts: [] }] }, p0 = this.xlPool(D0, fam, offR), P0 = this.xlPack(D0, id, offR, fam); P0.gw = P.gw; const f0 = fitOf(P0, p0.b, null, p0.ll); e.ll0 = f0.ll; e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; e.chi2type = 'LR'; }
     e.mg = this.xlStats(e); const rf = D.dep + ' ~ ' + this.ceRhs(D) + (nocons ? ' - 1' : ''), of = off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '';
     const Rw = t => D.w && /^m <-/.test(t) ? this.xlRiw(t, sp, id) : t, Rr = rob ? '\n# ' + (nrm ? 'summary() has the ordinary standard errors, not the robust ones' : 'summary() has the ordinary standard errors. Stata\'s robust ones ' + (vc.kind === 'cluster' && vc.v !== id ? 'take each cluster for one panel, ' : '') + 'count the score of ln(alpha) once for every observation of a\n# panel and can be far too large: xtpoisson, normal vce(robust) and xtpoisson, fe vce(robust) are better choices') : '';
-    return this.ceFinish(s, e, this.xlRrows(e, sp, Rw(nrm ? 'm <- lme4::glmer(' + rf + of + ' + (1 | ' + id + '), data = df, family = ' + (cnt ? 'poisson' : 'binomial(link = "' + link + '")') + ', nAGQ = ' + M + ')\nsummary(m)   # lme4 places its points at the mode of each random effect: the last digits differ a little' + Rr
+    return this.ceFinish(s, e, this.xlRrows(e, sp, Rw(nrm ? this.crQuad({ y: D.dep, rhs: this.ceRhs(D) + (nocons ? ' - 1' : '') + of, S: id, fam: cnt ? 'poisson' : 'binomial', link, Q: M, method: plain ? 'ghermite' : '', lvl, ef: this.crEf(e.eform), xt: true, vce: vc.kind, clv: vc.kind === 'cluster' ? vc.v : '' })
       : off ? '# Stata: ' + s + '   (a Poisson model with a gamma random effect: pglm::pglm(model = "random") without the ' + off.kind + ')' : 'm <- pglm::pglm(' + rf + ', data = df, index = "' + id + '", family = poisson, model = "random")\nsummary(m)' + Rr)));
   }
   // build .156: Stata's remark on an outcome that is no count
@@ -14214,6 +14215,7 @@ class Component extends DCLogic {
   crArg(t, name) { const m = new RegExp('\\b' + name + '\\.? = ').exec(t); if (!m) return ''; let d = 0, q = '', i = m.index + m[0].length; const i0 = i; for (; i < t.length; i++) { const c = t[i]; if (q) { if (c === q) q = ''; continue; } if (c === '"' || c === "'") q = c; else if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') { if (!d) break; d--; } else if (c === ',' && !d) break; } return t.slice(i0, i).trim(); }
   // the end of a model's R code: what is printed. V holds the robust or clustered covariance matrix, for the commands that follow too
   crTail(e, rc) {
+    if (e.family === 'truncated') return this.crTrunc(e, rc); if (e.cmd === 'qreg') return this.crQreg(e, rc);
     const M = [...rc.matchAll(/(?:^|\n|; ?)m <- ([\w.:]+)\(/g)].pop(); if (!M) return rc; const cls = M[1].replace(/^\w+::/, ''), L = rc.split('\n'), D = []; while (L.length > 1 && /^(summary\(m\)|(lmtest::)?coeftest\(m\b.*\))\s*(#.*)?$/.test(L[L.length - 1])) D.unshift(L.pop()); if (!D.length || !/^(lm|glm|glm\.nb|polr)$/.test(cls)) return rc;
     const note = D.map(t => (t.match(/\s+(#[^"]*)$/) || [])[1]).filter(Boolean).join(' '), lvl = e.level || 95, lv = lvl === 95 ? '' : ', level = ' + this.crNum(lvl / 100), lm = cls === 'lm', rob = /^(robust|cluster|hc[23])$/.test(e.vce);
     let Vx = this.crArg(D[D.length - 1].replace(/\s+#[^"]*$/, ''), 'vcov'); if (!Vx && rob) { const hc = /HC([23])/i.exec(e.vcetype || ''); Vx = e.vce === 'cluster' ? 'sandwich::vcovCL(m, cluster = ~' + (e.clv || []).join(' + ') + (lm ? '' : ', type = "HC0"') + ')' : lm ? 'sandwich::vcovHC(m, type = "HC' + (hc ? hc[1] : 1) + '")' : 'sandwich::vcovCL(m, type = "HC0")'; if (cls === 'polr' && e.w) Vx += ' * (nrow(m$model) / nobs(m))^2   # nobs() of a weighted polr is the sum of the weights'; }
@@ -14263,7 +14265,7 @@ class Component extends DCLogic {
     const cls = reg ? (e.svy ? (e.cmd === 'ologit' ? 'svyolr' : 'svyglm') : { regress: 'lm', anova: 'lm', logit: 'glm', logistic: 'glm', poisson: 'glm', ologit: 'polr' }[e.cmd]) : (([...rc.matchAll(/(?:^|\n|; ?)m <- ([\w.:]+)\(/g)].pop() || [])[1] || '').replace(/^\w+::/, ''); if (!cls) return null;
     const V = reg ? (/^(robust|cluster|hc[23])$/.test(e.vce) ? 'V' : '') : /(^|\n|; )V <- /.test(rc) ? 'V' : ''; if (!e.cols.some(c => c.rn)) { const T = this.crTerms(e.cols, !!e.nocons); e.cols.forEach((c, j) => { if (T.names[j]) c.rn = T.names[j]; }); }
     const fam = e.family === 'binomial' ? e.link : '', L = e.ylev || [], lab = k => String(L[k]), names = e.cols.map(c => c.omit === 'b' ? '' : c.cut !== undefined ? lab(c.cut) + '|' + lab(c.cut + 1) : c.parts ? (c.parts.length ? c.rn || '' : cls === 'survreg' || cls === 'plm' && /model = "within"/.test(rc) ? '' : '(Intercept)') : '');
-    return { cls, V, names, fam, b: /^(g?lmer|glmer\.nb)$/.test(cls) ? 'lme4::fixef(m)' : cls === 'polr' || cls === 'svyolr' ? 'c(coef(m), m$zeta)' : 'coef(m)', vm: V || (/^(g?lmer|glmer\.nb)$/.test(cls) ? 'as.matrix(vcov(m))' : 'vcov(m)'), df: e.df_r > 0 ? e.df_r : 0 };
+    return { cls, V, names, fam, b: cls === 'fit' ? 'm$coefficients' : /^(g?lmer|glmer\.nb)$/.test(cls) ? 'lme4::fixef(m)' : cls === 'polr' || cls === 'svyolr' ? 'c(coef(m), m$zeta)' : 'coef(m)', vm: cls === 'fit' ? 'm$V' : V || (/^(g?lmer|glmer\.nb)$/.test(cls) ? 'as.matrix(vcov(m))' : 'vcov(m)'), df: e.df_r > 0 ? e.df_r : 0 };
   }
   // a combination of coefficients in R's names; bt: in backticks, as marginaleffects reads them. '' when one of them is not in R's model
   crCon(M, e, g, bt) {
@@ -14283,7 +14285,7 @@ class Component extends DCLogic {
     for (const d of L) { let t = ''; try { t = this.cmdText(d, 'r') || ''; } catch (er) { t = ''; } if (!t || /^#[^\n]*$/.test(t)) continue;
       const st = this.crSplit(t), last = st.reduce((q, x, j) => /^(m|V) <- /.test(x) || /^names\(m\$/.test(x) ? j : q, -1), keep = []; let later = '';
       for (let j = st.length - 1; j >= 0; j--) { const x = st[j], as = /^`?([\w.]+)`?((?:\$|\[)[^\n]*?)? <- /.exec(x), own = as && !as[2] && tmp.test(as[1]) && !(j <= last && /^(m|V)$/.test(as[1]));
-        if (/^(library|options|set\.seed|rm\(|for \()/.test(x) && !/^for \([\s\S]*(print|cat)\(/.test(x) || (as ? !own || new RegExp('(^|[^\\w.$])' + as[1].replace(/\./g, '\\.') + '([^\\w.(]|$)').test(later) : /^(names|levels|attr|dimnames|colnames)\([^\n]*\) ?(\[[^\n]*\] ?)?<- /.test(x))) { keep.unshift(x); later += '\n' + x; } }
+        if (/^(library|options|set\.seed|rm\(|for \()/.test(x) && !/^for \([\s\S]*(print|cat)\(/.test(x) || (as ? !own || new RegExp('(^|[^\\w.$])' + as[1].replace(/\./g, '\\.') + (/<- function\(/.test(x) ? '\\(' : '([^\\w.(]|$)')).test(later) : /^(names|levels|attr|dimnames|colnames)\([^\n]*\) ?(\[[^\n]*\] ?)?<- /.test(x))) { keep.unshift(x); later += '\n' + x; } }
       out.push(...keep); }
     return out.join('\n');
   }
@@ -14311,7 +14313,7 @@ class Component extends DCLogic {
     const t = C.map(c => this.crCon(M, e, c.g)); if (t.includes('')) return ''; const q = C.length, L = t.map((x, k) => this.crStr(x + ' = ' + this.crNum(C[k].r))), one = !C.some(c => c.r) && C.every(c => c.g.filter((v, j) => v && !e.cols[j].omit).length === 1 && c.g.some(v => v === 1));
     const F = 'c(' + L.join(', ') + ')', sing = e.cols.some(c => c.omit === 'o' || c.omit === 'empty' || c.empty) && /^(lm|glm)$/.test(M.cls) ? ', singular.ok = TRUE' : '';
     if (e.svy) { const d = this.crNum(e.df_r); return 'W <- car::linearHypothesis(m, ' + F + ', test = "Chisq")$Chisq[2]; d <- ' + d + '   # d: the design\'s degrees of freedom\nF <- W * (d - ' + (q - 1) + ') / (d * ' + q + '); c(F = F, df1 = ' + q + ', df2 = d - ' + (q - 1) + ', p = pf(F, ' + q + ', d - ' + (q - 1) + ', lower.tail = FALSE))'; }
-    if (/^(survreg|multinom|zeroinfl|hurdle|pglm|maxLik|rq|gls|lme|geeglm|polr)$/.test(M.cls) || M.cls === 'plm' && !M.V && M.df) { const nm = C.map(c => M.names[c.g.findIndex((v, j) => v && !e.cols[j].omit)]);
+    if (/^(fit|survreg|multinom|zeroinfl|hurdle|pglm|maxLik|rq|gls|lme|geeglm|polr)$/.test(M.cls) || M.cls === 'plm' && !M.V && M.df) { const nm = C.map(c => M.names[c.g.findIndex((v, j) => v && !e.cols[j].omit)]);
       const st = M.df ? 'c(F = W / ' + q + ', p = pf(W / ' + q + ', ' + q + ', ' + this.crNum(M.df) + ', lower.tail = FALSE))' : 'c(chi2 = W, p = pchisq(W, ' + q + ', lower.tail = FALSE))';
       if (one) return 'i <- c(' + nm.map(x => this.crStr(x)).join(', ') + '); b <- ' + M.b + '; W <- drop(b[i] %*% solve(' + M.vm + '[i, i], b[i])); ' + st;
       const js = [...new Set(C.flatMap(c => c.g.map((v, j) => v && !e.cols[j].omit ? j : -1).filter(j => j >= 0)))]; return 'i <- c(' + js.map(j => this.crStr(M.names[j])).join(', ') + '); R <- rbind(' + C.map(c => 'c(' + js.map(j => this.crNum(c.g[j])).join(', ') + ')').join(', ') + ')\nd <- drop(R %*% (' + M.b + ')[i])' + (C.some(c => c.r) ? ' - c(' + C.map(c => this.crNum(c.r)).join(', ') + ')' : '') + '; W <- drop(d %*% solve(R %*% ' + M.vm + '[i, i] %*% t(R), d)); ' + st; }
@@ -14320,7 +14322,7 @@ class Component extends DCLogic {
   // lincom: the combination, its standard error, test and limits
   crLincom(e, L, lvl, ef) {
     const M = this.crM(e), t = M ? this.crCon(M, e, L.g, true) : ''; if (!t) return ''; const lv = lvl === 95 ? '' : ', conf_level = ' + this.crNum(lvl / 100), df = M.df ? ', df = ' + this.crNum(M.df) : '';
-    if (/^(zeroinfl|hurdle|pglm|maxLik|multinom|survreg|gls)$/.test(M.cls)) { const js = [...L.g].map((v, j) => v && !e.cols[j].omit ? j : -1).filter(j => j >= 0); return 'i <- c(' + js.map(j => this.crStr(M.names[j])).join(', ') + '); k <- c(' + js.map(j => this.crNum(L.g[j])).join(', ') + ')\n' + this.crTab('sum(k * (' + M.b + ')[i])' + (L.k ? ' + ' + this.crNum(L.k) : ''), 'sqrt(drop(k %*% ' + M.vm + '[i, i] %*% k))', lvl, M.df, ef); }
+    if (/^(fit|zeroinfl|hurdle|pglm|maxLik|multinom|survreg|gls)$/.test(M.cls)) { const js = [...L.g].map((v, j) => v && !e.cols[j].omit ? j : -1).filter(j => j >= 0); return 'i <- c(' + js.map(j => this.crStr(M.names[j])).join(', ') + '); k <- c(' + js.map(j => this.crNum(L.g[j])).join(', ') + ')\n' + this.crTab('sum(k * (' + M.b + ')[i])' + (L.k ? ' + ' + this.crNum(L.k) : ''), 'sqrt(drop(k %*% ' + M.vm + '[i, i] %*% k))', lvl, M.df, ef); }
     const h = 'marginaleffects::hypotheses(m, ' + this.crStr(t + (L.k ? ' + ' + this.crNum(L.k) : '') + ' = 0') + (M.V ? ', vcov = V' : '') + df + lv + ')';
     return ef ? 'h <- ' + h + '\nwith(h, c(' + ef + ' = exp(estimate), SE = exp(estimate) * std.error, z = statistic, p = p.value, lower = exp(conf.low), upper = exp(conf.high)))' : 'print(' + h + ', digits = 7)';
   }
@@ -14566,6 +14568,108 @@ class Component extends DCLogic {
   crVec(rv) {
     const t = String(rv).trim(); if (/^(-?[\d.]+(e[-+]?\d+)?|"(?:[^"\\]|\\.)*"|NA(_\w+_)?)$/i.test(t)) return t; const W = new Set(t.replace(/"(?:[^"\\]|\\.)*"/g, '').match(/[A-Za-z_.][\w.]*/g) || []), col = ((this._raw && this._raw.names) || []).some(n => W.has(n) || t.includes('`' + n + '`'));
     return col && !/\[\s*(\d|n|nrow)|\b(first|last|sum|mean|min|max|median|quantile|sd|var|length|nth)\(/.test(t) || /\bseq_len\(/.test(t) && !/\[/.test(t) ? 'with(df, ' + t + ')[i]' : 'rep_len(with(df, ' + t + '), nrow(df))[i]';
+  }
+  // ---------- diagnostics and postestimation in R ----------
+  // the columns of the model matrix or of the data that a test names: vars = [{ name, q }]
+  crDgZ(e, D, vars) {
+    const M = this.crM(e), inM = vars.filter(v => v.q >= 0).map(v => M.names[D.js[v.q]]), own = vars.filter(v => v.q < 0).map(v => v.name), P = []; if (inM.length) P.push('model.matrix(m)[, c(' + inM.map(n => JSON.stringify(n)).join(', ') + '), drop = FALSE]'); if (own.length) P.push('as.matrix(df[names(resid(m)), c(' + own.map(n => JSON.stringify(n)).join(', ') + '), drop = FALSE])');
+    return P.length > 1 ? 'cbind(' + P.join(', ') + ')' : P[0];
+  }
+  crAdj(p, how) { return /^b/.test(how) ? 'p.adjust(' + p + ', "bonferroni")' : /^h/.test(how) ? 'p.adjust(' + p + ', "holm")' : /^s/.test(how) ? '1 - (1 - ' + p + ')^length(' + p + ')' : p; }
+  crHettest(e, D, vars, mode, mt) {
+    const w = !!e.w, L = ['e2 <- resid(m)^2' + (w ? '; w <- weights(m) / mean(weights(m))' : ''), 'u <- e2 / ' + (w ? 'mean(w * e2)' : 'mean(e2)'), 'Z <- ' + (vars ? this.crDgZ(e, D, vars) : 'fitted(m)')], W = w ? ', weights = w' : '';
+    const f = mode === 'normal' ? 'chi2 <- sum(' + (w ? 'w * ' : '') + '(fitted(a) - 1)^2) / 2; c(chi2 = chi2, df = a$rank - 1, p = pchisq(chi2, a$rank - 1, lower.tail = FALSE))' : mode === 'iid' ? 'chi2 <- length(u) * summary(a)$r.squared; c(chi2 = chi2, df = a$rank - 1, p = pchisq(chi2, a$rank - 1, lower.tail = FALSE))' : 'F <- summary(a)$fstatistic; c(F, p = pf(F[[1]], F[[2]], F[[3]], lower.tail = FALSE))';
+    L.push('bp <- function(Z) { a <- lm(u ~ Z' + W + '); ' + f + ' }   # ' + (mode === 'normal' ? 'half the explained sum of squares' : mode === 'iid' ? 'N times R-squared (Koenker)' : 'the F test of the regression'));
+    if (mt && vars && vars.length > 1) L.push('r <- t(sapply(colnames(Z), function(v) bp(Z[, v]))); p <- r[, "p"]; r[, "p"] <- ' + this.crAdj('p', mt) + '; rbind(r, Simultaneous = bp(Z))'); else L.push('bp(Z)'); return L.join('\n');
+  }
+  crSzroeter(e, D, vars, mt) { return 'e2 <- resid(m)^2; n <- length(e2); Z <- ' + this.crDgZ(e, D, vars) + '\nchi2 <- apply(Z, 2, function(x) { h <- rank(x); n * (sum(h * e2) / sum(e2) - mean(h))^2 / (2 * mean((h - mean(h))^2)) })\np <- pchisq(chi2, 1, lower.tail = FALSE); cbind(chi2, df = 1, p = ' + this.crAdj('p', mt) + ')'; }
+  crOvtest(e, D, rhs) { const M = this.crM(e), k = rhs ? D.js.filter((j, q) => q !== D.cons).map(j => JSON.stringify(M.names[j])) : []; return 'y <- m$model[[1]]; X <- model.matrix(m); X <- X[, !is.na(coef(m)), drop = FALSE]; z <- scale(' + (rhs ? 'X[, c(' + k.join(', ') + '), drop = FALSE]' : 'fitted(m)') + ')\nanova(lm(y ~ 0 + X, weights = m$weights), lm(y ~ 0 + X + cbind(z^2, z^3, z^4), weights = m$weights))   # F: the powers 2 to 4 added'; }
+  crImtest(e, D, white) {
+    const M = this.crM(e), k = D.js.filter((j, q) => q !== D.cons).map(j => JSON.stringify(M.names[j]));
+    return ['X <- model.matrix(m)[, c(' + k.join(', ') + '), drop = FALSE]; e2 <- resid(m)^2; n <- length(e2); z <- resid(m) / sqrt(mean(e2)); i <- expand.grid(a = seq_len(ncol(X)), b = seq_len(ncol(X))); i <- i[i$a <= i$b, ]', 'a <- lm(e2 ~ X + X[, i$a, drop = FALSE]:0 + I(X[, i$a, drop = FALSE] * X[, i$b, drop = FALSE]))   # the regressors, their squares and products'.replace(' + X[, i$a, drop = FALSE]:0', ''), 'h3 <- z^3 - 3 * z; h4 <- z^4 - 6 * z^2 + 3; f <- lm(h3 ~ X)', 'chi2 <- c(Heteroskedasticity = n * summary(a)$r.squared, Skewness = n * sum(fitted(f)^2) / sum(h3^2), Kurtosis = sum(h4)^2 / sum(h4^2)); d <- c(a$rank - 1, ncol(X), 1)', 'chi2 <- c(chi2, Total = sum(chi2)); d <- c(d, sum(d)); cbind(chi2, df = d, p = pchisq(chi2, d, lower.tail = FALSE))' + (white ? '   # the first row is White\'s test' : '')].join('\n');
+  }
+  // a new column from a vector with the names of the model's rows, left missing where the condition of the command does not hold
+  crPut(nm, val, cond) { return 'x <- ' + val + '; df[names(x), ' + JSON.stringify(nm) + '] <- x' + (cond ? '; df[[' + JSON.stringify(nm) + ']][!(with(df, ' + cond + ') %in% TRUE)] <- NA' : ''); }
+  crCond(ifs, inm) { if (!ifs && !inm) return ''; try { return this.ceRowsR({ ifs, inm }) || ''; } catch (er) { return ''; } }
+  // the log likelihood of the model with the constant alone
+  crLl0(e, m) {
+    const c = (this.crM(e) || {}).cls || ''; if (!Number.isFinite(e.ll0)) return 'NA';
+    if (c === 'lm') return 'c(logLik(lm(' + m + '$model[[1]] ~ 1)))'; if (c === 'glm' && /^(binomial|poisson)$/.test(e.family) && !e.nocons) return 'c(logLik(' + m + ')) - (' + m + '$null.deviance - ' + m + '$deviance) / 2'; if (/^(coxph|clogit|survreg)$/.test(c)) return m + '$loglik[1]'; if (c === 'polr' && !e.w) return 'local({ n <- table(' + m + '$model[[1]]); sum(n * log(n / sum(n))) })';
+    if (c === 'glm.nb') return 'c(logLik(update(' + m + ', . ~ 1, data = ' + m + '$model)))'; return this.crNum(e.ll0);
+  }
+  crIc(L, N) {
+    const f = 'ic <- function(m, k, ll0) { ll <- c(logLik(m)); N <- ' + (N ? N : 'nobs(m)') + '; c(N = nobs(m), ll0 = ll0, ll = ll, df = k, AIC = -2 * ll + 2 * k, BIC = -2 * ll + log(N) * k) }   # k: the parameters Stata counts';
+    const W = L.some(([, e]) => e.w && (this.crM(e) || {}).cls === 'lm'), g = W ? 'ic <- function(m, k, ll0) { N <- nobs(m); l <- function(m) { w <- m$weights; if (is.null(w)) w <- rep(1, N); -N / 2 * (log(2 * pi) + log(sum(w * resid(m)^2) / sum(w)) + 1) }; ll <- l(m); y <- m$model[[1]]; c(N = N, ll0 = l(lm(y ~ 1, weights = m$weights)), ll = ll, df = k, AIC = -2 * ll + 2 * k, BIC = -2 * ll + log(' + (N ? N : 'N') + ') * k) }   # the likelihood with weights that sum to N' : f;
+    const c = ([n, e]) => 'ic(' + n + ', ' + this.ceIcDf(e) + ', ' + (W ? 'NA' : this.crLl0(e, n)) + ')'; return g + '\n' + (L.length > 1 ? 'rbind(' + L.map(x => JSON.stringify(x[2] || x[0]) + ' = ' + c(x)).join(', ') + ')' : c(L[0]));
+  }
+  crVif(e, unc) { return unc ? 'X <- model.matrix(m)' + (e.w ? ' * sqrt(weights(m))' : '') + '; X <- X[, !is.na(coef(m))]; v <- diag(solve(crossprod(X))) * colSums(X^2)   # uncentered, the constant included\nv <- sort(v, decreasing = TRUE); cbind(VIF = v, "1/VIF" = 1 / v); mean(v)' : 'X <- model.matrix(m)[, -1, drop = FALSE]; X <- X[, !is.na(coef(m)[-1]), drop = FALSE]; v <- diag(solve(' + (e.w ? 'cov.wt(X, weights(m), cor = TRUE)$cor' : 'cor(X)') + '))   # one for each coefficient; car::vif(m) gives one for each factor\nv <- sort(v, decreasing = TRUE); cbind(VIF = v, "1/VIF" = 1 / v); mean(v)'; }
+  // linktest: the model refitted on its linear prediction and the square; m is the model again afterwards
+  crLink(e, r, cond) {
+    const M = this.crM(e), V = M && M.V, c = cond ? '; df$`_hat`[!(with(df, ' + cond + ') %in% TRUE)] <- NA' : ''; return 'm0 <- m' + (V ? '; V0 <- V' : '') + '; x <- ' + (M && M.cls === 'glm' ? 'm$linear.predictors' : 'fitted(m)') + '; df[names(x), "_hat"] <- x' + c + '; df$`_hatsq` <- df$`_hat`^2\n' + r + '\nm <- m0' + (V ? '; V <- V0' : '') + '; df$`_hat` <- df$`_hatsq` <- NULL';
+  }
+  crLr(r, u, df, st) { return 'x <- 2 * c(logLik(' + u + ') - logLik(' + r + ')); c(chi2 = x, df = ' + df + ', p = pchisq(x, ' + df + ', lower.tail = FALSE))   # ' + r + ' nested in ' + u + (st ? '\n' + this.crIc(st.map(([k, e]) => [k === '.' ? 'm' : k, e, k])) : ''); }
+  // ---------- models fitted by maximum likelihood in R, to Stata's estimates and standard errors ----------
+  // fit(l, b): Newton-Raphson; l(b) gives the part of each row (or group) in the log likelihood
+  crFit() { return 'fit <- function(l, b) {   # Newton-Raphson; l(b): the part of each observation in the log likelihood\n  f <- function(b) sum(l(b)); for (i in 1:100) { d <- solve(numDeriv::hessian(f, b), numDeriv::grad(f, b)); while (!is.finite(f(b - d)) || f(b - d) < f(b) - 1e-6) d <- d / 2; b <- b - d; if (max(abs(d)) < 1e-8) break }\n  V <- solve(-numDeriv::hessian(f, b)); dimnames(V) <- list(names(b), names(b)); list(coefficients = b, V = V, ll = f(b), S = numDeriv::jacobian(l, b)) }'; }
+  // robust and clustered variances from the scores m$S
+  crFitV(e, rows) { if (e.vce === 'robust') return 'n <- nrow(m$S); m$V <- n / (n - 1) * m$V %*% crossprod(m$S) %*% m$V   # robust'; if (e.vce === 'cluster') return 'S <- rowsum(m$S, df[' + rows + ', ' + JSON.stringify(e.clv[0]) + ']); n <- nrow(S); m$V <- n / (n - 1) * m$V %*% crossprod(S) %*% m$V   # clustered'; return ''; }
+  crLR(ll, ll0, q, rob) { return 'c(ll = ' + ll + ', ll0 = ' + ll0 + (rob ? '' : ', LR = 2 * (' + ll + ' - ' + ll0 + '), p = pchisq(2 * (' + ll + ' - ' + ll0 + '), ' + q + ', lower.tail = FALSE)') + ', pseudoR2 = 1 - ' + ll + ' / ' + ll0 + ')'; }
+  // the ancillary parameters: exp() of a logged one, with its standard error and limits
+  crAnc(nm, i, lvl) { const h = this.crNum(0.5 + lvl / 200); return 'x <- unname(b[' + i + ']); se <- unname(s[' + i + ']); c(' + nm + ' = exp(x), SE = exp(x) * se, lower = exp(x - qnorm(' + h + ') * se), upper = exp(x + qnorm(' + h + ') * se))'; }
+  crLead(rc) { const L = rc.split('\n'), i = L.findIndex(t => /^m <- /.test(t)); return i < 0 ? null : [...L.slice(0, i), L[i].replace(/^m <- /, 'm0 <- ')]; }
+  crTrunc(e, rc) {
+    const L = this.crLead(rc); if (!L) return rc; const nb = e.cmd === 'tnbreg', rob = /^(robust|cluster)$/.test(e.vce), lvl = e.level || 95, sl = e.cols.filter(c => c.parts && c.parts.length && !c.omit).length, T = typeof e.trunc === 'string' ? 'df[names(m0$y), ' + JSON.stringify(e.trunc) + ']' : String(e.trunc), ef = this.crEf(e.eform), of = !!e.offset, w = !!e.w;
+    L[L.length - 1] += '   # an ordinary Poisson model, for the starting values'; L.push('y <- m0$y; X <- model.matrix(m0); k <- ncol(X); T <- ' + T + (of ? '; o <- m0$offset' : '') + (w ? '; w <- m0$prior.weights' : ''));
+    const P = X => 'mu <- exp(drop(' + X + ' %*% b[1:k])' + (of ? ' + o' : '') + ')', d = nb ? 'dnbinom(y, size = exp(-b[k + 1]), mu = mu, log = TRUE) - pnbinom(T, size = exp(-b[k + 1]), mu = mu, lower.tail = FALSE, log.p = TRUE)' : 'dpois(y, mu, log = TRUE) - ppois(T, mu, lower.tail = FALSE, log.p = TRUE)', W = t => (w ? 'w * (' + t + ')' : t);
+    L.push('l <- function(b) { ' + P('X') + '; ' + W(d) + ' }   # above T only: divided by Pr(y > T)', this.crFit()); const p0 = nb && !(e.alpha > 0.05) ? '-3' : '0';
+    L.push('m <- fit(l, c(coef(m0)' + (nb ? ', lnalpha = ' + p0 : '') + '))'); const v = this.crFitV(e, 'names(m0$y)'); if (v) L.push(v); L.push(this.crTab('m$coefficients', 'sqrt(diag(m$V))', lvl, 0, '')); if (ef) L.push('k <- ncol(X); b <- b[1:k]; s <- s[1:k]; ' + this.crTab('b', 's', lvl, 0, ef).replace('b <- b; s <- s\n', '')); if (nb) L.push('b <- m$coefficients; s <- sqrt(diag(m$V)); ' + this.crAnc('alpha', '"lnalpha"', lvl));
+    if (!e.nocons && sl) L.push('X <- X[, 1, drop = FALSE]; k <- 1; ll0 <- ' + (nb ? 'fit(l, c(log(mean(y)), ' + p0 + '))$ll' : 'sum(l(coef(glm(y ~ 1, family = poisson' + (of ? ', offset = o' : '') + (w ? ', weights = w' : '') + '))))') + '; ' + this.crLR('m$ll', 'll0', sl, rob) + '; X <- model.matrix(m0); k <- ncol(X)');
+    if (rob || e.nocons) L.push('i <- setdiff(names(m$coefficients), c("(Intercept)", "lnalpha")); x <- drop(m$coefficients[i] %*% solve(m$V[i, i], m$coefficients[i])); c(ll = m$ll, Wald = x, p = pchisq(x, length(i), lower.tail = FALSE))'); else if (nb) L.push('l0 <- function(b) { ' + P('X') + '; ' + W('dpois(y, mu, log = TRUE) - ppois(T, mu, lower.tail = FALSE, log.p = TRUE)') + ' }; x <- 2 * (m$ll - fit(l0, coef(m0))$ll); c(LRalpha = x, p = pchisq(x, 1, lower.tail = FALSE) / 2)   # H0: alpha = 0');
+    return L.join('\n');
+  }
+  crQreg(e, rc) {
+    const L = rc.split('\n').filter(t => !/^(summary|lmtest)/.test(t)), q = this.crNum(e.q), lvl = e.level || 95, rob = e.vce === 'robust', f = (L.find(t => /^m <- /.test(t)) || '').replace(/^m <- /, ''), F = d => f.replace(/tau = [\d.e-]+/, 'tau = ' + d);
+    L.push('X <- model.matrix(m); y <- m$y; n <- length(y); q <- ' + q + '; h <- quantreg::bandwidth.rq(q, n, alpha = ' + this.crNum(1 - lvl / 100) + '); while (q - h <= 0 || q + h >= 1) h <- h / 2   # Hall-Sheather', 'd <- coef(' + F('q + h') + ') - coef(' + F('q - h') + ')', rob ? 'g <- pmax(0, 2 * h / (drop(X %*% d) - .Machine$double.eps^0.5)); A <- solve(crossprod(X, g * X)); V <- q * (1 - q) * A %*% crossprod(X * sqrt(g)) %*% A'.replace('crossprod(X * sqrt(g))', 'crossprod(X)') : 'V <- (sum(colMeans(X) * d) / (2 * h))^2 * q * (1 - q) * solve(crossprod(X))   # Stata\'s sparsity: the slope of the quantiles at the means', this.crTab('coef(m)', 'sqrt(diag(V))', lvl, e.df_r, ''));
+    L.push('z <- sort(y)[' + (e.q <= 0.5 ? 'max(1, floor(n * q + 1e-9))' : 'n - floor(n * (1 - q) + 1e-9)') + ']; r <- function(u) sum(u * (q - (u < 0))); c(raw = r(y - z), about = z, min = r(resid(m)), pseudoR2 = 1 - r(resid(m)) / r(y - z))'); return L.join('\n');
+  }
+  crZi(y, rx, rz, nb, lvl, q) {
+    const f = 'pscl::zeroinfl(' + y + ' ~ ' + rx + ' | ' + rz + ', data = df, dist = "' + (nb ? 'negbin' : 'poisson') + '")';
+    const L = ['m0 <- ' + f, 'y <- m0$y; X <- model.matrix(m0, "count"); Z <- model.matrix(m0, "zero"); i <- seq_len(ncol(X)); j <- ncol(X) + seq_len(ncol(Z))', 'l <- function(b) { mu <- exp(drop(X[, i, drop = FALSE] %*% b[i])); p <- plogis(drop(Z %*% b[j])); ' + (nb ? 'a <- exp(-b[max(j) + 1]); d <- dnbinom(y, size = a, mu = mu)' : 'd <- dpois(y, mu)') + '; log(ifelse(y == 0, p, 0) + (1 - p) * d) }', this.crFit(), 'm <- fit(l, c(coef(m0)' + (nb ? ', lnalpha = -log(m0$theta)' : '') + '))   # to the maximum; zeroinfl() stops a little earlier', this.crTab('m$coefficients', 'sqrt(diag(m$V))', lvl, 0, '')]; if (nb) L.push(this.crAnc('alpha', '"lnalpha"', lvl));
+    L.push('c(N = length(y), nonzero = sum(y > 0), zero = sum(y == 0))'); if (q) L.push('i <- 1; j <- 1 + seq_len(ncol(Z)); m1 <- fit(l, c(coef(update(m0, . ~ 1 | ' + rz + '))' + (nb ? ', 0' : '') + ')); x <- 2 * (m$ll - m1$ll); c(ll = m$ll, LR = x, p = pchisq(x, ' + q + ', lower.tail = FALSE))'); else L.push('c(ll = m$ll)'); return L.join('\n');
+  }
+  // mlogit: the tables of the equations, from nnet::multinom at full convergence
+  crMlogit(yx, rhs, lvl, rrr, extra) {
+    const L = ['m <- nnet::multinom(' + yx + ' ~ ' + rhs + ', data = df, Hess = TRUE, trace = FALSE, maxit = 1000, abstol = 0, reltol = 1e-16' + (extra || '') + ')', 'b <- c(t(rbind(coef(m)))); names(b) <- rownames(vcov(m))', this.crTab('b', 'sqrt(diag(vcov(m)))', lvl, 0, rrr ? 'RRR' : '').replace('b <- b; ', ''), 'n <- colSums(m$residuals + fitted(m)); if (length(n) == 1) n <- c(n, nrow(m$residuals) - n); ll <- c(logLik(m)); ll0 <- sum(n * log(n / sum(n))); x <- 2 * (ll - ll0); q <- length(b) - (length(n) - 1); c(N = sum(n), ll = ll, LR = x, df = q, p = pchisq(x, q, lower.tail = FALSE), pseudoR2 = 1 - ll / ll0)']; return L.join('\n');
+  }
+  // mixed: lme4's fit; the standard errors of the variances from the curvature of the log likelihood in ln(sd) and atanh(corr), as Stata's
+  crMixed(y, rhs, S, sl, cov, reml, lvl) {
+    const ind = sl && cov === 'independent', un = sl && !ind, re = ind ? '(1 | ' + S + ') + (0 + ' + sl + ' | ' + S + ')' : '(1' + (sl ? ' + ' + sl : '') + ' | ' + S + ')', h = 'qnorm(' + this.crNum(0.5 + lvl / 200) + ')', k = sl ? (un ? 3 : 2) : 1;
+    const L = ['m <- lme4::lmer(' + y + ' ~ ' + rhs + ' + ' + re + ', data = df, REML = ' + (reml ? 'TRUE' : 'FALSE') + ', control = lme4::lmerControl(calc.derivs = FALSE, optimizer = "bobyqa", optCtrl = list(rhobeg = 0.01, rhoend = 1e-10, maxfun = 1e5)))', this.crTab('lme4::fixef(m)', 'sqrt(diag(as.matrix(vcov(m))))', lvl, 0, '')];
+    // ll(q): the log likelihood at q = ln(sd of the intercept), ln(sd of the slope), atanh(corr), ln(sd of the residual), the coefficients profiled out
+    L.push('D <- update(m, devFunOnly = TRUE); E <- environment(D); n <- nobs(m); p <- ' + (reml ? 'ncol(lme4::getME(m, "X"))' : '0'), 'll <- function(q) { s <- exp(q[length(q)]); ' + (un ? 'a <- exp(q[1:2]) / s; r <- tanh(q[3]); D(c(a[1], r * a[2], a[2] * sqrt(1 - r^2)))' : ind ? 'D(exp(q[1:2]) / s)' : 'D(exp(q[1]) / s)') + '; R <- E$pp$sqrL(1) + E$resp$wrss(); -(E$pp$ldL2()' + (reml ? ' + E$pp$ldRX2()' : '') + ' + (n - p) * log(2 * pi * s^2) + R / s^2) / 2 }');
+    L.push('v <- as.data.frame(lme4::VarCorr(m)); q <- c(' + (un ? 'log(v$sdcor[1:2]), atanh(v$sdcor[3]), log(v$sdcor[4])' : 'log(v$sdcor)') + '); for (i in 1:20) { d <- solve(numDeriv::hessian(ll, q), numDeriv::grad(ll, q)); q <- q - d; if (max(abs(d)) < 1e-9) break }', 'W <- solve(-numDeriv::hessian(ll, q)); s <- sqrt(diag(W)); i <- c(1' + (sl ? ', 2' : '') + ', length(q)); x <- exp(2 * q[i]); e <- 2 * x * s[i]; r <- cbind(var = x, SE = e, lower = exp(2 * (q[i] - ' + h + ' * s[i])), upper = exp(2 * (q[i] + ' + h + ' * s[i]))); rownames(r) <- c("var(_cons)"' + (sl ? ', "var(' + sl + ')"' : '') + ', "var(Residual)"); r');
+    if (un) L.push('f <- function(q) tanh(q[3]) * exp(q[1] + q[2]); g <- numDeriv::grad(f, q); e <- sqrt(drop(g %*% W %*% g)); c("cov(' + sl + ',_cons)" = f(q), SE = e, lower = f(q) - ' + h + ' * e, upper = f(q) + ' + h + ' * e)');
+    L.push('b <- lme4::fixef(m); i <- setdiff(names(b), "(Intercept)"); w <- drop(b[i] %*% solve(as.matrix(vcov(m))[i, i], b[i])); c(ll = ll(q), Wald = w, p = pchisq(w, length(i), lower.tail = FALSE))', 'l0 <- c(logLik(lm(formula(m, fixed.only = TRUE), data = model.frame(m))' + (reml ? ', REML = TRUE' : '') + ')); x <- 2 * (ll(q) - l0); c(LR = x, p = ' + (k === 1 ? 'pchisq(x, 1, lower.tail = FALSE) / 2' : 'pchisq(x, ' + k + ', lower.tail = FALSE)') + ')   # against the linear model', 'g <- table(lme4::getME(m, "flist")[[1]]); c(groups = length(g), min = min(g), avg = mean(g), max = max(g))'); return L.join('\n');
+  }
+  // random-intercept models of binary and count outcomes: the integral over the random effect by Gauss-Hermite quadrature whose points
+  // sit at the mean and standard deviation of each group's effect (mvaghermite, Stata's default), or Laplace's approximation
+  // o: { y, rhs (with an offset), S, link, fam, Q, method, lvl, ef, xt, vce, clv, plain }
+  crQuad(o) {
+    const F = o.fam === 'poisson' ? 'poisson' : o.link && o.link !== 'logit' ? 'binomial(link = "' + o.link + '")' : 'binomial', S = o.S, lap = o.method === 'laplace', plain = o.method === 'ghermite', L = [], q = JSON.stringify, lvl = o.lvl, h = 'qnorm(' + this.crNum(0.5 + lvl / 200) + ')', nc = /(^|[+ ])(0 \+|- 1)/.test(o.rhs);
+    L.push('m0 <- lme4::glmer(' + o.y + ' ~ ' + o.rhs + ' + (1 | ' + S + '), data = df, family = ' + F + (lap ? ', control = lme4::glmerControl(tolPwrss = 1e-10)' : ', nAGQ = ' + Math.min(25, Math.max(1, o.Q || 7))) + ')' + (lap ? '' : '   # the starting values: lme4 places its points at the mode of each effect'));
+    L.push('b0 <- c(lme4::fixef(m0), lnsig2u = log(max(1e-4, lme4::VarCorr(m0)[[1]][1]))); k <- length(b0) - 1');
+    if (lap) L.push('D <- update(m0, devFunOnly = TRUE); l <- function(b) -D(c(exp(b[k + 1] / 2), b[1:k])) / 2');
+    else {
+      const e = '(x + s * u[g, , drop = FALSE])', f = o.fam === 'poisson' ? 'dpois(y, exp' + e + ', log = TRUE)' : (o.link === 'probit' ? 'pnorm' : o.link === 'cloglog' ? '' : 'plogis') + '((2 * y - 1) * ' + e + ', log.p = TRUE)'; if (/^\(\(/.test(f)) return '';
+      L.push('X <- lme4::getME(m0, "X"); y <- lme4::getME(m0, "y"); o <- lme4::getME(m0, "offset"); g <- as.integer(factor(lme4::getME(m0, "flist")[[1]]))', 'Q <- ' + (o.Q || 7) + '; e <- matrix(0, Q, Q); e[cbind(c(2:Q, 2:Q - 1), c(2:Q - 1, 2:Q))] <- sqrt(1:(Q - 1) / 2); e <- eigen(e, symmetric = TRUE); z <- sqrt(2) * e$values; w <- log(sqrt(2 * pi) * e$vectors[1, ]^2) + z^2 / 2   # the points and weights'.replace(/Q <- 1; .*/, 'z <- 0; w <- log(2 * pi) / 2'), 'M <- numeric(max(g)); T <- M + 1',
+        'l <- function(b) { x <- drop(X %*% b[1:k]) + o; s <- exp(b[k + 1] / 2); for (i in 1:200) { u <- M + outer(T, z); p <- rowsum(' + f + ', g) + dnorm(u, log = TRUE) + rep(w, each = length(M)); h <- apply(p, 1, max); p <- exp(p - h); r <- h + log(rowSums(p)) + log(T)' + (plain ? '; break }' : '; p <- p / rowSums(p); a <- rowSums(p * u); d <- sqrt(rowSums(p * u^2) - a^2); v <- max(abs(a - M), abs(d - T)); M <<- a; T <<- d; if (v < 1e-9) break }') + '; r }   # one number for each group');
+    }
+    L.push(this.crFit(), 'm <- fit(l, b0)'); if (o.vce) L.push((o.clv && o.clv !== S ? 'S <- rowsum(m$S, df[rownames(X), ' + q(o.clv) + '][!duplicated(g)][order(g[!duplicated(g)])])' : 'S <- m$S') + '; n <- nrow(S); m$V <- n / (n - 1) * m$V %*% crossprod(S) %*% m$V   # ' + (o.vce === 'robust' ? 'robust: one score for each group' : 'clustered'));
+    L.push(this.crTab('m$coefficients', 'sqrt(diag(m$V))', lvl, 0, '')); if (o.ef) L.push(this.crTab('m$coefficients[1:k]', 'sqrt(diag(m$V))[1:k]', lvl, 0, o.ef), 'b <- m$coefficients; s <- sqrt(diag(m$V))');
+    L.push('i <- "lnsig2u"; q <- b[[i]] + c(0, -1, 1) * ' + h + ' * s[[i]]; ' + (o.xt ? 'c(sigma_u = exp(q[1] / 2), SE = exp(q[1] / 2) * s[[i]] / 2, lower = exp(q[2] / 2), upper = exp(q[3] / 2))' : 'c("var(_cons)" = exp(q[1]), SE = exp(q[1]) * s[[i]], lower = exp(q[2]), upper = exp(q[3]))'));
+    if (o.xt && o.fam !== 'poisson') L.push('v <- ' + (o.link === 'probit' ? '1' : 'pi^2 / 3') + '; r <- exp(q) / (exp(q) + v); c(rho = r[1], SE = r[1] * (1 - r[1]) * s[[i]], lower = r[2], upper = r[3])');
+    L.push('i <- setdiff(names(b), c("(Intercept)", "lnsig2u")); x <- drop(b[i] %*% solve(m$V[i, i], b[i])); c(ll = m$ll, Wald = x, p = pchisq(x, length(i), lower.tail = FALSE))'); if (!o.vce) L.push('x <- 2 * (m$ll - c(logLik(glm(lme4::nobars(formula(m0)), family = ' + F + ', data = model.frame(m0))))); c(chibar2 = x, p = pchisq(x, 1, lower.tail = FALSE) / 2)   # against the model without the random effect');
+    L.push('n <- table(lme4::getME(m0, "flist")[[1]]); c(groups = length(n), min = min(n), avg = mean(n), max = max(n))'); return L.join('\n');
   }
   // GM26 console R code end
   // GM26 console tables begin
@@ -18617,7 +18721,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       const O = this.cxOpts((s.split(',')[1]) || ''), N = O.n !== undefined ? Number(O.n) : e.N, k = this.ceIcDf(e), aic = -2 * e.ll + 2 * k, bic = -2 * e.ll + Math.log(N) * k;
       const line = '-'.repeat(77), out = ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63),
         R('.', 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(k, 8) + R(G(aic), 11) + R(G(bic), 11), line, 'Note: BIC uses N = ' + (O.n !== undefined ? this.fmtN(N) : 'number of observations') + '. See [R] IC note.'];
-      return this.ceDone(s, out.join('\n'), 'c(AIC = AIC(m), BIC = BIC(m))', 'estat ic');
+      return this.ceDone(s, out.join('\n'), this.crIc([['m', e]], O.n !== undefined ? this.crNum(N) : 0), 'estat ic');
     }
     if (!e.dev || !Number.isFinite(e.dev.D)) return this.ceFail('estat gof is available after poisson and glm here. Nothing was run.');
     const df = e.N - e.rank, H = (l, v) => ' '.repeat(9) + l.padEnd(25) + '=' + R(v, 10);
@@ -18722,7 +18826,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     if (arP && /^\w+$/.test(e.depvar) && /^(xb|y|residuals|yresiduals)$/.test(st) && !O.structural && O.dynamic === undefined) return this.ceDone(s, notes.join('\n'), 'df$' + this.cdRq(names[0]) + ' <- ' + (/res/.test(st) ? '' : 'df$' + this.cdRq(e.depvar) + ' - ') + 'residuals(m)', 'predict ' + names.join(' '));
     // build .154: the R line for each statistic (residuals gave the fitted values, and lm() has no type = "link"); a statistic
     // without a one-line equivalent is a comment
-    const q = v => 'df$' + this.cdRq(v), lin = /^(regress|anova)$/.test(e.cmd), P1 = a => 'predict(m, newdata = df' + (a ? ', ' + a : '') + ')', to = q(names[0]) + ' <- ', cls = e.vce && !/^(ols|oim|eim)$/.test(e.vce) ? '   # with the classical standard errors' : '', own = t => q(names[0]) + ' <- NA; ' + q(names[0]) + '[as.integer(names(residuals(m)))] <- residuals(m' + t + ')';
+    const q = v => 'df$' + this.cdRq(v), lin = /^(regress|anova)$/.test(e.cmd), P1 = a => 'predict(m, newdata = df' + (a ? ', ' + a : '') + ')', to = q(names[0]) + ' <- ', cls = e.vce && !/^(ols|oim|eim)$/.test(e.vce) ? '   # with the classical standard errors' : '', own = t => this.crPut(names[0], 'residuals(m' + t + ')');
     const rl = ord && st === 'pr' ? (names.length > 1 ? 'df[, c(' + names.map(n => JSON.stringify(n)).join(', ') + ')] <- ' + P1('type = "probs"') : to + P1('type = "probs"') + '[, ' + (Math.max(0, outK) + 1) + ']')
       : ord || e.cmd === 'arima' ? '' : st === 'xb' ? to + P1(lin ? '' : 'type = "link"') : /^(pr|n|mu)$/.test(st) ? to + P1(lin ? '' : 'type = "response"') : st === 'stdp' ? to + P1('se.fit = TRUE') + '$se.fit' + cls
       : st === 'stdf' && lin ? to + 'sqrt(' + P1('se.fit = TRUE') + '$se.fit^2 + summary(m)$sigma^2)' : st === 'residuals' && lin ? to + q(dep) + ' - ' + P1('') : st === 'response' ? to + q(dep) + ' - ' + P1('type = "response"') : /^(pearson|deviance)$/.test(st) ? own(', type = "' + st + '"') : '';
@@ -19698,7 +19802,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       sum_adev: mn, sum_rdev: raw, q_v: f0.coef[0], sparsity: sps, bwidth: h, rank: k, vce: rb ? 'robust' : 'iid', vcetype: rb ? 'Robust' : '', family: 'gaussian', link: 'identity' };
     e.head = [e.title.padEnd(52) + 'Number of obs =' + R(this.fmtN(n), 11), '  Raw sum of deviations ' + R(G(raw), 8) + ' (about ' + G(f0.coef[0]) + ')', ('  Min sum of deviations ' + R(G(mn), 8)).padEnd(52) + 'Pseudo R2     =' + R((1 - mn / raw).toFixed(4), 11), ''];
     if (warn.some(w => /nonunique/.test(w))) e.notes = [...(e.notes || []), 'note: alternate solutions exist.'];
-    return this.ceFinish(s, e, 'summary(quantreg::rq(' + D.dep + ' ~ ' + this.ceRhs(D) + ', tau = ' + q + ', data = df), se = "iid")  # Stata\'s sparsity estimate differs from rq\'s iid one');
+    return this.ceFinish(s, e, 'm <- quantreg::rq(' + D.dep + ' ~ ' + this.ceRhs(D) + ', tau = ' + this.crNum(q) + ', data = df)\nsummary(m)');
   }
   // build .154: when several lines fit equally well (a zero residual whose dual value is at its bound) Stata ends on the solution with the
   // larger constant in both cases of its log; the simplex here may end on another. Returns that solution, or null when there is one only
@@ -19932,7 +20036,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     const k = use.length, m = new Float64Array(k), A = Array.from({ length: k }, () => new Float64Array(k)), X = []; let sw = 0; for (let i = 0; i < e.sample.length; i++) if (e.sample[i]) { const x = this.ceRow(e, i), w = e.w ? e.w[i] : 1; if (!(w > 0)) continue; const r = Float64Array.from(use, j => x[j]); X.push([r, w]); sw += w; if (!unc) r.forEach((v, a) => { m[a] += w * v; }); }
     if (!k || !X.length) return this.ceFail('no predictors: there is nothing to compare'); for (const [r, w] of X) for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) A[a][b] += w * (r[a] - m[a] / sw) * (r[b] - m[b] / sw);
     const I = this.ceInvsym(A.map(r => Array.from(r)), 1e-14).inv, T = use.map((j, a) => ({ t: e.cols[j].name, v: Math.max(1, A[a][a] * I[a][a]) })).sort((p, q) => q.v - p.v), R = (x, n) => String(x).padStart(n), ln = '-------------+----------------------';
-    return this.ceDone(s, ['    Variable |       VIF       1/VIF', ln, ...T.map(q => R(this.abbr(q.t, 12), 12) + ' |' + R(q.v.toFixed(2), 10) + R((1 / q.v).toFixed(6), 12)), ln, '    Mean VIF |' + R((T.reduce((t, q) => t + q.v, 0) / k).toFixed(2), 10)].join('\n'), unc ? 'X <- model.matrix(m)\nvif_u <- diag(solve(crossprod(X))) * colSums(X^2)   # uncentered, _cons included\nsort(vif_u, decreasing = TRUE)' : 'car::vif(m)', 'estat vif');
+    return this.ceDone(s, ['    Variable |       VIF       1/VIF', ln, ...T.map(q => R(this.abbr(q.t, 12), 12) + ' |' + R(q.v.toFixed(2), 10) + R((1 / q.v).toFixed(6), 12)), ln, '    Mean VIF |' + R((T.reduce((t, q) => t + q.v, 0) / k).toFixed(2), 10)].join('\n'), this.crVif(e, unc), 'estat vif');
   }
 
   // ---------- dispatch ----------
@@ -20301,7 +20405,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
           head.push(vars ? 'Variable' + (vars.length > 1 ? 's' : '') + ': ' + (O.rhs !== undefined ? 'All independent variables' : vars.map(v => v.name).join(' ')) : 'Variable: Fitted values of ' + dep);
           out = [...head, '', 'H0: Constant variance', '', ...(mode === 'fstat' ? this.dgKV([['F(' + all.df + ', ' + all.df_r + ')', all.F.toFixed(2).padStart(6)], ['Prob > F', this.dgP(all.p)]]) : this.dgKV([['chi2(' + all.df + ')', all.chi2.toFixed(2).padStart(6)], ['Prob > chi2', this.dgP(all.p)]]))];
         }
-        const rr = mode === 'normal' ? 'lmtest::bptest(m, ' + (vars ? '' : 'varformula = ~ fitted(m), ') + 'studentize = FALSE)' : 'lmtest::bptest(m' + (vars ? '' : ', varformula = ~ fitted(m)') + ')   # Koenker (studentized): N·R²';
+        const rr = this.crHettest(e, D, vars, mode, mt);
         return this.ceDone(s, out.join('\n'), rr, 'Breusch–Pagan ' + (mode === 'fstat' ? 'F ' : 'chi2 ') + val(all).toFixed(2) + ', p ' + this.dgP(all.p));
       }
       if (sub === 'szroeter') {
@@ -20312,18 +20416,18 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
         const lines = varTable(vars, one.map((r, k) => R(Number.isFinite(r.chi2) ? r.chi2.toFixed(2) : '.', 10) + R(1, 5) + R(this.dgP(adj[k]), 9) + (Number.isFinite(adj[k]) ? star : '')));
         const out = ['', "Szroeter's test for homoskedasticity", '', 'H0: Variance constant', 'Ha: Variance monotonic in variables', '', line38, '    Variable |      chi2   df        p', sep38, ...lines, line38];
         out.push(foot(mt));
-        return this.ceDone(s, out.join('\n'), "# Szroeter's test has no standard R function: n * (sum(rank(x) * e^2) / sum(e^2) - mean(rank(x)))^2 / (2 * var_n(rank(x)))", "Szroeter's test");
+        return this.ceDone(s, out.join('\n'), this.crSzroeter(e, D, vars, mt), "Szroeter's test");
       }
       if (sub === 'ovtest') {
         const r = E.dgOvtest(D.X, D.y, I.fit, { rhs: O.rhs !== undefined, cons: D.cons, w: D.w });
         const out = ['', 'Ramsey RESET test for omitted variables', 'Omitted: Powers of ' + (O.rhs !== undefined ? 'independent variables' : 'fitted values of ' + dep), '', 'H0: Model has no omitted variables', '', ...this.dgKV([['F(' + r.df + ', ' + r.df_r + ')', r.F.toFixed(2).padStart(6)], ['Prob > F', this.dgP(r.p)]])];
-        return this.ceDone(s, out.join('\n'), O.rhs !== undefined ? 'lmtest::resettest(m, power = 2:4, type = "regressor")' : 'lmtest::resettest(m, power = 2:4, type = "fitted")', 'RESET F ' + r.F.toFixed(2) + ', p ' + this.dgP(r.p));
+        return this.ceDone(s, out.join('\n'), this.crOvtest(e, D, O.rhs !== undefined), 'RESET F ' + r.F.toFixed(2) + ', p ' + this.dgP(r.p));
       }
       const r = E.dgImtest(D.X, I.e, D.cons), L50 = '-'.repeat(50), S50 = '---------------------+----------------------------';
       const row = (lab, c) => R(lab, 20) + ' |' + R(c.chi2.toFixed(2), 11) + R(c.df, 7) + R(this.dgP(c.p), 10), out = [''];
       if (O.white !== undefined) out.push("White's test", 'H0: Homoskedasticity', 'Ha: Unrestricted heteroskedasticity', '', ...this.dgKV([['chi2(' + r.white.df + ')', r.white.chi2.toFixed(2).padStart(6)], ['Prob > chi2', this.dgP(r.white.p)]]), '');
       out.push("Cameron & Trivedi's decomposition of IM-test", '', L50, '              Source |       chi2     df         p', S50, row('Heteroskedasticity', r.het), row('Skewness', r.skew), row('Kurtosis', r.kurt), S50, row('Total', r.total), L50);
-      return this.ceDone(s, out.join('\n'), "# White's test (the first term): N·R² of resid(m)^2 on the regressors, their squares and cross-products", 'IM test chi2 ' + r.total.chi2.toFixed(2) + ', p ' + this.dgP(r.total.p));
+      return this.ceDone(s, out.join('\n'), this.crImtest(e, D, O.white !== undefined), 'IM test chi2 ' + r.total.chi2.toFixed(2) + ', p ' + this.dgP(r.total.p));
     } catch (er) { return this.ceFail(String(er.message || er)); }
   }
 
@@ -20350,8 +20454,8 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     const N = this._raw.n, a = new Float64Array(N); a.fill(NaN); D.rows.forEach((i, r) => { if (mk[i]) a[i] = src[r]; });
     let miss = 0; for (const i of this.exRows()) if (!Number.isFinite(a[i])) miss++;   // build .154: the rows drop if took out are not counted
     this.addDerivedCol(nm, { k: 'n', a }, lab, 'gen'); this.clearMemo(); if (this.cqSetType) this.cqSetType(nm, typ);   // build .154: a float unless a type is typed
-    const rr = { cooksd: 'cooks.distance(m)', leverage: 'hatvalues(m)', rstandard: 'rstandard(m)', rstudent: 'rstudent(m)', dfits: 'dffits(m)', covratio: 'covratio(m)', welsch: 'dffits(m) * sqrt((nobs(m) - 1) / (1 - hatvalues(m)))', stdr: 'sigma(m) * sqrt(1 - hatvalues(m))', dfbeta: 'dfbetas(m)[, ' + (q >= 0 ? JSON.stringify(e.cols[D.js[q]].name) : '1') + ']' }[st];
-    return this.ceDone(s, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', 'df$' + nm + ' <- NA; df$' + nm + '[as.integer(names(residuals(m)))] <- ' + rr, 'predict ' + nm + ', ' + st);
+    const rr = { cooksd: 'cooks.distance(m)', leverage: 'hatvalues(m)', rstandard: 'rstandard(m)', rstudent: 'rstudent(m)', dfits: 'dffits(m)', covratio: 'covratio(m)', welsch: 'dffits(m) * sqrt((nobs(m) - 1) / (1 - hatvalues(m)))', stdr: 'sigma(m) * sqrt(1 - hatvalues(m))', dfbeta: q >= 0 ? 'dfbetas(m)[, ' + JSON.stringify((this.crM(e) || { names: [] }).names[D.js[q]] || e.cols[D.js[q]].name) + ']' : '' }[st];
+    return this.ceDone(s, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', this.crPut(nm, rr, this.crCond(ifs, inm)), 'predict ' + nm + ', ' + st);
   }
   // dfbeta [varlist] [, stub(name)]: one DFBETA variable per coefficient
   dgDfbeta(s) {
@@ -20370,7 +20474,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     const N = this._raw.n, lines = ['Generating DFBETA variables ...', ''];
     qs.forEach((q, k) => { const src = I.dfbeta(q), a = new Float64Array(N); a.fill(NaN); D.rows.forEach((i, r) => { a[i] = src[r]; }); const lab = 'DFBETA ' + e.cols[D.js[q]].name; this.addDerivedCol(names[k], { k: 'n', a }, lab, 'gen'); if (this.cqSetType) this.cqSetType(names[k], 'float'); lines.push(names[k].padStart(13) + ': ' + lab); });
     this.clearMemo();
-    return this.ceDone(s, lines.join('\n'), 'dfbetas(m)', 'dfbeta · ' + names.length + ' variable' + (names.length === 1 ? '' : 's'));
+    return this.ceDone(s, lines.join('\n'), 'D <- dfbetas(m)\n' + qs.map((q, k) => 'df[rownames(D), ' + JSON.stringify(names[k]) + '] <- D[, ' + JSON.stringify((this.crM(e) || { names: [] }).names[D.js[q]] || e.cols[D.js[q]].name) + ']').join('; '), 'dfbeta · ' + names.length + ' variable' + (names.length === 1 ? '' : 's'));
   }
 
   // ---------- linktest: the model refitted on its prediction and the prediction squared ----------
@@ -20393,10 +20497,10 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     this.cxVarFind = function (v) { return v === '_hat' || v === '_hatsq' ? v : f0.call(self, v); };
     this.ceNumA = function (v) { return v === '_hat' ? hat : v === '_hatsq' ? sq : n0.call(self, v); };
     // as Stata 19, the model's own results are current again afterwards (estat ic after linktest describes the model)
-    const prev = { E: this._ceE, L: this._ceLast, Sp: this._ceSp };
+    const prev = { E: this._ceE, L: this._ceLast, Sp: this._ceSp }, done = this.ceDone, cond = this.crCond(ifs, inm); this.ceDone = function (a, b, r, d) { return done.call(self, a, b, self.crLink(e, r, cond), d); };
     try { const sp = this.ceSpecOf(fit); this._ceSp = sp; this._dgInf = null; return cmd === 'regress' ? this.ceFitLS(s, sp) : this.ceFitML(s, sp, cmd); }
     catch (er) { return this.ceFail(String(er.message || er)); }
-    finally { if (keep.find) this.cxVarFind = keep.find; else delete this.cxVarFind; if (keep.num) this.ceNumA = keep.num; else delete this.ceNumA; this._ceE = prev.E; this._ceLast = prev.L; this._ceSp = prev.Sp; this._dgInf = null; }
+    finally { delete this.ceDone; if (keep.find) this.cxVarFind = keep.find; else delete this.cxVarFind; if (keep.num) this.ceNumA = keep.num; else delete this.ceNumA; this._ceE = prev.E; this._ceLast = prev.L; this._ceSp = prev.Sp; this._dgInf = null; }
   }
 
   // ---------- estimates store / restore / dir / drop / clear ----------
@@ -20434,7 +20538,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     if (/^stat(s)?$/.test(sub)) { const c0 = this.cxTopComma(rest), nn = c0 >= 0 ? Number((/^\s*n\(\s*(\d+)\s*\)\s*$/i.exec(rest.slice(c0 + 1)) || [])[1]) : 0; if (c0 >= 0 && !(nn > 0)) return this.ceFail('estimates stats takes only the option n(#) here');
       const nm0 = (c0 >= 0 ? rest.slice(0, c0) : rest).trim().split(/\s+/).filter(Boolean), nms = nm0.length ? nm0.flatMap(n => n === '_all' || n === '*' ? [...E0.keys()] : [n]) : ['.'], R = (x, w) => String(x).padStart(w), G = v => this.stataG(v), T = [];
       for (const k of nms) { const e = k === '.' ? this.ceE(m => this.ceFail(m)) : (E0.get(k) || {}).e; if (!e) return k === '.' ? true : this.ceFail(this.dgNoEst(k)); if (!Number.isFinite(e.ll)) return this.ceFail((k === '.' ? 'the current model' : k) + ' has no log likelihood; estimates stats needs one'); const N = nn || e.N, ic = -2 * e.ll, kd = this.ceIcDf(e); T.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(kd, 8) + R(G(ic + 2 * kd), 11) + R(G(ic + Math.log(N) * kd), 11)); }
-      const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), 'AIC(' + nms.filter(k => k !== '.').join(', ') + ')', 'estimates stats'); }
+      const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), this.crIc(nms.map(k => [k === '.' ? 'm' : k, k === '.' ? this.ceE(() => {}) : E0.get(k).e, k]), nn || 0), 'estimates stats'); }
     if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
     if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
     return this.ceFail('estimates ' + sub + ' is not available here (store, restore, replay, table, stats, dir, drop and clear are)');
@@ -20530,7 +20634,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       for (const [k, e] of [[nr, Rr], [nu, U]]) { const kd = this.ceIcDf(e), aic = -2 * e.ll + 2 * kd, bic = -2 * e.ll + Math.log(e.N) * kd; out.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(kd, 8) + R(G(aic), 11) + R(G(bic), 11)); }
       out.push(line, 'Note: BIC uses N = number of observations. See [R] IC note.');
     }
-    return this.ceDone(s, out.join('\n'), 'lmtest::lrtest(' + (nr === '.' ? 'm' : nr) + ', ' + (nu === '.' ? 'm' : nu) + ')', 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
+    return this.ceDone(s, out.join('\n'), this.crLr(nr === '.' ? 'm' : nr, nu === '.' ? 'm' : nu, df, O.stats !== undefined ? [[nr, Rr], [nu, U]] : null), 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
   }
 
   // ---------- rvfplot / rvpplot / lvr2plot / avplot / avplots: the Influence panel of the Regression page ----------
