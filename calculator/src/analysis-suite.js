@@ -152,7 +152,7 @@
     const h={};I.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),nm=v=>this.asRelabel(String(v),result.labels),cr=T.rows.map(q=>[q[1]==='_cons'?'(Intercept)':q[1],...q.slice(4,10),q[2],q[3]]),W=this.asCoefW(cr,nm),cut=t=>t.length>W?t.slice(0,W-2)+'~'+t.slice(-1):t,line='-'.repeat(W+1)+'+'+'-'.repeat(64),lv=Math.round(h.level*1000)/10;
     const out=['-'.repeat(W+66),R(cut(nm(h.depvar)),W)+' | '+(h.rrr?'       RRR ':'Coefficient')+'  Std. err.      z    P>|z|     ['+lv+'% conf. interval]'];
     const order=String(h.order||'').split('\u0001').filter(Boolean),outs=order.length?order:[h.base,...[...new Set(T.rows.map(r=>r[0]))]];
-    const lbD=this._raw&&this._raw.vlabs&&this._raw.vlabs[h.depvar],rvD=lbD?this._E.labRev(this._raw,h.depvar):null,eqn=oc=>{const t=String(oc),k=rvD&&/ \(-?[\d.]+\)$/.test(t)?rvD.get(t):undefined;return k!==undefined&&String(lbD.get(Number(k)))!==t?'_eq_'+(outs.findIndex(x=>String(x)===t)+1):t;};   // build .161: the second outcome with a label used before is _eq_3, as in Stata
+    const yD=nm(h.depvar),lbD=this._raw&&this._raw.vlabs&&this._raw.vlabs[yD],rvD=lbD?this._E.labRev(this._raw,yD):null,eqn=oc=>{const t=String(oc),k=rvD&&/ \(-?[\d.]+\)$/.test(t)?rvD.get(t):undefined;return k!==undefined&&String(lbD.get(Number(k)))!==t?'_eq_'+(outs.findIndex(x=>String(x)===t)+1):t;};   // build .161: the second outcome with a label used before is _eq_3, as in Stata
     for(const oc of outs){out.push(line);if(String(oc)===String(h.base)){out.push(eqn(oc).slice(0,W).padEnd(W)+' |  (base outcome)');continue;}
       // build .154: the rows by the rules of every other table (asCoefRows): short forms, interactions, blank lines
       out.push(eqn(oc).slice(0,W).padEnd(W)+' |',...this.asCoefRows(cr.filter((q,i)=>String(T.rows[i][0])===String(oc)),W,nm,G));}
@@ -730,7 +730,7 @@
     return this.crPage(s,d);}   // build .158: what is printed after the model: src/console-r.js
   // The table shown under a console / Output entry. Regression entries are logged when Run model is pressed, before
   // the model is fitted, so their tables are filled in (and kept in the entry) once the same model is on screen.
-  conTable(d,dial){const t=this.conTab0(d,dial);return t&&d.wnote&&dial!=='r'?d.wnote+'\n'+t:t;}   // build .160: (analytic weights assumed)
+  conTable(d,dial){const t=this.conTab0(d,dial);return d.wnote&&dial!=='r'?d.wnote+(t?'\n'+t:''):t;}   // build .160: (analytic weights assumed)
   conTab0(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
     try{const cur=this.descFor&&this.descFor(),sig=x=>x&&JSON.stringify([x.m,x.y,x.xs,x.ix||[],x.vce||null,x.w||'']);if(!cur||sig(cur)!==sig(d))return '';const st=this.tableFor(d),r=this.regRText(d);if(st){d.tblStata=st;d.tbl=st;if(this.crKeep)this.crKeep(d);}if(r)d.tblR=r;return (dial==='r'?r:st)||'';}catch(e){return '';}}
   // Timeline commands that draw what the chart draws: the mean of each variable at each time (by group when lines

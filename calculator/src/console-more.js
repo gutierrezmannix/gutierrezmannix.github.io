@@ -727,7 +727,7 @@
         const vl = raw.vlabs && raw.vlabs[v]; if (!vl || !vl.size) return fail(v + ' not labeled\n(it has no value label)'); const cutAt = Number(O.maxlength || 0);
         const a = Array.from(c.a, (x, i) => { if (mk && !mk[i]) return ''; const k = Number.isFinite(x) ? x : c.x && c.x[i] ? 2147483621 + c.x[i] : NaN; const l = vl.has(k) ? String(vl.get(k)) : ''; return cutAt ? l.slice(0, cutAt) : l; });
         this.addDerivedCol(gen, { k: 's', a }, raw.labels[i0] || '', 'gen'); this.clearMemo();
-        this.pushLog({ t: 'stata', stata: s, r: rcode(gen) + ' <- as.character(haven::as_factor(' + rcode(v) + '))', tbl: '', res: '' }); return ok(gen + ' created as text');
+        this.pushLog({ t: 'stata', stata: s, r: 'l <- attr(' + rcode(v) + ', "labels"); ' + rcode(gen) + ' <- ' + (cutAt ? 'substr(' : '') + 'names(l)[match(as.numeric(' + rcode(v) + '), l)]' + (cutAt ? ', 1, ' + cutAt + ')' : '') + (mk ? (z => (z ? '; ' + rcode(gen) + '[!(' + (/\bdf\$/.test(z) ? z : 'with(df, ' + z + ')') + ')] <- NA' : ''))(this.crCond(P.ifs, P.inr)) : '') + '   # the value label of each number', tbl: '', res: '' }); return ok(gen + ' created as text');
       }
       case 'xtile': {
         const m = s.match(/^xtile\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)/i); if (!m) return fail('xtile: use  xtile newvar = var, nquantiles(4)');

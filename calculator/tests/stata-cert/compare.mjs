@@ -46,7 +46,7 @@ function pairsOf(line, out) {
     const name = norm(line.slice(k + 1, j + 1)); if (name && /^[A-Za-z]/.test(name) && !out.has(name)) out.set(name, plain(val));
   }
 }
-const SKIP = /^\s*(Iteration \d+|(?:tau|rho) =\s+\d\.\d\s+Log likelihood|Refining|Fitting|Computing|Performing|Calculating|note:|Note:|Warning)|P>\||conf\. interval\]|\[\d+% conf/i;
+const SKIP = /^\s*(Iteration \d+|(?:tau|rho) =\s+\d\.\d\s+Log likelihood|Refining|Fitting|Computing|Performing|Calculating|Grid node|note:|Note:|Warning)|P>\||conf\. interval\]|\[\d+% conf/i;
 // the rows (label@n → numbers, "name = value" pairs taken out) and the pairs of a printed output
 export function rowsOf(text) {
   const rows = new Map(), pairs = new Map(), seen = new Map();

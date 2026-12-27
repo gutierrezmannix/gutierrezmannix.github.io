@@ -638,6 +638,8 @@
   }
   // ---------- build .146: graphs that open a Charts page, drawn as Stata draws them (src/chart-builder.js)
   cdGraphRun(s, w0) {
+    // build .161: frequency weights of a histogram or density are whole numbers
+    if (/^(hist(o(g(r(a(m)?)?)?)?)?|kdens(i(t(y)?)?)?)$/.test(w0)) { const P = this.cdSplit(s); if (P.wt === 'fw' && P.wv && this.cxVarFind(P.wv)) { const a = this.ceNumA(this.cxVarFind(P.wv)); let bad = false; for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && a[i] !== Math.round(a[i])) { bad = true; break; } if (bad) { this.setState({ mfCmdErr: (/^k/.test(w0) && this._cpWN ? this._cpWN + '\n' : '') + 'may not use noninteger frequency weights', mfCmdOk: '' }); return true; } } }
     if (w0 === 'twoway__histogram_gen') return this.cdGuard(() => this.cdHistGen(s));
     if (/^(histogram|histogra|histogr|histog|histo|hist)$/.test(w0)) { this._cdHNote = ''; try { const e = this.cdHistNote(s); if (e) { this.setState({ mfCmdErr: e, mfCmdOk: '' }); return true; } } catch (er) { this.setState({ mfCmdErr: String(er && er.message || er), mfCmdOk: '' }); return true; } return false; }
     if (w0 === 'qnorm' || w0 === 'pnorm') return this.cdGuard(() => this.cdQnorm(s, w0));
@@ -726,7 +728,7 @@
     const N = ws.reduce((t, x) => t + x, 0), bins = this._E.cbHistBins(d, nb || 0, { discrete: disc, width: wd, start: st, n: N }), sp = bins.spec, f = x => this.cqNum(x); return { v, d, bins, sp, N, note: disc ? '(start=' + f(sp.start) + ', width=' + f(sp.width) + ')' : '(bin=' + sp.k + ', start=' + f(sp.start) + ', width=' + f(sp.width) + ')' };
   }
   // histogram: Stata's checks before the chart opens, and the line it prints under the command
-  cdHistNote(s) { const P = this.cdSplit(s); if (P.body.split(/\s+/).length !== 2 || !this.cxVarFind(P.body.split(/\s+/)[1])) return ''; if (P.wt && P.wt !== 'fw') return ''; const H = this.cdHistCalc(P, P.O); if (!this.cdHas(P.O, 'by', 2)) this._cdHNote = H.note; return ''; }
+  cdHistNote(s) { const P = this.cdSplit(s); if (P.body.split(/\s+/).length !== 2 || !this.cxVarFind(P.body.split(/\s+/)[1])) return ''; if (P.wt && P.wt !== 'fw') return ''; const H = this.cdHistCalc(P, P.O); if (!this.cdHas(P.O, 'by', 2)) this._cdHNote = (this._cpWN ? this._cpWN + '\n' : '') + H.note; return ''; }
   // a new variable whose first rows (in the order of the data) hold the values of L; the rest is missing
   cdFirstRows(nm, L, type, fmt, label) { const rows = this.exRows(), a = new Float64Array(this._raw.n).fill(NaN); L.forEach((x, k) => { a[rows[k]] = type === 'float' ? Math.fround(x) : x; }); this.ckPutCol(nm, a, type, false, label); const raw = this._raw; if (fmt) { raw.vfmts = raw.vfmts || {}; raw.vfmts[nm] = fmt; } }
   // the names in generate(): new, valid and as many as the command makes
