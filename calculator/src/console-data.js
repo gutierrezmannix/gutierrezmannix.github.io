@@ -649,11 +649,11 @@
     }
     return rest.length ? 'note: ' + rest.join(' ') + (rest.length > 1 ? ' are' : ' is') + ' not drawn here — the chart\'s look is set on the Charts page' : '';
   }
-  cdOpen(s, kind, cfg, P, note, pX, pY) {
+  cdOpen(s, kind, cfg, P, note, pX, pY, rg) {
     const patch = {}, e = this.cdScope(P, patch); if (e) return e;
     this.cpArm && this.cpArm('typed');
     this.setState(st => ({ ...patch, tab: 'plots', plotKind: kind, pX: pX || cfg.x || '', pY: pY || cfg.y || '', mfMobile: 'analysis', csPages: { ...(st.csPages || {}), [kind]: { ...((st.csPages || {})[kind] || {}), ...cfg } }, mfCmd: '', mfCmdErr: '', mfCmdOk: '✓ ' + s }));
-    if (note) this.pushLog({ t: 'stata', stata: s, r: '# see the chart', tbl: note, res: '' });
+    if (note || rg) this.pushLog({ t: 'stata', stata: s, r: rg || '# see the chart', tbl: note || '', res: '' });   // build .158: rg, the R code of the variables made with generate()
   }
   cdOneVar(P, cmd) { const toks = P.body.split(/\s+/).slice(1); if (toks.length !== 1) throw new Error(toks.length ? 'too many variables specified' : 'varlist required'); if (/[.]/.test(toks[0])) throw new Error('time-series operators (' + toks[0] + ') are not drawn here — generate a new variable first, e.g.  generate d_y = D.y'); return this.cdVar(toks[0]); }
   // qnorm / pnorm varname [if] [in] [, grid …]
@@ -665,7 +665,7 @@
   cdAcPlot(s, kind) {
     const P = this.cdSplit(s); if (P.wv) return 'weights not allowed';
     if (this.ctSet && !this.ctSet()) return 'time variable not set, use tsset varname ...';
-    const v = this.cdOneVar(P, kind), O = P.O, lk = this.cdHas(O, 'lags', 1), lv = this.cdHas(O, 'level', 3), cfg = { x: v, lags: '', level: '', yw: false };
+    const v = this.cdOneVar(P, kind), O = P.O, lk = this.cdHas(O, 'lags', 1), lv = this.cdHas(O, 'level', 3), cfg = { x: v, lags: '', level: '', yw: false }; let rg = '';
     if (lk) { const k = Number(O[lk]); if (!(Number.isInteger(k) && k >= 1)) return 'lags() must be a positive integer'; cfg.lags = String(k); }
     if (lv) { const l = Number(O[lv]); if (!(l >= 10 && l <= 99.99)) return 'level() must be between 10 and 99.99 inclusive'; cfg.level = String(l); }
     const gk = this.cdHas(O, 'generate', 3), ng = this.cdHas(O, 'nograph', 4); if (ng && !gk) return 'option nograph requires option generate()';
@@ -673,8 +673,8 @@
     else if (this.cdHas(O, 'yw', 2)) return 'option yw not allowed';
     // build .154: generate(newvar): lag 1 in the first row, lag 2 in the second …
     if (gk) { const g = this.cdGenNames(O[gk], [1])[0], sp = this.ceSpecOf(s), a = this.ceNumA(v), S = this.ctSeries(sp, [a], 'corrgram'), n = S.rows.length, x = new Float64Array(S.at[n - 1] + 1).fill(NaN); S.rows.forEach((i, k) => { x[S.at[k]] = a[i]; });
-      const K = Math.min(+cfg.lags || Math.min(Math.floor(n / 2) - 2, 40), n - 1, this.exRows().length); if (!(K >= 1)) return 'insufficient observations'; const r = this.ctAcf(x, K, cfg.yw); this.cdFirstRows(g, r[kind], 'double', '', (kind === 'ac' ? 'Autocorrelations of ' : 'Partial autocorrelations of ') + v); if (ng) return this.cdGenDone(s, '', (kind === 'ac' ? 'acf' : 'pacf') + '(df$' + this.cdRq(v) + ', lag.max = ' + K + ', plot = FALSE)$acf'); }
-    return this.cdOpen(s, kind, cfg, P, this.cdLook(O, cfg, [['lags', 1], ['level', 3], ['yw', 2], ['fft', 3], ['generate', 3], ['ciopts', 3], ['addplot', 7]]));
+      const K = Math.min(+cfg.lags || Math.min(Math.floor(n / 2) - 2, 40), n - 1, this.exRows().length); if (!(K >= 1)) return 'insufficient observations'; const r = this.ctAcf(x, K, cfg.yw); this.cdFirstRows(g, r[kind], 'double', '', (kind === 'ac' ? 'Autocorrelations of ' : 'Partial autocorrelations of ') + v); const tv = this.ctSet && this.ctSet(); rg = this.crAcGen(kind, v, K, cfg.yw, g, P, tv && tv.t || ''); if (ng) return this.cdGenDone(s, '', rg); }
+    return this.cdOpen(s, kind, cfg, P, this.cdLook(O, cfg, [['lags', 1], ['level', 3], ['yw', 2], ['fft', 3], ['generate', 3], ['ciopts', 3], ['addplot', 7]]), '', '', rg);
   }
   // ---------- build .154: the numbers behind the graphs, in new variables: twoway__histogram_gen, generate() of kdensity,
   // lowess, ac and pac, checked against Stata 19 ----------
@@ -701,9 +701,9 @@
     const P = this.cdSplit(s), O = P.O, bad = Object.keys(O).find(k => ![['bins', 3], ['width', 1], ['start', 2], ['discrete', 1], ['density', 3], ['fraction', 4], ['frequency', 4], ['percent', 3], ['generate', 3], ['display', 4]].some(([f, m]) => f.startsWith(k) && k.length >= m)); if (bad) return 'option ' + bad + ' not allowed';
     const ty = ['density', 'fraction', 'frequency', 'percent'].filter((k, i) => this.cdHas(O, k, [3, 4, 4, 3][i])); if (ty.length > 1) return 'options ' + ty[0] + ' and ' + ty[1] + ' may not be combined';
     const gk = this.cdHas(O, 'generate', 3), g = gk ? this.cdGenNames(String(O[gk]).split(',')[0], [2]) : null, H = this.cdHistCalc(P, O), N = H.N, w = H.sp.width, t = ty[0] || 'density', mul = t === 'density' ? 1 / (N * w) : t === 'fraction' ? 1 / N : t === 'percent' ? 100 / N : 1, B = H.bins.filter(b => b.c > 0);
-    if (g) { if (B.length > this.exRows().length) this.addRows(B.length - this.exRows().length, { quiet: true }); this.cdFirstRows(g[0], B.map(b => b.c * mul), 'float', '', { density: 'Density', fraction: 'Fraction', frequency: 'Frequency', percent: 'Percent' }[t]); this.cdFirstRows(g[1], B.map(b => H.sp.start + w * ((H.sp.discrete ? 0 : 0.5) + Math.round((b.a - H.sp.start) / w + (H.sp.discrete ? 0.5 : 0)))), 'float', this.cqStorage(H.v)[1], (this.effMeta(H.v) || {}).label || H.v); }
+    this.crRows0 = this.exRows().length; if (g) { if (B.length > this.exRows().length) this.addRows(B.length - this.exRows().length, { quiet: true }); this.cdFirstRows(g[0], B.map(b => b.c * mul), 'float', '', { density: 'Density', fraction: 'Fraction', frequency: 'Frequency', percent: 'Percent' }[t]); this.cdFirstRows(g[1], B.map(b => H.sp.start + w * ((H.sp.discrete ? 0 : 0.5) + Math.round((b.a - H.sp.start) / w + (H.sp.discrete ? 0.5 : 0)))), 'float', this.cqStorage(H.v)[1], (this.effMeta(H.v) || {}).label || H.v); }
     this._cpR = { n_x: B.length + (this.cdHas(O, 'start', 2) && H.sp.start < H.d.mn ? 1 : 0), N, bin: H.bins.length, width: w, start: H.sp.start, min: H.sp.start, max: H.sp.start + H.bins.length * w, area: mul * N * w };
-    const q = this.cdRq(H.v); return this.cdGenDone(s, this.cdHas(O, 'display', 4) ? H.note : '', 'h <- hist(' + (P.ifs ? 'with(df, ' + q + '[' + (this.rIf ? this.rIf(P.ifs) : 'TRUE') + '])' : 'df$' + q) + ', breaks = ' + this.cqNum(H.bins[0].a) + ' + ' + this.cqNum(w) + ' * (0:' + H.bins.length + '), right = FALSE, plot = FALSE); data.frame(h = h$' + (t === 'density' ? 'density' : 'counts') + ', x = h$mids)');
+    const q = this.cdRq(H.v); return this.cdGenDone(s, this.cdHas(O, 'display', 4) ? H.note : '', 'h <- hist(' + (P.ifs ? 'with(df, ' + q + '[' + (this.rIf ? this.rIf(P.ifs) : 'TRUE') + '])' : 'df$' + q) + ', breaks = ' + this.cqNum(H.bins[0].a) + ' + ' + this.cqNum(w) + ' * (0:' + H.bins.length + '), right = FALSE, plot = FALSE); i <- h$counts > 0; y <- ' + (P.wt ? '' : '') + ({ density: 'h$density[i]', frequency: 'h$counts[i]', fraction: 'h$counts[i] / sum(h$counts)', percent: '100 * h$counts[i] / sum(h$counts)' }[t]) + '; x <- h$mids[i]; data.frame(h = y, x = x)' + (g ? '\n' + (B.length > this.crRows0 ? 'df[nrow(df) + seq_len(max(0, length(y) - nrow(df))), ] <- NA; ' : '') + this.crFirst([[g[0], 'y'], [g[1], 'x']]) : ''));
   }
   // kdensity x, generate(x d) [n() kernel() bwidth() at()] nograph
   cdKdGen(s, P, v, cfg) {
@@ -713,7 +713,7 @@
     const nk = P.wt === 'fw' ? Object.assign({}, st, { n: st.xs.length }) : st, h = +cfg.bw > 0 ? +cfg.bw : (() => { const m = Math.min(st.sd, (st.q3 - st.q1) / 1.349); return 0.9 * (m > 0 ? m : st.sd) / Math.pow(st.n, 0.2); })(), kern = cfg.kernel || 'epanechnikov', lab = (this.effMeta(v) || {}).label || v;
     if (at) { const A = this.ceNumA(at), d = new Float64Array(this._raw.n).fill(NaN), use = rows.filter(i => Number.isFinite(A[i])); use.forEach(i => { d[i] = this._E.cbKdeStata(nk, { kernel: kern, h, n: 2, range: [A[i], A[i]] }).pts[0].y; }); n = use.length; if (g) { if (g.length === 2) this.ckPutCol(g[0], Float64Array.from(A), 'double', false, lab); this.ckPutCol(g[g.length - 1], d, 'double', false, 'density: ' + lab); } }
     else if (g) { const K = this._E.cbKdeStata(nk, { kernel: kern, h, n, pad: true }); this.cdFirstRows(g[0], K.pts.map(q => q.x), 'double', '', lab); this.cdFirstRows(g[1], K.pts.map(q => q.y), 'double', '', 'density: ' + lab); }
-    this._cpR = { bwidth: h, n, kernel: kern }; return note;
+    this._cpR = { bwidth: h, n, kernel: kern }; this._cdKr = this.crKdens(v, P, kern, h, n, at, g); return note;
   }
   // lowess y x, generate(s) [bwidth() mean noweight adjust logit]: the smoothed value in each row used
   cdLowGen(P, y, x, cfg) {
@@ -726,14 +726,14 @@
   cdLowess(s, P0, extraNote) {
     const P = P0 || this.cdSplit(s); if (P.wv) return 'weights not allowed';
     const toks = P.body.split(/\s+/).slice(1); if (toks.length !== 2) return toks.length < 2 ? 'lowess needs two variables:  lowess yvar xvar' : 'too many variables specified';
-    const y = this.cdVar(toks[0]), x = this.cdVar(toks[1]), O = P.O, bk = this.cdHas(O, 'bwidth', 2), cfg = { x, y, group: '', lbw: '', lmean: !!this.cdHas(O, 'mean', 4), noweight: !!this.cdHas(O, 'noweight', 3) };
+    const y = this.cdVar(toks[0]), x = this.cdVar(toks[1]), O = P.O, bk = this.cdHas(O, 'bwidth', 2), cfg = { x, y, group: '', lbw: '', lmean: !!this.cdHas(O, 'mean', 4), noweight: !!this.cdHas(O, 'noweight', 3) }; let rg = '';
     if (bk) { const b = Number(O[bk]); if (!(b > 0 && b <= 1)) return 'bwidth() must be greater than 0 and at most 1'; cfg.lbw = String(b); }
     const ng = this.cdHas(O, 'nograph', 4); if (!ng) for (const o of ['logit', 'adjust']) if (this.cdHas(O, o, 3)) return 'lowess, ' + o + ' is not drawn here; its values are made with  lowess ' + y + ' ' + x + ', ' + o + ' generate(newvar) nograph. Nothing was drawn.';
-    if (ng || this.cdHas(O, 'generate', 3)) { this.cdLowGen(P, y, x, cfg); if (ng) return this.cdGenDone(s, '', '# Stata\'s lowess, written out in R: open the graph (without nograph) and copy its R code'); }
+    if (ng || this.cdHas(O, 'generate', 3)) { this.cdLowGen(P, y, x, cfg); const gk = this.cdHas(O, 'generate', 3); rg = this.crLowess(y, x, P, { bw: cfg.lbw, mean: cfg.lmean, nw: cfg.noweight, adjust: this.cdHas(O, 'adjust', 3), logit: this.cdHas(O, 'logit', 3), g: gk ? String(O[gk]).trim() : '' }); if (ng) return this.cdGenDone(s, '', rg); }
     // by(group): a smoother within each group (the page colours the groups; Stata draws a panel for each)
     const byk = this.cdHas(O, 'by', 2); if (byk) { const gv = this.cxVarFind(String(O[byk]).split(/[\s,]/)[0]); if (!gv) return 'variable ' + String(O[byk]).split(/[\s,]/)[0] + ' not found'; cfg.group = gv; }
     const note = [extraNote, this.cdLook(O, cfg, [['bwidth', 2], ['mean', 4], ['noweight', 3], ['by', 2], ['generate', 3], ['lineopts', 5], ['addplot', 7]])].filter(Boolean).join('\n');
-    return this.cdOpen(s, 'smooth', cfg, P, note);
+    return this.cdOpen(s, 'smooth', cfg, P, note, '', '', rg);
   }
   // kdensity varname [if] [in] [weight] [, kernel() bwidth() n() normal]; twoway kdensity … [, by()] (tw: the plot's own parts)
   cdKdens(s, tw) {
@@ -751,10 +751,10 @@
     const byk = this.cdHas(O, 'by', 2); if (byk) { if (!tw) return 'option by() not allowed'; const g = this.cxVarFind(String(O[byk]).split(/[\s,]/)[0]); if (!g) return 'variable ' + O[byk] + ' not found'; cfg.group = g; }
     const ng = this.cdHas(O, 'nograph', 4), gk = this.cdHas(O, 'generate', 3); for (const [o, m] of [['generate', 3], ['nograph', 4], ['at', 2], ['student', 3]]) if (this.cdHas(O, o, m) && (tw || o === 'student')) return (tw ? 'option ' + o + (o === 'nograph' ? '' : '()') + ' not allowed' : 'kdensity, student() is not available here. Nothing was drawn.');
     if (!tw && !ng && this.cdHas(O, 'at', 2)) return 'kdensity, at() is not drawn here; its values are made with  kdensity ' + v + ', at(' + O[this.cdHas(O, 'at', 2)] + ') generate(newvar) nograph. Nothing was drawn.';
-    let gn = ''; if (ng || gk) { gn = this.cdKdGen(s, P, v, cfg); if (ng) return this.cdGenDone(s, gn, 'density(df$' + this.cdRq(v) + ', bw = ' + this.cqNum(this._cpR.bwidth) + ', kernel = "' + (cfg.kernel || 'epanechnikov') + '", n = ' + this._cpR.n + ', na.rm = TRUE)'); }
+    let gn = ''; if (ng || gk) { gn = this.cdKdGen(s, P, v, cfg); if (ng) return this.cdGenDone(s, gn, this._cdKr); }
     const note = gn + this.cdLook(O, cfg, [['kernel', 1], ['bwidth', 1], ['width', 1], ['n', 1], ['normal', 3], ['by', 2], ['generate', 3], ['normopts', 5], ['range', 1], ['boundary', 3], ['area', 2], ['horizontal', 3], ['addplot', 7]]);
     const extra = [['range', 1, '()'], ['boundary', 3, ''], ['area', 2, '()'], ['horizontal', 3, '']].filter(([o, m]) => this.cdHas(O, o, m)).map(([o, , p]) => o + p);
-    return this.cdOpen(s, 'density', cfg, P, [note, extra.length ? 'note: ' + extra.join(' ') + ' not drawn here — the density is drawn over ' + (tw ? 'the data\'s range, at 300 points' : 'its default points') : ''].filter(Boolean).join('\n'));
+    return this.cdOpen(s, 'density', cfg, P, [note, extra.length ? 'note: ' + extra.join(' ') + ' not drawn here — the density is drawn over ' + (tw ? 'the data\'s range, at 300 points' : 'its default points') : ''].filter(Boolean).join('\n'), '', '', gk && !tw ? this._cdKr : '');
   }
   // graph dot [(stat)] [varname] [if] [weight], over(group [, sort(1) descending])
   cdGraphDot(s) {

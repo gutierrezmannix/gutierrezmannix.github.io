@@ -107,7 +107,7 @@
   cvTailR(e) {
     const c = e.cv, lvl = e.level || 95, rob = e.vce !== 'oim', d = 'd <- ' + 'model.frame(m)', n = e.cols.filter(x => x.parts && x.parts.length && !x.omit && (!x.eq || x.eq === 'tvc')).length, out = [], ty = '(N <- length(unique(' + (e.clv ? 'expand.model.frame(m, ~ ' + this.cdRq(e.clv[0]) + ')$' + this.cdRq(e.clv[0]) : 'seq_len(m$n)') + ')))';
     if (e.cmd === 'stcox') { out.push(rob ? 'N <- ' + (e.G && e.G[0] ? e.G[0] : 'm$n') + '; V <- vcov(m) * N / (N - 1)   # Stata\'s robust standard errors have this factor' : 'V <- vcov(m)', this.crTab('coef(m)', 'sqrt(diag(V))', lvl, 0, e.eform ? 'HR' : ''));
-      out.push(rob ? 'W <- sum(coef(m) * solve(V, coef(m))); c(ll = m$loglik[2], Wald = W, p = pchisq(W, ' + n + ', lower.tail = FALSE))' : 'LR <- 2 * diff(m$loglik); c(ll = m$loglik[2], LR = LR, p = pchisq(LR, ' + n + ', lower.tail = FALSE))', 'with(as.data.frame(unclass(m$y)), c(failures = sum(status), at_risk = sum(stop - start)))'); }
+      out.push(rob ? 'W <- sum(coef(m) * solve(V, coef(m))); c(ll = m$loglik[2], Wald = W, p = pchisq(W, ' + n + ', lower.tail = FALSE))' : 'LR <- 2 * diff(m$loglik); c(ll = m$loglik[2], LR = LR, p = pchisq(LR, ' + n + ', lower.tail = FALSE))', (e.cols.some(x => x.eq === 'tvc') ? 'd <- df[df$`_st` == 1, ]; d <- d[complete.cases(d[c(' + [...new Set(e.cols.flatMap(x => (x.parts || []).map(p => p.v)))].map(v => JSON.stringify(v)).join(', ') + ')]), ]; with(d, c(failures = sum(`_d`), at_risk = sum(`_t` - `_t0`)))' : 'with(as.data.frame(unclass(m$y)), c(failures = sum(status), at_risk = sum(stop - start)))')); }
     return out.join('\n');
   }
   cvMask(ifs, inm) { const mk = Uint8Array.from(this.ceIfMask(ifs, null)); if (inm) for (let i = 0; i < mk.length; i++) mk[i] &= inm.mk[i]; return mk; }

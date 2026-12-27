@@ -95,6 +95,8 @@
   // Stata command text with the conditions in place of @IF@ (the typed if plus the Subgroup bar).
   cxCmd(d, dial) {
     const conds = [...(d.sg || []), ...(d.ifc || [])];
+    // build .158: tabulate, generate(): the new variables go to the data, not to the subset of the if
+    if (dial !== 'stata' && d.gen) { const w = conds.map(c => this.condExpr(c, 'r')).filter(Boolean).join(' & '), v = this.cdRq(d.gen.v); return this.withIf(d.r, conds, 'r') + '\nx <- ' + (w ? 'with(df, ifelse(' + w + ', ' + v + ', NA))' : 'df$' + v) + '; k <- sort(unique(x)); for (j in seq_along(k)) df[[paste0("' + d.gen.stub + '", j)]] <- as.integer(x == k[j])'; }
     if (dial !== 'stata') return this.withIf(d.r, conds, 'r');
     const ex = conds.map(c => this.condExpr(c, 'stata')).filter(Boolean).join(' & ');
     return String(d.stata).replace('@IF@', ex ? ' if ' + ex : '').replace(/@AND@/g, ex ? ' & ' + ex : '');
@@ -134,7 +136,7 @@
     let w = null; try { w = wv ? this.cxWeights(wv, wt, mk) : null; } catch (e) { return fail(e.message); }
     const wtxt = wv ? ' [' + wt + '=' + wv + ']' : '', otxt = P.opt ? ', ' + P.opt : '';
     const verb = P.verb.toLowerCase(), q = v => '"' + v + '"', rvec = vs => 'df[, c(' + vs.map(q).join(', ') + ')]';
-    let vars = L.vars, out, T = null;
+    let vars = L.vars, out, T = null, T0gen = null;
     // build .153: Stata's option names and abbreviations; an option it has and the calculator does not is refused
     const SP = { summarize: [['Detail', 'MEANonly', 'Format', 'SEParator'], ['collect', 'noempty', 'NOEMPTYcells', 'BASElevels', 'ALLBASElevels', 'NOOMITted', 'VSQUISH', 'FVWRAP', 'FVWRAPON']], correlate: [['Means', 'NOFormat', 'Covariance', 'Wrap'], ['collect']], pwcorr: [['Obs', 'SIG', 'Print', 'STar', 'Bonferroni', 'SIDak', 'LISTwise', 'CASEwise'], ['collect']], mean: [['Over', 'Level', 'noheader', 'NOHEADer'], ['stdize', 'stdweight', 'nostdrescale', 'dofsubpop', 'vce', 'coeflegend', 'nolegend', 'collect']], tab1: [this.tqTabSpec(), ['PLot', 'matcell', 'matrow', 'collect']] }[kind];
     if (SP) { try { T = this.tqSpec(P.opt, SP[0], SP[1], verb); } catch (e) { return fail(e.message); } } if (kind === 'tab2') { try { T = this.tqTab2Opts(P.opt, verb); } catch (e) { return fail(e.message); } }
@@ -179,7 +181,7 @@
         const W1 = wv ? this.tqRaw(wv, wt, mk) : null, TT = vars.map(v => this.tqTab1(v, mk, W1, T)); this._cpR = TT[TT.length - 1].r;
         if (T.generate !== undefined) { const r = this.cxTabGen(vars[0], String(T.generate).trim(), mk); if (r.error) return fail(r.error); made = r.made; }
         out = { tbl: TT.map((x, j) => (vars.length > 1 ? '-> tabulation of ' + vars[j] + ' ' + (wtxt ? wtxt.trim() + ' ' : '') + '\n\n' : '') + x.tbl).join('\n\n'), res: vars.length + ' frequency table' + (vars.length === 1 ? '' : 's') + (made ? ' · made ' + made : '') };
-        out.expl = 'Frequency table of ' + vars.join(', '); out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = vars.map(v => this.crTab1(v, T, wv, wt)).join('\n') + (T.generate !== undefined ? '\nk <- sort(unique(df$' + this.cdRq(vars[0]) + ')); for (j in seq_along(k)) df[[paste0("' + String(T.generate).trim() + '", j)]] <- as.integer(df$' + this.cdRq(vars[0]) + ' == k[j])' : '');
+        out.expl = 'Frequency table of ' + vars.join(', '); out.stata = verb + ' ' + P.toks.join(' ') + '@IF@' + wtxt + otxt; out.r = vars.map(v => this.crTab1(v, T, wv, wt)).join('\n') + ''; if (T.generate !== undefined) T0gen = { v: vars[0], stub: String(T.generate).trim() };
       } else if (kind === 'tab2') {
         if (vars.length < 2) return fail('tab2 needs at least two variables'); if (wt === 'pw' && wv) return fail('pweights not allowed; for survey weights:  svyset [pw=' + wv + ']  and then  svy: tabulate ' + vars[0] + ' ' + vars[1]);
         const one = vars.length === 2 && !/^tab2$/i.test(verb);   // build .122: tabulate a b [fw=w] comes here — one table, no tab2 header
@@ -194,13 +196,13 @@
         const between = g ? 'the 2 groups of ' + g : 'the variables ' + y + ' and ' + ctx.y2, opt = (g ? ['by(' + g + ')'] : ['unpaired']).concat(ctx.unequal && !ctx.welch ? ['unequal'] : [], ctx.welch ? ['welch'] : [], ctx.reverse ? ['reverse'] : [], O.level ? ['level(' + O.level + ')'] : []).join(' ');
         out.expl = ctx.welch || ctx.unequal ? 'Two-sample t-test with unequal variances and ' + (ctx.welch ? 'Welch’s (1947)' : 'Satterthwaite’s') + ' degrees of freedom: does the mean' + (g ? ' of ' + y : '') + ' differ between ' + between + '?' : 'Two-sample t-test with equal variances (pooled standard deviation): does the mean' + (g ? ' of ' + y : '') + ' differ between ' + between + '?';
         out.stata = 'ttest ' + y + (g ? '' : ' == ' + ctx.y2) + '@IF@, ' + opt;
-        out.r = this.crTt({ kind: 'two', y, g, y2: ctx.y2, uneq: !!ctx.unequal, welch: !!ctx.welch, rev: !!ctx.reverse }, 100 * (1 - (ctx.alpha || (Number.isFinite(lev) && lev > 10 && lev < 100 ? 1 - lev / 100 : this.alpha()))));   // build .158: src/console-r.js
+        out.r = this.crTt({ kind: 'two', y, g, y2: ctx.y2, uneq: !!ctx.unequal, welch: !!ctx.welch, rev: !!ctx.reverse, n1: !!(ctx.unequal && g && (() => { const a = this.ceNumA(y), q = this.ceFac(g).a, n = new Map(); for (let i = 0; i < a.length; i++) if ((!mk || mk[i]) && Number.isFinite(a[i]) && this.ceOk(q[i])) n.set(q[i], (n.get(q[i]) || 0) + 1); return [...n.values()].some(v => v < 2); })()) }, 100 * (1 - (ctx.alpha || (Number.isFinite(lev) && lev > 10 && lev < 100 ? 1 - lev / 100 : this.alpha()))));   // build .158: src/console-r.js
         if (ctx.dial === 'r') out.stata = 'ttest ' + y + '@IF@, by(' + g + ')' + (ctx.alpha ? ' level(' + Math.round(100 * (1 - ctx.alpha)) + ')' : '');
       } else return fail('Unknown command');
     } catch (e) { return fail(e.message || String(e)); }
     if (out.error) return fail(out.error); if (this.ctTable) out.tbl = this.ctTable(out.tbl, vars);
     if (P.wdef && out.tbl && kind !== 'mean') out.tbl = '(' + (wt === 'fw' ? 'frequency' : 'analytic') + ' weights assumed)\n' + out.tbl;   // build .153
-    this.pushLog({ t: 'cx', stata: out.stata, r: out.r, ifc: conds, tbl: out.tbl, res: out.res || '', expl: out.expl });
+    this.pushLog({ t: 'cx', stata: out.stata, r: out.r, ifc: conds, ...(T0gen ? { gen: T0gen } : {}), tbl: out.tbl, res: out.res || '', expl: out.expl });
     const lab = (s.length > 70 ? s.slice(0, 68) + '…' : s) + (conds.length ? '   · the if applies to this command only' : '');
     return ctx.done(lab, { mfPane: 'output', mfDock: true, mfMobile: 'dock' });
   }

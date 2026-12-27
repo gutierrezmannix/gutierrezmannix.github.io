@@ -532,7 +532,7 @@
     if (!st0.length) notes.push('(option ' + def + ' assumed; ' + (def === 'pc1' ? 'probability of success given one success within group' : def === 'xb' ? 'linear prediction' : /^(Pr\(|Expon)/.test(lab) ? lab : lab.charAt(0).toLowerCase() + lab.slice(1)) + ')');
     if (st === 'pr' && x.normal) notes.push('(using ' + x.M + ' quadrature points)', ...(e.mg.few && e.mg.few() ? [e.mg.few()] : []));   // build .156
     this.addDerivedCol(nm, { k: 'n', a: out }, lab, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)'); this.clearMemo();
-    let rl = ''; const rif = ifs && !/e\(\s*sample/i.test(ifs) ? this.xlRif(ifs) : ''; if (!pa && !(ifs && !rif)) try { rl = e.model === 'pa' ? this.crPred(e, st === 'rate' ? 'ir' : st, [nm], { outK: 0, noOff, cond: rif }) : this.crRxPred(e, st, nm, noOff, rif); } catch (er) { rl = ''; }
+    let rl = ''; const rif = ifs && !/e\(\s*sample/i.test(ifs) ? this.xlRif(ifs) : ''; if (!(pa && e.model === 'pa') && !(ifs && !rif)) try { rl = pa ? this.crRxPred(e, { a: String(st0[0].v) }, nm, noOff, rif) : e.model === 'pa' ? this.crPred(e, st === 'rate' ? 'ir' : st, [nm], { outK: 0, noOff, cond: rif }) : this.crRxPred(e, st, nm, noOff, rif); } catch (er) { rl = ''; }
     return this.ceDone(s, notes.join('\n'), rl || '# Stata: ' + s + '   (no one-line equivalent in R is written here)', 'predict ' + nm);
   }
 
