@@ -930,6 +930,19 @@ index 7207012..d54dcf0 100644
      }
      const row=(lab,c)=>lab+' |'+R(G(c.b),11)+R(G(c.se),11)+R(!Number.isFinite(c.t)?'.':Math.abs(c.t)>=99999.995?c.t.toExponential(1).replace(/e\+?(-?)(\d+)$/,(m,g,d)=>'e'+(g||'+')+d.padStart(2,'0')):c.t.toFixed(2),9)+R(Number.isFinite(c.p)?c.p.toFixed(3):'.',8)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12);
      out.push('------------------------------------------------------------------------------','             |'+(res.pooled?'               Robust':'             Newey-West'),R(this.abbr(dep,12),12)+' | Coefficient  std. err.      t    P>|t|     ['+pct+'% conf. interval]','-------------+----------------------------------------------------------------');
+diff --git a/calculator/tests/part6-6b.test.mjs b/calculator/tests/part6-6b.test.mjs
+index 7f4f2a9..5f74791 100644
+--- a/calculator/tests/part6-6b.test.mjs
++++ b/calculator/tests/part6-6b.test.mjs
+@@ -67,7 +67,7 @@ test('xtgls: common rho by the length of the panels, igls with rho from the firs
+   await fit(c, 'xtgls spend gdp left, p(h) corr(psar1) igls nolog', [0.87450908697, -0.95427939441, 20.07064149180], [0.08280306844, 0.23716758892, 0.33514992985], 0.64823172752, 1e-7);
+   await fit(c, 'xtgls spend gdp left, p(c) corr(ar1) igls nolog', [0.894836530782, -0.831835795808, 19.515567482557], [0.063965692929, 0.202384409701, 0.412268675077], 0.529778071936, 1e-7);
+   await fit(c, 'xtgls spend gdp left if year < 2005, p(c)', [1.09967838866, -1.17076173891, 20.25762502442], [0.12724753025, 0.44650753466, 0.59254462750], null);
+-  const t = await shown(c, 'xtgls spend gdp left if year < 2005, p(c)'); assert.match(t, /\nNote: when the number of panels is greater than or equal to the number\n {6}of periods, results are based on a generalized inverse of a\n {6}singular matrix\.\nNote: you estimated at least as many quantities as you have observations\.\n\(only 4 of the 6 panels enter/);
++  const t = await shown(c, 'xtgls spend gdp left if year < 2005, p(c)'); assert.match(t, /\nNote: when the number of panels is greater than or equal to the number\n {6}of periods, results are based on a generalized inverse of a\n {6}singular matrix\.\nNote: you estimated at least as many quantities as you have observations\.\n\(the covariance matrix of the panels is singular: only 4 of the 6 panels count;/);
+   await fit(c, 'xtgls spend gdp left if year < 2006, p(c) corr(ar1)', [1.030903837522, -1.376274175359, 20.942851524018], [0.011136750729, 0.027684110334, 0.521129932040], 0.632059392753, 1e-7);
+   await err(c, 'xtgls spend gdp left if year < 2005, p(c) igls', /more panels than periods/); await ok(c, 'capture xtgls spend gdp left if use == 1, corr(ar1)'); assert.equal(await val(c, '_rc'), 459);
+ });
 diff --git a/calculator/tests/part6-6d.test.mjs b/calculator/tests/part6-6d.test.mjs
 index 0e92714..e666e02 100644
 --- a/calculator/tests/part6-6d.test.mjs
