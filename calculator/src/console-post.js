@@ -348,18 +348,20 @@
   }
   // the Regression page's fitted model as e(): its terms (in the page's column order), e(b), e(V), the sample
   ceFromReg() {
-    const C = this._rgCtx, S = this.state, spec = this.regSpec() + '|' + (S.regHC || '') + '|' + (S.dver || 0) + '|' + (this._ceLast && this._ceLast.cmd === 'logistic' ? 'or' : '');
+    const C = this._rgCtx, S = this.state, rO = S.regOrder || [], spec = this.regSpec() + '|' + rO.join(' ') + '|' + (S.regHC || '') + '|' + (S.dver || 0) + '|' + (this._ceLast && this._ceLast.cmd === 'logistic' ? 'or' : '');
     // build .153: while the page fits the same model again (a new variable from predict makes it), the results kept here stand
     if (this._ceRegE && this._ceRegE.spec === spec && this._regRan === this.regSpec() && !(C && C.M && !C.M.error && (C.M.V || C.M.cov))) return this._ceRegE.e;
     if (!C || !C.M || C.M.error || !(C.M.V || C.mdl === 'ologit' && C.M.cov) || this._regRan !== this.regSpec()) return null;   // build .153: ologit keeps its covariance matrix as cov; test, lincom, predict and margins found no model
-    const key = this.regSpec() + '|' + (S.regHC || '') + '|' + (S.dver || 0) + '|' + this.filterSig() + '|' + (C.M.n || 0) + '|' + (this._ceLast && this._ceLast.cmd === 'logistic' ? 'or' : '');   // build .153: logistic after the same logit is another e() (lincom gives odds ratios); build .128: HC2 / HC3 are part of the key (regSpec has no HC type, so e(V) after vce(hc3) kept the vce(robust) one)
+    const key = this.regSpec() + '|' + rO.join(' ') + '|' + (S.regHC || '') + '|' + (S.dver || 0) + '|' + this.filterSig() + '|' + (C.M.n || 0) + '|' + (this._ceLast && this._ceLast.cmd === 'logistic' ? 'or' : '');   // build .153: logistic after the same logit is another e() (lincom gives odds ratios); build .128: HC2 / HC3 are part of the key (regSpec has no HC type, so e(V) after vce(hc3) kept the vce(robust) one)
     if (this._ceRegE && this._ceRegE.key === key) return this._ceRegE.e;
     const M = C.M, mdl = C.mdl, bp = C.bp, raw = this._raw, N0 = raw.n;
     const part = (pr, L) => pr.kind === 'num' ? { v: pr.name, f: false } : { v: pr.name, f: true, code: this.ceCodeOf(pr.name, L) };
     const enc = pr => pr.kind === 'num' ? [{ lab: '', parts: [part(pr)] }] : pr.levels.slice(1).map(L => ({ lab: ' = ' + L, parts: [part(pr, L)] }));
     const list = [];
-    for (const pr of bp) { if (pr.kind === 'cat') list.push({ label: '', parts: [part(pr, pr.levels[0])], omit: 'b' }); enc(pr).forEach(q => list.push({ label: pr.name + q.lab, parts: q.parts, omit: '' })); }
-    for (const [ai, bi] of C.ixIdx) { const A = bp[ai], B = bp[bi]; for (const ea of enc(A)) for (const eb of enc(B)) list.push({ label: A.name + ea.lab + ' × ' + B.name + eb.lab, parts: ea.parts.concat(eb.parts).sort((p, q) => q.f - p.f), omit: '' }); }   // build .154: the factors first, 1.g#c.x, as Stata names them
+    for (const pr of bp) { const k = 'x:' + pr.name; if (pr.kind === 'cat') list.push({ k, label: '', parts: [part(pr, pr.levels[0])], omit: 'b' }); enc(pr).forEach(q => list.push({ k, label: pr.name + q.lab, parts: q.parts, omit: '' })); }
+    for (const [ai, bi] of C.ixIdx) { const A = bp[ai], B = bp[bi]; for (const ea of enc(A)) for (const eb of enc(B)) list.push({ k: 'ix:' + [A.name, B.name].sort().join('#'), label: A.name + ea.lab + ' × ' + B.name + eb.lab, parts: ea.parts.concat(eb.parts).sort((p, q) => q.f - p.f), omit: '' }); }   // build .154: the factors first, 1.g#c.x, as Stata names them
+    // build .159: the coefficients in the order typed, as the table has them (y c.x##c.z i.g: the interaction before the factor)
+    if (list.length && list.every(q => rO.includes(q.k))) list.sort((p, q) => rO.indexOf(p.k) - rO.indexOf(q.k));
     const ord = mdl === 'ologit';
     if (!ord) list.push({ label: '(constant)', parts: [], omit: '' });
     const coefAt = new Map(M.coefs.map((c, j) => [c.term, j])), off = ord ? (M.J || 1) - 1 : 0;
@@ -1858,9 +1860,10 @@
   }
 
   // build .154: estat vif reads e(), as in Stata: after a regress the console fitted itself (ib3., noconstant …) it answered for the
-  // regress before it, and after any other model for an old regress too. false = the Regression page's model (component.js prints it)
+  // regress before it, and after any other model for an old regress too. false = the Regression page's model (component.js prints it).
+  // build .159: that one lists no interactions, so with factors or interactions the page's model is read as e() too
   ceVif(s) {
-    const L = this._ceLast; if (L === undefined || L && L.kind === 'reg') return false; const e = L && L.kind === 'ce' ? this._ceE : null;
+    const L = this._ceLast; if (L === undefined) return false; let e = L && L.kind === 'ce' ? this._ceE : null; if (L && L.kind === 'reg') { e = this.ceFromReg(); if (!e || e.cmd !== 'regress' || e.cols.every(c => c.parts.length < 2 && c.parts.every(p => !p.f))) return false; }
     if (!L) return this.ceFail('last estimates not found — fit a model first (for example  regress price mpg weight)');
     if (!e || e.cmd !== 'regress') return this.ceFail('estat vif is available after regress here (the last model is ' + (L.cmd || 'another') + '). Nothing was run.');
     const o = s.replace(/^estat\s+vif\b/i, '').replace(/^\s*,\s*/, '').trim(), unc = /^unc(e|en|ent|ente|enter|entere|entered)?$/i.test(o); if (o && !unc) return this.ceFail('estat vif takes only the uncentered option');
