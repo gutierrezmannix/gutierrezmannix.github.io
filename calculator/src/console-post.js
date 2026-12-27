@@ -649,13 +649,8 @@
     this.clearMemo();
     // build .154: arima's one-step predictions and residuals in R
     if (arP && /^\w+$/.test(e.depvar) && /^(xb|y|residuals|yresiduals)$/.test(st) && !O.structural && O.dynamic === undefined) return this.ceDone(s, notes.join('\n'), 'df$' + this.cdRq(names[0]) + ' <- ' + (/res/.test(st) ? '' : 'df$' + this.cdRq(e.depvar) + ' - ') + 'residuals(m)', 'predict ' + names.join(' '));
-    // build .154: the R line for each statistic (residuals gave the fitted values, and lm() has no type = "link"); a statistic
-    // without a one-line equivalent is a comment
-    const q = v => 'df$' + this.cdRq(v), lin = /^(regress|anova)$/.test(e.cmd), P1 = a => 'predict(m, newdata = df' + (a ? ', ' + a : '') + ')', to = q(names[0]) + ' <- ', cls = e.vce && !/^(ols|oim|eim)$/.test(e.vce) ? '   # with the classical standard errors' : '', own = t => this.crPut(names[0], 'residuals(m' + t + ')');
-    const rl = ord && st === 'pr' ? (names.length > 1 ? 'df[, c(' + names.map(n => JSON.stringify(n)).join(', ') + ')] <- ' + P1('type = "probs"') : to + P1('type = "probs"') + '[, ' + (Math.max(0, outK) + 1) + ']')
-      : ord || e.cmd === 'arima' ? '' : st === 'xb' ? to + P1(lin ? '' : 'type = "link"') : /^(pr|n|mu)$/.test(st) ? to + P1(lin ? '' : 'type = "response"') : st === 'stdp' ? to + P1('se.fit = TRUE') + '$se.fit' + cls
-      : st === 'stdf' && lin ? to + 'sqrt(' + P1('se.fit = TRUE') + '$se.fit^2 + summary(m)$sigma^2)' : st === 'residuals' && lin ? to + q(dep) + ' - ' + P1('') : st === 'response' ? to + q(dep) + ' - ' + P1('type = "response"') : /^(pearson|deviance)$/.test(st) ? own(', type = "' + st + '"') : '';
-    return this.ceDone(s, notes.join('\n'), (e.xt ? this.xtPredR(e, st, names[0]) : rl) || '# Stata: ' + s + '   (no one-line equivalent in R is written here)', 'predict ' + names.join(' '));
+    let rl = ''; if (e.cmd !== 'arima') try { rl = this.crPred(e, st, names, { outK, outK2, noOff, cond: this.crCond(ifs, inm) }); } catch (er) { rl = ''; }   // build .158: src/console-r.js
+    return this.ceDone(s, notes.join('\n'), (e.xt ? this.xtPredR(e, st, names[0], this.crCond(ifs, inm)) : rl) || '# Stata: ' + s + '   (no one-line equivalent in R is written here)', 'predict ' + names.join(' '));
   }
   // the variance function V(mu) and a row's deviance contribution, by family
   ceVarF(e, mu, nt) { switch (e.family) { case 'binomial': return mu * (1 - mu / (nt || 1)); case 'poisson': return mu; case 'nbinomial': return mu + (e.alpha != null ? e.alpha : e.k || 1) * mu * mu; case 'gamma': return mu * mu; case 'igaussian': return mu * mu * mu; default: return 1; } }
@@ -1627,7 +1622,7 @@
       sum_adev: mn, sum_rdev: raw, q_v: f0.coef[0], sparsity: sps, bwidth: h, rank: k, vce: rb ? 'robust' : 'iid', vcetype: rb ? 'Robust' : '', family: 'gaussian', link: 'identity' };
     e.head = [e.title.padEnd(52) + 'Number of obs =' + R(this.fmtN(n), 11), '  Raw sum of deviations ' + R(G(raw), 8) + ' (about ' + G(f0.coef[0]) + ')', ('  Min sum of deviations ' + R(G(mn), 8)).padEnd(52) + 'Pseudo R2     =' + R((1 - mn / raw).toFixed(4), 11), ''];
     if (warn.some(w => /nonunique/.test(w))) e.notes = [...(e.notes || []), 'note: alternate solutions exist.'];
-    return this.ceFinish(s, e, 'm <- quantreg::rq(' + D.dep + ' ~ ' + this.ceRhs(D) + ', tau = ' + this.crNum(q) + ', data = df)\nsummary(m)');
+    return this.ceFinish(s, e, 'm <- quantreg::rq(' + D.dep + ' ~ ' + this.ceRhs(D) + ', tau = ' + this.crNum(q) + ', data = df)' + (alt ? '\nm$coefficients[] <- c(' + [(D.cols.some(c => !c.parts.length) ? fit.coef[k - 1] : 0), ...fit.coef.slice(0, k - 1)].map(v => this.crNum(v)).join(', ') + ')   # several solutions fit equally well: the one that Stata takes' : '') + '\nsummary(m)');
   }
   // build .154: when several lines fit equally well (a zero residual whose dual value is at its bound) Stata ends on the solution with the
   // larger constant in both cases of its log; the simplex here may end on another. Returns that solution, or null when there is one only

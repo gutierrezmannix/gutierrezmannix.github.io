@@ -130,7 +130,7 @@
     const notes = [!m.converged ? 'convergence not achieved' : '', ...(m.warnings || [])].filter(Boolean).map(t => 'note: ' + t);
     const txt = [...notes, ...head, '', ...tbl].join('\n');
     this._ceLast = null;   // predict and test after zinb are not available here; the earlier model's are cleared
-    const rx = ts => ts.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') || '1', rr = this.crIf(this.crZi(this.cdRq(y), rx(xt), rx(zt), nb, lvl, xs.length), P.ifs);
+    const rx = ts => ts.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') || '1', rr = this.crIf(this.crZi(this.cdRq(y), rx(xt), rx(zt), nb, lvl, xs.length, nb && m.theta > 1e3), P.ifs);
     this.pushLog({ t: 'stata', stata: s, r: rr, tbl: txt + '\n', res: (nb ? 'Zero-inflated negative binomial' : 'Zero-inflated Poisson') + ' · N = ' + rows.length });
     this.cdOk(s);
   }

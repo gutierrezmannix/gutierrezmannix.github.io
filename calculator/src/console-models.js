@@ -525,7 +525,7 @@
   // the same contrasts in R: the margins they compare, their combinations and the tests (build .158: src/console-r.js)
   czMgR(T, o, e, ov) {
     const use = [...new Set(T.flatMap(t => t.rows.flatMap(r => r.ks.map(k => k[0]))))]; if (use.some(m => m.ne) || T.some(t => t.rows.some(r => !r.ok))) return ''; const F = this.crMgF(e, o, use), W = F && this.crKw(T, { ov }, r => r.ks.map(([m, c]) => [use.indexOf(m), c]));
-    return W ? [...F.L, this.crKt(W.rows, null, 'f(b)', 'V', { df: o.df, lvl: o.lvl, show: true, tests: W.tests })].join('\n') : '';
+    return W ? [...F.L, this.crKt(W.rows, null, 'f(b)', 'Vm', { df: o.df, lvl: o.lvl, show: true, tests: W.tests })].join('\n') : '';
   }
   // pwcompare in R: the margins as combinations of the coefficients, then the pairs
   czPwR(e, Lm, lab, o) {
