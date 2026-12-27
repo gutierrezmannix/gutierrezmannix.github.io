@@ -550,7 +550,7 @@
         R('.', 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(k, 8) + R(G(aic), 11) + R(G(bic), 11), line, 'Note: BIC uses N = ' + (O.n !== undefined ? this.fmtN(N) : 'number of observations') + '. See [R] IC note.'];
       return this.ceDone(s, out.join('\n'), this.crIc([['.', e]], O.n !== undefined ? this.crNum(N) : 0), 'estat ic');
     }
-    if (!e.dev || !Number.isFinite(e.dev.D)) return this.ceFail('estat gof is available after poisson and glm here. Nothing was run.');
+    if (!e.dev || !Number.isFinite(e.dev.D)) return this.ceFail('estat gof is available after logit, logistic, probit, poisson and glm here. Nothing was run.');
     const df = e.N - e.rank, H = (l, v) => ' '.repeat(9) + l.padEnd(25) + '=' + R(v, 10);
     const out = ['', H('Deviance goodness-of-fit', G(e.dev.D)), H('Prob > chi2(' + df + ')', this._E.pChi2(e.dev.D, df).toFixed(4)), '', H('Pearson goodness-of-fit', G(e.dev.X2)), H('Prob > chi2(' + df + ')', this._E.pChi2(e.dev.X2, df).toFixed(4))];
     return this.ceDone(s, out.join('\n'), 'c(deviance = deviance(m), pearson = sum(residuals(m, "pearson")^2))', 'estat gof');
@@ -1885,6 +1885,7 @@
       if (this.xtRun) { const r = this.xtRun(s, w0); if (r !== false) return r; }   // build .155: xtreg, hausman, xttest0 (src/console-xt.js)
       if (this.xdRun) { const r = this.xdRun(s, w0); if (r !== false) return r; }   // build .155: xtsum, xttab, xtdescribe, xtpcse (src/console-xtd.js)
       if (this.xlRun) { const r = this.xlRun(s, w0); if (r !== false) return r; }   // build .155: xtlogit, xtprobit, xtpoisson, clogit (src/console-xtl.js)
+      if (this.ivRun) { const r = this.ivRun(s, w0); if (r !== false) return r; }   // build .160: ivregress, tobit, lroc, estat classification … (src/console-iv.js)
       if (this.czRun) { const r = this.czRun(s, w0); if (r !== false) return r; }   // build .152: lincom, tnbreg, roctab … (src/console-models.js)
       if (w0 === 'svy') { const r = this.ceSvy(s); if (r !== false) return r; }   // build .153: subpop(), probit and oprobit, mean with over()
       if (w0 === 'predict' && this._ceLast && this._ceLast.kind === 'mv') return this.cqMvPredict(s);   // build .154: the scores after pca and factor

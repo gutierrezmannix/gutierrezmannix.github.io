@@ -21,6 +21,8 @@
     if (w0 === 'assert') return this.cdGuard(() => this.cdAssert(s));
     if (w0 === 'alpha') return this.cdGuard(() => this.exAlpha(s));
     if (w0 === 'isid') return this.cdGuard(() => this.cdIsid(s));
+    if (w0 === 'expand') return this.cdGuard(() => this.cdExpand(s));   // build .160
+    if (w0 === 'clonevar') return this.cdGuard(() => this.cdClonevar(s));
     if (w0 === 'fvset') return this.cdGuard(() => this.cdFvset(s));
     return this.cdGraphRun(s, w0);   // build .146: qnorm, pnorm, ac, pac, lowess, kdensity, graph dot, twoway lowess / kdensity / pcspike / rspike
   }
@@ -517,6 +519,40 @@
     return s.split(/("[^"]*")/).map((t, k) => k % 2 ? t : t.replace(/(^|[\s(|,])i\.\(([^()]*)\)/g, (m, a, L) => L.trim().split(/\s+/).some(pre) ? a + L.trim().split(/\s+/).map(v => 'i.' + v).join(' ') : m)
       .replace(/(^|[\s(|,])([A-Za-z_][\w.]*(?:##?[A-Za-z_\d][\w.]*)+)/g, (m, a, x) => a + x.split(/(##?)/).map(q => /^#/.test(q) ? q : /^i\./i.test(q) ? (pre(q.slice(2)) || 'i.') + q.slice(2) : /\./.test(q) ? q : pre(q) + q).join(''))
       .replace(/(^|[\s(|,])i\.([A-Za-z_]\w*)(?![\w.#])/g, (m, a, v) => a + (pre(v) || 'i.') + v)).join('');
+  }
+
+  // ---------- build .160: expand [=]exp [if] [in] [, generate(newvar)]
+  // each row becomes n rows, n rounded to a whole number; a count below 1 or missing leaves the row as it is. The copies
+  // go to the end of the data, those of the first row first, as in Stata; ↶ Undo brings the old data back
+  cdExpand(s) {
+    const raw = this._raw, P = this.cdSplit(s), O = P.O, ex = P.body.replace(/^\S+\s*/, '').replace(/^=\s*/, '').trim(), g = Object.keys(O).find(k => 'generate'.startsWith(k)); if (!ex) return '= exp required\n(expand 3 makes three rows of each; expand n takes the counts from the variable n)';
+    if (P.wt) return 'weights not allowed'; const bad = Object.keys(O).find(k => k !== g); if (bad) return 'option ' + bad + ' not allowed';
+    const gen = g ? String(O[g] === true ? '' : O[g]).trim() : ''; if (g) { if (!gen) return 'option generate() incorrectly specified'; const e = this.exBadName(gen) || (raw.names.includes(gen) ? 'variable ' + gen + ' already defined' : ''); if (e) return e; }
+    const v = this.stataCond(ex, { values: true }); if (v.error) return v.error; if (v.str || !v.vals) return 'type mismatch\n(' + ex + ' is text; expand needs a number of rows)';
+    const mk = P.ifs || P.inr ? this.cdRows(P.ifs, P.inr) : this.cdRows('', ''), rows = this.exRows(), n0 = rows.length, extra = []; let miss = 0, dec = 0, neg = 0, zero = 0, tot = n0;
+    for (const i of rows) { if (mk && !mk[i]) continue; const x = v.vals[i]; if (!Number.isFinite(x)) { miss++; continue; } const k = Math.floor(x + 0.5); if (k !== x) dec++; if (k < 0) neg++; else if (k === 0) zero++; else tot += k - 1; }
+    if (tot > 2e7 || tot * raw.cols.length > 2e8) return 'no room to add more observations\n(the data would have ' + this.fmtN(tot) + ' rows; that is too many for the browser)';
+    for (const i of rows) { if (mk && !mk[i]) continue; const x = v.vals[i], k = Number.isFinite(x) ? Math.floor(x + 0.5) : 1; for (let j = 1; j < k; j++) extra.push(i); }
+    const all = new Int32Array(n0 + extra.length); rows.forEach((i, k) => { all[k] = i; }); extra.forEach((i, k) => { all[n0 + k] = i; });
+    const pick = a => Array.isArray(a) ? Array.from(all, i => a[i]) : a.constructor.from(all, i => a[i]), stype = Object.assign({}, raw.stype || {}), names = raw.names.slice(), labels = raw.labels.slice(), cols = raw.cols.map(c => Object.assign({}, c, { a: pick(c.a) }, c.x ? { x: pick(c.x) } : {}, c.um ? { um: pick(c.um) } : {})), sort = extra.length ? null : raw.sortBy;
+    if (gen) { names.push(gen); labels.push(''); cols.push({ k: 'n', a: Float64Array.from(all, (_, k) => (k >= n0 ? 1 : 0)) }); stype[gen] = 'byte'; }
+    if (extra.length || gen) { const keep = { chars: raw.chars, vlabNames: raw.vlabNames, lblDefs: raw.lblDefs, notes: raw.notes }; this.cdReplace({ n: all.length, names, labels, cols, stype, fmts: Object.assign({}, raw.fmts || {}), vfmts: Object.assign({}, raw.vfmts || {}), vlabs: raw.vlabs, sortBy: sort }, 'expand'); Object.assign(raw, keep); }
+    const say = (k, w) => k ? ['(' + this.fmtN(k) + ' ' + w + ' count' + (k === 1 ? ' ignored; observation' : 's ignored; observations') + ' not deleted)'] : [], q = this.cdRq(gen), cond = [P.ifs ? 'with(df, ' + (this.stataCond(P.ifs, { rOnly: true }).r || P.ifs) + ')' : '', P.inr ? 'seq_len(nrow(df)) %in% ' + this.exIn(P.inr, n0).join(':') : ''].filter(Boolean);
+    const R = 'n <- ' + (/^\d+$/.test(ex) ? 'rep(' + ex + ', nrow(df))' : 'floor(with(df, ' + (v.r || ex) + ') + 0.5)') + (/^[1-9]\d*$/.test(ex) ? '' : '; n[is.na(n) | n < 1] <- 1') + (cond.length ? '; n[!((' + cond.join(' & ') + ') %in% TRUE)] <- 1' : '') + '   # the number of rows each one becomes\n' + (gen ? 'N <- nrow(df); ' : '') + 'df <- df[c(seq_len(nrow(df)), rep(seq_len(nrow(df)), n - 1)), ]; rownames(df) <- NULL   # the copies go to the end' + (gen ? '\ndf$' + q + ' <- as.integer(seq_len(nrow(df)) > N)   # 1 for a copy' : '');
+    this.pushLog({ t: 'stata', stata: s, r: R, tbl: [...say(miss, 'missing'), ...(dec ? ['(' + this.fmtN(dec) + ' noninteger count' + (dec === 1 ? '' : 's') + ' rounded to integer)'] : []), ...say(neg, 'negative'), ...say(zero, 'zero'), '(' + this.fmtN(extra.length) + ' observation' + (extra.length === 1 ? '' : 's') + ' created)'].join('\n'), res: '' }); this.cdOk(s);
+  }
+  // ---------- build .160: clonevar newvar = varname [if] [in]: a copy with the storage type, format, label and value labels
+  cdClonevar(s) {
+    const raw = this._raw, P = this.cdSplit(s), m = P.body.match(/^\S+\s+(\S+?)\s*=\s*(\S+)\s*$/); if (!m) return 'invalid syntax\n(clonevar newvar = varname)'; if (P.wt) return 'weights not allowed'; if (P.opt.trim()) return 'options not allowed';
+    const nm = m[1], e = this.exBadName(nm) || (raw.names.includes(nm) ? 'variable ' + nm + ' already defined' : ''); if (e) return e; const v = this.cxVarFind(m[2]); if (!v) return this.cxMissing(m[2]);
+    const j = raw.names.indexOf(v), c = raw.cols[j], mk = P.ifs || P.inr ? this.cdRows(P.ifs, P.inr) : null, [ty, fmt] = this.cqStorage(v), num = c.k === 'n', on = i => !mk || mk[i], z = Object.assign({}, c); delete z.fv;
+    z.a = num ? (ArrayBuffer.isView(c.a) ? c.a.constructor : Float64Array).from(c.a, (x, i) => (on(i) ? x : NaN)) : Array.from(c.a, (x, i) => (on(i) ? x : '')); if (c.x) z.x = Uint8Array.from(c.x, (x, i) => (on(i) ? x : 0)); if (c.um) z.um = Float64Array.from(c.um, (x, i) => (on(i) ? x : NaN));
+    let miss = 0; for (const i of this.exRows()) if (num ? !Number.isFinite(z.a[i]) : z.a[i] == null || z.a[i] === '') miss++;
+    this.addDerivedCol(nm, z, raw.labels[j] || '', 'gen'); raw.stype = raw.stype || {}; if (num || raw.stype[v]) raw.stype[nm] = num ? ty : raw.stype[v];
+    const L = raw.vlabs && raw.vlabs[v], set = (raw.vlabNames || {})[v] || (L && L.size ? v : ''); if (set) this.exAttach([nm], set); if (raw.fmts && raw.fmts[v]) raw.fmts[nm] = raw.fmts[v]; if (num || (raw.vfmts || {})[v]) (raw.vfmts = raw.vfmts || {})[nm] = fmt;
+    if (raw.chars && raw.chars[v]) raw.chars[nm] = Object.assign({}, raw.chars[v]); if (raw.notes && raw.notes[v]) raw.notes[nm] = raw.notes[v].slice(); this.clearMemo();
+    const q = this.cdRq(nm), cond = [P.ifs ? 'with(df, ' + (this.stataCond(P.ifs, { rOnly: true }).r || P.ifs) + ')' : '', P.inr ? 'seq_len(nrow(df)) %in% ' + this.exIn(P.inr, this.exRows().length).join(':') : ''].filter(Boolean);
+    this.pushLog({ t: 'stata', stata: s, r: 'df$' + q + ' <- df$' + this.cdRq(v) + (cond.length ? '; df$' + q + '[!((' + cond.join(' & ') + ') %in% TRUE)] <- ' + (num ? 'NA' : '""') : '') + '   # with its label and value labels', tbl: miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', res: '' }); this.cdOk(s);
   }
 
   // ---------- duplicates examples / list / tag / drop (report was there)
