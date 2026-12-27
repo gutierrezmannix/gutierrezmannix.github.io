@@ -244,6 +244,10 @@ stops before the best fit, the code works out Stata's, with a comment that says 
 **What R still does not print.** `return list` after most commands, the labels of `describe`, a few extended missing values (`.a`), and commands that only steer the screen. Each
 of the @ERR@ steps that stop in R has its reason in `tests/r-code/known.json`. Results that rest on random draws (bootstrap, permutation, wild bootstrap, imputation) differ between Stata, R and the calculator.
 
+**Where R's numbers are a little different.** `xtlogit`, `xtprobit` and `melogit` average over the group effects with a few integration points. Stata stops moving those points before the
+end, R's code moves them to the end. With long panels and strong group effects the third or fourth digit can differ (`xtlogit union …` in the Stata manual: 2.398 and 2.408 for sigma_u).
+More points bring them together: with `intpoints(24)` both give 2.401.
+
 `tests/r-code/README.md` tells how the check works. It keeps R's answers, so a later change to the R code is noticed without R.
 
 ## Build .157 — what Stata 19 answered to the last check pack

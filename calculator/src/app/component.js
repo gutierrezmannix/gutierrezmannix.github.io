@@ -151,7 +151,7 @@ class Component extends DCLogic {
       if (d && this._owTab) { if (d.t === 'anova' && String(d.y).toLowerCase() === this._owTab.y && String(d.g).toLowerCase() === this._owTab.g) d = { ...d, ...this._owTab.add }; this._owTab = null; }   // build .133: oneway …, tabulate; build .153: its comparison tables
       if (d) { let res = '', tbl = ''; try { res = this.resFor(d); tbl = this.tableFor(d); } catch (e) {} upd.entry = this.tagSg({ ...d, src: cpSrc, res, tbl, tblR: (d.t === 'sum' || d.t === 'tab1') ? this.descRText(d) : d.t === 'corr' ? this.corrRText(d) : (d.t === 'ttest' || d.t === 'anova') ? this.meansRText(d) : d.t === 'reg' ? this.regRText(d) : d.tblR }); }
       // build .117: appended to the log as it is when the update applies, so a generate logged in the same tick is never overwritten
-      const { entry, ...rest } = upd; this.setState(entry ? s => ({ ...rest, conLog: [...(s.conLog || []), entry].slice(-500) }) : rest);
+      const { entry, ...rest } = upd; if (entry && this.crFree) this.crFree(entry); this.setState(entry ? s => ({ ...rest, conLog: [...(s.conLog || []), entry].slice(-500) }) : rest);
     }
   }
   // GM26 t-test methods begin
@@ -2639,7 +2639,7 @@ class Component extends DCLogic {
   // The table shown under a console / Output entry. Regression entries are logged when Run model is pressed, before
   // the model is fitted, so their tables are filled in (and kept in the entry) once the same model is on screen.
   conTable(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
-    try{const cur=this.descFor&&this.descFor(),sig=x=>x&&JSON.stringify([x.m,x.y,x.xs,x.ix||[],x.vce||null,x.w||'']);if(!cur||sig(cur)!==sig(d))return '';const st=this.tableFor(d),r=this.regRText(d);if(st){d.tblStata=st;d.tbl=st;}if(r)d.tblR=r;return (dial==='r'?r:st)||'';}catch(e){return '';}}
+    try{const cur=this.descFor&&this.descFor(),sig=x=>x&&JSON.stringify([x.m,x.y,x.xs,x.ix||[],x.vce||null,x.w||'']);if(!cur||sig(cur)!==sig(d))return '';const st=this.tableFor(d),r=this.regRText(d);if(st){d.tblStata=st;d.tbl=st;if(this.crKeep)this.crKeep(d);}if(r)d.tblR=r;return (dial==='r'?r:st)||'';}catch(e){return '';}}
   // Timeline commands that draw what the chart draws: the mean of each variable at each time (by group when lines
   // are separated), the t-based confidence band, and breaks where a period has no data (tsfill / completed grid).
   lineCmd(d,dial,yl,inL,rng){const x=d.x,g=inL?d.g:'',ci=d.ci==='ci'&&yl.length===1,y=yl[0],q=v=>JSON.stringify(String(v));
@@ -14345,6 +14345,9 @@ class Component extends DCLogic {
   // rows whose cluster variable is missing are not used, as in Stata: the model is fitted without them
   crClData(t, cl) { let a = t; for (const v of cl || []) { const c = this.ceFac(v).a; let miss = false; for (let i = 0; i < c.length && !miss; i++) miss = !this.ceOk(c[i]); if (miss) a = a.replace(/\bdata = (df|sub)\b/, 'data = subset($1, !is.na(' + this.cdRq(v) + '))').replace(/\bdata = subset\((df|sub), ((?!!is\.na\().*?)\)(?=[,)])/, 'data = subset($1, $2)'); } return a; }
   crMo(d) { try { return this.regModelFor(d) || null; } catch (er) { return null; } }
+  // the code of a log entry is kept (d.ck) before the data change or another model takes the page: after restore, drop or rename the
+  // variables it names may be gone, and it can no longer be written
+  crKeep(d) { if (!d || d.ck || d.undone) return; const k = {}; for (const q of ['r', 'stata']) { try { k[q] = this.cmdText0(d, q); } catch (e) {} } d.ck = k; }
   // what R holds after the code of the last model: the class of m, V when the errors are robust, and the names of the coefficients
   crM(e) {
     if (!e || !e.cols) return null; const reg = e.src === 'reg', rc = reg ? '' : e.rcode || '';
@@ -14412,7 +14415,7 @@ class Component extends DCLogic {
     for (const d of L) { let t = ''; try { t = this.cmdText(d, 'r') || ''; } catch (er) { t = ''; } if (!t || /^#[^\n]*$/.test(t)) continue;
       const st = this.crSplit(t), last = st.reduce((q, x, j) => /^(m|V) <- /.test(x) || /^names\(m\$/.test(x) ? j : q, -1), keep = []; let later = '';
       for (let j = st.length - 1; j >= 0; j--) { const x = st[j], as = /^`?([\w.]+)`?((?:\$|\[)[^\n]*?)? <- /.exec(x), own = as && !as[2] && tmp.test(as[1]) && !(j <= last && /^(m|V)$/.test(as[1]));
-        if (/^(library|options|set\.seed|rm\(|for \(|while \(|repeat \{)/.test(x) && !/^for \([\s\S]*(print|cat)\(/.test(x) || (as ? !own || new RegExp('(^|[^\\w.$])' + as[1].replace(/\./g, '\\.') + (/<- function\(/.test(x) ? '[(,)]' : '([^\\w.(]|$)')).test(later) : /^(names|levels|attr|dimnames|colnames)\([^\n]*\) ?(\[[^\n]*\] ?)?<- /.test(x))) { keep.unshift(x); later += '\n' + x; } }
+        if (/^(library|options|set\.seed|rm\(|for \(|while \(|repeat \{)/.test(x) && !/^for \([\s\S]*(print|cat)\(/.test(x) || (as ? !own || new RegExp('(^|[^\\w.$])' + as[1].replace(/\./g, '\\.') + (/<- function\(/.test(x) ? '[(,)]' : '([^\\w.(]|$)')).test(later) : /^(names|levels|attr|dimnames|colnames)\([^\n]*\) ?(\[[^\n]*\] ?)?<- /.test(x) || later && /^if \([^\n]* <- /.test(x) && !/(print|cat)\(/.test(x))) { keep.unshift(x); later += '\n' + x; } }
       out.push(...keep); }
     return out.join('\n');
   }
@@ -14426,6 +14429,20 @@ class Component extends DCLogic {
   crNames(t) {
     const rw = /^(if|else|repeat|while|function|for|in|next|break|TRUE|FALSE|NULL|Inf|NaN|NA)$/, own = new Set(((this._raw && this._raw.names) || []).filter(n => rw.test(n))); if (!own.size && !/(^|[^\w.`])_\w/.test(t)) return t;
     return String(t).replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`|#[^\n]*)|([A-Za-z_.][\w.]*)(\s*\()?/g, (m, q, w, par, at, all) => q !== undefined ? m : w[0] === '_' ? (w === '_n' ? 'seq_len(nrow(df))' : w === '_N' ? 'nrow(df)' : '`' + w + '`') + (par || '') : own.has(w) && !par && !(w === 'in' && /for \(\w+ $/.test(all.slice(0, at))) && !(/^(TRUE|FALSE|NA|NULL|else|next|break|Inf|NaN)$/.test(w) && !/[$~]\s*$/.test(all.slice(0, at))) ? '`' + w + '`' : m);
+  }
+  // the last model stays in use after a command that is not a model (summarize, tabulate, ttest …): what that command's R code calls
+  // m, V, beta, d … gets another name when the model's own code holds something under it, or predict and test after it would read the wrong thing
+  crFree(d) {
+    const C = this._ceLast; if (!C || !d || d.ck || d.undone || d.t === 'reg') return; let t = '', q = ''; try { t = this.cmdText0(d, 'r') || ''; q = this.cmdText0(d, 'stata') || ''; } catch (er) { return; } if (!/(^|[\s;{)])(m|V|m0|beta|s2e|s2u|r2|X|y|g|l|d|n|M) <- /.test(t)) return;
+    const est = /^(?:(?:qui\w*|cap\w*|noi\w*|by\w* [^:]*|svy[^:]*)(?::\s*|\s+))*(reg|logi|prob|olog|opro|pois|nbr|tpoi|tnb|zi|glm|mlog|xt(reg|logit|probit|poisson|gee|gls|pcse|nbreg)|clog|mixed|me(log|po|nb|pr|an\b)|qreg|stcox|streg|ivreg|areg|newey|prais|tob|ano|manova|heck|hurd|chur|rreg|cnsreg|sureg|betareg|sem\b|gsem|ari|arch|var\b|varsoc|lasso\b|elastic|tot|rat|pwmean|factor|pca|rotate|mi\b|boots|jack|wild|est\w* (res|sto|use)|_est|nl\b|gam|cluster)/;
+    if (q.split('\n').some(l => est.test(l.trim()))) return; const top = s => { const o = new Set(); for (const x of this.crSplit(s)) { const a = /^([A-Za-z][\w.]*) <- /.exec(x); if (a) o.add(a[1]); else if (/^(for|while|if|repeat)\b/.test(x)) for (const b of x.matchAll(/(?:^|[\s;{)])([A-Za-z][\w.]*) <- /g)) o.add(b[1]); } return o; };
+    const rc = C.kind === 'ce' && this._ceE && this._ceE.rcode || 'm <- 0\nV <- 0', own = top(rc), now = top(t), st = this.crSplit(t), bare = x => x.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g, '""'), has = (x, n) => new RegExp('(^|[^\\w.$@])' + n + '(?![\\w.]|\\s*=[^=]|\\s*\\()').test(bare(x));
+    const cols = new Set((this._raw && this._raw.names) || []), dat = /~|\b(with|subset|mutate|summari[sz]e|aes|transform|group_by|filter)\(/.test(bare(t)); let r = t;
+    for (const n of ['m', 'V', 'm0', 'beta', 's2e', 's2u', 'r2', 'X', 'y', 'g', 'l', 'd', 'n', 'M']) {
+      if (!own.has(n) || !now.has(n) || cols.has(n) && dat) continue; const i = st.findIndex(x => new RegExp('(^|[\\s;{)])' + n + ' <- ').test(x)); if (st.slice(0, i).some(x => has(x, n)) || has(st[i].replace(new RegExp('^' + n + ' <- '), ''), n)) continue;   // it reads the model's own first
+      let k = 1; while (new RegExp('(^|[^\\w.])' + n + k + '(?![\\w.])').test(r + '\n' + rc)) k++; const fn = new RegExp('(^|[\\s;{])' + n + ' <- function\\(').test(t);
+      r = r.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`|#[^\n]*)|([A-Za-z.][\w.]*)/g, (z, s, w, at, all) => { if (s !== undefined || w !== n) return z; const p = all.slice(Math.max(0, at - 2), at), a = all.slice(at + w.length, at + w.length + 6); if (/[$@]$|::$/.test(p) || /^\s*=(?!=)/.test(a) || /^\s*\(/.test(a) && !fn) return z; return n + k; }); }
+    if (r !== t) d.ck = { r, stata: q };
   }
   // the statements of R code (brackets and quotes balanced), comments dropped
   crSplit(t) {
@@ -14736,7 +14753,7 @@ class Component extends DCLogic {
     if (c === 'glm.nb') return 'c(logLik(update(' + m + ', . ~ 1, data = ' + m + '$model)))'; return this.crNum(e.ll0);
   }
   crIc(L0, N) {
-    const L = L0.map(x => [x[0] === 'm' ? 'm' : this.crNm(x[0]), x[1], x[2] || x[0]]);
+    const L = L0.map(x => [this.crNm(x[0]), x[1], x[2] || x[0]]);
     if (L.some(([, e]) => !/^(lm|glm|glm\.nb|polr)$/.test((this.crM(e) || {}).cls || ''))) { const row = ([n, e]) => { const z = this.crLlN(e, n); return 'ic(' + (z.ll || 'NA') + ', ' + (N || z.N) + ', ' + this.ceIcDf(e) + ', ' + (this.crM(e) && z.ll && !/\$ll$|\(l\)/.test(z.ll) ? this.crLl0(e, n) : this.crNum(e.ll0)) + ')'; };
       return 'ic <- function(ll, N, k, ll0) c(N = N, ll0 = ll0, ll = ll, df = k, AIC = -2 * ll + 2 * k, BIC = -2 * ll + log(N) * k)   # k: the parameters Stata counts\n' + (L.length > 1 ? 'rbind(' + L.map(x => JSON.stringify(x[2]) + ' = ' + row(x)).join(', ') + ')' : row(L[0])); }
     const f = 'ic <- function(m, k, ll0) { ll <- c(logLik(m)); N <- ' + (N ? N : 'nobs(m)') + '; c(N = nobs(m), ll0 = ll0, ll = ll, df = k, AIC = -2 * ll + 2 * k, BIC = -2 * ll + log(N) * k) }   # k: the parameters Stata counts';
@@ -14816,7 +14833,7 @@ class Component extends DCLogic {
     const M = this.crM(e), V = M && M.V, c = cond ? '; df$`_hat`[!(with(df, ' + cond + ') %in% TRUE)] <- NA' : ''; return 'm0 <- m' + (V ? '; V0 <- V' : '') + '; x <- ' + (M && M.cls === 'glm' ? 'm$linear.predictors' : 'fitted(m)') + '; df[names(x), "_hat"] <- x' + c + '; df$`_hatsq` <- df$`_hat`^2\n' + r + '\nm <- m0' + (V ? '; V <- V0' : '') + '; df$`_hat` <- df$`_hatsq` <- NULL';
   }
   // st: the two models, [[name, e], …], the smaller one first; stats: with their AIC and BIC
-  crLr(r0, u0, df, st, stats) { const r = r0 === 'm' ? 'm' : this.crNm(r0), u = u0 === 'm' ? 'm' : this.crNm(u0); const L = [[r, st[0][1]], [u, st[1][1]]].map(([n, e]) => (this.crM(e) && this.crLlN(e, n).ll) || 'c(logLik(' + n + '))'); return 'x <- 2 * (' + L[1] + ' - ' + L[0] + '); c(chi2 = x, df = ' + df + ', p = pchisq(x, ' + df + ', lower.tail = FALSE))   # ' + r + ' nested in ' + u + (stats ? '\n' + this.crIc(st.map(([k, e]) => [k === '.' ? 'm' : k, e, k])) : ''); }
+  crLr(r0, u0, df, st, stats) { const r = this.crNm(r0), u = this.crNm(u0); const L = [[r, st[0][1]], [u, st[1][1]]].map(([n, e]) => (this.crM(e) && this.crLlN(e, n).ll) || 'c(logLik(' + n + '))'); return 'x <- 2 * (' + L[1] + ' - ' + L[0] + '); c(chi2 = x, df = ' + df + ', p = pchisq(x, ' + df + ', lower.tail = FALSE))   # ' + r + ' nested in ' + u + (stats ? '\n' + this.crIc(st) : ''); }
   // ---------- models fitted by maximum likelihood in R, to Stata's estimates and standard errors ----------
   // fit(l, b): Newton-Raphson; l(b) gives the part of each row (or group) in the log likelihood. Every step and every numerical
   // derivative is taken in units of one standard error (A), so a predictor far from 0, such as a year, does no harm
@@ -14973,7 +14990,7 @@ class Component extends DCLogic {
     // re and cre: the regression on the quasi-demeaned data, with the variance components as Stata estimates them
     const bal = x.Tcon === 1 && own && !one && m === 're' && !w; if (bal) L.push('m <- ' + pm('random') + '; summary(m)   # Swamy and Arora', data('m', 1)); else L.push('p <- ' + pm('pooling') + '   # for the rows of the panels', data('p'));
     if (m === 'cre') L.push('X0 <- X; M <- apply(X[, -1, drop = FALSE], 2, ave, g); colnames(M) <- paste0("m_", colnames(M)); X <- cbind(X, M)   # m_: the panel means');
-    L.push('n <- c(table(g)[unique(g)]); d <- function(v) v - ave(v, g); D <- ' + (m === 'cre' ? 'X0' : 'X') + '; r <- qr(apply(D, 2, d), tol = 1e-9); s2e <- sum(qr.resid(r, d(y))^2) / (length(y) - length(n) - r$rank)   # within the panels', 'A <- rowsum(D, g, reorder = FALSE) / n; a <- lm(rowsum(y, g, reorder = FALSE) / n ~ 0 + A); ' + (x.sa ? 'A <- model.matrix(a)[, !is.na(coef(a))]; s2u <- max(0, (sum(n * resid(a)^2) - df.residual(a) * s2e) / (sum(n) - sum(diag(solve(crossprod(A, n * A), crossprod(A, n^2 * A))))))' : 's2u <- max(0, deviance(a) / df.residual(a) - s2e * mean(1 / n))') + '   # and between them');
+    L.push('n <- c(table(g)[unique(g)]); dm <- function(v) v - ave(v, g); D <- ' + (m === 'cre' ? 'X0' : 'X') + '; r <- qr(apply(D, 2, dm), tol = 1e-9); s2e <- sum(qr.resid(r, dm(y))^2) / (length(y) - length(n) - r$rank)   # within the panels', 'A <- rowsum(D, g, reorder = FALSE) / n; a <- lm(rowsum(y, g, reorder = FALSE) / n ~ 0 + A); ' + (x.sa ? 'A <- model.matrix(a)[, !is.na(coef(a))]; s2u <- max(0, (sum(n * resid(a)^2) - df.residual(a) * s2e) / (sum(n) - sum(diag(solve(crossprod(A, n * A), crossprod(A, n^2 * A))))))' : 's2u <- max(0, deviance(a) / df.residual(a) - s2e * mean(1 / n))') + '   # and between them');
     L.push('th <- 1 - sqrt(s2e / (n * s2u + s2e)); Z <- X - th[g] * apply(X, 2, ave, g); l <- lm(y - th[g] * ave(y, g) ~ 0 + Z); k <- !is.na(coef(l)); beta <- setNames(coef(l), colnames(X))[k]', 'V <- ' + (cl ? 'sandwich::vcovCL(l, cluster = ' + clu + ')' : 'vcov(l)[k, k, drop = FALSE]') + '; dimnames(V) <- list(names(beta), names(beta))', tab(), R2('re', ''), 'c(sigma_u = sqrt(s2u), sigma_e = sqrt(s2e), rho = s2u / (s2u + s2e)); quantile(th, c(0, 0.05, 0.5, 0.95, 1), type = 2)   # th: theta');
     const wt = m === 're' ? F() : ''; if (wt) L.push(wt); if (m === 'cre') L.push('wt <- function(i) { W <- drop(beta[i] %*% ' + gi('V[i, i]', 'beta[i]') + '); c(chi2 = W, df = length(i), p = pchisq(W, length(i), lower.tail = FALSE)) }; i <- grep("^m_", names(beta)); rbind(model = wt(setdiff(names(beta)[-i], "(Intercept)")), Mundlak = wt(names(beta)[i])); j <- intersect(names(beta), colnames(X0)[-1]); c(corr = cor(drop(X0[, j, drop = FALSE] %*% beta[j]), rowSums(M)))'); L.push(grp); return L.join('\n');
   }
@@ -19197,7 +19214,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       const O = this.cxOpts((s.split(',')[1]) || ''), N = O.n !== undefined ? Number(O.n) : e.N, k = this.ceIcDf(e), aic = -2 * e.ll + 2 * k, bic = -2 * e.ll + Math.log(N) * k;
       const line = '-'.repeat(77), out = ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63),
         R('.', 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(k, 8) + R(G(aic), 11) + R(G(bic), 11), line, 'Note: BIC uses N = ' + (O.n !== undefined ? this.fmtN(N) : 'number of observations') + '. See [R] IC note.'];
-      return this.ceDone(s, out.join('\n'), this.crIc([['m', e]], O.n !== undefined ? this.crNum(N) : 0), 'estat ic');
+      return this.ceDone(s, out.join('\n'), this.crIc([['.', e]], O.n !== undefined ? this.crNum(N) : 0), 'estat ic');
     }
     if (!e.dev || !Number.isFinite(e.dev.D)) return this.ceFail('estat gof is available after poisson and glm here. Nothing was run.');
     const df = e.N - e.rank, H = (l, v) => ' '.repeat(9) + l.padEnd(25) + '=' + R(v, 10);
@@ -21012,7 +21029,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     if (/^stat(s)?$/.test(sub)) { const c0 = this.cxTopComma(rest), nn = c0 >= 0 ? Number((/^\s*n\(\s*(\d+)\s*\)\s*$/i.exec(rest.slice(c0 + 1)) || [])[1]) : 0; if (c0 >= 0 && !(nn > 0)) return this.ceFail('estimates stats takes only the option n(#) here');
       const nm0 = (c0 >= 0 ? rest.slice(0, c0) : rest).trim().split(/\s+/).filter(Boolean), nms = nm0.length ? nm0.flatMap(n => n === '_all' || n === '*' ? [...E0.keys()] : [n]) : ['.'], R = (x, w) => String(x).padStart(w), G = v => this.stataG(v), T = [];
       for (const k of nms) { const e = k === '.' ? this.ceE(m => this.ceFail(m)) : (E0.get(k) || {}).e; if (!e) return k === '.' ? true : this.ceFail(this.dgNoEst(k)); if (!Number.isFinite(e.ll)) return this.ceFail((k === '.' ? 'the current model' : k) + ' has no log likelihood; estimates stats needs one'); const N = nn || e.N, ic = -2 * e.ll, kd = this.ceIcDf(e); T.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(kd, 8) + R(G(ic + 2 * kd), 11) + R(G(ic + Math.log(N) * kd), 11)); }
-      const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), this.crIc(nms.map(k => [k === '.' ? 'm' : k, k === '.' ? this.ceE(() => {}) : E0.get(k).e, k]), nn || 0), 'estimates stats'); }
+      const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), this.crIc(nms.map(k => [k, k === '.' ? this.ceE(() => {}) : E0.get(k).e, k]), nn || 0), 'estimates stats'); }
     if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.map(n => this.crNm(n)).join(', ') + ')', ''); }
     if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
     return this.ceFail('estimates ' + sub + ' is not available here (store, restore, replay, table, stats, dir, drop and clear are)');
@@ -21108,7 +21125,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       for (const [k, e] of [[nr, Rr], [nu, U]]) { const kd = this.ceIcDf(e), aic = -2 * e.ll + 2 * kd, bic = -2 * e.ll + Math.log(e.N) * kd; out.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(kd, 8) + R(G(aic), 11) + R(G(bic), 11)); }
       out.push(line, 'Note: BIC uses N = number of observations. See [R] IC note.');
     }
-    return this.ceDone(s, out.join('\n'), this.crLr(nr === '.' ? 'm' : nr, nu === '.' ? 'm' : nu, df, [[nr, Rr], [nu, U]], O.stats !== undefined), 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
+    return this.ceDone(s, out.join('\n'), this.crLr(nr, nu, df, [[nr, Rr], [nu, U]], O.stats !== undefined), 'LR chi2(' + df + ') ' + c2.toFixed(2) + ', p ' + this.dgP(p));
   }
 
   // ---------- rvfplot / rvpplot / lvr2plot / avplot / avplots: the Influence panel of the Regression page ----------
@@ -22733,7 +22750,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     return { labs, zero: sorted[0], one: sorted[1], num, is01: num && codeOf(sorted[0]) === 0 && codeOf(sorted[1]) === 1 };
   }
   cmdText(d, dial) { const t = this.cmdText0(d, dial); return dial === 'stata' && this.stNames ? this.stNames(t) : dial === 'r' && t && this.crNames ? this.crNames(t) : t; }   // build .153: headings that are not Stata names; build .158: names R reads only in backticks
-  cmdText0(d, dial) { /* GM26 console output v3 */ if (d.undone) { const c0 = this.cmdText(Object.assign({}, d, { undone: false }), dial); return String(c0 || '').split('\n').map(l => (dial === 'stata' ? '* undone: ' : '# undone: ') + l).join('\n'); }   /* build .117 */ if (d.t === 'cx') return this.cxCmd(d, dial); if (d.cxStata) return this.cxCmd({ stata: d.cxStata, r: d.cxR, sg: d.sg }, dial); if (d.t === 'stata' && d.sg && this.cpAfterFit(d.stata)) return dial === 'r' ? d.r : d.stata; if (d.t === 'ttestx') return this.withIf(dial === 'r' ? d.r : d.stata, d.sg, dial); if (d.t === 'asx') return /^survey_/.test(d.id) ? (dial === 'stata' ? d.stata : d.r) : (dial === 'stata' && d.stataIfDone ? d.stata : this.withIf(dial === 'stata' ? d.stata : d.r, d.sg, dial)); if (d.t === 'ts') return (d.short && (dial === 'stata' ? d.short.stata : d.short.r)) || (dial === 'stata' ? d.stata : d.r); const s = this.withIf(this.cmdCore(d, dial), d.sg, dial); return this.regFix(d.t === 'reg' && d.vce ? this.vceCmd(s, d, dial) : s, d, dial); }
+  cmdText0(d, dial) { /* GM26 console output v3 */ if (d.ck && !d.undone && d.ck[dial]) return d.ck[dial]; /* build .158: crKeep */ if (d.undone) { const c0 = this.cmdText(Object.assign({}, d, { undone: false }), dial); return String(c0 || '').split('\n').map(l => (dial === 'stata' ? '* undone: ' : '# undone: ') + l).join('\n'); }   /* build .117 */ if (d.t === 'cx') return this.cxCmd(d, dial); if (d.cxStata) return this.cxCmd({ stata: d.cxStata, r: d.cxR, sg: d.sg }, dial); if (d.t === 'stata' && d.sg && this.cpAfterFit(d.stata)) return dial === 'r' ? d.r : d.stata; if (d.t === 'ttestx') return this.withIf(dial === 'r' ? d.r : d.stata, d.sg, dial); if (d.t === 'asx') return /^survey_/.test(d.id) ? (dial === 'stata' ? d.stata : d.r) : (dial === 'stata' && d.stataIfDone ? d.stata : this.withIf(dial === 'stata' ? d.stata : d.r, d.sg, dial)); if (d.t === 'ts') return (d.short && (dial === 'stata' ? d.short.stata : d.short.r)) || (dial === 'stata' ? d.stata : d.r); const s = this.withIf(this.cmdCore(d, dial), d.sg, dial); return this.regFix(d.t === 'reg' && d.vce ? this.vceCmd(s, d, dial) : s, d, dial); }
   vceCmd(s, d, dial) {
     const v = d.vce;
     if (dial === 'stata') {
@@ -23081,6 +23098,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     let res = '', tbl = '';
     try { res = this.resFor(d); } catch (e) {}
     try { tbl = this.tableFor(d); } catch (e) {}
+    d = { ...d, ck: undefined }; if (this.crFree) this.crFree(d);
     this.setState(s => {
       const last = s.conLog[s.conLog.length - 1];
       const same = last && d.t === 'plot' && last.t === 'plot' && last.kind === d.kind && last.x === d.x && (d.kind !== 'line' || last.y === d.y || !last.y);
@@ -23927,7 +23945,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       const w2 = new Float64Array(w.length); for (let i = 0; i < w.length; i++) w2[i] = mk[i] ? w[i] : NaN; return w2;
     });
   }
-  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc(); if (entry && entry.t === 'stata' && entry.r && this.crLags) { const r2 = this.crLags(entry.r, entry.stata); if (r2 !== entry.r) entry = { ...entry, r: r2 }; } if (!entry.src) entry.src = this.cpSrc(); if (this._cqShown && entry && entry.stata === this._cqShown[0]) entry = { ...entry, stata: this._cqShown[1] }; if (!entry.src) entry.src = this.cpSrc(); if (this._rnQuiet && entry.t === 'rename') return; /* build .142: the steps of a group rename */ if (entry && entry.t === 'anova' && this._owTab) { if (String(entry.y).toLowerCase() === this._owTab.y && String(entry.g).toLowerCase() === this._owTab.g) entry = { ...entry, ...this._owTab.add }; } this.setState(s => { const last = s.conLog[s.conLog.length - 1]; const same = last && entry.t === 'plot' && last.t === 'plot' && last.kind === entry.kind && last.x === entry.x && (entry.kind !== 'line' || last.y === entry.y || !last.y); return { conLog: [...(same ? s.conLog.slice(0, -1) : s.conLog), entry].slice(-500) }; }); }
+  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc(); if (entry && entry.ck) entry = { ...entry, ck: undefined }; if (entry && entry.t === 'filter' && this.crKeep) this.crKeep(entry); if (!entry.src) entry.src = this.cpSrc(); if (entry && entry.t === 'stata' && entry.r && this.crLags) { const r2 = this.crLags(entry.r, entry.stata); if (r2 !== entry.r) entry = { ...entry, r: r2 }; } if (!entry.src) entry.src = this.cpSrc(); if (this._cqShown && entry && entry.stata === this._cqShown[0]) entry = { ...entry, stata: this._cqShown[1] }; if (!entry.src) entry.src = this.cpSrc(); if (this._rnQuiet && entry.t === 'rename') return; /* build .142: the steps of a group rename */ if (entry && entry.t === 'anova' && this._owTab) { if (String(entry.y).toLowerCase() === this._owTab.y && String(entry.g).toLowerCase() === this._owTab.g) entry = { ...entry, ...this._owTab.add }; } if (this.crFree) this.crFree(entry); this.setState(s => { const last = s.conLog[s.conLog.length - 1]; const same = last && entry.t === 'plot' && last.t === 'plot' && last.kind === entry.kind && last.x === entry.x && (entry.kind !== 'line' || last.y === entry.y || !last.y); return { conLog: [...(same ? s.conLog.slice(0, -1) : s.conLog), entry].slice(-500) }; }); }
   vlabel(nm, key) { const m = this._raw && this._raw.vlabs && this._raw.vlabs[nm]; if (m) { const x = Number(key); if (isFinite(x) && m.has(x)) return m.get(x); } return String(key); }
   copyTSV(key, text) { if (/^(desc|freq|corr|ct|grp|coef|ox|vif)$/.test(key)) { let st = ''; try { st = this.stampText(); } catch (e) {} if (st) text = String(text) + '\n\n' + st; } const doSet = ok => { this.setState({ copied: ok ? key : 'err' }); clearTimeout(this._ct); this._ct = setTimeout(() => this.setState({ copied: '' }), 1600); }; try { navigator.clipboard.writeText(text).then(() => doSet(true), () => doSet(false)); } catch (e) { doSet(false); } }
   cpLabel(key) { return this.state.copied === key ? 'COPIED ✓' : 'COPY'; }
@@ -24303,6 +24321,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
   }
   snap(label, deep) {
     const raw = this._raw; if (!raw) return;
+    if (this.crKeep) (this.state.conLog || []).forEach(d => { if (!d.ck && (d.t !== 'reg' || d.tblStata)) this.crKeep(d); });   // build .158
     if (this._cdPres && deep && deep.length && this.cdPresCow) this.cdPresCow(deep);   // build .145: restore gives back the values preserve kept
     this._dataRev = (this._dataRev || 0) + 1; if (this._colChg) (deep || []).forEach(i => { if (raw.cols[i]) this._colChg.add(raw.cols[i]); });
     if (raw.sortBy && deep) for (const i of deep) { const k = raw.sortBy.indexOf(raw.names[i]); if (k >= 0) raw.sortBy = raw.sortBy.slice(0, k); }   // build .153: changing a sort variable ends "sorted by", as in Stata

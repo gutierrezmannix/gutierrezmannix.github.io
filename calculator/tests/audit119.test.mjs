@@ -90,7 +90,7 @@ test('survey pages work with a subgroup (domain estimation) and log svy, subpop(
   const t = run(c, 'survey_test', { fields: { y: ['y'], group: ['yes'], weight: ['w'], psu: ['psu'], strata: ['st'] }, options: {} }).r;
   near(Math.abs(tbl(t, 'Test').rows[0][0]), 0.5389377, 1e-6, 'svyttest t');
   const cmd = c.asCmdIf(info('survey_desc'), pk);
-  assert.match(cmd.stata, /svy, subpop\(if region == 2\): mean y/); assert.match(cmd.r, /des <- subset\(des, region == 2\)/); assert.match(cmd.r, /na\.rm = TRUE/);
+  assert.match(cmd.stata, /svy, subpop\(if region == 2\): mean y/); assert.match(cmd.r, /des <- subset\(des, region == 2\)/); assert.match(cmd.r, /survey::svymean\(~y, des\)/);
 });
 
 test('Stata if goes on the estimation lines (mixed before ||, not in comments or encode lines; bootstrap median)', async () => {
@@ -110,8 +110,8 @@ test('commands: categories factor-coded, level carried, missing rows dropped, Ty
   assert.match(p2.stata, /prtest y, by\(g\) level\(90\)/); assert.match(p2.r, /^d <- na\.omit\(df\[c\("y", "g"\)\]\)/); assert.match(p2.r, /conf\.level = 0\.9/);
   const tk = cmd('tukey', { fields: { y: ['y'], group: ['g'] }, options: {} }); assert.match(tk.r, /TukeyHSD\(aov\(y ~ factor\(g\), data = df\)\)/);
   const fa = cmd('factorial', { fields: { y: ['y'], factors: ['g', 'yes'] }, options: { ss: 'III' } });
-  assert.match(fa.r, /options\(contrasts = c\("contr\.sum", "contr\.poly"\)\)/); assert.match(fa.r, /y ~ factor\(g\) \* yes/); assert.match(fa.stata, /encode yes, generate\(yes_c\)/); assert.match(fa.stata, /anova y g##yes_c/);
-  const an = cmd('ancova', { fields: { y: ['y'], group: ['g'], covariates: ['w'] }, options: { interactions: true } }); assert.match(an.stata, /anova y g##c\.w/); assert.match(an.r, /y ~ factor\(g\) \* w/);
+  assert.match(fa.r, /contrasts = list\(`factor\(g\)` = "contr\.sum"\)\), type = "III"\)/); assert.match(fa.r, /y ~ factor\(g\) \+ yes \+ factor\(g\):yes/); assert.match(fa.stata, /encode yes, generate\(yes_c\)/); assert.match(fa.stata, /anova y g##yes_c/);
+  const an = cmd('ancova', { fields: { y: ['y'], group: ['g'], covariates: ['w'] }, options: { interactions: true } }); assert.match(an.stata, /anova y g##c\.w/); assert.match(an.r, /y ~ factor\(g\) \+ w \+ factor\(g\):w/);
   const mx = cmd('mixed', { fields: { y: ['y'], predictors: ['g', 'w'], subject: ['psu'] }, options: { reml: false } });
   assert.match(mx.stata, /mixed y i\.g w \|\| psu:, mle/); assert.match(mx.r, /REML = FALSE/); assert.match(mx.r, /factor\(g\)/);
   const pr = cmd('probit', { fields: { y: ['yes'], predictors: ['g'] }, options: {} }); assert.match(pr.stata, /generate byte yes_1 = yes == "Yes"/); assert.match(pr.stata, /probit yes_1 i\.g/);

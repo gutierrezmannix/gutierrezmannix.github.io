@@ -39,7 +39,7 @@ test('xtreg, fe vce(hc2): each cluster\'s residuals times (I - H)^(-1/2), also f
 
 test('xtreg, re sa with units of different lengths: the regression of the means unweighted, its squared residuals times T', async () => {
   const c = await fresh(); await ok(c, 'xtreg y x w, re sa'); near(await val(c, 'e(sigma_u)^2'), 0.229563305681, 1e-9, 'sigma_u'); await all(c, [['_b[_cons]', 1.53557789827], ['_b[x]', 0.845940321323], ['_b[w]', -0.314382990498], ['_se[_cons]', 0.611741484173], ['_se[x]', 0.099405076843], ['_se[w]', 0.105931041455]], 1e-9, 'sa');
-  const r = await run(c, 'xtreg y x w, re sa'); assert.match(r.added.map(d => c.cmdText(d, 'r')).join('\n'), /sum\(Tb \* residuals\(b\)\^2\)/);
+  const r = await run(c, 'xtreg y x w, re sa'); assert.match(r.added.map(d => c.cmdText(d, 'r')).join('\n'), /sum\(n \* resid\(a\)\^2\)/);
 });
 
 test('few clusters: the model test of xtreg needs as many clusters less 1 as slopes; regress counts the constant too', async () => {

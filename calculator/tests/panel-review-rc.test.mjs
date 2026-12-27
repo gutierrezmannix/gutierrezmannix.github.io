@@ -122,11 +122,11 @@ test('predict and margins refuse what the manual refuses, in Stata\'s words', as
 
 test('the logged R code: the rows of the if, lags made before the rows are taken, base levels, predict, hausman', async () => {
   const c = await fresh(), R = async cmd => { const k = c.state.conLog.length; await ok(c, cmd); return c.state.conLog.slice(k).map(d => d.r || '').join('\n'); };
-  assert.match(await R('xtset cid year'), /^pdf <- plm::pdata\.frame\(df, index = c\("cid", "year"\)\)$/);
+  assert.match(await R('xtset cid year'), /^df <- df\[order\(df\$cid, df\$year\), \]/);
   let r = await R('xtreg y x if year > 2005, fe'); assert.match(r, /^d <- subset\(df, .*year > 2005.*\)$/m); assert.match(r, /plm\(y ~ x, data = d,/); r = await R('xtreg y x in 1/60, re'); assert.match(r, /^d <- df\[1:60, \]$/m); assert.doesNotMatch(r, /data = df/);
   r = await R('xtreg y L.x if year > 2005, fe'); assert.ok(r.indexOf('df$L.x <- as.numeric(lag(P$x, 1, shift = "time"))') >= 0 && r.indexOf('df$L.x') < r.indexOf('d <- subset'), 'the lag before the rows'); assert.match(r, /plm\(y ~ L\.x, data = d/); assert.match(await R('xtreg y L.x, fe'), /plm\(y ~ lag\(x, 1\), data = df/);
-  assert.match(await R('xtreg y ib2.region x, re'), /relevel\(factor\(region\), ref = "2"\)/); r = await R('xtreg y i.region, re'); assert.match(r, /no predictor varies within the panels/);
+  assert.match(await R('xtreg y ib2.region x, re'), /relevel\(factor\(region\), ref = "2"\)/); r = await R('xtreg y i.region, re'); assert.match(r, /^p <- plm\(y ~ factor\(region\), data = df,/m);
   await ok(c, 'xtreg y x w, fe'); assert.match(await R('xtreg y x if e(sample), re'), /^d <- df\[complete\.cases\(df\[, c\("y", "x", "w", "cid"\)\]\), \]$/m);
   await ok(c, 'generate byte hi = y > 1.5'); r = await R('clogit hi x L.w, group(cid)'); assert.match(r, /df\$L\.w <- /); assert.match(r, /clogit\(hi ~ x \+ L\.w \+ strata\(cid\), data = df/); assert.match(await R('xtlogit hi x if year > 2003, fe'), /^d <- subset\(df, .*\n[^]*data = d,/m); r = await R('xtgee y x if year > 2003, nolog'); assert.match(r, /^d <- subset\(df/m); assert.match(r, /^d <- d$/m);
-  await ok(c, 'xtreg y x, fe'); await ok(c, 'estimates store f'); assert.match(await R('predict double e1, e'), /within_intercept\(m\)[^]*df\$e1 <- r_ - u_$/); await ok(c, 'xtreg y x, re'); await ok(c, 'estimates store g'); assert.match(await R('hausman f g, sigmamore'), /V <- [\d.]+ \* vcov\(f\)/); assert.match(await R('predict double u1, u'), /s2u \/ \(T_ \* s2u \+ s2e\)/);
+  await ok(c, 'xtreg y x, fe'); await ok(c, 'estimates store f'); assert.match(await R('predict double e1, e'), /b_ <- beta;[^]*df\$e1 <- r_ - u_$/); await ok(c, 'xtreg y x, re'); await ok(c, 'estimates store g'); assert.match(await R('hausman f g, sigmamore'), /D <- [\d.]+ \* f_1\$V\[i, i, drop = FALSE\] - g_1\$V/); assert.match(await R('predict double u1, u'), /T_ \* s2u \/ \(T_ \* s2u \+ s2e\)/);
 });

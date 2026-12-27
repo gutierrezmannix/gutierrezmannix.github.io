@@ -59,7 +59,7 @@ test('two-way tabulate, correlate, pwcorr and the pooled t-test print what Stata
   d = run(c, 'correlate y x z'); assert.match(d.tbl, /^\(obs=35\)/); assert.match(d.tbl, /x \|\s+0\.8292\s+1\.0000/); assert.match(d.tbl, /z \|\s+-0\.0478\s+-0\.0562\s+1\.0000/);
   d = run(c, 'pwcorr y x z, sig obs'); assert.match(d.tbl, /x \|\s+0\.8112\s+1\.0000/); assert.match(d.tbl, /\|\s+36\s+40/); assert.match(d.tbl, /\|\s+0\.7850\s+0\.7128/);
   d = run(c, 'ttest y, by(g)'); assert.match(d.tbl, /^Two-sample t test with equal variances/); assert.match(d.tbl, /t =\s+-1\.8567/); assert.match(d.tbl, /Degrees of freedom =\s+34/); assert.match(d.tbl, /Pr\(\|T\| > \|t\|\) = 0\.0720/); assert.match(d.tbl, /Combined \|\s+36/);
-  assert.equal(c.cmdText(d, 'r'), 't.test(y ~ g, data = df, var.equal = TRUE)');
+  assert.equal(c.cmdText(d, 'r').split('\n')[0], 'a <- t.test(y ~ g, data = df, var.equal = TRUE, conf.level = 0.95); a');
   d = run(c, 't.test(y ~ g, data = df, var.equal = TRUE)'); assert.match(d.tbl, /t =\s+-1\.8567/);
   c.runCmdLine('tab g hi x'); clearTimeout(c._mfOkT); assert.match(c.state.mfCmdErr, /tab2/);
 });
@@ -92,7 +92,7 @@ test('files: decimal commas in semicolon files, scripts that read them, and miss
   assert.deepEqual(raw.csv, { delim: ';', decComma: true }); assert.deepEqual(Array.from(raw.cols[1].a).map(v => Number.isNaN(v) ? null : v), [7.5, 8.25, null]); assert.deepEqual(Array.from(raw.cols[2].a), [1234.5, 980, 2000]);
   const c = await setup('país;nota\nMéxico;7,5\nPerú;8,25'); c.state.fileName = 'notas.csv';
   assert.equal(c.cxImportCmd('stata'), 'import delimited "notas.csv", delimiters(";") decimalseparator(,) groupseparator(.) case(preserve) clear');
-  assert.equal(c.cxImportCmd('r'), 'df <- read.csv2("notas.csv", na.strings = c("", "NA"))');
+  assert.equal(c.cxImportCmd('r'), 'df <- read.csv2("notas.csv", na.strings = c("", "NA"), check.names = FALSE)');
   c.state.fileName = 'datos.xlsx'; assert.equal(c.cxImportCmd('stata'), 'import excel "datos.xlsx", firstrow clear');
   // a value that looks like a code is kept when screening it would leave a single value (0 / 66: a 66% supermajority)
   const keep = await parse('v\n0\n0\n0\n0\n66'); assert.deepEqual(E.profileCol(keep, 0, true).autoCodes, []);

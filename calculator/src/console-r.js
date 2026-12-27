@@ -204,6 +204,9 @@
   // rows whose cluster variable is missing are not used, as in Stata: the model is fitted without them
   crClData(t, cl) { let a = t; for (const v of cl || []) { const c = this.ceFac(v).a; let miss = false; for (let i = 0; i < c.length && !miss; i++) miss = !this.ceOk(c[i]); if (miss) a = a.replace(/\bdata = (df|sub)\b/, 'data = subset($1, !is.na(' + this.cdRq(v) + '))').replace(/\bdata = subset\((df|sub), ((?!!is\.na\().*?)\)(?=[,)])/, 'data = subset($1, $2)'); } return a; }
   crMo(d) { try { return this.regModelFor(d) || null; } catch (er) { return null; } }
+  // the code of a log entry is kept (d.ck) before the data change or another model takes the page: after restore, drop or rename the
+  // variables it names may be gone, and it can no longer be written
+  crKeep(d) { if (!d || d.ck || d.undone) return; const k = {}; for (const q of ['r', 'stata']) { try { k[q] = this.cmdText0(d, q); } catch (e) {} } d.ck = k; }
   // what R holds after the code of the last model: the class of m, V when the errors are robust, and the names of the coefficients
   crM(e) {
     if (!e || !e.cols) return null; const reg = e.src === 'reg', rc = reg ? '' : e.rcode || '';
@@ -271,7 +274,7 @@
     for (const d of L) { let t = ''; try { t = this.cmdText(d, 'r') || ''; } catch (er) { t = ''; } if (!t || /^#[^\n]*$/.test(t)) continue;
       const st = this.crSplit(t), last = st.reduce((q, x, j) => /^(m|V) <- /.test(x) || /^names\(m\$/.test(x) ? j : q, -1), keep = []; let later = '';
       for (let j = st.length - 1; j >= 0; j--) { const x = st[j], as = /^`?([\w.]+)`?((?:\$|\[)[^\n]*?)? <- /.exec(x), own = as && !as[2] && tmp.test(as[1]) && !(j <= last && /^(m|V)$/.test(as[1]));
-        if (/^(library|options|set\.seed|rm\(|for \(|while \(|repeat \{)/.test(x) && !/^for \([\s\S]*(print|cat)\(/.test(x) || (as ? !own || new RegExp('(^|[^\\w.$])' + as[1].replace(/\./g, '\\.') + (/<- function\(/.test(x) ? '[(,)]' : '([^\\w.(]|$)')).test(later) : /^(names|levels|attr|dimnames|colnames)\([^\n]*\) ?(\[[^\n]*\] ?)?<- /.test(x))) { keep.unshift(x); later += '\n' + x; } }
+        if (/^(library|options|set\.seed|rm\(|for \(|while \(|repeat \{)/.test(x) && !/^for \([\s\S]*(print|cat)\(/.test(x) || (as ? !own || new RegExp('(^|[^\\w.$])' + as[1].replace(/\./g, '\\.') + (/<- function\(/.test(x) ? '[(,)]' : '([^\\w.(]|$)')).test(later) : /^(names|levels|attr|dimnames|colnames)\([^\n]*\) ?(\[[^\n]*\] ?)?<- /.test(x) || later && /^if \([^\n]* <- /.test(x) && !/(print|cat)\(/.test(x))) { keep.unshift(x); later += '\n' + x; } }
       out.push(...keep); }
     return out.join('\n');
   }
@@ -285,6 +288,20 @@
   crNames(t) {
     const rw = /^(if|else|repeat|while|function|for|in|next|break|TRUE|FALSE|NULL|Inf|NaN|NA)$/, own = new Set(((this._raw && this._raw.names) || []).filter(n => rw.test(n))); if (!own.size && !/(^|[^\w.`])_\w/.test(t)) return t;
     return String(t).replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`|#[^\n]*)|([A-Za-z_.][\w.]*)(\s*\()?/g, (m, q, w, par, at, all) => q !== undefined ? m : w[0] === '_' ? (w === '_n' ? 'seq_len(nrow(df))' : w === '_N' ? 'nrow(df)' : '`' + w + '`') + (par || '') : own.has(w) && !par && !(w === 'in' && /for \(\w+ $/.test(all.slice(0, at))) && !(/^(TRUE|FALSE|NA|NULL|else|next|break|Inf|NaN)$/.test(w) && !/[$~]\s*$/.test(all.slice(0, at))) ? '`' + w + '`' : m);
+  }
+  // the last model stays in use after a command that is not a model (summarize, tabulate, ttest …): what that command's R code calls
+  // m, V, beta, d … gets another name when the model's own code holds something under it, or predict and test after it would read the wrong thing
+  crFree(d) {
+    const C = this._ceLast; if (!C || !d || d.ck || d.undone || d.t === 'reg') return; let t = '', q = ''; try { t = this.cmdText0(d, 'r') || ''; q = this.cmdText0(d, 'stata') || ''; } catch (er) { return; } if (!/(^|[\s;{)])(m|V|m0|beta|s2e|s2u|r2|X|y|g|l|d|n|M) <- /.test(t)) return;
+    const est = /^(?:(?:qui\w*|cap\w*|noi\w*|by\w* [^:]*|svy[^:]*)(?::\s*|\s+))*(reg|logi|prob|olog|opro|pois|nbr|tpoi|tnb|zi|glm|mlog|xt(reg|logit|probit|poisson|gee|gls|pcse|nbreg)|clog|mixed|me(log|po|nb|pr|an\b)|qreg|stcox|streg|ivreg|areg|newey|prais|tob|ano|manova|heck|hurd|chur|rreg|cnsreg|sureg|betareg|sem\b|gsem|ari|arch|var\b|varsoc|lasso\b|elastic|tot|rat|pwmean|factor|pca|rotate|mi\b|boots|jack|wild|est\w* (res|sto|use)|_est|nl\b|gam|cluster)/;
+    if (q.split('\n').some(l => est.test(l.trim()))) return; const top = s => { const o = new Set(); for (const x of this.crSplit(s)) { const a = /^([A-Za-z][\w.]*) <- /.exec(x); if (a) o.add(a[1]); else if (/^(for|while|if|repeat)\b/.test(x)) for (const b of x.matchAll(/(?:^|[\s;{)])([A-Za-z][\w.]*) <- /g)) o.add(b[1]); } return o; };
+    const rc = C.kind === 'ce' && this._ceE && this._ceE.rcode || 'm <- 0\nV <- 0', own = top(rc), now = top(t), st = this.crSplit(t), bare = x => x.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g, '""'), has = (x, n) => new RegExp('(^|[^\\w.$@])' + n + '(?![\\w.]|\\s*=[^=]|\\s*\\()').test(bare(x));
+    const cols = new Set((this._raw && this._raw.names) || []), dat = /~|\b(with|subset|mutate|summari[sz]e|aes|transform|group_by|filter)\(/.test(bare(t)); let r = t;
+    for (const n of ['m', 'V', 'm0', 'beta', 's2e', 's2u', 'r2', 'X', 'y', 'g', 'l', 'd', 'n', 'M']) {
+      if (!own.has(n) || !now.has(n) || cols.has(n) && dat) continue; const i = st.findIndex(x => new RegExp('(^|[\\s;{)])' + n + ' <- ').test(x)); if (st.slice(0, i).some(x => has(x, n)) || has(st[i].replace(new RegExp('^' + n + ' <- '), ''), n)) continue;   // it reads the model's own first
+      let k = 1; while (new RegExp('(^|[^\\w.])' + n + k + '(?![\\w.])').test(r + '\n' + rc)) k++; const fn = new RegExp('(^|[\\s;{])' + n + ' <- function\\(').test(t);
+      r = r.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`|#[^\n]*)|([A-Za-z.][\w.]*)/g, (z, s, w, at, all) => { if (s !== undefined || w !== n) return z; const p = all.slice(Math.max(0, at - 2), at), a = all.slice(at + w.length, at + w.length + 6); if (/[$@]$|::$/.test(p) || /^\s*=(?!=)/.test(a) || /^\s*\(/.test(a) && !fn) return z; return n + k; }); }
+    if (r !== t) d.ck = { r, stata: q };
   }
   // the statements of R code (brackets and quotes balanced), comments dropped
   crSplit(t) {
@@ -595,7 +612,7 @@
     if (c === 'glm.nb') return 'c(logLik(update(' + m + ', . ~ 1, data = ' + m + '$model)))'; return this.crNum(e.ll0);
   }
   crIc(L0, N) {
-    const L = L0.map(x => [x[0] === 'm' ? 'm' : this.crNm(x[0]), x[1], x[2] || x[0]]);
+    const L = L0.map(x => [this.crNm(x[0]), x[1], x[2] || x[0]]);
     if (L.some(([, e]) => !/^(lm|glm|glm\.nb|polr)$/.test((this.crM(e) || {}).cls || ''))) { const row = ([n, e]) => { const z = this.crLlN(e, n); return 'ic(' + (z.ll || 'NA') + ', ' + (N || z.N) + ', ' + this.ceIcDf(e) + ', ' + (this.crM(e) && z.ll && !/\$ll$|\(l\)/.test(z.ll) ? this.crLl0(e, n) : this.crNum(e.ll0)) + ')'; };
       return 'ic <- function(ll, N, k, ll0) c(N = N, ll0 = ll0, ll = ll, df = k, AIC = -2 * ll + 2 * k, BIC = -2 * ll + log(N) * k)   # k: the parameters Stata counts\n' + (L.length > 1 ? 'rbind(' + L.map(x => JSON.stringify(x[2]) + ' = ' + row(x)).join(', ') + ')' : row(L[0])); }
     const f = 'ic <- function(m, k, ll0) { ll <- c(logLik(m)); N <- ' + (N ? N : 'nobs(m)') + '; c(N = nobs(m), ll0 = ll0, ll = ll, df = k, AIC = -2 * ll + 2 * k, BIC = -2 * ll + log(N) * k) }   # k: the parameters Stata counts';
@@ -675,7 +692,7 @@
     const M = this.crM(e), V = M && M.V, c = cond ? '; df$`_hat`[!(with(df, ' + cond + ') %in% TRUE)] <- NA' : ''; return 'm0 <- m' + (V ? '; V0 <- V' : '') + '; x <- ' + (M && M.cls === 'glm' ? 'm$linear.predictors' : 'fitted(m)') + '; df[names(x), "_hat"] <- x' + c + '; df$`_hatsq` <- df$`_hat`^2\n' + r + '\nm <- m0' + (V ? '; V <- V0' : '') + '; df$`_hat` <- df$`_hatsq` <- NULL';
   }
   // st: the two models, [[name, e], …], the smaller one first; stats: with their AIC and BIC
-  crLr(r0, u0, df, st, stats) { const r = r0 === 'm' ? 'm' : this.crNm(r0), u = u0 === 'm' ? 'm' : this.crNm(u0); const L = [[r, st[0][1]], [u, st[1][1]]].map(([n, e]) => (this.crM(e) && this.crLlN(e, n).ll) || 'c(logLik(' + n + '))'); return 'x <- 2 * (' + L[1] + ' - ' + L[0] + '); c(chi2 = x, df = ' + df + ', p = pchisq(x, ' + df + ', lower.tail = FALSE))   # ' + r + ' nested in ' + u + (stats ? '\n' + this.crIc(st.map(([k, e]) => [k === '.' ? 'm' : k, e, k])) : ''); }
+  crLr(r0, u0, df, st, stats) { const r = this.crNm(r0), u = this.crNm(u0); const L = [[r, st[0][1]], [u, st[1][1]]].map(([n, e]) => (this.crM(e) && this.crLlN(e, n).ll) || 'c(logLik(' + n + '))'); return 'x <- 2 * (' + L[1] + ' - ' + L[0] + '); c(chi2 = x, df = ' + df + ', p = pchisq(x, ' + df + ', lower.tail = FALSE))   # ' + r + ' nested in ' + u + (stats ? '\n' + this.crIc(st) : ''); }
   // ---------- models fitted by maximum likelihood in R, to Stata's estimates and standard errors ----------
   // fit(l, b): Newton-Raphson; l(b) gives the part of each row (or group) in the log likelihood. Every step and every numerical
   // derivative is taken in units of one standard error (A), so a predictor far from 0, such as a year, does no harm
@@ -832,7 +849,7 @@
     // re and cre: the regression on the quasi-demeaned data, with the variance components as Stata estimates them
     const bal = x.Tcon === 1 && own && !one && m === 're' && !w; if (bal) L.push('m <- ' + pm('random') + '; summary(m)   # Swamy and Arora', data('m', 1)); else L.push('p <- ' + pm('pooling') + '   # for the rows of the panels', data('p'));
     if (m === 'cre') L.push('X0 <- X; M <- apply(X[, -1, drop = FALSE], 2, ave, g); colnames(M) <- paste0("m_", colnames(M)); X <- cbind(X, M)   # m_: the panel means');
-    L.push('n <- c(table(g)[unique(g)]); d <- function(v) v - ave(v, g); D <- ' + (m === 'cre' ? 'X0' : 'X') + '; r <- qr(apply(D, 2, d), tol = 1e-9); s2e <- sum(qr.resid(r, d(y))^2) / (length(y) - length(n) - r$rank)   # within the panels', 'A <- rowsum(D, g, reorder = FALSE) / n; a <- lm(rowsum(y, g, reorder = FALSE) / n ~ 0 + A); ' + (x.sa ? 'A <- model.matrix(a)[, !is.na(coef(a))]; s2u <- max(0, (sum(n * resid(a)^2) - df.residual(a) * s2e) / (sum(n) - sum(diag(solve(crossprod(A, n * A), crossprod(A, n^2 * A))))))' : 's2u <- max(0, deviance(a) / df.residual(a) - s2e * mean(1 / n))') + '   # and between them');
+    L.push('n <- c(table(g)[unique(g)]); dm <- function(v) v - ave(v, g); D <- ' + (m === 'cre' ? 'X0' : 'X') + '; r <- qr(apply(D, 2, dm), tol = 1e-9); s2e <- sum(qr.resid(r, dm(y))^2) / (length(y) - length(n) - r$rank)   # within the panels', 'A <- rowsum(D, g, reorder = FALSE) / n; a <- lm(rowsum(y, g, reorder = FALSE) / n ~ 0 + A); ' + (x.sa ? 'A <- model.matrix(a)[, !is.na(coef(a))]; s2u <- max(0, (sum(n * resid(a)^2) - df.residual(a) * s2e) / (sum(n) - sum(diag(solve(crossprod(A, n * A), crossprod(A, n^2 * A))))))' : 's2u <- max(0, deviance(a) / df.residual(a) - s2e * mean(1 / n))') + '   # and between them');
     L.push('th <- 1 - sqrt(s2e / (n * s2u + s2e)); Z <- X - th[g] * apply(X, 2, ave, g); l <- lm(y - th[g] * ave(y, g) ~ 0 + Z); k <- !is.na(coef(l)); beta <- setNames(coef(l), colnames(X))[k]', 'V <- ' + (cl ? 'sandwich::vcovCL(l, cluster = ' + clu + ')' : 'vcov(l)[k, k, drop = FALSE]') + '; dimnames(V) <- list(names(beta), names(beta))', tab(), R2('re', ''), 'c(sigma_u = sqrt(s2u), sigma_e = sqrt(s2e), rho = s2u / (s2u + s2e)); quantile(th, c(0, 0.05, 0.5, 0.95, 1), type = 2)   # th: theta');
     const wt = m === 're' ? F() : ''; if (wt) L.push(wt); if (m === 'cre') L.push('wt <- function(i) { W <- drop(beta[i] %*% ' + gi('V[i, i]', 'beta[i]') + '); c(chi2 = W, df = length(i), p = pchisq(W, length(i), lower.tail = FALSE)) }; i <- grep("^m_", names(beta)); rbind(model = wt(setdiff(names(beta)[-i], "(Intercept)")), Mundlak = wt(names(beta)[i])); j <- intersect(names(beta), colnames(X0)[-1]); c(corr = cor(drop(X0[, j, drop = FALSE] %*% beta[j]), rowSums(M)))'); L.push(grp); return L.join('\n');
   }
