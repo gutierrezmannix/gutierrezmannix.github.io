@@ -3,3 +3,9 @@
 - FIXED: xtpoisson, normal (published build too): the quadrature points collapsed on one point of a panel with large counts -> false maximum. Exact integral (xlQuadF exact) as referee when sigma_u is large; notes under the table.
 - absorb(): b, se, sigma_u, ll agree with lm() with all dummies (6 models). dfabsorb: manual [R] areg gives m1+m2-k.
 - pivot order of the Wald test: second witness = [R] test, technical note after example 10 (Constraint 2 dropped, F 1.82).
+- FIXED: absorb(): remark with the F test that keeps the absorbed variables had the wrong df when their effects overlap with the panels'; a line on the df counted twice (dfabsorb). Checked with anova(lm()).
+- ADDED under the table: gamma xtpoisson with robust errors (right ses and Wald), R2 between without predictors.
+- contrast: 40 rows against emmeans (all operators, asobserved, reweight, aweights, nested @, custom, c.x): all agree. ask: a#b with an empty cell; weights of gw. etc. within @.
+- hc2 (panel and larger clusters), mle (se of sigma_u at 0: numeric curvature): agree with R.
+- re sa: second witness = manual's SSR*_b uses the (unweighted) between estimates; console = hand formula to 12 digits (sa.R).
+- xtgee ar1 (force, gaps, pweights, robust, logit, poisson) = independent R version (gee.R) to 9 digits. Full-rank Wald: 63 numbers equal the published build to 12+ digits (wald.txt).

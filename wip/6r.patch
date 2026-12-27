@@ -1,5 +1,5 @@
 diff --git a/calculator/src/app/component.js b/calculator/src/app/component.js
-index cfdf88c..e9dafc3 100644
+index cfdf88c..ed07e22 100644
 --- a/calculator/src/app/component.js
 +++ b/calculator/src/app/component.js
 @@ -12690,6 +12690,17 @@ class Component extends DCLogic {
@@ -115,7 +115,7 @@ index cfdf88c..e9dafc3 100644
 +    // how far Newton's step would go on the integral, in standard errors: less than a fifth of one is no matter
 +    if (r1) { let d = 0; u0.g.forEach((a, i) => u0.g.forEach((b, j) => { d += a * g0[i][j] * b; })); if (Math.abs(d) < 0.04 && Math.abs(u0.ll - r1.ll) < 2) return r1; }
 +    const fx = this.xlQuadF(P, nq(1.6 * Math.exp((r1 ? r1.th[P.k] : 4) / 2)), false, true), lx = u0 ? u0.ll : NaN; let x = null; try { x = this.xlNewton((t, h) => fx(t, h), r1 ? r1.th : Float64Array.from([...b0, 2]), null, O); } catch (er) { x = null; }
-+    if (!r1) { if (!x) throw err; return { ...x, S: () => fx(x.th, false, false, true).S, own: true }; } r1.few = { ll: x ? x.ll : lx, sg: x ? Math.exp(x.th[P.k] / 2) : NaN }; return r1;
++    if (!r1) { if (!x) throw err; return { ...x, S: () => fx(x.th, false, false, true).S, own: x.th[P.k] > -8 }; } r1.few = { ll: x ? x.ll : lx, sg: x ? Math.exp(x.th[P.k] / 2) : NaN }; return r1;
 +  }
 +  xlQuadOld(P, b0, M, plain, O) {
      const v1 = P.fam === 'logit' ? Math.PI * Math.PI / 3 : 1, f0 = this.xlQuadF(P, M, true), f = this.xlQuadF(P, M, plain), K = P.k + 1; let best = null;
@@ -159,6 +159,50 @@ index cfdf88c..e9dafc3 100644
    }
    // the rows under /lnsig2u and /lnalpha: sigma_u and rho, or alpha, with their delta-method errors and transformed intervals
    xlAnc(e, lvl, W) {
+@@ -13930,7 +13975,11 @@ class Component extends DCLogic {
+     // as predict says: (using 12 quadrature points). a: the derivatives in ln sigma²_u
+     const Q = this.xlHermite(x.M), hw = Float64Array.from(Q.lw, v => Math.exp(v) / Math.sqrt(Math.PI)), pr = eta => { const sg = Math.SQRT2 * Math.sqrt(sv()); let m = 0, d1 = 0, d2 = 0, a1 = 0, a2 = 0;
+       for (let q = 0; q < x.M; q++) { const t = sg * Q.x[q], L = lf(eta + t), w = hw[q]; m += w * L[0]; d1 += w * L[1]; d2 += w * L[2]; a1 += w * L[1] * t / 2; a2 += w * L[2] * t / 2; } return { F: [m, d1, d2], a: [a1, a2] }; };
+-    return { def: 'pr', opt: 'pr', ok: ['pr', 'pu0', 'xb'], lab: { pr: 'Pr(' + y + '=1)', pu0: 'Pr(' + y + '=1 | u_i=0)', xb: 'Linear prediction' }, f: (stat, eta, etaO, i) => stat === 'pr' ? pr(etaO) : plain(stat, eta, etaO, i) };
++    // how far these points are from the integral itself, over the linear predictions of the sample: with a large panel effect they miss it, in Stata too. '' or the remark
++    const few = () => { if (few.t !== undefined) return few.t; const s = Math.sqrt(sv()); if (!(s > 1.5)) return (few.t = ''); let lo = Infinity, hi = -Infinity; for (let i = 0; i < e.sample.length; i++) if (e.sample[i]) { let t = e.offset ? e.offset[i] : 0; this.ceRow(e, i).forEach((v, j) => { t += v * e.b[j]; }); if (t < lo) lo = t; if (t > hi) hi = t; }
++      const h = Math.min(0.05, 0.25 / s); let g = 0, r = 0; for (let k = 0; k <= 40; k++) { const eta = lo + (hi - lo) * k / 40, a = pr(eta).F; let m = 0, d = 0; for (let z = -8.5; z <= 8.5; z += h) { const L = lf(eta + s * z), w = h * Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI); m += w * L[0]; d += w * L[1]; } g = Math.max(g, Math.abs(a[0] - m)); r = Math.max(r, Math.abs(a[1] / d - 1)); }
++      return (few.t = g > 0.01 || r > 0.1 ? this.xtWrap('(with a panel effect this large the average over ' + x.M + ' points, Stata\'s way, is not accurate: these probabilities can be off by ' + this.stataG(Number(g.toPrecision(1))) + ' and effects on them by ' + Math.round(100 * r) + ' percent. ' + e.cmd + ' …, pa  models the averaged probabilities directly)').join('\n') : ''); };
++    return { few, def: 'pr', opt: 'pr', ok: ['pr', 'pu0', 'xb'], lab: { pr: 'Pr(' + y + '=1)', pu0: 'Pr(' + y + '=1 | u_i=0)', xb: 'Linear prediction' }, f: (stat, eta, etaO, i) => stat === 'pr' ? pr(etaO) : plain(stat, eta, etaO, i) };
+   }
+   xlPredict(s, e) {
+     const x = e.xl, cn = e.cmd2 || e.cmd, md = e.model || '', cap = cn + (md ? ', ' + md : ''); let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
+@@ -13954,7 +14003,7 @@ class Component extends DCLogic {
+     if (grp) { const tot = new Map(); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) tot.set(grp[i], (tot.get(grp[i]) || 0) + Math.exp(etaA[i] - sum.get(grp[i]))); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) out[i] = Math.exp(etaA[i] - sum.get(grp[i])) / tot.get(grp[i]); }
+     const lab = st === 'stdp' ? 'S.E. of the prediction' : pa ? 'Pr(' + e.depvar + (pa.length > 1 ? ' in ' + String(st0[0].v).replace(/\s/g, '') : '=' + st0[0].v) + ')' : e.mg.lab[st] || st, notes = []; let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(out[i])) miss++;
+     if (!st0.length) notes.push('(option ' + def + ' assumed; ' + (def === 'pc1' ? 'probability of success given one success within group' : def === 'xb' ? 'linear prediction' : /^(Pr\(|Expon)/.test(lab) ? lab : lab.charAt(0).toLowerCase() + lab.slice(1)) + ')');
+-    if (st === 'pr' && x.normal) notes.push('(using ' + x.M + ' quadrature points)');   // build .156
++    if (st === 'pr' && x.normal) notes.push('(using ' + x.M + ' quadrature points)', ...(e.mg.few && e.mg.few() ? [e.mg.few()] : []));   // build .156
+     this.addDerivedCol(nm, { k: 'n', a: out }, lab, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)'); this.clearMemo();
+     const q = 'df$' + this.cdRq(nm) + ' <- ', id = 'df$' + this.cdRq(x.id), glmer = x.normal, P1 = t => 'predict(m, newdata = df, ' + (glmer ? 're.form = NA, ' : '') + 'type = "' + t + '"' + (x.fe && bin ? ', reference = "zero"' : '') + ')', lp = x.fe && bin ? 'lp' : 'link';
+     const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); J <- matrix(0, ' + x.M + ', ' + x.M + '); J[cbind(1:' + (x.M - 1) + ', 2:' + x.M + ')] <- J[cbind(2:' + x.M + ', 1:' + (x.M - 1) + ')] <- sqrt(1:' + (x.M - 1) + '); g <- eigen(J, symmetric = TRUE); ' + q + 'drop(sapply(g$values, function(z) ' + (e.link === 'probit' ? 'pnorm' : 'plogis') + '(eta + su * z)) %*% g$vectors[1, ]^2)' : q + P1('response');
+@@ -18398,7 +18447,7 @@ class Component extends DCLogic {
+       const L = o.results.filter(q => q.dd.v === v); if (!L.length) continue; const eq = t => { if (body.length) body.push(sep); body.push(ab(t, W).padEnd(W) + ' |'); };
+       if (L[0].dd.c) { eq(v); byTerm(L); continue; }
+       eq(this.fvName(v, L[0].dd.base)); body[body.length - 1] += '  (base outcome)'; for (const c of [...new Set(L.map(q => q.dd.L))]) { eq(this.fvName(v, c)); byTerm(L.filter(q => q.dd.L === c)); } }
+-    const tail = dyd && o.dlist.some(d => !d.c) ? ['Note: dy/dx for factor levels is the discrete change from the base level.'] : [];
++    const tail = dyd && o.dlist.some(d => !d.c) ? ['Note: dy/dx for factor levels is the discrete change from the base level.'] : []; if (e.mg && e.mg.few && P1.some(p => p.stat === 'pr') && e.mg.few()) tail.push(e.mg.few());
+     return [...out, '', line, BL + '            Delta-method', BL + head + '   std. err.      ' + st + '    P>|' + st + '|     [' + o.lvl + '% conf. interval]', sep, ...body, line, ...tail].join('\n');
+   }
+ 
+diff --git a/calculator/src/console-post.js b/calculator/src/console-post.js
+index dac88cf..21c37af 100644
+--- a/calculator/src/console-post.js
++++ b/calculator/src/console-post.js
+@@ -916,7 +916,7 @@
+       const L = o.results.filter(q => q.dd.v === v); if (!L.length) continue; const eq = t => { if (body.length) body.push(sep); body.push(ab(t, W).padEnd(W) + ' |'); };
+       if (L[0].dd.c) { eq(v); byTerm(L); continue; }
+       eq(this.fvName(v, L[0].dd.base)); body[body.length - 1] += '  (base outcome)'; for (const c of [...new Set(L.map(q => q.dd.L))]) { eq(this.fvName(v, c)); byTerm(L.filter(q => q.dd.L === c)); } }
+-    const tail = dyd && o.dlist.some(d => !d.c) ? ['Note: dy/dx for factor levels is the discrete change from the base level.'] : [];
++    const tail = dyd && o.dlist.some(d => !d.c) ? ['Note: dy/dx for factor levels is the discrete change from the base level.'] : []; if (e.mg && e.mg.few && P1.some(p => p.stat === 'pr') && e.mg.few()) tail.push(e.mg.few());
+     return [...out, '', line, BL + '            Delta-method', BL + head + '   std. err.      ' + st + '    P>|' + st + '|     [' + o.lvl + '% conf. interval]', sep, ...body, line, ...tail].join('\n');
+   }
+ 
 diff --git a/calculator/src/console-xt.js b/calculator/src/console-xt.js
 index e992dbc..3ae52e1 100644
 --- a/calculator/src/console-xt.js
@@ -202,7 +246,7 @@ index e992dbc..3ae52e1 100644
      e._alias = js.map((j, a) => [j, a]).filter(([, a]) => !f.on.includes(a)).map(([j, a]) => { const r = this.xtLsR(f.on.map(z => p.dX[z]), p.dX[a], w, 1e-12), bb = r.on.map((z, q2) => [D.est[z], r.b[q2]]).filter(z => Math.abs(z[1]) > 1e-9), m = p.xb[a] - bb.reduce((t, [r2j, v]) => t + v * p.xb[js.indexOf(r2j)], 0); return { j, a: [...bb, [jc, m]], c0: 0 }; });
      // with clusters Stata keeps the rank of V without the constant, df_m as that rank less 1, and the root mean squared error of least squares on the deviations
 diff --git a/calculator/src/console-xtl.js b/calculator/src/console-xtl.js
-index adfded2..36d0b1d 100644
+index adfded2..f14b5c2 100644
 --- a/calculator/src/console-xtl.js
 +++ b/calculator/src/console-xtl.js
 @@ -106,12 +106,12 @@
@@ -280,7 +324,7 @@ index adfded2..36d0b1d 100644
 +    // how far Newton's step would go on the integral, in standard errors: less than a fifth of one is no matter
 +    if (r1) { let d = 0; u0.g.forEach((a, i) => u0.g.forEach((b, j) => { d += a * g0[i][j] * b; })); if (Math.abs(d) < 0.04 && Math.abs(u0.ll - r1.ll) < 2) return r1; }
 +    const fx = this.xlQuadF(P, nq(1.6 * Math.exp((r1 ? r1.th[P.k] : 4) / 2)), false, true), lx = u0 ? u0.ll : NaN; let x = null; try { x = this.xlNewton((t, h) => fx(t, h), r1 ? r1.th : Float64Array.from([...b0, 2]), null, O); } catch (er) { x = null; }
-+    if (!r1) { if (!x) throw err; return { ...x, S: () => fx(x.th, false, false, true).S, own: true }; } r1.few = { ll: x ? x.ll : lx, sg: x ? Math.exp(x.th[P.k] / 2) : NaN }; return r1;
++    if (!r1) { if (!x) throw err; return { ...x, S: () => fx(x.th, false, false, true).S, own: x.th[P.k] > -8 }; } r1.few = { ll: x ? x.ll : lx, sg: x ? Math.exp(x.th[P.k] / 2) : NaN }; return r1;
 +  }
 +  xlQuadOld(P, b0, M, plain, O) {
      const v1 = P.fam === 'logit' ? Math.PI * Math.PI / 3 : 1, f0 = this.xlQuadF(P, M, true), f = this.xlQuadF(P, M, plain), K = P.k + 1; let best = null;
@@ -324,12 +368,34 @@ index adfded2..36d0b1d 100644
    }
    // the rows under /lnsig2u and /lnalpha: sigma_u and rho, or alpha, with their delta-method errors and transformed intervals
    xlAnc(e, lvl, W) {
+@@ -467,7 +496,11 @@
+     // as predict says: (using 12 quadrature points). a: the derivatives in ln sigma²_u
+     const Q = this.xlHermite(x.M), hw = Float64Array.from(Q.lw, v => Math.exp(v) / Math.sqrt(Math.PI)), pr = eta => { const sg = Math.SQRT2 * Math.sqrt(sv()); let m = 0, d1 = 0, d2 = 0, a1 = 0, a2 = 0;
+       for (let q = 0; q < x.M; q++) { const t = sg * Q.x[q], L = lf(eta + t), w = hw[q]; m += w * L[0]; d1 += w * L[1]; d2 += w * L[2]; a1 += w * L[1] * t / 2; a2 += w * L[2] * t / 2; } return { F: [m, d1, d2], a: [a1, a2] }; };
+-    return { def: 'pr', opt: 'pr', ok: ['pr', 'pu0', 'xb'], lab: { pr: 'Pr(' + y + '=1)', pu0: 'Pr(' + y + '=1 | u_i=0)', xb: 'Linear prediction' }, f: (stat, eta, etaO, i) => stat === 'pr' ? pr(etaO) : plain(stat, eta, etaO, i) };
++    // how far these points are from the integral itself, over the linear predictions of the sample: with a large panel effect they miss it, in Stata too. '' or the remark
++    const few = () => { if (few.t !== undefined) return few.t; const s = Math.sqrt(sv()); if (!(s > 1.5)) return (few.t = ''); let lo = Infinity, hi = -Infinity; for (let i = 0; i < e.sample.length; i++) if (e.sample[i]) { let t = e.offset ? e.offset[i] : 0; this.ceRow(e, i).forEach((v, j) => { t += v * e.b[j]; }); if (t < lo) lo = t; if (t > hi) hi = t; }
++      const h = Math.min(0.05, 0.25 / s); let g = 0, r = 0; for (let k = 0; k <= 40; k++) { const eta = lo + (hi - lo) * k / 40, a = pr(eta).F; let m = 0, d = 0; for (let z = -8.5; z <= 8.5; z += h) { const L = lf(eta + s * z), w = h * Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI); m += w * L[0]; d += w * L[1]; } g = Math.max(g, Math.abs(a[0] - m)); r = Math.max(r, Math.abs(a[1] / d - 1)); }
++      return (few.t = g > 0.01 || r > 0.1 ? this.xtWrap('(with a panel effect this large the average over ' + x.M + ' points, Stata\'s way, is not accurate: these probabilities can be off by ' + this.stataG(Number(g.toPrecision(1))) + ' and effects on them by ' + Math.round(100 * r) + ' percent. ' + e.cmd + ' …, pa  models the averaged probabilities directly)').join('\n') : ''); };
++    return { few, def: 'pr', opt: 'pr', ok: ['pr', 'pu0', 'xb'], lab: { pr: 'Pr(' + y + '=1)', pu0: 'Pr(' + y + '=1 | u_i=0)', xb: 'Linear prediction' }, f: (stat, eta, etaO, i) => stat === 'pr' ? pr(etaO) : plain(stat, eta, etaO, i) };
+   }
+   xlPredict(s, e) {
+     const x = e.xl, cn = e.cmd2 || e.cmd, md = e.model || '', cap = cn + (md ? ', ' + md : ''); let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
+@@ -491,7 +524,7 @@
+     if (grp) { const tot = new Map(); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) tot.set(grp[i], (tot.get(grp[i]) || 0) + Math.exp(etaA[i] - sum.get(grp[i]))); for (let i = 0; i < N; i++) if (Number.isFinite(etaA[i])) out[i] = Math.exp(etaA[i] - sum.get(grp[i])) / tot.get(grp[i]); }
+     const lab = st === 'stdp' ? 'S.E. of the prediction' : pa ? 'Pr(' + e.depvar + (pa.length > 1 ? ' in ' + String(st0[0].v).replace(/\s/g, '') : '=' + st0[0].v) + ')' : e.mg.lab[st] || st, notes = []; let miss = 0; for (let i = 0; i < N; i++) if ((!mem || mem[i]) && !Number.isFinite(out[i])) miss++;
+     if (!st0.length) notes.push('(option ' + def + ' assumed; ' + (def === 'pc1' ? 'probability of success given one success within group' : def === 'xb' ? 'linear prediction' : /^(Pr\(|Expon)/.test(lab) ? lab : lab.charAt(0).toLowerCase() + lab.slice(1)) + ')');
+-    if (st === 'pr' && x.normal) notes.push('(using ' + x.M + ' quadrature points)');   // build .156
++    if (st === 'pr' && x.normal) notes.push('(using ' + x.M + ' quadrature points)', ...(e.mg.few && e.mg.few() ? [e.mg.few()] : []));   // build .156
+     this.addDerivedCol(nm, { k: 'n', a: out }, lab, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)'); this.clearMemo();
+     const q = 'df$' + this.cdRq(nm) + ' <- ', id = 'df$' + this.cdRq(x.id), glmer = x.normal, P1 = t => 'predict(m, newdata = df, ' + (glmer ? 're.form = NA, ' : '') + 'type = "' + t + '"' + (x.fe && bin ? ', reference = "zero"' : '') + ')', lp = x.fe && bin ? 'lp' : 'link';
+     const rl = pa || st === 'stdp' || noOff || e.offset && /^(iru0|rate)$/.test(st) || !glmer && !x.fe && e.model !== 'pa' ? '' : st === 'xb' ? q + P1(lp) : st === 'pc1' ? 'eta <- ' + P1('lp') + '; ' + q + 'exp(eta) / ave(exp(eta), ' + id + ', FUN = function(z) sum(z, na.rm = TRUE))' : x.fe && bin ? q + 'plogis(' + P1('lp') + ')' : st === 'n' ? q + P1('response') + ' * exp(as.numeric(lme4::VarCorr(m)) / 2)' : st === 'pr' ? 'eta <- ' + P1('link') + '; su <- sqrt(as.numeric(lme4::VarCorr(m))); J <- matrix(0, ' + x.M + ', ' + x.M + '); J[cbind(1:' + (x.M - 1) + ', 2:' + x.M + ')] <- J[cbind(2:' + x.M + ', 1:' + (x.M - 1) + ')] <- sqrt(1:' + (x.M - 1) + '); g <- eigen(J, symmetric = TRUE); ' + q + 'drop(sapply(g$values, function(z) ' + (e.link === 'probit' ? 'pnorm' : 'plogis') + '(eta + su * z)) %*% g$vectors[1, ]^2)' : q + P1('response');
 diff --git a/calculator/tests/part6-6r.test.mjs b/calculator/tests/part6-6r.test.mjs
 new file mode 100644
-index 0000000..3482bde
+index 0000000..a20ecff
 --- /dev/null
 +++ b/calculator/tests/part6-6r.test.mjs
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,53 @@
 +// Build .156, review: rules of the panel commands tried on data of another shape than the check pack's:
 +//   node --test calculator/tests/part6-6r.test.mjs
 +// All data are made up here; the references come from R 4.3 (lme4, or the formula written out) unless a test says otherwise.
@@ -350,6 +416,7 @@ index 0000000..3482bde
 +  for (let g = 1; g <= 40; g++) { const a = sd * z(); for (let t = 1; t <= 5; t++) { const x = z().toFixed(3), e = 0.6 * x + a, m = Math.exp(Math.min(6, 0.5 * e)); let n = 0, f = Math.exp(-m), p = f; const q = u(); while (q > f && n < 900) { n++; p *= m / n; f += p; } L.push([g, t, x, n, u() < 1 / (1 + Math.exp(-e)) ? 1 : 0].join(',')); } }
 +  return L.join('\n') + '\n';
 +}
++const ABS = { reg: 'F(9, 41) = 5.40, Prob > F = 0.0001', yr: 'F(11, 36) = 5.95, Prob > F = 0.0000', both: 'F(9, 36) = 6.27, Prob > F = 0.0000' };
 +const STRONG = strong(4711, 5), HUGE = strong(1905, 12); await dump('strong', STRONG); await dump('huge', HUGE);
 +
 +// R: the integral over each panel's effect on a grid of 20001 points, maximized with optim()
@@ -363,4 +430,22 @@ index 0000000..3482bde
 +  for (const [m, ll, b, sg] of [['xtlogit', -43.842805875, 1.441865506, 27.157199961], ['xtprobit', -43.857297646, 0.816691806, 15.208513902]]) {
 +    const t = await ok(c, m + ' b x'); near(await val(c, 'e(ll)'), ll, 1e-7, m + ' ll'); near(await val(c, '_b[x]'), b, 1e-5, m + ' x'); near(await val(c, 'e(sigma_u)'), sg, 1e-4, m + ' sigma_u'); assert.match(t, /\(with 12 integration points no maximum is found: too few for a panel effect/);
 +  }
++});
++
++test('averaged probabilities over a very large panel effect: predict and margins say that the points miss them', async () => {
++  const c = await load(HUGE); await ok(c, 'xtset id t'); await ok(c, 'xtlogit b x'); const t = await ok(c, 'margins, dydx(x)'), m = t.match(/effects\s+on\s+them\s+by\s+(\d+)\s+percent/); assert.ok(m && Number(m[1]) > 50, t);
++  assert.match(await ok(c, 'predict p, pr'), /\(using 12 quadrature points\)\n\(with a panel effect this large/);
++  await ok(c, 'gen near = x > 0 & t < 4'); const d = await load(STRONG); await ok(d, 'xtset id t'); await ok(d, 'gen y = x + t/3 > .8'); await ok(d, 'xtlogit y t'); assert.doesNotMatch(await ok(d, 'margins, dydx(t)'), /panel effect/);
++});
++
++test('few integration points and no panel effect: the zero variance is not called a large one', async () => {
++  const { u, z } = lcg(77), L = ['id,t,x,b']; for (let g = 1; g <= 40; g++) for (let t = 1; t <= 5; t++) { const x = z().toFixed(3); L.push([g, t, x, u() < 1 / (1 + Math.exp(-0.8 * x)) ? 1 : 0].join(',')); }
++  const c = await load(L.join('\n') + '\n'); await ok(c, 'xtset id t'); for (const m of ['xtlogit b x, re intpoints(7)', 'xtprobit b x, re intpoints(5)', 'xtlogit b x']) assert.doesNotMatch(await ok(c, m), /integration points (are|no)|no maximum/);
++});
++
++// R: anova() of the two regressions with indicators; the panel effects of reg are given by those of id
++test('absorb(): the test with the absorbed variables in both models, and degrees of freedom counted twice', async () => {
++  const { z } = lcg(909), L = ['id,yr,reg,x,y']; for (let g = 1; g <= 12; g++) { const a = z(); for (let t = 1; t <= 3 + g % 4; t++) { const x = z().toFixed(3); L.push([g, 2000 + t, 1 + g % 3, x, (1 + 0.5 * x + a + 0.2 * t + z()).toFixed(3)].join(',')); } }
++  const c = await load(await dump('absorb', L.join('\n') + '\n')); await ok(c, 'xtset id yr');
++  for (const [v, f] of [['reg', ABS.reg], ['yr', ABS.yr], ['yr reg', ABS.both]]) { const t = (await ok(c, 'xtreg y x, fe absorb(' + v + ')')).replace(/\s+/g, ' '); assert.ok(t.includes(f), v + ': ' + t.slice(-600)); assert.equal(/freedom are taken twice/.test(t), v !== 'yr', v); }
 +});
