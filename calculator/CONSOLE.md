@@ -53,7 +53,7 @@ clustered panel errors, the Laplace approximation), that option is in the printe
 | `tab a b, exact` · `mcc case control` | Fisher's exact · exact McNemar | |
 | `anova y a b` · `anova y a##b` · `anova y g c.x` | factorial ANOVA · ANCOVA | partial (type III) sums of squares, as Stata |
 | `pwmean y, over(g) mcompare(tukey\|dunnett\|bonferroni\|noadjust)` | pairwise comparisons | |
-| `mlogit` · `probit` · `nbreg` · `qreg …, quantile(.25)` | the models (`i.x`, `c.x` work) | |
+| `mlogit` · `probit` · `nbreg` · `qreg …, quantile(.25)` | the models (`i.x`, `c.x` work) | `mlogit` with `vce()`, weights and `svy:` since build .159 |
 | `mixed y x \|\| id: [z]` · `melogit` · `mepoisson` · `menbreg` | multilevel models | `mixed` is ML unless `, reml`; slopes use `covariance(unstructured)` |
 | `xtset id t` then `xtreg y x, fe` / `re` | panel models | a model of the console since build .155; conventional errors unless `vce()` is typed |
 | `stset t, failure(d)` then `sts list` · `sts graph, by(g)` · `sts test g` · `stcox` · `streg …, distribution()` | survival | `stset` prints Stata's summary; the event must be 0/1 |
@@ -208,6 +208,38 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
   - `inrange(x, a, b)` → `(x >= a & x <= b)`.
 
   This covers `count if …` and the IF bar's missing-value conditions.
+
+## Build .159 — frequency weights, and `mlogit` with robust errors and weights
+
+The console refused all of these before.
+
+| You can type now | What you get |
+|---|---|
+| `regress`, `logit`, `logistic`, `poisson`, `ologit` with `[fw=n]` | the results of the data with each row repeated `n` times, with any `vce()` the command takes (`regress` also `vce(hc2)` and `vce(hc3)`) |
+| `mlogit …, vce(robust)` · `vce(cluster id)` · `vce(opg)` | Stata's standard errors, with the Wald test in the header |
+| `mlogit … [fw=n]` · `[pw=w]` · `[iw=w]` | weighted fits; `[pw=]` brings robust errors, as everywhere in Stata; `[aw=]` is refused, as in Stata |
+| `svy: mlogit …`, also with `subpop()` and `rrr` | design-based errors and the adjusted F test |
+| `mlogit y` | the model with constants only |
+
+**After these models.** `test`, `testparm`, `lincom`, `margins`, `predict`, `estat ic` and `estimates store` work as after the plain model. After `regress` with `[fw=]` so do `estat hettest`, `estat ovtest`,
+`estat vif`, `linktest`, `dfbeta` and `predict` with `leverage`, `rstandard`, `rstudent`, `cooksd` and `dfits`: a frequency weight stands for real rows. `estat imtest` takes no weights in Stata either.
+`estat szroeter` after weights is not available here.
+
+**Which kind of weight?** `[fw=n]`: each line of the file stands for `n` identical observations (a table of counts). `[pw=w]`: a survey weight, the inverse of the chance to be in the sample.
+They give the same coefficients but very different standard errors: with `[fw=]` the number of observations is the sum of the weights. A frequency weight must be a whole number; Stata and the console refuse any other.
+
+**The base outcome of a weighted `mlogit`.** Without `baseoutcome()` it is the most frequent outcome. With `[pw=]` or `[iw=]` the outcome with the largest sum of weights can be another one than the outcome with the most
+rows. The console takes the first and says so in a note under the table. Type `baseoutcome(#)` to settle it.
+
+**Corrected**
+
+| Command | What was off |
+|---|---|
+| `estat vif` after a model with an interaction (`c.x##c.z`, `i.g#c.x`) | the interaction was missing from the list and from the calculation, so the values were too low. The R code logged beside it was right |
+| `estimates table`, `dfbeta` and other lists after `regress y c.x##c.z i.g` | the factor came before the interaction; now the order is the one typed, as in the table of the model |
+| `logit`, `poisson` and `regress` typed alone after a model with `or`, `irr` or `beta` | the table kept odds ratios, rate ratios or betas; Stata shows coefficients again unless the option is repeated (`logistic` keeps odds ratios) |
+
+Every new command logs R code that was run in R and gives the same numbers (`VALIDATION.md`). `mlogit` uses `nnet::multinom`; the robust, clustered and survey variances are worked out from its scores in the lines below the fit.
 
 ## Build .158 — the R code gives the same numbers in R
 

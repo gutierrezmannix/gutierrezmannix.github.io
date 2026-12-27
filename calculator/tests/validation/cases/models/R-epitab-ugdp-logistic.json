@@ -1,0 +1,51 @@
+{
+  "id": "R-epitab-ugdp-logistic",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] Epitab",
+    "where": "Stratified cumulative incidence data, technical note: logistic with frequency weights, two factors",
+    "url": "https://www.stata.com/manuals/repitab.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/ugdp.dta",
+  "commands": [
+    "logistic case exposed age [fweight=pop]"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "409",
+        "LR chi2(2)": "22.47",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-142.6212",
+        "Pseudo R2": "0.0730"
+      },
+      "rows": {
+        "exposed": [
+          "1.404674",
+          ".4374454",
+          "1.09",
+          "0.275",
+          ".7629451",
+          "2.586175"
+        ],
+        "age": [
+          "4.216299",
+          "1.431519",
+          "4.24",
+          "0.000",
+          "2.167361",
+          "8.202223"
+        ],
+        "_cons": [
+          ".0513818",
+          ".0170762",
+          "-8.93",
+          "0.000",
+          ".0267868",
+          ".0985593"
+        ]
+      }
+    }
+  ]
+}

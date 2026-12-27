@@ -36,12 +36,13 @@ function dgAux(v, Z, w) {
   return { ess: tss - f.rss, r2: tss > 0 ? 1 - f.rss / tss : 0, rss: f.rss, df: q, n, keep: f.cols.filter(j => j > 0).map(j => j - 1) };
 }
 
-// influence statistics of the rows of a linear fit. X: rows of the kept columns (constant included), y.
+// influence statistics of the rows of a linear fit. X: rows of the kept columns (constant included), y; o.w: frequency
+// weights, each row standing for w equal rows (build .159): the statistics of one of them
 export function dgInfluence(X, y, o = {}) {
-  const n = X.length, f = dgLs(X, y); if (f.cols.length !== (X[0] ? X[0].length : 0)) throw new Error('the design is collinear');
+  const m = X.length, n = o.w ? dgSum(o.w) : m, f = dgLs(X, y, null, o.w || null); if (f.cols.length !== (X[0] ? X[0].length : 0)) throw new Error('the design is collinear');
   const k = f.cols.length, inv = f.inv, b = f.b, df = n - k, s2 = f.rss / df, s = Math.sqrt(s2);
-  const h = new Float64Array(n), e = new Float64Array(n), fit = new Float64Array(n), rsta = new Float64Array(n), rstu = new Float64Array(n), cook = new Float64Array(n), dfits = new Float64Array(n), cov = new Float64Array(n), wel = new Float64Array(n), stdr = new Float64Array(n), si = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
+  const h = new Float64Array(m), e = new Float64Array(m), fit = new Float64Array(m), rsta = new Float64Array(m), rstu = new Float64Array(m), cook = new Float64Array(m), dfits = new Float64Array(m), cov = new Float64Array(m), wel = new Float64Array(m), stdr = new Float64Array(m), si = new Float64Array(m);
+  for (let i = 0; i < m; i++) {
     const x = X[i]; let xb = 0, hi = 0;
     for (let a = 0; a < k; a++) { xb += x[a] * b[a]; let t = 0; const ra = inv[a]; for (let c = 0; c < k; c++) t += ra[c] * x[c]; hi += x[a] * t; }
     const ei = y[i] - xb, om = 1 - hi; fit[i] = xb; e[i] = ei; h[i] = hi;
@@ -52,7 +53,7 @@ export function dgInfluence(X, y, o = {}) {
   }
   // DFBETA of column j (Stata's dfbeta(), R's dfbetas): (b - b(i))_j scaled by the standard error of b_j without row i
   // (computed per column when asked: ((X'X)^-1 x_i)_j e_i / (1 - h_i), in standard errors without row i)
-  const dfbeta = j => { const sj = Math.sqrt(inv[j][j]), rj = inv[j], out = new Float64Array(n); for (let i = 0; i < n; i++) { const om = 1 - h[i], x = X[i]; let t = 0; for (let c = 0; c < k; c++) t += rj[c] * x[c]; out[i] = om > 1e-12 ? t * e[i] / (om * si[i] * sj) : NaN; } return out; };
+  const dfbeta = j => { const sj = Math.sqrt(inv[j][j]), rj = inv[j], out = new Float64Array(m); for (let i = 0; i < m; i++) { const om = 1 - h[i], x = X[i]; let t = 0; for (let c = 0; c < k; c++) t += rj[c] * x[c]; out[i] = om > 1e-12 ? t * e[i] / (om * si[i] * sj) : NaN; } return out; };
   return { n, k, b, inv, rss: f.rss, s, h, e, fit, rstandard: rsta, rstudent: rstu, cooksd: cook, dfits, covratio: cov, welsch: wel, stdr, dfbeta };
 }
 
@@ -68,9 +69,9 @@ export function dgMtest(ps, how) {
 // estat hettest: e residuals, Z rows of the variables of the variance (fitted values by default). o.mode: 'normal'
 // (Breusch–Pagan / Cook–Weisberg, ESS/2 of e²/σ̂² on Z), 'iid' (Koenker: N·R² of e² on Z) or 'fstat' (F of Z in e² on Z).
 // o.w: analytic weights (summing to n), as Stata after regress [aw=]: σ̂² = Σ w e² / n and the auxiliary regression
-// weighted (checked against Stata 19 for the normal form only)
+// weighted (checked against Stata 19 for the normal form only); or frequency weights, summing to the observations (the sum is a whole number in both)
 export function dgHettest(e, Z, o = {}) {
-  const n = e.length, mode = o.mode || 'normal', w = o.w || null; let ss = 0; for (let i = 0; i < n; i++) ss += (w ? w[i] : 1) * e[i] * e[i];
+  const w = o.w || null, n = w ? Math.round(dgSum(w)) : e.length, mode = o.mode || 'normal'; let ss = 0; for (let i = 0; i < e.length; i++) ss += (w ? w[i] : 1) * e[i] * e[i];
   const s2 = ss / n, v = Float64Array.from(e, x => mode === 'normal' ? x * x / s2 : x * x), A = dgAux(v, Z, w);
   if (mode === 'fstat') { const df2 = n - A.df - 1, F = (A.ess / A.df) / (A.rss / df2); return { F, df: A.df, df_r: df2, p: pF(F, A.df, df2), keep: A.keep }; }
   const chi2 = mode === 'normal' ? A.ess / 2 : n * A.r2;
@@ -95,8 +96,9 @@ export function dgSzroeter(e, x) {
 
 // estat ovtest: X rows (constant included), y, the fitted values; adds powers 2–4 of the standardized fitted values
 // (rhs: of each non-constant column) and tests them with F; o.w: analytic weights (weighted least squares, as Stata)
+// or frequency weights (o.fw: the standardization counts them too)
 export function dgOvtest(X, y, fit, o = {}) {
-  const n = X.length, k0 = X[0].length, std = a => { const m = dgSum(a) / n; let v = 0; for (const t of a) v += (t - m) * (t - m); const sd = Math.sqrt(v / (n - 1)) || 1; return Float64Array.from(a, t => (t - m) / sd); };
+  const n = o.w ? Math.round(dgSum(o.w)) : X.length, k0 = X[0].length, std = a => { let m = 0, v = 0; const c = i => o.fw ? o.w[i] : 1; for (let i = 0; i < a.length; i++) m += c(i) * a[i] / n; for (let i = 0; i < a.length; i++) v += c(i) * (a[i] - m) * (a[i] - m); const sd = Math.sqrt(v / (n - 1)) || 1; return Float64Array.from(a, t => (t - m) / sd); };
   let add;
   if (o.rhs) { const cons = o.cons != null ? o.cons : -1; add = []; for (let j = 0; j < k0; j++) { if (j === cons) continue; const z = std(X.map(r => r[j])); add.push(z.map(t => t * t), z.map(t => t * t * t), z.map(t => t * t * t * t)); } }
   else { const z = std(fit); add = [z.map(t => t * t), z.map(t => t * t * t), z.map(t => t * t * t * t)]; }

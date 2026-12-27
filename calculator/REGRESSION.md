@@ -131,7 +131,8 @@ Weights and robust standard errors follow Stata 19 (build .131, checked in its p
 `estat hettest` uses σ̂² = Σ w e² / N and a weighted auxiliary regression, and `estat ovtest` weighted least squares;
 the influence statistics and `estat imtest` are refused with weights, and the heteroskedasticity tests and influence
 statistics after robust or clustered standard errors, as Stata refuses them. The page's checks and Influence panel
-still show them with robust standard errors: they do not depend on how the standard errors are computed. Not
+still show them with robust standard errors: they do not depend on how the standard errors are computed. Frequency
+weights are rows, so all but `estat imtest` and `estat szroeter` work after `regress … [fw=]` (build .159). Not
 available yet: `leverage` after a weighted regression, the diagnostics after a survey regression, and `lrtest` after
 robust standard errors (as Stata, unless `force`).
 
@@ -414,8 +415,8 @@ imputation.
       12% smaller).
     - `[aw=]` / `[aweight=]` gives ordinary standard errors in `regress`.
     - `[iw=]` does the same in `logit`, `poisson` and `ologit`.
-    - Weight types Stata would refuse are refused, with the reason: `[aw=]` with logit, `[fw=]`, and `[iw=]` with
-      regress.
+    - `[fw=]` counts each row that many times, in all of these commands (build .159).
+    - Refused, with the reason: `[aw=]` with logit, as in Stata, and `[iw=]` with regress.
   - On the page, the logged command names the weight type that matches what was computed: `[aw=]` / `[iw=]` with
     ordinary SEs, and `[pw=]` with robust, clustered or survey SEs. A note under the variance choice says so.
 - **Robust R code** for logit, Poisson and ordinal logit uses `vcovCL(m, type = "HC0")`, which is Stata's n/(n−1).

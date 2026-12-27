@@ -1,0 +1,96 @@
+{
+  "id": "R-epitab-downs-logistic",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] Epitab",
+    "where": "Stratified case-control data, technical note: logistic with frequency weights, then with an interaction",
+    "url": "https://www.stata.com/manuals/repitab.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/downs.dta",
+  "commands": [
+    "logistic case exposed age [fweight=pop]",
+    "logistic case exposed age c.age#exposed [fweight=pop]"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "1,270",
+        "LR chi2(2)": "8.74",
+        "Prob > chi2": "0.0127",
+        "Log likelihood": "-81.517532",
+        "Pseudo R2": "0.0509"
+      },
+      "rows": {
+        "exposed": [
+          "3.787779",
+          "2.241922",
+          "2.25",
+          "0.024",
+          "1.187334",
+          "12.0836"
+        ],
+        "age": [
+          "4.582857",
+          "2.717352",
+          "2.57",
+          "0.010",
+          "1.433594",
+          "14.65029"
+        ],
+        "_cons": [
+          ".0082631",
+          ".0027325",
+          "-14.50",
+          "0.000",
+          ".0043218",
+          ".0157988"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "1,270",
+        "LR chi2(3)": "8.87",
+        "Prob > chi2": "0.0311",
+        "Log likelihood": "-81.451332",
+        "Pseudo R2": "0.0516"
+      },
+      "rows": {
+        "exposed": [
+          "3.394231",
+          "2.289544",
+          "1.81",
+          "0.070",
+          ".9048403",
+          "12.73242"
+        ],
+        "age": [
+          "4.104651",
+          "2.774868",
+          "2.09",
+          "0.037",
+          "1.091034",
+          "15.44237"
+        ],
+        "1": [
+          "1.689141",
+          "2.388785",
+          "0.37",
+          "0.711",
+          ".1056563",
+          "27.0045"
+        ],
+        "_cons": [
+          ".0084986",
+          ".0028449",
+          "-14.24",
+          "0.000",
+          ".0044097",
+          ".0163789"
+        ]
+      }
+    }
+  ]
+}

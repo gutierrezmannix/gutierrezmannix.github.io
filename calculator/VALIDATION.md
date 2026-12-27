@@ -260,6 +260,16 @@ The standard errors of `melogit` and `mepoisson` come from wide, extrapolated di
 steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
 computation in 40-digit arithmetic.
 
+### Build .159: frequency weights and `mlogit`, checked four ways
+
+- **Stata's definition.** A frequency weight is that many rows. 971 commands (25 models with `[fw=]`, and the commands after each) were run on the weighted data and on the data with the rows repeated. They print
+  the same, up to the last digit of a few standard errors, but for `estat imtest` and `estat szroeter`, which refuse weights. `tests/mlogit-weights.test.mjs` keeps a part of these pairs.
+- **The manual.** The three `logistic … [fweight=pop]` examples of [R] Epitab (`ugdp.dta`, `downs.dta`) agree in every number (`tests/validation/cases/models/R-epitab-*.json`).
+- **R.** The logged code of the new models ran in R (`tests/r-code/cases.json`, X-w-3 to X-w-7): `nnet::multinom` with the robust, clustered and OPG variances, and `survey::svytotal` of the scores for `svy:`.
+- **The calculator itself.** `mlogit …, vce(oim)`, fitted by the new code, prints the table of the plain `mlogit`, which was checked against Stata 19 before.
+
+No run of Stata 19 has covered these yet: the note about the base outcome with `[pw=]` and `[iw=]`, the header when there are fewer clusters than coefficients, and the names `estat vif` gives to the levels of a factor.
+
 ### Build .158: the logged R code, run in R
 
 The R code of 2,816 steps was run in R 4.3.3: every manual example, the cases of the Stata 19 runs, 140 settings of the Tests pages, and 33 charts. Each case ran in an R session of its

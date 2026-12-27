@@ -260,6 +260,9 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
 10. **Step 7, done (build .158):** the same coverage for R. The R code of every command, Tests page and chart was run in R, and gives the calculator's numbers: 87% of them are
     printed by R too (24% before), and 8 of 2,816 steps still stop (509 before), each with its reason (`CONSOLE.md`, `VALIDATION.md`, `tests/r-code/`).
 
+11. **Build .159, done:** `[fw=]` in `regress`, `logit`, `logistic`, `poisson` and `ologit`, with the commands after them; `mlogit` with `vce(robust)`, `vce(cluster)`, `vce(opg)`, weights and `svy:`
+    (`CONSOLE.md`, `VALIDATION.md`).
+
 Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`; `centile`,
 `clonevar`, `expand`, `sktest`; `estat classification` and `lroc`; `ivregress` and `tobit`; `histogram, by()`; `matrix` and
 `program define`.

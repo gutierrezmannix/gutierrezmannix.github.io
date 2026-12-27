@@ -16,11 +16,12 @@
   }
   // the design of a fitted linear model: the rows of e(sample), the kept columns (constant included), y
   // o.weights: keep analytic weights (D.w, scaled to sum to the rows) instead of refusing a weighted model
+  // build .159: frequency weights are always kept (D.w as they are, D.fw): each row is that many rows
   dgDesign(e, what, o = {}) {
     if (!e || e.minimal) throw new Error(what + ' needs a model fitted with regress first');
     if (e.cmd !== 'regress') throw new Error(what + ' is available after regress here (the last model is ' + e.cmd + '). Nothing was run.');
     if (e.svy) throw new Error(what + ' is not available after svy estimation. Nothing was run.');
-    if (e.w && !(o.weights && e.wtype === 'aweight')) throw new Error(o.wmsg || (what + ' after a weighted regression is not available here. Nothing was run.'));
+    const fw = !!e.w && e.wtype === 'fweight'; if (e.w && !fw && !(o.weights && e.wtype === 'aweight')) throw new Error(o.wmsg || (what + ' after a weighted regression is not available here. Nothing was run.'));
     const js = e.cols.map((c, j) => j).filter(j => !e.cols[j].omit && e.cols[j].parts), cons = js.findIndex(j => !e.cols[j].parts.length);
     const yA = e.y || this.ceNumA(e.depvar), rows = [], X = [], y = [];
     // each column's value in row i, as ceColVal, with the variables read once (fast on large data)
@@ -32,12 +33,12 @@
       const x = new Float64Array(k); let ok = true; for (let a = 0; a < k; a++) { const v = val(cols[a], i); if (!Number.isFinite(v)) { ok = false; break; } x[a] = v; } if (!ok) continue;
       rows.push(i); X.push(x); y.push(yA[i]);
     }
-    if (rows.length <= js.length + 1) throw new Error(what + ': too few observations');
-    let w = null; if (e.w) { let sw = 0; for (const i of rows) sw += e.w[i]; w = Float64Array.from(rows, i => e.w[i] * rows.length / sw); }
-    return { e, js, cons, rows, X, y: Float64Array.from(y), w };
+    if ((fw ? e.N : rows.length) <= js.length + 1) throw new Error(what + ': too few observations');
+    let w = null; if (e.w) { let sw = 0; for (const i of rows) sw += e.w[i]; w = Float64Array.from(rows, i => fw ? e.w[i] : e.w[i] * rows.length / sw); }
+    return { e, js, cons, rows, X, y: Float64Array.from(y), w, fw };
   }
   // the influence statistics of e, kept while e is the same model
-  dgInf(e, what) { if (this._dgInf && this._dgInf.e === e) return this._dgInf; const D = this.dgDesign(e, what), I = this._E.dgInfluence(D.X, D.y, { dfbeta: true }); this._dgInf = { e, D, I }; return this._dgInf; }
+  dgInf(e, what) { if (this._dgInf && this._dgInf.e === e) return this._dgInf; const D = this.dgDesign(e, what), I = this._E.dgInfluence(D.X, D.y, { dfbeta: true, w: D.w }); this._dgInf = { e, D, I }; return this._dgInf; }
   // a column of e by Stata name (weight, 1.foreign, 1.foreign#c.mpg) or by variable (foreign → its one indicator)
   dgCol(e, D, t) {
     const at = D.js.findIndex(j => e.cols[j].name === t); if (at >= 0) return at;
@@ -90,7 +91,7 @@
     // as Stata 19: the heteroskedasticity tests are refused after robust or clustered standard errors (ovtest runs);
     // with analytic weights hettest and ovtest run (weighted), imtest is refused
     if (sub !== 'ovtest' && this.dgRobust(e)) return this.ceFail(sub + ' not appropriate after estimation using robust or clustered VCE');
-    if (e.w) { if (sub === 'imtest') return this.ceFail('imtest does not support weights'); if (sub === 'szroeter') return this.ceFail('estat szroeter after a weighted regression is not available here. Nothing was run.'); if (sub === 'hettest' && (O.iid !== undefined || O.fstat !== undefined)) return this.ceFail('estat hettest, ' + (O.iid !== undefined ? 'iid' : 'fstat') + ' after a weighted regression is not available here. Nothing was run.'); }
+    if (e.w) { if (sub === 'imtest') return this.ceFail('imtest does not support weights'); if (sub === 'szroeter') return this.ceFail('estat szroeter after a weighted regression is not available here. Nothing was run.'); if (sub === 'hettest' && e.wtype !== 'fweight' && (O.iid !== undefined || O.fstat !== undefined)) return this.ceFail('estat hettest, ' + (O.iid !== undefined ? 'iid' : 'fstat') + ' after a weighted regression is not available here. Nothing was run.'); }
     let D, I;
     try {
       if (e.w) { D = this.dgDesign(e, 'estat ' + sub, { weights: true }); const f = this._E.dgLs(D.X, D.y, null, D.w); if (f.cols.length !== D.X[0].length) throw new Error('the design is collinear'); const fit = Float64Array.from(D.X, r => r.reduce((t, v, a) => t + v * f.b[a], 0)); I = { fit, e: Float64Array.from(D.y, (y, i) => y - fit[i]) }; }
@@ -137,7 +138,7 @@
         return this.ceDone(s, out.join('\n'), this.crSzroeter(e, D, vars, mt), "Szroeter's test");
       }
       if (sub === 'ovtest') {
-        const r = E.dgOvtest(D.X, D.y, I.fit, { rhs: O.rhs !== undefined, cons: D.cons, w: D.w });
+        const r = E.dgOvtest(D.X, D.y, I.fit, { rhs: O.rhs !== undefined, cons: D.cons, w: D.w, fw: D.fw });
         const out = ['', 'Ramsey RESET test for omitted variables', 'Omitted: Powers of ' + (O.rhs !== undefined ? 'independent variables' : 'fitted values of ' + dep), '', 'H0: Model has no omitted variables', '', ...this.dgKV([['F(' + r.df + ', ' + r.df_r + ')', r.F.toFixed(2).padStart(6)], ['Prob > F', this.dgP(r.p)]])];
         return this.ceDone(s, out.join('\n'), this.crOvtest(e, D, O.rhs !== undefined), 'RESET F ' + r.F.toFixed(2) + ', p ' + this.dgP(r.p));
       }
@@ -163,7 +164,7 @@
     const nm = toks[0]; if (!/^[A-Za-z_]\w{0,31}$/.test(nm)) return this.ceFail(nm + ' is not a valid variable name'); if (this._raw.names.includes(nm)) return this.ceFail('variable ' + nm + ' already defined');
     // as Stata 19: refused after robust standard errors; with weights only leverage runs in Stata (not here yet)
     if (e.cmd === 'regress' && this.dgRobust(e)) return this.ceFail('option ' + mine[0] + ' not allowed after robust estimation');
-    if (e.cmd === 'regress' && e.w) return this.ceFail(st === 'leverage' ? 'predict, ' + mine[0] + ' after a weighted regression is not available here yet. Nothing was run.' : 'not possible with weighted data');
+    if (e.cmd === 'regress' && e.w && e.wtype !== 'fweight') return this.ceFail(st === 'leverage' ? 'predict, ' + mine[0] + ' after a weighted regression is not available here yet. Nothing was run.' : 'not possible with weighted data');
     let F; try { F = this.dgInf(e, 'predict, ' + st); } catch (er) { return this.ceFail(String(er.message || er)); }
     const { D, I } = F; let src, lab, q = -1;
     if (st === 'dfbeta') { const t = String(O.dfbeta === true ? '' : O.dfbeta).trim(); if (!t) return this.ceFail('dfbeta() needs the coefficient, e.g.  predict dfw, dfbeta(weight)'); q = this.dgCol(e, D, t); if (q < 0 || q === D.cons) return this.ceFail(t + ' is not a coefficient of the model'); src = I.dfbeta(q); lab = 'Dfbeta ' + e.cols[D.js[q]].name; }
@@ -173,7 +174,7 @@
     let miss = 0; for (const i of this.exRows()) if (!Number.isFinite(a[i])) miss++;   // build .154: the rows drop if took out are not counted
     this.addDerivedCol(nm, { k: 'n', a }, lab, 'gen'); this.clearMemo(); if (this.cqSetType) this.cqSetType(nm, typ);   // build .154: a float unless a type is typed
     const rr = { cooksd: 'cooks.distance(m)', leverage: 'hatvalues(m)', rstandard: 'rstandard(m)', rstudent: 'rstudent(m)', dfits: 'dffits(m)', covratio: 'covratio(m)', welsch: 'dffits(m) * sqrt((nobs(m) - 1) / (1 - hatvalues(m)))', stdr: 'sigma(m) * sqrt(1 - hatvalues(m))', dfbeta: q >= 0 ? 'dfbetas(m)[, ' + JSON.stringify((this.crM(e) || { names: [] }).names[D.js[q]] || e.cols[D.js[q]].name) + ']' : '' }[st];
-    return this.ceDone(s, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', this.crPut(nm, rr, this.crCond(ifs, inm)), 'predict ' + nm + ', ' + st);
+    return this.ceDone(s, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', this.crPut(nm, rr, this.crCond(ifs, inm), e.fwx), 'predict ' + nm + ', ' + st);
   }
   // dfbeta [varlist] [, stub(name)]: one DFBETA variable per coefficient
   dgDfbeta(s) {
@@ -181,7 +182,7 @@
     let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
     const O = this.cxOpts(opt), bad = Object.keys(O).find(k => k !== 'stub'); if (bad) return this.ceFail('dfbeta, ' + bad + ' is not available here');
     if (e.cmd === 'regress' && this.dgRobust(e)) return this.ceFail('option dfbeta not allowed after robust estimation');
-    if (e.cmd === 'regress' && e.w) return this.ceFail('not possible with weighted data');
+    if (e.cmd === 'regress' && e.w && e.wtype !== 'fweight') return this.ceFail('not possible with weighted data');
     let F; try { F = this.dgInf(e, 'dfbeta'); } catch (er) { return this.ceFail(String(er.message || er)); }
     const { D, I } = F, stub = O.stub !== undefined ? String(O.stub).trim() : '_dfbeta_', toks = body.trim().split(/\s+/).filter(Boolean);
     if (!/^[A-Za-z_]\w{0,28}$/.test(stub)) return this.ceFail('stub(' + stub + ') is not a valid name');
@@ -192,7 +193,7 @@
     const N = this._raw.n, lines = ['Generating DFBETA variables ...', ''];
     qs.forEach((q, k) => { const src = I.dfbeta(q), a = new Float64Array(N); a.fill(NaN); D.rows.forEach((i, r) => { a[i] = src[r]; }); const lab = 'DFBETA ' + e.cols[D.js[q]].name; this.addDerivedCol(names[k], { k: 'n', a }, lab, 'gen'); if (this.cqSetType) this.cqSetType(names[k], 'float'); lines.push(names[k].padStart(13) + ': ' + lab); });
     this.clearMemo();
-    return this.ceDone(s, lines.join('\n'), 'D <- dfbetas(m)\n' + qs.map((q, k) => 'df[rownames(D), ' + JSON.stringify(names[k]) + '] <- D[, ' + JSON.stringify((this.crM(e) || { names: [] }).names[D.js[q]] || e.cols[D.js[q]].name) + ']').join('; '), 'dfbeta · ' + names.length + ' variable' + (names.length === 1 ? '' : 's'));
+    return this.ceDone(s, lines.join('\n'), 'D <- dfbetas(m)' + (e.fwx ? '; D <- D[rownames(D) %in% rownames(df), , drop = FALSE]   # the first of the repeated rows' : '') + '\n' + qs.map((q, k) => 'df[rownames(D), ' + JSON.stringify(names[k]) + '] <- D[, ' + JSON.stringify((this.crM(e) || { names: [] }).names[D.js[q]] || e.cols[D.js[q]].name) + ']').join('; '), 'dfbeta · ' + names.length + ' variable' + (names.length === 1 ? '' : 's'));
   }
 
   // ---------- linktest: the model refitted on its prediction and the prediction squared ----------
@@ -358,6 +359,7 @@
   // ---------- rvfplot / rvpplot / lvr2plot / avplot / avplots: the Influence panel of the Regression page ----------
   dgPlotCmd(s, w0) {
     const e = this.ceE(m => this.ceFail(m)); if (!e) return true;
+    if (e.cmd === 'regress' && e.wtype === 'fweight') return this.ceFail(w0 + ' after a regression with frequency weights is not available here. Nothing was drawn. (Its numbers are:  predict r, residuals  ·  predict h, leverage)');
     if (e.src !== 'reg' || e.cmd !== 'regress') return this.ceFail(w0 + ' draws the plot of the Regression page’s model: fit it with regress first (without noconstant or multiway clustering)');
     if (e.w || e.svy) return this.ceFail(w0 + ' after a weighted or survey regression is not available here. Nothing was drawn.');
     let body = s.replace(/^\w+\s*/, ''); const ci = this.cxTopComma(body); if (ci >= 0) body = body.slice(0, ci);
