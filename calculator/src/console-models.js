@@ -13,7 +13,7 @@
     if (w0 === 'areg') return this.czAreg(s);
     if (/^pwcomp(a(re?)?)?$/.test(w0)) return this.czPwcompare(s);
     if (/^contr(a(st?)?)?$/.test(w0)) return this.czContrast(s);   // build .156
-    if (/^reg(r(e(ss?)?)?)?$/.test(w0) && /^\w+\s*(,\s*(level\([^)]*\)|nohead\w*)\s*)?$/.test(s)) { let e = null; try { e = this.ceE(() => {}); } catch (er) { e = null; } if (e && e.cmd === 'anova') { const OL = this.ceOptList(s.split(',')[1] || ''); return this.ceDone(s, this.ceShow(e, OL).join('\n'), 'summary(m)', 'regress · N = ' + this.fmtN(e.N)); } }   // build .154: regress alone after anova shows its coefficients
+    if (/^reg(r(e(ss?)?)?)?$/.test(w0) && /^\w+\s*(,\s*(level\([^)]*\)|nohead\w*)\s*)?$/.test(s)) { let e = null; try { e = this.ceE(() => {}); } catch (er) { e = null; } if (e && e.cmd === 'anova') { const OL = this.ceOptList(s.split(',')[1] || ''); return this.ceDone(s, this.ceShow(e, OL).join('\n'), this.crAgain(e, OL), 'regress · N = ' + this.fmtN(e.N)); } }   // build .154: regress alone after anova shows its coefficients
     return false;
   }
   czR(x, n) { return String(x).padStart(n); }
@@ -368,7 +368,7 @@
     const alpha = 1 - lvl / 100, rows = this.czPairs({ M, se: (j, i) => seOf(Lm[j].map((q, r) => q - Lm[i][r])), df, mc, alpha, base }), show = has(/^eff/) ? 'effects' : has(/^pveff/) ? 'pv' : (cim || grp) && !has(/^cieff/) ? '' : 'ci', lab = lev.map(x => x.map((c, j) => this.ceLevLab(vs[j], c)).join('#'));
     const out = ['', 'Pairwise comparisons of marginal linear predictions', '', 'Margins: asbalanced', ...this.czPairTable({ rows, lab, g: v, y: '', eq: e.noeq || /^(regress|anova|areg)$/.test(e.cmd) ? '' : e.depvar, mc, lvl, alpha, show, ef: has(/^or$/) ? 'Odds ratio' : has(/^irr$/) ? 'IRR' : has(/^rrr$/) ? 'RRR' : has(/^hr$/) ? 'Haz. ratio' : has(/^eform?$/) ? 'exp(b)' : '', groups: grp, sort: has(/^sort$/), z: !df, means: cim || grp ? { M, se: Lm.map(seOf), crit: this._E.critInv(alpha, df), mean: 'Margin', hide: !cim } : null })];
     this._cpR = Object.assign({ k_terms: 1, level: lvl }, df ? { df_r: df } : {});
-    return this.ceDone(s, out.join('\n'), 'pairs(emmeans::emmeans(m, ~ ' + vs.join(' * ') + ')' + (mc === 'dunnett' ? '' : ', adjust = "' + ({ noadjust: 'none', bonferroni: 'bonferroni', sidak: 'sidak', scheffe: 'scheffe', tukey: 'tukey' }[mc] || 'none') + '"') + ')' + (mc === 'dunnett' ? '   # against one control: emmeans::contrast(…, "trt.vs.ctrl", adjust = "mvt")' : ''), 'pwcompare ' + v + ' · ' + rows.length + ' comparisons' + (atZero ? ', at 0 of the continuous variable it interacts with (at another value: margins ' + v + ', at(…))' : ''));
+    return this.ceDone(s, out.join('\n'), this.czPwR(e, Lm, lab, { k, mc, lvl, df, base, show: !!show, means: cim || grp, ef: has(/^or$/) ? 'Odds ratio' : has(/^irr$/) ? 'IRR' : has(/^rrr$/) ? 'RRR' : has(/^hr$/) ? 'Haz. ratio' : has(/^eform?$/) ? 'exp(b)' : '' }), 'pwcompare ' + v + ' · ' + rows.length + ' comparisons' + (atZero ? ', at 0 of the continuous variable it interacts with (at another value: margins ' + v + ', at(…))' : ''));
   }
 
   // ---------- contrast ([R] contrast) ----------
@@ -475,7 +475,8 @@
       const hole = c => { const F = (c.parts || []).filter(p => p.f).map(p => [this.ceFac(p.v).a, p.code]); return F.length > 1 && !rows0.some(i => F.every(([a, z]) => a[i] === z)); }, nt = rew || !e.cols.some(hole) ? null : T.find(t => t.lhs.length === 1 && !t.rhs.length && !t.cv.length && t.units.some(u => u.w.nt)); if (nt) out.push(...this.xtWrap('(not testable: a combination of levels has no observations, so its share of the averages is unknown.  contrast ' + nt.key + ', emptycells(reweight)  averages the combinations there are)'));
       const e0 = this._cpR = { k_terms: T.length, level: lvl, ...(df ? { df_r: df } : {}), cmd: 'contrast', cmdline: s, est_cmd: e.cmd, title: 'Contrasts of marginal linear predictions', ...(rew ? { emptycells: 'reweight' } : {}), ...(mc !== 'noadjust' ? { mcmethod: mc } : {}), margin_method: obs ? 'asobserved' : 'asbalanced' }; if (e.cmdline) e0.est_cmdline = e.cmdline;
       const simple = T.every(t => !t.user && !t.cv.length && !t.rhs.length && t.lhs.every(p => !p.op)), v1 = T[0].lhs.map(p => p.v).join(' * ') + (T[0].rhs.length ? ' | ' + T[0].rhs.map(p => p.v).join(' * ') : ''), M1 = { r: 'trt.vs.ctrl', a: 'consec', ar: 'consec', g: 'eff', h: 'helmert', p: 'poly' }[T[0].lhs[0].op];
-      const rc = simple ? 'emmeans::joint_tests(m)   # the row' + (T.length > 1 ? 's ' : ' ') + T.map(t => t.key.replace(/#/g, ':')).join(', ') : T[0].cv.length ? '# the coefficients of ' + T[0].key + ' in summary(m), tested together with car::linearHypothesis()' : 'emmeans::contrast(emmeans::emmeans(m, ~ ' + v1 + ')' + (T[0].user ? ', list(c(' + T[0].user[0].join(', ') + '))' : ', "' + (M1 || 'trt.vs.ctrl') + '"') + ')';
+      const Mr = this.crM(e), KW = Mr && T.every(t => t.rows.every(r => r.ok !== false)) ? this.crKw(T, { ov }, r => Array.from(r.g).some((x, j) => Math.abs(x) > 1e-12 && !Mr.names[j]) ? null : Array.from(r.g, (x, j) => [j, x]).filter(x => Math.abs(x[1]) > 1e-12)) : null, dS = T.map(t => (t.joint || (t.units[0] || {}).w || {}).df || 1);
+      const rc = KW ? this.crKt(KW.rows, Mr.names, Mr.b, Mr.vm, { df, lvl, show: !!show && !(T.length > 1 && mc !== 'noadjust' && !all), mc, m: all ? m0 : T[0].rows.length, d: dS[0], ef: ef ? ef[2] : '', tests: KW.tests }) : '# in R: emmeans::contrast(emmeans::emmeans(m, …), …)';   // build .158
       return this.ceDone(s, out.join('\n'), rc, 'contrast ' + body);
     } catch (er) { return this.ceFail(String(er && er.message || er)); }
   }
@@ -506,8 +507,8 @@
           t.key = A.map(p => p.v).join('#') + (B.length ? '@' + B.map(p => p.v).join('#') : ''); t.ind = A.every(p => p.op); t.rows = []; t.units = [];
           const O = A.map(p => { const L = lev(p); if (L.length < 2) throw new Error(p.v + ' has one level in the estimation sample'); let bs = p.at || p.pr || p.ov !== undefined && !e.cols.some(c => (c.parts || []).some(q => q.f && q.v === p.v)) ? L[0] : this.ceBaseOf(e, p.v, L); if (p.base !== undefined) bs = p.base === 'first' ? L[0] : p.base === 'last' ? L[L.length - 1] : p.base[0] === '#' ? L[Number(p.base.slice(1)) - 1] : Number(p.base); if (!L.includes(bs)) throw new Error('level ' + p.base + ' of ' + p.v + ' not found'); return { L, C: this.czCoOp(p, L, L.map(c => lab(p, c)), L.map(() => 1), bs) }; });
           const Z = cross(B.map(lev)).filter(z => !ovD.length || o.overCells.some(oc => ovD.every((p, i) => { const q = B.indexOf(p); return q < 0 || oc.c[i] === z[q]; })));
-          for (const q of cross(O.map(x => x.C.map((_, i) => i)))) Z.forEach((z, zi) => { const g = new Float64Array(P); let b = 0, ok = true; for (const cl of cross(O.map(x => x.L.map((_, i) => i)))) { let c = 1; for (let i = 0; i < k; i++) c *= O[i].C[q[i]].c[cl[i]]; if (!c) continue; const m = get([...cl.map((x, i) => O[i].L[x]), ...z]); if (!m || m.ne) { ok = false; continue; } b += c * m.m; for (let r = 0; r < P; r++) g[r] += c * m.g[r]; }
-            const rl = z.map((c, i) => lab(B[i], c)), se = Math.sqrt(this.ceQuad(e.V, g)), tv = b / se, unit = A.map((p, i) => (p.op ? q[i] : '')).join(',') + '|' + zi, row = { g, b, ok, atoms: [...q.map((i, j) => O[j].C[i].l), ...rl], z, se, t: tv, p: df ? E.pT(tv, df) : E.pZ(tv), lo: b - crit * se, hi: b + crit * se }; t.rows.push(row);
+          for (const q of cross(O.map(x => x.C.map((_, i) => i)))) Z.forEach((z, zi) => { const g = new Float64Array(P), ks = []; let b = 0, ok = true; for (const cl of cross(O.map(x => x.L.map((_, i) => i)))) { let c = 1; for (let i = 0; i < k; i++) c *= O[i].C[q[i]].c[cl[i]]; if (!c) continue; const m = get([...cl.map((x, i) => O[i].L[x]), ...z]); if (!m || m.ne) { ok = false; continue; } b += c * m.m; ks.push([m, c]); for (let r = 0; r < P; r++) g[r] += c * m.g[r]; }
+            const rl = z.map((c, i) => lab(B[i], c)), se = Math.sqrt(this.ceQuad(e.V, g)), tv = b / se, unit = A.map((p, i) => (p.op ? q[i] : '')).join(',') + '|' + zi, row = { ks, g, b, ok, atoms: [...q.map((i, j) => O[j].C[i].l), ...rl], z, se, t: tv, p: df ? E.pT(tv, df) : E.pZ(tv), lo: b - crit * se, hi: b + crit * se }; t.rows.push(row);
             let u = t.units.find(x => x.k === unit); if (!u) { u = { k: unit, atoms: [...A.map((p, i) => (p.op ? O[i].C[q[i]].l : some ? '(joint)' : '')).filter(Boolean), ...rl], R: [], one: t.ind }; t.units.push(u); } u.R.push(row); });
           for (const u of t.units) u.w = this.czCoTest(e, u.R, df); t.joint = t.units.length > 1 ? this.czCoTest(e, t.rows, df) : null; t.rhs = B; t.A = A; t.O = O; });
         const show = has(/^eff/) ? 'effects' : has(/^pv/) ? 'pv' : has(/^ci/) || T.some(t => t.ind) ? 'ci' : '', typed = has(/eff/), title = 'Contrasts of ' + (/^Adjusted/.test(o.title) ? 'adjusted predictions' : 'predictive margins'), pr = o.preds[0], vce = this.ceMarginsText(e, o).split('\n')[1] || '', ov = has(/^overall$/) ? this.czCoTest(e, T.flatMap(t => t.rows), df) : null, TE = T.filter(t => typed || t.ind);
@@ -516,16 +517,20 @@
         // what marginsplot draws: the contrasts, not the margins of an earlier command
         const t0 = T[0], ai = t0.rhs.findIndex(p => p.at), pi = t0.rhs.findIndex(p => p.pr), dm = [...t0.A.map((p, i) => [p, i]), ...t0.rhs.map((p, i) => [p, t0.A.length + i])].filter(([p, i]) => !(p.at || p.pr) || i < t0.A.length), cdims = dm.map(([p, i]) => ({ n: p.v, fac: true, f: q => q.atoms[i], l: x => String(x).replace(/^\((.*)\)$/, '$1') })); cdims.key = t0.A.map(p => p.v).join('#'); cdims.atOp = ai < 0; cdims.prOp = pi < 0;
         this._mgNative = s; this._mgNativeL = this._ceLast; this._mgData = { s, e, o: { ...o, title, cdims, mterms: T.map(t => ({ vars: t.A.map(p => p.v) })), results: t0.rows.map(r => ({ m: r.b, se: r.se, lo: r.lo, hi: r.hi, ne: !r.ok, atoms: r.atoms, ai: ai < 0 ? 0 : r.z[ai] - 1, pi: pi < 0 ? 0 : r.z[pi] - 1 })) } };
-        return this.ceDone(s, out.join('\n'), this.czMgR(T, o, OL), title);
+        return this.ceDone(s, out.join('\n'), this.czMgR(T, o, e, ov) || '# contrasts of margins: marginaleffects::avg_predictions(m, variables = …, hypothesis = …) in R (this one is not written out here)', title);
       });
     } catch (er) { return this.ceFail(String(er && er.message || er)); }
   }
-  // the same contrasts in R, with marginaleffects: predictions averaged over the rows, then the differences between the groups
-  czMgR(T, o, OL) {
-    const t = T[0], q = x => JSON.stringify(x), p = t.A[0], byAt = o.atSets.length > 1 || o.atSets.some(a => Object.keys(a.over || {}).length), multi = t.rhs.length > 0 && t.rhs[0].pr, by = t.rhs.length && !multi ? t.rhs[0].v : '', F = t.O[0], nm = { ar: 'sequential', g: 'meandev' }[p.op] || ((!p.op || p.op === 'r') && F.C.length === F.L.length - 1 && F.C.every((x, i) => x.c[0] === -1 && x.c[i + 1] === 1) ? 'reference' : '');
-    if (T.length > 1 || t.A.length !== 1 || p.at || p.pr || p.ov !== undefined || byAt || t.rhs.length > 1 || t.rhs.some(z => z.ov === undefined && !z.pr) || p.sel || (by && !nm) || (multi && !nm)) return '# contrasts of margins: marginaleffects::avg_predictions(m, variables = …, hypothesis = …) in R (this one is not written out here)';
-    const g = v => String(Number(v.toPrecision(12))), mat = nm ? '' : 'cbind(' + F.C.map(x => 'c(' + [...x.c].map(g).join(', ') + ')').join(', ') + ')';
-    return 'marginaleffects::avg_predictions(m, variables = ' + q(p.v) + (by ? ', by = c(' + q(p.v) + ', ' + q(by) + ')' : '') + ', hypothesis = ' + (nm ? '~ ' + nm + (by ? ' | ' + by : multi ? ' | group' : '') : mat) + ')';
+  // the same contrasts in R: the margins they compare, their combinations and the tests (build .158: src/console-r.js)
+  czMgR(T, o, e, ov) {
+    const use = [...new Set(T.flatMap(t => t.rows.flatMap(r => r.ks.map(k => k[0]))))]; if (use.some(m => m.ne) || T.some(t => t.rows.some(r => !r.ok))) return ''; const F = this.crMgF(e, o, use), W = F && this.crKw(T, { ov }, r => r.ks.map(([m, c]) => [use.indexOf(m), c]));
+    return W ? [...F.L, this.crKt(W.rows, null, 'f(b)', 'V', { df: o.df, lvl: o.lvl, show: true, tests: W.tests })].join('\n') : '';
+  }
+  // pwcompare in R: the margins as combinations of the coefficients, then the pairs
+  czPwR(e, Lm, lab, o) {
+    const M = this.crM(e), use = e.cols.map((_, j) => j).filter(j => Lm.some(g => Math.abs(g[j]) > 1e-14)); if (!M || use.some(j => !M.names[j]) || Lm.length > 60) return '# in R: pairs(emmeans::emmeans(m, …))';
+    const S = 'L[, j] %*% (' + M.vm + ')[j, j] %*% t(L[, j])';
+    return ['# the margins: every other factor of the model with equal weights', 'L <- rbind(' + Lm.map((g, i) => JSON.stringify(lab[i]) + ' = c(' + use.map(j => this.crFr(g[j])).join(', ') + ')').join(', ') + '); j <- colnames(L) <- c(' + use.map(j => JSON.stringify(M.names[j])).join(', ') + ')', 'M <- drop(L %*% (' + M.b + ')[j]); S <- L %*% (' + M.vm + ')[j, j] %*% t(L)', this.crPairs({ ...o, lab: lab[o.base] })].join('\n').replace(S, S);
   }
   // the table of the tests. A label is measured in bytes there, as Stata does (an en dash counts 3), so the column may be wider than it needs to be
   czCoWald(T, o) {
@@ -557,8 +562,8 @@
   // partial sums of squares: each term's columns (factors in effect coding, so a main effect averages over the levels of the
   // factors it interacts with) tested in the full model, as Stata does; with a#c.x in the model, a is compared at x = 0
   czAnova(s, toks) {
-    const f = this.czAnovaFit(s), { e, T, tss, rss, K, dfR, D } = f, txt = this.asAnovaText(T, tss - rss, K - 1, rss, dfR); this._ceE = e; this._ceLast = { kind: 'ce', cmd: 'anova' }; this._cpR = null;
-    return this.ceDone(s, (e.sumw ? '(sum of wgt is ' + e.sumw + ')\n' : '') + txt.replace(/\n+$/, ''), 'options(contrasts = c("contr.sum", "contr.poly"))\ncar::Anova(lm(' + D.dep + ' ~ ' + D.terms.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') + ', data = df' + (D.w ? ', weights = w' : '') + '), type = "III")', 'Analysis of variance · N = ' + this.fmtN(e.N));
+    const f = this.czAnovaFit(s), sp0 = this.ceSpecOf(s), { e, T, tss, rss, K, dfR, D } = f, txt = this.asAnovaText(T, tss - rss, K - 1, rss, dfR); this._ceE = e; this._ceLast = { kind: 'ce', cmd: 'anova' }; this._cpR = null;
+    return this.ceDone(s, (e.sumw ? '(sum of wgt is ' + e.sumw + ')\n' : '') + txt.replace(/\n+$/, ''), this.crIf(this.crAnova(D.dep, D.terms.map(t => { const n = new Map(); for (const p of t.parts) { const x = p.f ? 'factor(' + this.cdRq(p.v) + ')' : this.cdRq(p.v); n.set(x, (n.get(x) || 0) + (p.f ? 0 : 1)); } return [...n].map(([x, c]) => (c > 1 ? 'I(' + x + '^' + c + ')' : x)).join(':'); }), sp0 && sp0.wv ? { w: sp0.wv, wt: sp0.wt, mw: f.mw } : {}), sp0.ifs), 'Analysis of variance · N = ' + this.fmtN(e.N));
   }
   // build .154: the sums of squares with their terms, kept in e() for test after anova and for regress, which shows the same model;
   // analytic and frequency weights
@@ -576,13 +581,13 @@
     const T = terms.map((t, ti) => { const js = cols.map((c, j) => j).filter(j => cols[j].t === ti), iv = this.ceInvsym(js.map(a => js.map(b => q.inv[a][b])), 1e-12); let ss = 0; js.forEach((a, x) => js.forEach((b, y) => { ss += q.b[a] * iv.inv[x][y] * q.b[b]; })); const F = ss / js.length / s2; return [t.parts.map(p => p.v).join('#'), ss, js.length, F, this._E.pF(F, js.length, dfR)]; });
     const e = this.czAnovaE(s, sp, D, W, N); e.aov = { T, terms: terms.map(t => t.parts.map(p => p.v)) };
     if (sp.wt && sp.wt !== 'fw') e.sumw = (v => Number.isInteger(v) ? this.fmtN(v) : this.stataG(v))(Number(sw.toPrecision(Math.max(4, Math.floor(Math.log10(sw)) + 1))));   // build .154: anova prints the sum in 6 columns (228.1, 5,419), regress with 9 digits
-    return { e, T, tss, rss, K, dfR, D };
+    return { e, T, tss, rss, K, dfR, D, mw: sw / n };
   }
   // the model behind an anova as e(), for pwcompare, margins, lincom, predict and regress
   czAnovaE(s, sp, D, W, N) {
     const k = D.est.length, n = N || D.y.length, wi = i => W ? W[i] : 1, qr = this._E.lsqQR(k); D.X.forEach((x, i) => qr.add(x, D.y[i], wi(i))); const q = qr.solve(1e-11); let rss = 0, yb = 0, tss = 0; D.y.forEach((v, i) => { yb += wi(i) * v / n; });
     D.X.forEach((x, i) => { let t = D.y[i]; for (let j = 0; j < k; j++) t -= x[j] * q.b[j]; rss += wi(i) * t * t; tss += wi(i) * (D.y[i] - yb) ** 2; }); const s2 = rss / (n - k);
-    const e = { cmd: 'anova', title: 'Analysis of variance', depvar: D.dep, ...this.ceMakeE(D, Float64Array.from(q.b), q.inv.map(r => Float64Array.from(r, v => v * s2))), N: n, df_r: n - k, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: W ? (() => { const a = new Float64Array(this._raw.n); D.rows.forEach((i, r) => { a[i] = W[r]; }); return a; })() : null, wtype: sp.wt === 'fw' ? 'fweight' : sp.wt ? 'aweight' : '', vce: 'ols', vcetype: '', level: 95, notes: [], rss, mss: tss - rss, rmse: Math.sqrt(s2), ll: -0.5 * n * (Math.log(2 * Math.PI) + Math.log(rss / n) + 1), ll0: -0.5 * n * (Math.log(2 * Math.PI) + Math.log(tss / n) + 1) };
+    const e = { cmd: 'anova', rcode: 'm <- lm(', rc0: 'm <- lm(y ~ 1, data = df)\nsummary(m)', wname: sp.wv || '', title: 'Analysis of variance', depvar: D.dep, ...this.ceMakeE(D, Float64Array.from(q.b), q.inv.map(r => Float64Array.from(r, v => v * s2))), N: n, df_r: n - k, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: W ? (() => { const a = new Float64Array(this._raw.n); D.rows.forEach((i, r) => { a[i] = W[r]; }); return a; })() : null, wtype: sp.wt === 'fw' ? 'fweight' : sp.wt ? 'aweight' : '', vce: 'ols', vcetype: '', level: 95, notes: [], rss, mss: tss - rss, rmse: Math.sqrt(s2), ll: -0.5 * n * (Math.log(2 * Math.PI) + Math.log(rss / n) + 1), ll0: -0.5 * n * (Math.log(2 * Math.PI) + Math.log(tss / n) + 1) };
     e.head = this.ceAovHead(e.mss, rss, k - 1, n - k, n); return e;
   }
   // an anova fitted by the Tests page: its e() is worked out when a later command asks for it
@@ -594,7 +599,7 @@
     if (T.length > 1) throw new Error('test after anova takes one term at a time here:  test ' + T[0] + '. Nothing was run.');
     const t = e.aov.T[hit[0]], all = this.asAnovaText([t], e.mss, e.rank - 1, e.rss, e.df_r).split('\n'), at = all.findIndex(l => /^\s+Source \|/.test(l)), pick = r => all.find(l => l.startsWith(r)), nm = String(t[0]).padStart(24) + ' |', re = 'Residual'.padStart(24) + ' |';
     this._cpR = { p: t[4], F: t[3], df: t[2], ss: t[1], rss: e.rss, df_r: e.df_r };
-    return this.ceDone(s, ['', all[at], all[at + 1], pick(nm), pick(re)].join('\n'), '# the row of ' + t[0] + ' in car::Anova(m, type = "III")', 'test ' + t[0]);
+    return this.ceDone(s, ['', all[at], all[at + 1], pick(nm), pick(re)].join('\n'), this.crAnTest(e, hit[0]), 'test ' + t[0]);
   }
 
   // ---------- misstable summarize | patterns [varlist] [if], all showzeros frequency asis ([R] misstable) ----------

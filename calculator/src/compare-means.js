@@ -185,8 +185,7 @@
   cmSummaryLog(D, r) {
     const T = D.T, n = v => String(Number(v)), N = this.cmName(D), lv = Math.round(100 * (1 - r.alpha)), lev = lv === 95 ? '' : ' level(' + lv + ')';
     const stata = N.mode === 'groups' ? 'ttesti ' + [D.g1.n, D.g1.mean, D.g1.sd, D.g2.n, D.g2.mean, D.g2.sd].map(n).join(' ') + (this.state.ttEqual ? '' : ', unequal') + (lev ? (this.state.ttEqual ? ',' : '') + lev : '') : 'ttesti ' + [D.g1.n, D.g1.mean, D.g1.sd, r.mu].map(n).join(' ') + (lev ? ',' + lev : '');
-    const alt = r.alt === 'two' ? '' : ', alternative = "' + (r.alt === 'gt' ? 'greater' : 'less') + '"';
-    const rc = N.mode === 'groups' ? 'BSDA::tsum.test(mean.x = ' + n(D.g1.mean) + ', s.x = ' + n(D.g1.sd) + ', n.x = ' + D.g1.n + ', mean.y = ' + n(D.g2.mean) + ', s.y = ' + n(D.g2.sd) + ', n.y = ' + D.g2.n + ', var.equal = ' + (this.state.ttEqual ? 'TRUE' : 'FALSE') + alt + ', conf.level = ' + (1 - r.alpha) + ')' : 'BSDA::tsum.test(mean.x = ' + n(D.g1.mean) + ', s.x = ' + n(D.g1.sd) + ', n.x = ' + D.g1.n + ', mu = ' + n(r.mu) + alt + ', conf.level = ' + (1 - r.alpha) + ')';
+    const rc = this.crTti(D.g1, N.mode === 'groups' ? D.g2 : null, r.mu, !this.state.ttEqual, 100 * (1 - r.alpha));   // build .158: src/console-r.js
     const tbl = [N.test + ' from summary statistics', ...r.groups.map((g, i) => (D.labels[i] || '') + '\tn = ' + g.n + '\tmean = ' + g.mean + '\tsd = ' + g.sd), 'difference\t' + r.estimate + '\t[' + r.lo + ', ' + r.hi + ']', 't = ' + this.fmt(r.t, 4) + '\tdf = ' + this.fmt(r.df, 4) + '\tp = ' + (r.p < 1e-4 ? r.p.toExponential(2) : r.p.toFixed(4)) + (r.alt === 'two' ? '' : ' (one-sided)')].join('\n');
     const X = this.cmSummaryText(D, r);
     return { t: 'ttestx', sg: [], stata, r: rc, tbl, tblStata: X.stata, tblR: X.r, res: N.test + ' (summaries): ' + this.cmApa(D, r), setup: { tab: 'ttest', ttMode: 'summary', ttSum: T, ttEqual: this.state.ttEqual, ttAlt: r.alt } };

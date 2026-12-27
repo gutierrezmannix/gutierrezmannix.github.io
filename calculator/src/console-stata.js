@@ -194,7 +194,7 @@
         const between = g ? 'the 2 groups of ' + g : 'the variables ' + y + ' and ' + ctx.y2, opt = (g ? ['by(' + g + ')'] : ['unpaired']).concat(ctx.unequal && !ctx.welch ? ['unequal'] : [], ctx.welch ? ['welch'] : [], ctx.reverse ? ['reverse'] : [], O.level ? ['level(' + O.level + ')'] : []).join(' ');
         out.expl = ctx.welch || ctx.unequal ? 'Two-sample t-test with unequal variances and ' + (ctx.welch ? 'Welch’s (1947)' : 'Satterthwaite’s') + ' degrees of freedom: does the mean' + (g ? ' of ' + y : '') + ' differ between ' + between + '?' : 'Two-sample t-test with equal variances (pooled standard deviation): does the mean' + (g ? ' of ' + y : '') + ' differ between ' + between + '?';
         out.stata = 'ttest ' + y + (g ? '' : ' == ' + ctx.y2) + '@IF@, ' + opt;
-        out.r = (ctx.welch ? '# R reports Satterthwaite’s degrees of freedom; Stata’s welch option uses Welch’s (1947) formula\n' : '') + 't.test(' + (g ? y + ' ~ ' + g + ', data = df' : 'df$' + y + ', df$' + ctx.y2) + ', var.equal = ' + (ctx.welch || ctx.unequal ? 'FALSE' : 'TRUE') + (ctx.alpha ? ', conf.level = ' + (1 - ctx.alpha) : O.level ? ', conf.level = ' + Number(O.level) / 100 : '') + ')';
+        out.r = this.crTt({ kind: 'two', y, g, y2: ctx.y2, uneq: !!ctx.unequal, welch: !!ctx.welch, rev: !!ctx.reverse }, 100 * (1 - (ctx.alpha || (Number.isFinite(lev) && lev > 10 && lev < 100 ? 1 - lev / 100 : this.alpha()))));   // build .158: src/console-r.js
         if (ctx.dial === 'r') out.stata = 'ttest ' + y + '@IF@, by(' + g + ')' + (ctx.alpha ? ' level(' + Math.round(100 * (1 - ctx.alpha)) + ')' : '');
       } else return fail('Unknown command');
     } catch (e) { return fail(e.message || String(e)); }
@@ -328,8 +328,8 @@
     const O = this.cxOpts(P.opt), V = n => this.cxVarFind(n) || n;
     this.setState({ conSig: '' }); // log the table again even when the same crosstab is already on screen
     // build .153: r() of the table, and what Stata refuses is said before the page opens
-    try { const T = this.tqTab2Opts(P.opt, P.verb), wv = P.wv ? this._raw.names.find(n => n.toLowerCase() === P.wv.toLowerCase()) : this.state.weightVar, mk = this.tqMask(P.ifs), t = this.tqTab2(V(toks[0]), V(toks[1]), mk, wv ? this.tqRaw(wv, 'aw', mk) : null, T); if (t.error) return t.error; this._cpR = t.r; O.column = !!T.column; O.chi2 = !!T.chi2; O.nofreq = !!T.nofreq; O.row = !!T.row; O.cell = !!T.cell; O.v = !!T.v; } catch (e) { return e.message; }
-    this._cxPending = { t: kind, y: V(toks[0]), x: V(toks[1]), opts: O, stata, r: 'table(df$' + V(toks[0]) + ', df$' + V(toks[1]) + ')' + (O.chi2 ? '\nchisq.test(table(df$' + V(toks[0]) + ', df$' + V(toks[1]) + '), correct = FALSE)' : ''), at: Date.now() };
+    let wq = ''; try { const T = this.tqTab2Opts(P.opt, P.verb), wv = wq = P.wv ? this._raw.names.find(n => n.toLowerCase() === P.wv.toLowerCase()) : this.state.weightVar, mk = this.tqMask(P.ifs), t = this.tqTab2(V(toks[0]), V(toks[1]), mk, wv ? this.tqRaw(wv, 'aw', mk) : null, T); if (t.error) return t.error; this._cpR = t.r; O.column = !!T.column; O.chi2 = !!T.chi2; O.nofreq = !!T.nofreq; O.row = !!T.row; O.cell = !!T.cell; O.v = !!T.v; O.missing = !!T.missing; } catch (e) { return e.message; }
+    this._cxPending = { t: kind, y: V(toks[0]), x: V(toks[1]), opts: O, stata, r: this.crTab2(V(toks[0]), V(toks[1]), O, wq, 'aw'), at: Date.now() };
   }
   cxAdopt(d) {
     const p = this._cxPending; if (!d || !p || Date.now() - p.at > 15000 || d.t !== p.t || d.x !== p.x || d.y !== p.y) return d;
@@ -367,10 +367,12 @@
       return 'import delimited "' + f + '",' + (c.delim === ';' ? ' delimiters(";")' : c.delim === '|' ? ' delimiters("|")' : '') + (c.decComma ? ' decimalseparator(,) groupseparator(.)' : '') + ' case(preserve) clear';   // build .153: Stata turns names to lowercase unless told not to
     }
     if (xl) return 'df <- as.data.frame(readxl::read_excel("' + f + '"' + (sheet ? ', sheet = "' + sheet + '"' : '') + '))';
-    if (c.delim === ';') return c.decComma ? 'df <- read.csv2("' + f + '", na.strings = c("", "NA"))' : 'df <- read.csv("' + f + '", sep = ";", na.strings = c("", "NA"))';
-    if (c.delim === '\t') return 'df <- read.delim("' + f + '", na.strings = c("", "NA"))';
-    if (c.delim === '|') return 'df <- read.csv("' + f + '", sep = "|", na.strings = c("", "NA"))';
-    return 'df <- read.csv("' + f + '", na.strings = c("", "NA"))';
+    // build .158: names that read.csv() would change (my-var, 2020, _x) are kept as they are in the file
+    const odd = n => typeof n === 'string' && !/^([A-Za-z]|\.(?![0-9]))[\w.]*$/.test(n), cn = ((this._raw && this._raw.names) || []).some(odd) || (S.log || []).some(d => d && (odd(d.from) || odd(d.old) || /(names\(df\)|df)\[*names\(df\) == "[^"]*[^\w."][^"]*"|names\(df\) == "[\d_]/.test(String(d.r || '')))) ? ', check.names = FALSE)' : ')';
+    if (c.delim === ';') return c.decComma ? 'df <- read.csv2("' + f + '", na.strings = c("", "NA")' + cn : 'df <- read.csv("' + f + '", sep = ";", na.strings = c("", "NA")' + cn;
+    if (c.delim === '\t') return 'df <- read.delim("' + f + '", na.strings = c("", "NA")' + cn;
+    if (c.delim === '|') return 'df <- read.csv("' + f + '", sep = "|", na.strings = c("", "NA")' + cn;
+    return 'df <- read.csv("' + f + '", na.strings = c("", "NA")' + cn;
   }
   // Small coefficients keep two significant digits instead of rounding to 0.00.
   cxNum2(v, d) { if (!Number.isFinite(v)) return ''; if (Math.abs(v) >= 1e5) return v.toExponential(2); if (v !== 0 && Math.abs(v) < 0.5 * Math.pow(10, -d)) return Number(v.toPrecision(2)).toString().replace(/^(-?)0\./, '$10.'); return v.toFixed(d); }

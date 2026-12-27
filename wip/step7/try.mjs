@@ -1,0 +1,5 @@
+// try.mjs DATA(csv text or file) 'cmds separated by ;;' : runs them and prints the R code of each
+import fs from 'node:fs'; const D = process.env.CALC || '/tmp/claude-0/s/795181015627/scratchpad/wt/p6/calculator', V = await import(D + '/tests/validation/runner.mjs');
+const a = process.argv[2], buf = fs.existsSync(a) ? fs.readFileSync(a) : Buffer.from(a.replace(/\\n/g, '\n')), p = await V.open(buf, fs.existsSync(a) ? a.split('/').pop() : 't.csv');
+for (const l of process.argv[3].split(';;')) { const e0 = (p.state.cpErrs || []).length, r = await (/\n/.test(l.trim()) ? V.runDo : V.run)(p, l.trim()), A = r.added || []; console.log('>>> ' + l.trim() + (r.error ? '   ERR ' + r.error : '')); if (process.env.T) console.log(A.map(d => V.logText(p, d)).join('\n'));
+  const q = (p.state.cpErrs || []).slice(e0).map(m => (m.r ? 'NOTE-R ' + m.r : process.env.N ? JSON.stringify(m).slice(0, 200) : '')).filter(Boolean); console.log([...q, ...A.map(d => p.cmdText(d, 'r'))].join('\n')); } process.exit(0);

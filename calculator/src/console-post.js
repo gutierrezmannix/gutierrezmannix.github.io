@@ -877,6 +877,7 @@
     // the names' column of the legend is as wide as the longest name, of the variables not shown too (build .154)
     const legendW = Math.max(0, ...atSets.flatMap(st => [...mvars.keys()].filter(v => st.over[v] !== undefined || st.how[v]).flatMap(v => st.over[v] === undefined && st.how[v] !== 'asbalanced' && mvars.get(v) !== 'c' ? levelsOf(v).map(c => this.fvName(v, c).length) : [v.length])));
     const o = { legendW, subN: subM && e.svy ? rows0.length : 0, results, atSets, mterms, overVars, overCells, dvars, dlist, lvl, df, preds, legend, mvars, showAt: !OL.some(q => /^noatlegen/.test(q.k)), nObs: rows0.reduce((t, i) => t + (e.wtype === 'fweight' ? e.w[i] : 1), 0) };
+    { let ir = [null]; try { ir = [this.ceRowsR({ ifs, inm }), subM ? null : '']; } catch (er) { ir = [null]; } o.ifR = ir.includes(null) || OL.some(q => q.k === 'noesample') || inm ? null : ir[0]; }   // build .158: the rows margins uses, for the R code
     if (want) { this.ceMarginsText(e, o); return want(e, o); }
     const text = this.ceMarginsText(e, o), K = results.length, gm = results.map(q => q.g), V = gm.map(a => gm.map(b2 => { let t = 0; for (let r = 0; r < P; r++) { if (!a[r]) continue; for (let c = 0; c < P; c++) if (b2[c]) t += a[r] * e.V[r][c] * b2[c]; } return t; }));
     // build .153: r(), as Stata leaves it
@@ -891,7 +892,7 @@
         const first = p => p.v === '_predict' || p.v === '_at' ? p.code === 1 : !(q.dd && p === parts[0]) && p.code === (ovLev[p.v] || levelsOf(p.v))[0]; return { name: parts.map(p => p.f ? this.fvName(p.v, p.code + (first(p) ? 'bn' : '')) : p.v).join('#') || '_cons', parts, omit: '' }; });
       const pe = { cmd: 'margins', title: o.title, depvar: e.depvar, cols, b: Float64Array.from(results, q => q.m), V: V.map(r => Float64Array.from(r)), N: o.nObs, df_r: e.xt ? 0 : e.df_r, ll: NaN, ll0: NaN, rank: K, family: '', link: 'identity', sample: e.sample, w: e.w, wtype: e.wtype, vce: 'delta', vcetype: '', level: lvl, notes: [], head: [] };
       this._ceE = pe; this._ceLast = { kind: 'ce', cmd: 'margins' }; this._mgNativeL = this._ceLast; }
-    let rm = ''; try { const ir = [this.ceRowsR({ ifs, inm }), subM ? null : ''], bad = ir.includes(null) || OL.some(q => q.k === 'noesample'); rm = bad ? '' : this.crMargins(e, Object.assign({}, o, { atSets, overCells, overVars, mterms, dvars, preds, mvars, df, lvl, ifR: inm ? '' : ir[0] })); } catch (er) { rm = ''; }
+    let rm = ''; try { const ir = [this.ceRowsR({ ifs, inm }), subM ? null : ''], bad = ir.includes(null) || OL.some(q => q.k === 'noesample'); rm = bad ? '' : this.crMargins(e, Object.assign({}, o, { atSets, overCells, overVars, mterms, dvars, preds, mvars, df, lvl, ifR: inm ? '' : ir[0] })) || this.crMgNum(e, o); } catch (er) { rm = ''; }
     return this.ceDone(s, text, rm || '# in R: marginaleffects::' + (dvars.length ? 'avg_slopes()' : 'avg_predictions()') + ' averages the predictions of m over the rows (this one is not written out here)', o.title);
   }
   // the base level of a factor in the model (its b. column), else its lowest level
