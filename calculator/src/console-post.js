@@ -106,7 +106,14 @@
     for (let i = Math.max(1, a); i <= Math.min(N, b); i++) mk[P ? P.idx[i - 1] : i - 1] = 1; return { mk, text: m[0] };
   }
 
+  // Root MSE in the header of a regression: 5 digits, and no more than 5 decimals (.0061564 is printed .00616: [R] estimates replay, estimates title)
+  ceRmse(v) { return String(Number(v < 0.1 && v >= 0.001 ? v.toFixed(5) : v.toPrecision(5))).replace(/^0\./, '.'); }
   // ---------- factor-variable terms ----------
+  // build .156: one term after estimation (margins, pwcompare), where i(2 3).x, i(2/3).x and 2.x name the levels wanted, not a base
+  ceSelTerms(tok) {
+    const sel = {}, t0 = tok.split('#').map(x => { const m = /^i?(\([\d\s,/]+\)|\d+)\.([^.]+)$/i.exec(x); if (!m) return x; const v = this.cxVarFind(m[2]); if (!v) throw new Error('variable ' + m[2] + ' not found'); sel[v] = this.ceNumlist(m[1].replace(/[(),]/g, ' ')); return 'i.' + v; }).join('#'), T = this.ceParseTerms([t0]);
+    for (const t of T) for (const p of t.parts) if (p.f && sel[p.v]) p.only = sel[p.v]; return T;
+  }
   // build .155: the rest of Stata's notation ([U] 11.4.3) written out in the plain terms ceParseTerms reads: i2.x is 2.x; i(2 3).x and
   // i(2/3).x are i(2,3).x, whose lowest level is the base (build .156); i.(a b) is i.a i.b; a##(b c.x) is a##b a##c.x; c.(x z)##i.g; cL.x, Lc.x and c.L.x are one thing, and so are
   // iL.g, Li.g and i.L.g; L.g in an interaction is a factor (# implies i.)
@@ -117,6 +124,7 @@
     const one = (t, ix) => {
       const q = cut(t, /\./), v = q.pop(); if (!q.length) { return /^\(.*\)$/.test(v) ? cut(v.slice(1, -1), /\s/).filter(Boolean).flatMap(x => term(x, true)).flatMap(x => ix && !/[#.]/.test(x) ? ['i.' + x] : [x]) : /[*?~]|^\w+-\w+$/.test(v) && ix ? names(v) : [v]; }
       const ops = q.map((z, k) => (k && /^\d/.test(z) ? 'i' : '') + z).join('').toLowerCase(), P = { f: false, c: false, lv: null, base: '', o: null, ts: [''] }; let r = ops, m;
+      if (/^i?\d+b$/.test(ops)) return [];   // build .156: 1b.x is the base level, a column of zeros ([U] 11.4.3: i.x is 1b.x 2.x 3.x)
       while (r) {
         if ((m = r.match(/^i?(\d+)/))) { P.f = true; P.lv = [Number(m[1])]; }
         else if ((m = r.match(/^i?o(\d+|\([\d\s/]+\))?/))) P.o = m[1] ? nl(m[1]) : true;
@@ -331,7 +339,7 @@
     const wa = e.svy || rob ? this.ceWaldAll(e) : null, H = (l, k, v) => l.padEnd(48) + k.padEnd(18) + '=' + R(v, 11), cl = e.vce === 'cluster' && e.G ? e.clv.map((v, j) => ('(Std. err. adjusted for ' + this.fmtN(e.G[j]) + ' clusters in ' + v + ')').padStart(78)) : []; e.title = e.title || { regress: 'Linear regression', logit: 'Logistic regression', logistic: 'Logistic regression', poisson: 'Poisson regression', ologit: 'Ordered logistic regression' }[e.cmd] || e.cmd;
     if (e.svy) { const d = e.svyD.df, q = wa.q, d2 = d - q + 1, F = wa.W / q * d2 / d; e.head = this.ceSvyHead(e.svyD, e.title, false, [['F(' + q + ', ' + d2 + ')', F.toFixed(2)], ['Prob > F', f4(this._E.pF(F, q, d2))], ...(e.cmd === 'regress' ? [['R-squared', f4(e.mss / (e.mss + e.rss))]] : [])], 78); }
     else if (e.cmd === 'regress' && !rob) e.head = this.ceAovHead(e.mss, e.rss, sl, e.df_r, e.N);
-    else if (e.cmd === 'regress') { const F = wa.q ? wa.W / wa.q : NaN; e.head = [H('Linear regression', 'Number of obs', this.fmtN(e.N)), H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(e.mss / (e.mss + e.rss))), H('', 'Root MSE', String(Number(e.rmse.toPrecision(5)))), '', ...cl]; }
+    else if (e.cmd === 'regress') { const F = wa.q ? wa.W / wa.q : NaN; e.head = [H('Linear regression', 'Number of obs', this.fmtN(e.N)), H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(e.mss / (e.mss + e.rss))), H('', 'Root MSE', this.ceRmse(e.rmse)), '', ...cl]; }
     else { if (e.chi2 === undefined) { e.chi2df = sl; e.chi2 = rob ? wa.W : 2 * (e.ll - e.ll0); } e.head = this.ceMLHead(e, e.title); }
   }
   // the Regression page's fitted model as e(): its terms (in the page's column order), e(b), e(V), the sample
@@ -631,7 +639,7 @@
       this.addDerivedCol(nm, { k: 'n', a: outs[k] }, L, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ);
       if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)');
     });
-    if (xtRes) notes.push('(residuals is taken as ' + dep + ' - xb, the option ue; the residual of the observation without the panel effect is  predict ' + names[0] + ', e)');
+    if (xtRes) notes.push('(' + names[0] + ' is ' + dep + ' - xb, the option ue: it holds the effect of the panel;  predict ' + names[0] + ', e  gives the residual without it)');
     this.clearMemo();
     // build .154: arima's one-step predictions and residuals in R
     if (arP && /^\w+$/.test(e.depvar) && /^(xb|y|residuals|yresiduals)$/.test(st) && !O.structural && O.dynamic === undefined) return this.ceDone(s, notes.join('\n'), 'df$' + this.cdRq(names[0]) + ' <- ' + (/res/.test(st) ? '' : 'df$' + this.cdRq(e.depvar) + ' - ') + 'residuals(m)', 'predict ' + names.join(' '));
@@ -769,10 +777,10 @@
     // the marginlist: factor terms, each a list of cells (one per combination of levels)
     try { body = this.fvExpand(this.ctExpand ? this.ctExpand(body) : body); } catch (er) { return this.ceFail(String(er.message || er)); }
     let mterms = []; const toks = body.trim().split(/\s+/).filter(Boolean);
-    { const q = toks.find(x => /(^|#)(r|a|ar|g|h|j|p|q|rb?\d+)(\([^)]*\))?\./i.test(x)); if (q) return this.ceFail('margins ' + q + ': contrasts are not available with margins here. Nothing was run.\n(pwcompare ' + q.replace(/^[^.]*\./, '') + ', effects  compares every pair of levels; lincom 3.x - 2.x  any two coefficients)'); }   // build .155: margins r.region
-    try { for (const t of this.ceParseTerms(toks.map(x => x.includes('#') || /^[ic]\./i.test(x) || /^i?b/i.test(x) && /\./.test(x) || /^\d+\./.test(x) ? x : 'i.' + x))) {
+    { const q = toks.find(x => /(^|#)(r|a|ar|g|h|j|p|q|rb?\d+)(\([^)]*\))?\./i.test(x)); if (q) return this.ceFail('margins ' + q + ': contrasts are not available with margins here. Nothing was run.\n(contrast ' + q + ', effects  makes this comparison on the scale of the coefficients' + (/[@|#]/.test(q) ? '' : ';  pwcompare ' + q.replace(/^[^.]*\./, '') + ', effects  compares every pair') + ')'); }   // build .155: margins r.region
+    try { for (const t of toks.flatMap(x => this.ceSelTerms(x.includes('#') || /^[ic]\./i.test(x) || /^i?b/i.test(x) && /\./.test(x) || /^i?(\d+|\([\d,]+\))\./.test(x) ? x : 'i.' + x))) {
         for (const p of t.parts) { if (!mvars.has(p.v)) throw new Error('factor ' + p.v + ' not found in list of covariates'); if (!p.f || mvars.get(p.v) === 'c') throw new Error('factor ' + p.v + ' not found in list of covariates — it is continuous in the model: use  at(' + p.v + '=(…))  or  dydx(' + p.v + '), or enter it as i.' + p.v); }
-        const lists = t.parts.map(p => p.only || levelsOf(p.v)), cells = []; const rec = (k, cur) => { if (k === lists.length) { cells.push(cur.slice()); return; } for (const c of lists[k]) { cur[k] = c; rec(k + 1, cur); } }; rec(0, []);
+        const lists = t.parts.map(p => p.only ? levelsOf(p.v).filter(c => p.only.includes(c)) : levelsOf(p.v)), cells = []; { const k = lists.findIndex(q => !q.length); if (k >= 0) throw new Error('level ' + t.parts[k].only.join(' ') + ' of ' + t.parts[k].v + ' not found in the estimation sample'); } const rec = (k, cur) => { if (k === lists.length) { cells.push(cur.slice()); return; } for (const c of lists[k]) { cur[k] = c; rec(k + 1, cur); } }; rec(0, []);
         mterms.push({ vars: t.parts.map(p => p.v), cells }); } } catch (er) { return this.ceFail(String(er.message || er)); }
     const ovO = OL.find(o => o.k === 'over'); let overVars = [];
     try { overVars = ovO ? String(ovO.v).trim().split(/[\s#]+/).filter(Boolean).map(v => { const r = this.cxVarFind(v.replace(/^i\./i, '')); if (!r) throw new Error('variable ' + v + ' not found'); this.ceFvCheck([r], ifs, true); return r; }) : []; } catch (er) { return this.ceFail(String(er.message || er)); }
@@ -1007,39 +1015,49 @@
     // build .156: a cell of an interaction that holds no row of the sample: "identifies no observations", and (empty) in the table
     const notes = this.ceEmpty(cols, rows);
     const nears = [], cand2 = ordC.filter(j => j < 0 || !cols[j].omit), al = o.rm ? this.ceRmcoll(cand2, cols, rows, w) : this.ceSpan(cand2, cols, rows, w); let near = '';
-    for (const a of al) { const j = cand2[a]; if (j < 0) continue; cols[j].omit = 'o'; notes.push('note: ' + cols[j].name + ' omitted because of collinearity.'); if (al.near && al.near.includes(a)) { cols[j].near = true; nears.push(cols[j].name); } if (cols[j].near && !near) near = this.ceNearHint(cols[j], rows); }
+    for (const a of al) { const j = cand2[a]; if (j < 0) continue; cols[j].omit = 'o'; notes.push('note: ' + cols[j].name + ' omitted because of collinearity.'); if (al.near && al.near.includes(a)) { cols[j].near = true; nears.push(cols[j].name); } if (cols[j].near && !near) near = this.ceNearHint(cols[j], rows, cols); }
+    const close = (al.close || []).map(a => cols[cand2[a]].name); if (!near && close.length) near = this.ceNearHint(cols[cand2[al.close[0]]], rows, cols, close);
     if (near) notes.push(near);
     cols.forEach(c => { if (c.omit === 'o' && c.parts.length) c.name = this.fvOname(c.name); });
     const est = cols.map((c, j) => j).filter(j => !cols[j].omit);
     const X = rows.map(i => Float64Array.from(est, j => this.ceColVal(cols[j], i)));
     const yv = Float64Array.from(rows, i => Number(y[i])), wv = w ? Float64Array.from(rows, i => w[i]) : null;
-    return { dep, terms, cols, est, rows, X, y: yv, yraw: y, w: wv, wfull: w, sample, notes, nS, near: nears };
+    return { dep, terms, cols, est, rows, X, y: yv, yraw: y, w: wv, wfull: w, sample, notes, nS, near: nears, close };
   }
   // the columns (their places in js) that repeat earlier ones; j < 0 is the constant
   ceSpan(js, cols, rows, w) { const qr = this._E.lsqQR(js.length); for (const i of rows) qr.add(js.map(j => j < 0 ? 1 : this.ceColVal(cols[j], i)), 0, w ? w[i] : 1); return qr.solve(1e-9).aliased || []; }
   // build .156: _rmcoll, which logit, probit, poisson, xtreg re, xtlogit and Stata's other models by maximum likelihood or GLS run first, is
-  // stricter than regress: it sweeps the cross products of the predictors less their means, and a predictor with less than 1e-5 of its
-  // variance left once the earlier ones are out counts as collinear (the Stata 19 run: a calendar year and its square, 2.6e-6 left, lose
-  // the square; the smallest share it kept is 9.3e-4). Without a constant the means stay. near: the ones regress would have kept
+  // stricter than regress. One fact is known (the Stata 19 run): a year and its square over 1996-2020 lose the square. Of the square 2.6e-6 of
+  // the variance is left, and 1.3e-10 of the sum of squares. The smallest shares Stata kept are 9.3e-4 and 1.3e-5. Two rules fit: less than
+  // 1e-5 of the variance, or less than 1e-9 of the sum of squares (the means not taken out; 1e-9 is the tolerance of Stata's matrix inversion:
+  // W. Gould, Statalist, 9 July 2003). They disagree on  i.treated##c.year  over 20 years or less, whose slope only the first would drop. So a
+  // term leaves the model only where both rules say so. near: the ones regress would have kept; close: kept, but with less than 1e-4 of the variance
   ceRmcoll(js, cols, rows, w) {
-    const cons = js.some(j => j < 0 || !cols[j].parts.length), n = rows.length, out = [], near = [], Q = []; let sw = 0; const wi = rows.map(i => { const v = w ? w[i] : 1; sw += v; return Math.sqrt(v); });
+    const cons = js.some(j => j < 0 || !cols[j].parts.length), n = rows.length, out = [], near = [], close = [], Q = []; let sw = 0; const wi = rows.map(i => { const v = w ? w[i] : 1; sw += v; return Math.sqrt(v); });
     js.forEach((j, a) => {
       if (j < 0 || !cols[j].parts.length) return; const v = new Float64Array(n); let m = 0, s0 = 0; rows.forEach((i, r) => { v[r] = this.ceColVal(cols[j], i); m += wi[r] * wi[r] * v[r]; }); m = cons ? m / sw : 0;
       let raw = 0; for (let r = 0; r < n; r++) { raw += (v[r] * wi[r]) ** 2; v[r] = (v[r] - m) * wi[r]; s0 += v[r] * v[r]; }
       if (!(s0 > 1e-18 * raw)) { out.push(a); return; }
       for (let g = 0; g < 2; g++) for (const q of Q) { let t = 0; for (let r = 0; r < n; r++) t += q[r] * v[r]; for (let r = 0; r < n; r++) v[r] -= t * q[r]; }
       let s = 0; for (let r = 0; r < n; r++) s += v[r] * v[r];
-      if (!(s > 1e-5 * s0)) { out.push(a); if (s > 1e-18 * raw && s > 1e-12 * s0) near.push(a); return; }
+      if (!(s > 1e-5 * s0) && !(s > 1e-9 * raw)) { out.push(a); if (s > 1e-18 * raw && s > 1e-12 * s0) near.push(a); return; }
+      if (s < 1e-4 * s0) close.push(a);
       s = Math.sqrt(s); for (let r = 0; r < n; r++) v[r] /= s; Q.push(v);
     });
-    out.near = near; return out;
+    out.near = near; out.close = close; return out;
   }
-  // a line of the calculator's own under Stata's note: how to keep a square or a product that is nearly collinear
-  ceNearHint(c, rows) {
-    const nums = [...new Set(c.parts.filter(p => !p.f).map(p => p.v))], v = nums.find(x => /^\w+$/.test(x) && rows.some(i => this.ceNumA(x)[i] !== 0) && (() => { let m = 0, s = 0; const a = this.ceNumA(x); for (const i of rows) m += a[i]; m /= rows.length; for (const i of rows) s += (a[i] - m) ** 2; return Math.abs(m) > 5 * Math.sqrt(s / rows.length); })());
-    if (!v || c.parts.length < 2) return '      (nearly collinear with the terms before it: Stata\'s regress keeps it, this command does not)';
-    let m = 0; const a = this.ceNumA(v); for (const i of rows) m += a[i]; m = Number((m / rows.length).toPrecision(4)); const t = this._raw.names.includes('t') ? v + '_c' : 't';
-    return '      (' + v + ' is far from 0, so its square or product nearly repeats it; to keep\n       both, centre it first:  generate ' + t + ' = ' + v + ' - ' + (m < 0 ? '(' + m + ')' : m) + ')';
+  // a line of the calculator's own under Stata's note: how to keep a square or a product that is nearly collinear. A square made by hand
+  // (generate year2 = year^2) is recognized. kept: the names of the terms that stay here but that Stata may leave out
+  ceNearHint(c, rows, cols, kept) {
+    const mean = x => { let m = 0; const a = this.ceNumA(x); for (const i of rows) m += a[i]; return m / rows.length; }, far = x => { if (!/^\w+$/.test(x)) return false; const a = this.ceNumA(x), m = mean(x); let s = 0; for (const i of rows) s += (a[i] - m) ** 2; return s > 0 && Math.abs(m) > 5 * Math.sqrt(s / rows.length); };
+    let v = '', k = 0; if (c.parts.length > 1) v = [...new Set(c.parts.filter(p => !p.f).map(p => p.v))].find(far) || '';
+    else { const x = this.ceNumA(c.parts[0].v), ps = [...new Set((cols || []).filter(q => q !== c && q.parts.length === 1 && !q.parts[0].f).map(q => q.parts[0].v))]; for (const u of ps) { const a = this.ceNumA(u); k = [2, 3].find(e => rows.every(i => Math.abs(x[i] - a[i] ** e) <= 1e-6 * Math.abs(x[i]))) || 0; if (k && far(u)) { v = u; break; } } }
+    const wrap = s => { const L = ['      (']; for (const w of s.split(' ')) { const l = L[L.length - 1]; if ((l + ' ' + w).length > 78) L.push('       ' + w); else L[L.length - 1] = /\($/.test(l) ? l + w : l + ' ' + w; } return L.join('\n'); };
+    const what = kept ? kept.slice(0, 2).join(' and ') + (kept.length > 2 ? ' and others' : '') + (kept.length > 1 ? ' nearly repeat' : ' nearly repeats') + ' the terms before ' + (kept.length > 1 ? 'them' : 'it') : '', may = kept ? ' and Stata may leave ' + (kept.length > 1 ? 'them' : 'it') + ' out' : '';
+    if (!v) return wrap(kept ? what + ',' + may : 'it is nearly the same as the terms before it together; regress keeps such a term, this command does not') + ')';
+    const m = Number(mean(v).toPrecision(4)), t = this._raw.names.includes('t') ? v + '_c' : 't', x = c.parts[0].v;
+    return wrap(kept ? v + ' is far from 0, so ' + what + ',' + may + '. To be safe, centre ' + v + ' first:' : v + ' is far from 0, so its ' + (k === 2 ? 'square' : k === 3 ? 'cube' : 'square or product') + ' nearly repeats it. To keep both, centre ' + v + ' first:')
+      + '\n           generate ' + t + ' = ' + v + ' - ' + (m < 0 ? '(' + m + ')' : m) + (k ? '\n           generate ' + t + k + ' = ' + t + '^' + k : '') + '\n' + wrap('and use ' + t + (k ? ' and ' + t + k : '') + ' in place of ' + v + (k ? ' and ' + x : '')).replace('(', ' ') + ')';
   }
   // the cells without a row: marked in cols; returns Stata's notes
   ceEmpty(cols, rows) {
@@ -1224,12 +1242,13 @@
       return lab + ' |' + R(G(X(b)), 11) + R(G(ef ? Math.exp(b) * s : s), 11) + R(this.ctZ ? this.ctZ(t) : t.toFixed(2), 9) + R(Number.isFinite(p) ? p.toFixed(3) : '.', 8) + R(G(X(b - crit * s)), 13) + R(G(X(b + crit * s)), 12); };
     const main = e.cols.map((c, j) => ({ c, j })).filter(o => o.c.parts && o.c.parts.length && o.c.omit !== 'b' && !o.c.eq);
     // the items: a plain row (a variable, or a factor's compact 2.race), an interaction of numbers (c.age#c.age), a factor block
-    const items = []; let i = 0;
+    const items = [], keyOf = c => c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#'); let i = 0;
     while (i < main.length) {
-      const o0 = main[i], gk = o0.c.term || o0.c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#'), fac = o0.c.parts.some(p => p.f);
+      // build .156: 2.x 3.x typed one by one are lines of one block, as after i.x: the table is made from the names of the coefficients
+      const o0 = main[i], gk = keyOf(o0.c), fac = o0.c.parts.some(p => p.f);
       if (!fac) { const lab = this.ceColLab(o0.c)[0]; items.push({ t: o0.c.parts.length > 1 ? 'ix1' : 'plain', lab, j: o0.j }); i++; continue; }
-      const grp = []; while (i < main.length && (main[i].c.term || main[i].c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#')) === gk) grp.push(main[i++]);
-      const inB = e.cols.filter(c => c.parts && c.parts.length && (c.term || c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#')) === gk).length;
+      const grp = []; while (i < main.length && keyOf(main[i].c) === gk) grp.push(main[i++]);
+      const inB = e.cols.filter(c => c.parts && c.parts.length && keyOf(c) === gk).length;
       const shown = grp.filter(o => o.c.omit !== 'b'), lone = o0.c.parts.length === 1 && shown.length === 1, plain = lone && (() => { const p = o0.c.parts[0]; return typeof p.code !== 'number' || this.ceLevLab(p.v, p.code) === String(p.code); })();
       // Stata's compact label: one level shown and no value label (1.south, 2.race); build .155: with a value label it is a block (race | Black), typed alone or not
       if (inB === 1 && o0.c.parts.length > 1 && e.src !== 'reg' || (lone && plain)) { const c = shown[0].c; items.push({ t: 'plain', lab: c.name.replace(/^(\d+)o?\./, '$1.'), j: shown[0].j }); continue; }
@@ -1507,7 +1526,7 @@
     }
     else { const H = (l, kk, v) => l.padEnd(48) + kk.padEnd(18) + '=' + R(v, 11), wa = this.ceWaldAll(e), F = wa.q ? wa.W / wa.q : NaN;
       head.push(H('Linear regression', 'Number of obs', this.fmtN(N)));
-      head.push(H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : dfM ? '.' : '0.00'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(R2)), H('', 'Root MSE', String(Number(Math.sqrt(s2).toPrecision(5)))), '');   // build .154: no adjusted R-squared with robust errors, as Stata 19
+      head.push(H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : dfM ? '.' : '0.00'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(R2)), H('', 'Root MSE', this.ceRmse(Math.sqrt(s2))), '');   // build .154: no adjusted R-squared with robust errors, as Stata 19
       if (vc.G) head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[0]) + ' clusters in ' + vc.clv[0] + ')').padStart(78)); }
     // build .132: Stata reports the total of analytic weights first
     if ((wt === 'aw' || wt === 'pw') && D.w) { const t = D.w.reduce((a, v) => a + v, 0), r = Math.round(t); head.unshift('(sum of wgt is ' + (Math.abs(t - r) < 1e-9 * Math.max(1, Math.abs(t)) ? this.fmtN(r) : String(Number(t.toPrecision(9))).replace(/^(\d+)/, m => this.fmtN(+m))) + ')', ''); }
@@ -1520,7 +1539,7 @@
     const R = (x, w2) => String(x).padStart(w2), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', ss = v => { if (!Number.isFinite(v)) return '.'; if (Math.abs(v) >= 999999999.5) return this.ssE(v); for (let k = 9; k >= 1; k--) { const t = String(Number(v.toPrecision(k))).replace(/^(-?)0\./, '$1.'); if (!t.includes('e') && t.length <= 10) return t; } return this.stataG(v); };   // build .132: %10.0g, no trailing zeros
     const tss = mss + rss, s2 = rss / dfR, R2 = mss / tss, aR2 = ar2 !== undefined ? ar2 : 1 - (1 - R2) * (N - 1) / dfR, R2f = (l, kk, v) => l + '   ' + kk.padEnd(16) + '=' + R(v, 10), top = '-------------+----------------------------------', F = (mss / dfM) / s2;
     return [R2f('      Source |       SS           df       MS   ', 'Number of obs', this.fmtN(N)), R2f(top, 'F(' + dfM + ', ' + dfR + ')', Number.isFinite(F) ? F.toFixed(2) : dfM ? '.' : '0.00'), R2f('       Model |' + R(ss(mss), 12) + R(dfM, 10) + R(dfM ? ss(mss / dfM) : '.', 12), 'Prob > F', dfM ? f4(this._E.pF(F, dfM, dfR)) : '.'),
-      R2f('    Residual |' + R(ss(rss), 12) + R(this.fmtN(dfR), 10) + R(ss(s2), 12), 'R-squared', f4(R2)), R2f(top, 'Adj R-squared', f4(aR2)), R2f('       Total |' + R(ss(tss), 12) + R(this.fmtN(dfM + dfR), 10) + R(ss(tss / (dfM + dfR)), 12), 'Root MSE', Number.isFinite(s2) ? String(Number(Math.sqrt(s2).toPrecision(5))).replace(/^0\./, '.') : '.'), ''];
+      R2f('    Residual |' + R(ss(rss), 12) + R(this.fmtN(dfR), 10) + R(ss(s2), 12), 'R-squared', f4(R2)), R2f(top, 'Adj R-squared', f4(aR2)), R2f('       Total |' + R(ss(tss), 12) + R(this.fmtN(dfM + dfR), 10) + R(ss(tss / (dfM + dfR)), 12), 'Root MSE', Number.isFinite(s2) ? this.ceRmse(Math.sqrt(s2)) : '.'), ''];
   }
   // negative binomial (mean dispersion, NB2): Newton on (b, ln alpha), the observed information
   ceFitNB(s, sp) {
@@ -1704,7 +1723,7 @@
     if (/^(xt(reg|logit|probit|poisson|gee|pcse|gls)|areg|qreg|mixed|newey|prais|anova)$/.test(w0)) return this.ceFail(w0 + ' is not supported by svy with vce(linearized)\n(see help svy estimation in Stata for the commands that are; here svy: takes regress, logit, logistic, probit, poisson, ologit, oprobit, mean, total and proportion)');   // build .155
     const over = /^(mean|total)$/.test(W || '') && /,.*\bover\s*\(/i.test(cmd), page = /^(regress|logit|logistic|poisson|ologit)$/.test(W || '');
     let eOnly = false;
-    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here
+    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd)) && !(page && W !== 'regress' && this.ceSvyNear(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here; build .156: and a model Stata's logit would fit without a term
     // the Tests page's method prints these; the means and totals go to e() for test and lincom, and a proportion clears the older model there
     if (eOnly) { if (/^prop/.test(w0)) this._ceLast = { kind: 'svy', cmd: 'svy: proportion' }; if (!/^(mean|total)$/.test(W || '')) return false; }
     if (!W) return this.ceFail('svy, ' + (PO[0] || { k: 'subpop' }).k + '(): ' + (w0 || '…') + ' is not available here (regress, logit, logistic, probit, poisson, ologit, oprobit, mean and total are). Nothing was run.');
@@ -1724,6 +1743,8 @@
       const r = W === 'regress' ? this.ceFitLS(s, sp) : /^o(logit|probit)$/.test(W) ? this.ceFitOrd(s, sp, W.slice(1)) : this.ceFitML(s, sp, W); return r;
     } catch (er) { if (eOnly) return false; return this.ceFail(String(er && er.message || er)); }
   }
+  // whether _rmcoll leaves a term out of this logit, poisson or ologit, or may do so (a year and its square)
+  ceSvyNear(cmd) { try { const D = this.ceDesign(this.ceSpecOf(cmd), { rm: true, cons: true, ycodes: true }); return D.near.length + D.close.length > 0; } catch (er) { return false; } }
   // the design left once the rows used by the estimator are known (rows: the members with complete data): the sample, its
   // strata and PSUs; and the variance of a sum of scores over that design
   ceSvyDesign(o, rows) {
@@ -1785,7 +1806,7 @@
   // build .133: what Stata says when it cannot fit a logit, poisson or ologit (r(2000) and friends); '' when it can
   cePageCheck(s, W) {
     let sp, D; try { sp = this.ceSpecOf(s); D = this.ceDesign(sp, { rm: true, cons: true }); } catch (er) { return /^no observations$/.test(String(er && er.message)) ? 'no observations' : ''; }
-    if (D.cols.some(c => c.near)) return 'console';   // build .156: Stata leaves out a term that the page's model would keep
+    if (D.cols.some(c => c.near) || D.close.length) return 'console';   // build .156: Stata leaves out a term that the page's model would keep, or may do so
     const y = Array.from(D.y);
     if (W === 'ologit') return new Set(y).size < 2 ? 'outcome does not vary' : '';
     if (W === 'poisson') return y.some(v => v < 0) ? D.dep + ' must be greater than or equal to zero' : '';

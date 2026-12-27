@@ -2196,7 +2196,12 @@ class Component extends DCLogic {
   // runs an estimate (before || in mixed models, after a prefix such as bootstrap …: or mi estimate:, never in a comment
   // or an encode line); R runs on sub <- subset(df, …) (cmdText's withIf); survey pages use svy, subpop() and subset(des).
   asCmdIf(info,packet,extra){const sg=this.tagSg({}).sg||[],ifs=sg.map(c=>this.condExpr(c,'stata')).filter(Boolean).join(' & '),ifr=sg.map(c=>this.condExpr(c,'r')).filter(Boolean).join(' & '),survey=info.id.startsWith('survey_');
-    const cmd=this.asCommands(info,packet,{ifs:survey?ifs:'',ifr:survey?ifr:'',...(extra||{})});return {stata:this.stNames(!survey&&ifs?this.stIfLines(cmd.stata,ifs):cmd.stata),r:cmd.r,sg};}
+    const cmd=this.asCommands(info,packet,{ifs:survey?ifs:'',ifr:survey?ifr:'',...(extra||{})}),nr=survey?'':this.asNear(packet,cmd.stata,ifs);return {stata:nr+this.stNames(!survey&&ifs?this.stIfLines(cmd.stata,ifs):cmd.stata),r:cmd.r,sg};}
+  // build .156: a line over the Stata code of a page whose model Stata would fit without one of the predictors (a year beside its square)
+  asNear(packet,st,ifs){const m=/^(?:quietly )?(probit|logit|ologit|oprobit|mlogit|poisson|nbreg|glm|mixed|melogit|mepoisson|menbreg|stcox|streg|xtlogit|xtprobit|xtpoisson|xtgee|xtreg(?=.*, re\b))\s/m.exec(st||''),f=packet.fields||{},pk=f.predictors||[],D0=packet.data||{};
+    if(!m||this._cpEngBusy||!this._raw||!this.ceDesign||pk.filter(k=>D0[k]&&D0[k].type!=='categorical').length<2)return '';
+    try{const nm=k=>D0[k]?.name||k,toks=pk.map(k=>(D0[k]&&D0[k].type==='categorical'?'i.':'')+nm(k)),y=(f.y||[]).map(nm)[0]||toks[0],D=this.ceDesign({toks:[y,...toks],ifs:ifs||'',inm:null,wt:'',wv:'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}),z=D.near.length?D.near:D.close;
+      return z.length?'* Stata\'s '+m[1]+(D.near.length?' leaves out ':' may leave out ')+z.join(', ')+' here (nearly collinear with the predictors before it); the page keeps it. To keep it in Stata, centre the variable first: subtract its mean\n':'';}catch(e){return '';}}
   stIfLines(st,ex){if(!st||!ex)return st;if(/^preserve\nkeep if !missing\(/m.test(st))return st.replace(/^keep if !missing\(/m,()=>'keep if '+ex+' & !missing(');   // build .151: the subgroup is kept once, then everything runs on it
     const skip=/^(\*|\/\/|\s|\}|encode|decode|gen|generate|egen|replace|xtset|tsset|stset|svyset|mi set|mi register|rotate|estat|lassocoef|label|rename|drop|keep|sort|markout|set |tempfile|preserve|restore|use |save |merge|append|reshape|fvset|ssc|predict|margins|test |pwcompare|foreach|forvalues|capture|quietly|local|cluster generate|ttesti|prtesti|bitesti|mcci|tabi|csi|cci|power |ciwidth |scalar |display )/;
     return String(st).split('\n').map(line=>{if(!line.trim()||skip.test(line))return line;const m=line.match(/^((?:bootstrap|mi estimate|svy|statsby|jackknife|permute)\b[^:]*:\s*)/),pre=m?m[1]:'',body=m?line.slice(pre.length):line;
@@ -2494,7 +2499,7 @@ class Component extends DCLogic {
   meansText0(d){const L=this.meansGroups(d);if(!L)return '';const E=this._E,R=(v,w)=>String(v).padStart(w),g=v=>this.stataG(v),n=v=>Number(v).toLocaleString('en-US'),p4=v=>Number.isFinite(v)?v.toFixed(4):'.',ab=v=>{v=String(v);return v.length>8?v.slice(0,6)+'~'+v.slice(-1):v;},dash='-'.repeat(78),mid='---------+'+'-'.repeat(68);
     if(L.length===2&&d.w&&d.t!=='anova'){const [a,b]=L,T=E.wDiff(a,b);if(T.error)return T.error;const cr=E.critInv(this.alpha(),T.df),pct=Math.round((1-this.alpha())*100),hdr=(l,k,v)=>l.padEnd(48)+k.padEnd(18)+'='+R(v,11),gv=this.effMeta(d.g)&&this.effMeta(d.g).type==='numeric'?d.g:d.g.slice(0,28)+'_n';
       const row=(lab,b0,se)=>{const t=b0/se,p=E.pT(t,T.df);return lab+' |'+R(g(b0),11)+R(g(se),11)+R(t.toFixed(2),9)+R(Number.isFinite(p)?p.toFixed(3):'.',8)+R(g(b0-cr*se),13)+R(g(b0+cr*se),12);};
-      return [hdr('Linear regression','Number of obs',n(T.N)),hdr('','F(1, '+T.df+')',T.F.toFixed(2)),hdr('','Prob > F',T.p.toFixed(4)),hdr('','R-squared',T.r2.toFixed(4)),hdr('','Root MSE',Number(T.rmse.toPrecision(5)).toString().replace(/^0\./,'.')),'',dash,'             |               Robust',R(this.abbr(d.y,12),12)+' | Coefficient  std. err.      t    P>|t|     ['+pct+'% conf. interval]','-------------+----------------------------------------------------------------',
+      return [hdr('Linear regression','Number of obs',n(T.N)),hdr('','F(1, '+T.df+')',T.F.toFixed(2)),hdr('','Prob > F',T.p.toFixed(4)),hdr('','R-squared',T.r2.toFixed(4)),hdr('','Root MSE',this.ceRmse(T.rmse)),'',dash,'             |               Robust',R(this.abbr(d.y,12),12)+' | Coefficient  std. err.      t    P>|t|     ['+pct+'% conf. interval]','-------------+----------------------------------------------------------------',
         R(this.abbr(gv,12),12)+' |',row(R(this.abbr(String(b.label),12),12),T.diff,T.se),'             |',row(R('_cons',12),a.mean,T.seCons),dash].join('\n');}
     if(L.length===2&&d.t!=='anova'){const [a,b]=L,se=Math.sqrt(a.sd**2/a.n+b.sd**2/b.n),T=E.welch(a,b),t=(a.mean-b.mean)/se,cr=E.ttCritical(.05,T.df),row=x=>{const s=x.sd/Math.sqrt(x.n),c=E.ttCritical(.05,x.n-1);return R(ab(x.label),8)+' |'+R(n(x.n),8)+R(g(x.mean),12)+R(g(s),12)+R(g(x.sd),12)+R(g(x.mean-c*s),12)+R(g(x.mean+c*s),12);},lo=T.p/2,tl=t<0?lo:1-lo;
       const nC=a.n+b.n,mC=(a.n*a.mean+b.n*b.mean)/nC,sdC=Math.sqrt(((a.n-1)*a.sd**2+(b.n-1)*b.sd**2+a.n*(a.mean-mC)**2+b.n*(b.mean-mC)**2)/(nC-1));
@@ -2563,9 +2568,9 @@ class Component extends DCLogic {
       L.splice(0,0,'(running '+({ols:'regress',logistic:ef?'logistic':'logit',ologit:'ologit',poisson:'poisson'}[d.m]||d.m)+' on estimation sample)','');
       L.push('Survey: '+title,'',...rt.map((x,i)=>(lt[i]||'').padEnd(rs2)+x[0].padEnd(16)+'= '+R(x[1],rw2)),'');}
     else if(ols&&!rob){const R2=(l,k,v)=>l+'   '+k.padEnd(16)+'='+R(v,10),wn=Mo.wn||1,ssm=(Mo.sst-Mo.sse)*wn,sse=Mo.sse*wn,sst=Mo.sst*wn,top='-------------+----------------------------------';
-      L.push(R2('      Source |       SS           df       MS   ','Number of obs',n),R2(top,'F('+Mo.df1+', '+Mo.df2+')',Mo.F.toFixed(2)),R2('       Model |'+R(ss(ssm),12)+R(Mo.df1,10)+R(ss(ssm/Mo.df1),12),'Prob > F',f4(Mo.pModel)),R2('    Residual |'+R(ss(sse),12)+R(this.fmtN(Mo.df2),10)+R(ss(sse/Mo.df2),12),'R-squared',f4(Mo.R2)),R2(top,'Adj R-squared',f4(Mo.adjR2)),R2('       Total |'+R(ss(sst),12)+R(this.fmtN(Mo.df1+Mo.df2),10)+R(ss(sst/(Mo.df1+Mo.df2)),12),'Root MSE',String(Number((Mo.rmse*Math.sqrt(Mo.wn||1)).toPrecision(5))).replace(/^0\./,'.')),'');}
+      L.push(R2('      Source |       SS           df       MS   ','Number of obs',n),R2(top,'F('+Mo.df1+', '+Mo.df2+')',Mo.F.toFixed(2)),R2('       Model |'+R(ss(ssm),12)+R(Mo.df1,10)+R(ss(ssm/Mo.df1),12),'Prob > F',f4(Mo.pModel)),R2('    Residual |'+R(ss(sse),12)+R(this.fmtN(Mo.df2),10)+R(ss(sse/Mo.df2),12),'R-squared',f4(Mo.R2)),R2(top,'Adj R-squared',f4(Mo.adjR2)),R2('       Total |'+R(ss(sst),12)+R(this.fmtN(Mo.df1+Mo.df2),10)+R(ss(sst/(Mo.df1+Mo.df2)),12),'Root MSE',this.ceRmse(Mo.rmse*Math.sqrt(Mo.wn||1))),'');}
     else if(ols){const H=(l,k,v)=>l.padEnd(48)+k.padEnd(18)+'='+R(v,11),lowF=cl&&Mo.vce&&Mo.vce.G-1<Mo.coefs.length;   // build .154: no more clusters than coefficients: no model test
-      L.push(H('Linear regression','Number of obs',n),H('','F('+(lowF?Math.max(0,Mo.vce.G-2):Mo.df1)+', '+Mo.df2+')',!Mo.df1&&!lowF?'0.00':Number.isFinite(Mo.F)&&!lowF?Mo.F.toFixed(2):'.'),H('','Prob > F',lowF||!Mo.df1?'.':f4(Mo.pModel)),H('','R-squared',f4(Mo.R2)),H('','Root MSE',String(Number((Mo.rmse*Math.sqrt(Mo.wn||1)).toPrecision(5))).replace(/^0\./,'.')),'');}
+      L.push(H('Linear regression','Number of obs',n),H('','F('+(lowF?Math.max(0,Mo.vce.G-2):Mo.df1)+', '+Mo.df2+')',!Mo.df1&&!lowF?'0.00':Number.isFinite(Mo.F)&&!lowF?Mo.F.toFixed(2):'.'),H('','Prob > F',lowF||!Mo.df1?'.':f4(Mo.pModel)),H('','R-squared',f4(Mo.R2)),H('','Root MSE',this.ceRmse(Mo.rmse*Math.sqrt(Mo.wn||1))),'');}
     else{const title={logistic:'Logistic regression',ologit:'Ordered logistic regression',poisson:'Poisson regression'}[d.m],H=(l,k,v)=>l.padEnd(56)+k.padEnd(14)+'= '+R(v,6),lr=2*(Mo.ll-Mo.llNull),k=Mo.coefs.filter(q=>q.term!=='(constant)').length;
       L.push(H(title,'Number of obs',n));if(!rob)L.push(H('','LR chi2('+k+')',lr.toFixed(2)),H('','Prob > chi2',f4(E.pChi2(lr,k))));
       else if(Mo.wald){const Wd=Mo.wald;if(Wd.kind==='F')L.push(H('','F('+Wd.df1+', '+Wd.df2+')',Wd.stat.toFixed(2)),H('','Prob > F',f4(Wd.p)));else{const lowW=cl&&Mo.vce&&Mo.vce.G-1<Mo.coefs.length+(Mo.cuts||[]).length,a=H('','Wald chi2('+(lowW?Math.max(0,Mo.vce.G-1-(d.m==='ologit'?(Mo.cuts||[]).length:1)):Wd.df1)+')',lowW?'.':Wd.stat.toFixed(2)),pv=lowW?'.':f4(Wd.p);if(d.m==='poisson'&&d.w){L.push(a,H('Log pseudolikelihood = '+Number(Mo.ll.toPrecision(8)),'Prob > chi2',pv),'');}else L.push(a,H('','Prob > chi2',pv));}} /* build .122: as Stata, with robust / clustered SEs; build .154: poisson with pweights has no pseudo-R2 */ if(!(rob&&d.m==='poisson'&&d.w))L.push(H((rob?'Log pseudolikelihood = ':'Log likelihood = ')+Number(Mo.ll.toPrecision(8)),'Pseudo R2',f4(Mo.mcfadden)),'');}
@@ -2587,7 +2592,7 @@ class Component extends DCLogic {
       if(cons){if(after===true)blank();L.push(row(R('_cons',W),cons));}}   // build .154: no blank line between a one-level factor and _cons
     if(Mo.cuts&&Mo.cuts.length){L.push('-'.repeat(W+1)+'+'+'-'.repeat(64));Mo.cuts.forEach((c,i)=>L.push(R('/cut'+(i+1),W)+' |'+R(G(c.b),11)+R(G(c.se),11)+R('',17)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12)));}
     L.push('-'.repeat(TW));
-    {const near=this.regNear(d);if(near.length)L.push('Note: Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+' would leave out '+near.join(', ')+' as collinear; centre the','      variable first to have both terms there too.');}   // build .156
+    {const q=this.regNear(d),z=q.out.length?q.out:q.may;if(z.length)L.push('Note: Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+(q.out.length?' leaves out ':' may leave out ')+z.slice(0,2).join(', ')+(z.length>2?' and others':'')+' as collinear.','      To have it there too, centre the variable first (subtract its mean).');}   // build .156
     if(ef&&d.m==='ologit')L.push('Note: Estimates are transformed only in the first equation to odds ratios.');   // build .154
     if(ef&&cons&&d.m!=='ologit')L.push('Note: _cons estimates baseline '+(d.m==='poisson'?'incidence rate.':'odds.'));   // as Stata 17+
     return L.join('\n');}
@@ -2611,10 +2616,10 @@ class Component extends DCLogic {
   // Stata needs numbers for factor variables (text variables are encoded first); R's clustered vcov needs rows
   // with an observed cluster; classical lm / glm print the coeftest() table.
   // build .156: the terms of this page's logit, ologit or poisson that Stata's own command leaves out as nearly collinear (a calendar year and
-  // its square: ceRmcoll in src/console-post.js), which the page keeps
-  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign||(d.vce&&d.vce.type==='svy'))return [];const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return [];
-    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v=[];
-    try{v=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}).near||[];}catch(e){v=[];}this._regNear={k,v};return v;}
+  // its square: ceRmcoll in src/console-post.js), which the page keeps (out), and those it may leave out (may)
+  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign)return {out:[],may:[]};const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return {out:[],may:[]};
+    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v={out:[],may:[]};
+    try{const D=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true});v={out:D.near,may:D.close};}catch(e){}this._regNear={k,v};return v;}
   regFix(s,d,dial){if(d.t!=='reg'||!s)return s;
     // A logistic outcome that is not coded 0/1 (text such as "sí"/"no", or codes such as 1/2) is recoded so the value the
     // page models is 1: Stata's logit needs 0/1 and R's glm(binomial) rejects text and 1/2.
@@ -2623,7 +2628,7 @@ class Component extends DCLogic {
       if(one){const nv=d.y.slice(0,30)+'_1';pre.push('capture drop '+nv,'generate byte '+nv+' = ('+d.y+' == '+lit+') if !missing('+d.y+')');s=s.replace(new RegExp('\\blogit '+esc(d.y)+'(?![\\w])','g'),'logit '+nv);}
       const str=[...d.xs.filter(x=>x.c).map(x=>x.n),...(d.ix||[]).flatMap(p=>[p.ca?p.a:null,p.cb?p.b:null]).filter(Boolean)].filter((v,i,a)=>a.indexOf(v)===i).map(v=>[v,this.stEnc(v)]).filter(([v,e])=>e.v!==v);
       if(str.length){str.forEach(([,e])=>pre.push(...e.pre));s=str.reduce((t,[v,e])=>t.replace(new RegExp('\\bi\\.'+esc(v)+'\\b','g'),'i.'+e.v),s);}
-      const near=this.regNear(d);if(near.length)pre.unshift('* Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+' leaves out '+near.join(', ')+' here (nearly collinear with the terms before it); the page keeps it. Centre the variable first to keep both in Stata');
+      const q=this.regNear(d),z=q.out.length?q.out:q.may;if(z.length)pre.unshift('* Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+(q.out.length?' leaves out ':' may leave out ')+z.join(', ')+' here (nearly collinear with the terms before it); the page keeps it. To keep it in Stata, centre the variable first: subtract its mean');
       return pre.length?pre.join('\n')+'\n'+s:s;}
     if(one)s=s.replace(new RegExp('\\(\\s*'+esc(d.y)+' ~','g'),'(I('+d.y+' == '+lit+') ~');
     if(d.vce&&d.vce.type==='cluster')s=s.replace(/data = (df|sub)\b/,(m,x)=>'data = subset('+x+', !is.na('+d.vce.cl+'))');
@@ -3007,7 +3012,7 @@ class Component extends DCLogic {
     }else{
       const K=res.fe?res.P+res.nUnits:res.P,rmse=Math.sqrt(res.sse/(res.n-K));
       out.push(hdr('Linear regression','Number of obs',this.fmtN(res.n)));if(!res.fe)out.push(hdr('','R-squared',res.r2.toFixed(4)));
-      out.push(hdr('','Root MSE',Number(rmse.toPrecision(5)).toString().replace(/^0\./,'.')),'',('(Std. err. adjusted for '+res.nUnits+' clusters in '+p+'unit)').padStart(78));
+      out.push(hdr('','Root MSE',this.ceRmse(rmse)),'',('(Std. err. adjusted for '+res.nUnits+' clusters in '+p+'unit)').padStart(78));
     }
     const row=(lab,c)=>lab+' |'+R(G(c.b),11)+R(G(c.se),11)+R(!Number.isFinite(c.t)?'.':Math.abs(c.t)>=99999.995?c.t.toExponential(1).replace(/e\+?(-?)(\d+)$/,(m,g,d)=>'e'+(g||'+')+d.padStart(2,'0')):c.t.toFixed(2),9)+R(Number.isFinite(c.p)?c.p.toFixed(3):'.',8)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12);
     out.push('------------------------------------------------------------------------------','             |'+(res.pooled?'               Robust':'             Newey-West'),R(this.abbr(dep,12),12)+' | Coefficient  std. err.      t    P>|t|     ['+pct+'% conf. interval]','-------------+----------------------------------------------------------------');
@@ -10416,7 +10421,7 @@ class Component extends DCLogic {
     if (patch.subg || patch.treat || patch.alphaSel || 'weightVar' in patch) this.clearMemo();
     const pages = Object.assign({}, S.analysisPages || {}); pages[id] = { fields, options: options || {}, inputMode: x.mode || 'raw' };
     const om = this._cpOmitN; this._cpOmitN = null; this._cpOmit = om && /^(multinomial|mixed|glmm)$/.test(id) ? om : null;
-    this._cpEngBusy = true; this._cpEngErr = ''; this._cpEngNote = [this._cpOmit ? this._cpOmit.notes.join('\n') : '', x.note, wNote].filter(Boolean).join('\n');
+    this._cpEngBusy = true; this._cpEngErr = ''; const cn = this._cpCloseN; this._cpCloseN = ''; this._cpEngNote = [this._cpOmit ? this._cpOmit.notes.join('\n') : /^(multinomial|mixed|glmm)$/.test(id) ? cn : '', x.note, wNote].filter(Boolean).join('\n');
     this.setState(Object.assign(patch, { tab: 'analysis', analysisId: id, analysisSub: 'Setup', analysisPages: pages, analysisError: '', mfMobile: 'analysis', mfNav: '', menu: '', mfCmdErr: '' }), () => {
       // build .147: x.after runs once the page has logged its result (anova, repeated() adds its table under it)
       Promise.resolve().then(() => this.asRun()).catch(e => { this.setState({ analysisError: String(e && e.message || e) }); }).then(() => { this._cpEngErr = this.state.analysisError || ''; if (!this._cpEngErr && x.after) { try { x.after(); } catch (e) { this._cpEngErr = String(e && e.message || e); } } this._cpEngBusy = false; this._cpOmit = null; });
@@ -10426,13 +10431,14 @@ class Component extends DCLogic {
   // build .156: mixed, melogit, mepoisson, menbreg and mlogit run _rmcoll first, as logit does: a number, a square or a product that
   // (nearly) repeats the terms before it leaves the model, with Stata's note, and stands in the table as 0 (omitted)
   cpRmDrop(cmd, toks, P, y, vars) {
-    this._cpOmitN = null; if (!/^(mixed|xtmixed|melogit|mepoisson|menbreg|mlogit)$/.test(cmd)) return; let D;
+    this._cpOmitN = null; this._cpCloseN = ''; if (!/^(mixed|xtmixed|melogit|mepoisson|menbreg|mlogit)$/.test(cmd)) return; let D;
     try { D = this.ceDesign({ toks: [y, ...toks], ifs: P.ifs, inm: P.inr ? { mk: this.cdRows('', P.inr) } : null, wt: '', wv: '', OL: [], opt: '' }, { rm: true, cons: true, ycodes: cmd === 'mlogit' }); } catch (er) { return; }
     const key = c => c.parts.some(p => p.f) ? c.parts.map(p => p.f ? p.v : this.fvName(p.v)).join('#') : c.parts.length === 1 ? c.parts[0].v : c.parts.map(p => this.fvName(p.v)).join('#'), out = [];
     // a cell of an interaction (no rows in it, or collinear) keeps its line among the others of its term: at, how many lines come before it there
     const cell = c => c.parts.map(p => this.fvName(p.v, p.f ? p.code : undefined)).join('#'), said = new Set();
     D.cols.forEach((c, j) => { if (c.omit !== 'o') return; const f = c.parts.some(p => p.f), nm = f ? cell(c) : key(c), k = vars.indexOf(nm); if (k < 0 || f && c.parts.length < 2) return; vars.splice(k, 1); said.add(nm);
       out.push({ v: key(c), prev: D.cols.slice(0, j).map(key), empty: !!c.empty, ...(f ? { ls: c.parts.filter(p => p.f).map(p => String(this.ceLevLab(p.v, p.code))), at: D.cols.slice(0, j).filter(q => q.omit !== 'b' && q.term === c.term).length } : {}) }); });
+    if (!out.length && D.close.length) this._cpCloseN = D.notes.filter(t => /^ /.test(t)).join('\n');
     if (out.length && !vars.length) throw new Error(cmd + ' needs at least one predictor');
     if (out.length) this._cpOmitN = { rows: out, notes: D.notes.filter(t => /^ /.test(t) || said.has((/^note: (\S+) (?:omitted|identifies)/.exec(t) || [])[1])) };
   }
@@ -10753,7 +10759,7 @@ class Component extends DCLogic {
     if (!nod) L.push('', ...this.ckDots('Bootstrap replications', reps, st, bd)); if (L.length) L.push('');
     const ttl = { regress: 'Linear regression', anova: 'Bootstrap results', logit: 'Logistic regression', logistic: 'Logistic regression', probit: 'Probit regression', poisson: 'Poisson regression' }[S.cmd] || 'Bootstrap results', title = typeof get('title') === 'string' ? get('title').replace(/^"|"$/g, '') : ttl, f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', hd = [['Number of obs', this.fmtN(n)], ['Replications', this.fmtN(B)]]; let e = null;
     if (isB) { const M = this.ceMakeE(S.D, Float64Array.from(T0), Vm.map(r => Float64Array.from(r))), eo = o0.e; e = { cmd: S.cmd, title: ttl, depvar: S.dep, ...M, N: n, df_r: 0, ll: eo.ll, ll0: eo.ll_0, rank: p, family: { regress: 'gaussian', poisson: 'poisson' }[S.cmd] || 'binomial', link: { regress: 'identity', poisson: 'log', probit: 'probit' }[S.cmd] || 'logit', sample: S.D.sample, w: null, wtype: '', vce: 'bootstrap', vcetype: 'Bootstrap', offset: null, level: lvl, notes: S.D.notes, rmse: eo.rmse, rss: eo.rss, mss: eo.mss, y: null };
-      const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; hd.push(['Wald chi2(' + wa.q + ')', wa.q ? wa.W.toFixed(2) : '.'], ['Prob > chi2', wa.q ? f4(this._E.pChi2(wa.W, wa.q)) : '.']); if (S.cmd === 'regress') hd.push(['R-squared', f4(eo.r2)], ['Adj R-squared', f4(eo.r2_a)], ['Root MSE', String(Number(eo.rmse.toPrecision(5)))]); else hd.push(['Pseudo R2', f4(eo.r2_p)]); }
+      const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; hd.push(['Wald chi2(' + wa.q + ')', wa.q ? wa.W.toFixed(2) : '.'], ['Prob > chi2', wa.q ? f4(this._E.pChi2(wa.W, wa.q)) : '.']); if (S.cmd === 'regress') hd.push(['R-squared', f4(eo.r2)], ['Adj R-squared', f4(eo.r2_a)], ['Root MSE', this.ceRmse(eo.rmse)]); else hd.push(['Pseudo R2', f4(eo.r2_p)]); }
     const vw = Math.max(...hd.map(h => h[1].length)), kw = Math.max(...hd.map(h => h[0].length)), left = [title, ...(stV ? ['Number of strata = ' + this.fmtN(gS.size)] : [])], ln = isB && S.cmd !== 'regress' ? hd.length - 1 : -1; if (ln > 0) left[ln] = 'Log likelihood = ' + Number(o0.e.ll.toPrecision(8));
     const H = hd.map((h, i) => (left[i] || '').padEnd(78 - kw - 3 - vw) + h[0].padEnd(kw) + ' = ' + R(h[1], vw)), leg = isB ? [] : ['', R('Command', 13) + ': ' + U.inner, ...X.map(x => R(x.name, 13) + ': ' + x.e)], clT = clV ? [('(Replications based on ' + this.fmtN(nu) + ' clusters in ' + clV.join(' ') + ')').padStart(78)] : [];
     if (!has('noheader')) L.push(...(isB && S.D.notes.length ? [...S.D.notes, ''] : []), ...H, ...(has('nolegend') ? [] : leg), '', ...clT);
@@ -12314,8 +12320,8 @@ class Component extends DCLogic {
       // "A vs B" on one line where the table stays within 79 characters; else a long pair is written on three lines
       const W = Math.max(12, Math.min(maxW, Math.max(g.length, mx + 1 <= maxW ? mx + 1 : mxl + 1)));
       let l1 = ' '.repeat(23); if (o.show !== 'ci') l1 = l1.padEnd(33 - Math.ceil(ML.length / 2)) + ML; if (o.show !== 'pv') l1 = l1.padEnd(o.show === 'ci' ? 28 : 44) + cen(ML, 20);
-      const line = top(W, body, l1, '   Contrast   Std. err.' + (o.show !== 'ci' ? '      ' + zc + '    P>|' + zc + '|' : '') + (o.show !== 'pv' ? ciH : ''));
-      rows.forEach((q, r) => { const nums = R(G(q.c), 11) + R(G(q.se), 11) + (o.show !== 'ci' ? R(Number.isFinite(q.t) ? q.t.toFixed(2) : '.', 9) + R(Number.isFinite(q.p) ? q.p.toFixed(3) : '.', 8) : '') + (o.show !== 'pv' ? R(G(q.lo), o.show === 'ci' ? 14 : 13) + R(G(q.hi), 12) : ''), ab = t => R(cut(ps(t), W - 1), W - 1) + '  |';
+      const X = v => o.ef ? Math.exp(v) : v, line = top(W, body, l1, R(o.ef || 'Contrast', 11) + '   Std. err.' + (o.show !== 'ci' ? '      ' + zc + '    P>|' + zc + '|' : '') + (o.show !== 'pv' ? ciH : ''));
+      rows.forEach((q, r) => { const nums = R(G(X(q.c)), 11) + R(G(o.ef ? Math.exp(q.c) * q.se : q.se), 11) + (o.show !== 'ci' ? R(Number.isFinite(q.t) ? q.t.toFixed(2) : '.', 9) + R(Number.isFinite(q.p) ? q.p.toFixed(3) : '.', 8) : '') + (o.show !== 'pv' ? R(G(X(q.lo)), o.show === 'ci' ? 14 : 13) + R(G(X(q.hi)), 12) : ''), ab = t => R(cut(ps(t), W - 1), W - 1) + '  |';
         if (full[r].length < W) out.push(R(full[r], W - 1) + '  |' + nums); else out.push(ab(o.lab[q.j]), R('vs', W - 1) + '  |', ab(o.lab[q.i]) + nums); });
       out.push(line);
     }
@@ -12334,9 +12340,9 @@ class Component extends DCLogic {
   czPwcompare(s) {
     let msg = ''; const e = this.ceE(m => { msg = m; }); if (!e || !e.b || e.minimal) return this.ceFail(msg || 'pwcompare after ' + (e ? e.cmd : 'that model') + ' is not available here. Nothing was run.');
     const ci = this.cxTopComma(s), OL = this.ceOptList(ci >= 0 ? s.slice(ci + 1) : ''), body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, '').trim(), has = r => OL.some(o => r.test(o.k));
-    const bad = OL.find(o => !/^(mcomp(a(re?)?)?|eff(e(c(ts?)?)?)?|cieff(e(c(ts?)?)?)?|pveff(e(c(ts?)?)?)?|cimargins?|gr(o(u(ps?)?)?)?|sort|level|asbal(anced)?)$/.test(o.k)); if (bad) return this.ceFail('pwcompare, ' + bad.k + (bad.v === true ? '' : '()') + ' is not available here (mcompare(), effects, cieffects, pveffects, cimargins, groups, sort and level() are). Nothing was run.');
-    if (!body || /\s|##|\|/.test(body)) return this.ceFail('pwcompare takes one term of the model here:  pwcompare group, effects  or  pwcompare a#b. Nothing was run.');
-    let tp; try { tp = this.ceParseTerms([/#/.test(body) || /\./.test(body) ? body : 'i.' + body])[0].parts; } catch (er) { return this.ceFail(String(er.message || er)); }
+    const bad = OL.find(o => !/^(mcomp(a(re?)?)?|eff(e(c(ts?)?)?)?|cieff(e(c(ts?)?)?)?|pveff(e(c(ts?)?)?)?|cimargins?|gr(o(u(ps?)?)?)?|sort|level|asbal(anced)?|or|irr|rrr|hr|efor(m)?)$/.test(o.k)); if (bad) return this.ceFail('pwcompare, ' + bad.k + (bad.v === true ? '' : '()') + ' is not available here (mcompare(), effects, cieffects, pveffects, cimargins, groups, sort, level(), or, irr and eform are). Nothing was run.');
+    if (!body || /\s|##|\|/.test(body.replace(/\([\d\s,/]+\)/g, '()'))) return this.ceFail('pwcompare takes one term of the model here:  pwcompare group, effects  or  pwcompare a#b. Nothing was run.');
+    let tp; try { tp = this.ceSelTerms(/#/.test(body) || /\./.test(body) ? body : 'i.' + body)[0].parts; } catch (er) { return this.ceFail(String(er.message || er)); }
     // build .154: a term may be an interaction of factors (its cells are compared); a factor that also interacts with a continuous
     // variable is compared where that variable is 0, as Stata's marginal linear predictions are
     const p = tp[0], vs = tp.map(q => q.v), v = vs.join('#'), own = e.cols.filter(c => c.parts && c.parts.some(q => vs.includes(q.v))); if (tp.some(q => !q.f || !own.some(c => c.parts.some(r => r.f && r.v === q.v)))) return this.ceFail(v + ' is not a factor variable of the last model');
@@ -12345,16 +12351,16 @@ class Component extends DCLogic {
     const mc = this.czMcName((OL.find(o => /^mcomp/.test(o.k)) || {}).v); if (!mc) return this.ceFail('mcompare(' + OL.find(o => /^mcomp/.test(o.k)).v + ') is not a method pwcompare knows: noadjust, bonferroni, sidak, scheffe, tukey, snk, duncan or dunnett');
     if (/^(tukey|snk|duncan|dunnett)$/.test(mc) && (!/^(regress|anova)$/.test(e.cmd) || e.vce !== 'ols')) return this.ceFail('mcompare(' + mc + ') is allowed only after regress and anova without vce(robust) or vce(cluster)');
     const lvO = OL.find(o => o.k === 'level'), lvl = lvO ? Number(lvO.v) : +(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2); if (!(lvl >= 10 && lvl <= 99.99)) return this.ceFail('level() takes a confidence level between 10 and 99.99');
-    const levOf = x => { const a = this.ceFac(x).a, t = new Set(); for (let i = 0; i < a.length; i++) if (e.sample[i] && this.ceOk(a[i])) t.add(a[i]); return [...t].sort((q, r) => typeof q === 'number' && typeof r === 'number' ? q - r : String(q) < String(r) ? -1 : 1); }, cache = {}, L = x => cache[x] || (cache[x] = levOf(x)), lev = vs.reduce((t, x) => t.flatMap(a => L(x).map(b => [...a, b])), [[]]), k = lev.length;
-    if (k < 2) return this.ceFail(v + ' has one level in the estimation sample');
+    const levOf = x => { const a = this.ceFac(x).a, t = new Set(); for (let i = 0; i < a.length; i++) if (e.sample[i] && this.ceOk(a[i])) t.add(a[i]); return [...t].sort((q, r) => typeof q === 'number' && typeof r === 'number' ? q - r : String(q) < String(r) ? -1 : 1); }, cache = {}, L = x => cache[x] || (cache[x] = levOf(x)), lev = tp.reduce((t, q) => t.flatMap(a => L(q.v).filter(b => !q.only || q.only.includes(b)).map(b => [...a, b])), [[]]), k = lev.length;
+    if (k < 2) return this.ceFail(tp.some(q => q.only) ? 'pwcompare ' + body + ': there are not two of these levels in the estimation sample' : v + ' has one level in the estimation sample');
     if (own.some(c => c.parts.length > 1 && c.empty) || own.some(c => c.parts.length > 1 && c.omit === 'o')) return this.ceFail('pwcompare: a combination of ' + v + ' with another factor has no observations, so its margins are not estimable. Nothing was run.');
     const contX = e.cols.some(c => c.parts && c.parts.some(q => !q.f)), cim = has(/^cimarg/), grp = has(/^gr/); if ((cim || grp) && contX) return this.ceFail('pwcompare, ' + (cim ? 'cimargins' : 'groups') + ' with continuous predictors in the model is not available here (use margins ' + v + '). Nothing was run.');
     // the margins as combinations of the coefficients: the factor at a level, every other factor's levels weighing the same
     const P = e.cols.length, Lm = lev.map(x => { const g = new Float64Array(P); e.cols.forEach((c, r) => { if (!c.parts || c.omit || c.parts.some(q => !q.f)) return; g[r] = c.parts.reduce((t, q) => { const at = vs.indexOf(q.v); return t * (at >= 0 ? (q.code === x[at] ? 1 : 0) : 1 / L(q.v).length); }, 1); }); return g; });
     const M = Lm.map(g => g.reduce((t, q, r) => t + q * e.b[r], 0)), seOf = g => Math.sqrt(Math.max(0, this.ceQuad(e.V, g))), df = e.df_r > 0 ? e.df_r : 0;
-    const lev0 = L(p.v), bs = x => (x < 0 || vs.length > 1 ? 0 : x); let base = bs(lev0.indexOf(this.ceBaseOf(e, p.v, lev0))); if (p.base != null && vs.length === 1) { base = p.base === 'first' ? 0 : p.base === 'last' ? k - 1 : p.base[0] === '#' ? Number(p.base.slice(1)) - 1 : lev0.indexOf(Number(p.base)); if (!(base >= 0 && base < k)) return this.ceFail('level ' + p.base + ' of ' + v + ' not found in the estimation sample'); } if (base < 0) base = 0;
+    const lev0 = vs.length > 1 ? L(p.v) : lev.map(x => x[0]), bs = x => (x < 0 || vs.length > 1 ? 0 : x); let base = bs(lev0.indexOf(this.ceBaseOf(e, p.v, lev0))); if (p.base != null && vs.length === 1) { base = p.base === 'first' ? 0 : p.base === 'last' ? k - 1 : p.base[0] === '#' ? Number(p.base.slice(1)) - 1 : lev0.indexOf(Number(p.base)); if (!(base >= 0 && base < k)) return this.ceFail('level ' + p.base + ' of ' + v + ' not found in the estimation sample'); } if (base < 0) base = 0;
     const alpha = 1 - lvl / 100, rows = this.czPairs({ M, se: (j, i) => seOf(Lm[j].map((q, r) => q - Lm[i][r])), df, mc, alpha, base }), show = has(/^eff/) ? 'effects' : has(/^pveff/) ? 'pv' : (cim || grp) && !has(/^cieff/) ? '' : 'ci', lab = lev.map(x => x.map((c, j) => this.ceLevLab(vs[j], c)).join('#'));
-    const out = ['', 'Pairwise comparisons of marginal linear predictions', '', 'Margins: asbalanced', ...this.czPairTable({ rows, lab, g: v, y: '', eq: e.noeq || /^(regress|anova|areg)$/.test(e.cmd) ? '' : e.depvar, mc, lvl, alpha, show, groups: grp, sort: has(/^sort$/), z: !df, means: cim || grp ? { M, se: Lm.map(seOf), crit: this._E.critInv(alpha, df), mean: 'Margin', hide: !cim } : null })];
+    const out = ['', 'Pairwise comparisons of marginal linear predictions', '', 'Margins: asbalanced', ...this.czPairTable({ rows, lab, g: v, y: '', eq: e.noeq || /^(regress|anova|areg)$/.test(e.cmd) ? '' : e.depvar, mc, lvl, alpha, show, ef: has(/^or$/) ? 'Odds ratio' : has(/^irr$/) ? 'IRR' : has(/^rrr$/) ? 'RRR' : has(/^hr$/) ? 'Haz. ratio' : has(/^eform?$/) ? 'exp(b)' : '', groups: grp, sort: has(/^sort$/), z: !df, means: cim || grp ? { M, se: Lm.map(seOf), crit: this._E.critInv(alpha, df), mean: 'Margin', hide: !cim } : null })];
     this._cpR = Object.assign({ k_terms: 1, level: lvl }, df ? { df_r: df } : {});
     return this.ceDone(s, out.join('\n'), 'pairs(emmeans::emmeans(m, ~ ' + vs.join(' * ') + ')' + (mc === 'dunnett' ? '' : ', adjust = "' + ({ noadjust: 'none', bonferroni: 'bonferroni', sidak: 'sidak', scheffe: 'scheffe', tukey: 'tukey' }[mc] || 'none') + '"') + ')' + (mc === 'dunnett' ? '   # against one control: emmeans::contrast(…, "trt.vs.ctrl", adjust = "mvt")' : ''), 'pwcompare ' + v + ' · ' + rows.length + ' comparisons' + (atZero ? ', at 0 of the continuous variable it interacts with (at another value: margins ' + v + ', at(…))' : ''));
   }
@@ -12370,6 +12376,7 @@ class Component extends DCLogic {
       const t = t0.trim(); if (!t) throw new Error(tk + ':  operator invalid');
       let m = /^c\.(.+)$/i.exec(t); if (m) return { v: find(m[1]), c: true }; if (/^_eqns$/i.test(t.replace(/^[a-z]+\./i, ''))) throw new Error('_eqns (contrasts between the equations of a model) is not available here');
       const nl = z => this.ceNumlist(String(z).replace(/[(),]/g, ' '));
+      if (!right && (m = /^i?(\([\d\s,/]+\)|\d+)\.(.+)$/i.exec(t))) throw new Error('contrast ' + t + ': chosen levels stand to the right of @ only. Nothing was run.\n(contrast r(' + nl(m[1]).join(' ') + ').' + m[2] + '  compares these levels with the base;  testparm ' + t + '  tests their coefficients)');
       if ((m = /^i(\([\d\s,/]+\)|\d+)?\.(.+)$/i.exec(t))) return { v: find(m[2]), only: m[1] ? nl(m[1]) : null };
       if ((m = /^(\d+)\.(.+)$/.exec(t))) return { v: find(m[2]), only: [Number(m[1])] };
       if ((m = /^(rb?|ar|a|gw?|hw?|jw?|pw?|qw?)(\([^()]*\)|#?\d+)?\.(.+)$/i.exec(t))) {
@@ -12417,7 +12424,7 @@ class Component extends DCLogic {
       const cut = []; { let d = 0, t = ''; for (const ch of body) { if (/[({]/.test(ch)) d++; if (/[)}]/.test(ch)) d--; if (/\s/.test(ch) && !d) { if (t) cut.push(t); t = ''; } else t += ch; } if (d) throw new Error('the parentheses or braces do not match'); if (t) cut.push(t); }
       const nameOf = t => [t.lhs.map(p => p.v).join('#'), ...t.cv.map(v => this.fvName(v))].join('#') + (t.nest ? t.nest + t.rhs.map(p => p.v).join('#') : ''), T = [];
       for (const tk of cut) for (const t of this.czCoTerm(tk.replace(/\s*([@|]|#+)\s*/g, '$1'), find)) {
-        for (const p of [...t.lhs, ...t.rhs]) if (!facs.includes(p.v)) throw new Error(cts.has(p.v) ? p.v + ' is continuous in the model: write c.' + p.v + ' for its slope, as in  contrast group#c.' + p.v : 'factor ' + p.v + ' not found in list of covariates');
+        for (const p of [...t.lhs, ...t.rhs]) if (!facs.includes(p.v)) throw new Error(cts.has(p.v) ? p.v + ' is continuous in the model\n(test ' + p.v + '  tests its slope;  contrast group#c.' + p.v + '  tests whether its slope differs between the groups)' : 'factor ' + p.v + ' not found in list of covariates');
         for (const v of t.cv) if (!cts.has(v)) throw new Error('covariate ' + v + ' not found in list of covariates');
         t.key = nameOf(t); const last = T[T.length - 1]; if (t.user && last && last.user && last.key === t.key) { last.user.push(...t.user); continue; } T.push(t);
       }
@@ -13461,7 +13468,7 @@ class Component extends DCLogic {
     E.xe = { num: Object.fromEntries(Object.entries(nb).filter(q => Number.isFinite(q[1]))), mac: { cmdline: s, cmd: 'xtgls', predict: 'xtgls_p', chi2type: 'Wald', corr: ctx, vt: ptx, ...(needT ? { tvar: t } : {}), ivar: id, depvar: D.dep, ...(corr ? { rho: rs } : {}), rhotype: type, coefftype: 'generalized least squares', title: E.title, properties: 'b V' }, mat: { Sigma: { rows: m, cols: m } } }; E.rhos = corr === 'ar1' ? [rhos[0]] : rhos;
     // build .156: Stata's notes under the table, and one of our own
     const ft = []; if (cor && m >= T) ft.push('Note: when the number of panels is greater than or equal to the number', '      of periods, results are based on a generalized inverse of a', '      singular matrix.');
-    if (ncv + ncr + k >= N) ft.push('Note: you estimated at least as many quantities as you have observations.'); if (kept) ft.push('(only ' + kept + ' of the ' + m + ' panels enter the inverse of their singular covariance matrix;', ' Beck and Katz advise  xtpcse  with such data)'); if (ft.length) E.foot = ft;
+    if (ncv + ncr + k >= N) ft.push('Note: you estimated at least as many quantities as you have observations.'); if (kept) ft.push('(the covariance matrix of the panels is singular: only ' + kept + ' of the ' + m + ' panels count;', ' Beck and Katz advise  xtpcse  with such data)'); if (ft.length) E.foot = ft;
     const F = D.dep + ' ~ ' + (Z.nocons ? '0 + ' : '') + this.ceRhs(D), q1 = x => this.cdRq(x);
     return this.xdFinish(s, E, cor && igls ? '# no R function iterates this estimator; without igls the log has the two-step one in R' : corr ? '# R has no function for this estimator; nlme::gls(' + F + ', data = df, correlation = corAR1(form = ~ ' + t + ' | ' + id + ')) is the maximum likelihood fit of a similar model' : cor ? 'm0 <- lm(' + F + ', data = df); X <- model.matrix(m0); y <- model.response(model.frame(m0)); u <- df[rownames(X), ]\nE <- tapply(residuals(m0), list(u$' + q1(t) + ', u$' + q1(id) + '), sum); ' + (kept ? 'S <- crossprod(E)/nrow(E); k <- c(' + keptAt.map(i => i + 1).join(', ') + ')   # the panels that the generalized inverse keeps\nW <- 0 * S; W[k, k] <- solve(S[k, k]); i <- as' : 'W <- solve(crossprod(E)/nrow(E)); i <- as') + '.integer(factor(u$' + q1(id) + '))\nO <- W[i, i] * outer(u$' + q1(t) + ', u$' + q1(t) + ', "=="); V <- solve(t(X) %*% O %*% X); b <- V %*% t(X) %*% O %*% y\ncbind(b, sqrt(diag(V)))' : igls && het ? 'm <- nlme::gls(' + F + ', data = df, weights = nlme::varIdent(form = ~ 1 | ' + id + '), method = "ML", na.action = na.omit); summary(m)   # its standard errors use N - k' : het ? 'm0 <- lm(' + F + ', data = df); g <- df[rownames(model.matrix(m0)), "' + id + '"]; df$w <- NA; df[rownames(model.matrix(m0)), "w"] <- 1/ave(residuals(m0)^2, g)\nm <- lm(' + F + ', data = df, weights = w)\nlmtest::coeftest(m, vcov = vcov(m)/sigma(m)^2, df = Inf)' : 'm <- lm(' + F + ', data = df)\nlmtest::coeftest(m, vcov = vcov(m)' + (nmk ? '' : ' * df.residual(m)/nobs(m)') + ', df = Inf)');
   }
@@ -17641,7 +17648,14 @@ class Component extends DCLogic {
     for (let i = Math.max(1, a); i <= Math.min(N, b); i++) mk[P ? P.idx[i - 1] : i - 1] = 1; return { mk, text: m[0] };
   }
 
+  // Root MSE in the header of a regression: 5 digits, and no more than 5 decimals (.0061564 is printed .00616: [R] estimates replay, estimates title)
+  ceRmse(v) { return String(Number(v < 0.1 && v >= 0.001 ? v.toFixed(5) : v.toPrecision(5))).replace(/^0\./, '.'); }
   // ---------- factor-variable terms ----------
+  // build .156: one term after estimation (margins, pwcompare), where i(2 3).x, i(2/3).x and 2.x name the levels wanted, not a base
+  ceSelTerms(tok) {
+    const sel = {}, t0 = tok.split('#').map(x => { const m = /^i?(\([\d\s,/]+\)|\d+)\.([^.]+)$/i.exec(x); if (!m) return x; const v = this.cxVarFind(m[2]); if (!v) throw new Error('variable ' + m[2] + ' not found'); sel[v] = this.ceNumlist(m[1].replace(/[(),]/g, ' ')); return 'i.' + v; }).join('#'), T = this.ceParseTerms([t0]);
+    for (const t of T) for (const p of t.parts) if (p.f && sel[p.v]) p.only = sel[p.v]; return T;
+  }
   // build .155: the rest of Stata's notation ([U] 11.4.3) written out in the plain terms ceParseTerms reads: i2.x is 2.x; i(2 3).x and
   // i(2/3).x are i(2,3).x, whose lowest level is the base (build .156); i.(a b) is i.a i.b; a##(b c.x) is a##b a##c.x; c.(x z)##i.g; cL.x, Lc.x and c.L.x are one thing, and so are
   // iL.g, Li.g and i.L.g; L.g in an interaction is a factor (# implies i.)
@@ -17652,6 +17666,7 @@ class Component extends DCLogic {
     const one = (t, ix) => {
       const q = cut(t, /\./), v = q.pop(); if (!q.length) { return /^\(.*\)$/.test(v) ? cut(v.slice(1, -1), /\s/).filter(Boolean).flatMap(x => term(x, true)).flatMap(x => ix && !/[#.]/.test(x) ? ['i.' + x] : [x]) : /[*?~]|^\w+-\w+$/.test(v) && ix ? names(v) : [v]; }
       const ops = q.map((z, k) => (k && /^\d/.test(z) ? 'i' : '') + z).join('').toLowerCase(), P = { f: false, c: false, lv: null, base: '', o: null, ts: [''] }; let r = ops, m;
+      if (/^i?\d+b$/.test(ops)) return [];   // build .156: 1b.x is the base level, a column of zeros ([U] 11.4.3: i.x is 1b.x 2.x 3.x)
       while (r) {
         if ((m = r.match(/^i?(\d+)/))) { P.f = true; P.lv = [Number(m[1])]; }
         else if ((m = r.match(/^i?o(\d+|\([\d\s/]+\))?/))) P.o = m[1] ? nl(m[1]) : true;
@@ -17866,7 +17881,7 @@ class Component extends DCLogic {
     const wa = e.svy || rob ? this.ceWaldAll(e) : null, H = (l, k, v) => l.padEnd(48) + k.padEnd(18) + '=' + R(v, 11), cl = e.vce === 'cluster' && e.G ? e.clv.map((v, j) => ('(Std. err. adjusted for ' + this.fmtN(e.G[j]) + ' clusters in ' + v + ')').padStart(78)) : []; e.title = e.title || { regress: 'Linear regression', logit: 'Logistic regression', logistic: 'Logistic regression', poisson: 'Poisson regression', ologit: 'Ordered logistic regression' }[e.cmd] || e.cmd;
     if (e.svy) { const d = e.svyD.df, q = wa.q, d2 = d - q + 1, F = wa.W / q * d2 / d; e.head = this.ceSvyHead(e.svyD, e.title, false, [['F(' + q + ', ' + d2 + ')', F.toFixed(2)], ['Prob > F', f4(this._E.pF(F, q, d2))], ...(e.cmd === 'regress' ? [['R-squared', f4(e.mss / (e.mss + e.rss))]] : [])], 78); }
     else if (e.cmd === 'regress' && !rob) e.head = this.ceAovHead(e.mss, e.rss, sl, e.df_r, e.N);
-    else if (e.cmd === 'regress') { const F = wa.q ? wa.W / wa.q : NaN; e.head = [H('Linear regression', 'Number of obs', this.fmtN(e.N)), H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(e.mss / (e.mss + e.rss))), H('', 'Root MSE', String(Number(e.rmse.toPrecision(5)))), '', ...cl]; }
+    else if (e.cmd === 'regress') { const F = wa.q ? wa.W / wa.q : NaN; e.head = [H('Linear regression', 'Number of obs', this.fmtN(e.N)), H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : '.'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(e.mss / (e.mss + e.rss))), H('', 'Root MSE', this.ceRmse(e.rmse)), '', ...cl]; }
     else { if (e.chi2 === undefined) { e.chi2df = sl; e.chi2 = rob ? wa.W : 2 * (e.ll - e.ll0); } e.head = this.ceMLHead(e, e.title); }
   }
   // the Regression page's fitted model as e(): its terms (in the page's column order), e(b), e(V), the sample
@@ -18166,7 +18181,7 @@ class Component extends DCLogic {
       this.addDerivedCol(nm, { k: 'n', a: outs[k] }, L, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ);
       if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)');
     });
-    if (xtRes) notes.push('(residuals is taken as ' + dep + ' - xb, the option ue; the residual of the observation without the panel effect is  predict ' + names[0] + ', e)');
+    if (xtRes) notes.push('(' + names[0] + ' is ' + dep + ' - xb, the option ue: it holds the effect of the panel;  predict ' + names[0] + ', e  gives the residual without it)');
     this.clearMemo();
     // build .154: arima's one-step predictions and residuals in R
     if (arP && /^\w+$/.test(e.depvar) && /^(xb|y|residuals|yresiduals)$/.test(st) && !O.structural && O.dynamic === undefined) return this.ceDone(s, notes.join('\n'), 'df$' + this.cdRq(names[0]) + ' <- ' + (/res/.test(st) ? '' : 'df$' + this.cdRq(e.depvar) + ' - ') + 'residuals(m)', 'predict ' + names.join(' '));
@@ -18304,10 +18319,10 @@ class Component extends DCLogic {
     // the marginlist: factor terms, each a list of cells (one per combination of levels)
     try { body = this.fvExpand(this.ctExpand ? this.ctExpand(body) : body); } catch (er) { return this.ceFail(String(er.message || er)); }
     let mterms = []; const toks = body.trim().split(/\s+/).filter(Boolean);
-    { const q = toks.find(x => /(^|#)(r|a|ar|g|h|j|p|q|rb?\d+)(\([^)]*\))?\./i.test(x)); if (q) return this.ceFail('margins ' + q + ': contrasts are not available with margins here. Nothing was run.\n(pwcompare ' + q.replace(/^[^.]*\./, '') + ', effects  compares every pair of levels; lincom 3.x - 2.x  any two coefficients)'); }   // build .155: margins r.region
-    try { for (const t of this.ceParseTerms(toks.map(x => x.includes('#') || /^[ic]\./i.test(x) || /^i?b/i.test(x) && /\./.test(x) || /^\d+\./.test(x) ? x : 'i.' + x))) {
+    { const q = toks.find(x => /(^|#)(r|a|ar|g|h|j|p|q|rb?\d+)(\([^)]*\))?\./i.test(x)); if (q) return this.ceFail('margins ' + q + ': contrasts are not available with margins here. Nothing was run.\n(contrast ' + q + ', effects  makes this comparison on the scale of the coefficients' + (/[@|#]/.test(q) ? '' : ';  pwcompare ' + q.replace(/^[^.]*\./, '') + ', effects  compares every pair') + ')'); }   // build .155: margins r.region
+    try { for (const t of toks.flatMap(x => this.ceSelTerms(x.includes('#') || /^[ic]\./i.test(x) || /^i?b/i.test(x) && /\./.test(x) || /^i?(\d+|\([\d,]+\))\./.test(x) ? x : 'i.' + x))) {
         for (const p of t.parts) { if (!mvars.has(p.v)) throw new Error('factor ' + p.v + ' not found in list of covariates'); if (!p.f || mvars.get(p.v) === 'c') throw new Error('factor ' + p.v + ' not found in list of covariates — it is continuous in the model: use  at(' + p.v + '=(…))  or  dydx(' + p.v + '), or enter it as i.' + p.v); }
-        const lists = t.parts.map(p => p.only || levelsOf(p.v)), cells = []; const rec = (k, cur) => { if (k === lists.length) { cells.push(cur.slice()); return; } for (const c of lists[k]) { cur[k] = c; rec(k + 1, cur); } }; rec(0, []);
+        const lists = t.parts.map(p => p.only ? levelsOf(p.v).filter(c => p.only.includes(c)) : levelsOf(p.v)), cells = []; { const k = lists.findIndex(q => !q.length); if (k >= 0) throw new Error('level ' + t.parts[k].only.join(' ') + ' of ' + t.parts[k].v + ' not found in the estimation sample'); } const rec = (k, cur) => { if (k === lists.length) { cells.push(cur.slice()); return; } for (const c of lists[k]) { cur[k] = c; rec(k + 1, cur); } }; rec(0, []);
         mterms.push({ vars: t.parts.map(p => p.v), cells }); } } catch (er) { return this.ceFail(String(er.message || er)); }
     const ovO = OL.find(o => o.k === 'over'); let overVars = [];
     try { overVars = ovO ? String(ovO.v).trim().split(/[\s#]+/).filter(Boolean).map(v => { const r = this.cxVarFind(v.replace(/^i\./i, '')); if (!r) throw new Error('variable ' + v + ' not found'); this.ceFvCheck([r], ifs, true); return r; }) : []; } catch (er) { return this.ceFail(String(er.message || er)); }
@@ -18542,39 +18557,49 @@ class Component extends DCLogic {
     // build .156: a cell of an interaction that holds no row of the sample: "identifies no observations", and (empty) in the table
     const notes = this.ceEmpty(cols, rows);
     const nears = [], cand2 = ordC.filter(j => j < 0 || !cols[j].omit), al = o.rm ? this.ceRmcoll(cand2, cols, rows, w) : this.ceSpan(cand2, cols, rows, w); let near = '';
-    for (const a of al) { const j = cand2[a]; if (j < 0) continue; cols[j].omit = 'o'; notes.push('note: ' + cols[j].name + ' omitted because of collinearity.'); if (al.near && al.near.includes(a)) { cols[j].near = true; nears.push(cols[j].name); } if (cols[j].near && !near) near = this.ceNearHint(cols[j], rows); }
+    for (const a of al) { const j = cand2[a]; if (j < 0) continue; cols[j].omit = 'o'; notes.push('note: ' + cols[j].name + ' omitted because of collinearity.'); if (al.near && al.near.includes(a)) { cols[j].near = true; nears.push(cols[j].name); } if (cols[j].near && !near) near = this.ceNearHint(cols[j], rows, cols); }
+    const close = (al.close || []).map(a => cols[cand2[a]].name); if (!near && close.length) near = this.ceNearHint(cols[cand2[al.close[0]]], rows, cols, close);
     if (near) notes.push(near);
     cols.forEach(c => { if (c.omit === 'o' && c.parts.length) c.name = this.fvOname(c.name); });
     const est = cols.map((c, j) => j).filter(j => !cols[j].omit);
     const X = rows.map(i => Float64Array.from(est, j => this.ceColVal(cols[j], i)));
     const yv = Float64Array.from(rows, i => Number(y[i])), wv = w ? Float64Array.from(rows, i => w[i]) : null;
-    return { dep, terms, cols, est, rows, X, y: yv, yraw: y, w: wv, wfull: w, sample, notes, nS, near: nears };
+    return { dep, terms, cols, est, rows, X, y: yv, yraw: y, w: wv, wfull: w, sample, notes, nS, near: nears, close };
   }
   // the columns (their places in js) that repeat earlier ones; j < 0 is the constant
   ceSpan(js, cols, rows, w) { const qr = this._E.lsqQR(js.length); for (const i of rows) qr.add(js.map(j => j < 0 ? 1 : this.ceColVal(cols[j], i)), 0, w ? w[i] : 1); return qr.solve(1e-9).aliased || []; }
   // build .156: _rmcoll, which logit, probit, poisson, xtreg re, xtlogit and Stata's other models by maximum likelihood or GLS run first, is
-  // stricter than regress: it sweeps the cross products of the predictors less their means, and a predictor with less than 1e-5 of its
-  // variance left once the earlier ones are out counts as collinear (the Stata 19 run: a calendar year and its square, 2.6e-6 left, lose
-  // the square; the smallest share it kept is 9.3e-4). Without a constant the means stay. near: the ones regress would have kept
+  // stricter than regress. One fact is known (the Stata 19 run): a year and its square over 1996-2020 lose the square. Of the square 2.6e-6 of
+  // the variance is left, and 1.3e-10 of the sum of squares. The smallest shares Stata kept are 9.3e-4 and 1.3e-5. Two rules fit: less than
+  // 1e-5 of the variance, or less than 1e-9 of the sum of squares (the means not taken out; 1e-9 is the tolerance of Stata's matrix inversion:
+  // W. Gould, Statalist, 9 July 2003). They disagree on  i.treated##c.year  over 20 years or less, whose slope only the first would drop. So a
+  // term leaves the model only where both rules say so. near: the ones regress would have kept; close: kept, but with less than 1e-4 of the variance
   ceRmcoll(js, cols, rows, w) {
-    const cons = js.some(j => j < 0 || !cols[j].parts.length), n = rows.length, out = [], near = [], Q = []; let sw = 0; const wi = rows.map(i => { const v = w ? w[i] : 1; sw += v; return Math.sqrt(v); });
+    const cons = js.some(j => j < 0 || !cols[j].parts.length), n = rows.length, out = [], near = [], close = [], Q = []; let sw = 0; const wi = rows.map(i => { const v = w ? w[i] : 1; sw += v; return Math.sqrt(v); });
     js.forEach((j, a) => {
       if (j < 0 || !cols[j].parts.length) return; const v = new Float64Array(n); let m = 0, s0 = 0; rows.forEach((i, r) => { v[r] = this.ceColVal(cols[j], i); m += wi[r] * wi[r] * v[r]; }); m = cons ? m / sw : 0;
       let raw = 0; for (let r = 0; r < n; r++) { raw += (v[r] * wi[r]) ** 2; v[r] = (v[r] - m) * wi[r]; s0 += v[r] * v[r]; }
       if (!(s0 > 1e-18 * raw)) { out.push(a); return; }
       for (let g = 0; g < 2; g++) for (const q of Q) { let t = 0; for (let r = 0; r < n; r++) t += q[r] * v[r]; for (let r = 0; r < n; r++) v[r] -= t * q[r]; }
       let s = 0; for (let r = 0; r < n; r++) s += v[r] * v[r];
-      if (!(s > 1e-5 * s0)) { out.push(a); if (s > 1e-18 * raw && s > 1e-12 * s0) near.push(a); return; }
+      if (!(s > 1e-5 * s0) && !(s > 1e-9 * raw)) { out.push(a); if (s > 1e-18 * raw && s > 1e-12 * s0) near.push(a); return; }
+      if (s < 1e-4 * s0) close.push(a);
       s = Math.sqrt(s); for (let r = 0; r < n; r++) v[r] /= s; Q.push(v);
     });
-    out.near = near; return out;
+    out.near = near; out.close = close; return out;
   }
-  // a line of the calculator's own under Stata's note: how to keep a square or a product that is nearly collinear
-  ceNearHint(c, rows) {
-    const nums = [...new Set(c.parts.filter(p => !p.f).map(p => p.v))], v = nums.find(x => /^\w+$/.test(x) && rows.some(i => this.ceNumA(x)[i] !== 0) && (() => { let m = 0, s = 0; const a = this.ceNumA(x); for (const i of rows) m += a[i]; m /= rows.length; for (const i of rows) s += (a[i] - m) ** 2; return Math.abs(m) > 5 * Math.sqrt(s / rows.length); })());
-    if (!v || c.parts.length < 2) return '      (nearly collinear with the terms before it: Stata\'s regress keeps it, this command does not)';
-    let m = 0; const a = this.ceNumA(v); for (const i of rows) m += a[i]; m = Number((m / rows.length).toPrecision(4)); const t = this._raw.names.includes('t') ? v + '_c' : 't';
-    return '      (' + v + ' is far from 0, so its square or product nearly repeats it; to keep\n       both, centre it first:  generate ' + t + ' = ' + v + ' - ' + (m < 0 ? '(' + m + ')' : m) + ')';
+  // a line of the calculator's own under Stata's note: how to keep a square or a product that is nearly collinear. A square made by hand
+  // (generate year2 = year^2) is recognized. kept: the names of the terms that stay here but that Stata may leave out
+  ceNearHint(c, rows, cols, kept) {
+    const mean = x => { let m = 0; const a = this.ceNumA(x); for (const i of rows) m += a[i]; return m / rows.length; }, far = x => { if (!/^\w+$/.test(x)) return false; const a = this.ceNumA(x), m = mean(x); let s = 0; for (const i of rows) s += (a[i] - m) ** 2; return s > 0 && Math.abs(m) > 5 * Math.sqrt(s / rows.length); };
+    let v = '', k = 0; if (c.parts.length > 1) v = [...new Set(c.parts.filter(p => !p.f).map(p => p.v))].find(far) || '';
+    else { const x = this.ceNumA(c.parts[0].v), ps = [...new Set((cols || []).filter(q => q !== c && q.parts.length === 1 && !q.parts[0].f).map(q => q.parts[0].v))]; for (const u of ps) { const a = this.ceNumA(u); k = [2, 3].find(e => rows.every(i => Math.abs(x[i] - a[i] ** e) <= 1e-6 * Math.abs(x[i]))) || 0; if (k && far(u)) { v = u; break; } } }
+    const wrap = s => { const L = ['      (']; for (const w of s.split(' ')) { const l = L[L.length - 1]; if ((l + ' ' + w).length > 78) L.push('       ' + w); else L[L.length - 1] = /\($/.test(l) ? l + w : l + ' ' + w; } return L.join('\n'); };
+    const what = kept ? kept.slice(0, 2).join(' and ') + (kept.length > 2 ? ' and others' : '') + (kept.length > 1 ? ' nearly repeat' : ' nearly repeats') + ' the terms before ' + (kept.length > 1 ? 'them' : 'it') : '', may = kept ? ' and Stata may leave ' + (kept.length > 1 ? 'them' : 'it') + ' out' : '';
+    if (!v) return wrap(kept ? what + ',' + may : 'it is nearly the same as the terms before it together; regress keeps such a term, this command does not') + ')';
+    const m = Number(mean(v).toPrecision(4)), t = this._raw.names.includes('t') ? v + '_c' : 't', x = c.parts[0].v;
+    return wrap(kept ? v + ' is far from 0, so ' + what + ',' + may + '. To be safe, centre ' + v + ' first:' : v + ' is far from 0, so its ' + (k === 2 ? 'square' : k === 3 ? 'cube' : 'square or product') + ' nearly repeats it. To keep both, centre ' + v + ' first:')
+      + '\n           generate ' + t + ' = ' + v + ' - ' + (m < 0 ? '(' + m + ')' : m) + (k ? '\n           generate ' + t + k + ' = ' + t + '^' + k : '') + '\n' + wrap('and use ' + t + (k ? ' and ' + t + k : '') + ' in place of ' + v + (k ? ' and ' + x : '')).replace('(', ' ') + ')';
   }
   // the cells without a row: marked in cols; returns Stata's notes
   ceEmpty(cols, rows) {
@@ -18759,12 +18784,13 @@ class Component extends DCLogic {
       return lab + ' |' + R(G(X(b)), 11) + R(G(ef ? Math.exp(b) * s : s), 11) + R(this.ctZ ? this.ctZ(t) : t.toFixed(2), 9) + R(Number.isFinite(p) ? p.toFixed(3) : '.', 8) + R(G(X(b - crit * s)), 13) + R(G(X(b + crit * s)), 12); };
     const main = e.cols.map((c, j) => ({ c, j })).filter(o => o.c.parts && o.c.parts.length && o.c.omit !== 'b' && !o.c.eq);
     // the items: a plain row (a variable, or a factor's compact 2.race), an interaction of numbers (c.age#c.age), a factor block
-    const items = []; let i = 0;
+    const items = [], keyOf = c => c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#'); let i = 0;
     while (i < main.length) {
-      const o0 = main[i], gk = o0.c.term || o0.c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#'), fac = o0.c.parts.some(p => p.f);
+      // build .156: 2.x 3.x typed one by one are lines of one block, as after i.x: the table is made from the names of the coefficients
+      const o0 = main[i], gk = keyOf(o0.c), fac = o0.c.parts.some(p => p.f);
       if (!fac) { const lab = this.ceColLab(o0.c)[0]; items.push({ t: o0.c.parts.length > 1 ? 'ix1' : 'plain', lab, j: o0.j }); i++; continue; }
-      const grp = []; while (i < main.length && (main[i].c.term || main[i].c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#')) === gk) grp.push(main[i++]);
-      const inB = e.cols.filter(c => c.parts && c.parts.length && (c.term || c.parts.map(p => (p.f ? 'i.' : 'c.') + p.v).join('#')) === gk).length;
+      const grp = []; while (i < main.length && keyOf(main[i].c) === gk) grp.push(main[i++]);
+      const inB = e.cols.filter(c => c.parts && c.parts.length && keyOf(c) === gk).length;
       const shown = grp.filter(o => o.c.omit !== 'b'), lone = o0.c.parts.length === 1 && shown.length === 1, plain = lone && (() => { const p = o0.c.parts[0]; return typeof p.code !== 'number' || this.ceLevLab(p.v, p.code) === String(p.code); })();
       // Stata's compact label: one level shown and no value label (1.south, 2.race); build .155: with a value label it is a block (race | Black), typed alone or not
       if (inB === 1 && o0.c.parts.length > 1 && e.src !== 'reg' || (lone && plain)) { const c = shown[0].c; items.push({ t: 'plain', lab: c.name.replace(/^(\d+)o?\./, '$1.'), j: shown[0].j }); continue; }
@@ -19042,7 +19068,7 @@ class Component extends DCLogic {
     }
     else { const H = (l, kk, v) => l.padEnd(48) + kk.padEnd(18) + '=' + R(v, 11), wa = this.ceWaldAll(e), F = wa.q ? wa.W / wa.q : NaN;
       head.push(H('Linear regression', 'Number of obs', this.fmtN(N)));
-      head.push(H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : dfM ? '.' : '0.00'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(R2)), H('', 'Root MSE', String(Number(Math.sqrt(s2).toPrecision(5)))), '');   // build .154: no adjusted R-squared with robust errors, as Stata 19
+      head.push(H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : dfM ? '.' : '0.00'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(R2)), H('', 'Root MSE', this.ceRmse(Math.sqrt(s2))), '');   // build .154: no adjusted R-squared with robust errors, as Stata 19
       if (vc.G) head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[0]) + ' clusters in ' + vc.clv[0] + ')').padStart(78)); }
     // build .132: Stata reports the total of analytic weights first
     if ((wt === 'aw' || wt === 'pw') && D.w) { const t = D.w.reduce((a, v) => a + v, 0), r = Math.round(t); head.unshift('(sum of wgt is ' + (Math.abs(t - r) < 1e-9 * Math.max(1, Math.abs(t)) ? this.fmtN(r) : String(Number(t.toPrecision(9))).replace(/^(\d+)/, m => this.fmtN(+m))) + ')', ''); }
@@ -19055,7 +19081,7 @@ class Component extends DCLogic {
     const R = (x, w2) => String(x).padStart(w2), f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.', ss = v => { if (!Number.isFinite(v)) return '.'; if (Math.abs(v) >= 999999999.5) return this.ssE(v); for (let k = 9; k >= 1; k--) { const t = String(Number(v.toPrecision(k))).replace(/^(-?)0\./, '$1.'); if (!t.includes('e') && t.length <= 10) return t; } return this.stataG(v); };   // build .132: %10.0g, no trailing zeros
     const tss = mss + rss, s2 = rss / dfR, R2 = mss / tss, aR2 = ar2 !== undefined ? ar2 : 1 - (1 - R2) * (N - 1) / dfR, R2f = (l, kk, v) => l + '   ' + kk.padEnd(16) + '=' + R(v, 10), top = '-------------+----------------------------------', F = (mss / dfM) / s2;
     return [R2f('      Source |       SS           df       MS   ', 'Number of obs', this.fmtN(N)), R2f(top, 'F(' + dfM + ', ' + dfR + ')', Number.isFinite(F) ? F.toFixed(2) : dfM ? '.' : '0.00'), R2f('       Model |' + R(ss(mss), 12) + R(dfM, 10) + R(dfM ? ss(mss / dfM) : '.', 12), 'Prob > F', dfM ? f4(this._E.pF(F, dfM, dfR)) : '.'),
-      R2f('    Residual |' + R(ss(rss), 12) + R(this.fmtN(dfR), 10) + R(ss(s2), 12), 'R-squared', f4(R2)), R2f(top, 'Adj R-squared', f4(aR2)), R2f('       Total |' + R(ss(tss), 12) + R(this.fmtN(dfM + dfR), 10) + R(ss(tss / (dfM + dfR)), 12), 'Root MSE', Number.isFinite(s2) ? String(Number(Math.sqrt(s2).toPrecision(5))).replace(/^0\./, '.') : '.'), ''];
+      R2f('    Residual |' + R(ss(rss), 12) + R(this.fmtN(dfR), 10) + R(ss(s2), 12), 'R-squared', f4(R2)), R2f(top, 'Adj R-squared', f4(aR2)), R2f('       Total |' + R(ss(tss), 12) + R(this.fmtN(dfM + dfR), 10) + R(ss(tss / (dfM + dfR)), 12), 'Root MSE', Number.isFinite(s2) ? this.ceRmse(Math.sqrt(s2)) : '.'), ''];
   }
   // negative binomial (mean dispersion, NB2): Newton on (b, ln alpha), the observed information
   ceFitNB(s, sp) {
@@ -19239,7 +19265,7 @@ class Component extends DCLogic {
     if (/^(xt(reg|logit|probit|poisson|gee|pcse|gls)|areg|qreg|mixed|newey|prais|anova)$/.test(w0)) return this.ceFail(w0 + ' is not supported by svy with vce(linearized)\n(see help svy estimation in Stata for the commands that are; here svy: takes regress, logit, logistic, probit, poisson, ologit, oprobit, mean, total and proportion)');   // build .155
     const over = /^(mean|total)$/.test(W || '') && /,.*\bover\s*\(/i.test(cmd), page = /^(regress|logit|logistic|poisson|ologit)$/.test(W || '');
     let eOnly = false;
-    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here
+    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd)) && !(page && W !== 'regress' && this.ceSvyNear(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here; build .156: and a model Stata's logit would fit without a term
     // the Tests page's method prints these; the means and totals go to e() for test and lincom, and a proportion clears the older model there
     if (eOnly) { if (/^prop/.test(w0)) this._ceLast = { kind: 'svy', cmd: 'svy: proportion' }; if (!/^(mean|total)$/.test(W || '')) return false; }
     if (!W) return this.ceFail('svy, ' + (PO[0] || { k: 'subpop' }).k + '(): ' + (w0 || '…') + ' is not available here (regress, logit, logistic, probit, poisson, ologit, oprobit, mean and total are). Nothing was run.');
@@ -19259,6 +19285,8 @@ class Component extends DCLogic {
       const r = W === 'regress' ? this.ceFitLS(s, sp) : /^o(logit|probit)$/.test(W) ? this.ceFitOrd(s, sp, W.slice(1)) : this.ceFitML(s, sp, W); return r;
     } catch (er) { if (eOnly) return false; return this.ceFail(String(er && er.message || er)); }
   }
+  // whether _rmcoll leaves a term out of this logit, poisson or ologit, or may do so (a year and its square)
+  ceSvyNear(cmd) { try { const D = this.ceDesign(this.ceSpecOf(cmd), { rm: true, cons: true, ycodes: true }); return D.near.length + D.close.length > 0; } catch (er) { return false; } }
   // the design left once the rows used by the estimator are known (rows: the members with complete data): the sample, its
   // strata and PSUs; and the variance of a sum of scores over that design
   ceSvyDesign(o, rows) {
@@ -19320,7 +19348,7 @@ class Component extends DCLogic {
   // build .133: what Stata says when it cannot fit a logit, poisson or ologit (r(2000) and friends); '' when it can
   cePageCheck(s, W) {
     let sp, D; try { sp = this.ceSpecOf(s); D = this.ceDesign(sp, { rm: true, cons: true }); } catch (er) { return /^no observations$/.test(String(er && er.message)) ? 'no observations' : ''; }
-    if (D.cols.some(c => c.near)) return 'console';   // build .156: Stata leaves out a term that the page's model would keep
+    if (D.cols.some(c => c.near) || D.close.length) return 'console';   // build .156: Stata leaves out a term that the page's model would keep, or may do so
     const y = Array.from(D.y);
     if (W === 'ologit') return new Set(y).size < 2 ? 'outcome does not vary' : '';
     if (W === 'poisson') return y.some(v => v < 0) ? D.dep + ' must be greater than or equal to zero' : '';
@@ -19889,14 +19917,18 @@ class Component extends DCLogic {
     const pick = t => String(t).trim().split(/\s+/).flatMap(x => { const v = x.replace(/^i\./i, ''), hit = list.filter(r => r.k === v || (r.c.parts || []).length === 1 && r.c.parts[0].v === v || r.c.name === v); if (!hit.length) throw new Error('coefficient ' + x + ' not found'); return hit; });
     try { if (O.keep) list = pick(O.keep); if (O.drop) { const d = new Set(pick(O.drop)); list = list.filter(r => !d.has(r)); } } catch (er) { return this.ceFail(String(er.message || er)); }
     const ef = O.eform !== undefined; if (ef) list = list.filter(r => r.k !== '_cons');
-    const vw = Math.max(5, Number(O.varwidth) || 12),
-      // build .156: a column is as wide as its widest format and 3 more (%10.0g: 13), and 3 more again with stars; the statistics take the format of b()
-      fw = Math.max(...['b', 'se', 't', 'p', 'stfmt'].map(k => { const q = /^%-?0?(\d+)/.exec(String(O[k] === undefined || O[k] === true ? k === 'b' ? '%10.0g' : '' : O[k]).trim()); return q ? +q[1] : 0; })), mw = Math.max(5, Number(O.modelwidth) || fw + 2), pad = star ? 5 : 2, cw = Math.max(fw + 1, mw - 1) + pad, F = (k, d) => { const f = O[k]; return f !== undefined && f !== true ? v => this.cqFmt(v, String(f).trim()).trim() : d; };
+    // build .156: varlabel makes the first column as wide as the labels, and calls _cons Constant ([R] estimates table, example 3)
+    const vlab = O.varlabel !== undefined, labOf = v => vlab ? v === '_cons' ? 'Constant' : (this._raw.labels || [])[this._raw.names.indexOf(v)] || v : v, vw = Math.max(5, Number(O.varwidth) || (vlab ? Math.max(12, Math.min(34, 2 + Math.max(0, ...list.map(r => { const p = r.c.parts || []; return r.k === '_cons' ? 8 : p.length === 1 ? labOf(p[0].v).length : 0; })))) : 12)),
+      // build .156: a column is as wide as its widest format and 3 more (%10.0g: 13), and 3 more again with stars; the statistics take the format of b().
+      // A number longer than its format (41.8479 in %5.4f) widens it
+      wide = () => { let n = 0; const fm = k => O[k] !== undefined && O[k] !== true ? v => this.cqFmt(v, String(O[k]).trim()).trim() : k === 't' ? v => v.toFixed(2) : k === 'p' ? v => v.toFixed(4) : v => this.cqG0(v, 10), K = ['b', 'se', 't', 'p'].filter(k => k === 'b' || O[k] !== undefined).map(k => [k, fm(k)]);
+        for (const r of list) for (const [m, j] of r.cell) { if (m.e.cols[j].omit) { n = Math.max(n, m.e.cols[j].empty ? 7 : 9); continue; } const b = m.e.b[j], s = Math.sqrt(Math.max(0, m.e.V[j][j])), q = { b: ef ? Math.exp(b) : b, se: ef ? Math.exp(b) * s : s, t: b / s, p: 0 }; for (const [k, g] of K) if (Number.isFinite(q[k])) n = Math.max(n, g(q[k]).length); } return n; },
+      fw = Math.max(...['b', 'se', 't', 'p', 'stfmt'].map(k => { const q = /^%-?0?(\d+)/.exec(String(O[k] === undefined || O[k] === true ? k === 'b' ? '%10.0g' : '' : O[k]).trim()); return q ? +q[1] : 0; }), wide()), mw = Math.max(5, Number(O.modelwidth) || fw + 2), pad = star ? 5 : 2, cw = Math.max(fw + 1, mw - 1) + pad, F = (k, d) => { const f = O[k]; return f !== undefined && f !== true ? v => this.cqFmt(v, String(f).trim()).trim() : d; };
     const g10 = v => this.cqG0(v, 10), fb = F('b', g10), fse = F('se', g10), ft = F('t', v => v.toFixed(2)), fp = F('p', v => v.toFixed(4)), stat = [['b', fb], ...(O.se !== undefined ? [['se', fse]] : []), ...(O.t !== undefined ? [['t', ft]] : []), ...(O.p !== undefined ? [['p', fp]] : [])];
     const cell = (r, what, f) => Ms.map(m => { const j = r.cell.get(m), e = m.e; if (j === undefined) return ' '.repeat(cw); if (e.cols[j].omit) return (R(what === 'b' ? e.cols[j].empty ? '(empty)' : '(omitted)' : '', cw - pad) + ' '.repeat(pad)); const b = e.b[j], se = Math.sqrt(Math.max(0, e.V[j][j])), t = b / se, p = e.df_r > 0 ? this._E.pT(t, e.df_r) : this._E.pZ(t), v = what === 'b' ? (ef ? Math.exp(b) : b) : what === 'se' ? (ef ? Math.exp(b) * se : se) : what === 't' ? t : p;
       return R(Number.isFinite(v) ? f(v) : '.', cw - pad) + (star ? '*'.repeat(star.filter(q => p < q).length) : '').padEnd(pad); }).join('');
     const line = '-'.repeat(vw + 2 + cw * Ms.length), sep = '-'.repeat(vw + 1) + '+' + '-'.repeat(cw * Ms.length), BL = ' '.repeat(vw + 1) + '|', cen = t => { const w = cw - 1, x = Math.max(0, Math.floor((w - t.length) / 2)); return (' '.repeat(x) + t).padEnd(cw); };
-    const labOf = v => O.varlabel !== undefined ? (this._raw.labels || [])[this._raw.names.indexOf(v)] || v : v, out = ['', ...(O.title ? [String(O.title).replace(/^"|"$/g, '')] : []), line, R('Variable', vw) + ' |' + Ms.map(m => cen(this.abbr(m.n, mw))).join(''), sep]; let grp = null, n0 = 0, split = false;   // build .156: split: the levels took a line each; then the name of the term is printed again over the next ones
+    const out = ['', ...(O.title ? [String(O.title).replace(/^"|"$/g, '')] : []), line, R('Variable', vw) + ' |' + Ms.map(m => cen(this.abbr(m.n, mw))).join(''), sep]; let grp = null, n0 = 0, split = false;   // build .156: split: the levels took a line each; then the name of the term is printed again over the next ones
     const put = (lab, r) => stat.forEach(([w, f], q) => out.push((q ? BL : lab + '|') + cell(r, w, f)));
     // build .156: as in a coefficient table: one level shown and no value label is 1.colony, and x, L.x, L2.x stand under x
     const lone = r => { const c = r.c, p = (c.parts || [])[0]; return !c.eq && c.parts && c.parts.length === 1 && p.f && this.ceLevLab(p.v, p.code) === String(p.code) && list.filter(q => !q.c.eq && (q.c.parts || []).length === 1 && q.c.parts[0].f && q.c.parts[0].v === p.v).length === 1; }, tsv = r => { const c = r && r.c; if (!c || c.eq || (c.parts || []).length !== 1 || c.parts[0].f) return null; const v = c.parts[0].v; return (this.ctSplit && this.ctSplit(v)) || { v, level: '--.', plain: true }; };
@@ -19907,8 +19939,8 @@ class Component extends DCLogic {
       if (g !== null) { const lv = q => q.slice().sort((a, b) => (b.f ? 1 : 0) - (a.f ? 1 : 0)).filter(p => p.f).map(p => this.ceLevLab(p.v, p.code)), key = q => q.map(p => p.v).join('#'), z = this.ceIxLab(lv(r.c.parts), vw, this.cePadW(list.filter(q => q.c.parts && !q.c.eq && key(q.c.parts) === key(r.c.parts)).map(q => lv(q.c.parts))));
         if (g !== grp || split || z.pre.length) { if (n0 && out[out.length - 1] !== BL) out.push(BL); const q = g.split('#'); if (g.length > vw) { q.slice(0, -1).forEach(x => out.push(R(this.abbr(x, vw - 1) + '#', vw + 1) + '|')); out.push(R(this.abbr(q[q.length - 1], vw), vw) + ' |'); } else out.push(R(ix ? g : this.abbr(labOf(g), vw), vw) + ' |'); }
         out.push(...z.pre); put(z.lab, r); grp = g; split = z.pre.length > 0; n0++; continue; }
-      if (grp !== null || ix) { if (n0 && out[out.length - 1] !== BL) out.push(BL); } if (rank(r) === 3 && n0 && !list.slice(0, list.indexOf(r)).some(q => rank(q) === 3)) out.push(sep);
-      grp = ix ? '' : null; put(R(this.abbr(ps.length === 1 ? labOf(ps[0].v) : ix ? ps.map(p => this.fvName(p.v)).join('#') : r.k, vw), vw) + ' ', r); n0++; }
+      if ((grp !== null || ix) && !(vlab && r.k === '_cons')) { if (n0 && out[out.length - 1] !== BL) out.push(BL); } if (rank(r) === 3 && n0 && !list.slice(0, list.indexOf(r)).some(q => rank(q) === 3)) out.push(sep);
+      grp = ix ? '' : null; put(R(this.abbr(ps.length === 1 ? labOf(ps[0].v) : ix ? ps.map(p => this.fvName(p.v)).join('#') : labOf(r.k), vw), vw) + ' ', r); n0++; }
     const st = O.stats !== undefined ? O.stats : O.stat; if (st !== undefined && st !== true) { const keep = this._ceE, kl = this._ceLast, fst = O.stfmt === undefined ? fb : F('stfmt', g10); out.push(sep);
       const S = Ms.map(m => { this._ceE = m.e; this._ceLast = { kind: 'ce', cmd: m.e.cmd }; const o = this.cqEres(), k = this.ceIcDf(m.e); if (Number.isFinite(m.e.ll)) { o.aic = -2 * m.e.ll + 2 * k; o.bic = -2 * m.e.ll + Math.log(m.e.N) * k; } return o; }); this._ceE = keep; this._ceLast = kl;
       String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? k === 'N' ? g10(o[k]) : fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
@@ -20643,7 +20675,7 @@ class Component extends DCLogic {
     ev.head = [...(nGap ? ['', 'Number of gaps in sample = ' + nGap, 'note: computations for rho restarted at each gap.', ''] : []), ...(nolog ? [] : [...log, '']), ttl, '',
       H('      Source |       SS           df       MS   ', 'Number of obs', this.fmtN(nE)), H(top, 'F(' + dfM + ', ' + dfR + ')', Number.isFinite(F) ? F.toFixed(2) : '.'),
       H('       Model |' + R(ss(mss), 12) + R(dfM, 10) + R(ss(mss / dfM), 12), 'Prob > F', this.ctF4(this._E.pF(F, dfM, dfR))), H('    Residual |' + R(ss(fit.rss), 12) + R(dfR, 10) + R(ss(s2), 12), 'R-squared', this.ctF4(R2)),
-      H(top, 'Adj R-squared', this.ctF4(aR2)), H('       Total |' + R(ss(tss), 12) + R(nE - c, 10) + R(ss(tss / (nE - c)), 12), 'Root MSE', this.cqNum ? String(Number(Math.sqrt(s2).toPrecision(5))).replace(/^(-?)0\./, '$1.') : Math.sqrt(s2).toFixed(4)), ''];
+      H(top, 'Adj R-squared', this.ctF4(aR2)), H('       Total |' + R(ss(tss), 12) + R(nE - c, 10) + R(ss(tss / (nE - c)), 12), 'Root MSE', this.ceRmse(Math.sqrt(s2))), ''];
     ev.after = ['-------------+----------------------------------------------------------------', R('rho', 12) + ' |' + R(this.stataG(rho), 11)];
     ev.foot = ['Durbin–Watson statistic (original)    = ' + ev.dw0.toFixed(6), 'Durbin–Watson statistic (transformed) = ' + ev.dw.toFixed(6)];
     return this.ceFinish(s, ev, 'orcutt::cochrane.orcutt(lm(' + this.ctRName(D.dep) + ' ~ ' + this.ceRhs(D) + ', data = df))  # prais::prais_winsten for Prais–Winsten');
