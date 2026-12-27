@@ -9,3 +9,5 @@
 - hc2 (panel and larger clusters), mle (se of sigma_u at 0: numeric curvature): agree with R.
 - re sa: second witness = manual's SSR*_b uses the (unweighted) between estimates; console = hand formula to 12 digits (sa.R).
 - xtgee ar1 (force, gaps, pweights, robust, logit, poisson) = independent R version (gee.R) to 9 digits. Full-rank Wald: 63 numbers equal the published build to 12+ digits (wald.txt).
+- FIXED/ADDED: predict, pr and margins after xtlogit/xtprobit, re with a very large panel effect: 12 points miss the average (effects off by >50%): remark, with pa as the way out.
+- xtpcse ar1 with gaps (rho by pairs, b, pairwise and hetonly se), xtgls ar1 force unequal lengths (iid, het, igls), panels(correlated) with a singular matrix: equal the formulas written out in R (pcse.R, gls.R, glsc.R).
