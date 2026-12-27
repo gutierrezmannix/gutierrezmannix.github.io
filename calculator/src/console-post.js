@@ -639,7 +639,7 @@
       this.addDerivedCol(nm, { k: 'n', a: outs[k] }, L, 'gen'); if (this.cqSetType) this.cqSetType(nm, typ);
       if (miss) notes.push('(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)');
     });
-    if (xtRes) notes.push('(residuals is taken as ' + dep + ' - xb, the option ue; the residual of the observation without the panel effect is  predict ' + names[0] + ', e)');
+    if (xtRes) notes.push('(' + names[0] + ' is ' + dep + ' - xb, the option ue: it holds the effect of the panel;  predict ' + names[0] + ', e  gives the residual without it)');
     this.clearMemo();
     // build .154: arima's one-step predictions and residuals in R
     if (arP && /^\w+$/.test(e.depvar) && /^(xb|y|residuals|yresiduals)$/.test(st) && !O.structural && O.dynamic === undefined) return this.ceDone(s, notes.join('\n'), 'df$' + this.cdRq(names[0]) + ' <- ' + (/res/.test(st) ? '' : 'df$' + this.cdRq(e.depvar) + ' - ') + 'residuals(m)', 'predict ' + names.join(' '));
