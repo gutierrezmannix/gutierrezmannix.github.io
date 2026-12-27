@@ -1209,7 +1209,9 @@
     const vo = String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim(), rob = this.ceOptGet(sp.OL, 'robust', 1) === true || /^r(o(b(u(s(t)?)?)?)?)?$/i.test(vo) || sp.wt === 'pw';
     const clO = this.ceOptGet(sp.OL, 'cluster', 2); let cl = clO !== undefined && clO !== true ? String(clO).trim().split(/\s+/) : null;
     const vm = vo.match(/^cl(?:u(?:s(?:t(?:e(?:r)?)?)?)?)?\s+(.+)$/i); if (vm) cl = vm[1].trim().split(/\s+/);
-    if (/^opg$/i.test(vo)) { const M = this.ceMeat(scores, null).M; V = this.ceInvsym(M).inv; if (o.opgFactor) V = V.map(r => r.map(v => v * o.opgFactor)); vt = 'OPG'; vce = 'opg'; }
+    // build .158: a frequency weight is that many rows: the weight times u'u, not its square ([P] _robust)
+    const each = () => (sp.wt === 'fw' && D && D.w ? scores.map((u, i) => (D.w[i] > 0 ? Float64Array.from(u, v => v / Math.sqrt(D.w[i])) : u)) : scores);
+    if (/^opg$/i.test(vo)) { const M = this.ceMeat(each(), null).M; V = this.ceInvsym(M).inv; if (o.opgFactor) V = V.map(r => r.map(v => v * o.opgFactor)); vt = 'OPG'; vce = 'opg'; }
     else if (cl) {
       clv = cl.map(v => { const r = this.cxVarFind(v); if (!r) throw new Error('variable ' + v + ' not found'); return r; });
       const keysOf = cs => { const arrs = this.ceClusters(cs, D.rows); return D.rows.map((_, i) => arrs.map(a => a[i]).join('\u0001')); };
@@ -1220,7 +1222,7 @@
       for (let mk = 1; mk < (1 << m); mk++) { const S = clv.filter((_, j) => mk & (1 << j)), mt = this.ceMeat(scores, keysOf(S)), Gs = mt.G, c = o.clFactor(Gs, Math.min(...G)), sg = (S.length % 2) ? 1 : -1, Vs = this.ceSand(B, mt.M, c);
         for (let a = 0; a < k; a++) for (let b2 = 0; b2 < k; b2++) V[a][b2] += sg * Vs[a][b2]; }
       vt = 'Robust'; vce = 'cluster';
-    } else if (rob) { const mt = this.ceMeat(scores, null); V = this.ceSand(B, mt.M, o.robFactor); vt = 'Robust'; vce = 'robust'; }
+    } else if (rob) { const mt = this.ceMeat(each(), null); V = this.ceSand(B, mt.M, o.robFactor); vt = 'Robust'; vce = 'robust'; }
     else if (vo && !/^(oim|eim|ols|conventional)$/i.test(vo)) throw new Error('vce(' + vo + ') is not available here (oim, eim, robust, cluster var [var2 …], opg)');
     const o2 = { V, B, vce, vcetype: vt, G, clv, rank: iv.rank, on: iv.on }; if (!o.inner && clv && clv.length > 1) { const f = this.cePsd(V); if (f) Object.assign(o2, { V: f.V, pos: f.pos, lost: f.lost }); }
     return o2;

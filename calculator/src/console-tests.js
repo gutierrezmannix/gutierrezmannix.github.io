@@ -52,7 +52,7 @@
   ckRepeatedLog(d) {
     const r = this.ckRepeatedStats(d); if (r.err) throw new Error(r.err);
     const txt = this.ckRepeatedText(d, r), rr = '\n# the repeated-measures corrections (Greenhouse–Geisser, Huynh–Feldt):\nsummary(afex::aov_ez("' + d.subj + '", "' + d.y + '", df, within = "' + d.rv + '"))';
-    this.setState(st => { const L = (st.conLog || []).slice(); for (let i = L.length - 1; i >= Math.max(0, L.length - 4); i--) { if (/^anova\b/.test(String(L[i].stata || '').trim())) { L[i] = { ...L[i], tbl: String(L[i].tbl || '').replace(/\s+$/, '') + '\n\n' + txt + '\n', r: String(L[i].r || '') + rr, res: 'Repeated-measures ANOVA · ' + d.rv + ': F(' + r.df1 + ', ' + r.df2 + ') = ' + r.F.toFixed(2) }; return { conLog: L }; } } return null; });
+    this.setState(st => { const L = (st.conLog || []).slice(); for (let i = L.length - 1; i >= Math.max(0, L.length - 4); i--) { if (/^anova\b/.test(String(L[i].stata || '').trim())) { L[i] = { ...L[i], ck: undefined, tbl: String(L[i].tbl || '').replace(/\s+$/, '') + '\n\n' + txt + '\n', r: String(L[i].r || '') + rr, res: 'Repeated-measures ANOVA · ' + d.rv + ': F(' + r.df1 + ', ' + r.df2 + ') = ' + r.F.toFixed(2) }; return { conLog: L }; } } return null; });
     this._ckRepeated = r;
   }
 
@@ -773,7 +773,7 @@
       if (prev !== undefined && (fac ? prev !== z.v : prev !== '')) T.push(blank); if (fac && prev !== z.v) T.push(Rp(this.abbr(z.v, 12), 12) + ' |');
       T.push((fac ? Rp(this.abbr(num || !this.vlabel ? String(z.l) : this.vlabel(z.v, z.l), 11), 11) + '  |' : Rp(this.abbr(k, 12), 12) + ' |') + cells); prev = fac ? z.v : ''; }
     T.push(rule); if (!Object.keys(O).some(k => 'nolegend'.startsWith(k) && k.length >= 4)) T.push('Legend:', '  b - base level', '  e - empty cell', '  o - omitted', ...(D ? [] : ['  x - estimated']));
-    const L = E[0].L, sel = L.b.slice(1).map((v, j) => v !== 0 ? j : -1).filter(j => j >= 0), rr = (D && D.kind === 'postselection' ? this.crLassoPost(L) + '; ' : D && D.kind === 'standardized' ? 'b <- coef(m, s = ' + L.at + ')[, 1]; b <- c(b[-1] * apply(X, 2, function(x) sqrt(mean((x - mean(x))^2))), b[1])   # glmnet standardizes with the N divisor\n' : 'b <- coef(m, s = ' + L.at + ')[, 1]; ') + (D && D.eform ? 'exp(b[b != 0])' : D ? 'b[b != 0]' : 'names(b)[b != 0]');
+    const L = E[0].L, sel = L.b.slice(1).map((v, j) => v !== 0 ? j : -1).filter(j => j >= 0), rr = (D && D.kind === 'postselection' ? this.crLassoPost(L) + '\n' : D && D.kind === 'standardized' ? 'b <- coef(m, s = ' + L.at + ')[, 1]; b <- c(b[-1] * apply(X, 2, function(x) sqrt(mean((x - mean(x))^2))), b[1])   # glmnet standardizes with the N divisor\n' : 'b <- coef(m, s = ' + L.at + ')[, 1]; ') + (D && D.eform ? 'exp(b[b != 0])' : D ? 'b[b != 0]' : 'names(b)[b != 0]');
     this.pushLog({ t: 'stata', stata: s, r: rr, tbl: T.join('\n') + '\n', res: '' }); this.cdOk(s);
   }
   // an error with its own return code, shown as the command's error (_rc)
@@ -801,7 +801,7 @@
     this.pushLog({ t: 'stata', stata: s, r: (post ? this.crLassoPost(L) + '\n' : '') + 'df$' + this.cdRq(nm) + ' <- ' + (st === 'pr' ? 'plogis(' : '') + 'drop(cbind(1, Xf(df)) %*% ' + (post ? 'b)' : 'coef(m, s = ' + L.at + ')[, 1])') + (st === 'pr' ? ')' : '') + (P.ifs || P.inr ? '; df$' + this.cdRq(nm) + '[!(with(df, ' + (this.crCond(P.ifs, P.inr) || 'TRUE') + ') %in% TRUE)] <- NA' : ''), tbl: [note, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : ''].filter(Boolean).join('\n'), res: '' }); this.cdOk(s);
   }
   // ---------- lassogof [if] [in] [, over(varname) postselection] ([LASSO] lassogof): the fit of the last lasso's predictions,
-  // MSE and R-squared (linear) or deviance and deviance ratio (logit), in each sample of over() or in the estimation sample;
+  // MSE and R-squared (linear) or deviance and deviance ratio (logit), in each sample of over() or in all the data;
   // a row counts when the outcome and the selected covariates are there
   ckLassogof(s) {
     const P = this.cdSplit(s), O = P.O; let E; try { E = this.ckLassoGet(P); } catch (e) { return this.ckFailRc(s, e); }
@@ -815,7 +815,7 @@
     if (ov) { const ga = this.ceFac(ov).a, by = new Map();
       for (let i = 0; i < raw.n; i++) { if ((mk && !mk[i]) || !this.ceOk(ga[i]) || !ok(i)) continue; const g = ga[i]; if (!by.has(g)) by.set(g, []); by.get(g).push(i); }
       groups = [...by.keys()].sort((p, q) => typeof p === 'number' && typeof q === 'number' ? p - q : String(p) < String(q) ? -1 : 1).map(g => ({ lab: typeof g === 'number' && this.vlabel ? this.vlabel(ov, g) : String(g), rows: by.get(g) })); }
-    else groups = [{ lab: '', rows: mk ? Array.from({ length: raw.n }, (_, i) => i).filter(i => mk[i] && ok(i)) : L.rows.filter(ok) }];
+    else groups = [{ lab: '', rows: Array.from({ length: raw.n }, (_, i) => i).filter(i => (!mk || mk[i]) && ok(i)) }];   // build .158: without an if every row of the data, not only those the lasso was fitted to, as in Stata
     if (groups.every(g => !g.rows.length)) return 'no observations'; res.push({ k, L, sel, b, cols, ya, groups }); }
     const { L } = E[0], lg = L.fam === 'logit', sp = x => x > 30 ? x : Math.log1p(Math.exp(x));
     const gof = (rows, q) => { const { b, sel, cols, ya } = q, xb = rows.map(i => b[0] + sel.reduce((t, j, k) => t + b[k + 1] * cols[j](i), 0)), n = rows.length;
@@ -830,7 +830,7 @@
       if (!ov) T.push(r2, ...res.map(q => this.abbr(q.k === '.' ? 'active' : q.k, 12).padEnd(12) + ' |' + cells(q.groups[0], q))); else res.forEach(q => T.push(r2, (q.k === '.' ? 'active' : q.k).padEnd(lw) + ' |', ...q.groups.map(g => Rp(this.abbr(g.lab, 12), lw) + ' |' + cells(g, q)))); T.push(r1); }
     const yr = 'z[["' + L.y + '"]]', cd = P.ifs || P.inr ? this.crCond(P.ifs, P.inr) : '', vs = [...new Set([L.y, ...L.spec.map(z => z.v), ...(ov ? [ov] : [])])];
     const rr = [post ? this.crLassoPost(L) : 'b <- coef(m, s = ' + L.at + ')[, 1]', 'gof <- function(z) { p <- drop(cbind(1, Xf(z)) %*% b); y <- ' + (lg ? 'as.numeric(' + yr + ' != 0); D <- -2 * mean(y * p - log1p(exp(p))); m <- mean(y); c(Deviance = D, ratio = 1 - D / (-2 * (m * log(m) + (1 - m) * log(1 - m)))' : yr + '; c(MSE = mean((y - p)^2), R2 = 1 - sum((y - p)^2) / sum((y - mean(y))^2)') + ', Obs = length(y)) }',
-      cd || ov ? 'dd <- na.omit(' + (cd ? 'subset(df, ' + cd + ')' : 'df') + '[c(' + vs.map(v => JSON.stringify(v)).join(', ') + ')]); ' + (ov ? 't(sapply(split(dd, dd[["' + ov + '"]]), gof))' : 'gof(dd)') : 'gof(d)'].join('\n');
+      'dd <- na.omit(' + (cd ? 'subset(df, ' + cd + ')' : 'df') + '[c(' + vs.map(v => JSON.stringify(v)).join(', ') + ')]); ' + (ov ? 't(sapply(split(dd, dd[["' + ov + '"]]), gof))' : 'gof(dd)')].join('\n');
     this.pushLog({ t: 'stata', stata: s, r: rr, tbl: T.join('\n') + '\n', res: '' }); this.cdOk(s);
   }
   // ---------- mi set, mi register, mi impute, mi describe, mi estimate ([MI] mi set, mi impute chained, mi impute regress,

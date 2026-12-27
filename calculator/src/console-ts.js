@@ -208,7 +208,7 @@
     const r = Object.fromEntries('tdelta tmax tmin gaps imax imin panelvar'.split(' ').map(k => [k, undefined])), inM = this.ctIn(),   // build .156: in Stata's order (S6-stored:0)
       rng = v => { const a = this.numCore(v), z = [Infinity, -Infinity]; if (a) for (let i = 0; i < a.a.length; i++) { const x = a.a[i]; if (inM(i) && Number.isFinite(x)) { if (x < z[0]) z[0] = x; if (x > z[1]) z[1] = x; } } return z; };
     if (u) [r.imin, r.imax] = rng(u); if (t) { [r.tmin, r.tmax] = rng(t); r.tdelta = d; r.gaps = /, but with /.test(text) ? 1 : 0; } if (u) r.panelvar = u;
-    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['', '.']; Object.assign(r, { timevar: t, ...(U[0] ? { unit: U[0] } : {}), unit1: U[1], tsfmt: fmt || '%9.0g', tdeltas: this.ctUnit(fmt, d), tmaxs: this.ctFmtTime(r.tmax, fmt), tmins: this.ctFmtTime(r.tmin, fmt) }); }
+    if (t) { const k = this.ctKind(fmt), U = { '%tC': ['Clock', 'C'], '%tc': ['clock', 'c'], '%td': ['daily', 'd'], '%tw': ['weekly', 'w'], '%tm': ['monthly', 'm'], '%tq': ['quarterly', 'q'], '%th': ['halfyearly', 'h'], '%ty': ['yearly', 'y'] }[k] || ['', '.']; Object.assign(r, { timevar: t, ...(U[0] ? { unit: U[0] } : {}), unit1: U[1], tsfmt: fmt || this.cqStorage(t)[1], tdeltas: this.ctUnit(fmt, d), tmaxs: this.ctFmtTime(r.tmax, fmt), tmins: this.ctFmtTime(r.tmin, fmt) }); }
     if (u) r.balanced = (/\((strongly balanced|weakly balanced|unbalanced|balanced)\)/.exec(text) || ['', ''])[1]; this._cpR = r;
   }
   // words set in lines of at most w characters, the later lines indented
@@ -461,6 +461,12 @@
 
   // build .154: estat durbinalt, estat bgodfrey and estat archlm ([R] regress postestimation time series): the residuals on
   // the regressors and their own lags (missing first lags set to 0 unless nomiss0), a test for each order of lags()
+  // its R code: lmtest and FinTS where they give Stata's test, else the regression of the residuals written out
+  crSerial(w, lags, o) {
+    const one = lags.length === 1, K = one ? String(lags[0]) : 'k', all = t => one ? t : 'for (k in c(' + lags.join(', ') + ')) print(' + t + ')';
+    if (w === 'a') return all('FinTS::ArchTest(resid(m), lags = ' + K + ')'); if (w === 'b' && !o.small) return all('lmtest::bgtest(m, order = ' + K + (o.nomiss ? ', fill = NA' : '') + ')'); const F = o.small || o.rob;
+    return 'e <- unname(resid(m)); X <- model.matrix(m)\nfor (k in c(' + lags.join(', ') + ')) { L <- sapply(1:k, function(j) c(rep(' + (o.nomiss ? 'NA' : '0') + ', j), head(e, -j))); a <- lm(e ~ 0 + L + X); ' + (w === 'b' ? 'W <- nobs(a) * (1 - deviance(a) / sum(model.response(model.frame(a))^2))' : 'V <- ' + (o.rob ? 'sandwich::vcovHC(a, type = "HC1")' : 'vcov(a)') + '; W <- drop(coef(a)[1:k] %*% solve(V[1:k, 1:k], coef(a)[1:k]))') + '\n  print(c(lags = k, ' + (F ? 'F = W / k, p = pf(W / k, k, df.residual(a), lower.tail = FALSE)' : 'chi2 = W, p = pchisq(W, k, lower.tail = FALSE)') + ')) }   # the residuals on their own lags and the regressors';
+  }
   ctSerial(s, w) {
     const e = this.ceE(m => { throw new Error(m); }), name = { d: 'durbinalt', b: 'bgodfrey', a: 'archlm' }[w], ci = this.cxTopComma(s), OL = this.ceOptList(ci >= 0 ? s.slice(ci + 1) : ''), has = (f, n) => this.ceOptGet(OL, f, n) !== undefined;
     const ok = [['lags', 3], ...(w === 'a' ? [['force', 5]] : [['nomiss0', 6], ['small', 2]]), ...(w === 'd' ? [['robust', 1], ['force', 5]] : [])], bad = OL.find(o => !ok.some(([f, n]) => f.startsWith(o.k) && o.k.length >= n)); if (bad) throw new Error('option ' + bad.k + (bad.v === true ? '' : '()') + ' not allowed');
@@ -482,7 +488,7 @@
     }
     const F0 = res[0].F, bar = '-'.repeat(75), ttl = { d: 'Durbin\'s alternative test for autocorrelation', b: 'Breusch–Godfrey LM test for autocorrelation', a: 'LM test for autoregressive conditional heteroskedasticity (ARCH)' }[w];
     const out = ['', ttl, bar, F0 ? '    lags(p)  |          F                  df                 Prob > F' : '    lags(p)  |          chi2               df                 Prob > chi2', '-'.repeat(13) + '+' + '-'.repeat(61), ...res.map(q => R(q.p, 8) + '     |' + R(q.st.toFixed(3), 15) + (F0 ? '         (' + R(q.p, 3) + ',' + R(q.df2, 6) + ' )' + R(q.pv.toFixed(4), 19) : R(q.p, 16) + R(q.pv.toFixed(4), 25))), bar, w === 'a' ? '         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance' : ' '.repeat(24) + 'H0: no serial correlation'];
-    this._cpR = { N: rows.length, k, N_gaps: nGap }; return this.ceDone(s, out.join('\n'), w === 'b' ? 'lmtest::bgtest(m, order = ' + lags[0] + ')' : w === 'a' ? 'FinTS::ArchTest(resid(m), lags = ' + lags[0] + ')' : '# e <- resid(m); lm(e ~ lags of e + the regressors), and a Wald test of the lags', ttl);
+    this._cpR = { N: rows.length, k, N_gaps: nGap }; return this.ceDone(s, out.join('\n'), this.crSerial(w, lags, { small, rob, nomiss }), ttl);
   }
 
   // ---------- newey ----------
@@ -815,7 +821,7 @@
     const names = [...lagN, ...exo, ...(nocons ? [] : ['_cons'])], eqs = [], sum = [];
     fits.forEach((f, e) => {
       const s2 = Sig[e][e] * sc, se = f.inv.map((r, j) => Math.sqrt(r[j] * s2)), V = f.inv.map(r => r.map(v => v * s2));
-      const js = names.map((_, j) => j).filter(j => names[j] !== '_cons'), wa = this.ctWald(f.b, V, js), r2 = 1 - f.rss / f.tss, rmse = Math.sqrt(f.rss / (N - m));
+      const js = names.map((_, j) => j).filter(j => names[j] !== '_cons'), wa = this.ctWald(f.b, V, js), r2 = 1 - f.rss / (nocons ? rows.reduce((t, i) => t + ya[e][i] ** 2, 0) : f.tss), rmse = Math.sqrt(f.rss / (N - m));
       eqs.push({ name: Y[e].replace('.', '_'), items: this.ctItems(names, f.b, se) });   // build .154: D.y is the equation D_y
       sum.push(this.abbr(Y[e].replace('.', '_'), 16).padEnd(16) + R(m, 7) + R(this.ctG(rmse, 7), 12) + R(r2.toFixed(4), 9) + R(this.ctG(small ? wa.W / wa.q : wa.W, 8), 11) + R(this.ctF4(small ? this._E.pF(wa.W / wa.q, wa.q, dfR) : this._E.pChi2(wa.W, wa.q)), 9));
     });

@@ -143,6 +143,18 @@ export function compareLayout(stataText, calcText) {
   const left = [], digits = []; for (const a of stata) { const h = shape(a), j = B.findIndex((b, i) => !used[i] && shape(b) === h); if (j >= 0) { used[j] = 1; digits.push([a, B[j]]); } else left.push(a); }
   return { n: A.length, stata: left, digits, calc: B.filter((_, i) => !used[i]) };
 }
+// build .158: the numbers of those lines, for the lines compareText does not read (a second "Prob > chi2 =" of an output,
+// tables without a |): Stata's numbers that the calculator's line does not have. Two e() lines of different names are not a pair
+const nums = s => (s.match(/[-+]?(?:\d[\d,]*\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || []).map(x => x.replace(/,(?=\d{3})/g, ''));
+export function compareDigits(digits, bad) {
+  const seen = new Set(bad.map(b => String(b.stata))), out = [];
+  for (const [a, b] of digits) {
+    if (/^\s*[a-z]+\([\w]+\)\s+=/i.test(a) && a.split('=')[0] !== b.split('=')[0]) continue;
+    const x = nums(a), y = nums(b); if (x.length !== y.length) continue;
+    x.forEach((v, j) => { const p = v.replace(/^([-+]?)0(?=\.)/, '$1'); if (!V.same(y[j], v) && !seen.has(v) && !seen.has(p)) out.push({ where: 'line "' + a.trim().slice(0, 40) + '"', stata: v, calc: y[j] }); });
+  }
+  return out;
+}
 export function loadRun(dir) {
   const f = n => [path.join(dir + n), path.join(dir + n + '.gz')].find(fs.existsSync);
   return { results: readStataResults(gz(f('.results.txt'))), blocks: logBlocks(gz(f('.log'))) };
@@ -172,6 +184,7 @@ export async function compareCase(cs, run) {
     if (!skip && !stErr && blk != null) {
       if (!r.error) step.printed = compareText(blk, r.text || '');
       if (!r.error) step.layout = compareLayout(blk, (r.added || []).map(d => V.logText(c, d)).join('\n') + '\n' + (r.notes || ''));   // the notes hold by-group headers
+      if (step.layout && step.printed) { const bad = compareDigits(step.layout.digits, step.printed.bad); step.printed.bad.push(...bad); step.printed.n += bad.length; }   // build .158
       // full precision: e(b) and the standard errors where the calculator keeps e() for this step
       const sb = st.filter(x => x.kind === 'b'); let e = null; try { e = c.ceE ? c.ceE() : null; } catch (er) { e = null; }
       if (sb.length && e && e.cols && e.b && !r.error) {
