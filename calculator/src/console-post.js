@@ -916,7 +916,7 @@
       const L = o.results.filter(q => q.dd.v === v); if (!L.length) continue; const eq = t => { if (body.length) body.push(sep); body.push(ab(t, W).padEnd(W) + ' |'); };
       if (L[0].dd.c) { eq(v); byTerm(L); continue; }
       eq(this.fvName(v, L[0].dd.base)); body[body.length - 1] += '  (base outcome)'; for (const c of [...new Set(L.map(q => q.dd.L))]) { eq(this.fvName(v, c)); byTerm(L.filter(q => q.dd.L === c)); } }
-    const tail = dyd && o.dlist.some(d => !d.c) ? ['Note: dy/dx for factor levels is the discrete change from the base level.'] : [];
+    const tail = dyd && o.dlist.some(d => !d.c) ? ['Note: dy/dx for factor levels is the discrete change from the base level.'] : []; if (e.mg && e.mg.few && P1.some(p => p.stat === 'pr') && e.mg.few()) tail.push(e.mg.few());
     return [...out, '', line, BL + '            Delta-method', BL + head + '   std. err.      ' + st + '    P>|' + st + '|     [' + o.lvl + '% conf. interval]', sep, ...body, line, ...tail].join('\n');
   }
 

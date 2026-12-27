@@ -18,6 +18,7 @@ function strong(seed, sd) {
   for (let g = 1; g <= 40; g++) { const a = sd * z(); for (let t = 1; t <= 5; t++) { const x = z().toFixed(3), e = 0.6 * x + a, m = Math.exp(Math.min(6, 0.5 * e)); let n = 0, f = Math.exp(-m), p = f; const q = u(); while (q > f && n < 900) { n++; p *= m / n; f += p; } L.push([g, t, x, n, u() < 1 / (1 + Math.exp(-e)) ? 1 : 0].join(',')); } }
   return L.join('\n') + '\n';
 }
+const ABS = { reg: 'F(9, 41) = 5.40, Prob > F = 0.0001', yr: 'F(11, 36) = 5.95, Prob > F = 0.0000', both: 'F(9, 36) = 6.27, Prob > F = 0.0000' };
 const STRONG = strong(4711, 5), HUGE = strong(1905, 12); await dump('strong', STRONG); await dump('huge', HUGE);
 
 // R: the integral over each panel's effect on a grid of 20001 points, maximized with optim()
@@ -31,4 +32,22 @@ test('a panel effect too large for the integration points: the maximum of the in
   for (const [m, ll, b, sg] of [['xtlogit', -43.842805875, 1.441865506, 27.157199961], ['xtprobit', -43.857297646, 0.816691806, 15.208513902]]) {
     const t = await ok(c, m + ' b x'); near(await val(c, 'e(ll)'), ll, 1e-7, m + ' ll'); near(await val(c, '_b[x]'), b, 1e-5, m + ' x'); near(await val(c, 'e(sigma_u)'), sg, 1e-4, m + ' sigma_u'); assert.match(t, /\(with 12 integration points no maximum is found: too few for a panel effect/);
   }
+});
+
+test('averaged probabilities over a very large panel effect: predict and margins say that the points miss them', async () => {
+  const c = await load(HUGE); await ok(c, 'xtset id t'); await ok(c, 'xtlogit b x'); const t = await ok(c, 'margins, dydx(x)'), m = t.match(/effects\s+on\s+them\s+by\s+(\d+)\s+percent/); assert.ok(m && Number(m[1]) > 50, t);
+  assert.match(await ok(c, 'predict p, pr'), /\(using 12 quadrature points\)\n\(with a panel effect this large/);
+  await ok(c, 'gen near = x > 0 & t < 4'); const d = await load(STRONG); await ok(d, 'xtset id t'); await ok(d, 'gen y = x + t/3 > .8'); await ok(d, 'xtlogit y t'); assert.doesNotMatch(await ok(d, 'margins, dydx(t)'), /panel effect/);
+});
+
+test('few integration points and no panel effect: the zero variance is not called a large one', async () => {
+  const { u, z } = lcg(77), L = ['id,t,x,b']; for (let g = 1; g <= 40; g++) for (let t = 1; t <= 5; t++) { const x = z().toFixed(3); L.push([g, t, x, u() < 1 / (1 + Math.exp(-0.8 * x)) ? 1 : 0].join(',')); }
+  const c = await load(L.join('\n') + '\n'); await ok(c, 'xtset id t'); for (const m of ['xtlogit b x, re intpoints(7)', 'xtprobit b x, re intpoints(5)', 'xtlogit b x']) assert.doesNotMatch(await ok(c, m), /integration points (are|no)|no maximum/);
+});
+
+// R: anova() of the two regressions with indicators; the panel effects of reg are given by those of id
+test('absorb(): the test with the absorbed variables in both models, and degrees of freedom counted twice', async () => {
+  const { z } = lcg(909), L = ['id,yr,reg,x,y']; for (let g = 1; g <= 12; g++) { const a = z(); for (let t = 1; t <= 3 + g % 4; t++) { const x = z().toFixed(3); L.push([g, 2000 + t, 1 + g % 3, x, (1 + 0.5 * x + a + 0.2 * t + z()).toFixed(3)].join(',')); } }
+  const c = await load(await dump('absorb', L.join('\n') + '\n')); await ok(c, 'xtset id yr');
+  for (const [v, f] of [['reg', ABS.reg], ['yr', ABS.yr], ['yr reg', ABS.both]]) { const t = (await ok(c, 'xtreg y x, fe absorb(' + v + ')')).replace(/\s+/g, ' '); assert.ok(t.includes(f), v + ': ' + t.slice(-600)); assert.equal(/freedom are taken twice/.test(t), v !== 'yr', v); }
 });
