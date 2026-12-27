@@ -116,7 +116,7 @@ test('r() and e(): what an estimation command leaves, xtset, and the names the m
 test('predict and margins refuse what the manual refuses, in Stata\'s words', async () => {
   const c = await fresh(); await ok(c, 'generate byte hi = y > 1.5'); await ok(c, 'xtreg y x w, fe');
   assert.match(await ok(c, 'predict rr1, residuals'), /the option ue/); await no(c, 'predict r1, U', /^option U not allowed/, 198); await no(c, 'predict r1, foo', /^option foo not allowed$/, 198); await no(c, 'predict', /new variable name/, 100); await no(c, 'margins, predict(u)', /^prediction is a function of possibly stochastic quantities other than e\(b\)/, 498); await no(c, 'margins, predict(foo)', /^option foo not allowed/, 198);
-  await ok(c, 'xtreg y x i.region, re'); await no(c, 'estat ic', /^likelihood information not found in last estimation results/, 321); await no(c, 'margins r.region', /contrasts are not available/, 198);
+  await ok(c, 'xtreg y x i.region, re'); await no(c, 'estat ic', /^likelihood information not found in last estimation results/, 321); assert.match(await ok(c, 'margins r.region'), /^Contrasts of predictive margins/);
   await ok(c, 'xtgee y x, nolog'); await no(c, 'predict r1, u', /^option u not allowed/, 198); assert.match(await ok(c, 'estat wcor, c'), /Error structure: exchangeable/); await ok(c, 'xtpcse y x, het'); await no(c, 'predict r1, residuals', /^option residuals not allowed/, 198); await ok(c, 'xtlogit hi x'); await no(c, 'predict r1, mu', /^option mu not allowed/, 198);
 });
 

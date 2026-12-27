@@ -197,7 +197,7 @@
     const lv=Math.round(Number(h.level)*1000)/10,reml=!!Number(h.reml),dash='-'.repeat(78);
     // the header: the left column and Stata's right column (its values share one width)
     const right=[['Number of obs',N(h.N)],['Number of groups',N(h.G)],['Obs per group:',null],['             min',N(h.Tmin)],['             avg',Number(h.Tavg).toFixed(1)],['             max',N(h.Tmax)],['Wald chi2('+h.waldDf+')',Number.isFinite(Number(h.wald))?Number(h.wald).toFixed(2):'.'],['Prob > chi2',f4(Number(h.waldP))]];
-    const w=Math.max(...right.filter(r=>r[1]!=null).map(r=>r[1].length)),col=78-(18+w+1),ll=String(Number(Number(h.ll).toPrecision(8))).replace(/^(-?)0\./,'$1.');
+    const w=Math.max(...right.filter(r=>r[1]!=null).map(r=>r[1].length)),col=78-(18+w+1),ll=String(Number(Number(h.ll).toPrecision(8))).replace(/^(-?)0\./,'$1.').padStart(reml?0:10);
     const left=['Mixed-effects '+(reml?'REML':'ML')+' regression','Group variable: '+nm(h.groupvar),'','','','','',(reml?'Log restricted-likelihood = ':'Log likelihood = ')+ll];
     const out=left.map((l,i)=>{const [k,v]=right[i];return l.padEnd(col)+(v==null?k:k.padEnd(17)+'='+R(v,w+1));});
     // the fixed effects: Stata's factor blocks (asCoefRows); the table is one column wider with an unstructured REML fit
@@ -287,8 +287,8 @@
   // build .156: a line over the Stata code of a page whose model Stata would fit without one of the predictors (a year beside its square)
   asNear(packet,st,ifs){const m=/^(?:quietly )?(probit|logit|ologit|oprobit|mlogit|poisson|nbreg|glm|mixed|melogit|mepoisson|menbreg|stcox|streg|xtlogit|xtprobit|xtpoisson|xtgee|xtreg(?=.*, re\b))\s/m.exec(st||''),f=packet.fields||{},pk=f.predictors||[],D0=packet.data||{};
     if(!m||this._cpEngBusy||!this._raw||!this.ceDesign||pk.filter(k=>D0[k]&&D0[k].type!=='categorical').length<2)return '';
-    try{const nm=k=>D0[k]?.name||k,toks=pk.map(k=>(D0[k]&&D0[k].type==='categorical'?'i.':'')+nm(k)),y=(f.y||[]).map(nm)[0]||toks[0],D=this.ceDesign({toks:[y,...toks],ifs:ifs||'',inm:null,wt:'',wv:'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}),z=D.near.length?D.near:D.close;
-      return z.length?'* Stata\'s '+m[1]+(D.near.length?' leaves out ':' may leave out ')+z.join(', ')+' here (nearly collinear with the predictors before it); the page keeps it. To keep it in Stata, centre the variable first: subtract its mean\n':'';}catch(e){return '';}}
+    try{const nm=k=>D0[k]?.name||k,toks=pk.map(k=>(D0[k]&&D0[k].type==='categorical'?'i.':'')+nm(k)),y=(f.y||[]).map(nm)[0]||toks[0],D=this.ceDesign({toks:[y,...toks],ifs:ifs||'',inm:null,wt:'',wv:'',OL:[],opt:''},{rm:true,cons:true,ycodes:true}),z=D.near;
+      return z.length?'* Stata\'s '+m[1]+' leaves out '+z.join(', ')+' here (nearly collinear with the predictors before it); the page keeps it. To keep it in Stata, centre the variable first: subtract its mean\n':'';}catch(e){return '';}}
   stIfLines(st,ex){if(!st||!ex)return st;if(/^preserve\nkeep if !missing\(/m.test(st))return st.replace(/^keep if !missing\(/m,()=>'keep if '+ex+' & !missing(');   // build .151: the subgroup is kept once, then everything runs on it
     const skip=/^(\*|\/\/|\s|\}|encode|decode|gen|generate|egen|replace|xtset|tsset|stset|svyset|mi set|mi register|rotate|estat|lassocoef|label|rename|drop|keep|sort|markout|set |tempfile|preserve|restore|use |save |merge|append|reshape|fvset|ssc|predict|margins|test |pwcompare|foreach|forvalues|capture|quietly|local|cluster generate|ttesti|prtesti|bitesti|mcci|tabi|csi|cci|power |ciwidth |scalar |display )/;
     return String(st).split('\n').map(line=>{if(!line.trim()||skip.test(line))return line;const m=line.match(/^((?:bootstrap|mi estimate|svy|statsby|jackknife|permute)\b[^:]*:\s*)/),pre=m?m[1]:'',body=m?line.slice(pre.length):line;
@@ -679,7 +679,7 @@
       if(cons){if(after===true)blank();L.push(row(R('_cons',W),cons));}}   // build .154: no blank line between a one-level factor and _cons
     if(Mo.cuts&&Mo.cuts.length){L.push('-'.repeat(W+1)+'+'+'-'.repeat(64));Mo.cuts.forEach((c,i)=>L.push(R('/cut'+(i+1),W)+' |'+R(G(c.b),11)+R(G(c.se),11)+R('',17)+R(G(c.b-crit*c.se),13)+R(G(c.b+crit*c.se),12)));}
     L.push('-'.repeat(TW));
-    {const q=this.regNear(d),z=q.out.length?q.out:q.may;if(z.length)L.push('Note: Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+(q.out.length?' leaves out ':' may leave out ')+z.slice(0,2).join(', ')+(z.length>2?' and others':'')+' as collinear.','      To have it there too, centre the variable first (subtract its mean).');}   // build .156
+    {const z=this.regNear(d);if(z.length)L.push('Note: Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+' leaves out '+z.slice(0,2).join(', ')+(z.length>2?' and others':'')+' as collinear.','      To have it there too, centre the variable first (subtract its mean).');}   // build .156
     if(ef&&d.m==='ologit')L.push('Note: Estimates are transformed only in the first equation to odds ratios.');   // build .154
     if(ef&&cons&&d.m!=='ologit')L.push('Note: _cons estimates baseline '+(d.m==='poisson'?'incidence rate.':'odds.'));   // as Stata 17+
     return L.join('\n');}
@@ -703,10 +703,10 @@
   // Stata needs numbers for factor variables (text variables are encoded first); R's clustered vcov needs rows
   // with an observed cluster; classical lm / glm print the coeftest() table.
   // build .156: the terms of this page's logit, ologit or poisson that Stata's own command leaves out as nearly collinear (a calendar year and
-  // its square: ceRmcoll in src/console-post.js), which the page keeps (out), and those it may leave out (may)
-  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign)return {out:[],may:[]};const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return {out:[],may:[]};
-    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v={out:[],may:[]};
-    try{const D=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true});v={out:D.near,may:D.close};}catch(e){}this._regNear={k,v};return v;}
+  // its square: ceRmcoll in src/console-post.js), which the page keeps
+  regNear(d){if(!/^(logistic|ologit|poisson)$/.test(d.m)||!this._raw||!this.ceDesign)return [];const nm=v=>this._raw.names.includes(v),ix=(d.ix||[]).filter(p=>nm(p.a)&&nm(p.b));if(!ix.length&&d.xs.filter(x=>!x.c).length<2)return [];
+    const toks=[d.y,...d.xs.filter(x=>nm(x.n)).map(x=>(x.c?'i.':'')+x.n),...ix.map(p=>(p.ca?'i.':'c.')+p.a+'#'+(p.cb?'i.':'c.')+p.b)],k=toks.join(' ')+'|'+(d.w||'')+'|'+this.ceDataSig();if(this._regNear&&this._regNear.k===k)return this._regNear.v;let v=[];
+    try{const D=this.ceDesign({toks,ifs:'',inm:null,wt:d.w?'pw':'',wv:d.w||'',OL:[],opt:''},{rm:true,cons:true,ycodes:true});v=D.near;}catch(e){}this._regNear={k,v};return v;}
   regFix(s,d,dial){if(d.t!=='reg'||!s)return s;
     // A logistic outcome that is not coded 0/1 (text such as "sí"/"no", or codes such as 1/2) is recoded so the value the
     // page models is 1: Stata's logit needs 0/1 and R's glm(binomial) rejects text and 1/2.
@@ -715,7 +715,7 @@
       if(one){const nv=d.y.slice(0,30)+'_1';pre.push('capture drop '+nv,'generate byte '+nv+' = ('+d.y+' == '+lit+') if !missing('+d.y+')');s=s.replace(new RegExp('\\blogit '+esc(d.y)+'(?![\\w])','g'),'logit '+nv);}
       const str=[...d.xs.filter(x=>x.c).map(x=>x.n),...(d.ix||[]).flatMap(p=>[p.ca?p.a:null,p.cb?p.b:null]).filter(Boolean)].filter((v,i,a)=>a.indexOf(v)===i).map(v=>[v,this.stEnc(v)]).filter(([v,e])=>e.v!==v);
       if(str.length){str.forEach(([,e])=>pre.push(...e.pre));s=str.reduce((t,[v,e])=>t.replace(new RegExp('\\bi\\.'+esc(v)+'\\b','g'),'i.'+e.v),s);}
-      const q=this.regNear(d),z=q.out.length?q.out:q.may;if(z.length)pre.unshift('* Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+(q.out.length?' leaves out ':' may leave out ')+z.join(', ')+' here (nearly collinear with the terms before it); the page keeps it. To keep it in Stata, centre the variable first: subtract its mean');
+      const z=this.regNear(d);if(z.length)pre.unshift('* Stata\'s '+({logistic:'logit',ologit:'ologit',poisson:'poisson'})[d.m]+' leaves out '+z.join(', ')+' here (nearly collinear with the terms before it); the page keeps it. To keep it in Stata, centre the variable first: subtract its mean');
       return pre.length?pre.join('\n')+'\n'+s:s;}
     if(one)s=s.replace(new RegExp('\\(\\s*'+esc(d.y)+' ~','g'),'(I('+d.y+' == '+lit+') ~');
     if(d.vce&&d.vce.type==='cluster')s=s.replace(/data = (df|sub)\b/,(m,x)=>'data = subset('+x+', !is.na('+d.vce.cl+'))');

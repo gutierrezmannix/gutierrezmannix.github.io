@@ -8,7 +8,7 @@ breaks a result is caught before it is published.
 |---|---|---|---|
 | 1. Distributions | 1,227 values computed to 40+ digits (mpmath) | every p-value, critical value and confidence interval | 10.5–15 correct digits |
 | 2. NIST StRD | values certified to 15 digits by the U.S. National Institute of Standards and Technology | descriptives, ANOVA, linear regression | at the level of R, ahead on several datasets |
-| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 226 of 228 runnable examples match every printed number (8,549 numbers); 2 differ by design; 81 need commands not available yet |
+| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 229 of 231 runnable examples match every printed number (8,758 numbers); 2 differ by design; 81 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
 | 6. Stata 19 itself | the same 715 commands run in a licensed Stata 19 (four runs), every printed number and every stored result kept | every validation case, the SEM examples, the robustness cases, the regression diagnostics and the time-series commands | 10,730 of 11,209 printed numbers match to Stata's last digit (build .138); the other 479 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
@@ -86,12 +86,12 @@ in the calculator's console, as a student would, and compares every number print
 | Area | Manual | Cases | Match every number | Known difference | Not available yet | Numbers checked |
 |---|---|---|---|---|---|---|
 | Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion, permute | 102 | 64 | – | 38 | 1,203 |
-| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, tpoisson, tnbreg, zip, zinb, glm, hausman, margins, test, lincom, estat ic, regression diagnostics, roctab, brier; [MV] cluster generate | 86 | 79 | 2 | 5 | 3,249 |
+| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, tpoisson, tnbreg, zip, zinb, glm, hausman, margins, margins with contrasts, test, lincom, estat ic, regression diagnostics, roctab, brier; [MV] cluster generate | 89 | 82 | 2 | 5 | 3,458 |
 | Mixed models | [ME] mixed, melogit | 20 | 5 | – | 15 | 172 |
 | Panel data | [XT] xtreg, xtsum, xttab, xttrans, xtdescribe, xtpcse, xtgls, xtlogit, xtprobit, xtpoisson, xtgee and their postestimation; [R] clogit, hausman | 59 | 58 | – | 1 | 3,120 |
 | Survival | [ST] stset, sts, stcox, streg | 31 | 13 | – | 18 | 491 |
 | Survey | [SVY] svyset, svy estimation | 11 | 7 | – | 4 | 314 |
-| **Total** | | **309** | **226** | **2** | **81** | **8,549** |
+| **Total** | | **312** | **229** | **2** | **81** | **8,758** |
 
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
@@ -260,6 +260,34 @@ The standard errors of `melogit` and `mepoisson` come from wide, extrapolated di
 steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
 computation in 40-digit arithmetic.
 
+### Build .157: part 7 in Stata 19
+
+Part 7 (`gm26_certify_part7.do`) was run in Stata 19 on 26 December 2026: 22 cases, 195 steps on invented countries. The log and the results are in
+`tests/stata-cert/results/` (the path of the computer taken out).
+
+| | Build .156 | Build .157 |
+|---|---|---|
+| Steps that agree in every number and line (of 195) | 132 | 158 |
+| Printed numbers that differ | 289 | 99 |
+| Lines laid out or worded differently | 107 | 36 |
+| Steps refused here that Stata runs | 15 | 6 |
+| Steps run here that Stata refuses | 3 | 1 |
+
+This part was written to probe the places where the two programs were most likely to part, so its share of differences is larger than that of part 6.
+The 37 steps that differ are listed in `known-differences.json` (`part7`), each with its reason, and `tests/stata-cert-part7.test.mjs` fails on any other:
+
+- predictors that nearly repeat each other and are kept by both programs: their coefficients carry each program's rounding;
+- four fits of a made-up panel with an enormous panel effect, where 12 integration points are too few; the console says so under the table;
+- `xtreg, mle` and two other models, where Stata stops a little before the maximum (with a tight `tolerance()` it prints the console's numbers);
+- digits from the 12th on of stored results; values Stata leaves in `e()` from an earlier command;
+- commands refused here: `_rmcoll`, `trace` and `hessian`, `contrast i(2/3).x`, and `xtgls, igls` with more panels than periods, which does not converge in Stata.
+
+**When a predictor is left out.** Stata's `_rmcoll` compares what is left of a predictor with its raw sum of squares, not with its variance, and leaves it out
+under 1e-9. The loops of part 7 bracket the limit (`S7-collin-shift`, `S7-collin-cmds`), and the rule gives Stata's choice in every one of their fits.
+
+**Contrasts of margins** were compared with the examples of [R] margins, contrast (three cases, 209 printed numbers) and, on other data, with
+`marginaleffects` 1.0.0 in R and with the delta method written out (`tests/part7-7a.test.mjs`).
+
 ### Build .156: part 6 in Stata 19
 
 Part 6 (`gm26_certify_part6.do`) was run in Stata 19 on 23 December 2026: 84 cases, 651 commands on 15 invented countries and on the
@@ -294,7 +322,7 @@ points that stop moving when the likelihood changes by less than a millionth, an
 `xtpoisson, normal` with large counts (log likelihood -420.98 where `glmer` and a direct integral give -392.49), now corrected.
 Not checked independently: unstructured correlations that are not positive definite, `np1`, `iweights`.
 
-Some of these rules rest on one or two examples. Part 7 of the pack (`make-pack.mjs <folder> --part7`) asks Stata about them.
+Some of these rules rested on one or two examples. Part 7 of the pack asked Stata about them (build .157, above).
 
 ### Build .155: panel data
 

@@ -209,6 +209,57 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .157 — what Stata 19 answered to the last check pack
+
+Part 7 of the check pack was run in Stata 19 on 26 December 2026: 22 cases, 195 steps. It asked about the rules of build .156 that rested on
+one example. Most of them held; these did not.
+
+**Results of build .156 that were not Stata's, corrected**
+
+| Command | What was off |
+|---|---|
+| `logit`, `xtreg` and the others that check for collinear predictors | the rule is now known exactly: a predictor goes when what is left of it, once the others are taken out, is under a billionth (1e-9) of its own sum of squares |
+| `2.region 3.region`, levels typed one by one | Stata reads them together, as `i(2 3).region`: level 2 becomes the comparison group and has no coefficient (see below) |
+| `xtpoisson` (gamma effects) with `vce(cluster region)` | the score of each cluster: standard errors |
+| `xtreg, cre vce(cluster region)` with few clusters | which constraints of the tests are dropped, and their degrees of freedom |
+| `predict, ue` after `xtreg, fe absorb()` | held the absorbed effects as well; it is u + e |
+| `xtgls, panels(correlated)` with `i.year` | which of two equal constraints is dropped in the model test |
+| `xtdescribe, width()` | how many years share a column |
+
+**Levels typed one by one.** To compare regions 2 and 3 with region 1, write `i.region`, or `1b.region 2.region 3.region`. With `2.region 3.region`
+alone, Stata compares region 3 with regions 1 and 2 together, without a word, and so does the console.
+
+**Year and its square.** The table of build .156 below is settled: over up to 41 years the square is left out, over 42 and more it stays, and a trend for each group
+(`i.treated##c.year`) stays. The line "Stata may leave it out" is gone. To keep the square, centre the year first, as the note says.
+
+**New: contrasts of margins.** The predicted values can be compared, not only the coefficients:
+
+| Command | What it compares |
+|---|---|
+| `margins r.region` | each region with the base, in the units of the outcome (for a logit, probabilities) |
+| `margins r.region, over(sex)` | the same, separately for men and women |
+| `margins r.region, over(r.sex)` | whether these differences differ between men and women |
+| `margins r.region, at(age=(20 40 60))` | each region with the base at three ages |
+| `margins r.region, at(age=(20 60)) contrast(atcontrast(r))` | whether the differences change with age |
+| `margins, at(age=(20 40 60)) contrast(atcontrast(r))` | the ages with one another |
+| `margins region, contrast` | one joint test of all regions |
+
+After `ologit` and `mlogit` every outcome has its own contrasts. The other operators of `contrast` work too (`a.` `ar.` `g.` `h.` `j.` `p.` `q.`, `rb3.`), as do `contrast(effects)`, `nowald`, `overall`, `overjoint`, `atjoint`
+and `predictjoint`.
+`marginsplot` draws the contrasts, and the R code gives them with `marginaleffects::avg_predictions()`. Not available, each refused by name:
+`contrast(marginswithin)`, `mcompare()`, the weighted operators (`gw.` …), `dydx()` with an operator, and contrasts of margins after `svy:`.
+
+**Also new**
+
+- `xtreg, fe absorb() dfabsorb`; `xtreg, mle` with `tolerance()`, `ltolerance()` and `nrtolerance()`.
+- `xtpcse` with `aweights` and `correlation()`, and with `iweights`; `xtgls` with `aweights` (`panels(iid)` and `panels(heteroskedastic)`).
+- `matrix list e(beta)` after `xtpcse` and `xtreg, be`: standardized coefficients.
+- `poisson` with an outcome that is no count prints Stata's note. `trace`, `gradient` and `hessian` get an answer: they only print the steps.
+- `estimates table` heads the rows of each equation; `varlabel` needs a value label for every level, as in Stata.
+
+**Where the numbers still differ.** `xtreg, mle` stops one step before the maximum in Stata. With `tolerance(1e-10) ltolerance(1e-12) nrtolerance(1e-12)`
+Stata prints the numbers the console prints without them. `VALIDATION.md` lists the rest.
+
 ## Build .156 — the panel commands against 651 commands run in Stata 19
 
 Part 6 of the check pack was run in Stata 19 on 23 December 2026: 84 cases, 651 commands. The console now agrees with it, step by
@@ -240,14 +291,14 @@ that go through the same check in Stata: `logistic`, `poisson`, `glm`, `ologit`,
 
 | Terms | The console |
 |---|---|
-| year and its square, up to about 40 years | leaves the square out, with Stata's note |
-| the same over 50 years and more | keeps it, with a line: Stata may leave it out |
-| `i.treated##c.year`, a trend for each group | keeps it, with the same line |
-| age, a 0–100 thermometer, income, population, their logs, each with its square | keeps it, no line |
+| year and its square, up to 41 years | leaves the square out, with Stata's note |
+| the same over 42 years and more | keeps it |
+| `i.treated##c.year`, a trend for each group | keeps it |
+| age, a 0–100 thermometer, income, population, their logs, each with its square | keeps it |
 
 To keep the square in Stata too, centre the year first: `generate t = year - 2008`, then `c.t##c.t`. The line under the table gives this command with
-the right year. The Regression page and the pages of the Tests menu keep the term, and their Stata code says what Stata may do. Two rules fit what
-the run showed, and they disagree only in the middle rows of the table; the console leaves a term out where both say so. Part 7 of the check pack asks Stata.
+the right year. The Regression page and the pages of the Tests menu keep the term, and their Stata code says when Stata leaves
+it out. (The table was corrected in build .157, once Stata's rule was known.)
 
 **New**
 
@@ -284,8 +335,7 @@ value labels (split at `#`, in a column of 13 letters), notes about empty cells,
 `mixed`, `mlogit` and `nbreg` in a few models: Stata stops a little before the maximum. Two-way clusters with a year and its square:
 the errors are rounding noise in Stata and 0 here, and a line says so.
 
-**Not available, each refused by name:** `vce(bootstrap)`, `vce(jackknife)`; `dfabsorb`; `xtpcse` with weights and `correlation()`; `xtgls` with weights;
-`contrast` with another term as denominator, or after `svy:`; and what build .155 lists, but for `absorb()`, the `aweights` of `xtpcse`, the
+**Not available, each refused by name:** `vce(bootstrap)`, `vce(jackknife)`; `contrast` with another term as denominator, or after `svy:`; and what build .155 lists, but for `absorb()`, the `aweights` of `xtpcse`, the
 `iweights` of the random-effects models and `xtgls, corr(ar1)` with unequal lengths, which work now.
 
 **Correction to the page (26 December):** in the Data editor the cell clicked is edited in its own place. A style for the outline had moved it

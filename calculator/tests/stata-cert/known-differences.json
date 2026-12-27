@@ -218,5 +218,64 @@
   },
   "refused": {},
   "accepted": {}
+ },
+ "part7": {
+  "why": "The Stata 19 run of part 7 (26 December 2026), step by step, as for part 6. tests/stata-cert-part7.test.mjs fails on a difference that is not here, and on one listed here that is gone.",
+  "numbers": {
+   "S7-absorb:4": "Stata's own predict e after xtreg, fe absorb() stopped with \"convergence not achieved\": its residuals do not add up to 0 within the panels and regions, the calculator's do.",
+   "S7-mle:1": "Convergence: Stata takes the information matrix one Newton step before the maximum. With tolerance(1e-10) ltolerance(1e-12) nrtolerance(1e-12) it prints .8056854 for lgdp, as here (S7-mle:2 agrees).",
+   "S7-pcse:3": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-pcse:4": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-pcse:6": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-pcse:7": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-gls:7": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-gamma:3": "The Wald statistic of 2 coefficients with 4 clusters, in the 7th digit; the coefficients and standard errors agree as printed.",
+   "S7-gamma:10": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-collin-year:2": "Convergence tolerance of logit with y50 squared, in the 7th digit.",
+   "S7-collin-year:8": "Convergence tolerance of mixed with uncentred years, in the 7th digit (as S6-154-mixed:1).",
+   "S7-big-u:2": "A made-up panel with an enormous panel effect, made to upset the 12-point quadrature: the approximated likelihood has several tops, and the two programs stop at different ones. The calculator says under the table that the results are not reliable and asks to check them with more points.",
+   "S7-big-u:4": "A made-up panel with an enormous panel effect, made to upset the 12-point quadrature: the approximated likelihood has several tops, and the two programs stop at different ones. The calculator says under the table that the results are not reliable and asks to check them with more points.",
+   "S7-big-u:5": "A made-up panel with an enormous panel effect, made to upset the 12-point quadrature: the approximated likelihood has several tops, and the two programs stop at different ones. The calculator says under the table that the results are not reliable and asks to check them with more points.",
+   "S7-big-u:6": "A made-up panel with an enormous panel effect, made to upset the 12-point quadrature: the approximated likelihood has several tops, and the two programs stop at different ones. The calculator says under the table that the results are not reliable and asks to check them with more points."
+  },
+  "exact": {
+   "S7-fe-resid:5": "Convergence: Stata takes the information matrix one Newton step before the maximum. With tolerance(1e-10) ltolerance(1e-12) nrtolerance(1e-12) it prints .8056854 for lgdp, as here (S7-mle:2 agrees).",
+   "S7-mle:1": "Convergence: Stata takes the information matrix one Newton step before the maximum. With tolerance(1e-10) ltolerance(1e-12) nrtolerance(1e-12) it prints .8056854 for lgdp, as here (S7-mle:2 agrees).",
+   "S7-collin-cmds:4": "Two predictors that nearly repeat each other (the differences between them are 1e-3 to 1e-8 of their variance): both programs keep both, and coefficients and standard errors of a nearly singular model carry the rounding of each. Which predictor is left out, the rank and the log likelihood agree in every line.",
+   "S7-collin-cmds:10": "Two predictors that nearly repeat each other (the differences between them are 1e-3 to 1e-8 of their variance): both programs keep both, and coefficients and standard errors of a nearly singular model carry the rounding of each. Which predictor is left out, the rank and the log likelihood agree in every line.",
+   "S7-collin-cmds:11": "Two predictors that nearly repeat each other (the differences between them are 1e-3 to 1e-8 of their variance): both programs keep both, and coefficients and standard errors of a nearly singular model carry the rounding of each. Which predictor is left out, the rank and the log likelihood agree in every line.",
+   "S7-collin-cmds:12": "Two predictors that nearly repeat each other (the differences between them are 1e-3 to 1e-8 of their variance): both programs keep both, and coefficients and standard errors of a nearly singular model carry the rounding of each. Which predictor is left out, the rank and the log likelihood agree in every line.",
+   "S7-collin-cmds:13": "Two predictors that nearly repeat each other (the differences between them are 1e-3 to 1e-8 of their variance): both programs keep both, and coefficients and standard errors of a nearly singular model carry the rounding of each. Which predictor is left out, the rank and the log likelihood agree in every line.",
+   "S7-collin-cmds:22": "Two predictors that nearly repeat each other (the differences between them are 1e-3 to 1e-8 of their variance): both programs keep both, and coefficients and standard errors of a nearly singular model carry the rounding of each. Which predictor is left out, the rank and the log likelihood agree in every line.",
+   "S7-collin-shift:2": "The last model of the loop, regress on year + 256000 by group: two predictors that nearly repeat each other (the differences between them are 1e-3 to 1e-8 of their variance): both programs keep both, and coefficients and standard errors of a nearly singular model carry the rounding of each. Which predictor is left out, the rank and the log likelihood agree in every line.",
+   "S7-big-u:2": "A made-up panel with an enormous panel effect, made to upset the 12-point quadrature: the approximated likelihood has several tops, and the two programs stop at different ones. The calculator says under the table that the results are not reliable and asks to check them with more points.",
+   "S7-big-u:6": "A made-up panel with an enormous panel effect, made to upset the 12-point quadrature: the approximated likelihood has several tops, and the two programs stop at different ones. The calculator says under the table that the results are not reliable and asks to check them with more points."
+  },
+  "lines": {
+   "S7-absorb:4": "Stata prints \"convergence not achieved\" for its predict e; the calculator's residuals are worked out exactly.",
+   "S7-oldnames:5": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-pcse:3": "e(rho) and e(rhotype) are left over in Stata from an xtpcse, correlation() run before: this model has no autocorrelation.",
+   "S7-pcse:4": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order. Two of them stand in another order in the list.",
+   "S7-pcse:7": "e(rho) and e(rhotype) are left over in Stata from an xtpcse, correlation() run before: this model has no autocorrelation. The note about R-squared is the calculator's own.",
+   "S7-gls:6": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-gamma:10": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-gamma:11": "Last digits (12th and later) of stored results: the two programs add the same numbers in another order.",
+   "S7-collin-cmds:23": "xtpcse stops with r(459) in both. What is in e() afterwards differs: Stata has run regress by then, the calculator keeps the model before.",
+   "S7-collin-shift:1": "year + 181000 by group: Stata's logit gives up (r(430)) where the calculator still reaches the maximum.",
+   "S7-collin-shift:2": "year + 128000 by group: Stata's xtgee gives up (r(430)) where the calculator converges.",
+   "S7-collin-shift:3": "year + 256000 by group: Stata's clogit reports rank 0 and no error, the calculator says that the fit did not converge.",
+   "S7-collin-year:13": "return list after _rmcoll, which is not here (S7-collin-year:12)."
+  },
+  "refused": {
+   "S7-gls:5": "xtgls, panels(correlated) igls with more panels than periods: the matrix of the panels is singular at every step. Stata goes up and down for 299 steps and ends with \"convergence not achieved\"; here a message says why the model is not run.",
+   "S7-gamma:5": "trace and hessian print the steps of the maximization, which are not shown here; the message says so.",
+   "S7-union:0": "trace: as S7-gamma:5.",
+   "S7-union:1": "There is no model to list, because S7-union:0 did not run.",
+   "S7-levels:5": "contrast i(2/3).regime prints a table of (not testable) in Stata; here a message says what to type to compare these levels.",
+   "S7-collin-year:12": "_rmcoll is a command for programmers; the models here say which predictors they leave out."
+  },
+  "accepted": {
+   "S7-big-u:1": "xtpoisson, normal with an enormous panel effect: Stata finds no starting values (r(1400)), the calculator fits the model."
+  }
  }
 }
