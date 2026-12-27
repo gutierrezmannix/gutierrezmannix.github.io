@@ -249,7 +249,7 @@
     if (/^rep(l(ay?)?)?$/.test(sub)) {
       const nms = (rest ? rest.split(/\s+/) : ['.']).flatMap(n => n === '*' || n === '_all' ? [...E0.keys()] : /[*?]/.test(n) ? [...E0.keys()].filter(k => new RegExp('^' + n.replace(/\*/g, '.*').replace(/\?/g, '.') + '$').test(k)) : [n]), out = [], line = '-'.repeat(80); if (rest.includes(',')) return this.ceFail('estimates replay takes only the names of stored models here'); if (!nms.length) return this.ceFail('no stored models: store one with  estimates store name');
       for (const n of nms) { let e = null; if (n === '.') { e = this.ceE(m => this.ceFail(m)); if (!e) return true; } else { const it = E0.get(n); if (!it) return this.ceFail(this.dgNoEst(n)); e = it.e; } const nm = n === '.' ? this.dgNameOf(e) : n; out.push('', line, nm ? 'Model ' + nm : 'Active results', line, ...(L => L[0] === '' ? L : ['', ...L])(this.dgAgain(e))); }
-      return this.ceDone(s, out.join('\n'), nms.map(n => 'summary(' + (n === '.' ? 'm' : n) + ')').join('; '), 'estimates replay');
+      return this.ceDone(s, out.join('\n'), this.crReplay(nms.map(n => [n, n === '.' ? this.ceE(() => {}) : E0.get(n).e])), 'estimates replay');
     }
     if (/^tab(l(e)?)?$/.test(sub)) return this.dgEstTable(s, rest);
     // build .154: estimates stats m1 m2: the information criteria side by side, estat ic's table with a row for each model
@@ -257,7 +257,7 @@
       const nm0 = (c0 >= 0 ? rest.slice(0, c0) : rest).trim().split(/\s+/).filter(Boolean), nms = nm0.length ? nm0.flatMap(n => n === '_all' || n === '*' ? [...E0.keys()] : [n]) : ['.'], R = (x, w) => String(x).padStart(w), G = v => this.stataG(v), T = [];
       for (const k of nms) { const e = k === '.' ? this.ceE(m => this.ceFail(m)) : (E0.get(k) || {}).e; if (!e) return k === '.' ? true : this.ceFail(this.dgNoEst(k)); if (!Number.isFinite(e.ll)) return this.ceFail((k === '.' ? 'the current model' : k) + ' has no log likelihood; estimates stats needs one'); const N = nn || e.N, ic = -2 * e.ll, kd = this.ceIcDf(e); T.push(R(this.abbr(k, 12), 12) + ' |' + R(this.fmtN(e.N), 11) + R(Number.isFinite(e.ll0) ? G(e.ll0) : '.', 11) + R(G(e.ll), 11) + R(kd, 8) + R(G(ic + 2 * kd), 11) + R(G(ic + Math.log(N) * kd), 11)); }
       const line = '-'.repeat(77); return this.ceDone(s, ['', "Akaike's information criterion and Bayesian information criterion", '', line, '       Model |          N   ll(null)  ll(model)      df        AIC        BIC', '-------------+' + '-'.repeat(63), ...T, line, 'Note: BIC uses N = ' + (nn ? this.fmtN(nn) : 'number of observations') + '. See [R] IC note.'].join('\n'), this.crIc(nms.map(k => [k === '.' ? 'm' : k, k === '.' ? this.ceE(() => {}) : E0.get(k).e, k]), nn || 0), 'estimates stats'); }
-    if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.join(', ') + ')', ''); }
+    if (sub === 'drop') { const names = rest.split(/\s+/).filter(Boolean); if (!names.length) return this.ceFail('estimates drop needs names'); for (const k of names) { if (k === '_all') { E0.clear(); continue; } if (!E0.has(k)) return this.ceFail(this.dgNoEst(k)); E0.delete(k); } return this.ceDone(s, '', 'rm(' + names.map(n => this.crNm(n)).join(', ') + ')', ''); }
     if (sub === 'clear') { E0.clear(); return this.ceDone(s, '', '# remove the stored models', ''); }
     return this.ceFail('estimates ' + sub + ' is not available here (store, restore, replay, table, stats, dir, drop and clear are)');
   }
@@ -321,7 +321,7 @@
       String(st).trim().split(/\s+/).forEach(k => out.push(R(this.abbr(k, vw), vw) + ' |' + S.map(o => R(Number.isFinite(o[k]) ? k === 'N' ? g10(o[k]) : fst(o[k]) : '', cw - pad) + ' '.repeat(pad)).join(''))); }
     out.push(line); const lg = star ? 'Legend: ' + star.map((v, k) => '*'.repeat(k + 1) + ' p<' + String(v).replace(/^0/, k || v ? '' : '')).join('; ') : stat.length > 1 ? 'Legend: ' + stat.map(q => q[0]).join('/') : ''; if (lg) out.push(lg.padStart(line.length));
     this._cpR = { names: names.join(' ') };
-    return this.ceDone(s, out.map(l => l.replace(/\s+$/, '')).join('\n'), 'modelsummary::modelsummary(list(' + Ms.map(m => m.n + ' = ' + (m.n === 'Active' ? 'm' : m.n)).join(', ') + '))', 'estimates table · ' + Ms.length + ' model' + (Ms.length === 1 ? '' : 's'));
+    return this.ceDone(s, out.map(l => l.replace(/\s+$/, '')).join('\n'), this.crEstTab(Ms, O) || 'modelsummary::modelsummary(list(' + Ms.map(m => m.n + ' = ' + (m.n === 'Active' ? 'm' : m.n)).join(', ') + '))', 'estimates table · ' + Ms.length + ' model' + (Ms.length === 1 ? '' : 's'));
   }
   // ---------- lrtest A [B] [, stats force df(#)] ----------
   dgLrtest(s) {

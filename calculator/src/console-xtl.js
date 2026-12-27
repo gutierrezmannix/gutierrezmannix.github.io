@@ -321,7 +321,7 @@
     e.rx = { f: this.ceRhs(D) + (nocons ? ' - 1' : ''), off: off ? (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) : '', rows: 'df[rownames(model.frame(m0)), ]' };
     e.mg = this.xlStats(e); const rf = D.dep + ' ~ ' + this.ceRhs(D) + (nocons ? ' - 1' : ''), of = off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '';
     const Rw = t => D.w && /^m0? <-/.test(t) ? this.xlRiw(t, sp, id) : t;
-    return this.ceFinish(s, e, this.xlRrows(e, sp, Rw(nrm ? this.crQuad({ y: D.dep, rhs: this.ceRhs(D) + (nocons ? ' - 1' : '') + of, S: id, fam: cnt ? 'poisson' : 'binomial', link, Q: M, method: plain ? 'ghermite' : '', lvl, ef: this.crEf(e.eform), xt: true, big: P.n > 5000, vce: vc.kind, clv: vc.kind === 'cluster' ? vc.v : '' })
+    return this.ceFinish(s, e, this.xlRrows(e, sp, Rw(nrm ? this.crQuad({ y: D.dep, rhs: this.ceRhs(D) + (nocons ? ' - 1' : '') + of, S: id, fam: cnt ? 'poisson' : 'binomial', link, Q: M, method: plain ? 'ghermite' : '', lvl, ef: this.crEf(e.eform), xt: true, big: P.n > 5000, cen: this.crFar(e), vce: vc.kind, clv: vc.kind === 'cluster' ? vc.v : '' })
       : this.crPgam(e, { rhs: this.ceRhs(D) + (nocons ? ' - 1' : '') + of, clv: vc.kind === 'cluster' ? vc.v : '' }))));
   }
   // build .156: Stata's remark on an outcome that is no count

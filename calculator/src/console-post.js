@@ -1675,7 +1675,7 @@
     if (link === 'logit' && this.ceOptGet(sp.OL, 'or', 2) !== undefined) e.eform = 'Odds ratio';
     if (vc.vce === 'robust' || vc.vce === 'cluster') { const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k; }
     e.head = this.ceMLHead(e, e.title);
-    return this.ceFinish(s, e, 'm <- MASS::polr(factor(' + D.dep + ') ~ ' + this.ceRhs(D) + ', data = df, method = "' + link + '", Hess = TRUE)\nsummary(m)');
+    return this.ceFinish(s, e, 'm <- MASS::polr(factor(' + D.dep + ') ~ ' + this.ceRhs(D) + ', data = df, method = "' + (link === 'logit' ? 'logistic' : link) + '", Hess = TRUE)\nsummary(m)');
   }
   // glm: families and links as Stata's glm; ML (Newton, the observed information) by default, irls for Fisher scoring
   ceFitGlm(s, sp) {

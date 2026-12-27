@@ -181,7 +181,7 @@
     // the output of the effect-size computation: title, H0/Ha line, the given values, delta and the target
     const effOut = (what, H, rows, est, est2, iter) => { o.title = 'Estimated ' + what[0]; o.sub.push(H); o.params = [['alpha', F4(a)], pRow, ...rows]; o.estHead = 'Estimated effect size and ' + what[1] + ':'; o.est = [est, ...est2]; o.iter = iter; Object.assign(R, { power: p0, beta: 1 - p0 }); o.mode = 'effect'; };
     // R code of a two-sample size or power from its power function
-    const two2R = (fn, lo) => [fn, o.mode === 'power' ? 'pw(' + R.N1 + ', ' + R.N2 + ')   # the power' : O.compute ? 'ceiling(uniroot(function(x) pw(' + (String(O.compute).toUpperCase() === 'N2' ? R.N1 + ', x' : 'x, ' + R.N2) + ') - ' + pr + ', c(' + lo + ', 1e7), tol = 1e-10)$root)   # the computed group' : 'n1 <- uniroot(function(x) pw(x, ' + R.nratio + ' * x) - ' + pr + ', c(' + this.cwRn(Math.max(lo, lo / R.nratio)) + ', 1e7), tol = 1e-10)$root; c(N1 = ceiling(n1), N2 = ceiling(' + R.nratio + ' * ceiling(n1)))'].join('\n');
+    const two2R = (fn, lo) => [fn, o.mode === 'power' ? 'pw(' + R.N1 + ', ' + R.N2 + ')   # the power' : O.compute ? 'ceiling(uniroot(function(x) pw(' + (String(O.compute).toUpperCase() === 'N2' ? R.N1 + ', x' : 'x, ' + R.N2) + ') - ' + pr + ', c(' + lo + ', 1e7), extendInt = "upX", tol = 1e-10)$root)   # the computed group' : 'n1 <- uniroot(function(x) pw(x, ' + R.nratio + ' * x) - ' + pr + ', c(' + this.cwRn(Math.max(lo, lo / R.nratio)) + ', 1e7), extendInt = "upX", tol = 1e-10)$root; c(N1 = ceiling(n1), N2 = ceiling(' + R.nratio + ' * ceiling(n1)))'].join('\n');
     // ----- one sample (onemean, pairedmeans, oneproportion, onecorrelation): N, or the power at n(); the search starts
     // where the test has one degree of freedom (t) or just above its minimum (z, Fisher's z)
     const single = (f, start, iter, minN) => {
@@ -250,7 +250,7 @@
         if (ma === m0) throw same();
         delta = (ma - m0) / sd; o.title = (hasN ? 'Estimated power' : 'Estimated sample size') + ' for a one-sample mean test'; o.sub = [z ? 'z test' : 't test', 'H0: m = m0  versus  Ha: m ' + sign(ma, m0) + ' m0'];
         o.params = [['delta', F4(delta)], ['m0', F4(m0)], ['ma', F4(ma)], ...(hasD ? [['diff', F4(ma - m0)]] : []), ['sd', F4(sd)]]; Object.assign(R, { delta, m0, ma, diff: ma - m0, sd, knownsd: z ? 1 : 0 });
-        rcall = z ? null : 'power.t.test(' + (hasN ? 'n = ' + num('n') : 'power = ' + pr) + ', delta = ' + this.cwRn(ma - m0) + ', sd = ' + sd + ', sig.level = ' + ar + ', type = "one.sample"' + alt + ', strict = TRUE)';
+        rcall = z ? null : 'power.t.test(' + (hasN ? 'n = ' + num('n') : 'power = ' + pr) + ', delta = ' + this.cwRn(Math.abs(ma - m0)) + ', sd = ' + sd + ', sig.level = ' + ar + ', type = "one.sample"' + alt + ', strict = TRUE)';
       } else {
         if (args.length > 2 || (args.length === 1 && !eff)) throw new Error('give both means, ma1 and ma2, or the difference in altdiff()');
         const hasM = args.length === 2; if (args.length && O.altdiff !== undefined) throw new Error('ma1 ma2 and altdiff() may not be combined');
@@ -271,12 +271,12 @@
         if (da === d0) throw same();
         delta = (da - d0) / sdd; o.title = (hasN ? 'Estimated power' : 'Estimated sample size') + ' for a two-sample paired-means test'; o.sub = [(z ? 'Paired z test' : 'Paired t test') + (o.eqsd ? ' assuming sd1 = sd2 = sd' : ''), 'H0: d = d0  versus  Ha: d ' + sign(da, d0) + ' d0'];
         o.params = [['delta', F4(delta)], ['d0', F4(d0)], ['da', F4(da)], ['sd_d', F4(sdd)]]; o.params2 = c2; Object.assign(R, { delta, d0, da, sd_d: sdd, knownsd: z ? 1 : 0, ma1: args[0], ma2: args[1] });
-        rcall = z || d0 !== 0 ? null : 'power.t.test(' + (hasN ? 'n = ' + num('n') : 'power = ' + pr) + ', delta = ' + this.cwRn(da) + ', sd = ' + this.cwRn(sdd) + ', sig.level = ' + ar + ', type = "paired"' + alt + ', strict = TRUE)';
+        rcall = z || d0 !== 0 ? null : 'power.t.test(' + (hasN ? 'n = ' + num('n') : 'power = ' + pr) + ', delta = ' + this.cwRn(Math.abs(da)) + ', sd = ' + this.cwRn(sdd) + ', sig.level = ' + ar + ', type = "paired"' + alt + ', strict = TRUE)';
       }
       single(n => z ? zPow(delta * Math.sqrt(n)) : tPow(n - 1, delta * Math.sqrt(n)), z ? 1e-6 : 2, !z || !one, z ? 1 : 2);
       const dl = this.cwRn(delta), da0 = this.cwRn(Math.abs(delta)), zr = 'pw <- function(n) ' + (one ? 'pnorm(' + da0 + ' * sqrt(n) - qnorm(1 - ' + ar + '))' : 'pnorm(' + dl + ' * sqrt(n) - qnorm(1 - ' + ar + ' / 2)) + pnorm(-(' + dl + ') * sqrt(n) - qnorm(1 - ' + ar + ' / 2))') + '   # z test: the effect size times sqrt(n)';
       const tr = 'pw <- function(n) { q <- qt(1 - ' + ar + (one ? '' : ' / 2') + ', n - 1); ' + (one ? '1 - pt(q, n - 1, ncp = ' + da0 + ' * sqrt(n))' : '1 - pt(q, n - 1, ncp = ' + dl + ' * sqrt(n)) + pt(-q, n - 1, ncp = ' + dl + ' * sqrt(n))') + ' }';
-      o.rcode = rcall || [z ? zr : tr, hasN ? 'pw(' + R.N + ')   # the power' : 'ceiling(uniroot(function(n) pw(n) - ' + pr + ', c(' + (z ? 0.01 : 2) + ', 1e7), tol = 1e-10)$root)   # the sample size'].join('\n');
+      o.rcode = rcall || [z ? zr : tr, hasN ? 'pw(' + R.N + ')   # the power' : 'ceiling(uniroot(function(n) pw(n) - ' + pr + ', c(' + (z ? 0.01 : 2) + ', 1e7), extendInt = "upX", tol = 1e-10)$root)   # the sample size'].join('\n');
     } else if (M === 'oneproportion') {
       if (!args.length) throw new Error('p0 is required:  power oneproportion p0 pa'); if (args.length > 2) throw new Error('too many values: power oneproportion p0 pa');
       const p00 = args[0], hasD = O.diff !== undefined; if (hasD && args.length > 1) throw new Error('pa and diff() may not be combined');
@@ -306,7 +306,7 @@
       o.params = [['delta', F4(pa - p00)], ['p0', F4(p00)], ['pa', F4(pa)], ...(hasD ? [['diff', F4(pa - p00)]] : [])]; Object.assign(R, { delta: pa - p00, p0: p00, pa, diff: pa - p00 });
       single(f, 1e-6, !one || cont, 1);
       const s0 = wald ? 'sqrt(' + pa + ' * (1 - ' + pa + '))' : 'sqrt(' + p00 + ' * (1 - ' + p00 + '))', cc = cont ? ' - 1 / (2 * sqrt(n))' : '', zq = 'qnorm(1 - ' + ar + (one ? ')' : ' / 2)');
-      o.rcode = ['pw <- function(n) ' + (one ? '' : 'pnorm((-sqrt(n) * ' + this.cwRn(d) + cc + ' - ' + zq + ' * ' + s0 + ') / sqrt(' + pa + ' * (1 - ' + pa + '))) + ') + 'pnorm((sqrt(n) * ' + this.cwRn(d) + cc + ' - ' + zq + ' * ' + s0 + ') / sqrt(' + pa + ' * (1 - ' + pa + ')))   # the ' + (wald ? 'Wald' : 'score') + ' test', hasN ? 'pw(' + R.N + ')   # the power' : 'ceiling(uniroot(function(n) pw(n) - ' + pr + ', c(0.01, 1e7), tol = 1e-10)$root)   # the sample size'].join('\n');
+      o.rcode = ['pw <- function(n) ' + (one ? '' : 'pnorm((-sqrt(n) * ' + this.cwRn(d) + cc + ' - ' + zq + ' * ' + s0 + ') / sqrt(' + pa + ' * (1 - ' + pa + '))) + ') + 'pnorm((sqrt(n) * ' + this.cwRn(d) + cc + ' - ' + zq + ' * ' + s0 + ') / sqrt(' + pa + ' * (1 - ' + pa + ')))   # the ' + (wald ? 'Wald' : 'score') + ' test', hasN ? 'pw(' + R.N + ')   # the power' : 'ceiling(uniroot(function(n) pw(n) - ' + pr + ', c(0.01, 1e7), extendInt = "upX", tol = 1e-10)$root)   # the sample size'].join('\n');
     } else if (M === 'onecorrelation') {
       if (!args.length) throw new Error('r0 is required:  power onecorrelation r0 ra'); if (args.length > 2) throw new Error('too many values: power onecorrelation r0 ra');
       const r0 = args[0], hasD = O.diff !== undefined; if (hasD && args.length > 1) throw new Error('ra and diff() may not be combined');
@@ -319,7 +319,7 @@
       o.title = (hasN ? 'Estimated power' : 'Estimated sample size') + ' for a one-sample correlation test'; o.sub = ["Fisher's z test", 'H0: r = r0  versus  Ha: r ' + sign(ra, r0) + ' r0'];
       o.params = [['delta', F4(ra - r0)], ['r0', F4(r0)], ['ra', F4(ra)], ...(hasD ? [['diff', F4(ra - r0)]] : [])]; Object.assign(R, { delta: ra - r0, r0, ra, diff: ra - r0 });
       single(n => zPow(dz * Math.sqrt(n - 3)), 3 + 1e-6, !one, 4);
-      o.rcode = ['dz <- atanh(' + ra + ') - atanh(' + r0 + ')   # Fisher\'s z', 'pw <- function(n) ' + (one ? 'pnorm(abs(dz) * sqrt(n - 3) - qnorm(1 - ' + ar + '))' : 'pnorm(dz * sqrt(n - 3) - qnorm(1 - ' + ar + ' / 2)) + pnorm(-dz * sqrt(n - 3) - qnorm(1 - ' + ar + ' / 2))'), hasN ? 'pw(' + R.N + ')   # the power' : 'ceiling(uniroot(function(n) pw(n) - ' + pr + ', c(3.01, 1e7), tol = 1e-10)$root)   # the sample size'].join('\n');
+      o.rcode = ['dz <- atanh(' + ra + ') - atanh(' + r0 + ')   # Fisher\'s z', 'pw <- function(n) ' + (one ? 'pnorm(abs(dz) * sqrt(n - 3) - qnorm(1 - ' + ar + '))' : 'pnorm(dz * sqrt(n - 3) - qnorm(1 - ' + ar + ' / 2)) + pnorm(-dz * sqrt(n - 3) - qnorm(1 - ' + ar + ' / 2))'), hasN ? 'pw(' + R.N + ')   # the power' : 'ceiling(uniroot(function(n) pw(n) - ' + pr + ', c(3.01, 1e7), extendInt = "upX", tol = 1e-10)$root)   # the sample size'].join('\n');
     } else if (M === 'twomeans') {
       if (!args.length) throw new Error('m1 is required:  power twomeans m1 m2'); if (args.length > 2) throw new Error('too many values: power twomeans m1 m2');
       const m1 = args[0], hasD = O.diff !== undefined; if (hasD && args.length > 1) throw new Error('m2 and diff() may not be combined');
@@ -344,7 +344,7 @@
         const v = 'v1 <- ' + this.cwRn(s1 * s1) + ' / n1; v2 <- ' + this.cwRn(s2 * s2) + ' / n2; lam <- ' + this.cwRn(delta) + ' / sqrt(v1 + v2)';
         const body = z ? (one ? 'pnorm(abs(lam) - qnorm(1 - ' + ar + '))' : 'pnorm(lam - qnorm(1 - ' + ar + ' / 2)) + pnorm(-lam - qnorm(1 - ' + ar + ' / 2))') : 'nu <- ' + (uneq ? '(v1 + v2)^2 / (v1^2 / (n1 - 1) + v2^2 / (n2 - 1))' : 'n1 + n2 - 2') + '; q <- qt(1 - ' + ar + (one ? '' : ' / 2') + ', nu); ' + (one ? '1 - pt(q, nu, ncp = abs(lam))' : '1 - pt(q, nu, ncp = lam) + pt(-q, nu, ncp = lam)');
         const fn = 'pw <- function(n1, n2) { ' + v + '; ' + body + ' }';
-        o.rcode = [fn, o.mode === 'power' ? 'pw(' + R.N1 + ', ' + R.N2 + ')   # the power' : O.compute ? 'ceiling(uniroot(function(x) pw(' + (String(O.compute).toUpperCase() === 'N2' ? R.N1 + ', x' : 'x, ' + R.N2) + ') - ' + pr + ', c(2, 1e7), tol = 1e-10)$root)   # the computed group' : 'n1 <- uniroot(function(x) pw(x, ' + R.nratio + ' * x) - ' + pr + ', c(2, 1e7), tol = 1e-10)$root; c(N1 = ceiling(n1), N2 = ceiling(' + R.nratio + ' * ceiling(n1)))'].join('\n');
+        o.rcode = [fn, o.mode === 'power' ? 'pw(' + R.N1 + ', ' + R.N2 + ')   # the power' : O.compute ? 'ceiling(uniroot(function(x) pw(' + (String(O.compute).toUpperCase() === 'N2' ? R.N1 + ', x' : 'x, ' + R.N2) + ') - ' + pr + ', c(2, 1e7), extendInt = "upX", tol = 1e-10)$root)   # the computed group' : 'n1 <- uniroot(function(x) pw(x, ' + R.nratio + ' * x) - ' + pr + ', c(2, 1e7), extendInt = "upX", tol = 1e-10)$root; c(N1 = ceiling(n1), N2 = ceiling(' + R.nratio + ' * ceiling(n1)))'].join('\n');
       }
     } else if (M === 'twoproportions') {
       if (!args.length) throw new Error('p1 is required:  power twoproportions p1 p2'); if (args.length > 2) throw new Error('too many values: power twoproportions p1 p2');
@@ -408,7 +408,7 @@
       if (eff) { const n = oneN(2), x = this.cwEffect(q => pq(n, Math.exp(sg * q), !low), p0, 0.5, Infinity), dl = Math.exp(sg * x / (sdm ? 2 : 1)); o.sub.push(base); effOut(['target ' + (sdm ? 'standard deviation' : 'variance') + ' for a one-sample ' + nm + ' test', 'target ' + (sdm ? 'standard deviation' : 'variance')], 'H0: ' + S + ' = ' + S + '0  versus  Ha: ' + S + ' ' + both(S + '0', S + 'a'), [['N', Ncol(n)], [S + '0', F4(v0)]], ['delta', F4(dl)], [[S + 'a', F4(v0 * dl)]], !one);
         Object.assign(R, { N: n, delta: dl, [S + '0']: v0, [S + 'a']: v0 * dl, ratio: dl }); o.rcode = [rb(!low), 'uniroot(function(r) pw(' + n + ', r) - ' + pr + ', c(' + (low ? '1e-9, 1' : '1, 1e6') + '), tol = 1e-12)$root   # the ratio of the variances' + (sdm ? '; its square root is delta' : '')].join('\n'); return { ...o, r: R }; }
       const dl = va / v0; o.title = (hasN ? 'Estimated power' : 'Estimated sample size') + ' for a one-sample ' + nm + ' test'; o.sub = [base, 'H0: ' + S + ' = ' + S + '0  versus  Ha: ' + S + ' ' + sign(va, v0) + ' ' + S + '0']; o.params = [['delta', F4(dl)], [S + '0', F4(v0)], [S + 'a', F4(va)], ...(rt !== undefined ? [['ratio', F4(rt)]] : [])]; Object.assign(R, { delta: dl, [S + '0']: v0, [S + 'a']: va, ratio: dl });
-      single(n => pq(n, e2(dl), dl > 1), 2, true, 2); o.rcode = [rb(dl > 1), hasN ? 'pw(' + R.N + ', ' + this.cwRn(e2(dl)) + ')   # the power' : 'ceiling(uniroot(function(n) pw(n, ' + this.cwRn(e2(dl)) + ') - ' + pr + ', c(2, 1e7), tol = 1e-10)$root)   # the sample size'].join('\n');
+      single(n => pq(n, e2(dl), dl > 1), 2, true, 2); o.rcode = [rb(dl > 1), hasN ? 'pw(' + R.N + ', ' + this.cwRn(e2(dl)) + ')   # the power' : 'ceiling(uniroot(function(n) pw(n, ' + this.cwRn(e2(dl)) + ') - ' + pr + ', c(2, 1e7), extendInt = "upX", tol = 1e-10)$root)   # the sample size'].join('\n');
     } else if (M === 'twovariances') {
       const sdm = O.sd === true, S = sdm ? 's' : 'v', nm = sdm ? 'standard-deviations' : 'variances', tg = 'experimental-group ' + (sdm ? 'standard deviation' : 'variance'); if (O.sd !== undefined && !sdm) throw new Error('sd takes no value with power twovariances: it says that the arguments are standard deviations');
       if (!args.length) throw new Error(S + '1 is required:  power twovariances v1 v2'); if (args.length > 2) throw new Error('too many values: power twovariances v1 v2'); const v1 = args[0], rt = num('ratio'); if (rt !== undefined && args.length > 1) throw new Error(S + '2 and ratio() may not be combined');
@@ -456,7 +456,7 @@
         o.params = [['alpha', F4(a)], pRow, ['delta', F4(delta)], ...after]; o.estHead = 'Estimated sample sizes:'; o.est = Z.rows; keep(Z); Object.assign(R, { power: p0, beta: 1 - p0 }); o.mode = 'n';
       }
       if (!con && bal) o.rcode = 'power.anova.test(groups = ' + J + ', ' + (o.mode === 'power' ? 'n = ' + R.N_per_group : 'power = ' + pr) + ', between.var = ' + +(Vm * J / (J - 1)).toPrecision(12) + ', within.var = ' + Ve + ', sig.level = ' + ar + ')   # between.var is var() of the means (divisor groups - 1); n is per group' + (o.mode === 'n' ? ', Stata rounds it up' : '');
-      else { const dl = this.cwRn(delta), df = 'N - ' + J; o.rcode = ['pw <- function(N) ' + (con && con.one ? 'pt(qt(1 - ' + ar + ', ' + df + '), ' + df + ', ncp = sqrt(N) * ' + this.cwRn(Math.abs(delta)) + ', lower.tail = FALSE)' : 'pf(qf(1 - ' + ar + ', ' + d1 + ', ' + df + '), ' + d1 + ', ' + df + ', ncp = N * ' + this.cwRn(Math.abs(delta)) + '^2, lower.tail = FALSE)') + '   # the effect size: ' + dl, o.mode === 'power' ? 'pw(' + R.N + ')   # the power' : 'n <- uniroot(function(N) pw(N) - ' + pr + ', c(' + (J + 1) + ', 1e7), tol = 1e-10)$root; ' + (sw === 1 ? '' : 'c(' + W.join(', ') + ') * ') + 'ceiling(n / ' + sw + ')   # the group sizes'].join('\n'); }
+      else { const dl = this.cwRn(delta), df = 'N - ' + J; o.rcode = ['pw <- function(N) ' + (con && con.one ? 'pt(qt(1 - ' + ar + ', ' + df + '), ' + df + ', ncp = sqrt(N) * ' + this.cwRn(Math.abs(delta)) + ', lower.tail = FALSE)' : 'pf(qf(1 - ' + ar + ', ' + d1 + ', ' + df + '), ' + d1 + ', ' + df + ', ncp = N * ' + this.cwRn(Math.abs(delta)) + '^2, lower.tail = FALSE)') + '   # the effect size: ' + dl, o.mode === 'power' ? 'pw(' + R.N + ')   # the power' : 'n <- uniroot(function(N) pw(N) - ' + pr + ', c(' + (J + 1) + ', 1e7), extendInt = "upX", tol = 1e-10)$root; ' + (sw === 1 ? '' : 'c(' + W.join(', ') + ') * ') + 'ceiling(n / ' + sw + ')   # the group sizes'].join('\n'); }
     }
     return { ...o, r: R };
   }
@@ -486,7 +486,7 @@
       const nf = z ? (k * zq * sd / w) ** 2 : this.cwSolve(m => prW(m, w), pw, 1 + 1e-9), N = nfrac ? nf : Math.max(2, Math.ceil(nf - 1e-9));
       o.iter = !z; o.title = 'Estimated sample size for a one-mean CI'; o.params = [lev, ...(z ? [] : [['Pr_width', F4(pw)]]), ['width', F4(w)], ['sd', F4(sd)]]; o.estHead = 'Estimated sample size:'; o.est = [['N', Ncol(N)]];
       Object.assign(R, { N, width: w, Pr_width: pw });
-      o.rcode = z ? 'ceiling((' + k + ' * qnorm(1 - ' + +a.toFixed(6) + (one ? '' : ' / 2') + ') * ' + sd + ' / ' + w + ')^2)   # normal CI, known sd' : 'pr <- function(n) pchisq(n * (n - 1) * ' + w + '^2 / (' + k * k + ' * ' + sd + '^2 * qt(1 - ' + +a.toFixed(6) + (one ? '' : ' / 2') + ', n - 1)^2), n - 1)   # Kupper and Hafner\nceiling(uniroot(function(n) pr(n) - ' + pw + ', c(2, 1e7), tol = 1e-10)$root)';
+      o.rcode = z ? 'ceiling((' + k + ' * qnorm(1 - ' + +a.toFixed(6) + (one ? '' : ' / 2') + ') * ' + sd + ' / ' + w + ')^2)   # normal CI, known sd' : 'pr <- function(n) pchisq(n * (n - 1) * ' + w + '^2 / (' + k * k + ' * ' + sd + '^2 * qt(1 - ' + +a.toFixed(6) + (one ? '' : ' / 2') + ', n - 1)^2), n - 1)   # Kupper and Hafner\nceiling(uniroot(function(n) pr(n) - ' + pw + ', c(2, 1e7), extendInt = "upX", tol = 1e-10)$root)';
     } else if (w === undefined) {
       if (!z && pw === undefined) throw new Error('probwidth() is required to compute the CI width (or specify knownsd)');
       const ww = z ? k * zq * sd / Math.sqrt(n) : k * sd * tq(n) * Math.sqrt(D.qchisq(pw, n - 1, true) / (n * (n - 1)));

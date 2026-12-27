@@ -371,7 +371,7 @@
     { const seen = new Set(); let tie = false; o.t.forEach((t, i) => { if (!o.d[i]) return; const k = (code ? code[i] : 0) + '|' + t; if (seen.has(k) || (o.w && st.wt === 'fweight' && o.w[i] > 1)) tie = true; seen.add(k); }); if (!tie) e.title = e.title.replace(/ with (Efron|Breslow) method for ties$/, ' with no ties'); }   // build .154
     e.sub = sv.length ? ['Strata variable' + (sv.length > 1 ? 's' : '') + ': ' + sv.join(' ')] : []; if (Z.length) e.end = ['Note: Variables in tvc equation interacted with ' + (tx !== undefined ? String(tx).replace(/\s+/g, '') : '_t') + '.'];
     this.cvStats(e, R, rows, st); if (C.on) { const wa = this.cvWald(e); e.chi2 = wa.W; e.chi2df = wa.q; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = q; }
-    const rhs = this.ceRhs(D) + sv.map(v => ' + strata(' + v + ')').join('') + Z.map(v => ' + tt(' + v + ')').join(''), TX = tx !== undefined ? this.rExpr(String(tx).replace(/\b_t\b/g, 't')) : 't', rc = 'm <- survival::coxph(survival::Surv(`_t0`, `_t`, `_d`) ~ ' + rhs + (off ? ' + offset(' + this.cdRq(off) + ')' : '') + ', data = ' + this.cvSubR(sp.ifs) + (R.W ? ', weights = ' + this.cdRq(st.wv) : '') + ', ties = "' + ties + '"' + (C.on ? ', ' + (C.v ? 'cluster = ' + this.cdRq(C.v) : 'robust = TRUE') : '') + (Z.length ? ', tt = function(x, t, ...) x * ' + (/^\w+$/.test(TX) ? TX : '(' + TX + ')') : '') + ', control = survival::coxph.control(eps = 1e-12, iter.max = 50))\n' + this.cvTailR(e);
+    const rhs = this.ceRhs(D) + sv.map(v => ' + strata(' + v + ')').join('') + Z.map(v => ' + tt(' + v + ')').join(''), TX = tx !== undefined ? this.rExpr(String(tx).replace(/\b_t\b/g, 't')) : 't', rc = 'm <- survival::coxph(survival::Surv(`_t0`, `_t`, `_d`) ~ ' + rhs + (off ? ' + offset(' + this.cdRq(off) + ')' : '') + ', data = ' + this.cvSubR(sp.ifs) + (R.W ? ', weights = ' + this.cdRq(st.wv) : '') + ', ties = "' + ties + '"' + (C.on ? ', ' + (C.v ? 'cluster = ' + this.cdRq(C.v) : 'cluster = seq_along(`_t`)') : '') + (Z.length ? ', tt = function(x, t, ...) as.numeric(x) * ' + (/^\w+$/.test(TX) ? TX : '(' + TX + ')') : '') + ', control = survival::coxph.control(eps = 1e-12, iter.max = 50))\n' + this.cvTailR(e);
     return this.cvFinish(s, e, rc, this.cvHead(st, get('noshow', 4) !== undefined));
   }
   // texp(): a function of _t
@@ -556,7 +556,7 @@
       else g.forEach((i, k) => { const gap = p !== null && R.T0[i] > R.T[p]; if (fn === 'count0') { c += vs[k] ? 1 : 0; out[i] = c; } else if (fn === 'count') { out[i] = c; c += vs[k] ? 1 : 0; } else if (fn === 'nfailures') { out[i] = c; c += R.D[i]; } else if (fn === 'ngaps') { c += gap ? 1 : 0; out[i] = c; } else if (fn === 'gaplen') out[i] = gap ? R.T0[i] - R.T[p] : 0; else { c = c || gap ? 1 : 0; out[i] = c; } p = i; });
       if (fn === 'hasgap') all(c); }
     this.addDerivedCol(nm, { k: 'n', a: out }, '', 'gen'); this._raw.stype = this._raw.stype || {}; this._raw.stype[nm] = (m[1] || 'float').toLowerCase(); this.clearMemo(); const inM = this.cvIn(); let miss = 0; for (let i = 0; i < n; i++) if (inM(i) && !Number.isFinite(out[i])) miss++;
-    return this.ceDone(s, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', '# stgen: a value per subject' + (st.id ? ' (' + st.id + ')' : ''), '');
+    return this.ceDone(s, miss ? '(' + this.fmtN(miss) + ' missing value' + (miss === 1 ? '' : 's') + ' generated)' : '', this.crStgen(st, nm, fn, ex && this.stataCond(ex, { values: true, rOnly: true }).r || '', !/^(min|max|minage|maxage|avgage)$/.test(fn)), '');
   }
 
   // ---------- dispatch ----------

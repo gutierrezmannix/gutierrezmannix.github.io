@@ -1154,7 +1154,7 @@
     T.forEach((nm, j) => { const a = new Float64Array(N).fill(NaN); let m = 0; for (let i = 0; i < N; i++) { if (mk[i]) { let t = 0; for (let v = 0; v < X.length; v++) t += B[v][j] * (X[v][i] - (L.cov && !O.some(q => q[0] === 'c') ? 0 : L.mu[v])) / L.sd[v]; a[i] = t; } if (!Number.isFinite(a[i]) && (!mem || mem[i])) m++; } this.addDerivedCol(nm, { k: 'n', a }, lab + (j + 1), 'gen'); if (this.cqSetType) this.cqSetType(nm, typ); miss.push(m); });
     this.clearMemo(); if (T.length < k) head.push('(' + (k - T.length) + (pc ? ' component' : ' factor') + (k - T.length === 1 ? '' : 's') + ' skipped)');
     const cn = B[0].map((_, j) => (pc ? 'Comp' : 'Factor') + (j + 1)), out = [...head, '', 'Scoring coefficients ' + (pc ? '' : head.mt), ...(pc ? ['    sum of squares(column-loading) = 1'] : []), '', ...this.cqMvTable(L.vars, cn, B, null, v => v.toFixed(pc ? 4 : 5), 0, pc ? 9 : 10), ...(miss[0] ? ['(' + this.fmtN(miss[0]) + ' missing value' + (miss[0] === 1 ? '' : 's') + ' generated)'] : [])], c = v => 'c(' + v.map(q => JSON.stringify(q)).join(', ') + ')';
-    return this.ceDone(s, out.map(l => l.trimEnd()).join('\n'), pc ? 'df[, ' + c(T) + '] <- predict(prcomp(df[, ' + c(L.vars) + '], scale. = ' + (L.cov ? 'FALSE' : 'TRUE') + '), df)[, 1:' + T.length + ']   # a column can have the other sign' : 'Z <- scale(df[, ' + c(L.vars) + '])\ndf[, ' + c(T) + '] <- (Z %*% solve(cor(Z), L))[, 1:' + T.length + ']   # L: the loadings of factanal() or psych::fa()', 'predict ' + T.join(' '));
+    return this.ceDone(s, out.map(l => l.trimEnd()).join('\n'), this.crMvScore(L.vars, T, { pc, cov: L.cov, center: O.some(q => q[0] === 'c'), rot: !pc && !!L.rot && !O.includes('norotated'), bart: !pc && O.some(q => q[0] === 'b'), cond: this.crCond(ifs, inm) }), 'predict ' + T.join(' '));
   }
   // Stata's sign convention for eigenvectors and loadings: each column sums to a positive number
   cqSignCols(A) { const k = A[0] ? A[0].length : 0; for (let j = 0; j < k; j++) { let s = 0; for (const r of A) s += r[j]; if (s < 0) for (const r of A) r[j] = -r[j]; } return A; }
@@ -1272,7 +1272,7 @@
     }
     if (ml && heywood && ml.df1 > 0) out.push('Note: test formally not valid because a Heywood case was encountered');
     this._cpR = { N, f: k, df_m: dfm, chi2_i: chiI, df_i: dfi, p_i: pI, evsum, ...(ml ? { ll: ml.ll, chi2_1: ml.chi1, df_1: ml.df1, aic: -2 * ml.ll + 2 * dfm, bic: -2 * ml.ll + Math.log(N) * dfm } : {}) };
-    const rCode = 'psych::fa(df[, c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')], nfactors = ' + k + ', fm = "' + ({ pf: 'pa', pcf: 'pa', ipf: 'pa', ml: 'ml' }[meth]) + '", rotate = "none")  # Stata\'s ' + MT;
+    const rCode = this.crIf(this.crFactor(vars, this._cpFaN, { meth, mine, fmax, cit: O.citerate !== undefined ? Math.max(0, Math.floor(num('citerate', 0))) : null, alt: !!O.altdivisor, blanks }), D0.P.ifs);
     this.pushLog({ t: 'stata', stata: body, r: rCode, tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ factor' });
     return true;
   }
@@ -1329,7 +1329,7 @@
     out.push('', 'Factor rotation matrix', '', ...this.cqMvTable(T.map((_, i) => 'Factor' + (i + 1)), T[0].map((_, j) => 'Factor' + (j + 1)), T, null, v => v.toFixed(4)));
     this._cpR = { r_f: k };
     if (this._ceLast && this._ceLast.kind === 'mv') this._ceLast.rot = { L: Pm.map(r => r.slice()), Phi, by: (crit === 'promax' ? 'promax(' + (O.promax === true ? 3 : Number(O.promax)) + ')' : crit) };
-    this.pushLog({ t: 'stata', stata: body, r: '# rotation of the last factor solution (' + rotT + ')', tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ rotate' });
+    this.pushLog({ t: 'stata', stata: body, r: this.crRotate({ crit, kai, oblique, pw: O.promax === undefined || O.promax === true ? 3 : Number(O.promax), g: crit === 'quartimin' || O.oblimin === true ? 0 : Number(O.oblimin), blanks, ml: !!(F.ml && F.ml.df1 > 0) }), tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ rotate' });
     return true;
   }
   cqPca(body, fail) {
@@ -1349,7 +1349,7 @@
     out.push('    ' + '-'.repeat(74), '', 'Principal components (eigenvectors)' + (blk ? '  (blanks are abs(loading)<' + String(blk).replace(/^0\./, '.') + ')' : ''), '', ...this.cqMvTable(vars, V[0].map((_, j) => 'Comp' + (j + 1)), V, { name: 'Unexplained', vals: unexp, fmt: v => Math.abs(v) < 1e-10 ? '0' : this.cqG4(v) }, v => v.toFixed(4), blk));
     this._cpR = { N, f: k, trace: tr, rho };
     this._cpFaN = null; this.cqMvLast('pca', vars, X, V, cov);   // build .154: the last estimates, for predict (and rotate no longer turns an older factor)
-    this.pushLog({ t: 'stata', stata: body, r: 'prcomp(df[, c(' + vars.map(v => JSON.stringify(v)).join(', ') + ')], scale. = ' + (cov ? 'FALSE' : 'TRUE') + ')', tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ pca' });
+    this.pushLog({ t: 'stata', stata: body, r: this.crIf(this.crPca(vars, k, cov, blk), D0.P.ifs), tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ pca' });
     return true;
   }
   // build .142: mcc and mcci as Stata computes and prints them ([R] Epitab, Methods and formulas): McNemar's chi2,
