@@ -11,3 +11,7 @@
 - xtgee ar1 (force, gaps, pweights, robust, logit, poisson) = independent R version (gee.R) to 9 digits. Full-rank Wald: 63 numbers equal the published build to 12+ digits (wald.txt).
 - FIXED/ADDED: predict, pr and margins after xtlogit/xtprobit, re with a very large panel effect: 12 points miss the average (effects off by >50%): remark, with pa as the way out.
 - xtpcse ar1 with gaps (rho by pairs, b, pairwise and hetonly se), xtgls ar1 force unequal lengths (iid, het, igls), panels(correlated) with a singular matrix: equal the formulas written out in R (pcse.R, gls.R, glsc.R).
+- FIXED: outcome constant within every panel: error/remark (no finite sigma_u). contrast: remark when an empty cell leaves a term without a test. sigma_u ~ 0 with few points no longer "too few points".
+- absorb() with two variables, single-row panels, clusters: equal to lm() with all indicators (sg.R).
+- LEFT: dfabsorb not available (clear for one absorbed variable: m1+m2-k); xtlogit etc. with perfect separation by a continuous predictor: bare "convergence not achieved"; outcomes of population size in xtpoisson, normal: points freeze too early, a remark gives the right maximum.
+- ASK (not in part 7): the commands are in the final report; self-contained data in o/ask.txt's commands.
