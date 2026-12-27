@@ -378,7 +378,7 @@
   "note": "a very large panel effect: 12 points, predict and margins",
   "commands": [
    {
-    "do": "clear\nset obs 200\ngenerate id = ceil(_n/5)\ngenerate t = _n - 5*(id - 1)\ngenerate x = mod(37*_n, 17)/8 - 1\ngenerate u = invnormal((id - .5)/40)\ngenerate n = round(exp(.3*x + 2.5*u))\ngenerate b = invlogit(x + 12*u) > mod(61*_n, 97)/97\nxtset id t"
+    "do": "quietly keep in 1/200\nkeep cid\ngenerate id = ceil(_n/5)\ngenerate t = _n - 5*(id - 1)\ngenerate x = mod(37*_n, 17)/8 - 1\ngenerate u = invnormal((id - .5)/40)\ngenerate n = round(exp(.3*x + 2.5*u))\ngenerate b = invlogit(x + 12*u) > mod(61*_n, 97)/97\nxtset id t"
    },
    "xtpoisson n x, normal",
    "xtlogit b x, re",

@@ -13,7 +13,7 @@ How to run it
   1. Unzip this folder anywhere (keep the folders  data  and  code  next to the do-file).
   2. In Stata: File > Change Working Directory... and pick this folder (or  cd "path to this folder").
   3. Type:  do gm26_certify_part7.do
-     It takes about a minute. Red error messages are expected: many steps are errors on purpose, to record Stata's
+     It takes a few minutes (it fits several hundred small models). Red error messages are expected: many steps are errors on purpose, to record Stata's
      exact message. Let it run to the end.
   4. When it says "Done", send back the two files it made in this folder:
         gm26_results_part7.txt
