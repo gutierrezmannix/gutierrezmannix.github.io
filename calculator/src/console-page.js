@@ -29,6 +29,13 @@
   cpTag(entry) { const src = entry.src || this.cpSrc(); return src === 'typed' && this._cpRunText && !entry.typed ? { ...entry, typed: this._cpRunText, run: this._cpRunId } : entry; }
   cpTabName(t) { return ({ one: 'Univariate', two: 'Bivariate', corr: 'Correlation matrix', ttest: 't-tests', reg: 'Regression', plots: 'Charts', sem: 'SEM', ergm: 'Networks', text: 'Text analysis', predict: 'Predict', ts: 'Time series', data: 'Data', browse: 'Browse', analysis: 'Tests', maps: 'Maps' })[t] || 'the page'; }
   // run one line: what the console prints comes from the log; errors and notes are kept beside it, in order
+  // build .160: [w=x] and [weight=x] are the weight a command takes when none is named, and Stata says which one it assumed: frequency weights in tabulate and
+  // in the models for yes/no, ordered, unordered and count outcomes, analytic weights in the others (xtlogit, xtpcse and their like say it themselves)
+  cpGenW(s) {
+    const m = /\[\s*w(?:e(?:i(?:g(?:h(?:t)?)?)?)?)?\s*=/i.exec(s), v = m && (/^[a-z]\w*/.exec(s) || [''])[0]; if (!m) return { s, note: '' };
+    const k = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|logit|logi|logistic|probit|prob|poisson|nbreg|ologit|oprobit|mlogit|histogram|hist)$/.test(v) ? 'f' : /^(su|sum|summ|summa|summar|summari|summariz|summarize|reg|regr|regre|regres|regress|areg|oneway|anova|cor|corr|corre|correl|correla|correlat|correlate|pwcorr|tabstat|collapse|ivregress|tobit)$/.test(v) ? 'a' : '';
+    return k ? { s: s.slice(0, m.index) + '[' + k + 'w=' + s.slice(m.index + m[0].length), note: '(' + (k === 'f' ? 'frequency' : 'analytic') + ' weights assumed)' } : { s, note: '' };
+  }
   cpRun(text, then, inner) {
     // build .111: a command a loop or by-group runs is 'inner' until it has finished (its log entries carry src 'inner')
     if (!inner) { const ty = String(text || '').replace(/^\s*[.>]\s*/, '').trim(); if (ty) { this._cpRunId = (this._cpRunId || 0) + 1; this._cpRunText = ty; } }
@@ -48,6 +55,7 @@
     { const w = /^([A-Za-z]\w*)(?=\s|,|$)/.exec(s), v = w && w[1]; if (v && /[A-Z]/.test(v) && !/^[A-Za-z]\w*\s*(<-|=[^=])/.test(s)) { this.cpNote(s, 'command ' + v + ' is unrecognized\n(commands are written in small letters:  ' + v.toLowerCase() + ')', 'err'); if (then) then(); return; } }
     if (/^(cls|clear\s+results)$/i.test(s)) { this.setState({ conFrom: this.state.conLog.length }); if (then) then(); return; }
     if (/^(browse|br|edit|ed|help|h)\b/i.test(s)) this.setState({ cpOpen: false });
+    { const g = this.cpGenW(s); s = g.s; this._cpWN = g.note; }
     const plotSig0 = this.cqPlotSig ? this.cqPlotSig() : ''; let graphOpened = false;
     // build .145: a graph typed here is the command the Plots pane shows under the chart it opens (for a few seconds)
     if (this.cpIsGraphCmd(s)) {
@@ -66,7 +74,7 @@
       const go = () => {
         if (this.cqChartSync && (this.cqPlotSig() !== plotSig0 || (this.state.tab === 'plots' && !this.state.mfCmdErr && /^(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|qnorm|pnorm|ac|pac|lowess)\b/i.test(s)))) { const note = this.cqChartSync(s); graphOpened = this.state.tab === 'plots'; if (note) this._cpGraphNote = note; }
         const S = this.state;
-        if (S.mfCmdErr) { this.cpNote(s, S.mfCmdErr + this.cpCommaHint(s, S.mfCmdErr), 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
+        if (S.mfCmdErr) { this.cpNote(s, (this._cpWN && /weight/.test(S.mfCmdErr) ? this._cpWN + '\n' : '') + S.mfCmdErr + this.cpCommaHint(s, S.mfCmdErr), 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
         const settle = () => {
           if (this._cpEngBusy) { setTimeout(settle, 200); return; }
           const engErr = this._cpEngErr, engNote = this._cpEngNote; this._cpEngErr = ''; this._cpEngNote = '';
@@ -102,7 +110,7 @@
     const k = toks.findIndex((x, i) => i > 0 && opt(x[1])); if (k < 0 || !toks.slice(k).every(x => opt(x[1])) || (k === 1 && !/^(margins|xtdes\w*|xtsum|marginsplot)$/.test(w0))) return '';
     return '\n(options go after a comma:  ' + t.slice(0, toks[k][0]).trim() + ', ' + t.slice(toks[k][0]) + ')';
   }
-  cpIsGraphCmd(s) { return /^\s*(?:(?:quietly|qui|noisily|noi)\s*:?\s+)?(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|sts\s+graph|rvfplot|rvpplot|avplot|avplots|lvr2plot|cprplot|qnorm|pnorm|marginsplot|coefplot|ac|pac|corrgram|lowess|stem|dotplot|spikeplot|histogram)\b/i.test(String(s || '')); }
+  cpIsGraphCmd(s) { return /^\s*(?:(?:quietly|qui|noisily|noi)\s*:?\s+)?(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|sts\s+graph|rvfplot|rvpplot|avplot|avplots|lvr2plot|cprplot|qnorm|pnorm|marginsplot|coefplot|ac|pac|corrgram|lowess|stem|dotplot|spikeplot|histogram|lroc)\b/i.test(String(s || '')); }
   cpAfter(n0, inner, graphOpened) {
     // build .141: marginsplot draws on the Regression page, step 7 (Predictions): the console closes on it as on any
     // graph (Ctrl+K comes back); in a do-file the note in the log says where it is
@@ -147,7 +155,7 @@
     return out;
   }
   // build .154: commands about the last model, and display: the model's own if is not theirs (the log had "test x if c", "predict p if c")
-  cpAfterFit(s) { return /^(?:(?:quietly|qui|capture|cap|noisily|noi)\s+)*(di|dis|disp|displ|displa|display|test|testparm|lincom|nlcom|predict|margins|marginsplot|pwcompare|contrast|estat|est|esti|estim|estima|estimat|estimate|estimates|lrtest|linktest|dfbeta|rvfplot|rvpplot|lvr2plot|avplots?|boottest|scalar|return|ereturn)\b/i.test(String(s || '')); }
+  cpAfterFit(s) { return /^(?:(?:quietly|qui|capture|cap|noisily|noi)\s+)*(di|dis|disp|displ|displa|display|test|testparm|lincom|nlcom|predict|margins|marginsplot|pwcompare|contrast|estat|est|esti|estim|estima|estimat|estimate|estimates|lrtest|linktest|dfbeta|rvfplot|rvpplot|lvr2plot|avplots?|boottest|scalar|return|ereturn|lroc)\b/i.test(String(s || '')); }
   // build .154: a line without its comments, /* … */ and // …; the same signs inside quotes are text (display "a // b" was cut)
   cpNoComment(s) {
     let o = '', q = false; for (let i = 0; i < s.length; i++) { const ch = s[i];
@@ -241,7 +249,9 @@
   // command words for completion at the start of the line
   cpVerbs() { return ['summarize', 'tabulate', 'tab1', 'tab2', 'tabstat', 'mean', 'describe', 'codebook', 'count', 'list', 'correlate', 'pwcorr', 'ttest', 'ttesti', 'oneway', 'regress', 'logit', 'logistic', 'ologit', 'poisson', 'probit', 'oprobit', 'nbreg', 'glm', 'margins', 'marginsplot', 'predict', 'test', 'testparm', 'boottest', 'wildbootstrap', 'estat ic', 'estat gof', 'estat vif', 'estat hettest', 'estat ovtest', 'estat wcorrelation', 'estat imtest', 'estat szroeter', 'linktest', 'dfbeta', 'estimates store', 'estimates restore', 'lrtest', 'rvfplot', 'lvr2plot', 'avplot', 'avplots', 'histogram', 'scatter', 'twoway', 'line', 'graph bar', 'graph box', 'graph matrix', 'generate', 'replace', 'recode', 'rename', 'drop', 'keep', 'destring', 'tostring', 'label variable', 'label define', 'label values', 'mvdecode', 'svyset', 'tsset', 'display', 'set level', 'alpha', 'help', 'power', 'ciwidth', 'lincom', 'tnbreg', 'tpoisson', 'roctab', 'brier', 'mkspline', 'areg', 'pwcompare', 'contrast', 'pwmean', 'anova', 'hausman', 'estat mundlak',
     // build .154: the commands added since
-    'xtset', 'xtdescribe', 'xtsum', 'xttab', 'xttrans', 'xtline', 'xtreg', 'xttest0', 'xtpcse', 'xtgls', 'xtlogit', 'xtprobit', 'xtpoisson', 'clogit', 'xtgee', 'qreg', 'mlogit', 'mixed', 'melogit', 'mepoisson', 'zip', 'zinb', 'sem', 'estat durbinalt', 'estat bgodfrey', 'estat archlm', 'estimates table', 'total', 'egen', 'encode', 'decode', 'sort', 'gsort', 'bysort', 'order', 'format', 'notes', 'compress', 'ds', 'lookfor', 'levelsof', 'assert', 'isid', 'duplicates report', 'duplicates list', 'duplicates drop', 'collapse', 'reshape long', 'reshape wide', 'preserve', 'restore', 'return list', 'ereturn list', 'misstable summarize', 'misstable patterns', 'ranksum', 'signrank', 'kwallis', 'prtest', 'bitest', 'sdtest', 'ci means', 'ci proportions', 'spearman', 'svy: mean', 'svy: tabulate', 'svy: regress', 'svy: logit', 'stset', 'stgen', 'sts list', 'sts graph', 'sts test', 'stcox', 'streg', 'tsline', 'tsfill', 'dfuller', 'arima', 'newey', 'prais', 'corrgram', 'ac', 'pac', 'bootstrap', 'permute', 'cluster kmeans', 'factor', 'pca', 'rotate', 'lasso linear', 'lasso logit', 'elasticnet linear', 'lassoknots', 'lassocoef', 'splitsample', 'mi set', 'mi impute chained', 'mi estimate', 'fvset base', 'graph pie', 'graph dot', 'kdensity', 'lowess', 'qnorm']; }
+    'xtset', 'xtdescribe', 'xtsum', 'xttab', 'xttrans', 'xtline', 'xtreg', 'xttest0', 'xtpcse', 'xtgls', 'xtlogit', 'xtprobit', 'xtpoisson', 'clogit', 'xtgee', 'qreg', 'mlogit', 'mixed', 'melogit', 'mepoisson', 'zip', 'zinb', 'sem', 'estat durbinalt', 'estat bgodfrey', 'estat archlm', 'estimates table', 'total', 'egen', 'encode', 'decode', 'sort', 'gsort', 'bysort', 'order', 'format', 'notes', 'compress', 'ds', 'lookfor', 'levelsof', 'assert', 'isid', 'duplicates report', 'duplicates list', 'duplicates drop', 'collapse', 'reshape long', 'reshape wide', 'preserve', 'restore', 'return list', 'ereturn list', 'misstable summarize', 'misstable patterns', 'ranksum', 'signrank', 'kwallis', 'prtest', 'bitest', 'sdtest', 'ci means', 'ci proportions', 'spearman', 'svy: mean', 'svy: tabulate', 'svy: regress', 'svy: logit', 'stset', 'stgen', 'sts list', 'sts graph', 'sts test', 'stcox', 'streg', 'tsline', 'tsfill', 'dfuller', 'arima', 'newey', 'prais', 'corrgram', 'ac', 'pac', 'bootstrap', 'permute', 'cluster kmeans', 'factor', 'pca', 'rotate', 'lasso linear', 'lasso logit', 'elasticnet linear', 'lassoknots', 'lassocoef', 'splitsample', 'mi set', 'mi impute chained', 'mi estimate', 'fvset base', 'graph pie', 'graph dot', 'kdensity', 'lowess', 'qnorm',
+    // build .160
+    'expand', 'clonevar', 'estat classification', 'lroc', 'ivregress 2sls', 'ivregress liml', 'ivregress gmm', 'estat firststage', 'estat endogenous', 'estat overid', 'tobit']; }
   cpCompletions(v, pos) {
     const before = v.slice(0, pos), m = before.match(/([A-Za-z_][\w]*)$/); if (!m) return { tok: '', list: [] };
     const tok = m[1], first = !/\S\s/.test(before.replace(/^\s*[.]\s*/, '')), low = tok.toLowerCase();
@@ -673,8 +683,8 @@
         // build .122: Stata's conventions — probit's observed-information SEs, mlogit fitted to full convergence
         if (v0 === 'probit') opts.information = 'observed'; if (v0 === 'mlogit') opts.tight = true; if (v0 === 'probit' || v0 === 'mlogit') opts.stataHead = true;
         if (v0 === 'mlogit') { const bo = Object.keys(O).find(k => k.length >= 4 && 'baseoutcome'.startsWith(k)); if (bo) { const bv = String(O[bo]).trim(), code = Number(bv); if (O[bo] === true || bv === '' || !Number.isFinite(code)) return fail('baseoutcome() takes the outcome\'s numeric value, e.g. base(2)');
-            const vl = this._raw.vlabs && this._raw.vlabs[y]; opts.base = vl && vl.has && vl.has(code) ? vl.get(code) : String(code); }
-          else { const code = this.czMlogitBase(this._cpMlLine), vl = this._raw.vlabs && this._raw.vlabs[y]; if (code !== null && Number.isFinite(code)) opts.base = vl && vl.has && vl.has(code) ? vl.get(code) : String(code); }   // build .154: as in Stata, the most frequent outcome is the base (it was the lowest code)
+            const vl = this._E.labMap(this._raw, y); opts.base = vl && vl.has && vl.has(code) ? vl.get(code) : String(code); }
+          else { const code = this.czMlogitBase(this._cpMlLine), vl = this._E.labMap(this._raw, y); if (code !== null && Number.isFinite(code)) opts.base = vl && vl.has && vl.has(code) ? vl.get(code) : String(code); }   // build .154: as in Stata, the most frequent outcome is the base (it was the lowest code)
           if (O.rrr) opts.rrr = true; }
         return this.cpEngRun({ mlogit: 'multinomial', probit: 'probit', nbreg: 'negbin', qreg: 'quantile' }[v0], { y: [y], predictors: X.vars.filter(v => v !== y) }, opts, Object.assign(ctx, { treat: X.treat }, v0 === 'mlogit' ? { line: this._cpMlLine } : {}));
       }

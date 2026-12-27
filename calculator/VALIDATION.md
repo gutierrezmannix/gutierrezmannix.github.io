@@ -85,13 +85,14 @@ in the calculator's console, as a student would, and compares every number print
 
 | Area | Manual | Cases | Match every number | Known difference | Not available yet | Numbers checked |
 |---|---|---|---|---|---|---|
-| Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion, permute | 102 | 64 | – | 38 | 1,203 |
-| Regression models and post-estimation | [R] regress and postestimation, logistic, logit and postestimation, probit, oprobit, mlogit, poisson, nbreg, tpoisson, tnbreg, zip, zinb, glm, hausman, margins, margins with contrasts, test, lincom, estat ic, regression diagnostics, roctab, brier; [MV] cluster generate | 89 | 82 | 2 | 5 | 3,458 |
-| Mixed models | [ME] mixed, melogit | 20 | 5 | – | 15 | 172 |
+| Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion, permute | 102 | 75 | – | 27 | 1,544 |
+| Regression models and post-estimation | [R] regress and postestimation, ivregress and postestimation, tobit, logistic, logit and postestimation (estat classification, gof, lroc), probit, oprobit, mlogit, poisson, nbreg, tpoisson, tnbreg, zip, zinb, glm, hausman, margins, margins with contrasts, test, lincom, estat ic, regression diagnostics, roctab, brier; [MV] cluster generate | 103 | 97 | 2 | 4 | 4,044 |
+| Mixed models | [ME] mixed, melogit | 20 | 6 | – | 14 | 215 |
 | Panel data | [XT] xtreg, xtsum, xttab, xttrans, xtdescribe, xtpcse, xtgls, xtlogit, xtprobit, xtpoisson, xtgee and their postestimation; [R] clogit, hausman | 59 | 58 | – | 1 | 3,120 |
 | Survival | [ST] stset, sts, stcox, streg | 31 | 13 | – | 18 | 491 |
 | Survey | [SVY] svyset, svy estimation | 11 | 7 | – | 4 | 314 |
-| **Total** | | **312** | **229** | **2** | **81** | **8,758** |
+| Data management | [D] expand, clonevar | 2 | 2 | – | – | 18 |
+| **Total** | | **328** | **258** | **2** | **68** | **9,746** |
 
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
@@ -259,6 +260,23 @@ variance of 0.
 The standard errors of `melogit` and `mepoisson` come from wide, extrapolated differences: with a variance near 0, narrow
 steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
 computation in 40-digit arithmetic.
+
+### Build .160: `ivregress`, `tobit` and the other new commands, checked against Stata's own results
+
+- **The manuals.** 14 new cases with 516 numbers, all equal: [R] ivregress and its postestimation (2SLS, LIML and GMM; `estat endogenous`, `firststage`, `overid`), tobit, lroc, estat classification, estat gof; [D] expand, clonevar.
+- **450 stored Stata results for `ivregress`.** The Python package `linearmodels` (version 6.1) keeps, as tests, what Stata printed for 2SLS, LIML and GMM with unadjusted, robust and clustered variances, with analytic weights,
+  `small` and `noconstant`. All 450 commands were run in the console: the coefficients, all variances and covariances, R-squared, RMSE, F or chi-squared, kappa and J agree. The 13 statistics it keeps for the `estat` tests agree as well.
+  This found four points, corrected before the build came out: the factor of clustered variances with `small` is (N−1)/(N−k)·G/(G−1); `e(J)` is the whole statistic; without a constant Stata gives no R-squared and no joint test;
+  and the unadjusted GMM variance is taken about the mean of the residuals. The six commands with clusters stay as the case `R-ivregress-7`.
+- **R.** 143 steps of logged R code ran in R (`tests/r-code/cases.json`, X-iv-1 to X-iv-6, X-tb-1, X-tb-2, X-lg-1, X-ex-1): the formulas of `ivregress` written out with matrices, `survival::survreg` for `tobit`, `glm` for the others.
+  R prints 95% of the numbers; the rest are the critical values of Stock and Yogo, which come from their published tables.
+- **Stata's definition of frequency weights.** `ivregress` and `tobit` with `[fw=]` give the results of the data with repeated rows (`tests/console-iv.test.mjs`).
+- **13 old gaps closed.** The list of examples the calculator cannot run was written in build .122. All 81 were tried again: 13 work and give the manual's numbers, among them `oneway` with `tabulate`, `bonferroni`, `scheffe` and
+  `sidak`, `tabulate, all exact`, `tabi`, `ttest a == b, unpaired`, `anova` with weights and with a covariate by factor interaction, `lincom` after `mlogit`, and `melogit`. They count as checked cases now, against the manual and
+  against the log of Stata 19.
+
+No run of Stata 19 has covered these yet: the header of `ivregress` with `noconstant` or a negative R-squared, the layout of `first`, the names in `test` and `lincom` after `ivregress`, `tobit` with clusters, the first line for `[w=]`
+in `ivregress` and `tobit`, and how Stata prints two levels with the same label.
 
 ### Build .159: frequency weights and `mlogit`, checked four ways
 

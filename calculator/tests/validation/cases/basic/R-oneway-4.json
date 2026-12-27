@@ -28,7 +28,5 @@
         ]
       }
     }
-  ],
-  "status": "gap",
-  "note": "From build .122 these oneway options (tabulate, bonferroni, scheffe, sidak, noanova) are refused with a message instead of being ignored; the comparison tables are not available yet. Earlier note: Console gap: scheffe and noanova are accepted but ignored; the ANOVA table is printed and the Scheffé comparison matrix is missing (p 0.001; 0.039, 0.101; 0.034, 0.118, 0.999 under the differences; p-value lines not readable by the runner)."
+  ]
 }

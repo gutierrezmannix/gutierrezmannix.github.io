@@ -54,6 +54,7 @@ clustered panel errors, the Laplace approximation), that option is in the printe
 | `anova y a b` · `anova y a##b` · `anova y g c.x` | factorial ANOVA · ANCOVA | partial (type III) sums of squares, as Stata |
 | `pwmean y, over(g) mcompare(tukey\|dunnett\|bonferroni\|noadjust)` | pairwise comparisons | |
 | `mlogit` · `probit` · `nbreg` · `qreg …, quantile(.25)` | the models (`i.x`, `c.x` work) | `mlogit` with `vce()`, weights and `svy:` since build .159 |
+| `ivregress 2sls y x (z = w)` · `tobit y x, ll(0)` | instrumental variables, censored outcomes | models of the console since build .160 |
 | `mixed y x \|\| id: [z]` · `melogit` · `mepoisson` · `menbreg` | multilevel models | `mixed` is ML unless `, reml`; slopes use `covariance(unstructured)` |
 | `xtset id t` then `xtreg y x, fe` / `re` | panel models | a model of the console since build .155; conventional errors unless `vce()` is typed |
 | `stset t, failure(d)` then `sts list` · `sts graph, by(g)` · `sts test g` · `stcox` · `streg …, distribution()` | survival | `stset` prints Stata's summary; the event must be 0/1 |
@@ -208,6 +209,48 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
   - `inrange(x, a, b)` → `(x >= a & x <= b)`.
 
   This covers `count if …` and the IF bar's missing-value conditions.
+
+## Build .160 — instrumental variables, `tobit`, `lroc`, `expand`; heart-disease labels; generic weights
+
+| You can type now | What you get |
+|---|---|
+| `ivregress 2sls y x (z = w1 w2)` · `liml` · `gmm` | regression with instruments: `z` is the endogenous predictor, `w1 w2` are the instruments. Factor variables, lags, `vce(robust)`, `vce(cluster id)`, `small`, `first`, `noconstant` and all four weights; `wmatrix()` with `gmm` |
+| `estat endogenous` · `estat firststage` · `estat overid` | after `ivregress`: are the predictors endogenous at all, are the instruments strong enough, do the instruments agree with each other |
+| `tobit y x, ll(0)` · `ul(100)` · both | regression for an outcome cut off at a limit, with any `vce()` and all weights; `predict` and `margins` with `ystar(0,.)`, `e(0,.)` and `pr(0,.)` |
+| `estat classification [, cutoff(.4)]` · `estat gof [, group(10) table]` · `lroc` | after `logit`, `logistic` and `probit`: sensitivity and specificity, goodness of fit (Pearson, Hosmer–Lemeshow), and the ROC curve with its area |
+| `roctab y score, graph` | the ROC curve of one variable (with `summary` also the table) |
+| `expand 2 if treated, generate(copy)` · `clonevar new = old` | more copies of rows; a copy of a variable with its labels and format. **Undo** takes both back |
+
+`test`, `lincom`, `margins`, `predict`, `hausman`, `estimates table` and `ereturn list` work after `ivregress` and `tobit`.
+
+**An example with instruments.** Does the value of houses raise rents? Rents and house values move together for other reasons too, so the regression alone does not say. Family income and region serve as instruments
+(the data are the manual's, `https://www.stata-press.com/data/r19/hsng.dta`):
+
+```
+ivregress 2sls rent pcturban (hsngval = faminc i.region)
+estat endogenous          // small p: regress would be biased
+estat firststage          // F above 10 is the usual rule for strong instruments
+estat overid              // small p: at least one instrument is doubtful
+```
+
+**Which weight is `[w=n]`?** Stata takes the kind that is usual for the command and says so in the first line. The console does the same now: `(frequency weights assumed)` in `tabulate`, `logit`, `logistic`, `probit`, `poisson`,
+`nbreg`, `ologit`, `oprobit` and `mlogit`, `(analytic weights assumed)` in `regress`, `summarize`, `anova` and the others. Naming the kind (`[fw=n]`, `[aw=n]`, `[pw=n]`) is safer.
+
+**Corrected**
+
+| What | What was off |
+|---|---|
+| Two codes with the same label (0 "Inferior", 1 "Anterior", 2 "Inferior" in the manual's `heart.dta`) | the two groups were merged into one, or the base category was another one than Stata's. They stay two groups. Where Stata prints the same label twice, the console adds the code to the second: `No (3)` |
+| `tabulate x [w=n]` | took analytic weights, which rescale the counts to the number of rows; Stata takes frequency weights |
+| `logit y x [w=n]` and the other models for categories and counts | refused, though `[fw=n]` worked |
+| `anova` with small numbers | printed `9.7625e-2` where Stata prints `.09762518` |
+
+**Not the same as Stata**
+
+- `tobit`: Stata stops its search a little before the maximum, so the sixth or seventh digit can differ. The calculator gives the numbers of R's `survreg`, at the maximum.
+- `ivregress`: `wmatrix(hac …)`, `vce(hac …)`, `center`, `igmm` and `vce(bootstrap)` are refused by name. So are `ivtobit` and `ivprobit`; `xtivreg` is answered with the `ivregress` command that gives the same coefficients.
+
+Every new command logs R code that was run in R and gives the same numbers (`VALIDATION.md`).
 
 ## Build .159 — frequency weights, and `mlogit` with robust errors and weights
 
@@ -588,9 +631,9 @@ conditions, expressions, `by:`, new variables, macros.
   lines after it;
 - `scatter y1 y2 x` drew y1 against y2 instead of against x, and `twoway (line y1 t) (line y2 t)` only the first line.
 
-**Not available:** `makespline`, `power, log`, `tabulate, matcell()`, `centile`, `clonevar`, `expand`,
+**Not available** (in build .154; `clonevar`, `expand`, `estat classification`, `ivregress` and `tobit` came in build .160)**:** `makespline`, `power, log`, `tabulate, matcell()`, `centile`,
 `rename item* it*`; `predict`, `test` and `margins` after `mixed`, `melogit` and `sem` (after `xtreg`, with `hausman` and
-`xtlogit`: build .155); `estat classification`, `ivregress`, `tobit`, `sktest`, `matrix`, `program define`; `by()` in
+`xtlogit`: build .155); `sktest`, `matrix`, `program define`; `by()` in
 `histogram`. Each says so and runs nothing (`by()` is left out with a note). The words `NA` and `n/a` in a text column are
 read as missing by `tabulate`, where Stata counts them as text.
 

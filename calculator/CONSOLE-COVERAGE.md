@@ -263,6 +263,8 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
 11. **Build .159, done:** `[fw=]` in `regress`, `logit`, `logistic`, `poisson` and `ologit`, with the commands after them; `mlogit` with `vce(robust)`, `vce(cluster)`, `vce(opg)`, weights and `svy:`
     (`CONSOLE.md`, `VALIDATION.md`).
 
+12. **Build .160, done:** `ivregress` with its three `estat` tests, `tobit`, `estat classification`, `lroc`, `roctab, graph`, `expand` and `clonevar`; 13 manual examples listed as gaps since build .122
+    turned out to work and are checked now (`CONSOLE.md`, `VALIDATION.md`).
+
 Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`; `centile`,
-`clonevar`, `expand`, `sktest`; `estat classification` and `lroc`; `ivregress` and `tobit`; `histogram, by()`; `matrix` and
-`program define`.
+`sktest`, `median`, `signtest`; `prtest a == b`; `estat esize`; `histogram, by()`; `matrix` and `program define`.

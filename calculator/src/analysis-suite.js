@@ -43,7 +43,7 @@
   asColumn(name,numeric,unmasked){
     if(numeric){const v=unmasked?(this.numCore(name)||this.valsCore(name)):this.numVals(name);return {a:v&&v.kind==='num'?v.a:null,levels:null};}
     const meta=this.effMeta(name),nc=meta&&meta.type==='numeric'?this.numCore(name):null;
-    if(nc){const mk=unmasked||!this.conds().length?null:this.mask(),lab=new Map(),out=Array.from(nc.a,(v,i)=>{if(mk&&!mk[i]||!Number.isFinite(v))return null;let s=lab.get(v);if(s===undefined){s=String(this.vlabel(name,this._E.numLab(v)));lab.set(v,s);}return s;});
+    if(nc){const mk=unmasked||!this.conds().length?null:this.mask(),LM=this._E.labMap?this._E.labMap(this._raw,name):null,lab=new Map(),out=Array.from(nc.a,(v,i)=>{if(mk&&!mk[i]||!Number.isFinite(v))return null;let s=lab.get(v);if(s===undefined){s=LM&&LM.has&&LM.has(v)?String(LM.get(v)):this._E.numLab(v);lab.set(v,s);}return s;});
       return {a:out,levels:[...new Set([...lab.keys()].sort((a,b)=>a-b).map(k=>lab.get(k)))]};}
     const core=unmasked?this.valsCore(name):this.vals(name);return {a:core?core.a:null,levels:null};
   }
@@ -92,11 +92,11 @@
   // Stata and R commands by variable name (a comment where there is no single equivalent) and the result tables.
   // build .153: anova's table as Stata prints it; terms: [name, partial SS, df, F, p]
   asAnovaText(terms,ssM,dfM,ssR,dfR){
-      const g8=v=>{if(!Number.isFinite(v))return '.';let t=String(Number(v.toPrecision(8)));if(t.length>10)t=v.toExponential(4);return t.replace(/^(-?)0\./,'$1.');},R=(v,w)=>String(v).padStart(w);
+      const g8=v=>this.cqG0(v,10),rm=v=>String(Number(v<.1&&v>=.001?v.toFixed(6):v.toPrecision(6))).replace(/^0\./,'.'),R=(v,w)=>String(v).padStart(w);
       const msR=ssR/dfR,ssT=ssM+ssR,dfT=dfM+dfR,N=dfT+1,FM=(ssM/dfM)/msR,r2=ssM/ssT;
       const lw=Math.max(10,...terms.map(r=>r[0].length));   // the rule under the longest term
       const row=(l,ss,df,F,p)=>R(l,24)+' |'+R(g8(ss),11)+R(df,11)+R(g8(ss/df),12)+(F==null?'  ':R(F.toFixed(2),10)+R(p.toFixed(4),8));
-      return ['',' '.repeat(25)+'Number of obs = '+R(this.fmtN?this.fmtN(N):N,10)+'    R-squared     = '+R(r2.toFixed(4),7),' '.repeat(25)+'Root MSE      = '+R(Number(Math.sqrt(msR).toPrecision(6)),10)+'    Adj R-squared = '+R((1-(1-r2)*(N-1)/dfR).toFixed(4),7),'',
+      return ['',' '.repeat(25)+'Number of obs = '+R(this.fmtN?this.fmtN(N):N,10)+'    R-squared     = '+R(r2.toFixed(4),7),' '.repeat(25)+'Root MSE      = '+R(rm(Math.sqrt(msR)),10)+'    Adj R-squared = '+R((1-(1-r2)*(N-1)/dfR).toFixed(4),7),'',
         R('Source',24)+' | Partial SS         df         MS        F    Prob>F',' '.repeat(24-lw)+'-'.repeat(lw+1)+'+----------------------------------------------------',row('Model',ssM,dfM,FM,this._E.pF(FM,dfM,dfR)),R('',24)+' |',
         ...terms.map(r=>row(...r)),R('',24)+' |',row('Residual',ssR,dfR,null),' '.repeat(24-lw)+'-'.repeat(lw+1)+'+----------------------------------------------------',row('Total',ssT,dfT,null),''].join('\n')+'\n';
   }
@@ -256,7 +256,7 @@
   asXtregText(result){const XT=(result.tables||[]).find(t=>t.title==='Stata xtreg'),XH=(result.tables||[]).find(t=>t.title==='Stata xtreg header');if(!XT||!XH)return '';
     const h={};XH.rows.forEach(r=>{h[r[0]]=r[1];});const R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',N=v=>this.fmtN?this.fmtN(v):String(v),nm=v=>this.asRelabel(String(v),result.labels);
     const g8=v=>{let t=String(Number(v.toPrecision(8)));return t.replace(/^(-?)0\./,'$1.');},fe=h.kind==='fe',tt=fe,rob=Number.isFinite(h.clusters),HL=(l,k,v)=>l.padEnd(48)+k.padEnd(18)+'='+R(v,11);
-    const L=[];const code=(v,t)=>{const vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[v];if(vl)for(const [k,x] of vl)if(String(x)===String(t))return k;return t;};   // build .154: the note names the level by its number, 2.grp
+    const L=[];const code=(v,t)=>{const R=this._E.labRev(this._raw,v);return R.has(String(t))?R.get(String(t)):t;};   // build .154: the note names the level by its number, 2.grp
     XT.rows.filter(r=>r[7]===1).forEach(r=>L.push('note: '+(r[9]?code(nm(r[8]),r[9])+'.'+nm(r[8]):nm(r[0]))+' omitted because of collinearity.'));
     L.push(HL(fe?'Fixed-effects (within) regression':'Random-effects GLS regression','Number of obs',N(h.N)),HL('Group variable: '+nm(h.groupvar),'Number of groups',N(h.G)),'',HL('R-squared:','Obs per group:','').replace(/=\s*$/,''),
       HL('     Within  = '+f4(h.r2w),'              min',N(h.Tmin)),HL('     Between = '+f4(h.r2b),'              avg',Number(h.Tavg).toFixed(1)),HL('     Overall = '+f4(h.r2o),'              max',N(h.Tmax)),'');
@@ -270,7 +270,7 @@
     // parts ending in # against the bar, and one typed level (2.race) as a block when it has a value label
     const BL='             |',top=L.length,blank=()=>{if(L.length>top&&L[L.length-1]!==BL)L.push(BL);};let blk='',nb=0,after=false;
     XT.rows.forEach(r=>{if(r[0]==='(Intercept)')return;let fv=r[9]?nm(r[8]):'',fl=r[9]?String(r[9]):'';const lb=nm(r[0]),one=/^(\d+)\.([A-Za-z_]\w*)$/.exec(lb);{const q0=fv?null:this.asLevelOf(lb,XT.rows.map(q=>nm(q[0])))||this.asIxOf(lb);if(q0){fv=q0[0];fl=q0[1];}}
-      if(!fv&&one){const vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[one[2]],t=vl&&(vl.get(Number(one[1]))??vl.get(one[1]));if(t!=null){fv=one[2];fl=String(t);}}
+      if(!fv&&one){const vl=this._E.labMap(this._raw,one[2]),t=vl&&(vl.get(Number(one[1]))??vl.get(one[1]));if(t!=null){fv=one[2];fl=String(t);}}
       // build .154: one level without a value label in Stata's short form (1.treat), as after regress
       if(fv&&/^\d+$/.test(fl)&&!fv.includes('#')&&XT.rows.filter(q=>q[9]?nm(q[8])===fv:nm(q[0]).endsWith('.'+fv)&&!nm(q[0]).includes('#')).length===1){if(after)blank();blk='';L.push(row(R(this.abbr(fl+'.'+fv,12),12),r));after=false;return;}
       if(fv){if(blk!==fv){blank();const ps=fv.length>12&&fv.includes('#')?fv.split('#'):[fv];ps.slice(0,-1).forEach(q=>L.push(R(this.abbr(q,11)+'#',13)+'|'));L.push(R(this.abbr(ps[ps.length-1],12),12)+' |');blk=fv;nb=0;}L.push(row(R(fl.slice(0,10),11)+' ',r));nb++;after=nb>1||fv.includes('#');return;}
@@ -341,7 +341,7 @@
     // build .153: bootstrap and permute resample every row in memory, missing or not (Stata warns about it); the page uses the complete rows, so its code says so
     const hasNA=rs=>{const ks=rs.map(r=>(f[r]||[])[0]).filter(k=>k&&(packet.data?.[k]?.values||[]).some(x=>x===null||x===undefined||x===''||(typeof x==='number'&&Number.isNaN(x))));return ks.length?' if !missing('+ks.map(k=>str(k)?nm(k)+'_c':nm(k)).join(', ')+')':'';};
     const naD=ks=>'d <- na.omit(df['+J(ks)+'])',levelsOf=k=>dv(k).levels||[...new Set((dv(k).values||[]).filter(x=>x!=null).map(String))].sort((a,b)=>a<b?-1:a>b?1:0);
-    const codeOf=(name,label)=>{const vm=this._raw?.vlabs?.[name];if(vm)for(const [k,l] of vm)if(String(l)===String(label))return this._E.numLab(k);return label;};
+    const codeOf=(name,label)=>{const R=this._E.labRev(this._raw,name);return R.has(String(label))?this._E.numLab(R.get(String(label))):label;};
     // the level's code in the variable a model uses: the place in the sorted list when it was encoded or numbered
     const grpd=k=>cat(k)&&en(k).v!==nm(k),codeIn=(k,l)=>{if(!grpd(k))return codeOf(nm(k),l);const L0=levelsOf(k).map(String);if(!str(k))L0.sort((a,b)=>Number(codeOf(nm(k),a))-Number(codeOf(nm(k),b)));return String(L0.indexOf(String(l))+1);};
     const minCode=name=>{const a=this.numCore?.(name)?.a;let mn=Infinity;if(a)for(const x of a)if(Number.isFinite(x)&&x<mn)mn=x;return Number.isFinite(mn)?this._E.numLab(mn):'1';};
@@ -421,7 +421,7 @@
         const part=[...n.values()].some(c=>c<K.size),A='anova '+Y+' '+Ss+' '+Gs+', repeated('+Gs+')';
         return [part?L(['* the page uses the subjects with a value in every condition ('+K.size+')','preserve',keepOk(Y,S,G),'egen rm_n = count('+Y+'), by('+S+')','keep if rm_n == '+K.size,...enc([gk,sk]),A,'restore']):L([...enc([gk,sk]),A]),L([naD([Y,S,G]),'d <- d[ave(seq_len(nrow(d)), '+col('d',S)+', FUN = length) == length(unique('+col('d',G)+')), ]','summary(aov('+q(Y)+' ~ factor('+q(G)+') + Error(factor('+q(S)+') / factor('+q(G)+')), data = d))'])];},
       // build .154: the base that was used (it said baseoutcome(1) whatever was typed): the page's is the lowest code, the console's the most frequent outcome or the one typed
-      multinomial:()=>{const m0=str(yk)?'1':minCode(Y),lb=!str(yk)&&o.base!=null&&String(o.base)!==''?String(o.base):'',vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[Y],hit=lb&&vl&&vl.forEach?[...vl].find(([k,t])=>String(t)===lb):null,base=hit?String(hit[0]):lb||m0;
+      multinomial:()=>{const m0=str(yk)?'1':minCode(Y),lb=!str(yk)&&o.base!=null&&String(o.base)!==''?String(o.base):'',vl=this._E.labMap(this._raw,Y),hit=lb&&vl&&vl.forEach?[...vl].find(([k,t])=>String(t)===lb):null,base=hit?String(hit[0]):lb||m0;
         return [L([...enc([yk]),...stPre,so('mlogit '+sv(yk)+' '+stX+', baseoutcome('+base+')'+(o.rrr?' rrr':''),lvS)]),this.crMlogit(base!==m0?'relevel(factor('+q(Y)+'), ref = '+JSON.stringify(base)+')':cat(yk)||str(yk)?'factor('+q(Y)+')':q(Y),rX,Math.round((1-this.alpha())*10000)/100,!!o.rrr,'',this.crFarV(pk.filter(k=>!cat(k)&&!str(k)).map(nm)))];},
       probit:()=>{const lv=str(yk)?levelsOf(yk):null;return [L([lv?'generate byte '+Y+'_1 = '+Y+' == '+JSON.stringify(lv[1]||'')+' if '+Y+' != ""':null,...stPre,o.information==='observed'?'':'* the page\'s standard errors use the expected information (R\'s glm); Stata\'s probit uses the observed information, so they differ slightly',so('probit '+(lv?Y+'_1':Y)+' '+stX,lvS)]),'glm('+(lv?'factor('+q(Y)+')':q(Y))+' ~ '+rX+', family = binomial(link = "probit"), data = df)'];},
       negbin:()=>[L([...stPre,'* the page reports theta (R\'s glm.nb); Stata reports alpha = 1 / theta. glm.nb\'s standard errors treat theta as known, so Stata\'s differ slightly',so('nbreg '+Y+' '+stX,one('offset')?'exposure('+one('offset')+')':'',lvS)]),'MASS::glm.nb('+q(Y)+' ~ '+rX+(one('offset')?' + offset(log('+q(one('offset'))+'))':'')+', data = df)'],
@@ -555,7 +555,7 @@
   rFormat(vals,d=7){const need=v=>{const t=Number(v.toPrecision(d));for(let k=1;k<=d;k++)if(Number(v.toPrecision(k))===t)return k;return d;};const f=vals.filter(v=>Number.isFinite(v)&&v!==0);let rgt=0,sg=1;for(const v of f){const k=need(v),e=Math.floor(Math.log10(Math.abs(Number(v.toPrecision(k)))));rgt=Math.max(rgt,k-1-e);sg=Math.max(sg,k);}
     const fixed=vals.map(v=>Number.isFinite(v)?v.toFixed(Math.min(rgt,20)):'NA'),sci=vals.map(v=>Number.isFinite(v)?v.toExponential(sg-1).replace(/e([+-])(\d)$/,'e$10$2'):'NA'),use=Math.max(...fixed.map(x=>x.length))<=Math.max(...sci.map(x=>x.length))?fixed:sci,w=Math.max(...use.map(x=>x.length));return use.map(x=>x.padStart(w));}
   rNamed(names,vals,head=''){const w=Math.max(...names.map(n=>n.length),...vals.map(v=>v.length)),per=Math.max(1,Math.floor(81/(w+1))),out=[];if(head!==null)out.push(head);for(let i=0;i<names.length;i+=per){out.push(names.slice(i,i+per).map(n=>n.padStart(w)).join(' ')+' ');out.push(vals.slice(i,i+per).map(v=>v.padStart(w)).join(' ')+' ');}return out.join('\n');}
-  descOrder(name,rows){const vm=this._raw?.vlabs?.[name],rev=vm?new Map([...vm.entries()].map(([k,v])=>[String(v),Number(k)])):null,code=r=>{const l=String(r.label);if(rev&&rev.has(l))return rev.get(l);const n=Number(l);return l.trim()!==''&&Number.isFinite(n)?n:null;};
+  descOrder(name,rows){const R0=this._E&&this._E.labRev?this._E.labRev(this._raw,name):null,rev=R0&&R0.size?new Map([...R0].map(([t,k])=>[t,Number(k)])):null,code=r=>{const l=String(r.label);if(rev&&rev.has(l))return rev.get(l);const n=Number(l);return l.trim()!==''&&Number.isFinite(n)?n:null;};
     const num=rows.every(r=>code(r)!==null);return rows.slice().sort((a,b)=>num?code(a)-code(b):(String(a.label)<String(b.label)?-1:String(a.label)>String(b.label)?1:0));}
   descStataText(d){const M=this.memoView(),R=(v,w)=>String(v).padStart(w),G=v=>this.stataG(v);
     if(d.t==='sum'){const s=M['desc|'+d.x];if(!s||!s.n)return '';const nm=R(this.abbr(d.x,12),12),P=s.pctl||{},xs=s.xs||[],n=s.n,at=i=>i>=0&&i<n?G(xs[i]):'',lab=(k,v)=>'       '+k.padEnd(12)+R(v,11);
@@ -641,7 +641,7 @@
     const lev=d.level||d.lev0||95,al=1-lev/100,ef=!!d.eform&&!ols,bt=!!d.beta&&ols&&!cl&&!svy,/* build .153: set level (d.lev0) reaches these tables; beta with vce(robust) prints Beta, as [R] regress says */X=v=>ef?Math.exp(v):v,ciHead=('['+lev+'% conf. interval]').padStart(25);
     const dfT=ols?(Mo.dfT!=null&&Mo.dfT>0?Mo.dfT:Mo.df2):svy&&Mo.dfT>0?Mo.dfT:Infinity,crit=Number.isFinite(dfT)?E.critInv(al,dfT):E.critInv(al,0),zc=ols?'t':'z',L=[],n=this.fmtN(Mo.n),f4=v=>Number.isFinite(v)?v.toFixed(4):'.',ss=v=>{if(Math.abs(v)>=999999999.5)return this.ssE(v);for(let k=9;k>=1;k--){const t=String(Number(v.toPrecision(k))).replace(/^(-?)0\./,'$1.');if(!t.includes('e')&&t.length<=10)return t;}return G(v);};
     // build .154: a level in the notes by its number, as Stata names it: note: 2.g omitted
-    {const code=(v,t)=>{const vl=this._raw&&this._raw.vlabs&&this._raw.vlabs[v];if(vl)for(const [k,x] of vl)if(String(x)===String(t))return k;return t;};const nm=q=>q.split(' \u00d7 ').map(p=>{const k=p.indexOf(' = ');return k<0?p:code(p.slice(0,k),p.slice(k+3))+'.'+p.slice(0,k);}).join('#');L.push(...(Mo.omitted||[]).filter(o=>o.why==='empty'&&/ = .* \u00d7 .* = /.test(o.term)).map(o=>'note: '+nm(o.term)+' identifies no observations in the sample.'),...this.omitNotes(Mo).map(t=>t.replace(/^note: (.+) omitted because/,(m,q)=>'note: '+nm(q)+' omitted because')));}if(L.length)L.push('');   // build .156: an empty cell is named, as Stata does
+    {const code=(v,t)=>{const R=this._E.labRev(this._raw,v);return R.has(String(t))?R.get(String(t)):t;};const nm=q=>q.split(' \u00d7 ').map(p=>{const k=p.indexOf(' = ');return k<0?p:code(p.slice(0,k),p.slice(k+3))+'.'+p.slice(0,k);}).join('#');L.push(...(Mo.omitted||[]).filter(o=>o.why==='empty'&&/ = .* \u00d7 .* = /.test(o.term)).map(o=>'note: '+nm(o.term)+' identifies no observations in the sample.'),...this.omitNotes(Mo).map(t=>t.replace(/^note: (.+) omitted because/,(m,q)=>'note: '+nm(q)+' omitted because')));}if(L.length)L.push('');   // build .156: an empty cell is named, as Stata does
     // build .132: with analytic or sampling weights Stata first gives their total over the estimation sample
     if(d.w&&!svy&&ols){const wa=(this.numVals(d.w)||{}).a,mk=this.mask(),cols=[d.y,...d.xs.map(x=>x.n)].map(v=>(this.numVals(v)||this.vals(v)||{}).a||[]);let sw=0,nn=0;
       if(wa){for(let i=0;i<wa.length;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]);if(!(w0>0)||cols.some(a=>a[i]==null||a[i]===''||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;sw+=w0;nn++;}
@@ -725,7 +725,8 @@
     return this.crPage(s,d);}   // build .158: what is printed after the model: src/console-r.js
   // The table shown under a console / Output entry. Regression entries are logged when Run model is pressed, before
   // the model is fitted, so their tables are filled in (and kept in the entry) once the same model is on screen.
-  conTable(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
+  conTable(d,dial){const t=this.conTab0(d,dial);return t&&d.wnote&&dial!=='r'?d.wnote+'\n'+t:t;}   // build .160: (analytic weights assumed)
+  conTab0(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
     try{const cur=this.descFor&&this.descFor(),sig=x=>x&&JSON.stringify([x.m,x.y,x.xs,x.ix||[],x.vce||null,x.w||'']);if(!cur||sig(cur)!==sig(d))return '';const st=this.tableFor(d),r=this.regRText(d);if(st){d.tblStata=st;d.tbl=st;if(this.crKeep)this.crKeep(d);}if(r)d.tblR=r;return (dial==='r'?r:st)||'';}catch(e){return '';}}
   // Timeline commands that draw what the chart draws: the mean of each variable at each time (by group when lines
   // are separated), the t-based confidence band, and breaks where a period has no data (tsfill / completed grid).
@@ -754,7 +755,7 @@
       const mx=Math.max(Math.abs(s.mn),Math.abs(s.mx))||1,z=v=>Number(v.toFixed(Math.max(0,5-Math.ceil(Math.log10(mx))))),vals=this.rFormat([s.mn,s.q1,s.med,s.mean,s.q3,s.mx].map(z),4),names=['Min.','1st Qu.','Median','Mean','3rd Qu.','Max.'];
       if(s.missing){names.push("NA's");vals.push(String(s.missing));}
       return this.rNamed(names,vals,null)+'\n'+this.rNamed(['sd','skewness','kurtosis'],this.rFormat([s.sd,s.sk,s.ku]),null)+'\n[1] '+ci+'\nattr(,"conf.level")\n[1] '+(1-a);}
-    if(d.t==='tab1'){const fr=M['freq|'+d.x];if(!fr||!fr.rows.length)return '';const rows=this.descOrder(d.x,fr.rows),vm=this.rLabelled&&this.rLabelled(d.x)?null:this._raw?.vlabs?.[d.x],rev=vm?new Map([...vm.entries()].map(([k,v])=>[String(v),String(k)])):null,nm=r=>rev&&rev.has(String(r.label))?rev.get(String(r.label)):String(r.label);
+    if(d.t==='tab1'){const fr=M['freq|'+d.x];if(!fr||!fr.rows.length)return '';const rows=this.descOrder(d.x,fr.rows),vm=this.rLabelled&&this.rLabelled(d.x)?null:this._raw?.vlabs?.[d.x],rev=vm?new Map([...this._E.labRev(this._raw,d.x)].map(([t,k])=>[t,String(k)])):null,nm=r=>rev&&rev.has(String(r.label))?rev.get(String(r.label)):String(r.label);
       if(d.w)return this.rNamed(rows.map(nm),this.rFormat(rows.map(r=>100*r.c/fr.totalW)),this.rLabelled&&this.rLabelled(d.x)?'haven::as_factor('+d.x+')':d.x);
       return this.rNamed(rows.map(nm),rows.map(r=>String(r.c)),'');}
     return '';}

@@ -44,7 +44,5 @@
         ]
       }
     }
-  ],
-  "status": "gap",
-  "note": "From build .122 these oneway options (tabulate, bonferroni, scheffe, sidak, noanova) are refused with a message instead of being ignored; the comparison tables are not available yet. Earlier note: Console gap: bonferroni is accepted but ignored; only the ANOVA table is printed. Missing: the comparison matrix (differences -59.1667; -33.25, 25.9167; -34.4, 24.7667, -1.15 with Bonferroni p 0.001; 0.042, 0.122; 0.036, 0.146, 1.000). The runner reads only the first line of each matrix row, so the p-value lines could not be checked without a runner change. (pwmean y, over(g) mcompare(bonferroni) exists as an engine command, but it is not oneway's output.)"
+  ]
 }

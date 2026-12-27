@@ -1,0 +1,53 @@
+{
+  "id": "R-ivregress-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ivregress",
+    "where": "Example 1: 2SLS estimator, hsng data",
+    "url": "https://www.stata.com/manuals/rivregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/hsng.dta",
+  "commands": [
+    "ivregress 2sls rent pcturban (hsngval = faminc i.region)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "50",
+        "Wald chi2(2)": "90.76",
+        "Prob > chi2": "0.0000",
+        "R-squared": "0.5989",
+        "Root MSE": "22.166"
+      },
+      "rows": {
+        "hsngval": [
+          ".0022398",
+          ".0003284",
+          "6.82",
+          "0.000",
+          ".0015961",
+          ".0028836"
+        ],
+        "pcturban": [
+          ".081516",
+          ".2987652",
+          "0.27",
+          "0.785",
+          "-.504053",
+          ".667085"
+        ],
+        "_cons": [
+          "120.7065",
+          "15.22839",
+          "7.93",
+          "0.000",
+          "90.85942",
+          "150.5536"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": ""
+}

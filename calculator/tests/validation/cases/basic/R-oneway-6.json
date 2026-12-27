@@ -56,7 +56,5 @@
         ]
       }
     }
-  ],
-  "status": "gap",
-  "note": "oneway, tabulate (and bonferroni / scheffe / sidak) is refused from build .122 (it used to be ignored); the weighted ANOVA itself runs with [w=] / [aw=]. Before build .122: Fails: Stata's generic weight [w=pop] (analytic weights assumed for oneway) is silently ignored by oneway, which prints the unweighted ANOVA (Between 4401.61592, F = 16.99; Bartlett chi2(3) = 9.1056, p = 0.028) with no note; summarize refuses it (\"Not a variable: [w=pop]\"). With [aw=pop] the ANOVA table matches Stata exactly (2360.92281 / 2974.09635 / 5335.01916, F = 12.17) but Bartlett's test is not printed. The tabulate option is ignored (no summary table), as in R-oneway-2."
+  ]
 }

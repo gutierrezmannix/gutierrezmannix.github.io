@@ -1,0 +1,53 @@
+{
+  "id": "R-ivregress-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ivregress",
+    "where": "Example 2: LIML estimator, hsng data",
+    "url": "https://www.stata.com/manuals/rivregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/hsng.dta",
+  "commands": [
+    "ivregress liml rent pcturban (hsngval = faminc i.region)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "50",
+        "Wald chi2(2)": "75.71",
+        "Prob > chi2": "0.0000",
+        "R-squared": "0.4901",
+        "Root MSE": "24.992"
+      },
+      "rows": {
+        "hsngval": [
+          ".0026686",
+          ".0004173",
+          "6.39",
+          "0.000",
+          ".0018507",
+          ".0034865"
+        ],
+        "pcturban": [
+          "-.1827391",
+          ".3571132",
+          "-0.51",
+          "0.609",
+          "-.8826681",
+          ".5171899"
+        ],
+        "_cons": [
+          "117.6087",
+          "17.22625",
+          "6.83",
+          "0.000",
+          "83.84587",
+          "151.3715"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": ""
+}

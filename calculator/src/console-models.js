@@ -203,8 +203,7 @@
   // ---------- roctab refvar classvar [, detail summary table binomial hanley bamber level(#)] ----------
   czRoctab(s) {
     let q; try { q = this.czTwo(s, 'roctab'); } catch (e) { return this.ceFail(String(e.message || e)); }
-    const { O, V, y, x, ds } = q, R = this.czR, bad = Object.keys(O).find(k => !/^(detail|det|d|summary|sum|table|tab|binomial|bin|hanley|han|bamber|bam|level|l|graph|gr)$/.test(k)); if (bad) return this.ceFail('roctab, ' + bad + ' is not available here');
-    if (O.graph || O.gr) return this.ceFail('roctab, graph: the ROC curve is drawn by Tests ▾ Classification check; roctab without graph prints its area');
+    const { O, V, y, x, ds } = q, R = this.czR, bad = Object.keys(O).find(k => !/^(detail|det|d|summary|sum|table|tab|binomial|bin|hanley|han|bamber|bam|level|l|graph|gr|title|subtitle|note|xtitle|ytitle|norefline|noref)$/.test(k)); if (bad) return this.ceFail('roctab, ' + bad + ' is not available here');
     const N = y.length, pos = x.filter((_, i) => y[i] === 1), neg = x.filter((_, i) => y[i] === 0), m = pos.length, n = neg.length, lvl = Number(O.level || O.l || +(100 * (1 - (this.alpha ? this.alpha() : 0.05))).toFixed(2)), z = this._E.critInv(1 - lvl / 100, 0);
     // DeLong, DeLong and Clarke-Pearson (1988): each value's placement among the other group, by midranks
     const { r } = this.cqRank(x), rp = this.cqRank(pos).r, rn = this.cqRank(neg).r, ip = [], iq = []; y.forEach((v, i) => (v === 1 ? ip : iq).push(i));
@@ -229,7 +228,12 @@
       out.push('', 'Detailed report of sensitivity and specificity', '-'.repeat(78), R('Correctly', 52), 'Cutpoint      Sensitivity   Specificity   classified          LR+          LR-', '-'.repeat(78), ...rows, '-'.repeat(78), '', ''); }
     out.push('                      ROC      ' + l2.padEnd(6) + ' '.repeat(cl[0] === 'B' ? 11 : 9) + cl, '           Obs       area     ' + (l2 ? 'std. err.' : lab) + '      [' + lvl + '% conf. interval]', '     ' + '-'.repeat(60), R(this.fmtN(N), 14) + R(area.toFixed(4), 11) + R(se.toFixed(4), 13) + R(lo.toFixed(5), 15) + R(hi.toFixed(5), 12));
     this._cpR = { N, area, se, lb: lo, ub: hi, level: lvl };
-    return this.ceDone(s, out.join('\n'), this.crRoc({ d: ds, table: !!(O.table || O.tab), detail: !!(O.detail || O.det || O.d), kind: l2, binom: !!(O.binomial || O.bin), lvl }), 'ROC area = ' + area.toFixed(4));
+    const rc = this.crRoc({ d: ds, table: !!(O.table || O.tab), detail: !!(O.detail || O.det || O.d), kind: l2, binom: !!(O.binomial || O.bin), lvl }), cap = 'ROC area = ' + area.toFixed(4), gr = !!(O.graph || O.gr);
+    if (!gr) return this.ceDone(s, out.join('\n'), rc, cap);
+    // build .160: roctab, graph draws the curve of lroc; with graph Stata prints the table only when summary, detail or table is asked for
+    const show = O.summary || O.sum || O.detail || O.det || O.d || O.table || O.tab, tx = k => typeof O[k] === 'string' ? O[k].replace(/^`?"([\s\S]*?)"'?$/, '$1') : '', pt = [[0, 0], ...vals.slice().reverse().map(v => [neg.reduce((t, u) => t + (u >= v), 0) / n, pos.reduce((t, u) => t + (u >= v), 0) / m])];
+    const draw = rc + '\nv <- sort(unique(d[[2]]), decreasing = TRUE); y <- d[[1]] == max(d[[1]]); plot(c(0, sapply(v, function(k) mean(d[[2]][!y] >= k))), c(0, sapply(v, function(k) mean(d[[2]][y] >= k))), type = "o", pch = 19, xlab = "1 - Specificity", ylab = "Sensitivity"); abline(0, 1)';
+    this.ceDone(s, show ? out.join('\n') : '', draw, cap); this.ivPlot(s, {}, 'roctab', 'ROC-' + V[1], this.bcRocSvg(pt, { title: tx('title'), sub: tx('subtitle'), x: tx('xtitle') || '1 - Specificity', y: tx('ytitle') || 'Sensitivity', note: tx('note') || 'Area under ROC curve = ' + area.toFixed(4), noref: !!(O.norefline || O.noref) }), 560, 540, draw); return true;
   }
   // ---------- brier outcome forecast [, group(#)] ----------
   czBrier(s) {

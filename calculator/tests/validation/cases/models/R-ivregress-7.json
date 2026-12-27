@@ -1,0 +1,142 @@
+{
+  "id": "R-ivregress-7",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ivregress",
+    "where": "Clusters, with and without small, hsng data: Stata results stored with the tests of the Python package linearmodels 6.1 (tests/iv/results/stata-iv-housing-results.txt)",
+    "url": "https://www.stata.com/manuals/rivregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/hsng.dta",
+  "commands": [
+    "ivregress 2sls rent pcturban (hsngval = faminc i.region), vce(cluster division)",
+    "ivregress 2sls rent pcturban (hsngval = faminc i.region), vce(cluster division) small",
+    "ivregress liml rent pcturban (hsngval = faminc i.region), vce(cluster division)",
+    "ivregress liml rent pcturban (hsngval = faminc i.region), vce(cluster division) small",
+    "ivregress gmm rent pcturban (hsngval = faminc i.region), wmatrix(cluster division)",
+    "ivregress gmm rent pcturban (hsngval = faminc i.region), wmatrix(cluster division) small"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Wald chi2(2)": "324.22"
+      },
+      "rows": {
+        "hsngval": [
+          ".0022398",
+          ".0003841"
+        ],
+        "pcturban": [
+          ".081516",
+          ".530249"
+        ],
+        "_cons": [
+          "120.7065",
+          "18.06271"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "F(2, 8)": "138.21"
+      },
+      "rows": {
+        "hsngval": [
+          ".0022398",
+          ".000416"
+        ],
+        "pcturban": [
+          ".081516",
+          ".5742556"
+        ],
+        "_cons": [
+          "120.7065",
+          "19.56178"
+        ]
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Wald chi2(2)": "112.73"
+      },
+      "rows": {
+        "hsngval": [
+          ".0026686",
+          ".000417"
+        ],
+        "pcturban": [
+          "-.1827391",
+          ".5580139"
+        ],
+        "_cons": [
+          "117.6087",
+          "21.56544"
+        ]
+      }
+    },
+    {
+      "after": 3,
+      "values": {
+        "F(2, 8)": "48.06"
+      },
+      "rows": {
+        "hsngval": [
+          ".0026686",
+          ".0004516"
+        ],
+        "pcturban": [
+          "-.1827391",
+          ".6043247"
+        ],
+        "_cons": [
+          "117.6087",
+          "23.35521"
+        ]
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "Wald chi2(2)": "234.33"
+      },
+      "rows": {
+        "hsngval": [
+          ".0019272",
+          ".0003533"
+        ],
+        "pcturban": [
+          ".634955",
+          ".3805234"
+        ],
+        "_cons": [
+          "100.8736",
+          "14.16291"
+        ]
+      }
+    },
+    {
+      "after": 5,
+      "values": {
+        "F(2, 8)": "99.90"
+      },
+      "rows": {
+        "hsngval": [
+          ".0019272",
+          ".0003826"
+        ],
+        "pcturban": [
+          ".634955",
+          ".4121039"
+        ],
+        "_cons": [
+          "100.8736",
+          "15.33833"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The standard errors are the square roots of the variances in that file. With small Stata multiplies the variance by (N-1)/(N-k) G/(G-1), without it by nothing. The other 444 commands of that package (2sls, liml and gmm; unadjusted, robust and cluster; aweights, small, noconstant) were compared once when build .160 was made: no difference."
+}

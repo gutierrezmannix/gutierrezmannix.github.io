@@ -1,0 +1,71 @@
+{
+  "id": "R-tobit-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] tobit",
+    "where": "Example 1: tobit with a constant censoring limit, gpa data",
+    "url": "https://www.stata.com/manuals/rtobit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/gpa.dta",
+  "commands": [
+    "tobit gpa2 hsgpa pincome program, ll"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "4,000",
+        "Uncensored": "2,794",
+        "Lower": "2",
+        "Left-censored": "1,206",
+        "Right-censored": "0",
+        "LR chi2(3)": "4712.61",
+        "Prob > chi2": "0.0000",
+        "Log likelihood": "-2015.1258",
+        "Pseudo R2": "0.5390"
+      },
+      "rows": {
+        "hsgpa": [
+          ".6586311",
+          ".0128699",
+          "51.18",
+          "0.000",
+          ".633399",
+          ".6838632"
+        ],
+        "pincome": [
+          ".3159297",
+          ".0074568",
+          "42.37",
+          "0.000",
+          ".3013103",
+          ".3305491"
+        ],
+        "program": [
+          ".5554416",
+          ".0147468",
+          "37.67",
+          "0.000",
+          ".5265297",
+          ".5843535"
+        ],
+        "_cons": [
+          "-.8902578",
+          ".0478484",
+          "-18.61",
+          "0.000",
+          "-.9840673",
+          "-.7964482"
+        ],
+        "var(e.gpa2)": [
+          ".161703",
+          ".0044004",
+          ".1533019",
+          ".1705645"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": ""
+}
