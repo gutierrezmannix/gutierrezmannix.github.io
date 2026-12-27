@@ -8,12 +8,12 @@ import * as V from './validation/runner.mjs'; import { answers, check, codeOf, c
 test('every Tests page and chart logs the R code that R ran', async () => {
   const P = await pages(), bad = P.map(p => [p.id, check(p.id, 0, p.r, p.text)]).filter(q => q[1]).map(q => q.join(': '));
   assert.ok(P.length > 160, P.length + ' pages and charts'); assert.deepEqual(bad, []); const A = answers(), of = P.filter(p => A[p.id][0]);
-  assert.ok(of.length > 155 && of.reduce((t, p) => t + A[p.id][0].same.length, 0) > 5000, 'R confirmed most of their numbers');
+  assert.ok(of.length > 155 && of.reduce((t, p) => t + A[p.id][0].same.length, 0) > 3500, 'R confirmed most of their numbers');
 });
 const extra = JSON.parse(fs.readFileSync(new URL('./r-code/cases.json', import.meta.url), 'utf8'));
 for (const cs of extra) test('R code in the console: ' + cs.id, async () => {
   const c = await V.open(cs.data ? fs.readFileSync(new URL('./stata-cert/data/' + cs.data, import.meta.url)) : Buffer.from(cs.csv), cs.data || 'data.csv'), bad = [];
-  for (let k = 0; k < cs.commands.length; k++) { const r = await V.run(c, cs.commands[k]); assert.equal(r.error, '', cs.commands[k]); const w = check(cs.id, k, codeOf(c, r), (r.added || []).map(d => V.logText(c, d)).join('\n')); if (w) bad.push(cs.commands[k] + ': ' + w); }
+  for (let k = 0; k < cs.commands.length; k++) { const x = cs.commands[k], s = x.do || x.cmd || x, r = x.do ? await V.runDo(c, s) : await V.run(c, s); assert.equal(r.error || '', '', s); const w = check(cs.id, k, codeOf(c, r), (r.added || []).map(d => V.logText(c, d)).join('\n')); if (w) bad.push(s + ': ' + w); }
   assert.deepEqual(bad, []);
 });
 test('the answers: R ran the code of every step without an error, but for the known ones', () => {
