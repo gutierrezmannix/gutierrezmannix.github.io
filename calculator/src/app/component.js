@@ -14603,6 +14603,7 @@ class Component extends DCLogic {
     const q = v => this.cdRq(v), lit = this.crLit, key = ps => ps.map(p => (p.f ? 'i.' : 'c.') + p.v).sort().join('#'), G = new Map(), LV = new Map(), BS = new Map(), names = cols.map(c => c.parts && !c.parts.length ? '(Intercept)' : '');
     cols.forEach((c, j) => {
       if (!c.parts || !c.parts.length) return; const k = key(c.parts); if (!G.has(k)) G.set(k, []); G.get(k).push(j);
+      if (c.gone && c.parts.length === 1 && cols.some(z => z.omit === 'b' && z.parts && z.parts.length === 1 && z.parts[0].v === c.parts[0].v) && !cols.some(z => z.parts && z.parts.length > 1 && z.parts.some(p => p.v === c.parts[0].v))) return;   // build .161: a level that predicts perfectly has no rows in the model
       for (const p of c.parts) if (p.f) { if (!LV.has(p.v)) LV.set(p.v, new Set()); LV.get(p.v).add(p.code); if (p.bs !== undefined && !BS.has(p.v)) BS.set(p.v, p.bs); }
       if (c.omit === 'b' && c.parts.length === 1 && c.parts[0].f) BS.set(c.parts[0].v, c.parts[0].code);
     });
@@ -15417,7 +15418,7 @@ class Component extends DCLogic {
   }
   // predict: one line where R's predict() gives Stata's statistic, else from the design matrix (V: robust or observed-information errors)
   crPred(e, st, names, o) {
-    const M = this.crM(e); if (!M) return ''; const nm = names[0], q = v => 'df$' + this.cdRq(v), fitc = M.cls === 'fit' || M.cls === 'gee', mo = fitc ? 'm0' : 'm', lin = /^(lm|rq)$/.test(M.cls), to = q(nm) + ' <- ', only = o.cond ? names.map(n => '; ' + q(n) + '[!(with(df, ' + o.cond + ') %in% TRUE)] <- NA').join('') : '', gone = e.rules && !o.asif ? e.rules.filter(r => r.r).map(r => '; ' + q(nm) + '[which(!with(df, ' + r.r + '))] <- ' + (o.rules && st === 'pr' ? r.y : 'NA')).join('') + (e.rules.some(r => r.r) ? '   # the rows that a predictor predicts perfectly' : '') : '', P = a => 'predict(m, newdata = df' + (a ? ', ' + a : '') + ')', end = t => t + only + gone;
+    const M = this.crM(e); if (!M) return ''; const nm = names[0], q = v => 'df$' + this.cdRq(v), fitc = M.cls === 'fit' || M.cls === 'gee', mo = fitc ? 'm0' : 'm', lin = /^(lm|rq)$/.test(M.cls), to = q(nm) + ' <- ', only = o.cond ? names.map(n => '; ' + q(n) + '[!(with(df, ' + o.cond + ') %in% TRUE)] <- NA').join('') : '', gone = e.rules && !o.asif ? e.rules.filter(r => r.r).map(r => '; ' + q(nm) + '[which(!with(df, ' + r.r + '))] <- ' + (o.rules && st === 'pr' ? r.y : 'NA')).join('') + (e.rules.some(r => r.r) ? '   # the rows that a predictor predicts perfectly' : '') : '', nd = o.asif && e.rules ? e.rules.filter(r => r.col.gone && r.col.parts.length === 1 && r.col.parts[0].f).map(r => { const p = r.col.parts[0], b = e.cols.find(z => z.omit === 'b' && z.parts && z.parts.length === 1 && z.parts[0].v === p.v); return b ? [this.cdRq(p.v), this.crLit(p.code), this.crLit(b.parts[0].code)] : null; }).filter(Boolean) : [], ndf = nd.length ? 'transform(df, ' + nd.map(([v, k, b]) => v + ' = replace(' + v + ', which(' + v + ' == ' + k + '), ' + b + ')').join(', ') + ')' : 'df', P = a => 'predict(m, newdata = ' + ndf + (a ? ', ' + a : '') + ')', end = t => t + only + gone;
     const F = 'F <- model.frame(delete.response(terms(' + mo + ')), df, na.action = na.pass, xlev = ' + mo + '$xlevels); X <- model.matrix(attr(F, "terms"), F)', off = e.offset && !o.noOff, na = e.cols.some(c => c.omit === 'o' || c.omit === 'empty' || c.empty), lv = k => this.crStr(String(e.ylev[k])), y = q(e.depvar);
     if (e.absorb) return this.crAregP(e, st, nm, only);
     if (/^(polr|multinom)$/.test(M.cls)) {
@@ -18189,7 +18190,7 @@ class Component extends DCLogic {
         const vl = raw.vlabs && raw.vlabs[v]; if (!vl || !vl.size) return fail(v + ' not labeled\n(it has no value label)'); const cutAt = Number(O.maxlength || 0);
         const a = Array.from(c.a, (x, i) => { if (mk && !mk[i]) return ''; const k = Number.isFinite(x) ? x : c.x && c.x[i] ? 2147483621 + c.x[i] : NaN; const l = vl.has(k) ? String(vl.get(k)) : ''; return cutAt ? l.slice(0, cutAt) : l; });
         this.addDerivedCol(gen, { k: 's', a }, raw.labels[i0] || '', 'gen'); this.clearMemo();
-        this.pushLog({ t: 'stata', stata: s, r: 'l <- attr(' + rcode(v) + ', "labels"); ' + rcode(gen) + ' <- ' + (cutAt ? 'substr(' : '') + 'names(l)[match(as.numeric(' + rcode(v) + '), l)]' + (cutAt ? ', 1, ' + cutAt + ')' : '') + (mk ? (z => (z ? '; ' + rcode(gen) + '[!(' + (/\bdf\$/.test(z) ? z : 'with(df, ' + z + ')') + ')] <- NA' : ''))(this.crCond(P.ifs, P.inr)) : '') + '   # the value label of each number', tbl: '', res: '' }); return ok(gen + ' created as text');
+        this.pushLog({ t: 'stata', stata: s, r: (vl.size > 60 ? 'l <- attr(' + rcode(v) + ', "labels"); ' : '') + rcode(gen) + ' <- ' + (cutAt ? 'substr(' : '') + (vl.size > 60 ? 'names(l)[match(as.numeric(' + rcode(v) + '), l)]' : (L => 'c(' + L.map(([, t]) => this.crStr(String(t))).join(', ') + ')[match(as.numeric(' + rcode(v) + '), c(' + L.map(([k]) => k).join(', ') + '))]')([...vl.entries()].filter(([k]) => k < 2147483621))) + (cutAt ? ', 1, ' + cutAt + ')' : '') + (mk ? (z => (z ? '; ' + rcode(gen) + '[!(' + (/\bdf\$/.test(z) ? z : 'with(df, ' + z + ')') + ')] <- NA' : ''))(this.crCond(P.ifs, P.inr)) : '') + '   # the value label of each number', tbl: '', res: '' }); return ok(gen + ' created as text');
       }
       case 'xtile': {
         const m = s.match(/^xtile\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)/i); if (!m) return fail('xtile: use  xtile newvar = var, nquantiles(4)');
@@ -20304,7 +20305,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       D.rows.forEach((i, r) => { if (!keep[r]) D.sample[i] = 0; });
       D.rows = D.rows.filter((_, r) => keep[r]); D.y = D.y.filter((_, r) => keep[r]); if (D.w) D.w = D.w.filter((_, r) => keep[r]);
       D.X = D.X.filter((_, r) => keep[r]).map(x => Float64Array.from(x.filter((_, q) => q !== hit)));
-      c.omit = 'o'; c.empty = true; D.est.splice(hit, 1); (D.rules = D.rules || []).push({ col: c, y: y1, lev });
+      c.omit = 'o'; c.empty = true; c.gone = lev === 1; D.est.splice(hit, 1); (D.rules = D.rules || []).push({ col: c, y: y1, lev });
     }
   }
   // the clusters of each row of the estimation sample (codes), for one or several cluster variables
@@ -20560,7 +20561,6 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     // build .159: frequency weights: each row is that many rows ([U] 20.24.1). The Regression page takes none, so the model is fitted here, with everything that follows it
     if ((/^(regress|logit|logistic|poisson|ologit)$/.test(W) && /\[\s*fw\w*\s*=/i.test(body) || W === 'regress' && /\[\s*iw\w*\s*=/i.test(body)) && !/^\s*svy\b/i.test(s) && !(this.ctHasOps && this.ctHasOps(body.replace(/\s+if\s.*$/, '')) && W === 'ologit')) { try { const sp = this.ceSpecOf(s); if (sp.toks.length) { this._ceSp = sp; return W === 'regress' ? this.ceFitLS(s, sp) : W === 'ologit' ? this.ceFitOrd(s, sp, 'logit') : this.ceFitML(s, sp, W); } } catch (er) { return this.ceFail(String(er && er.message || er)); } }
     if (W === 'regress' && /\[\s*pw\w*\s*=/i.test(body) && !/^\s*svy\b/i.test(s) && /^ols$/i.test(String(this.ceOptGet(OL, 'vce', 3) || '').trim())) return this.ceFail('pweights not allowed with option vce(ols)');   // build .161
-    if (W === 'regress' && /\[\s*iw\w*\s*=/i.test(body) && (this.ceOptGet(OL, 'robust', 1) !== undefined || this.ceOptGet(OL, 'cluster', 2) !== undefined || !/^(ols)?$/i.test(String(this.ceOptGet(OL, 'vce', 3) || '').trim()))) return this.ceFail('iweights go with the ordinary standard errors here; for robust ones use [pw=] (sampling weights) or [fw=] (frequency weights). The model was not run.');   // build .161
     // build .154: regress y, logit y …: the model with the constant alone (it asked for a predictor; Stata fits it)
     if (/^(regress|logit|logistic|probit|poisson)$/.test(W) && !/^\s*svy\b/i.test(s) && /^[^\s\[]+(\s+(if|in)\s.*|\s*\[.*)?$/.test(body) && !has('noconstant', 5)) { let sp = null; try { sp = this.ceSpecOf(s); } catch (er) { sp = null; } if (sp && sp.toks.length === 1) { this._ceSp = sp; try { return W === 'regress' ? this.ceFitLS(s, sp) : this.ceFitML(s, sp, W); } catch (er) { return this.ceFail(String(er && er.message || er)); } } }
     // what the Regression page does not fit comes here: base levels other than the lowest (ib2., ibn., bn.), single
@@ -20719,6 +20719,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
 
   // regress with noconstant, hascons, bn. factors or multiway clustering (vce(cluster a b)), as Stata's regress
   ceFitLS(s, sp) {
+    if (sp.wt === 'iw' && (this.ceOptGet(sp.OL, 'robust', 1) !== undefined || this.ceOptGet(sp.OL, 'cluster', 2) !== undefined || !/^(ols)?$/i.test(String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim()))) throw new Error('iweights go with the ordinary standard errors here; for robust ones use [pw=] (sampling weights) or [fw=] (frequency weights). The model was not run.');   // build .161
     this.ceCheckOpts(sp, 'regress', [/^noh(e|$)/, /^nocon/, 'hascons', 'vce', 'robust', 'r', 'cluster', 'cl', /^clustert/, 'level', 'l', ...(sp.wt === 'fw' ? [/^bet?a?$/] : [])]);
     const beta = this.ceOptGet(sp.OL, 'beta', 1) !== undefined, hcM = String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim().match(/^hc([23])$/i), hc = hcM && sp.wt === 'fw' ? Number(hcM[1]) : 0; if (beta && (this.ceOptGet(sp.OL, 'cluster', 2) !== undefined || /^cl/i.test(String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim()))) throw new Error('options vce(cluster clustvar) and beta may not be combined. The model was not run.');
     const nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, hascons = this.ceOptGet(sp.OL, 'hascons', 7) !== undefined, ctab = this.ceOptGet(sp.OL, 'clustertable', 8) !== undefined;

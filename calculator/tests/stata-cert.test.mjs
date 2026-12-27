@@ -10,7 +10,7 @@
 // at full precision as well as e(b), and boottest's r() against the console's boottest (compare.mjs, compareBoot).
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadRun, allCases, compareCase } from './stata-cert/compare.mjs';
-const DIR = new URL('./stata-cert/results/', import.meta.url), runs = fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(f => f.endsWith('.results.txt.gz')).map(f => f.replace('.results.txt.gz', '')).filter(f => !/-part[567]$/.test(f)) : [];   // parts 5, 6 and 7 have their own files, stata-cert-part5.test.mjs and so on
+const DIR = new URL('./stata-cert/results/', import.meta.url), runs = fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(f => f.endsWith('.results.txt.gz')).map(f => f.replace('.results.txt.gz', '')).filter(f => !/-part[5678]$/.test(f)) : [];   // parts 5 to 8 have their own files, stata-cert-part5.test.mjs and so on
 const known = JSON.parse(fs.readFileSync(new URL('./stata-cert/known-differences.json', import.meta.url), 'utf8')), explained = new Set([...known.float.steps, ...known.convergence.steps]);
 
 for (const run of runs) test('Stata check: ' + run, { timeout: 900000 }, async () => {

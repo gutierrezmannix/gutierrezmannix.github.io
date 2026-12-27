@@ -54,6 +54,6 @@ test('the replay of logit and poisson shows coefficients again, that of logistic
 });
 test('the coefficients of the page’s model come in the order typed, and estat vif counts the interactions', async () => {
   const c = await open(T.join('\n') + '\n'); await run(c, 'regress y c.x1##c.x2 i.gnum');
-  const v = await run(c, 'estat vif'); assert.match(v, /c\.x1#c\.x2 \| +9\.11 +0\.109751/); assert.match(v, /x2 \| +8\.32 +0\.120152/); assert.match(v, /2\.gnum \| +1\.36 +0\.736184/);   // R: diag(solve(cor(model.matrix(m)[, -1])))
+  const v = await run(c, 'estat vif'); assert.match(v, /c\.x1#c\.x2 \| +9\.11 +0\.109751/); assert.match(v, /x2 \| +8\.32 +0\.120152/); assert.match(v, /^ +gnum \|\n +2 +\| +1\.36 +0\.736184/m);   // R: diag(solve(cor(model.matrix(m)[, -1])))
   await run(c, 'estimates store A'); const t = await run(c, 'estimates table A'); assert.ok(t.indexOf('c.x1#c.x2') < t.indexOf('gnum'), t); assert.match(await run(c, 'dfbeta'), /_dfbeta_3: DFBETA c\.x1#c\.x2/);
 });

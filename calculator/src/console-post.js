@@ -1107,7 +1107,7 @@
       D.rows.forEach((i, r) => { if (!keep[r]) D.sample[i] = 0; });
       D.rows = D.rows.filter((_, r) => keep[r]); D.y = D.y.filter((_, r) => keep[r]); if (D.w) D.w = D.w.filter((_, r) => keep[r]);
       D.X = D.X.filter((_, r) => keep[r]).map(x => Float64Array.from(x.filter((_, q) => q !== hit)));
-      c.omit = 'o'; c.empty = true; D.est.splice(hit, 1); (D.rules = D.rules || []).push({ col: c, y: y1, lev });
+      c.omit = 'o'; c.empty = true; c.gone = lev === 1; D.est.splice(hit, 1); (D.rules = D.rules || []).push({ col: c, y: y1, lev });
     }
   }
   // the clusters of each row of the estimation sample (codes), for one or several cluster variables
@@ -1363,7 +1363,6 @@
     // build .159: frequency weights: each row is that many rows ([U] 20.24.1). The Regression page takes none, so the model is fitted here, with everything that follows it
     if ((/^(regress|logit|logistic|poisson|ologit)$/.test(W) && /\[\s*fw\w*\s*=/i.test(body) || W === 'regress' && /\[\s*iw\w*\s*=/i.test(body)) && !/^\s*svy\b/i.test(s) && !(this.ctHasOps && this.ctHasOps(body.replace(/\s+if\s.*$/, '')) && W === 'ologit')) { try { const sp = this.ceSpecOf(s); if (sp.toks.length) { this._ceSp = sp; return W === 'regress' ? this.ceFitLS(s, sp) : W === 'ologit' ? this.ceFitOrd(s, sp, 'logit') : this.ceFitML(s, sp, W); } } catch (er) { return this.ceFail(String(er && er.message || er)); } }
     if (W === 'regress' && /\[\s*pw\w*\s*=/i.test(body) && !/^\s*svy\b/i.test(s) && /^ols$/i.test(String(this.ceOptGet(OL, 'vce', 3) || '').trim())) return this.ceFail('pweights not allowed with option vce(ols)');   // build .161
-    if (W === 'regress' && /\[\s*iw\w*\s*=/i.test(body) && (this.ceOptGet(OL, 'robust', 1) !== undefined || this.ceOptGet(OL, 'cluster', 2) !== undefined || !/^(ols)?$/i.test(String(this.ceOptGet(OL, 'vce', 3) || '').trim()))) return this.ceFail('iweights go with the ordinary standard errors here; for robust ones use [pw=] (sampling weights) or [fw=] (frequency weights). The model was not run.');   // build .161
     // build .154: regress y, logit y …: the model with the constant alone (it asked for a predictor; Stata fits it)
     if (/^(regress|logit|logistic|probit|poisson)$/.test(W) && !/^\s*svy\b/i.test(s) && /^[^\s\[]+(\s+(if|in)\s.*|\s*\[.*)?$/.test(body) && !has('noconstant', 5)) { let sp = null; try { sp = this.ceSpecOf(s); } catch (er) { sp = null; } if (sp && sp.toks.length === 1) { this._ceSp = sp; try { return W === 'regress' ? this.ceFitLS(s, sp) : this.ceFitML(s, sp, W); } catch (er) { return this.ceFail(String(er && er.message || er)); } } }
     // what the Regression page does not fit comes here: base levels other than the lowest (ib2., ibn., bn.), single
@@ -1522,6 +1521,7 @@
 
   // regress with noconstant, hascons, bn. factors or multiway clustering (vce(cluster a b)), as Stata's regress
   ceFitLS(s, sp) {
+    if (sp.wt === 'iw' && (this.ceOptGet(sp.OL, 'robust', 1) !== undefined || this.ceOptGet(sp.OL, 'cluster', 2) !== undefined || !/^(ols)?$/i.test(String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim()))) throw new Error('iweights go with the ordinary standard errors here; for robust ones use [pw=] (sampling weights) or [fw=] (frequency weights). The model was not run.');   // build .161
     this.ceCheckOpts(sp, 'regress', [/^noh(e|$)/, /^nocon/, 'hascons', 'vce', 'robust', 'r', 'cluster', 'cl', /^clustert/, 'level', 'l', ...(sp.wt === 'fw' ? [/^bet?a?$/] : [])]);
     const beta = this.ceOptGet(sp.OL, 'beta', 1) !== undefined, hcM = String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim().match(/^hc([23])$/i), hc = hcM && sp.wt === 'fw' ? Number(hcM[1]) : 0; if (beta && (this.ceOptGet(sp.OL, 'cluster', 2) !== undefined || /^cl/i.test(String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim()))) throw new Error('options vce(cluster clustvar) and beta may not be combined. The model was not run.');
     const nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, hascons = this.ceOptGet(sp.OL, 'hascons', 7) !== undefined, ctab = this.ceOptGet(sp.OL, 'clustertable', 8) !== undefined;
