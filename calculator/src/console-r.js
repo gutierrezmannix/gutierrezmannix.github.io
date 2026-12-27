@@ -423,7 +423,8 @@
   crIf(r, ifs) { if (!/\S/.test(ifs || '') || !r) return r; let c = null; try { c = this.stataConds(ifs); } catch (e) { c = null; } return c && !c.err ? this.withIf(r, c.conds, 'r') : r; }
   crL(l) { return this.crNum(0.5 + l / 200); }
   // a group's row: observations, mean, its standard error, SD and interval
-  crCiF(l) { return 'ci <- function(x) { x <- x[!is.na(x)]; n <- length(x); s <- sd(x) / sqrt(n); h <- qt(' + this.crL(l) + ', n - 1) * s; c(n = n, mean = mean(x), SE = s, SD = sd(x), lower = mean(x) - h, upper = mean(x) + h) }'; }
+  crCiF(l, wt) { if (wt) return 'ci <- function(x, w) { i <- !is.na(x) & !is.na(w) & w > 0; x <- x[i]; w <- w[i]; n <- ' + (wt === 'fw' ? 'sum(w)' : 'length(x)') + '; m <- weighted.mean(x, w); v <- sum(w * (x - m)^2) / sum(w) * n / (n - 1); s <- sqrt(v / n); h <- qt(' + this.crL(l) + ', n - 1) * s; c(n = n, mean = m, SE = s, SD = sqrt(v), lower = m - h, upper = m + h) }';
+    return 'ci <- function(x) { x <- x[!is.na(x)]; n <- length(x); s <- sd(x) / sqrt(n); h <- qt(' + this.crL(l) + ', n - 1) * s; c(n = n, mean = mean(x), SE = s, SD = sd(x), lower = mean(x) - h, upper = mean(x) + h) }'; }
   crTt(o, l) {
     const q = v => 'df$' + this.cdRq(v), cl = ', conf.level = ' + this.crNum(l / 100), one = 'c(diff = unname(' + (o.kind === 'two' ? 'a$estimate[1] - a$estimate[2]' : 'a$estimate' + (o.kind === 'one' ? ' - ' + o.mu : '')) + '), SE = a$stderr, less = unname(pt(a$statistic, a$parameter)), greater = unname(pt(-a$statistic, a$parameter)))';
     if (o.kind === 'one') return 'a <- t.test(' + q(o.y) + ', mu = ' + o.mu + cl + '); a\n' + this.crCiF(l) + '; ci(' + q(o.y) + ')\n' + one;

@@ -553,7 +553,7 @@
     const how = two ? 'twostep' : 'iterated', ttl = (corc ? 'Cochrane–Orcutt' : 'Prais–Winsten') + ' AR(1) regression with ' + how + ' estimates';
     const ev = { cmd: 'prais', title: ttl, depvar: D.dep, ...M, N: nE, df_r: dfR, rank: k, family: 'gaussian', link: 'identity', sample: D.sample, w: null, wtype: '', vce: 'ols', vcetype: '', level: lvl, notes: D.notes, rho, dw0: dw(ols.e, start), dw: dw(rT, corc ? [true, ...ord.map((q, z) => z).filter(z => z && !start[z]).slice(1).map(z => start[z - 1])] : start), rmse: Math.sqrt(s2), r2: R2 };
     if (corc) { ev.sample = Uint8Array.from(D.sample); ord.forEach((q, z) => { if (start[z]) ev.sample[D.rows[q]] = 0; }); }
-    const R = (x, w2) => String(x).padStart(w2), ss = v => { if (Math.abs(v) >= 999999999.5) return this.ssE(v); for (let kk = 9; kk >= 1; kk--) { const t = String(Number(v.toPrecision(kk))).replace(/^(-?)0\./, '$1.'); if (!t.includes('e') && t.length <= 10) return t; } return this.stataG(v); };
+    const R = (x, w2) => String(x).padStart(w2), ss = v => this.ceSs(v);
     const H = (l, kk, v) => l + '   ' + kk.padEnd(16) + '=' + R(v, 10), top = '-------------+----------------------------------';
     ev.head = [...(nGap ? ['', 'Number of gaps in sample = ' + nGap, 'note: computations for rho restarted at each gap.', ''] : []), ...(nolog ? [] : [...log, '']), ttl, '',
       H('      Source |       SS           df       MS   ', 'Number of obs', this.fmtN(nE)), H(top, 'F(' + dfM + ', ' + dfR + ')', Number.isFinite(F) ? F.toFixed(2) : '.'),

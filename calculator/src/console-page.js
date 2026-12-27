@@ -33,7 +33,7 @@
   // in the models for yes/no, ordered, unordered and count outcomes, analytic weights in the others (xtlogit, xtpcse and their like say it themselves)
   cpGenW(s) {
     const m = /\[\s*w(?:e(?:i(?:g(?:h(?:t)?)?)?)?)?\s*=/i.exec(s), v = m && (/^[a-z]\w*/.exec(s) || [''])[0]; if (!m) return { s, note: '' };
-    const k = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|logit|logi|logistic|probit|prob|poisson|nbreg|ologit|oprobit|mlogit|histogram|hist)$/.test(v) ? 'f' : /^(su|sum|summ|summa|summar|summari|summariz|summarize|reg|regr|regre|regres|regress|areg|oneway|anova|cor|corr|corre|correl|correla|correlat|correlate|pwcorr|tabstat|collapse|ivregress|tobit)$/.test(v) ? 'a' : '';
+    const k = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|logit|logi|logistic|probit|prob|poisson|nbreg|ologit|oprobit|mlogit|histogram|histogra|histogr|histog|histo|hist|mean|total|prop|propo|propor|proport|proporti|proportio|proportion|glm|qreg|kdensity|kdensit|kdensi|kdens|table)$/.test(v) ? 'f' : /^(su|sum|summ|summa|summar|summari|summariz|summarize|reg|regr|regre|regres|regress|areg|oneway|anova|cor|corr|corre|correl|correla|correlat|correlate|pwcorr|tabstat|collapse|ivregress|tobit|ci)$/.test(v) ? 'a' : '';
     return k ? { s: s.slice(0, m.index) + '[' + k + 'w=' + s.slice(m.index + m[0].length), note: '(' + (k === 'f' ? 'frequency' : 'analytic') + ' weights assumed)' } : { s, note: '' };
   }
   cpRun(text, then, inner) {
@@ -382,7 +382,7 @@
       // build .154: if s == "" and if s == "NA" compare the text itself, as Stata does: the page reads "", NA, n/a and null as missing, and found no row
       const txt = /^(\.|na|n\/a|null|)$/i, naTxt = nm => { const j = raw.names.indexOf(nm); return j >= 0 && raw.cols[j].k !== 'n' && Array.prototype.some.call(raw.cols[j].a, x => x && txt.test(x)); };
       if ((m = p0.match(/^(!|~)?\s*missing\(\s*([A-Za-z_]\w*)\s*\)$/i)) && (v = find(m[2])) && !naTxt(v)) { mt = this.effMeta(v); out.push({ v, t: 'op', op: m[1] ? '!=' : '==', val: '.', cat: !mt || mt.treatAs !== 'numeric' }); continue; }
-      if ((m = p0.match(/^inlist\(\s*([A-Za-z_]\w*)\s*,(.+)\)$/i)) && (v = find(m[1])) && !/(^|,)\s*\.[a-z]?\s*(,|$)/.test(m[2]) && !/\d\.\d/.test(m[2]) && !xt(v) && !/""/.test(m[2]) && !m[2].split(',').some(x => /^\s*"/.test(x) && txt.test(unq(x)))) { mt = this.effMeta(v); const isNum = !!mt && mt.treatAs === 'numeric'; out.push({ v, t: 'in', vals: m[2].split(',').map(unq).map(x => /^-?\d+(\.\d+)?$/.test(x) && !isNum ? String(this.vlabel(v, parseFloat(x))) : x) }); continue; }
+      if ((m = p0.match(/^inlist\(\s*([A-Za-z_]\w*)\s*,(.+)\)$/i)) && (v = find(m[1])) && !/(^|,)\s*\.[a-z]?\s*(,|$)/.test(m[2]) && !/\d\.\d/.test(m[2]) && !xt(v) && !/""/.test(m[2]) && !m[2].split(',').some(x => /^\s*"/.test(x) && txt.test(unq(x)))) { mt = this.effMeta(v); const isNum = !!mt && mt.treatAs === 'numeric'; out.push({ v, t: 'in', vals: m[2].split(',').map(unq).map(x => /^-?\d+(\.\d+)?$/.test(x) && !isNum ? this.vkey(v, parseFloat(x)) : x) }); continue; }
       if ((m = p0.match(/^inrange\(\s*([A-Za-z_]\w*)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)$/i)) && (v = find(m[1]))) { out.push({ v, t: 'rng', lo: m[2], hi: m[3] }); continue; }
       const c = p0.match(/^([A-Za-z_]\w*)\s*(==|<=|<)\s*("[^"]*"|-?\d+|\.)$/);
       if (c && (v = find(c[1])) && !(c[3][0] === '"' && (c[2] !== '==' || txt.test(unq(c[3])) || /^"\s|\s"$/.test(c[3]))) && !(c[3] === '.' && xt(v)) && !(c[3][0] !== '"' && c[3] !== '.' && !this.exWhole(v))) { mt = this.effMeta(v); out.push({ v, t: 'op', op: c[2] === '=' ? '==' : c[2], val: unq(c[3]), cat: !mt || mt.treatAs !== 'numeric' }); continue; }
@@ -563,7 +563,7 @@
     let all = [...((S.subg && S.subg.all) || [])];
     for (const c of r.conds) {
       const isNum = !c.cat, val = c.val, numV = /^-?\d+(\.\d+)?$/.test(String(val).trim());
-      all.push(c.t === 'expr' || c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? { v: c.v, t: 'in', vals: [numV ? (isNum ? E.numLab(parseFloat(val)) : String(this.vlabel(c.v, parseFloat(val)))) : val] } : { v: c.v, t: 'op', op: c.op, val, cat: c.cat });
+      all.push(c.t === 'expr' || c.t === 'in' || c.t === 'rng' ? c : c.op === '==' && c.val !== '.' ? { v: c.v, t: 'in', vals: [numV ? (isNum ? E.numLab(parseFloat(val)) : this.vkey(c.v, parseFloat(val))) : val] } : { v: c.v, t: 'op', op: c.op, val, cat: c.cat });
     }
     this._cxIf = { prev: S.subg, sig: JSON.stringify(all) };
     return { subg: Object.assign({}, S.subg, { all }) };

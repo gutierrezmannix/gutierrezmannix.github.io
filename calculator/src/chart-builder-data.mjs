@@ -119,7 +119,7 @@ export function cbHistBins(d, nb, o = {}) {
   }
   let k, wd;
   if (wd0) { wd = wd0; k = Math.max(1, Math.ceil((x1 - s) / wd - 1e-9)); }
-  else { k = nb ? Math.max(1, Math.round(nb)) : Math.max(1, Math.floor(Math.min(Math.sqrt(d.n), 10 * Math.log10(d.n)))); wd = (x1 - s) / k; }
+  else { k = nb ? Math.max(1, Math.round(nb)) : Math.max(1, Math.floor(Math.min(Math.sqrt(o.n || d.n), 10 * Math.log10(o.n || d.n)))); wd = (x1 - s) / k; }
   if (!(wd > 0)) { wd = 1; k = 1; }
   if (k > 2000) throw Error('That makes ' + k + ' bars: give a larger width().');
   bins = Array.from({ length: k }, (_, i) => ({ a: s + wd * i, b: s + wd * (i + 1), c: 0 }));
