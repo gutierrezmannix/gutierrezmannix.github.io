@@ -227,6 +227,8 @@ step, except for 25 steps that differ by rounding or by where the iterations sto
 | `predict, pr` and `margins` after `xtlogit, re` and `xtprobit, re` | used the exact integral; Stata uses its 12 points: 3rd or 4th digit |
 | `predict u` after `xtreg, mle` | was shrunk toward 0; Stata's is the plain mean residual |
 | tests with a variance matrix of low rank (`xtpcse … i.year`) | other constraints were dropped |
+| `xtpoisson, normal` with large counts or strong differences between countries | stopped at a false maximum: wrong coefficients and errors that were far too small, without a word |
+| `xtlogit, re` and `xtprobit, re` with a very large sigma_u | ended with "convergence not achieved" |
 
 **Year and its square, and other predictors that nearly repeat each other**
 
@@ -249,13 +251,19 @@ console uses 10): part 7 of the check pack asks Stata.
 **The random-effects logit and probit now give Stata's digits.** The console takes the same road to the maximum: the same start, the
 same steps, the same moment at which the integration points stop moving. The 6th and 7th digits differed before.
 
+**When the panels differ very much** (a large sigma_u), 12 integration points are too few, in Stata as here. The console then works out the exact
+integral as well. If the two disagree, a line under the table gives the exact maximum; if the 12 points find none, the table is the exact one and
+says so. `predict, pr` and `margins` can be far off in such a model, and a line says that too, pointing to `pa`. With outcomes as large as a
+population, `xtpoisson, normal` may show a table that is off, and only the line under it is right: use `fe`, or a logged outcome.
+
 **Slips of Stata that the console repeats, and says so under the table**
 
 - `xtreg, cre`: the correlation in the header leaves out γ; the note gives the one of the manual's formula. This is the number that could not
   be explained in build .155.
 - `xtpoisson` (its default, gamma effects) with `vce(robust)`: Stata counts one of the scores once per year instead of once per country, so some
   errors are several times too large. Use `normal` or `fe` with `vce(robust)`.
-- `xtreg, fe absorb()`: the F test of the country effects leaves the absorbed variables out of one of its two models.
+- `xtreg, fe absorb()`: the F test of the country effects leaves the absorbed variables out of one of its two models; a line gives the test that
+  keeps them. When the absorbed variable overlaps the countries (a region), degrees of freedom are counted twice, and a line says so.
 - `xtpcse` with weights and an `if`: the R-squared.
 
 **Lines and names:** `estimates table` and `dir`, `estat wcorrelation`, `xtdescribe` with few countries or years, `xtsum` alone, `hausman`'s names, long
@@ -265,7 +273,7 @@ value labels (split at `#`, in a column of 13 letters), notes about empty cells,
 `mixed`, `mlogit` and `nbreg` in a few models: Stata stops a little before the maximum. Two-way clusters with a year and its square:
 the errors are rounding noise in Stata and 0 here, and a line says so.
 
-**Not available, each refused by name:** `vce(bootstrap)`, `vce(jackknife)`; `xtpcse` with weights and `correlation()`; `xtgls` with weights;
+**Not available, each refused by name:** `vce(bootstrap)`, `vce(jackknife)`; `dfabsorb`; `xtpcse` with weights and `correlation()`; `xtgls` with weights;
 `contrast` with another term as denominator, or after `svy:`; and what build .155 lists, but for `absorb()`, the `aweights` of `xtpcse`, the
 `iweights` of the random-effects models and `xtgls, corr(ar1)` with unequal lengths, which work now.
 

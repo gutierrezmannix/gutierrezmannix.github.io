@@ -287,6 +287,13 @@ stored at full precision and holds in every step that bears on it:
 **How Stata maximizes a panel likelihood** is now known well enough to give its digits: Newton steps, lengthened while they help, quadrature
 points that stop moving when the likelihood changes by less than a millionth, and a short climb where the likelihood is not concave.
 
+**A review with other data and R** came after the run. `absorb()` was compared with `lm()` with all dummies (9 models), `contrast` with `emmeans`
+(about 30 rows), `xtgee, corr(ar1)` with a version written out in R (5 models, 9 digits), `xtpcse` and `xtgls` with gaps with the written-out formulas,
+`vce(hc2)`, `re sa` and `mle` with R. The order in which a Wald test drops constraints has a second witness, the technical note after example 10 of
+[R] test. The random-effects models were fitted to 14 made-up data sets, some of them hard: there build .155 had a wrong result, a false maximum of
+`xtpoisson, normal` with large counts (log likelihood -420.98 where `glmer` and a direct integral give -392.49), now corrected.
+Not checked independently: unstructured correlations that are not positive definite, `np1`, `iweights`.
+
 Some of these rules rest on one or two examples. Part 7 of the pack (`make-pack.mjs <folder> --part7`) asks Stata about them.
 
 ### Build .155: panel data
