@@ -70,7 +70,7 @@ test('1b.x 2.x 3.x is i.x, and levels typed one by one stand in one block of the
 });
 
 test('contrast says what (not testable) means; an empty cell does not run out of a narrow column of estimates table', async () => {
-  const c = await fresh(); await ok(c, 'drop if arm == 3 & sex == 1'); await ok(c, 'regress y i.arm##i.sex'); const t = await ok(c, 'contrast arm'); assert.match(t, /^\(not testable: some combination of the levels has no observations\. Option\n emptycells\(reweight\) {2}averages over the combinations that exist\)$/m);
+  const c = await fresh(); await ok(c, 'drop if arm == 3 & sex == 1'); await ok(c, 'regress y i.arm##i.sex'); const t = await ok(c, 'contrast arm'); assert.match(t, /\(not testable: a combination of levels has no observations[^]*contrast arm, emptycells\(reweight\)/);
   for (const m of ['contrast arm, emptycells(reweight)', 'contrast arm#sex', 'contrast r.arm@sex']) assert.doesNotMatch(await ok(c, m), /Option\n/, m);
   await ok(c, 'estimates store a'); const L = (await ok(c, 'estimates table a, b(%4.2f)')).split('\n'), bar = L.find(l => /Variable/.test(l)).indexOf('|'), end = l => l.trimEnd().length; const e = L.find(l => /\(empty\)/.test(l)), k = L.find(l => /_cons/.test(l)); assert.equal(e[bar + 1], ' '); assert.equal(end(e), end(k));
 });

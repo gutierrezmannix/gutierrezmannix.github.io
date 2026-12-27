@@ -406,6 +406,44 @@
   ]
  },
  {
+  "id": "S7-collin-shift",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "a year moved away from 0, alone, squared and by group: which of two rules Stata uses",
+  "commands": [
+   "quietly xtset cid year",
+   {
+    "do": "foreach m of numlist 500 700 1000 1400 2000 2800 4000 5600 8000 16000 32000 64000 90000 128000 181000 256000 362000 512000 1000000 {\n    quietly generate double s = year - 2008 + `m'\n    capture quietly logit conflict i.colony##c.s\n    display \"ix `m' rc \" _rc \" rank \" e(rank) \" ll \" %12.6f e(ll)\n    capture quietly logit conflict c.s##c.s\n    display \"sq `m' rc \" _rc \" rank \" e(rank) \" ll \" %12.6f e(ll)\n    drop s\n}"
+   },
+   {
+    "do": "foreach c in \"probit conflict\" \"poisson protests\" \"nbreg protests\" \"glm turnout\" \"ologit regime\" \"oprobit regime\" \"mlogit protests\" \"xtlogit conflict\" \"xtprobit conflict\" \"xtreg turnout\" \"xtgee turnout\" \"regress turnout\" {\n    foreach m of numlist 1000 1400 2000 2800 4000 64000 128000 256000 {\n        quietly generate double s = year - 2008 + `m'\n        capture quietly `c' i.colony##c.s if protests < 3\n        display \"`c' `m' rc \" _rc \" rank \" e(rank) \" ll \" %12.6f e(ll)\n        drop s\n    }\n}"
+   },
+   {
+    "do": "foreach m of numlist 1000 1400 2000 2800 4000 64000 128000 256000 {\n    quietly generate double s = year - 2008 + `m'\n    capture quietly mixed turnout i.colony##c.s || cid:\n    display \"mixed `m' rc \" _rc \" rank \" e(rank) \" ll \" %12.6f e(ll)\n    capture quietly xtreg turnout i.colony##c.s, mle\n    display \"mle `m' rc \" _rc \" rank \" e(rank) \" ll \" %12.6f e(ll)\n    capture quietly clogit conflict i.colony##c.s, group(cid)\n    display \"clogit `m' rc \" _rc \" rank \" e(rank) \" ll \" %12.6f e(ll)\n    drop s\n}"
+   }
+  ]
+ },
+ {
+  "id": "S7-levels",
+  "area": "part7",
+  "data": "gm26_countries.csv",
+  "note": "levels typed one by one, chosen levels, and a trend by group in few years",
+  "commands": [
+   "quietly xtset cid year",
+   "logit conflict i.colony##c.year if year > 2005, nolog",
+   "xtreg turnout i.colony##c.year if year > 2005, re",
+   "regress turnout 2.regime 3.regime",
+   "margins 2.regime 3.regime",
+   "contrast i(2/3).regime",
+   "pwcompare 2.regime",
+   "estimates store a",
+   "estimates table a, b(%5.2f) se(%5.2f)",
+   "estimates table a, varlabel",
+   "quietly svyset cid",
+   "svy: logit conflict c.year##c.year"
+  ]
+ },
+ {
   "id": "S7-collin-year",
   "area": "part7",
   "data": "gm26_countries.csv",

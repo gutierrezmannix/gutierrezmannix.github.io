@@ -794,6 +794,74 @@ capture noisily contrast gw.region@conflict pw.region, effects
 gm26_save "S7-review" 8 `=_rc'
 
 * ======================================================================
+* S7-collin-shift · a year moved away from 0, alone, squared and by group: which of two rules Stata uses
+display as text _n "==== S7-collin-shift"
+global GM26_LASTE ""
+capture ereturn clear
+capture estimates clear
+set level 95
+capture noisily gm26_use "gm26_countries.csv" ""
+if _rc file write gm26 "S7-collin-shift" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
+display as text _n "#### S7-collin-shift step 0"
+capture noisily quietly xtset cid year
+gm26_save "S7-collin-shift" 0 `=_rc'
+display as text _n "#### S7-collin-shift step 1"
+capture noisily do "code/S7-collin-shift-1.do"
+gm26_save "S7-collin-shift" 1 `=_rc'
+display as text _n "#### S7-collin-shift step 2"
+capture noisily do "code/S7-collin-shift-2.do"
+gm26_save "S7-collin-shift" 2 `=_rc'
+display as text _n "#### S7-collin-shift step 3"
+capture noisily do "code/S7-collin-shift-3.do"
+gm26_save "S7-collin-shift" 3 `=_rc'
+
+* ======================================================================
+* S7-levels · levels typed one by one, chosen levels, and a trend by group in few years
+display as text _n "==== S7-levels"
+global GM26_LASTE ""
+capture ereturn clear
+capture estimates clear
+set level 95
+capture noisily gm26_use "gm26_countries.csv" ""
+if _rc file write gm26 "S7-levels" _tab "-1" _tab "error" _tab "data" _tab "" _tab "`=_rc'" _n
+display as text _n "#### S7-levels step 0"
+capture noisily quietly xtset cid year
+gm26_save "S7-levels" 0 `=_rc'
+display as text _n "#### S7-levels step 1"
+capture noisily logit conflict i.colony##c.year if year > 2005, nolog
+gm26_save "S7-levels" 1 `=_rc'
+display as text _n "#### S7-levels step 2"
+capture noisily xtreg turnout i.colony##c.year if year > 2005, re
+gm26_save "S7-levels" 2 `=_rc'
+display as text _n "#### S7-levels step 3"
+capture noisily regress turnout 2.regime 3.regime
+gm26_save "S7-levels" 3 `=_rc'
+display as text _n "#### S7-levels step 4"
+capture noisily margins 2.regime 3.regime
+gm26_save "S7-levels" 4 `=_rc'
+display as text _n "#### S7-levels step 5"
+capture noisily contrast i(2/3).regime
+gm26_save "S7-levels" 5 `=_rc'
+display as text _n "#### S7-levels step 6"
+capture noisily pwcompare 2.regime
+gm26_save "S7-levels" 6 `=_rc'
+display as text _n "#### S7-levels step 7"
+capture noisily estimates store a
+gm26_save "S7-levels" 7 `=_rc'
+display as text _n "#### S7-levels step 8"
+capture noisily estimates table a, b(%5.2f) se(%5.2f)
+gm26_save "S7-levels" 8 `=_rc'
+display as text _n "#### S7-levels step 9"
+capture noisily estimates table a, varlabel
+gm26_save "S7-levels" 9 `=_rc'
+display as text _n "#### S7-levels step 10"
+capture noisily quietly svyset cid
+gm26_save "S7-levels" 10 `=_rc'
+display as text _n "#### S7-levels step 11"
+capture noisily svy: logit conflict c.year##c.year
+gm26_save "S7-levels" 11 `=_rc'
+
+* ======================================================================
 * S7-collin-year · a year and its square over 25, 50 and 100 years, and what the hint suggests
 display as text _n "==== S7-collin-year"
 global GM26_LASTE ""
@@ -847,4 +915,4 @@ gm26_save "S7-collin-year" 13 `=_rc'
 
 file close gm26
 log close gm26
-display as result _n "Done: 20 cases, 179 commands. Please send gm26_results_part7.txt and gm26_certify_part7.log."
+display as result _n "Done: 22 cases, 195 commands. Please send gm26_results_part7.txt and gm26_certify_part7.log."

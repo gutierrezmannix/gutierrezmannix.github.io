@@ -232,13 +232,22 @@ step, except for 25 steps that differ by rounding or by where the iterations sto
 
 **Year and its square, and other predictors that nearly repeat each other**
 
-Stata's `logit`, `probit`, `poisson`, `nbreg`, `glm`, `ologit`, `oprobit`, `mlogit`, `mixed`, `melogit`, `clogit`, `stcox`, `xtreg` (`re`, `be`, `mle`, `cre`,
-`pa`), `xtlogit`, `xtprobit`, `xtpoisson` and `xtgee` leave out a predictor that is almost a copy of the others, with the note `omitted because
-of collinearity`. A calendar year and its square are such a case: over 1996–2020 only 3 millionths of the square are not
-in the year, and the square goes. `regress`, `areg`, `xtreg, fe`, `xtpcse` and `xtgls` keep both terms. The console now does the same,
-and adds how to keep the square: centre the year first (`generate t = year - 2008`, then `c.t##c.t`). The Regression page keeps both
-terms and says so beside its Stata code. How close a copy must be is known only roughly (between 3 and 930 millionths; the
-console uses 10): part 7 of the check pack asks Stata.
+Stata's `logit`, `probit`, `nbreg`, `xtreg` (`re`, `mle`) and `xtlogit` left the square of the year out in the run (note: `omitted because of
+collinearity`): over 1996–2020 only 3 millionths of the square are not in the year already. The console now does the same, and also in the commands
+that go through the same check in Stata: `logistic`, `poisson`, `glm`, `ologit`, `oprobit`, `mlogit`, `stcox`, `streg`, `mixed`, `melogit`, `mepoisson`,
+`menbreg`, `clogit`, `xtreg` (`be`, `cre`, `pa`), `xtprobit`, `xtpoisson`, `xtgee`, `svy: logit`, `svy: poisson` and `svy: ologit`. `regress`, `areg`, `anova`,
+`xtreg, fe`, `xtpcse`, `xtgls`, `qreg` and `newey` keep both terms.
+
+| Terms | The console |
+|---|---|
+| year and its square, up to about 40 years | leaves the square out, with Stata's note |
+| the same over 50 years and more | keeps it, with a line: Stata may leave it out |
+| `i.treated##c.year`, a trend for each group | keeps it, with the same line |
+| age, a 0–100 thermometer, income, population, their logs, each with its square | keeps it, no line |
+
+To keep the square in Stata too, centre the year first: `generate t = year - 2008`, then `c.t##c.t`. The line under the table gives this command with
+the right year. The Regression page and the pages of the Tests menu keep the term, and their Stata code says what Stata may do. Two rules fit what
+the run showed, and they disagree only in the middle rows of the table; the console leaves a term out where both say so. Part 7 of the check pack asks Stata.
 
 **New**
 
@@ -247,6 +256,8 @@ console uses 10): part 7 of the check pack asks Stata.
 - `xtgls, corr(ar1)` with countries of different lengths, `panels(correlated)` with more countries than years, `igls` with `corr()`; `xtpcse` with
   `aweights`, and `detail`.
 - `mlogit` with two outcomes left by an `if`.
+- `margins i(2/4).x`, `pwcompare i(2/5).x`: chosen levels only (`pwcompare` compared all of them before). `pwcompare …, or` and `irr`, `rrr`, `hr`, `eform`.
+- `regress y 1b.x 2.x 3.x` is `regress y i.x`. `contrast i(2/4).x` is refused and points to `r(2 3 4).x`.
 
 **The random-effects logit and probit now give Stata's digits.** The console takes the same road to the maximum: the same start, the
 same steps, the same moment at which the integration points stop moving. The 6th and 7th digits differed before.
@@ -267,7 +278,7 @@ population, `xtpoisson, normal` may show a table that is off, and only the line 
 - `xtpcse` with weights and an `if`: the R-squared.
 
 **Lines and names:** `estimates table` and `dir`, `estat wcorrelation`, `xtdescribe` with few countries or years, `xtsum` alone, `hausman`'s names, long
-value labels (split at `#`, in a column of 13 letters), notes about empty cells, labels of predictions, `ereturn list` and `return list` of every panel command.
+value labels (split at `#`, in a column of 13 letters), notes about empty cells, `Root MSE` with at most 5 decimals, labels of predictions, `ereturn list` and `return list` of every panel command.
 
 **Differences from Stata that remain.** The standard errors of `xtreg, mle` in the 4th or 5th digit, and digits from the 6th on of
 `mixed`, `mlogit` and `nbreg` in a few models: Stata stops a little before the maximum. Two-way clusters with a year and its square:
