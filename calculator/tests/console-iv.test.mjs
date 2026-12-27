@@ -67,6 +67,15 @@ test('one label for two codes: two groups, in Stata\'s order, in every model', a
   // the first text belongs to a code that is not in the data: 0 is the base, as in Stata (heart.dta of the manual)
   const h = await open(); await ok(h, 'label define S 0 "Inferior" 1 "Anterior" 2 "Inferior"'); await ok(h, 'label values bin S'); assert.match(txt(await ok(h, 'regress y i.bin')), /bin \| Anterior \|/); assert.match(txt(await ok(h, 'tabulate bin')), /Inferior \| \d+ [\d.]+ [\d.]+ Anterior \|/);
 });
+test('[w=x] is the weight the command takes by itself, and the first line says which', async () => {
+  const c = await open(), pair = async (a, b, re) => { const p = await ok(c, a), q = await ok(c, b), rest = p.replace(/^\((frequency|analytic) weights assumed\)\n/gm, ''); assert.match(p, re, a); assert.doesNotMatch(q, /assumed/, b); assert.equal(rest, q, a); }, F = /^\(frequency weights assumed\)$/m, A = /^\(analytic weights assumed\)$/m;
+  for (const s of ['tabulate gnum [W=cnt]', 'tab gnum bin [W=cnt], chi2', 'logit bin x1 [W=cnt]', 'probit bin x1 [W=cnt]', 'poisson cnt x1 [W=ord]', 'ologit ord x1 [W=cnt]', 'mlogit gnum x1 [W=cnt]']) await pair(s.replace('W', 'w'), s.replace('W', 'fw'), F);
+  for (const s of ['regress y x1 [W=w]', 'summarize y [W=w]', 'oneway y gnum [W=w], tabulate', 'anova y gnum [W=w]', 'correlate y x1 [W=w]', 'tabstat y [W=w], by(gnum)', 'areg y x1 [W=w], absorb(id)', 'ivregress 2sls y x1 (x2 = y2) [W=w]']) await pair(s.replace('W', 'weight'), s.replace('W', 'aw'), A);
+  await bad(c, 'tabulate gnum [w=w]', /^\(frequency weights assumed\)\nmay not use noninteger frequency weights/); assert.doesNotMatch(await ok(c, 'regress y x1'), /assumed/); assert.match(await ok(c, 'display "a [w=1]"'), /^a \[w=1\]$/m);   // tabulate took analytic weights before
+});
+test('anova writes small numbers as Stata does', async () => {
+  const c = await open(); await ok(c, 'generate z = y / 1000'); const t = await ok(c, 'anova z gnum'); assert.match(t, /^ +Model \| +\.0000\d+ +2 +\.0000\d+ +\d/m); assert.doesNotMatch(t, /\de-\d(\D|$)/); assert.match(t, /Root MSE      =    \.002\d{3} /);
+});
 test('the new commands are known to the console', async () => {
   const c = await open(), V0 = c.cpVerbs(); for (const v of ['expand', 'clonevar', 'lroc', 'ivregress 2sls', 'tobit', 'estat classification', 'estat firststage']) assert.ok(V0.includes(v), v); assert.ok(c.cpIsGraphCmd('lroc')); assert.ok(c.cpAfterFit('lroc'));
 });

@@ -29,6 +29,13 @@
   cpTag(entry) { const src = entry.src || this.cpSrc(); return src === 'typed' && this._cpRunText && !entry.typed ? { ...entry, typed: this._cpRunText, run: this._cpRunId } : entry; }
   cpTabName(t) { return ({ one: 'Univariate', two: 'Bivariate', corr: 'Correlation matrix', ttest: 't-tests', reg: 'Regression', plots: 'Charts', sem: 'SEM', ergm: 'Networks', text: 'Text analysis', predict: 'Predict', ts: 'Time series', data: 'Data', browse: 'Browse', analysis: 'Tests', maps: 'Maps' })[t] || 'the page'; }
   // run one line: what the console prints comes from the log; errors and notes are kept beside it, in order
+  // build .160: [w=x] and [weight=x] are the weight a command takes when none is named, and Stata says which one it assumed: frequency weights in tabulate and
+  // in the models for yes/no, ordered, unordered and count outcomes, analytic weights in the others (xtlogit, xtpcse and their like say it themselves)
+  cpGenW(s) {
+    const m = /\[\s*w(?:e(?:i(?:g(?:h(?:t)?)?)?)?)?\s*=/i.exec(s), v = m && (/^[a-z]\w*/.exec(s) || [''])[0]; if (!m) return { s, note: '' };
+    const k = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|logit|logi|logistic|probit|prob|poisson|nbreg|ologit|oprobit|mlogit|histogram|hist)$/.test(v) ? 'f' : /^(su|sum|summ|summa|summar|summari|summariz|summarize|reg|regr|regre|regres|regress|areg|oneway|anova|cor|corr|corre|correl|correla|correlat|correlate|pwcorr|tabstat|collapse|ivregress|tobit)$/.test(v) ? 'a' : '';
+    return k ? { s: s.slice(0, m.index) + '[' + k + 'w=' + s.slice(m.index + m[0].length), note: '(' + (k === 'f' ? 'frequency' : 'analytic') + ' weights assumed)' } : { s, note: '' };
+  }
   cpRun(text, then, inner) {
     // build .111: a command a loop or by-group runs is 'inner' until it has finished (its log entries carry src 'inner')
     if (!inner) { const ty = String(text || '').replace(/^\s*[.>]\s*/, '').trim(); if (ty) { this._cpRunId = (this._cpRunId || 0) + 1; this._cpRunText = ty; } }
@@ -48,6 +55,7 @@
     { const w = /^([A-Za-z]\w*)(?=\s|,|$)/.exec(s), v = w && w[1]; if (v && /[A-Z]/.test(v) && !/^[A-Za-z]\w*\s*(<-|=[^=])/.test(s)) { this.cpNote(s, 'command ' + v + ' is unrecognized\n(commands are written in small letters:  ' + v.toLowerCase() + ')', 'err'); if (then) then(); return; } }
     if (/^(cls|clear\s+results)$/i.test(s)) { this.setState({ conFrom: this.state.conLog.length }); if (then) then(); return; }
     if (/^(browse|br|edit|ed|help|h)\b/i.test(s)) this.setState({ cpOpen: false });
+    { const g = this.cpGenW(s); s = g.s; this._cpWN = g.note; }
     const plotSig0 = this.cqPlotSig ? this.cqPlotSig() : ''; let graphOpened = false;
     // build .145: a graph typed here is the command the Plots pane shows under the chart it opens (for a few seconds)
     if (this.cpIsGraphCmd(s)) {
@@ -66,7 +74,7 @@
       const go = () => {
         if (this.cqChartSync && (this.cqPlotSig() !== plotSig0 || (this.state.tab === 'plots' && !this.state.mfCmdErr && /^(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|qnorm|pnorm|ac|pac|lowess)\b/i.test(s)))) { const note = this.cqChartSync(s); graphOpened = this.state.tab === 'plots'; if (note) this._cpGraphNote = note; }
         const S = this.state;
-        if (S.mfCmdErr) { this.cpNote(s, S.mfCmdErr + this.cpCommaHint(s, S.mfCmdErr), 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
+        if (S.mfCmdErr) { this.cpNote(s, (this._cpWN && /weight/.test(S.mfCmdErr) ? this._cpWN + '\n' : '') + S.mfCmdErr + this.cpCommaHint(s, S.mfCmdErr), 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
         const settle = () => {
           if (this._cpEngBusy) { setTimeout(settle, 200); return; }
           const engErr = this._cpEngErr, engNote = this._cpEngNote; this._cpEngErr = ''; this._cpEngNote = '';

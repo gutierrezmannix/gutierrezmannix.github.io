@@ -11,7 +11,7 @@ const log = c => { c.state.conFrom = 0; return c.cpLogText(c.cpItems(), 'stata')
 
 test('a do-file goes on after cd, ssc install, set mem and graph export', async () => {
   const c = await open(); assert.match(await out(c, 'version 17\nset more off\ncd "C:\\Users\\me"\nssc install estout, replace\nset mem 500m\nscatter y x\ngraph export "fig 1.png", replace\ngraph close _all\ndisplay "still here"\n'), /still here/);
-  await no(c, 'graph combine a b', /not available here/); await no(c, 'esttab m1 m2, se', /unrecognized\n\(here:\s+estimates store/); await no(c, 'sumarize y', /did you mean\s+summarize/); await no(c, 'tobit y x', /type help for the commands it has/);
+  await no(c, 'graph combine a b', /not available here/); await no(c, 'esttab m1 m2, se', /unrecognized\n\(here:\s+estimates store/); await no(c, 'sumarize y', /did you mean\s+summarize/); await no(c, 'gnbreg y x', /type help for the commands it has/);
 });
 test('graph twoway, sc, over(x, sort(1)), graph hbox', async () => {
   const c = await open(); for (const s of ['graph twoway scatter y x', 'graph twoway (scatter y x) (lfit y x)', 'tw sc y x', 'sc y x', 'graph hbar y, over(g, sort(1))', 'graph bar (mean) y, over(g, label(angle(45)))', 'graph hbox y, over(g)']) await out(c, s);

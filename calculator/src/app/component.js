@@ -2005,11 +2005,11 @@ class Component extends DCLogic {
   // Stata and R commands by variable name (a comment where there is no single equivalent) and the result tables.
   // build .153: anova's table as Stata prints it; terms: [name, partial SS, df, F, p]
   asAnovaText(terms,ssM,dfM,ssR,dfR){
-      const g8=v=>{if(!Number.isFinite(v))return '.';let t=String(Number(v.toPrecision(8)));if(t.length>10)t=v.toExponential(4);return t.replace(/^(-?)0\./,'$1.');},R=(v,w)=>String(v).padStart(w);
+      const g8=v=>this.cqG0(v,10),rm=v=>String(Number(v<.1&&v>=.001?v.toFixed(6):v.toPrecision(6))).replace(/^0\./,'.'),R=(v,w)=>String(v).padStart(w);
       const msR=ssR/dfR,ssT=ssM+ssR,dfT=dfM+dfR,N=dfT+1,FM=(ssM/dfM)/msR,r2=ssM/ssT;
       const lw=Math.max(10,...terms.map(r=>r[0].length));   // the rule under the longest term
       const row=(l,ss,df,F,p)=>R(l,24)+' |'+R(g8(ss),11)+R(df,11)+R(g8(ss/df),12)+(F==null?'  ':R(F.toFixed(2),10)+R(p.toFixed(4),8));
-      return ['',' '.repeat(25)+'Number of obs = '+R(this.fmtN?this.fmtN(N):N,10)+'    R-squared     = '+R(r2.toFixed(4),7),' '.repeat(25)+'Root MSE      = '+R(Number(Math.sqrt(msR).toPrecision(6)),10)+'    Adj R-squared = '+R((1-(1-r2)*(N-1)/dfR).toFixed(4),7),'',
+      return ['',' '.repeat(25)+'Number of obs = '+R(this.fmtN?this.fmtN(N):N,10)+'    R-squared     = '+R(r2.toFixed(4),7),' '.repeat(25)+'Root MSE      = '+R(rm(Math.sqrt(msR)),10)+'    Adj R-squared = '+R((1-(1-r2)*(N-1)/dfR).toFixed(4),7),'',
         R('Source',24)+' | Partial SS         df         MS        F    Prob>F',' '.repeat(24-lw)+'-'.repeat(lw+1)+'+----------------------------------------------------',row('Model',ssM,dfM,FM,this._E.pF(FM,dfM,dfR)),R('',24)+' |',
         ...terms.map(r=>row(...r)),R('',24)+' |',row('Residual',ssR,dfR,null),' '.repeat(24-lw)+'-'.repeat(lw+1)+'+----------------------------------------------------',row('Total',ssT,dfT,null),''].join('\n')+'\n';
   }
@@ -2638,7 +2638,8 @@ class Component extends DCLogic {
     return this.crPage(s,d);}   // build .158: what is printed after the model: src/console-r.js
   // The table shown under a console / Output entry. Regression entries are logged when Run model is pressed, before
   // the model is fitted, so their tables are filled in (and kept in the entry) once the same model is on screen.
-  conTable(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
+  conTable(d,dial){const t=this.conTab0(d,dial);return t&&d.wnote&&dial!=='r'?d.wnote+'\n'+t:t;}   // build .160: (analytic weights assumed)
+  conTab0(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
     try{const cur=this.descFor&&this.descFor(),sig=x=>x&&JSON.stringify([x.m,x.y,x.xs,x.ix||[],x.vce||null,x.w||'']);if(!cur||sig(cur)!==sig(d))return '';const st=this.tableFor(d),r=this.regRText(d);if(st){d.tblStata=st;d.tbl=st;if(this.crKeep)this.crKeep(d);}if(r)d.tblR=r;return (dial==='r'?r:st)||'';}catch(e){return '';}}
   // Timeline commands that draw what the chart draws: the mean of each variable at each time (by group when lines
   // are separated), the t-based confidence band, and breaks where a period has no data (tsfill / completed grid).
@@ -9683,6 +9684,13 @@ class Component extends DCLogic {
   cpTag(entry) { const src = entry.src || this.cpSrc(); return src === 'typed' && this._cpRunText && !entry.typed ? { ...entry, typed: this._cpRunText, run: this._cpRunId } : entry; }
   cpTabName(t) { return ({ one: 'Univariate', two: 'Bivariate', corr: 'Correlation matrix', ttest: 't-tests', reg: 'Regression', plots: 'Charts', sem: 'SEM', ergm: 'Networks', text: 'Text analysis', predict: 'Predict', ts: 'Time series', data: 'Data', browse: 'Browse', analysis: 'Tests', maps: 'Maps' })[t] || 'the page'; }
   // run one line: what the console prints comes from the log; errors and notes are kept beside it, in order
+  // build .160: [w=x] and [weight=x] are the weight a command takes when none is named, and Stata says which one it assumed: frequency weights in tabulate and
+  // in the models for yes/no, ordered, unordered and count outcomes, analytic weights in the others (xtlogit, xtpcse and their like say it themselves)
+  cpGenW(s) {
+    const m = /\[\s*w(?:e(?:i(?:g(?:h(?:t)?)?)?)?)?\s*=/i.exec(s), v = m && (/^[a-z]\w*/.exec(s) || [''])[0]; if (!m) return { s, note: '' };
+    const k = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|logit|logi|logistic|probit|prob|poisson|nbreg|ologit|oprobit|mlogit|histogram|hist)$/.test(v) ? 'f' : /^(su|sum|summ|summa|summar|summari|summariz|summarize|reg|regr|regre|regres|regress|areg|oneway|anova|cor|corr|corre|correl|correla|correlat|correlate|pwcorr|tabstat|collapse|ivregress|tobit)$/.test(v) ? 'a' : '';
+    return k ? { s: s.slice(0, m.index) + '[' + k + 'w=' + s.slice(m.index + m[0].length), note: '(' + (k === 'f' ? 'frequency' : 'analytic') + ' weights assumed)' } : { s, note: '' };
+  }
   cpRun(text, then, inner) {
     // build .111: a command a loop or by-group runs is 'inner' until it has finished (its log entries carry src 'inner')
     if (!inner) { const ty = String(text || '').replace(/^\s*[.>]\s*/, '').trim(); if (ty) { this._cpRunId = (this._cpRunId || 0) + 1; this._cpRunText = ty; } }
@@ -9702,6 +9710,7 @@ class Component extends DCLogic {
     { const w = /^([A-Za-z]\w*)(?=\s|,|$)/.exec(s), v = w && w[1]; if (v && /[A-Z]/.test(v) && !/^[A-Za-z]\w*\s*(<-|=[^=])/.test(s)) { this.cpNote(s, 'command ' + v + ' is unrecognized\n(commands are written in small letters:  ' + v.toLowerCase() + ')', 'err'); if (then) then(); return; } }
     if (/^(cls|clear\s+results)$/i.test(s)) { this.setState({ conFrom: this.state.conLog.length }); if (then) then(); return; }
     if (/^(browse|br|edit|ed|help|h)\b/i.test(s)) this.setState({ cpOpen: false });
+    { const g = this.cpGenW(s); s = g.s; this._cpWN = g.note; }
     const plotSig0 = this.cqPlotSig ? this.cqPlotSig() : ''; let graphOpened = false;
     // build .145: a graph typed here is the command the Plots pane shows under the chart it opens (for a few seconds)
     if (this.cpIsGraphCmd(s)) {
@@ -9720,7 +9729,7 @@ class Component extends DCLogic {
       const go = () => {
         if (this.cqChartSync && (this.cqPlotSig() !== plotSig0 || (this.state.tab === 'plots' && !this.state.mfCmdErr && /^(histogram|histogra|histogr|histog|histo|hist|kdensity|kdensit|kdensi|kdens|scatter|sc|twoway|tw|line|tsline|xtline|graph|gr|qnorm|pnorm|ac|pac|lowess)\b/i.test(s)))) { const note = this.cqChartSync(s); graphOpened = this.state.tab === 'plots'; if (note) this._cpGraphNote = note; }
         const S = this.state;
-        if (S.mfCmdErr) { this.cpNote(s, S.mfCmdErr + this.cpCommaHint(s, S.mfCmdErr), 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
+        if (S.mfCmdErr) { this.cpNote(s, (this._cpWN && /weight/.test(S.mfCmdErr) ? this._cpWN + '\n' : '') + S.mfCmdErr + this.cpCommaHint(s, S.mfCmdErr), 'err'); this.setState({ mfCmdErr: '' }); if (then) then(); return; }
         const settle = () => {
           if (this._cpEngBusy) { setTimeout(settle, 200); return; }
           const engErr = this._cpEngErr, engNote = this._cpEngNote; this._cpEngErr = ''; this._cpEngNote = '';
@@ -24400,7 +24409,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     }
     return 'sub <- subset(df, ' + ex + ')\n' + base.replace(/\bdf\b(?! = )/g, 'sub');
   }
-  tagSg(entry) { if (!entry.at) entry = { ...entry, at: Date.now() }; if (this.cpTag) entry = this.cpTag(entry); if (entry.sg !== undefined) return entry; const k = this.sgTab(); const sg = k ? (this.state.subg.all || []) : []; return sg.length ? { ...entry, sg: sg.map(c => ({ ...c, vals: c.vals ? [...c.vals] : undefined })) } : entry; }
+  tagSg(entry) { if (!entry.at) entry = { ...entry, at: Date.now() }; if (this.cpTag) entry = this.cpTag(entry); if (this._cpWN && 'tbl' in entry) { entry = { ...entry, wnote: this._cpWN }; this._cpWN = ''; } /* build .160: (analytic weights assumed) */ if (this.cpTag) entry = this.cpTag(entry); if (entry.sg !== undefined) return entry; const k = this.sgTab(); const sg = k ? (this.state.subg.all || []) : []; return sg.length ? { ...entry, sg: sg.map(c => ({ ...c, vals: c.vals ? [...c.vals] : undefined })) } : entry; }
   nvA(name) { const v = this.numVals(name) || this.vals(name); return v ? v.a : new Float64Array(0); }
   groupLab(name) {
     const cv = this.vals(name); if (!cv) return null;
@@ -24461,7 +24470,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       const w2 = new Float64Array(w.length); for (let i = 0; i < w.length; i++) w2[i] = mk[i] ? w[i] : NaN; return w2;
     });
   }
-  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc(); if (entry && entry.ck) entry = { ...entry, ck: undefined }; if (entry && entry.t === 'filter' && this.crKeep) this.crKeep(entry); if (!entry.src) entry.src = this.cpSrc(); if (entry && entry.t === 'stata' && entry.r && this.crLags) { const r2 = this.crLags(entry.r, entry.stata); if (r2 !== entry.r) entry = { ...entry, r: r2 }; } if (!entry.src) entry.src = this.cpSrc(); if (this._cqShown && entry && entry.stata === this._cqShown[0]) entry = { ...entry, stata: this._cqShown[1] }; if (!entry.src) entry.src = this.cpSrc(); if (this._rnQuiet && entry.t === 'rename') return; /* build .142: the steps of a group rename */ if (entry && entry.t === 'anova' && this._owTab) { if (String(entry.y).toLowerCase() === this._owTab.y && String(entry.g).toLowerCase() === this._owTab.g) entry = { ...entry, ...this._owTab.add }; } if (this.crFree) this.crFree(entry); this.setState(s => { const last = s.conLog[s.conLog.length - 1]; const same = last && entry.t === 'plot' && last.t === 'plot' && last.kind === entry.kind && last.x === entry.x && (entry.kind !== 'line' || last.y === entry.y || !last.y); return { conLog: [...(same ? s.conLog.slice(0, -1) : s.conLog), entry].slice(-500) }; }); }
+  pushLog(entry) { entry = this.tagSg(entry); if (!entry.src) entry.src = this.cpSrc(); if (!entry.src) entry.src = this.cpSrc(); if (entry && entry.ck) entry = { ...entry, ck: undefined }; if (entry && entry.t === 'filter' && this.crKeep) this.crKeep(entry); if (!entry.src) entry.src = this.cpSrc(); if (entry && entry.t === 'stata' && entry.r && this.crLags) { const r2 = this.crLags(entry.r, entry.stata); if (r2 !== entry.r) entry = { ...entry, r: r2 }; } if (!entry.src) entry.src = this.cpSrc(); if (this._cqShown && entry && entry.stata === this._cqShown[0]) entry = { ...entry, stata: this._cqShown[1] }; if (!entry.src) entry.src = this.cpSrc(); if (this._rnQuiet && entry.t === 'rename') return; /* build .142: the steps of a group rename */ if (entry && entry.t === 'anova' && this._owTab) { if (String(entry.y).toLowerCase() === this._owTab.y && String(entry.g).toLowerCase() === this._owTab.g) entry = { ...entry, ...this._owTab.add }; } if (this.crFree) this.crFree(entry); this.setState(s => { const last = s.conLog[s.conLog.length - 1]; const same = last && entry.t === 'plot' && last.t === 'plot' && last.kind === entry.kind && last.x === entry.x && (entry.kind !== 'line' || last.y === entry.y || !last.y); return { conLog: [...(same ? s.conLog.slice(0, -1) : s.conLog), entry].slice(-500) }; }); }
   vlabel(nm, key) { const m = this._raw && this._raw.vlabs && this._raw.vlabs[nm]; if (m) { const x = Number(key); if (isFinite(x) && m.has(x)) return m.get(x); } return String(key); }
   copyTSV(key, text) { if (/^(desc|freq|corr|ct|grp|coef|ox|vif)$/.test(key)) { let st = ''; try { st = this.stampText(); } catch (e) {} if (st) text = String(text) + '\n\n' + st; } const doSet = ok => { this.setState({ copied: ok ? key : 'err' }); clearTimeout(this._ct); this._ct = setTimeout(() => this.setState({ copied: '' }), 1600); }; try { navigator.clipboard.writeText(text).then(() => doSet(true), () => doSet(false)); } catch (e) { doSet(false); } }
   cpLabel(key) { return this.state.copied === key ? 'COPIED ✓' : 'COPY'; }

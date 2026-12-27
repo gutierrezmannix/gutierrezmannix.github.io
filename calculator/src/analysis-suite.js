@@ -92,11 +92,11 @@
   // Stata and R commands by variable name (a comment where there is no single equivalent) and the result tables.
   // build .153: anova's table as Stata prints it; terms: [name, partial SS, df, F, p]
   asAnovaText(terms,ssM,dfM,ssR,dfR){
-      const g8=v=>{if(!Number.isFinite(v))return '.';let t=String(Number(v.toPrecision(8)));if(t.length>10)t=v.toExponential(4);return t.replace(/^(-?)0\./,'$1.');},R=(v,w)=>String(v).padStart(w);
+      const g8=v=>this.cqG0(v,10),rm=v=>String(Number(v<.1&&v>=.001?v.toFixed(6):v.toPrecision(6))).replace(/^0\./,'.'),R=(v,w)=>String(v).padStart(w);
       const msR=ssR/dfR,ssT=ssM+ssR,dfT=dfM+dfR,N=dfT+1,FM=(ssM/dfM)/msR,r2=ssM/ssT;
       const lw=Math.max(10,...terms.map(r=>r[0].length));   // the rule under the longest term
       const row=(l,ss,df,F,p)=>R(l,24)+' |'+R(g8(ss),11)+R(df,11)+R(g8(ss/df),12)+(F==null?'  ':R(F.toFixed(2),10)+R(p.toFixed(4),8));
-      return ['',' '.repeat(25)+'Number of obs = '+R(this.fmtN?this.fmtN(N):N,10)+'    R-squared     = '+R(r2.toFixed(4),7),' '.repeat(25)+'Root MSE      = '+R(Number(Math.sqrt(msR).toPrecision(6)),10)+'    Adj R-squared = '+R((1-(1-r2)*(N-1)/dfR).toFixed(4),7),'',
+      return ['',' '.repeat(25)+'Number of obs = '+R(this.fmtN?this.fmtN(N):N,10)+'    R-squared     = '+R(r2.toFixed(4),7),' '.repeat(25)+'Root MSE      = '+R(rm(Math.sqrt(msR)),10)+'    Adj R-squared = '+R((1-(1-r2)*(N-1)/dfR).toFixed(4),7),'',
         R('Source',24)+' | Partial SS         df         MS        F    Prob>F',' '.repeat(24-lw)+'-'.repeat(lw+1)+'+----------------------------------------------------',row('Model',ssM,dfM,FM,this._E.pF(FM,dfM,dfR)),R('',24)+' |',
         ...terms.map(r=>row(...r)),R('',24)+' |',row('Residual',ssR,dfR,null),' '.repeat(24-lw)+'-'.repeat(lw+1)+'+----------------------------------------------------',row('Total',ssT,dfT,null),''].join('\n')+'\n';
   }
@@ -725,7 +725,8 @@
     return this.crPage(s,d);}   // build .158: what is printed after the model: src/console-r.js
   // The table shown under a console / Output entry. Regression entries are logged when Run model is pressed, before
   // the model is fitted, so their tables are filled in (and kept in the entry) once the same model is on screen.
-  conTable(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
+  conTable(d,dial){const t=this.conTab0(d,dial);return t&&d.wnote&&dial!=='r'?d.wnote+'\n'+t:t;}   // build .160: (analytic weights assumed)
+  conTab0(d,dial){const t=(dial==='r'?d.tblR:d.tblStata)||d.tbl;if(t||d.t!=='reg')return t||'';
     try{const cur=this.descFor&&this.descFor(),sig=x=>x&&JSON.stringify([x.m,x.y,x.xs,x.ix||[],x.vce||null,x.w||'']);if(!cur||sig(cur)!==sig(d))return '';const st=this.tableFor(d),r=this.regRText(d);if(st){d.tblStata=st;d.tbl=st;if(this.crKeep)this.crKeep(d);}if(r)d.tblR=r;return (dial==='r'?r:st)||'';}catch(e){return '';}}
   // Timeline commands that draw what the chart draws: the mean of each variable at each time (by group when lines
   // are separated), the t-based confidence band, and breaks where a period has no data (tsfill / completed grid).

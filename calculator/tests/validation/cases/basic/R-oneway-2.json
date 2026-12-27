@@ -57,7 +57,5 @@
         ]
       }
     }
-  ],
-  "status": "gap",
-  "note": "From build .122 these oneway options (tabulate, bonferroni, scheffe, sidak, noanova) are refused with a message instead of being ignored; the comparison tables are not available yet. Earlier note: Console gap: the tabulate option is accepted but ignored; only the ANOVA table is printed (it matches, as in R-oneway-1). The summary table (means, SDs, frequencies by group) is missing."
+  ]
 }
