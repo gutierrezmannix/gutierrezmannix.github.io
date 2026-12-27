@@ -92,7 +92,7 @@
       if (!D.est.some(j => D.cols[j].parts.length)) { e.chi2 = 0; e.chi2df = 0; }
       if (!plain) { const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; } if (sp.OL.some(o => o.k === 'rrr')) e.eform = 'RRR';
       if (sp.svy) this.ceSvyFinish(e, sp); else e.head = this.ceMLHead(e, e.title);
-      if (e.base1 >= 0) e.foot = [...(e.foot || []), '(calculator note: the base is the outcome with the largest sum of weights; the one with the most rows is ' + e.eqn[e.base1] + ':  baseoutcome(' + e.ylev[e.base1] + '))'];
+      if (e.base1 >= 0) e.foot = [...(e.foot || []), '(calculator note: the base is the outcome with the largest sum of weights;', ' the one with the most rows is ' + e.eqn[e.base1] + ':  baseoutcome(' + e.ylev[e.base1] + '))'];
       let rc = ''; try { rc = this.crMlogitW(e, D, sp); } catch (er) { rc = ''; }
       this._ceE = e; this._ceLast = { kind: 'ce', cmd: 'mlogit' }; this._cpMlLast = null; e.rcode = rc || '# in R: nnet::multinom()'; e.cmdline = s; if (e.w && sp.wv) e.wname = sp.wv;
       const nh = sp.OL.filter(o => /^noh(e|$)/.test(o.k)); return this.ceDone(s, this.ceShow(e, nh.length ? nh : null).join('\n'), e.rcode, e.title + ' · N = ' + this.fmtN(e.N));

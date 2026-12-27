@@ -45,7 +45,7 @@ test('mlogit: robust, clustered, weighted and survey standard errors', async () 
 test('mlogit: what Stata refuses, and the notes', async () => {
   const c = await open(T.join('\n') + '\n'), no = async (s, re) => assert.match((await V.run(c, s)).error || '', re, s);
   await no('mlogit gnum x1 [aw=w]', /aweights not allowed/); await no('mlogit gnum x1, base(9) vce(robust)', /baseoutcome\(\) not found/); await no('mlogit gnum x1, vce(cluster id time)', /one cluster variable/); await no('regress y x1 [fw=w]', /may not use noninteger frequency weights/);
-  assert.match(await run(c, 'mlogit gnum [fw=ord], base(2)'), /LR chi2\(0\) +=   0\.00[\s\S]*Pseudo R2 +=  ?0\.0000/); await run(c, 'mlogit gnum x1 x2 [pw=w], base(1)');
+  assert.match(await run(c, 'mlogit gnum [fw=ord], base(2)'), /LR chi2\(0\) +=   0\.00[\s\S]*Pseudo R2 +=  ?0\.0000/); const t = await run(c, 'mlogit gnum x1 x2 [pw=w]'); assert.match(t, /\n2 +\|  \(base outcome\)[\s\S]*sum of weights;\n the one with the most rows is 1:  baseoutcome\(1\)\)/); assert.ok(t.split('\n').every(l => l.length < 80)); await run(c, 'mlogit gnum x1 x2 [pw=w], base(1)');
   assert.match(await run(c, 'mlogit, rrr'), /RRR +std\. err\.[\s\S]*Note: _cons estimates baseline relative risk for each outcome\./);
 });
 test('the replay of logit and poisson shows coefficients again, that of logistic odds ratios', async () => {
