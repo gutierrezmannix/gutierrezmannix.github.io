@@ -266,5 +266,9 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
 12. **Build .160, done:** `ivregress` with its three `estat` tests, `tobit`, `estat classification`, `lroc`, `roctab, graph`, `expand` and `clonevar`; 13 manual examples listed as gaps since build .122
     turned out to work and are checked now (`CONSOLE.md`, `VALIDATION.md`).
 
+13. **Build .161, done:** Stata 19 answered part 8 of the check pack, about everything new in builds .159 and .160: 429 of 453 steps agree in every number and line (340 before). `ivregress` with `igmm`, `center` and `hac`,
+    `regress` with `[iw=]`, `ci means` with weights, and base categories that predict perfectly are new. The pack also holds Stata's output for the next commands: `test`, `margins` and `predict` after `mixed` and `melogit`,
+    `median`, `signtest`, `sktest`, `centile`, `prtest a == b`, `esize`, `cloglog`, `truncreg`, `ivprobit`, `ivtobit` (`CONSOLE.md`, `VALIDATION.md`).
+
 Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`; `centile`,
 `sktest`, `median`, `signtest`; `prtest a == b`; `estat esize`; `histogram, by()`; `matrix` and `program define`.

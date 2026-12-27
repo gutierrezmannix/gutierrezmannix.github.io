@@ -112,9 +112,7 @@
    "P-mixed-2:0": "Convergence tolerance: R's lmer gives .59860189, -.00321883, 1.45380133 and -.31964610, as printed here.",
    "P-mixed-3:0": "The variance of the intercepts is 0 (R's lmer too); Stata's 8.12e-09 is noise around it.",
    "P-mixed-4:0": "Convergence tolerance: R's lmer gives .71961608, as printed here.",
-   "P-glmm:0": "The variance is 0 up to noise; the log likelihood the comparison reads is that of Stata's grid search, and the model's own, -77.486816, agrees.",
-   "P-glmm-1:0": "Convergence tolerance (R's glmer gives .13608609 for the variance); the log likelihood read is that of the grid search, and the model's own, -226.09066, agrees.",
-   "P-glmm-2:0": "The variance is 0 up to noise; the log likelihood read is that of the grid search, and the model's own, -78.071282, agrees."
+   "P-glmm-1:0": "Convergence tolerance (R's glmer gives .13608609 for the variance); the log likelihood read is that of the grid search, and the model's own, -226.09066, agrees."
   },
   "exact": {
    "R-tnbreg-2:0": "The same convergence tolerance: e(b) differs by 1e-6 and the standard errors by 8e-6, relative.",

@@ -261,6 +261,35 @@ The standard errors of `melogit` and `mepoisson` come from wide, extrapolated di
 steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
 computation in 40-digit arithmetic.
 
+### Build .161: part 8 in Stata 19
+
+Part 8 (`gm26_certify_part8.do`) was run in Stata 19 on 27 December 2026: 43 cases, 518 steps, on the examples of the manuals and on invented data. It asked about everything that was new in builds .159 and .160.
+Eight of the cases (65 steps) ask Stata about commands the calculator does not have yet, to prepare them. The log and the results are in `tests/stata-cert/results/` (the path of the computer taken out).
+
+| The 453 steps about commands the calculator has | Build .160 | Build .161 |
+|---|---|---|
+| Steps that agree in every number and line | 340 | 429 |
+
+| All 518 steps | Build .160 | Build .161 |
+|---|---|---|
+| Printed numbers that differ | 265 | 161 |
+| Lines laid out or worded differently | 253 | 16 |
+| Steps refused here that Stata runs | 76 | 60 |
+| Steps run here that Stata refuses | 11 | 0 |
+
+The differences that are left are listed in `known-differences.json` (`part8`), each with its reason, and `tests/stata-cert-part8.test.mjs` fails on any other:
+
+- `tobit` and four other models: Stata stops a little before the maximum. The pack asked for `tobit` again with strict limits (`nrtolerance(1e-12) tolerance(1e-12)`), and Stata then prints the calculator's numbers;
+- digits from the 12th on of stored results, and `r(area)` of `lroc`, which Stata keeps in single precision;
+- `swilk`: Stata's W differs from that of the calculator and of R's `shapiro.test` by 3e-6, so the p-value differs in the fourth decimal;
+- a group variance of 0 in `mixed` and `melogit`, where each program prints what is left when its search stops;
+- commands that are not available yet: `truncreg`, `contract`, `nlcom`, `estat summarize`, `lsens`, and those of the `S8-next` cases.
+
+**Checked in R too.** 611 steps of logged R code in 56 cases were run in R for this build: all run, and R prints 95% of the numbers the calculator prints. `X-iv-7`, `X-lab-1`, `X-perf-1` and `X-w-9` in `tests/r-code/cases.json` are new: iterated,
+centred and autocorrelation-robust GMM, conditions on repeated labels, base categories that predict perfectly, and importance weights.
+
+**A correction to build .160, below.** `linearmodels` keeps no joint test for models without a constant. Stata 19 prints one after `ivregress 2sls` and `liml`; only `gmm` has none.
+
 ### Build .160: `ivregress`, `tobit` and the other new commands, checked against Stata's own results
 
 - **The manuals.** 14 new cases with 516 numbers, all equal: [R] ivregress and its postestimation (2SLS, LIML and GMM; `estat endogenous`, `firststage`, `overid`), tobit, lroc, estat classification, estat gof; [D] expand, clonevar.
@@ -275,8 +304,7 @@ computation in 40-digit arithmetic.
   `sidak`, `tabulate, all exact`, `tabi`, `ttest a == b, unpaired`, `anova` with weights and with a covariate by factor interaction, `lincom` after `mlogit`, and `melogit`. They count as checked cases now, against the manual and
   against the log of Stata 19.
 
-No run of Stata 19 has covered these yet: the header of `ivregress` with `noconstant` or a negative R-squared, the layout of `first`, the names in `test` and `lincom` after `ivregress`, `tobit` with clusters, the first line for `[w=]`
-in `ivregress` and `tobit`, and how Stata prints two levels with the same label.
+Stata 19 has answered the questions that were open here (the headers of `ivregress`, `first`, `tobit` with clusters, `[w=]`, two levels with one label): build .161, above.
 
 ### Build .159: frequency weights and `mlogit`, checked four ways
 
@@ -286,7 +314,7 @@ in `ivregress` and `tobit`, and how Stata prints two levels with the same label.
 - **R.** The logged code of the new models ran in R (`tests/r-code/cases.json`, X-w-3 to X-w-7): `nnet::multinom` with the robust, clustered and OPG variances, and `survey::svytotal` of the scores for `svy:`.
 - **The calculator itself.** `mlogit …, vce(oim)`, fitted by the new code, prints the table of the plain `mlogit`, which was checked against Stata 19 before.
 
-No run of Stata 19 has covered these yet: the note about the base outcome with `[pw=]` and `[iw=]`, the header when there are fewer clusters than coefficients, and the names `estat vif` gives to the levels of a factor.
+Stata 19 has answered the questions that were open here (the base outcome with `[pw=]` and `[iw=]`, fewer clusters than coefficients, the levels in `estat vif`): build .161, above.
 
 ### Build .158: the logged R code, run in R
 

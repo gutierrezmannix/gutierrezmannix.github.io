@@ -1524,7 +1524,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       const n = xs.length, k = groups.length; if (k < 2) return fail('only one group found');
       const { r, ties } = this.cqRank(xs), Rs = new Array(k).fill(0), ns = new Array(k).fill(0); r.forEach((v, i) => { Rs[gi[i]] += v; ns[gi[i]]++; });
       const H = 12 / (n * (n + 1)) * Rs.reduce((s, v, j) => s + v * v / ns[j], 0) - 3 * (n + 1), Ht = H / (1 - ties / (n * n * n - n)), df = k - 1, E = this._E;
-      const p = E.pChi2(H, df), pt = E.pChi2(Ht, df); const pk = p => p < 0.0001 ? ' 0.0001' : p4(p);   // build .161: Stata prints 0.0001 for anything below it
+      const p = E.pChi2(H, df), pt = E.pChi2(Ht, df); const pk = p => p < 0.00005 ? ' 0.0001' : p4(p);   // build .161: Stata prints 0.0001, with one space more, where four decimals would be 0
       this._cpR = { df, chi2: H, chi2_adj: Ht };
       const labs = groups.map(x => this.abbr(this.cqValText(g, x[0]), 20)), w1 = Math.max(g.length, ...labs.map(l => l.length)), w2 = Math.max(3, ...ns.map(v => this.fmtN(v).length)), w3 = Math.max(8, ...Rs.map(v => v.toFixed(2).length));
       const left = /^%-/.test(String((raw.vfmts && raw.vfmts[g]) || (raw.fmts && raw.fmts[g]) || ''));   // build .154: as the variable's display format aligns it
