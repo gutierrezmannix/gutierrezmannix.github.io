@@ -38,7 +38,7 @@
   xlReplay(s, sp, cmd) {
     const e = this._ceLast && this._ceLast.kind === 'ce' ? this._ceE : null; if (!e || !e.xl || (e.cmd2 || e.cmd) !== cmd && e.cmd !== cmd) throw new Error('last estimates not found\n(run the model first, for example  ' + cmd + ' y x1 x2' + (cmd === 'clogit' ? ', group(id)' : '') + ')');
     const bad = sp.OL.find(o => !(this.xlEfOpt(e, o.k) || /^(level|leve|lev|le|l|nolog|re|fe|pa)$/.test(o.k))); if (bad) throw new Error('option ' + bad.k + (bad.v === true ? '' : '()') + ' is not available when ' + cmd + ' shows its results again');
-    this.ceLevelOf(sp); return this.ceDone(s, this.xlShow({ ...e, eform: '' }, sp.OL).join('\n'), e.rcode, e.title);
+    this.ceLevelOf(sp); return this.ceDone(s, this.xlShow({ ...e, eform: '' }, sp.OL).join('\n'), this.crAgain({ ...e, eform: '', rc0: '' }, sp.OL.map(o => /^l(e(v(el?)?)?)?$/.test(o.k) ? { k: 'level', v: o.v } : o)), e.title);
   }
   // or, irr, eform: which of them the model has
   xlEfOpt(e, k) { return k === 'eform' && (e.model === 'pa' || e.link === 'log') || k === 'or' && e.link === 'logit' && e.cmd2 !== 'xtgee' || k === 'irr' && e.link === 'log' && e.family === 'poisson'; }

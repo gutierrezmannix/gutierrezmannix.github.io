@@ -48,7 +48,7 @@
   }
   // build .155: the rows of the last model in R: the complete rows of its variables, when that is what they are ('' when not)
   xdSampleR() {
-    const e = this.ceLastSample('e(sample)'), V = e ? [...new Set([e.depvar, ...e.cols.flatMap(c => (c.dparts || c.parts || []).map(p => p.v)), ...(e.clv || []), ...(e.xt ? [e.xt.id] : e.xl ? [e.xl.id] : [])])] : []; if (!V.length || V.some(v => !this._raw.names.includes(v))) return '';
+    const e = this.ceLastSample('e(sample)'), V = e ? [...new Set([e.depvar, ...e.cols.flatMap(c => (c.dparts || c.parts || []).map(p => p.v)), ...(e.clv || []), ...(e.xt ? [e.xt.id] : e.xl ? [e.xl.id] : [])])] : []; const rq = e ? String(e.rc0 === undefined ? e.rcode || '' : e.rc0) : ''; if (!V.length || V.some(v => !this._raw.names.includes(v) && !(this.ctSplit(v) && rq.includes('df$' + this.cdRq(v) + ' <- ')))) return '';   // a lag that the model's code made as a column of df is one
     const A = V.map(v => this.ceFac(v).a), ok = (a, i) => this.ceOk(a[i]) && !(typeof a[i] === 'number' && !Number.isFinite(a[i])); for (let i = 0; i < e.sample.length; i++) if (A.every(a => ok(a, i)) !== !!e.sample[i]) return ''; return 'df[complete.cases(df[, c(' + V.map(v => JSON.stringify(v)).join(', ') + ')]), ]';
   }
   // %10.0g, which keeps one digit more than %9.0g where it fits

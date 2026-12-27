@@ -1414,7 +1414,7 @@
     want.forEach((k, i) => out.push((i ? R('', 12) + ' |' + R('', 12) + R('', 11) + R('', 12) : R('_bs_1', 12) + ' |' + R(g8(est), 12) + R(G(bias), 11) + R(g8(se), 12)) + R(G(iv[k][0]), 12) + R(G(iv[k][1]), 11) + R(tag[k], 6)));
     out.push('-'.repeat(78));
     if (!O.nolegend) { const ks = want.map(k => key[k]), w = Math.max(...ks.map(k => k.indexOf(':'))); ks.forEach((k, i) => out.push((i ? '     ' : 'Key: ') + ' '.repeat(w - k.indexOf(':')) + k)); }
-    this.pushLog({ t: 'stata', stata: s, r: 'boot::boot.ci(bt, conf = ' + lvl / 100 + ', type = c(' + want.map(k => JSON.stringify({ normal: 'norm', percentile: 'perc', bc: 'bca', bca: 'bca' }[k])).join(', ') + '))', tbl: out.join('\n'), res: '' });
+    this.pushLog({ t: 'stata', stata: s, r: this.ckBootCi(want, lvl), tbl: out.join('\n'), res: '' });
     this.setState({ mfCmdOk: '✓ estat bootstrap' }); return true;
   }
   // build .142: pwmean as Stata computes it — every comparison uses the pooled variance of the one-way model (MSE,

@@ -230,9 +230,15 @@
       const R = sts.map(s => { const v = A.map(a => one(a, s)); return v.some(z => z === '') ? '' : this.cdRq(s) + ' = c(' + v.join(', ') + ')'; }).filter(Boolean); if (R.length) L.push('x <- rbind(' + R.join(',\n  ') + '); colnames(x) <- names(M); x'); if (R.length < sts.length) L.push('# not computed here: ' + sts.filter(s => !R.some(z => z.startsWith(this.cdRq(s) + ' ='))).join(', ')); }
     return L.join('\n');
   }
+  // the table of crTab() in the code t as coefficients (ef = '') or exponentiated under the name ef
+  crEfm(t, ef) {
+    const L = t.split('\n'), P = /^cbind\(b, SE = s, ([zt]) = b \/ s, p = (.*), lower = b - (q\w+\([^)]*\)) \* s, upper = b \+ .*\)$/, X = /^cbind\([\w.]+ = exp\(b\), SE = exp\(b\) \* s, [zt] = b \/ s, p = (.*), lower = exp\(b - (q\w+\([^)]*\)) \* s\), upper = .*\)$/, i = L.findIndex(l => P.test(l)), j = L.findIndex(l => X.test(l));
+    if (ef && j < 0 && i >= 0) { const m = P.exec(L[i]); L[i] = 'cbind(' + ef + ' = exp(b), SE = exp(b) * s, z = b / s, p = ' + m[2] + ', lower = exp(b - ' + m[3] + ' * s), upper = exp(b + ' + m[3] + ' * s))'; } else if (!ef && j >= 0) { const m = X.exec(L[j]); if (i >= 0) L.splice(j, 1); else L[j] = 'cbind(b, SE = s, z = b / s, p = ' + m[1] + ', lower = b - ' + m[2] + ' * s, upper = b + ' + m[2] + ' * s)'; }
+    return L.join('\n');
+  }
   // the model shown again, with other options: what is printed, not the fit
   crAgain(e, OL) {
-    if (!e.rc0) { const l = OL.find(o => /^(level|l)$/.test(o.k)), a = this.crNum(0.5 + (e.level || 95) / 200), b = l && Number(l.v) ? this.crNum(0.5 + Number(l.v) / 200) : a; return String(e.rcode || '').split('(' + a).join('(' + b); } const lv = OL.find(o => /^(level|l)$/.test(o.k)), ef = OL.some(o => /^(eform|irr|or)$/.test(o.k)) ? (e.family === 'binomial' && e.link === 'logit' ? 'Odds ratio' : e.link === 'log' ? 'IRR' : 'expb') : OL.some(o => o.k === 'coef') ? '' : e.eform;
+    if (!e.rc0) { const l = OL.find(o => /^(level|l)$/.test(o.k)), a = this.crNum(0.5 + (e.level || 95) / 200), b = l && Number(l.v) ? this.crNum(0.5 + Number(l.v) / 200) : a; const o = OL.find(q => /^(eform|irr|or|rrr|coef|nohr|tratio|tr)$/.test(q.k)); return this.crEfm(String(e.rcode || '').split('(' + a).join('(' + b), o ? { or: 'OR', irr: 'IRR', rrr: 'RRR', eform: 'expb', tr: 'TR', tratio: 'TR' }[o.k] || '' : this.crEf(e.eform)); } const lv = OL.find(o => /^(level|l)$/.test(o.k)), ef = OL.some(o => /^(eform|irr|or)$/.test(o.k)) ? (e.family === 'binomial' && e.link === 'logit' ? 'Odds ratio' : e.link === 'log' ? 'IRR' : 'expb') : OL.some(o => o.k === 'coef') ? '' : e.eform;
     const t = this.crTail(Object.assign({}, e, { level: lv ? Number(lv.v) : e.level, eform: ef, cmd: e.cmd === 'logistic' && !ef ? 'logit' : e.cmd }), e.rc0).split('\n'), i = t.findIndex(l => /(^|; ?)m <- /.test(l)); return t.slice(i + 1).join('\n') || 'summary(m)';
   }
   // estimates replay: the table of each stored model; the last model stays as it is
