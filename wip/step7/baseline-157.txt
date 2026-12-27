@@ -1,0 +1,115 @@
+ 1798 ran, nothing to compare
+  911 no R code, prints no numbers
+  615 ran: 40-80%
+  551 R ERROR
+  424 ran: all numbers
+  385 refused
+  222 ran: 1-40%
+  222 ran: 80-99%
+  181 ran: NONE
+  140 no R code, PRINTS NUMBERS
+    1 R case CRASH NA
+
+no R code although it prints numbers: [('ereturn list', 24), ('return list', 14), ('tpoisson', 12), ('estat wcorrelation', 12), ('tnbreg', 10), ('rotate', 8), ('xtpcse', 8), ('pwmean', 8), ('margins', 7), ('xtgls', 6), ('estat mundlak', 6), ('mkspline', 5), ('estat szroeter', 3), ('matrix', 3), ('xtreg', 3), ('estat imtest', 2), ('xtpoisson', 2), ('xtgee', 2), ('estat durbinalt', 1), ('test', 1), ('cii', 1), ('scalar', 1), ('set', 1)]
+
+errors:
+184 object _ not found | R-anova-4b:2 margins drug, asbalanced | S6-labels:25 predict double f1
+49 there is no package called _ | TS-2:5 var y x, lags(1) | S7-levels:8 estimates table a, b(%5.2f) se(%5.2f)
+32 undefined columns selected | S6-poisson:5 summarize n nu0 | S6-labels:29 summarize a* b* c* d* e* f* g*
+24 <text>:1:38: unexpected symbol 1: m <- survival::coxph(survival::Surv(_t0                  | ST-stcox-4:1 stcox age drug1 drug2 | P-cox:1 stcox x1 x2, efron
+19 <text>:1:40: unexpected symbol 1: m <- survival::survreg(survival::Surv(_t                 | ST-streg-3:1 streg load bearings, distribution(weibull) time nolog | P-survreg-2:1 streg x1 x2, distribution(lognormal)
+18 These variable names are forbidden (i.e., should not appear as columns in the dataset) to  | R-margins-2:1 margins sex | R-margins-9:2 margins if sex==1, at(sex=(0 1))
+17 <text>:1:43: unexpected symbol 1: summary(survival::survfit(survival::Surv(_t0             | ST-sts-1:1 sts list | S5-ts-surv:15 sts list, by(arm)
+13 <text>:1:36: unexpected symbol 1: survival::survdiff(survival::Surv(_t                     | ST-ststest-2:1 sts test group, trend | S5-ts-surv:10 sts test arm
+11 The hypothesis "2.region = 0" is not well formed: contains bad coefficient/variable names. | R-test-1:5 test (2.region=0) (3.region=0) (4.region=0) | S6-re:17 testparm i.region
+10 nrow(zsca) and length(y) not match | XT-xtgeepost-1:3 xtgee ln_w grade age c.age#c.age, corr(unstructured) nolog | XT-xtgee-2:2 xtgee ln_w grade age c.age#c.age, vce(robust) nolog
+9 0 (non-NA) cases | S5-ts-tab-week:37 newey gmts_outcome c.gmts_trend c.gmts_since, lag(2) | S5-ts-tab-month:34 newey gmts_outcome c.gmts_trend c.gmts_post c.gmts_since, la
+8 missing value where TRUE/FALSE needed | S5-ts-gap:0 tsset t | S5-ts-tab-month:28 tsset gmts_time
+8 with(df, all((!(is.na(gmts_time) | is.na(gmts_unit))))) is not TRUE | S5-ts-tab-week:25 assert !missing(gmts_time, gmts_unit) | S5-ts-tab-month:23 assert !missing(gmts_time, gmts_unit)
+8 could not find function "within_intercept" | S7-fe-resid:2 predict double r, residuals | S6-labels:6 predict double a5, e
+7 <text>:1:44: unexpected symbol 1: m <- flexsurv::flexsurvreg(survival::Surv(_t0            | ST-streg-6:1 streg protect age, distribution(weibull) ancillary(male) nol | ST-streg-5:2 streg drug age, distribution(ggamma) nolog
+7 cannot coerce class _ to a data.frame | S6-poisson:1 xtpoisson protests democ lgdp | S7-gamma:3 xtpoisson protests democ lgdp, vce(cluster region)
+6 $ operator is invalid for atomic vectors | R-logistic-5:0 logistic low age lwt i.race smoke ptl ht ui, vce(cluster hos | S6-pcse:9 predict double sp, stdp
+5 !anyDuplicated(df[c("gmts_unit", "gmts_time")]) is not TRUE | S5-ts-tab-week:26 isid gmts_unit gmts_time | S5-ts-tab-month:24 isid gmts_unit gmts_time
+5 subscript out of bounds | P-efa:1 factor item1 item2 item3 item4, factors(2) ipf | P-efa-3:1 factor item1 item2 item3 item4, factors(2) ipf
+4 2 arguments passed to _ which requires 1 | S5-dat-9:15 table foreign, statistic(count rep78) statistic(min rep78) s | S5-tab-ob-4:4 table grp, statistic(count y)
+3 <text>:1:18: unexpected symbol 1: with(df, tapply(_is                      ^ | S5-tab-ob-2:1 table time grp2, statistic(mean _is) statistic(count _is)    | S5-tab-ob-1:7 table time, statistic(total _is) statistic(count _is)
+3 non-numeric argument to binary operator | S6-describe:10 xtsum country | S6-logit-fe:16 hausman fe .
+3 reached elapsed time limit | XT-xtprobit-1:1 xtprobit union age grade i.not_smsa south##c.year | S6-m-union:3 xtprobit union age grade i.not_smsa south##c.year, nolog
+3 Can_t exist. x Columns `wa1`, `wa2`, and `wa3` don't exist. | S5-mod-mkspline-1:2 describe wa* | S5-mod-mkspline-1:4 list weight wa* in 1/6
+2 cannot handle NAs in _: either refit the model without the NA observations in _ or impute  | R-regress-7c:0 regress ln_wage age c.age#c.age tenure, vce(cluster idcode g | S5-new-areg:10 areg price weight mpg, absorb(foreign) vce(cluster rep78)
+2 The hypothesis "2.region - 3.region = 0" is not well formed: contains bad coefficient/vari | R-test-1:4 test 2*(2.region-3*(3.region-4.region))=3.region+2.region+6* | R-test-1:6 test 2.region=3.region=4.region=0
+2 The hypothesis "2.race = 0" is not well formed: contains bad coefficient/variable names. | R-clogit-2:2 test 2.race 3.race | S5-mod-lincom-2:3 testparm i.race
+2 Must group by variables found in `.data`. x Column `newid` is not found. | ST-stcox-8:4 by newid: replace t = t - t0[1] | ST-stcox-8:5 by newid: gen newt0 = t0 - t0[1]
+2 Can_t exist. x Columns `qh`, `qs`, and `qr` don't exist. | S5-mod-qreg:7 describe qh qs qr | S5-mod-qreg:8 summarize qh qs qr
+2 Can_t exist. x Columns `kx` and `kd` don't exist. | S5-pow-smooth:1 list kx kd in 1/3 | S5-pow-smooth:2 list kx kd in 48/50
+2 The hypothesis "1997.year = 0" is not well formed: contains bad coefficient/variable names | S6-terms:6 testparm i.year | S6-pcse2:7 testparm i.year
+2 The hypothesis "2.race + smoke = 0" is not well formed: contains bad coefficient/variable  | R-lincom-2:1 lincom 2.race + smoke, or | S5-mod-lincom-2:4 lincom smoke + 2.race, or level(99)
+2 The hypothesis "- 2.race + smoke = 0" is not well formed: contains bad coefficient/variabl | R-lincom-2:2 lincom smoke - 2.race, or | S5-mod-lincom-2:1 test smoke = 2.race
+2 The hypothesis "1.lwd + 30*1.lwd#c.age = 0" is not well formed: contains bad coefficient/v | R-lincom-2:5 lincom 1.lwd + 30*1.lwd#c.age | R-lincom-2:6 lincom _b[1.lwd] + 30*_b[1.lwd#c.age]
+2 with(df, all((is.na(y) | y > 4))) is not TRUE | S5-dat-18:2 assert y > 4 if y > 100 | S5-dat-18:3 assert y > 4, rc0
+2 _ object must have one or more observations | S5-ts-roots:7 corrgram D.y, lags(5) | S5-ts-tab-quarter:41 tsset gmts_time
+2 <text>:1:48: unexpected input 1: day <- as.Date(sprintf("%d-%02d-01", 1960 + df$_          | S5-ts-chart-answers:8 twoway line _ans _time | S5-ts-chart-answers:19 xtline y, overlay
+2 no applicable method for _ applied to an object of class "c(_, _)" | S6-fe:16 estat ic | S6-other:4 estat ic
+2 There is no valid predictor variable. Please change the `variables` argument or supply an  | S6-terms2:2 margins, dydx(colony) | S6-lags:3 margins, dydx(L.democ)
+2 with(df, all((!is.na(q_agree) & q_agree == 1))) is not TRUE | S5-ts-codes:3 assert q_agree == 1, rc0 | S5-ts-codes:5 assert q_agree == 1 if id > 100 & !missing(id)
+2 The `by` argument must be either:      1. Character vector in which each element is part o | S6-re:18 margins region | S6-lags:4 margins L.regime
+2 We are unable to reconstruct the data. The variables needed are: 	p qd Are any of these ac | S6-re:19 pwcompare region | S6-re:20 contrast region
+2 For this model type, `marginaleffects` cannot take into account the uncertainty in fixed-e | S6-count2:4 margins, dydx(democ) | S6-count2:5 margins, dydx(democ) predict(nu0)
+2 Can_t exist. x Columns `n1`, `ir1`, `cm1`, `xb1`, and `sd1` don't exist. | S5-mod-tnbreg-1:6 describe n1 ir1 cm1 xb1 sd1 | S5-mod-tnbreg-1:7 summarize n1 ir1 cm1 xb1 sd1
+1 <text>:1:19: unexpected _ 1: table(df$dose, df$function                       ^ | R-tabulatetwoway-3:0 tabulate dose function, all exact | 
+1 <text>:1:46: unexpected _ 1: with(na.omit(df[c("win", "for")]), mean((for -                | R-brier-1:0 brier win for, group(5) | 
+1 The hypothesis "3.region = 0" is not well formed: contains bad coefficient/variable names. | R-test-1:1 test 3.region=0 | 
+1 The hypothesis "2.region = 21" is not well formed: contains bad coefficient/variable names | R-test-1:2 test 2.region=21 | 
+1 The hypothesis "2.region - 4.region = 0" is not well formed: contains bad coefficient/vari | R-test-1:3 test 2.region=4.region | 
+1 Can_t exist. x Column `n_acc` doesn't exist. | XT-xtpoissonpost-1:3 summarize n_acc | 
+1 Can_t exist. x Column `acc_rate` doesn't exist. | XT-xtpoissonpost-1:5 summarize acc_rate | 
+1 Can_t exist. x Column `nf` doesn't exist. | ST-stcox-8:2 egen newid = group(id nf) | 
+1 argument 1 is not a vector | ST-stcox-8:3 sort newid t | 
+1 Time variable is not numeric | ST-stcox-8:6 stset t, id(newid) failure(d) time0(newt0) noshow | 
+1 The hypothesis "- [/]cut1 + [/]cut2 = 0" is not well formed: contains bad coefficient/vari | S5-mod-lincom-3:8 lincom _b[/cut2] - _b[/cut1] | 
+1 Can_t exist. x Columns `gx` and `gd` don't exist. | S5-pow-smooth:4 list gx gd in 1/10 | 
+1 Can_t exist. x Columns `low1`, `low2`, and `low3` don't exist. | S5-pow-smooth:8 list mpg weight low1 low2 low3 in 1/8 | 
+1 <text>:1:19: unexpected input 1: day <- as.Date(df$_                       ^ | S5-ts-chart-time:7 twoway line y _time | 
+1 Calling var(x) on a factor x is defunct.   Use something like _ to test for a constant vec | S5-tab-reg-3:5 regress y x1 i.grp2_c, beta vce(robust) | 
+1 not enough _ observations | S5-tab-sm-1:2 ttest y if inlist(g, "a", "c"), by(g) unequal | 
+1 _ should be one of "response", "terms" | S5-new-areg:1 predict double a_xb | 
+1 Can_t exist. x Columns `a_xb`, `a_xbd`, `a_d`, `a_r`, and `a_dr` don't exist. | S5-new-areg:6 list make a_xb a_xbd a_d a_r a_dr in 1/6 | 
+1 We are unable to reconstruct the data. The variables needed are: 	grp_c "2" Are any of the | P-dunnett-1:4 pwcompare grp_c, mcompare(dunnett) effects | 
+1 empty model | S6-terms:18 xtreg turnout, fe | 
+1 _ should be one of "logistic", "probit", "loglog", "cloglog", "cauchit" | S7-collin-year:12 ologit regime c.year##c.year, nolog | 
+1 The hypothesis "1.smoke + 1.smoke#1.lwd = 0" is not well formed: contains bad coefficient/ | R-lincom-2:4 lincom 1.smoke + 1.smoke#1.lwd | 
+1 CRASH | XT-xtgeepost-2 | 
+1 Can_t exist. x Columns `_dfbeta_1`, `_dfbeta_2`, `_dfbeta_3`, and `_dfbeta_4` don't exist. | G-dg-1:20 summarize _dfbeta_1 _dfbeta_2 _dfbeta_3 _dfbeta_4 | 
+1 <text>:1:18: unexpected symbol 1: m <- lm(price ~ _hat                      ^ | G-dg-1:21 linktest | 
+1 <text>:1:21: unexpected symbol 1: m <- glm(foreign ~ _hat                         ^ | G-dg-1:32 linktest | 
+1 Can_t exist. x Columns `rr1`, `rr2`, `rr3`, `rr4`, and `rr5` don't exist. | S5-dat-6:17 describe rr* | 
+1 with(df, all((!is.na(dplyr::first(y)) & dplyr::first(y) == 2))) is not TRUE | S5-dat-18:10 assert y[1] == 2 | 
+1 with(df, all((replace(y, is.na(y), Inf) > replace(lag(y), is.na(lag(y)),  .... is not TRUE | S5-dat-18:12 bysort g (y): assert y > y[_n-1] if _n > 1 | 
+1 Can_t exist. x Columns `a1`, `p1`, and `p2` don't exist. | S5-pow-acpac:5 list a1 p1 p2 in 1/13 | 
+1 variable _ does not exist (time index) | S5-ts-chart-answers:18 xtset region_c _time | 
+1 i In argument: `_a1 = weighted.mean(`_a1`, w, na.rm = TRUE)`. i In group 1: `_time = 720`. | S5-ts-chart-answers:38 collapse (mean) _a* [pw=w], by(_time) | 
+1 <text>:1:12: unexpected input 1: matplot(df$_                ^ | S5-ts-chart-answers:40 twoway line _a* _time | 
+1 <text>:1:4: unexpected input 1: df$_        ^ | G-paired:3 drop _before _after | 
+1 Unable to compute predicted values with this model. This error can arise when `get_modelda | S6-terms2:3 margins, dydx(regime) | 
+1 Lapack routine dgesv: system is exactly singular: U[1,1] = 0 | S6-terms2:7 hausman f . | 
+1 The hypothesis "2.regime - 3.regime = 0" is not well formed: contains bad coefficient/vari | S6-terms2:8 test 2.regime = 3.regime | 
+1 Can't handle an object of class  "plm"   Use help("models", package = "emmeans") for infor | S6-terms2:9 pwcompare regime, effects | 
+1 Lapack routine dgesv: system is exactly singular: U[5,5] = 0 | S6-year2:2 xtreg turnout democ c.year##c.year, re sa | 
+1 We are unable to reconstruct the data. The variables needed are: 	democ lgdp Are any of th | S7-review:6 contrast regime regime#colony | 
+1 The hypothesis "1.foreign = 0" is not well formed: contains bad coefficient/variable names | S5-mod-lincom-1:5 lincom 1.foreign, or | 
+1 The hypothesis "0b.foreign = 0" is not well formed: contains bad coefficient/variable name | S5-mod-lincom-1:6 lincom 0.foreign | 
+1 The hypothesis "1.foreign + 20*1.foreign#c.mpg = 0" is not well formed: contains bad coeff | S5-mod-lincom-1:16 lincom 1.foreign + 20*1.foreign#c.mpg | 
+1 <text>:1:15: unexpected symbol 1: sum(with(df, _n                   ^ | S5-dat-3:2 count in 1/5 | 
+1 could not find function "strpos" | S5-dat-23:28 count if strpos(name, "o") > 0 | 
+1 no sign change found in 1000 iterations | S5-pow-onemean:6 power onemean 5 3, sd(2) onesided | 
+1 Can_t exist. x Columns `h` and `x` don't exist. | S5-pow-hist:1 list h x if !missing(h) | 
+1 The hypothesis "2.season = 0" is not well formed: contains bad coefficient/variable names. | S5-ts-newey2:4 test 2.season 3.season 4.season | 
+1 with(df, all((!(is.na(gmts_time) | (is.na(state) | state == ""))))) is not TRUE | S5-ts-tab-survey:104 assert !missing(gmts_time, state) | 
+1 contrasts can be applied only to factors with 2 or more levels | S5-ts-tab-survey:119 regress gmts_outcome c.gmts_trend c.gmts_post c.gmts_since i | 
+1 _ is NULL | S5-tab-nm-2:12 ci means Household_income | 
+1 i In argument: `low = first(price)`. i In group 1: `foreign = 0`. Caused by error in `firs | S5-dat-8:9 bysort foreign (price): generate low = price[1] | 
+1 f() values at end points not of opposite sign | S5-pow-twomeans:6 power twomeans 0 0.0005, knownsds | 
+1 The number of variables in newx must be 10 | S5-pow-lasso:6 lassogof | 
+1 replacement has 340 rows, data has 342 | S6-pcse:8 predict double xb | 
+1 The hypothesis "2L.regime = 0" is not well formed: contains bad coefficient/variable names | S6-lags:2 test 2L.regime | 
