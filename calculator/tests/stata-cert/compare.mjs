@@ -162,7 +162,7 @@ export function loadRun(dir) {
 export function allCases() {
   const VAL = path.join(HERE, '..', 'validation', 'cases'), out = [];
   for (const d of fs.readdirSync(VAL).sort()) for (const f of fs.readdirSync(path.join(VAL, d)).sort()) out.push(JSON.parse(fs.readFileSync(path.join(VAL, d, f), 'utf8')));
-  for (const f of ['extra-cases.json', 'part5-cases.json', 'part5-pages.json', 'part6-cases.json', 'part7-cases.json']) if (fs.existsSync(path.join(HERE, f))) out.push(...JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')));   // build .153: part 5
+  for (const f of ['extra-cases.json', 'part5-cases.json', 'part5-pages.json', 'part6-cases.json', 'part7-cases.json', 'part8-cases.json']) if (fs.existsSync(path.join(HERE, f))) out.push(...JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')));   // build .153: part 5
   return out;
 }
 // one case: open the data, run each command, compare it with Stata's step
