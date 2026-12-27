@@ -7,3 +7,6 @@
   Part 7 (S7-collin) decides: if  logit conflict u z`i'  drops more of the v's than  logit conflict u v`i' , the raw rule is right (then: s <= 1e-9 * raw alone).
 - Coefficient tables: width 13 with a 13-letter interaction beside a longer one that is split follows the run (S6-lags, regress turnout i.colony##(c.democ c.lgdp));
   the manual (contrast, census3) prints 12. The run decides.
+- Part 7 should get part7-add.do (this folder): with the raw rule every loop of S7-collin-cmds keeps all 17 v's (u has mean 171.5: raw share .25 r), so it cannot tell the
+  commands apart; the shift loop (s = year - 2008 + m, i.colony##c.s and c.s##c.s) can. Centred rule: i.colony##c.s goes out from m = 2800; raw rule: from m = 256000.
+- Five do-files (xt/6s/do/d1..d5.do), 143 commands: every difference between .155 and .156 read and intended.
