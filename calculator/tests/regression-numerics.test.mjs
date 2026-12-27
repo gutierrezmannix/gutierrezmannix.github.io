@@ -176,7 +176,7 @@ test('earlier fixes: one-sided t-test after a swap, ttest options, weighted corr
   const c = await load(); c.setState({ tab: 'ttest', ttMode: 'groups', exploreVar: 'y', ttG: 'sexo', ttSwap: true, ttAlt: 'gt', alphaSel: '' }); c.clearMemo(); c.renderVals();
   const D = c.cmData(), r = c.cmResult(D);
   assert.deepEqual(D.labels, ['Mujer', 'Hombre']); rel(r.p, REF.tt_less_p[0], 1e-9, 'one-sided p'); rel(r.t, -REF.tt_t[0], 1e-9, 't');
-  assert.match(c._ttLast.r, /alternative = "less"\)/);
+  assert.match(c._ttLast.r, /t\.test\([^\n]*, alternative = "less", conf\.level = 0\.95\); a\n/);
   c.state.tab = 'one'; c.runCmdLine('ttest y, by(sexo) foo(3)'); clearTimeout(c._mfOkT); assert.match(c.state.mfCmdErr, /option foo\(\) not allowed/);
   // weighted correlation: the page's r and rho equal R's cov.wt on the values and on the ranks; the commands say so
   const k = await load(); k.setState({ tab: 'corr', corVars: ['y', 'inc', 'x2'], weightVar: 'w' }); k.clearMemo(); k.renderVals();
