@@ -1,0 +1,45 @@
+{
+  "id": "D-expand-1",
+  "area": "data",
+  "source": {
+    "title": "Stata 19 Data Management Reference Manual, [D] expand",
+    "where": "Example 1: expand with a variable that holds the number of copies",
+    "url": "https://www.stata.com/manuals/dexpand.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/expandxmpl.dta",
+  "commands": [
+    "expand n",
+    "count",
+    "list",
+    "summarize n x"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "8": []
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "n": [
+          "8",
+          "1.625",
+          "1.505941",
+          "-1",
+          "3"
+        ],
+        "x": [
+          "8",
+          "3.625",
+          "1.505941",
+          "1",
+          "5"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The manual prints the list after expand; the means and standard deviations are computed from those 8 rows."
+}

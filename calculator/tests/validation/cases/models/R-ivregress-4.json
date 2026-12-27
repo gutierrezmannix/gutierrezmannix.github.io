@@ -1,0 +1,76 @@
+{
+  "id": "R-ivregress-4",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ivregress",
+    "where": "Example 4: GMM estimator with a cluster weight matrix, nlswork data",
+    "url": "https://www.stata.com/manuals/rivregress.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/nlswork.dta",
+  "commands": [
+    "ivregress gmm ln_wage age c.age#c.age birth_yr grade (tenure = union wks_work msp), wmatrix(cluster idcode)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "18,625",
+        "Wald chi2(5)": "1807.17",
+        "Prob > chi2": "0.0000",
+        "Root MSE": ".46951"
+      },
+      "rows": {
+        "tenure": [
+          ".099221",
+          ".0037764",
+          "26.27",
+          "0.000",
+          ".0918194",
+          ".1066227"
+        ],
+        "age": [
+          ".0171146",
+          ".0066895",
+          "2.56",
+          "0.011",
+          ".0040034",
+          ".0302259"
+        ],
+        "c.age#c.age": [
+          "-.0005191",
+          ".000111",
+          "-4.68",
+          "0.000",
+          "-.0007366",
+          "-.0003016"
+        ],
+        "birth_yr": [
+          "-.0085994",
+          ".0021932",
+          "-3.92",
+          "0.000",
+          "-.012898",
+          "-.0043008"
+        ],
+        "grade": [
+          ".071574",
+          ".0029938",
+          "23.91",
+          "0.000",
+          ".0657062",
+          ".0774417"
+        ],
+        "_cons": [
+          ".8575071",
+          ".1616274",
+          "5.31",
+          "0.000",
+          ".5407231",
+          "1.174291"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The model has a negative R-squared, which Stata leaves out of the header; so does the calculator."
+}

@@ -525,7 +525,7 @@
     const idx = this.colIdx(v), col = idx >= 0 ? raw.cols[idx] : null;
     if (col && col.k === 'n' && name) {
       let code = Number(key); const vm = raw.vlabs && raw.vlabs[v];
-      if (!isFinite(code) && vm instanceof Map) for (const [k2, l2] of vm) if (String(l2) === String(key)) code = k2;
+      if (!isFinite(code)) { const R = this._E.labRev(raw, v); if (R.has(String(key))) code = Number(R.get(String(key))); }
       if (isFinite(code)) {
         this.snap('label ' + v); raw.vlabs = raw.vlabs || {}; const mp = new Map(vm instanceof Map ? vm : []); mp.set(code, name); raw.vlabs[v] = mp; this.rememberLabels([v]); this.clearMemo();
         // keep this category's color under its new name

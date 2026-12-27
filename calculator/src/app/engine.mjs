@@ -785,6 +785,21 @@ export function profileCol(raw, idx, screen) {
   };
 }
 
+// build .160: two codes with one label text (0 "Inferior" and 2 "Inferior"). labMap: the text of each code, where the second of two such codes that
+// both occur in the data gets its number, "Inferior (2)", so that they stay two groups; labRev: from the text back to the code, first the codes that occur
+const labKeys = (raw, name, vm) => { const c = raw.cols[raw.names.indexOf(name)], has = new Set(); if (c && c.k === 'n') for (let i = 0; i < c.a.length; i++) { const x = c.a[i]; if (x === x) has.add(x); } return { has, K: [...vm.keys()].sort((a, b) => has.has(b) - has.has(a) || Number(a) - Number(b)) }; };
+const labDup = vm => { const seen = new Set(); for (const l of vm.values()) { const t = String(l); if (seen.has(t)) return true; seen.add(t); } return false; };
+export function labMap(raw, name) {
+  const vm = raw && raw.vlabs && raw.vlabs[name]; if (!(vm instanceof Map) || !labDup(vm)) return vm || null;
+  const { has, K } = labKeys(raw, name, vm), out = new Map(), used = new Set();
+  for (const k of K) { const t = vm.get(k), two = has.has(k) && used.has(String(t)); out.set(k, two ? t + ' (' + numLab(k) + ')' : t); if (has.has(k)) used.add(String(t)); }
+  return out;
+}
+export function labRev(raw, name) {
+  const vm = labMap(raw, name), out = new Map(); if (!(vm instanceof Map)) return out;
+  for (const k of labDup(vm) ? labKeys(raw, name, vm).K : vm.keys()) { const t = String(vm.get(k)); if (!out.has(t)) out.set(t, k); }
+  return out;
+}
 // ---------- effective values ----------
 export function missTokens(str) {
   const strs = new Set(), nums = new Set();
@@ -808,7 +823,7 @@ export function colVals(raw, meta, toks) {
   }
   const out = new Array(n);
   if (col.k === 'n') {
-    const vm = raw.vlabs[meta.name];
+    const vm = labMap(raw, meta.name);
     for (let i = 0; i < n; i++) {
       const v = col.a[i];
       if (!isFinite(v) || (toks.any && toks.nums.has(v))) { out[i] = null; continue; }

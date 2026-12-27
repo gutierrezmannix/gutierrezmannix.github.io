@@ -1,0 +1,49 @@
+{
+  "id": "R-ivregress-5",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ivregress postestimation",
+    "where": "Examples 1, 2 and 5: tests of endogeneity and of the overidentifying restrictions, hsng data",
+    "url": "https://www.stata.com/manuals/rivregresspostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/hsng.dta",
+  "commands": [
+    "ivregress 2sls rent pcturban (hsngval = faminc i.region)",
+    "estat endogenous",
+    "estat overid",
+    "ivregress 2sls rent pcturban (hsngval = faminc i.region), vce(robust)",
+    "estat endogenous",
+    "estat overid"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Durbin (score) chi2(1)": "12.8473",
+        "Wu-Hausman F(1,46)": "15.9067"
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Sargan (score) chi2(3)": "11.2877",
+        "Basmann chi2(3)": "12.8294"
+      }
+    },
+    {
+      "after": 4,
+      "values": {
+        "Robust score chi2(1)": "2.10428",
+        "Robust regression F(1,46)": "4.31101"
+      }
+    },
+    {
+      "after": 5,
+      "values": {
+        "Score chi2(3)": "6.8364"
+      }
+    }
+  ],
+  "status": "ok",
+  "note": ""
+}

@@ -514,7 +514,7 @@
   // the command of a model with the declared bases written out
   cdFvText(s) {
     const raw = this._raw, on = raw && raw.cols.some(c => c.fv && c.fv.base && !/^(default|first)$/.test(c.fv.base)); if (!on) return s;
-    if (!/(?:^|:\s*)(reg(r|re|res|ress)?|logi(t|s|st|sti|stic)?|prob(i|it)?|olog(i|it)?|oprob(i|it)?|mlog(i|it)?|poisson|nbreg|zip|zinb|tpoisson|tnbreg|glm|areg|xtreg|xtlogit|xtprobit|xtpoisson|xtgee|xtpcse|xtgls|clogit|mixed|xtmixed|melogit|mepoisson|menbreg|qreg|stcox|streg|newey|prais|lasso|elasticnet)\s/i.test(s)) return s;
+    if (!/(?:^|:\s*)(reg(r|re|res|ress)?|logi(t|s|st|sti|stic)?|prob(i|it)?|olog(i|it)?|oprob(i|it)?|mlog(i|it)?|poisson|nbreg|zip|zinb|tpoisson|tnbreg|glm|areg|xtreg|xtlogit|xtprobit|xtpoisson|xtgee|xtpcse|xtgls|clogit|mixed|xtmixed|melogit|mepoisson|menbreg|qreg|stcox|streg|newey|prais|lasso|elasticnet|tobit|ivregress)\s/i.test(s)) return s;
     const pre = v => { const r = this.cxVarFind(v), c = r && raw.cols[raw.names.indexOf(r)], b = c && c.fv && c.fv.base; return !b || /^(default|first)$/.test(b) ? '' : b === 'last' ? 'ib(last).' : b === 'frequent' ? 'ib(freq).' : b === 'none' ? 'ibn.' : 'ib' + b + '.'; };
     return s.split(/("[^"]*")/).map((t, k) => k % 2 ? t : t.replace(/(^|[\s(|,])i\.\(([^()]*)\)/g, (m, a, L) => L.trim().split(/\s+/).some(pre) ? a + L.trim().split(/\s+/).map(v => 'i.' + v).join(' ') : m)
       .replace(/(^|[\s(|,])([A-Za-z_][\w.]*(?:##?[A-Za-z_\d][\w.]*)+)/g, (m, a, x) => a + x.split(/(##?)/).map(q => /^#/.test(q) ? q : /^i\./i.test(q) ? (pre(q.slice(2)) || 'i.') + q.slice(2) : /\./.test(q) ? q : pre(q) + q).join(''))

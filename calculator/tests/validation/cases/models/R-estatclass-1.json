@@ -1,0 +1,41 @@
+{
+  "id": "R-estatclass-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] estat classification",
+    "where": "Example 1: classification table after logistic, lbw data",
+    "url": "https://www.stata.com/manuals/restatclassification.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw.dta",
+  "commands": [
+    "logistic low age lwt i.race smoke ptl ht ui",
+    "estat classification"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "+": [
+          "21",
+          "12",
+          "33"
+        ],
+        "-": [
+          "38",
+          "118",
+          "156"
+        ],
+        "Total": [
+          "59",
+          "130",
+          "189"
+        ],
+        "Correctly classified": [
+          "73.54"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": ""
+}

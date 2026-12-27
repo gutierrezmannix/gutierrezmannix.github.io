@@ -1,0 +1,39 @@
+{
+  "id": "D-clonevar-1",
+  "area": "data",
+  "source": {
+    "title": "Stata 19 Data Management Reference Manual, [D] clonevar",
+    "where": "Example 1: clonevar with an if qualifier",
+    "url": "https://www.stata.com/manuals/dclonevar.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/travel.dta",
+  "commands": [
+    "clonevar airtrain = mode if mode == 1 | mode == 2",
+    "describe mode airtrain",
+    "count if missing(airtrain)",
+    "tabulate airtrain"
+  ],
+  "expect": [
+    {
+      "after": 3,
+      "rows": {
+        "Air": [
+          "210",
+          "50.00",
+          "50.00"
+        ],
+        "Train": [
+          "210",
+          "50.00",
+          "100.00"
+        ],
+        "Total": [
+          "420",
+          "100.00"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "The manual prints that 420 values are missing (rows of bus and car)."
+}
