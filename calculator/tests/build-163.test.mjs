@@ -22,6 +22,9 @@ test('weights given as a formula are the weights of a variable made with it', as
     if (/=k\]/.test(b)) await ok(c, 'generate double k = 2*w + 1'); if (/=f\]/.test(b)) await ok(c, 'generate int f = ord + 1');
     const head = t => t.split('\n').filter(l => !/sum of wgt/.test(l)).join('\n'); assert.equal(head(await ok(c, a)), head(await ok(c, b)), a);
   }
+  // a weight below 0 stops the command, unless the condition leaves those rows out
+  for (const x of ['regress y x1 [aw=prob-.5]', 'logit bin2 x1 [pw=prob-.5]', 'summarize y [aw=prob-.5]']) await no(c, x, /^negative weights encountered/);
+  await ok(c, 'regress y x1 [aw=prob-.5] if prob > .5'); await no(c, 'regress y x1 [pw=-prob]', /^no observations/); await no(c, 'regress y x1 [pw=grp]', /^type mismatch/);
   // a survey design and a figure keep a variable
   const v = await run(c, 'svyset psu [pw=1/prob]'); if (v.error) assert.match(v.error, /generate/);
 });

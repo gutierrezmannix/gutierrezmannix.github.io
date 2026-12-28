@@ -274,4 +274,8 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
     `nlcom`, `contract`, `estat summarize`, `estat vce`, `lsens`; `cloglog`, `truncreg`, `ivprobit`, `ivtobit`, `zip` and `zinb` with their options, and `svy:` before them. 481 of the 518 steps of part 8 agree in every number and line, and none is
     refused any more (`CONSOLE.md`, `VALIDATION.md`).
 
+15. **Build .163, done:** Stata 19 answered part 9 of the check pack, about everything new in build .162: 513 of 673 steps agree in every number and line (481 before). Weights as formulas, `sts test, fh()`, random slopes in `melogit` and `mepoisson`, and `menbreg`
+    with Stata's quadrature, `estat effects`, `testnl`, and more after `mixed`, `ivprobit` and `ivtobit`. The pack also holds Stata's output for the next commands (375 steps): three levels, robust errors and weights in `mixed`; `didregress`; `heckman`; `sureg`, `suest`; `fracreg`, `betareg`;
+    `kap`, `icc`; choice models; `teffects`; `xtivreg`; `matrix` and `program define`; tables (`CONSOLE.md`, `VALIDATION.md`).
+
 Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `sem`; a second level in `mixed`; `vce(robust)` with `mixed`; `meologit`; `histogram, by()`; `matrix` and `program define`.

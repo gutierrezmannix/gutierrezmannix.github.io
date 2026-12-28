@@ -5,6 +5,8 @@
  "S5-ts-codes:3": "the assertion is false: the console says so too, and stops",
  "S5-ts-codes:5": "the assertion is false: the console says so too, and stops",
  "S7-collin-shift:2": "two predictors that differ only by a very large constant, on purpose; R calls the matrix singular",
+ "S9-limits:40": "an offset of several hundred, on purpose: glm() in R has no start for it. The calculator finds the maximum (tests/stata-cert/known-differences.json, S9-limits:40)",
+ "S9-limits:41": "an offset of several hundred, on purpose: glm() in R has no start for it. The calculator finds the maximum (tests/stata-cert/known-differences.json, S9-limits:40)",
  "page append:0": "reads the second file, which only the user has",
  "page merge:0": "reads the second file, which only the user has"
 }

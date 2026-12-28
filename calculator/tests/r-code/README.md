@@ -11,7 +11,7 @@ Every command in the console and every button logs R code. These files check tha
 | `pages.mjs` | every Tests page and chart, on invented data |
 | `harvest.mjs`, `run.R`, `lib.mjs` | the parts `run.mjs` is made of |
 
-**The tests need no R.** `tests/r-code.test.mjs` (pages, charts, our own cases) and the four `stata-cert` tests (all other cases) check that
+**The tests need no R.** `tests/r-code.test.mjs` (pages, charts, our own cases) and the `stata-cert` tests (all other cases) check that
 
 - the code is still the code that ran in R (comments and spacing may change), and
 - the calculator still prints the numbers R confirmed.

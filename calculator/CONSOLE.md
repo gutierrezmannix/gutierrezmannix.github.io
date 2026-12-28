@@ -44,7 +44,7 @@ Text analysis and network models have no Stata equivalent; they keep their R cod
 
 These commands fill their Tests ▾ page and run it on the built-in engine (validated against R). The console prints the
 result once, under the Stata command that reproduces it; where the engine always uses an option (Efron ties,
-clustered panel errors, the Laplace approximation), that option is in the printed command and a `note:` says so.
+clustered panel errors), that option is in the printed command and a `note:` says so.
 
 | Typed | Runs | Notes |
 |---|---|---|
@@ -55,9 +55,9 @@ clustered panel errors, the Laplace approximation), that option is in the printe
 | `pwmean y, over(g) mcompare(tukey\|dunnett\|bonferroni\|noadjust)` | pairwise comparisons | |
 | `mlogit` · `probit` · `nbreg` · `qreg …, quantile(.25)` | the models (`i.x`, `c.x` work) | `mlogit` with `vce()`, weights and `svy:` since build .159 |
 | `ivregress 2sls y x (z = w)` · `tobit y x, ll(0)` | instrumental variables, censored outcomes | models of the console since build .160 |
-| `mixed y x \|\| id: [z]` · `melogit` · `mepoisson` · `menbreg` | multilevel models | `mixed` is ML unless `, reml`; a random slope is independent of the intercept unless `covariance(unstructured)`, as in Stata. `test`, `margins`, `predict` and `estat icc` work after them (build .162) |
+| `mixed y x \|\| id: [z]` · `melogit` · `mepoisson` · `menbreg` | multilevel models | `mixed` is ML unless `, reml`; a random slope is independent of the intercept unless `covariance(unstructured)`, as in Stata, also in the other three (build .163). `test`, `margins`, `predict` and `estat icc` work after them (build .162) |
 | `xtset id t` then `xtreg y x, fe` / `re` | panel models | a model of the console since build .155; conventional errors unless `vce()` is typed |
-| `stset t, failure(d)` then `sts list` · `sts graph, by(g)` · `sts test g` · `stcox` · `streg …, distribution()` | survival | `stset` prints Stata's summary; the event must be 0/1 |
+| `stset t, failure(d)` then `sts list` · `sts graph, by(g)` · `sts test g [, wilcoxon tware peto fh(p q) strata() trend]` · `stcox` · `streg …, distribution()` | survival | `stset` prints Stata's summary; the event must be 0/1 |
 | `pca` · `factor …, factors(k) [ml\|ipf]` · `rotate, varimax\|promax\|oblimin oblique` | PCA, factor analysis | |
 | `misstable summarize` · `duplicates report` · `cluster kmeans …, k(3)` | missing values, duplicates (Stata's table), k-means | |
 | `lasso linear\|logit` · `elasticnet …, alpha()` | penalized regression | 80/20 split, shown in the command |
@@ -210,6 +210,55 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
 
   This covers `count if …` and the IF bar's missing-value conditions.
 
+## Build .163 — what Stata 19 answered to part 9 of the check pack
+
+Part 9 asked Stata 19 about everything build .162 had added: 673 steps, of which 481 agreed in every number and line before and 513 do now. The rest differ in the last digits, or in what Stata keeps about its own workings; each has its reason in `VALIDATION.md`.
+
+**Results that were wrong, or not Stata's, and are right now**
+
+| Command | What it did |
+|---|---|
+| `melogit` and `mepoisson` with a random slope, `menbreg` | they used the Laplace approximation (one point), and `covariance(unstructured)` had to be typed. Now they average over the random effects with Stata's 7 points, with Stata's independent slope as the default, and everything that works after a random intercept works after them: `predict`, `margins`, `estat sd`, `estat recovariance`, `test`, `lrtest` |
+| a text variable, or one with negative numbers, as a weight | `regress`, `logit`, `ologit` and `summarize` ran without the weight, or without those rows, and said nothing. Now they stop with `type mismatch` or `negative weights encountered` |
+| `logit`, `probit`, `logistic`, `cloglog` with `asis` | the option was ignored without a word. When a predictor decides the outcome, `asis` keeps a coefficient that has no finite value; that is refused now, with the reason |
+| `ivprobit` when a predictor decides the outcome | it did not converge, or printed a huge coefficient. Now those rows are left out, with Stata's note, as `probit` does |
+| `cloglog` when a predictor decides the outcome | the LR chi2 compared two different sets of rows in a way of its own. It prints Stata's number now, and a line under the table gives the test on the same rows |
+| `melogit` when the outcome is almost separated by group | it could print a variance with a standard error of 0. It says `convergence not achieved` now, as Stata does |
+| `list` with value labels | labels were cut to 9 letters; now as Stata prints them |
+| R code of `estat sd` and `estat icc` after `mixed` | when `test`, `contrast` or `pwcompare` came between the model and these, R printed wrong standard errors, because both pieces of code used a variable called `W`. The console's own numbers were right |
+| R code of `regress … [aw=w]` when some weights are 0 | R's sums of squares and Root MSE were scaled by the wrong mean weight. The coefficients and the console were right |
+| `sktest` with fewer than 8 values, `swilk` with 2 or 3 | refused. Now they print what Stata prints: dots where there is no test, and for `swilk` the note that the p-value needs 4 values or more |
+
+**New**
+
+| Command | What it gives |
+|---|---|
+| `regress y x [pw=1/prob]` | a weight may be a formula, in every command that takes a weight, as in Stata. `svyset`, `stset` and graphs need a variable, and say so |
+| `sts test g, fh(p q)` · `detail` · `strata()` | the Fleming–Harrington tests: `fh(1 0)` looks at early differences, `fh(0 1)` at late ones. Not when a person has several records and q is above 0: Stata's numbers do not follow its own formula there, so the command is refused |
+| `estat effects` after a `svy:` model or mean | DEFF and DEFT: how much larger the variance is than with a simple random sample of the same size |
+| `estat group` · `estat wcorrelation [, at(id=3)]` · `estat sd, post` | after `mixed`: the sizes of the groups; how alike two rows of one group are; the standard deviations as results for `test` and `lincom` |
+| `predict u*, reffects reses(s*)` · `mixed, estmetric` · `mixed y x` | the standard errors of the predicted effects; the parameters as they are estimated; a multilevel command without a group |
+| `estat correlation` · `estat covariance` · `estat classification` · `lroc` | after `ivprobit` and `ivtobit` (the last two after `ivprobit`); the option `first` prints the first stage |
+| `testnl _b[x]*_b[z] = 1` | a test of a nonlinear equation, as `nlcom` gives its estimate |
+| `zinb …, zip` | the test of alpha = 0: is `zip` enough? |
+| `linktest` after `cloglog` | |
+| `pwcompare g, groups` and `cimargins` | also when the model has continuous predictors; the margins are at 0 of those, as in Stata |
+| `ereturn list` after `svy:` | the design: `e(N_pop)`, `e(N_psu)`, `e(N_strata)`, `e(F)`, `e(strata1)` … |
+
+**An example.** Survey respondents were drawn with different chances (`prob`), so each one stands for 1/`prob` people:
+
+```
+mean trust [pw=1/prob]
+generate wt = 1/prob               // svyset needs a variable
+svyset psu [pw=wt], strata(region)
+svy: regress trust age i.party
+estat effects                      // DEFF 1.8: the variance is 1.8 times that of a simple random sample
+```
+
+**Not available:** a second level (`|| region: || school:`), more than one random slope, `vce(robust)` and weights with `mixed`; `sts test, fh(p q)` with q above 0 when a person has several records;
+`medianties(split)` (Stata draws at random); `matrix`, `program define`, `histogram, by()`. Part 9 also asked Stata about the commands to come: three levels and robust errors in `mixed`, difference in differences, `heckman`, `sureg` and `suest`, `fracreg` and `betareg`, `kap` and `icc`, choice models, treatment effects,
+`xtivreg`, matrices and tables. Its answers are in `tests/stata-cert/results`.
+
 ## Build .162 — after `mixed` and `melogit`; tests of medians; models for zeros, limits and instruments
 
 These were the commands Stata users would still miss. Stata 19's own output for them came with part 8 of the check pack, so they were built against it.
@@ -266,7 +315,7 @@ margins, at(hours=(0 5 10))        // predicted scores
 melogit passed hours || school:, or
 ```
 
-**Not available:** an expression as a weight (`[pw=1/p]`: the message gives the `generate` line to type first); a second level (`|| region: || school:`), more than one random slope, `vce(robust)` and weights with `mixed`, `melogit` with a random slope unless `covariance(unstructured)` is typed (and then without the commands above),
+**Not available** (in build .162; a formula as a weight and random slopes in `melogit` came in build .163): a second level (`|| region: || school:`), more than one random slope, `vce(robust)` and weights with `mixed`,
 `matrix`, `program define`, `histogram, by()`.
 
 ## Build .161 — what Stata 19 answered to part 8 of the check pack

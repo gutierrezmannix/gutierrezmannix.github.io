@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .162
+# How the calculator's numbers are checked — build .163
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -261,6 +261,33 @@ The standard errors of `melogit` and `mepoisson` come from wide, extrapolated di
 steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
 computation in 40-digit arithmetic.
 
+### Build .163: part 9 in Stata 19
+
+Part 9 (`gm26_certify_part9.do`) was run in Stata 19 on 28 December 2026: 66 cases, 1,048 steps, on the examples of the manuals and on invented data. 673 steps ask about what build .162 had added; the other 375 (`S9-next`) ask about commands of later builds.
+
+| The 673 steps about build .162 | Build .162 | Build .163 |
+|---|---|---|
+| Steps that agree in every number and line | 481 | 513 |
+| Steps refused here that Stata runs | 95 | 41 |
+
+33 of the 41 steps that are refused ask for a matrix (`matrix list`, `mat()`): they only served to read Stata's weights in `sts test, fh()`. The other 8 are `fh(p q)` with several records per person (3), `swilk, lnnormal` and `sfrancia, boxcox` (2), a random draw (`medianties(split)`), `asis` where a coefficient has no finite value, and `clear`. Every difference has its reason in `known-differences.json`. The others are of a few kinds:
+
+- **Where the search stops.** Stata stops a step before the maximum, and the 6th or 7th digit differs (78 steps, most of them `ivprobit`, `ivtobit`, `zinb`, and what follows them). With random effects Stata also keeps the integration points of an earlier step, so with few points the variances differ from the 4th digit on (10 steps).
+- **No finite answer.** When alpha of `zinb` is 0, Stata prints the point where it gave up; the other coefficients agree.
+- **What Stata keeps about itself.** `ereturn list` has entries about Stata's own workings (its evaluator, the data signature) that have no counterpart here.
+- **A huge offset.** In two steps with an offset in the hundreds Stata says that it did not converge: it cuts probabilities at 1e-8. The likelihood was computed exactly for both answers. It is higher at the calculator's coefficients (-4506.7 and -2154.8, against -6388.7 and -2162.3 at Stata's).
+- **`truncreg, noconstant`.** One standard error is .0751835 in Stata and .0751614 here. R, with exact derivatives, finds .0751614.
+
+**What was learned about Stata**
+
+- **`sts test, fh(p q)`** follows the formula of its manual, S(t−)^p (1 − S(t−))^q, when each person has one record, and for q = 0 with any records. When persons have several records and q is above 0 it does not (that is the manual's example with split records, which build .162 could not match).
+  The pack read the weights of single event times from Stata's matrices to find that out. The command runs now, and is refused only in that last case.
+- **`melogit` and `mepoisson` with a random slope, and `menbreg`,** place 7 points per random effect, rotated and scaled for each group. The calculator does the same now and agrees with Stata, but for the last digits of the variances with so few points; the Laplace approximation it used before gave variances that were too small.
+- **`estat effects`** compares with a simple random sample drawn with replacement, unless a finite population correction was given. For a simple random sample DEFF must be 1. It is, for every survey model here.
+- **`cloglog` with rows left out** for perfect prediction compares the model with the share of ones in all rows, those left out included. The number is printed as Stata prints it; the line below it gives the test on the same rows.
+
+**R.** The logged code of all commands was run in R again (@STEPS@ steps, `tests/r-code`). New cases: X-deff-1 (design effects), X-iv9-1 (`ivprobit` and `ivtobit` with several endogenous predictors), X-ct9-1 (models for counts).
+
 ### Build .162: the commands after `mixed` and `melogit`, and the new tests and models
 
 Part 8 of the check pack had asked Stata 19 about these commands in advance (the `S8-next` cases, 65 steps). They were built against its output, and then checked in three more ways.
@@ -277,7 +304,7 @@ The 37 steps that are left differ in the last digits, or in the noise around a v
   postestimation. Where Stata stopped a step before the maximum the case also holds the value R finds (`converged`), and the calculator must give that one.
 - **21 old gaps closed.** The examples filed as "not available yet" were tried again. Four of them are the new commands (`median`, `signtest`, `prtest a == b`, `estat esize`). The other 17 had been running since the builds that brought survival-time data, `svy, subpop():` and
   `table` to the console, but their cases held no numbers to compare, so nobody had noticed. They hold the manual's numbers now, 812 of them, and all agree: `stcox` with records per subject, `tvc()`, `strata()` and robust errors; `streg` with `ancillary()`, `strata()` and the
-  generalized gamma; `sts list` and `sts test` with their options; `svy, subpop(): logistic`; `margins, asbalanced` after `anova`. 55 examples are still not available, one of them new in the list: `sts test, fh()`, where Stata's own numbers do not follow the formula in its manual (ST-ststest-3c holds both), so the command is refused instead of printing numbers that differ.
+  generalized gamma; `sts list` and `sts test` with their options; `svy, subpop(): logistic`; `margins, asbalanced` after `anova`. 55 examples were still not available, one of them new in the list: `sts test, fh()`, where Stata's own numbers do not follow the formula in its manual (it runs since build .163).
 - **R.** The logged code of all commands was run again in R (3,910 steps, `tests/r-code`). The cases X-me-1 to X-me-3, X-nt-1 to X-nt-3 and X-lm-1 to X-lm-7 are new: of the 2,940 numbers the calculator prints in them, R prints all but a few (population sizes, numbers of the size 1e-16, and the case below).
 - **A calculation of its own.** For made-up data the likelihood of each new model was written out and maximized in R with Newton steps; the calculator agrees in six or seven digits (`tests/build-162.test.mjs`).
 

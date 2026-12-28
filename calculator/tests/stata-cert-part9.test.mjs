@@ -1,8 +1,8 @@
-// The calculator against the Stata 19 run of part 9 (build .161): node --test calculator/tests/stata-cert-part9.test.mjs
-// Part 8 (tests/stata-cert/gm26_certify_part9.do, run in Stata 19 on 27 December 2026) holds 43 cases: the manual examples and check
-// data behind ivregress, tobit, mlogit, expand, the classification commands, weights, repeated value labels and base categories that
-// predict perfectly (builds .159 and .160), and the S8-next-* cases, which ask Stata about commands to come. Everything is compared as
-// in stata-cert-part5.test.mjs, and a difference is allowed only when known-differences.json (part9) gives the reason.
+// The calculator against the Stata 19 run of part 9 (build .163): node --test calculator/tests/stata-cert-part9.test.mjs
+// Part 9 (tests/stata-cert/gm26_certify_part9.do, run in Stata 19 on 28 December 2026) holds 66 cases: the manual examples and check data
+// behind the commands of build .162 (mixed, melogit and what follows them, normality tests, effect sizes, nlcom, cloglog, truncreg, zip,
+// zinb, ivprobit, ivtobit), the weights of sts test fh(), and the S9-next-* cases, which ask Stata about commands to come. Everything is
+// compared as in stata-cert-part5.test.mjs, and a difference is allowed only when known-differences.json (part9) gives the reason.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const RUN = 'stata19-2026-12-28-part9', SHARES = Math.max(1, Math.min(3, os.cpus().length - 1));   // side by side, one process each

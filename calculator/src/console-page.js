@@ -36,14 +36,15 @@
   cpWexp(s) {
     const m = /\[\s*(pw|aw|fw|iw|pweights?|aweights?|fweights?|iweights?|w|weights?)\s*=/i.exec(String(s).replace(/"[^"]*"/g, q => '"' + '_'.repeat(q.length - 2) + '"')); if (!m || !this._raw) return null;
     let i = m.index + m[0].length, d = 1; const a = i; for (; i < s.length && d; i++) { if (s[i] === '[') d++; else if (s[i] === ']') d--; } if (d) return null;
-    const src = s.slice(a, i - 1).trim(); const v = (/^[a-z]\w*/.exec(s) || [''])[0], wv = this.cxVarFind(src); if (wv && !/^(svys\w*|st\w*)$/.test(v)) { const c = this._raw.cols[this._raw.names.indexOf(wv)]; if (c.k !== 'n') { const mm = this.cxNum(wv); if (!mm || !mm.some(Number.isFinite)) return { error: 'type mismatch\n(' + wv + ' is text; a weight is a number)' }; } else if (!this.cpIsGraphCmd(s) && !c.a.some(z => z > 0)) return { error: 'no observations\n(' + wv + ' has no value above 0)' }; }
+    const neg = f => { if (/^i/i.test(m[1]) || this.cpIsGraphCmd(s)) return null; let mk = null; try { mk = this.tqMask(this.cxSplit(s).ifs); } catch (er) { mk = null; } let p = false, q = false; for (let k = 0; k < this._raw.n; k++) if (!mk || mk[k]) { const z = f(k); if (z > 0) p = true; else if (z < 0) q = true; } return p && q ? { error: 'negative weights encountered\n(a weight says how much a row counts, so it cannot be below 0)' } : null; };   // build .163: regress, logit and summarize left those rows out without a word
+    const src = s.slice(a, i - 1).trim(); const v = (/^[a-z]\w*/.exec(s) || [''])[0], wv = this.cxVarFind(src); if (wv && !/^(svys\w*|st\w*)$/.test(v)) { const c = this._raw.cols[this._raw.names.indexOf(wv)]; if (c.k !== 'n') { const mm = this.cxNum(wv); if (!mm || !mm.some(Number.isFinite)) return { error: 'type mismatch\n(' + wv + ' is text; a weight is a number)' }; } else if (!this.cpIsGraphCmd(s) && !c.a.some(z => z > 0)) return { error: 'no observations\n(' + wv + ' has no value above 0)' }; else { const g = neg(k => c.a[k]); if (g) return g; } }
     if (!src || wv || /^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u.test(src)) return null; const ex = src.replace(/("[^"]*")|\s+/g, (q, t) => t || ''), how = 'Make it first:  generate double wt = ' + src + '  and then type the weight as  wt';
     if (/^(g|ge|gen|gene|gener|genera|generat|generate|replace|egen|di|dis|disp|displ|displa|display|global|local|note|notes|label)$/.test(v)) return null;
     if (/^svys?e?t?$/.test(v)) return { error: (/^[\w.]+/.exec(src) || [src])[0] + ' invalid name\n(svyset takes a variable as the weight. ' + how + ')' };
     if (/^(stset|streset|st)$/.test(v) || this.cpIsGraphCmd(s) || /\]/.test(ex)) return { error: 'a weight is one variable here, not an expression. ' + how };
     const r = this.stataCond(src, { fn: true, values: true }); if (r.error) return { error: r.error }; if (r.str) return { error: 'type mismatch\n(' + src + ' gives text; a weight is a number)' };
     const raw = this._raw, x = new Float64Array(raw.n); for (let k = 0; k < raw.n; k++) { const z = r.f(k); x[k] = Number.isFinite(z) && this.exMissK(z) < 0 ? z : NaN; }
-    if (!x.some(z => z > 0)) return { error: 'no observations\n(' + src + ' has no value above 0)' };
+    if (!x.some(z => z > 0)) return { error: 'no observations\n(' + src + ' has no value above 0)' }; { const g = neg(k => x[k]); if (g) return g; }
     raw.stype = raw.stype || {}; raw.stype[ex] = 'double'; this.addDerivedCol(ex, { k: 'n', a: x }, '', 'new'); this.setState(S => ({ hiddenVars: [...(S.hiddenVars || []), ex] })); this.clearMemo(); (this._wexpR = this._wexpR || {})[ex] = x.every(Number.isFinite) ? r.r : '{ w <- ' + r.r + '; ifelse(is.finite(w), w, NA) }';
     const n0 = (this.state.conLog || []).length, off = () => {
       if (this._ceLast && this._ceLast.kind === 'reg' && !this._ceLast.e) { try { this.ceE(); } catch (e) {} }
@@ -284,7 +285,9 @@
     // build .160
     'expand', 'clonevar', 'estat classification', 'lroc', 'ivregress 2sls', 'ivregress liml', 'ivregress gmm', 'estat firststage', 'estat endogenous', 'estat overid', 'tobit',
     // build .162
-    'median', 'signtest', 'sktest', 'centile', 'esize twosample', 'esize unpaired', 'estat esize', 'estat summarize', 'estat vce', 'estat icc', 'estat recovariance', 'nlcom', 'testnl', 'contract', 'lsens', 'truncreg', 'cloglog', 'ivprobit', 'ivtobit', 'svy: tobit']; }
+    'median', 'signtest', 'sktest', 'centile', 'esize twosample', 'esize unpaired', 'estat esize', 'estat summarize', 'estat vce', 'estat icc', 'estat recovariance', 'nlcom', 'testnl', 'contract', 'lsens', 'truncreg', 'cloglog', 'ivprobit', 'ivtobit', 'svy: tobit',
+    // build .163
+    'menbreg', 'estat effects', 'estat group', 'estat wcorrelation', 'estat sd', 'estat correlation', 'estat covariance']; }
   cpCompletions(v, pos) {
     const before = v.slice(0, pos), m = before.match(/([A-Za-z_][\w]*)$/); if (!m) return { tok: '', list: [] };
     const tok = m[1], first = !/\S\s/.test(before.replace(/^\s*[.]\s*/, '')), low = tok.toLowerCase();
