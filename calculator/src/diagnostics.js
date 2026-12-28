@@ -341,6 +341,7 @@
     // build .155: models of two commands, or of two outcomes, only with force ([R] lrtest, Options): xtreg, mle against regress, say
     if (O.force === undefined) { const kind = e => ({ logistic: 'logit', xtmixed: 'mixed' }[e.cmd] || e.cmd); if (kind(A) !== kind(B)) return this.ceFail('test involves different estimators: ' + A.cmd + ' vs. ' + B.cmd + '\n(lrtest compares two fits of the same command; the test of the random effects stands under the table of the panel model. Option force compares them anyway)');
       if (A.depvar && B.depvar && A.depvar !== B.depvar) return this.ceFail('the dependent variables differ: ' + A.depvar + ' vs. ' + B.depvar + '\n(option force compares them anyway)'); }
+    if (O.force === undefined && A.me && B.me && A.me.reml && B.me.reml) { const fx = e => e.cols.filter(c => c.parts && !c.omit).map(c => c.name).sort().join(' '); if (fx(A) !== fx(B)) return this.ceFail('REML criterion is not comparable under different fixed-effects specifications\n(fit both with ml to compare them)'); }   // build .163
     if (A.N !== B.N && O.force === undefined) return this.ceFail('observations differ: ' + this.fmtN(A.N) + ' vs. ' + this.fmtN(B.N));
     const kA = A.rank, kB = B.rank, df = O.df !== undefined ? Number(O.df) : Math.abs(kA - kB);
     if (!(df > 0)) return this.ceFail('df(unrestricted) = df(restricted) = ' + kA);
