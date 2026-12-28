@@ -50,9 +50,32 @@ function termLevel(des, j) {
   const T = t.split(':'), N = nm.split(':'); if (T.length !== N.length || !T.every((v, i) => N[i].startsWith(v))) return [nm, ''];
   const lv = T.map((v, i) => N[i].slice(v.length)), L = lv.filter(Boolean); return [T.map((v, i) => (lv[i] ? '' : 'c.') + v).join('#'), L.join(L.length > 1 && L.every(x => /^\d+$/.test(x)) ? ' ' : '#')];
 }
-function stataMixed(ctx, o) {
-  const { S, m0, s0, reml, th, fit, s2, V, q, slope, indep, des, n, p, G, gf, opt, f0, ntheta, yname, sub } = o, lvl = ctx.level || 0.95, zc = D.qnorm(1 - (1 - lvl) / 2);
-  const covk = !slope ? 'identity' : indep ? 'independent' : 'unstructured', T = thetaT(th, q), Sig = L.scale(L.mul(T, L.t(T)), s2);
+// the search of the linear mixed model. S: mixedSetup of the model with the variables as they are, Zr: the rows of its random part
+// build .162: a function of its own, for the console too (src/console-me.js)
+export function lmmSearch(S, Zr, { reml, indep = false, tight = false }) {
+  const { q, X, y, G } = S, lower = thetaLower(q), ex = z => indep ? [z[0], 0, z[1]] : z;
+  // build .154: a random slope is fitted with its variable scaled (and centred, when the covariance is free: the same model),
+  // from several starting points, and its variances are carried back at the end. On the variable as it is, calendar years
+  // (2001, 2002 …) or ages stopped far short or did not converge, and one start could end at a variance of 0 that is not the maximum
+  const xs = q === 2 ? Zr.map(r => r[1]) : null, mx = xs && !indep ? xs.reduce((t, v) => t + v, 0) / xs.length : 0, sx = xs ? Math.sqrt(xs.reduce((t, v) => t + (v - mx) ** 2, 0) / xs.length) : 1, sc = xs && sx > 0;
+  const Sf = sc ? mixedSetup(X, y, Zr.map(r => [1, (r[1] - mx) / sx]), S.gid, G) : S, f0 = lmmDeviance(Sf, reml), f = z => f0(ex(z));
+  const lowZ = indep ? [0, 0] : lower, opt = minimize(f, indep ? [1, 1] : thetaStart(q), lowZ);
+  if (sc) { const gr = [0.03, 0.1, 0.3, 1, 3], cand = []; for (const a of gr) for (const b of gr) for (const r of indep ? [0] : [-0.6, 0, 0.6]) { const z = indep ? [a, b] : [a, r * b, b * Math.sqrt(1 - r * r)], v = f(z); if (Number.isFinite(v)) cand.push([v, z]); }
+    cand.sort((p1, p2) => p1[0] - p2[0]); const st = cand.slice(0, 1); { const o = cand.find(c => c[1].some((v, i) => Math.abs(v - cand[0][1][i]) > 0.5)); if (o) st.push(o); }
+    for (const [, z0] of st) { const o2 = minimize(f, z0, lowZ); if (o2.value < opt.value - 1e-9) { opt.par = o2.par; opt.value = o2.value; } } }
+  // Stata's mixed iterates to full convergence; the console asks for Newton steps from the optimizer's answer (tight)
+  if (tight) { let z = opt.par.slice(), fz = opt.value;
+    for (let it = 0; it < 30; it++) { const dd = deriv12(f, z, fz, 1e-5); let st; try { st = L.solve(dd.Hessian, dd.gradient); } catch (e) { break; } const zn = z.map((v, i) => Math.max(lowZ[i], v - st[i])), fn = f(zn); if (!(fn <= fz + 1e-9 * Math.abs(fz))) break;   /* the deviance is flat to rounding there: a Newton step that keeps it is taken */ const small = st.every((v, i) => Math.abs(v) < 1e-11 * (1 + Math.abs(z[i]))); z = zn; fz = fn; if (small) break; }
+    opt.par = z; opt.value = fz; }
+  const th = ex(opt.par), fit = lmmFit(Sf, th, reml);
+  return { Sf, f0, f, lowZ, opt, th, fit, mx, sx, sc };
+}
+// build .162: the information of the variance parameters phi = (ln sd, ln sd of the slope, atanh corr, ln sd of the residual), and what is
+// worked out from it: v, the variances and the covariance on the variables' own scales, g, their derivatives in phi, and qse(g), the
+// delta-method error
+export function lmmInfo({ S, m0, s0, reml, th, s2, covk }) {
+  const { q, n, p } = S;
+  const T = thetaT(th, q), Sig = L.scale(L.mul(T, L.t(T)), s2);
   const sd = Array.from({ length: q }, (_, a) => Math.sqrt(Sig[a][a])), rho = covk === 'unstructured' ? Sig[1][0] / (sd[0] * sd[1]) : 0;
   // a variance on the boundary (0) is held there, with the correlation, and the information is taken over the rest
   const phi0 = [...sd.map(v => v > 1e-12 ? Math.log(v) : -Infinity), ...(covk === 'unstructured' ? [sd.every(v => v > 1e-12) ? Math.atanh(rho) : 0] : []), Math.log(Math.sqrt(s2))], kE = phi0.length - 1;
@@ -73,12 +96,19 @@ function stataMixed(ctx, o) {
   const k0 = m0 / s0, S00 = Sig[0][0], S10 = q > 1 ? Sig[1][0] : 0, S11 = q > 1 ? Sig[1][1] : 0, dr = q > 1 && covk === 'unstructured' && sd.every(v => v > 1e-12) ? sd[0] * sd[1] * (1 - rho * rho) : 0;
   const d00 = [2 * S00, 0, 0, 0], d11 = [0, 2 * S11, 0, 0], d10 = [S10, S10, dr, 0], mix = (a, b, c) => d00.map((v, i) => a * v + b * d10[i] + c * d11[i]);
   const qse = g => { if (!C) return NaN; let t = 0; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (g[a] && g[b]) t += g[a] * C[a][b] * g[b]; return Math.sqrt(t); };
+  const v = { slope: S11 / (s0 * s0), cons: S00 - 2 * k0 * S10 + k0 * k0 * S11, cov: (S10 - k0 * S11) / s0, res: Math.exp(2 * phi0[kE]) };
+  const g = { slope: mix(0, 0, 1 / (s0 * s0)), cons: mix(1, -2 * k0, k0 * k0), cov: mix(0, 1 / s0, -k0 / s0), res: phi0.map((_, i) => (i === kE ? 2 * v.res : 0)) };
+  return { phi0, C, kE, v, g, dr, qse };
+}
+function stataMixed(ctx, o) {
+  const { S, m0, s0, reml, th, fit, s2, V, q, slope, indep, des, n, p, G, gf, opt, f0, ntheta, yname, sub } = o, lvl = ctx.level || 0.95, zc = D.qnorm(1 - (1 - lvl) / 2);
+  const covk = !slope ? 'identity' : indep ? 'independent' : 'unstructured', { v, g, dr, qse } = lmmInfo({ S, m0, s0, reml, th, s2, covk });
   const vrow = (label, v, se) => { const sl = se / v; return v > 0 ? [label, v, se, v * Math.exp(-zc * sl), v * Math.exp(zc * sl)] : [label, 0, NaN, NaN, NaN]; };
   const re = [];
-  if (slope) re.push(vrow('var(' + slope + ')', S11 / (s0 * s0), qse(mix(0, 0, 1 / (s0 * s0)))));
-  re.push(vrow('var(_cons)', S00 - 2 * k0 * S10 + k0 * k0 * S11, qse(mix(1, -2 * k0, k0 * k0))));
-  if (covk === 'unstructured') { const c = (S10 - k0 * S11) / s0, se = dr ? qse(mix(0, 1 / s0, -k0 / s0)) : NaN; re.push(['cov(' + slope + ',_cons)', c, se, c - zc * se, c + zc * se]); }
-  { const v = Math.exp(2 * phi0[kE]); re.push(vrow('var(Residual)', v, C ? 2 * v * Math.sqrt(C[kE][kE]) : NaN)); }
+  if (slope) re.push(vrow('var(' + slope + ')', v.slope, qse(g.slope)));
+  re.push(vrow('var(_cons)', v.cons, qse(g.cons)));
+  if (covk === 'unstructured') { const c = v.cov, se = dr ? qse(g.cov) : NaN; re.push(['cov(' + slope + ',_cons)', c, se, c - zc * se, c + zc * se]); }
+  re.push(vrow('var(Residual)', v.res, qse(g.res)));
   ctx.table('Stata mixed variance components', ['Parameter', 'Estimate', 'Std. err.', 'Lower', 'Upper'], re);
   // the fixed effects: z and normal intervals, as Stata
   const names = des.names, se = V.map((r, i) => Math.sqrt(r[i])), rows = names.map((nm, j) => { const b = fit.beta[j], z = b / se[j]; return [nm, b, se[j], z, 2 * D.pnorm(-Math.abs(z)), b - zc * se[j], b + zc * se[j], ...termLevel(des, j)]; });
@@ -208,21 +238,8 @@ register(['mixed', 'glmm'], ctx => {
     const reml = ctx.opt('reml', true) === true;
     // build .122: covariance 'independent' (Stata's default for a random slope; R's (1 | g) + (0 + x | g)): the
     // intercept–slope covariance is held at 0, i.e. theta = [a, 0, b]; 'unstructured' (lme4's default) frees it
-    const indep = !!slope && ctx.opt('covariance', 'unstructured') === 'independent', ex = z => indep ? [z[0], 0, z[1]] : z;
-    // build .154: a random slope is fitted with its variable scaled (and centred, when the covariance is free: the same model),
-    // from several starting points, and its variances are carried back at the end. On the variable as it is, calendar years
-    // (2001, 2002 …) or ages stopped far short or did not converge, and one start could end at a variance of 0 that is not the maximum
-    const xs = slope && q === 2 ? zmm.X.map(r => r[1]) : null, mx = xs && !indep ? xs.reduce((t, v) => t + v, 0) / xs.length : 0, sx = xs ? Math.sqrt(xs.reduce((t, v) => t + (v - mx) ** 2, 0) / xs.length) : 1, sc = xs && sx > 0;
-    const Sf = sc ? mixedSetup(des.X, y, zmm.X.map(r => [1, (r[1] - mx) / sx]), gf.codes, G) : S, f0 = lmmDeviance(Sf, reml), f = z => f0(ex(z));
-    const lowZ = indep ? [0, 0] : lower, opt = minimize(f, indep ? [1, 1] : thetaStart(q), lowZ);
-    if (sc) { const gr = [0.03, 0.1, 0.3, 1, 3], cand = []; for (const a of gr) for (const b of gr) for (const r of indep ? [0] : [-0.6, 0, 0.6]) { const z = indep ? [a, b] : [a, r * b, b * Math.sqrt(1 - r * r)], v = f(z); if (Number.isFinite(v)) cand.push([v, z]); }
-      cand.sort((p1, p2) => p1[0] - p2[0]); const st = cand.slice(0, 1); { const o = cand.find(c => c[1].some((v, i) => Math.abs(v - cand[0][1][i]) > 0.5)); if (o) st.push(o); }
-      for (const [, z0] of st) { const o2 = minimize(f, z0, lowZ); if (o2.value < opt.value - 1e-9) { opt.par = o2.par; opt.value = o2.value; } } }
-    // Stata's mixed iterates to full convergence; the console asks for Newton steps from the optimizer's answer (tight)
-    if (ctx.opt('tight', false)) { let z = opt.par.slice(), fz = opt.value;
-      for (let it = 0; it < 30; it++) { const dd = deriv12(f, z, fz, 1e-5); let st; try { st = L.solve(dd.Hessian, dd.gradient); } catch (e) { break; } const zn = z.map((v, i) => Math.max(lowZ[i], v - st[i])), fn = f(zn); if (!(fn <= fz + 1e-9 * Math.abs(fz))) break;   /* the deviance is flat to rounding there: a Newton step that keeps it is taken */ const small = st.every((v, i) => Math.abs(v) < 1e-11 * (1 + Math.abs(z[i]))); z = zn; fz = fn; if (small) break; }
-      opt.par = z; opt.value = fz; }
-    const th = ex(opt.par), fit = lmmFit(Sf, th, reml);
+    const indep = !!slope && ctx.opt('covariance', 'unstructured') === 'independent';
+    const { Sf, f0, f, lowZ, opt, th, fit, mx, sx, sc } = lmmSearch(S, zmm.X, { reml, indep, tight: ctx.opt('tight', false) });
     need(!!fit, 'Downdated VtV is not positive definite');
     const msgs = checkConv(deriv12(f, opt.par, opt.value), opt.par, lowZ, indep ? 2 : ntheta);
     const s2 = fit.sigma2, V = L.scale(L.cholInv(L.mul(fit.RX, L.t(fit.RX))), s2), T = thetaT(th, q);

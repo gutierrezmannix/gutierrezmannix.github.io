@@ -11,6 +11,8 @@ import * as LibRq from './lib/regression-rq.mjs';
 import * as LibLa from './lib/linalg.mjs';
 import { faFit as LibFaFit, varimax as LibVarimax, oblimin as LibOblimin } from './methods/scales.mjs';
 import { zeroinfl as LibZeroinfl } from './lib/regression-count.mjs';
+import { mixedSetup as LibMixedSetup } from './lib/multilevel-mixed.mjs';
+import { lmmSearch as LibLmmSearch, lmmInfo as LibLmmInfo } from './methods/multilevel.mjs';
 import { mice as LibMice, miceFit as LibMiceFit } from './lib/resampling-mice.mjs';
 import { glmnet as LibGlmnet, cvGlmnet as LibCvGlmnet, coefAt as LibCoefAt, linkPredict as LibLinkPredict } from './lib/predictive-glmnet.mjs';
 import './methods/basic.mjs';
@@ -70,4 +72,4 @@ export { rnum };
 // build .147: the console's zinb / zip fits pscl's zero-inflated model with its own inflate() variables; its lasso and
 // elasticnet fit glmnet with R's random numbers (splitsample draws them as the Lasso page's R code does); its mi estimate
 // runs the Multiple imputation page's mice() and glm fits
-export const lib = { dist: LibDist, mvt: LibMvt, rq: LibRq, la: LibLa, fa: { faFit: LibFaFit, varimax: LibVarimax, oblimin: LibOblimin }, count: { zeroinfl: LibZeroinfl }, glmnet: { glmnet: LibGlmnet, cvGlmnet: LibCvGlmnet, coefAt: LibCoefAt, linkPredict: LibLinkPredict }, rng: { RRNG }, mice: { mice: LibMice, miceFit: LibMiceFit } };
+export const lib = { dist: LibDist, mvt: LibMvt, rq: LibRq, la: LibLa, fa: { faFit: LibFaFit, varimax: LibVarimax, oblimin: LibOblimin }, count: { zeroinfl: LibZeroinfl }, me: { mixedSetup: LibMixedSetup, lmmSearch: LibLmmSearch, lmmInfo: LibLmmInfo }, glmnet: { glmnet: LibGlmnet, cvGlmnet: LibCvGlmnet, coefAt: LibCoefAt, linkPredict: LibLinkPredict }, rng: { RRNG }, mice: { mice: LibMice, miceFit: LibMiceFit } };
