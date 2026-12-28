@@ -130,7 +130,16 @@
    "S5-mod-melogit:0": "Noise around a zero variance: Stata prints 1.76e-34 with a standard error of 6.77e-18, the calculator a dot.",
    "S5-mod-melogit:2": "Convergence tolerance, as for its printed numbers.",
    "P-mixed-2:0": "Convergence tolerance, as for its printed numbers.",
-   "P-mixed-3:0": "The arbitrary value of ln(sd) at a variance of 0, and its standard error."
+   "P-mixed-3:0": "The arbitrary value of ln(sd) at a variance of 0, and its standard error.",
+   "S5-mod-alpha0:2": "Alpha is 0, as for its printed numbers: /lnalpha and its standard error are where the search stops, and the other coefficients agree to Stata's convergence tolerance (compared since build .162, which keeps e(b) for zinb).",
+   "S5-mod-alpha0:3": "Alpha is 0, as for its printed numbers: /lnalpha and its standard error are where the search stops, and the other coefficients agree to Stata's convergence tolerance (compared since build .162, which keeps e(b) for zinb).",
+   "S5-new-zinb:2": "Alpha is 0, as for its printed numbers: /lnalpha and its standard error are where the search stops, and the other coefficients agree to Stata's convergence tolerance (compared since build .162, which keeps e(b) for zinb).",
+   "P-zeroinfl:0": "Alpha is 0, as for its printed numbers: /lnalpha and its standard error are where the search stops, and the other coefficients agree to Stata's convergence tolerance (compared since build .162, which keeps e(b) for zinb).",
+   "P-zeroinfl-2:0": "Alpha is 0, as for its printed numbers: /lnalpha and its standard error are where the search stops, and the other coefficients agree to Stata's convergence tolerance (compared since build .162, which keeps e(b) for zinb).",
+   "P-mixed-4:0": "Convergence tolerance, as for its printed numbers (ln of a standard deviation by 2.9e-6, relative).",
+   "P-glmm-1:0": "Convergence tolerance, as for its printed numbers (the variance by 5.9e-6, relative).",
+   "P-glmm:0": "The variance of the random intercept is 0; what Stata stores for it is rounding noise. The coefficients agree to 1e-6 (compared since build .162, which keeps e(b) for melogit).",
+   "P-glmm-2:0": "The variance of the random intercept is 0; what Stata stores for it is rounding noise. The coefficients agree to 1e-6 (compared since build .162, which keeps e(b) for melogit)."
   },
   "lines": {
    "S5-mod-alpha0:0": "Because Stata stopped above ln(alpha) = -20 it still prints a standard error and a chi2 with an exponent; at the limit both programs print . and 0.00.",

@@ -266,7 +266,7 @@ margins, at(hours=(0 5 10))        // predicted scores
 melogit passed hours || school:, or
 ```
 
-**Not available:** a second level (`|| region: || school:`), more than one random slope, `vce(robust)` and weights with `mixed`, `melogit` with a random slope unless `covariance(unstructured)` is typed (and then without the commands above),
+**Not available:** an expression as a weight (`[pw=1/p]`: the message gives the `generate` line to type first); a second level (`|| region: || school:`), more than one random slope, `vce(robust)` and weights with `mixed`, `melogit` with a random slope unless `covariance(unstructured)` is typed (and then without the commands above),
 `matrix`, `program define`, `histogram, by()`.
 
 ## Build .161 — what Stata 19 answered to part 8 of the check pack

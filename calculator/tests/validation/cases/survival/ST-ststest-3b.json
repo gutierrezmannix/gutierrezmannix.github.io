@@ -1,0 +1,30 @@
+{
+  "id": "ST-ststest-3b",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts test",
+    "where": "Remarks and examples: the Cox test of posttran (stan3, Stanford heart transplant)",
+    "url": "https://www.stata.com/manuals/stststest.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/stan3.dta",
+  "commands": [
+    "stset t1, failure(died) id(id)",
+    "sts test posttran, cox"
+  ],
+  "status": "ok",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "LR chi2(1)": "0.13"
+      },
+      "rows": {
+        "Total": [
+          "75",
+          "75.00",
+          "1.0000"
+        ]
+      }
+    }
+  ]
+}
