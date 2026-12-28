@@ -1,0 +1,46 @@
+{
+  "id": "R-esize-1",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] esize",
+    "where": "example 1, depression data: all effect sizes",
+    "url": "https://www.stata.com/manuals/resize.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/depression.dta",
+  "commands": [
+    "esize twosample qu1, by(sex) all"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "Cohen's d": [
+          "-.0512417",
+          "-.1881184",
+          ".0856607"
+        ],
+        "Hedges's g": [
+          "-.0512032",
+          "-.187977",
+          ".0855963"
+        ],
+        "Glass's Delta 1": [
+          "-.0517793",
+          "-.1886587",
+          ".0851364"
+        ],
+        "Glass's Delta 2": [
+          "-.0499786",
+          "-.1868673",
+          ".086997"
+        ],
+        "Point-biserial r": [
+          "-.0232208",
+          "-.0849629",
+          ".0387995"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

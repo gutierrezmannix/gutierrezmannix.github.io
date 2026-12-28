@@ -1,0 +1,41 @@
+{
+  "id": "R-esize-2",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] esize",
+    "where": "example 2, depression data, by race",
+    "url": "https://www.stata.com/manuals/resize.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/depression.dta",
+  "commands": [
+    "by race, sort: esize twosample qu1, by(sex)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "Cohen's d": [
+          "-.1042883",
+          "-.463503",
+          ".2553235"
+        ],
+        "Cohen's d @3": [
+          "-.1720681",
+          "-.4073814",
+          ".063489"
+        ],
+        "Cohen's d @5": [
+          ".0479511",
+          "-.1430932",
+          ".2389486"
+        ],
+        "Hedges's g @3": [
+          ".0478807",
+          "-.1428831",
+          ".2385977"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

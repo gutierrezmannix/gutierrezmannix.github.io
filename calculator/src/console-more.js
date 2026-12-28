@@ -699,13 +699,6 @@
       }
       case 'ci': case 'cii': return this.cqCi(s, w0, T, O, maskOf, list, fail, ok);
       case 'sdtest': return this.cqSdtest(s, T, O, maskOf, list, fail, ok);
-      case 'swilk': {
-        const vars = list(T); if (!vars.length) return fail('swilk needs a variable'); const mk = maskOf(), rows = [], notes = [];
-        for (const v of vars) { const a = this.cxNum(v, mk); if (!a) { notes.push(v + ' is text'); continue; } const x = Array.from(a).filter(Number.isFinite); const r = this.cqSwilk(x); if (r.err) { notes.push(v + ': ' + r.err); continue; } this._cpR = { N: r.n, W: r.w, V: r.v, z: r.z, p: r.p };
-          rows.push(R(this.abbr(v, 12), 12) + ' |' + R(this.fmtN(r.n), 11) + R(r.w.toFixed(5), 11) + R(r.v.toFixed(3), 11) + R(r.z.toFixed(3), 10) + R(r.p.toFixed(5), 11)); }
-        const tbl = ['', '                   Shapiro–Wilk W test for normal data', '', '    Variable |        Obs       W           V         z       Prob>z', '-------------+------------------------------------------------------', ...rows, ...notes.map(n => 'note: ' + n)].join('\n');
-        this.cqPrint(s, tbl, vars.map(v => 'shapiro.test(' + rcode(v) + ')').join('\n')); return ok();
-      }
       case 'egen': return this.cqEgen(s, fail, ok);
       case 'recode': case 'recod': case 'reco': case 'rec': return this.cqRecode(s, fail, ok);
       case 'encode': case 'decode': {
@@ -925,27 +918,6 @@
     const ratio = O.by ? 'ratio = sd(' + l1 + ') / sd(' + l2 + ')' : 'ratio = sd(' + l1 + ') / sd(' + l2 + ')';
     this.cqPrint(s, [...head('Variance ratio test'), A.line, B.line, '---------+' + '-'.repeat(68), C.line, '-'.repeat(78), '    ' + ratio + ' '.repeat(Math.max(1, 62 - ratio.length)) + 'f = ' + R(f.toFixed(4), 8), 'H0: ratio = 1' + ' '.repeat(36) + 'Degrees of freedom = ' + R(d1 + ', ' + d2, 8), '', '    Ha: ratio < 1               Ha: ratio != 1                 Ha: ratio > 1', '  Pr(F < f) = ' + lo.toFixed(4) + '         2*Pr(F ' + (f < 1 ? '<' : '>') + ' f) = ' + Math.min(1, two).toFixed(4) + '           Pr(F > f) = ' + hi.toFixed(4)].join('\n'),
       this.crIf(this.crSd(O.by ? { v, by: list([O.by])[0] } : { v: l1, v2: l2 }, lvl), ifs)); return ok();
-  }
-  // Shapiro–Wilk W (Royston 1992, as Stata's swilk and R's shapiro.test); V = (1 − W) relative to its median under normality
-  cqSwilk(x) {
-    const n = x.length; if (n < 4) return { err: 'needs at least 4 observations' }; if (n > 5000) return { err: 'more than 5,000 observations — too many for the Shapiro–Wilk approximation (Stata suggests sfrancia)' };
-    x = x.slice().sort((a, b) => a - b); if (x[n - 1] - x[0] < 1e-19) return { err: 'all values are identical' };
-    const poly = (c, v) => { let r = 0; for (let i = c.length - 1; i >= 0; i--) r = r * v + c[i]; return r; };
-    const qn = p => this.cqInv(z => this.cqPhi(z), p, -40, 40, true), nn2 = Math.floor(n / 2), a = new Array(nn2 + 1).fill(0);
-    const c1 = [0, 0.221157, -0.147981, -2.07119, 4.434685, -2.706056], c2 = [0, 0.042981, -0.293762, -1.752461, 5.682633, -3.582633];
-    const m = [0]; let summ2 = 0; for (let i = 1; i <= nn2; i++) { m[i] = qn((i - 0.375) / (n + 0.25)); summ2 += m[i] * m[i]; }
-    summ2 *= 2; const ssumm2 = Math.sqrt(summ2), rsn = 1 / Math.sqrt(n), a1 = poly(c1, rsn) - m[1] / ssumm2; let i1, fac;
-    if (n > 5) { i1 = 3; const a2 = -m[2] / ssumm2 + poly(c2, rsn); fac = Math.sqrt((summ2 - 2 * m[1] * m[1] - 2 * m[2] * m[2]) / (1 - 2 * a1 * a1 - 2 * a2 * a2)); a[2] = a2; }
-    else { i1 = 2; fac = Math.sqrt((summ2 - 2 * m[1] * m[1]) / (1 - 2 * a1 * a1)); }
-    a[1] = a1; for (let i = i1; i <= nn2; i++) a[i] = -m[i] / fac;
-    const mean = x.reduce((s, v) => s + v, 0) / n; let ss = 0; for (const v of x) ss += (v - mean) * (v - mean);
-    let num = 0; for (let i = 1; i <= nn2; i++) num += a[i] * (x[n - i] - x[i - 1]);
-    let w = num * num / ss; if (w > 1) w = 1;
-    const y0 = Math.log(1 - w), ln = Math.log(n); let mu, sg, y = y0;
-    if (n <= 11) { const gamma = poly([-2.273, 0.459], n); if (y >= gamma) return { n, w, v: NaN, z: Infinity, p: 1e-99 }; y = -Math.log(gamma - y); mu = poly([0.544, -0.39978, 0.025054, -6.714e-4], n); sg = Math.exp(poly([1.3822, -0.77857, 0.062767, -0.0020322], n)); }
-    else { mu = poly([-1.5861, -0.31082, -0.083751, 0.0038915], ln); sg = Math.exp(poly([-0.4803, -0.082676, 0.0030302], ln)); }
-    const z = (y - mu) / sg, p = 1 - this.cqPhi(z);
-    return { n, w, v: Math.exp(y - mu), z, p };
   }
   // egen newvar = fcn(arguments) [if] [, by(varlist)]
   // build .123: recode as Stata runs it — rules in parentheses or written out (min/69=1 70/72=2 73/max=3), numbers, ranges
@@ -1559,7 +1531,11 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
           '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), ('        diff = prop(' + l1 + ') - prop(' + l2 + ')').padEnd(66) + 'z = ' + R(z.toFixed(4), 8), '    H0: diff = 0', '',
           '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z, ['']).slice(2)].join('\n'), this.crPr({ pre: 'd <- na.omit(' + this.crCols([y, g, ...(clV ? [clV] : [])]) + ')\n', k: 'c(tapply(d$' + this.cdRq(y) + ', d$' + this.cdRq(g) + ', sum))', n: 'c(table(d$' + this.cdRq(g) + '))', ...(clV ? { rho, cl: 'd$' + this.cdRq(clV) + ', d$' + this.cdRq(g) } : {}) }, lvl));
       }
-      const mm = T.join(' ').match(/^(\S+)\s*==\s*(\d*\.?\d+)$/); if (!mm) return fail('prtest: use  prtest y == 0.5   or   prtest y, by(group)');
+      // build .162: prtest y1 == y2, the proportions of two variables, each with its own observations
+      const m2 = T.join(' ').match(/^(\S+?)\s*==\s*([\p{L}_]\S*)$/u); if (m2) { if (clA) return fail('prtest y1 == y2 with cluster() is not available here. Nothing was run.'); const vs = [V(m2[1]), V(m2[2])], X = vs.map(v => Array.from(num(v)).filter(Number.isFinite)), k = X.findIndex(x => x.some(v => v !== 0 && v !== 1)); if (k >= 0) return fail(vs[k] + ' is not a 0/1 variable'); if (X.some(x => !x.length)) return fail('no observations');
+        const [n1, n2] = X.map(x => x.length), [p1, p2] = X.map(x => sum(x) / x.length), d = p1 - p2, pp = (sum(X[0]) + sum(X[1])) / (n1 + n2), s1 = Math.sqrt(p1 * (1 - p1) / n1), s2 = Math.sqrt(p2 * (1 - p2) / n2), sd = Math.hypot(s1, s2), s0 = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n2)), z = d / s0, row = (l, m, s) => R(this.abbr(l, 12), 12) + ' |' + R(G(m), 11) + R(G(s), 11) + ' '.repeat(17) + R(G(m - z0 * s), 13) + R(G(m + z0 * s), 12); this._cpR = { N_1: n1, N_2: n2, P_1: p1, P_2: p2, z, p: pz(z) };
+        return print(['', 'Two-sample test of proportions' + R(this.abbr(vs[0], 12) + ': Number of obs = ' + R(this.fmtN(n1), 8), 48), R(this.abbr(vs[1], 12) + ': Number of obs = ' + R(this.fmtN(n2), 8), 78), '-'.repeat(78), '    Variable |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row(vs[0], p1, s1), row(vs[1], p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd), '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), ('        diff = prop(' + vs[0] + ') - prop(' + vs[1] + ')').padEnd(66) + 'z = ' + R(z.toFixed(4), 8), '    H0: diff = 0', '', '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z, ['']).slice(2)].join('\n'), this.crPr({ k: 'c(' + vs.map(v => this.cdRq(v) + ' = sum(df$' + this.cdRq(v) + ', na.rm = TRUE)').join(', ') + ')', n: 'c(' + vs.map(v => 'sum(!is.na(df$' + this.cdRq(v) + '))').join(', ') + ')' }, lvl)); }
+      const mm = T.join(' ').match(/^(\S+)\s*==\s*(\d*\.?\d+)$/); if (!mm) return fail('prtest: use  prtest y == 0.5,  prtest y, by(group)  or  prtest y1 == y2');
       const y = V(mm[1]), p0 = Number(mm[2]); if (!(p0 > 0 && p0 < 1)) return fail('the hypothesized proportion must be between 0 and 1');
       const x = Array.from(num(y)).filter(Number.isFinite); if (x.some(v => v !== 0 && v !== 1)) return fail(y + ' is not a 0/1 variable'); const n = x.length; if (!n) return fail('no observations');
       const D0 = DE(i => (!mk || mk[i]) && Number.isFinite(yAll[i])), ph = sum(x) / n, se = Math.sqrt(ph * (1 - ph) / n * D0.D), z = (ph - p0) / Math.sqrt(p0 * (1 - p0) / n * D0.D);

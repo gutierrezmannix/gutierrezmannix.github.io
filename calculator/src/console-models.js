@@ -32,7 +32,7 @@
     if (ef && L.k) return this.ceFail('additive constant term not allowed with ' + (eo ? eo.k : 'or') + ' option');
     const se = Math.sqrt(Math.max(0, v)), df = e.df_r > 0 ? e.df_r : 0, zc = df ? 't' : 'z', t = est / se, p = df ? this._E.pT(t, df) : this._E.pZ(t), cr = this._E.critInv(1 - lvl / 100, df), G = x => this.stataG(x), X = x => ef ? Math.exp(x) : x;
     const lo = est - cr * se, hi = est + cr * se, line = '-'.repeat(78), out = ['', ' ( 1)  ' + this.ceShowCon(e, L.g, L.k ? -L.k : 0, true), '', line,
-      R(this.abbr(e.depvar, 12), 12) + ' | ' + (ef ? R(ef, 10) + ' ' : 'Coefficient') + '  Std. err.      ' + zc + '    P>|' + zc + '|' + ('[' + lvl + '% conf. interval]').padStart(25), '-------------+' + '-'.repeat(64)];
+      R(this.abbr(e.depvar || (/^st(cox|reg)$/.test(e.cmd) ? '_t' : ''), 12), 12) + ' | ' + (ef ? R(ef, 10) + ' ' : 'Coefficient') + '  Std. err.      ' + zc + '    P>|' + zc + '|' + ('[' + lvl + '% conf. interval]').padStart(25), '-------------+' + '-'.repeat(64)];
     if (!(se > 0)) out.push(R('(1)', 12) + ' |' + R(G(X(est)), 11) + '  (omitted)');
     else out.push(R('(1)', 12) + ' |' + R(G(X(est)), 11) + R(G(ef ? Math.exp(est) * se : se), 11) + R(t.toFixed(2), 9) + R(p.toFixed(3), 8) + R(G(X(lo)), 13) + R(G(X(hi)), 12));
     out.push(line); this._cpR = Object.assign(df ? { df } : {}, { ub: X(hi), lb: X(lo), p, [zc]: t, level: lvl, se: ef ? Math.exp(est) * se : se, estimate: X(est) });

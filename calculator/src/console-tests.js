@@ -59,6 +59,7 @@
   // the commands of this module, from the console (cqRun, after the data commands)
   ckRun(s, w0) {
     if (!this._raw) return false;
+    if (this.ntRun) { const r = this.ntRun(s, w0); if (r !== false) return r; }   // build .162: median, signtest, sktest, centile, esize, contract (src/console-nt.js)
     if (w0 === 'zinb' || w0 === 'zip') return this.cdGuard(() => this.ckZinb(s, w0));
     if (/^(permute|permut|permu|perm)$/.test(w0)) return this.cdGuard(() => this.ckPermute(s));
     if (/^(bootstrap|bootstra|bootstr|bootst|boots|bs)$/.test(w0)) return this.cdGuard(() => this.ckBootstrap(s));   // build .153

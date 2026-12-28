@@ -1,0 +1,61 @@
+{
+  "id": "R-nlcom-3",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] nlcom",
+    "where": "airline data: exponentiated coefficients, with and without eform",
+    "url": "https://www.stata.com/manuals/rnlcom.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/airline.dta",
+  "commands": [
+    "generate lnN = ln(n)",
+    "poisson injuries XYZowned lnN",
+    "nlcom (E_XYZowned:exp(_b[XYZowned])) (E_lnN:exp(_b[lnN]))",
+    "nlcom (E_XYZowned:_b[XYZowned]) (E_lnN:_b[lnN]), eform"
+  ],
+  "expect": [
+    {
+      "after": 2,
+      "rows": {
+        "E_XYZowned": [
+          "1.981921",
+          ".7721322",
+          "2.57",
+          "0.010",
+          ".4685701",
+          "3.495273"
+        ],
+        "E_lnN": [
+          "4.154402",
+          "1.547579",
+          "2.68",
+          "0.007",
+          "1.121203",
+          "7.187602"
+        ]
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "E_XYZowned": [
+          "1.981921",
+          ".7721322",
+          "1.76",
+          "0.079",
+          ".9235678",
+          "4.253085"
+        ],
+        "E_lnN": [
+          "4.154402",
+          "1.547579",
+          "3.82",
+          "0.000",
+          "2.00181",
+          "8.621728"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

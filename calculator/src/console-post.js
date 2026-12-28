@@ -383,7 +383,7 @@
     }
     const fam = { ols: 'gaussian', logistic: 'binomial', poisson: 'poisson', ologit: 'ordinal' }[mdl], link = { ols: 'identity', logistic: 'logit', poisson: 'log', ologit: 'logit' }[mdl];
     const vt = S.regVce || 'classical', svy = vt === 'svy';
-    const e = { cmd: { ols: 'regress', logistic: (this._ceLast && this._ceLast.cmd === 'logistic') ? 'logistic' : 'logit', poisson: 'poisson', ologit: 'ologit' }[mdl], depvar: S.depVar, cols, b, V, N: M.n, sample, w: w || null, wtype: S.weightVar ? (mdl === 'ols' ? 'aweight' : 'pweight') : '',
+    const e = { cmd: { ols: 'regress', logistic: (this._ceLast && this._ceLast.cmd === 'logistic') ? 'logistic' : 'logit', poisson: 'poisson', ologit: 'ologit' }[mdl], depvar: S.depVar, cols, b, V, N: M.n, sample, w: w || null, wtype: S.weightVar ? (mdl === 'ols' ? 'aweight' : 'pweight') : '', wvar: S.weightVar || '',
       df_r: mdl === 'ols' ? (M.dfT > 0 ? M.dfT : M.df2) : (svy && M.dfT > 0 ? M.dfT : 0), family: fam, link, vce: vt === 'classical' ? (mdl === 'ols' ? 'ols' : 'oim') : vt === 'svy' ? 'linearized' : vt, svy, offset: null, src: 'reg' }; if (vt === 'robust' && /^hc[23]$/i.test(S.regHC || '')) e.vcetype = 'Robust ' + S.regHC.toUpperCase();
     if (vt === 'cluster' && S.regCl) { e.clv = [S.regCl]; e.G = [M.vce && M.vce.G]; }   // build .126: boottest finds the clusters
     if (mdl === 'ologit') { e.J = M.J; e.ylev = (M.levels || []).slice(); e.cutAt = cols.findIndex(c => c.cut === 0); }
@@ -1265,7 +1265,7 @@
     const R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), E = this._E, lvl = opt.level || 95, df = e.df_r > 0 ? e.df_r : 0, crit = E.critInv(1 - lvl / 100, df), zc = df || e.cmd === 'regress' ? 't' : 'z';
     const ef = opt.eform || '', X = v => ef ? Math.exp(v) : v, out = [];
     const se = j => Math.sqrt(Math.max(0, e.V[j][j]));
-    const row = (lab, j, anc) => { const c = e.cols[j]; if (c.omit === 'o') return lab + ' |' + R(ef ? '1' : '0', 11) + '  (' + (c.empty ? 'empty' : 'omitted') + ')'; const b = e.b[j], s = se(j), t = b / s, p = df ? E.pT(t, df) : E.pZ(t);
+    const row = (lab, j, anc) => { if (opt.row) return lab + ' |' + opt.row(j); const c = e.cols[j]; if (c.omit === 'o') return lab + ' |' + R(ef ? '1' : '0', 11) + '  (' + (c.empty ? 'empty' : 'omitted') + ')'; const b = e.b[j], s = se(j), t = b / s, p = df ? E.pT(t, df) : E.pZ(t);
       if (anc && !(s > 0)) return lab + ' |' + R(G(b), 11) + R('.', 11) + R('', 17) + R('.', 13) + R('.', 12);
       if (anc) return lab + ' |' + R(G(b), 11) + R(G(s), 11) + R('', 17) + R(G(b - crit * s), 13) + R(G(b + crit * s), 12);
       return lab + ' |' + R(G(X(b)), 11) + R(G(ef ? Math.exp(b) * s : s), 11) + R(this.ctZ ? this.ctZ(t) : t.toFixed(2), 9) + R(Number.isFinite(p) ? p.toFixed(3) : '.', 8) + (opt && opt.beta ? R(Number.isFinite(opt.beta[j]) ? G(opt.beta[j]) : '.', 25) : R(G(X(b - crit * s)), 13) + R(G(X(b + crit * s)), 12)); };
@@ -1290,7 +1290,7 @@
     out.push('-'.repeat(TW));
     if (e.vcetype) { const t = e.vcetype, c = 13 + 1 + 11 + 11 - Math.floor(t.length / 2) - 5; out.push(BL + ' '.repeat(Math.max(1, c - 13)) + t); }
     const colh = ef ? R(ef, 10) + ' ' : 'Coefficient';   // build .153: Stata's column (|        IRR   Std. err.)
-    let dv = e.depvar; { const q = this.ctSplit && String(dv).length > W ? this.ctSplit(dv) : null; if (q) { out.push((q.op + '.').padEnd(W + 1) + '|'); dv = q.v; } }   // build .154: D.long_name on two lines
+    let dv = e.depvar || (/^st(cox|reg)$/.test((this._ceE || {}).cmd || '') ? '_t' : ''); { const q = this.ctSplit && String(dv).length > W ? this.ctSplit(dv) : null; if (q) { out.push((q.op + '.').padEnd(W + 1) + '|'); dv = q.v; } }   // build .154: D.long_name on two lines
     out.push(R(this.abbr(dv, W), W) + ' | ' + colh + '  ' + (e.vcetype ? 'std. err.' : 'Std. err.') + '      ' + zc + '    P>|' + zc + '|' + (opt && opt.beta ? 'Beta' : '[' + lvl + '% conf. interval]').padStart(25), sep);
     // a label longer than the column: an interaction wraps at # (the leading parts end against the bar), else abbreviated
     const lab = t => { t = String(t); if (t.length <= W) return R(t, W); if (t.includes('#')) { const ps = t.split('#'); ps.slice(0, -1).forEach(q => out.push(R(this.abbr(q, W - 1) + '#', W + 1) + '|')); return R(this.abbr(ps[ps.length - 1], W), W); } return R(this.abbr(t, W), W); };
@@ -1899,6 +1899,7 @@
     const w0 = (String(s).match(/^[A-Za-z_]\w*/) || [''])[0].toLowerCase();
     try {
       if (this.meRun) { const r = this.meRun(s, w0); if (r !== false) return r; }   // build .162: mixed, melogit, mepoisson (src/console-me.js)
+      if (this.ntPost) { const r = this.ntPost(s, w0); if (r !== false) return r; }   // build .162: nlcom, lsens, estat esize, estat summarize (src/console-nt.js)
       if (this.ckPost) { const r = this.ckPost(s, w0); if (r !== false) return r; }   // build .154: predict and estimates store after a lasso (src/console-tests.js)
       if (this.ctRun) { const r = this.ctRun(s, w0); if (r !== false) return r; }   // build .134: time series (src/console-ts.js)
       if (this.dgRun) { const r = this.dgRun(s, w0); if (r !== false) return r; }   // build .130: regression diagnostics (src/diagnostics.js)

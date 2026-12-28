@@ -1,0 +1,36 @@
+{
+  "id": "R-lsens-1",
+  "area": "binary",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] lsens",
+    "where": "example 1, lbw data: the graph and the new variables; the numbers are those of estat classification at the same cutoffs",
+    "url": "https://www.stata.com/manuals/rlsens.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/lbw.dta",
+  "commands": [
+    "logistic low age i.race smoke ui",
+    "lsens",
+    "lsens, genprob(p) gensens(sens) genspec(spec) nograph",
+    "summarize p sens spec in 1/1"
+  ],
+  "expect": [
+    {
+      "after": 3,
+      "rows": {
+        "p": [
+          "1",
+          "1"
+        ],
+        "sens": [
+          "1",
+          "0"
+        ],
+        "spec": [
+          "1",
+          "1"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

@@ -1,0 +1,48 @@
+{
+  "id": "R-sktest-1",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] sktest",
+    "where": "example, auto data, and the example with price of [R] centile",
+    "url": "https://www.stata.com/manuals/rsktest.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": [
+    "sktest mpg trunk",
+    "sktest price"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "mpg": [
+          "74",
+          "0.0015",
+          "0.0804",
+          "10.95",
+          "0.0042"
+        ],
+        "trunk": [
+          "74",
+          "0.9115",
+          "0.0445",
+          "4.19",
+          "0.1228"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "price": [
+          "74",
+          "0.0000",
+          "0.0127",
+          "21.77",
+          "0.0000"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}
