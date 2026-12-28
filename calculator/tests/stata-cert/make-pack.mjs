@@ -17,8 +17,9 @@ const extra = JSON.parse(fs.readFileSync(path.join(HERE, 'extra-cases.json'), 'u
 // build .156: --part7, what the run of part 6 left open (part7-cases.json)
 // after build .160: --part8, the commands of builds .159 and .160, and the ones the next build adds (part8-cases.json)
 // since part 5, and the layouts of build .154 that no log had
-const PART2 = process.argv.includes('--part2'), PART3 = process.argv.includes('--part3'), PART4 = process.argv.includes('--part4'), PART5 = process.argv.includes('--part5'), PART8 = process.argv.includes('--part8'), PART7 = process.argv.includes('--part7'), PART6 = PART8 || PART7 || process.argv.includes('--part6'), SUF = PART8 ? '_part8' : PART7 ? '_part7' : PART6 ? '_part6' : PART5 ? '_part5' : PART4 ? '_part4' : PART3 ? '_part3' : PART2 ? '_part2' : '';
-const opt = f => fs.existsSync(path.join(HERE, f)) ? JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')) : [], part5 = PART8 ? opt('part8-cases.json') : PART7 ? opt('part7-cases.json') : PART6 ? opt('part6-cases.json') : PART5 ? [...opt('part5-cases.json'), ...opt('part5-pages.json')] : [];
+// after build .162: --part9, what build .162 adds beyond the run of part 8, and the commands of the next builds (part9-cases.json)
+const PART2 = process.argv.includes('--part2'), PART3 = process.argv.includes('--part3'), PART4 = process.argv.includes('--part4'), PART5 = process.argv.includes('--part5'), PART9 = process.argv.includes('--part9'), PART8 = process.argv.includes('--part8'), PART7 = process.argv.includes('--part7'), PART6 = PART9 || PART8 || PART7 || process.argv.includes('--part6'), SUF = PART9 ? '_part9' : PART8 ? '_part8' : PART7 ? '_part7' : PART6 ? '_part6' : PART5 ? '_part5' : PART4 ? '_part4' : PART3 ? '_part3' : PART2 ? '_part2' : '';
+const opt = f => fs.existsSync(path.join(HERE, f)) ? JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8')) : [], part5 = PART9 ? opt('part9-cases.json') : PART8 ? opt('part8-cases.json') : PART7 ? opt('part7-cases.json') : PART6 ? opt('part6-cases.json') : PART5 ? [...opt('part5-cases.json'), ...opt('part5-pages.json')] : [];
 const all = cases.concat(extra), q = s => '"' + String(s).replace(/"/g, "'") + '"';
 const build = (fs.readFileSync(path.join(HERE, '..', '..', 'tools', 'build.py'), 'utf8').match(/^BUILD = '([^']+)'/m) || [0, '?'])[1];
 const L = [];
@@ -112,7 +113,8 @@ for (const cs of runList) {
   });
 }
 L.push('', 'file close gm26', 'log close gm26', 'display as result _n "Done: ' + runList.length + ' cases, ' + nCmd + ' commands. Please send ' + 'gm26_results' + SUF + '.txt and gm26_certify' + SUF + '.log' + '."');
-const doText = L.join('\n') + '\n', doName = 'gm26_certify' + SUF + '.do';
+const doText = (PART9 ? L.map(l => l.replace(/^gm26_save "/, 'capture noisily gm26_save "')) : L).join('\n') + '\n',   // part 9: a result that cannot be written does not stop the run
+  doName = 'gm26_certify' + SUF + '.do';
 fs.writeFileSync(path.join(HERE, doName), doText);
 console.log(doName + ': ' + runList.length + ' cases, ' + nCmd + ' commands');
 const out = process.argv.slice(2).find(a => !a.startsWith('--'));
@@ -121,7 +123,7 @@ if (out) {
   fs.writeFileSync(path.join(out, doName), doText);
   if (codeFiles.length) { fs.mkdirSync(path.join(out, 'code'), { recursive: true }); for (const [f, t] of codeFiles) fs.writeFileSync(path.join(out, 'code', f), t); }
   for (const cs of csvFiles) fs.writeFileSync(path.join(out, 'data', cs.id + '.csv'), cs.csv);
-  fs.copyFileSync(path.join(HERE, PART8 ? 'README_part8.txt' : PART7 ? 'README_part7.txt' : PART6 ? 'README_part6.txt' : PART5 ? 'README_part5.txt' : PART4 ? 'README_part4.txt' : PART3 ? 'README_part3.txt' : PART2 ? 'README_part2.txt' : 'README.txt'), path.join(out, 'README.txt'));
+  fs.copyFileSync(path.join(HERE, PART9 ? 'README_part9.txt' : PART8 ? 'README_part8.txt' : PART7 ? 'README_part7.txt' : PART6 ? 'README_part6.txt' : PART5 ? 'README_part5.txt' : PART4 ? 'README_part4.txt' : PART3 ? 'README_part3.txt' : PART2 ? 'README_part2.txt' : 'README.txt'), path.join(out, 'README.txt'));
   let n = 0; const want = new Set(runList.filter(c => c.data).map(c => path.basename(c.data)));
   for (const f of want) { for (const src of [path.join(VAL, '.cache', f), path.join(HERE, 'data', f)]) if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(out, 'data', f)); n++; break; } }
   console.log('pack in ' + out + ': ' + n + ' of ' + want.size + ' datasets included (the rest download in Stata)');
