@@ -984,7 +984,9 @@
   exAttach(vars, n) {
     const raw = this._raw, def = n && n !== '.' ? this.exLabelSet(n) : null; raw.vlabs = Object.assign({}, raw.vlabs || {}); raw.vlabNames = Object.assign({}, raw.vlabNames || {});
     if (def) { raw.lblDefs = Object.assign({}, raw.lblDefs || {}); raw.lblDefs[n] = def; }
-    for (const v of vars) { if (def) raw.vlabs[v] = def; else delete raw.vlabs[v]; if (n && n !== '.') raw.vlabNames[v] = n; else delete raw.vlabNames[v]; if (n && n !== '.' && this.cqStorage(v)[1] === '%8.0g' && !/^encode/i.test(this._lastCmd || '')) (raw.vfmts = raw.vfmts || {})[v] = '%9.0g'; }   // build .154: label values widens %8.0g to %9.0g, as in Stata
+    for (const v of vars) { if (def) raw.vlabs[v] = def; else delete raw.vlabs[v]; if (n && n !== '.') raw.vlabNames[v] = n; else delete raw.vlabNames[v]; if (!(n && n !== '.')) continue;
+      // build .154: label values widens %8.0g to %9.0g; build .163: and to the longest label (S9-names:33), so that list shows the labels whole
+      const m = /^%(\d+)\.0g$/.exec(this.cqStorage(v)[1]), L = def ? Math.max(0, ...[...def.values()].map(t => this.tqWide(String(t)))) : 0, w = m ? Math.min(2045, Math.max(m[1] === '8' && !/^encode/i.test(this._lastCmd || '') ? 9 : +m[1], L)) : 0; if (m && w !== +m[1]) (raw.vfmts = raw.vfmts || {})[v] = '%' + w + '.0g'; }
     this.rememberLabels(vars, !def); this.exReLab(vars);
   }
   exLabelCmd(s) {

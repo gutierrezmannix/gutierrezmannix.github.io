@@ -1279,7 +1279,7 @@
     const R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), E = this._E, lvl = opt.level || 95, df = e.df_r > 0 ? e.df_r : 0, crit = E.critInv(1 - lvl / 100, df), zc = df || e.cmd === 'regress' ? 't' : 'z';
     const ef = opt.eform || '', X = v => ef ? Math.exp(v) : v, out = [];
     const se = j => Math.sqrt(Math.max(0, e.V[j][j]));
-    const row = (lab, j, anc) => { if (opt.row) return lab + ' |' + opt.row(j); const c = e.cols[j]; if (c.omit === 'o') return lab + ' |' + R(ef ? '1' : '0', 11) + '  (' + (c.empty ? 'empty' : 'omitted') + ')'; const b = e.b[j], s = se(j), t = b / s, p = df ? E.pT(t, df) : E.pZ(t);
+    const row = (lab, j, anc) => { if (opt.row) return lab + ' |' + opt.row(j); const c = e.cols[j]; if (c.omit === 'c') return lab + ' |' + R(G(X(e.b[j])), 11) + R('.', 11) + R('.', 9) + R('.', 8) + R('.', 13) + R('.', 12); if (c.omit === 'o') return lab + ' |' + R(ef ? '1' : '0', 11) + '  (' + (c.empty ? 'empty' : 'omitted') + ')'; const b = e.b[j], s = se(j), t = b / s, p = df ? E.pT(t, df) : E.pZ(t);
       if (anc && !(s > 0)) return lab + ' |' + R(G(b), 11) + R('.', 11) + R('', 17) + R('.', 13) + R('.', 12);
       if (anc) return lab + ' |' + R(G(b), 11) + R(G(s), 11) + R('', 17) + R(G(b - crit * s), 13) + R(G(b + crit * s), 12);
       return lab + ' |' + R(G(X(b)), 11) + R(G(ef ? Math.exp(b) * s : s), 11) + R(this.ctZ ? this.ctZ(t) : t.toFixed(2), 9) + R(Number.isFinite(p) ? p.toFixed(3) : '.', 8) + (opt && opt.beta ? R(Number.isFinite(opt.beta[j]) ? G(opt.beta[j]) : '.', 25) : R(G(X(b - crit * s)), 13) + R(G(X(b + crit * s)), 12)); };

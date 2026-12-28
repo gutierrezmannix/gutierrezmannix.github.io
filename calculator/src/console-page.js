@@ -186,7 +186,7 @@
     return out;
   }
   // build .154: commands about the last model, and display: the model's own if is not theirs (the log had "test x if c", "predict p if c")
-  cpAfterFit(s) { return /^(?:(?:quietly|qui|capture|cap|noisily|noi)\s+)*(di|dis|disp|displ|displa|display|test|testparm|lincom|nlcom|predict|margins|marginsplot|pwcompare|contrast|estat|est|esti|estim|estima|estimat|estimate|estimates|lrtest|linktest|dfbeta|rvfplot|rvpplot|lvr2plot|avplots?|boottest|scalar|return|ereturn|lroc|lsens)\b/i.test(String(s || '')); }
+  cpAfterFit(s) { return /^(?:(?:quietly|qui|capture|cap|noisily|noi)\s+)*(di|dis|disp|displ|displa|display|test|testparm|lincom|nlcom|testnl|predict|margins|marginsplot|pwcompare|contrast|estat|est|esti|estim|estima|estimat|estimate|estimates|lrtest|linktest|dfbeta|rvfplot|rvpplot|lvr2plot|avplots?|boottest|scalar|return|ereturn|lroc|lsens)\b/i.test(String(s || '')); }
   // build .154: a line without its comments, /* … */ and // …; the same signs inside quotes are text (display "a // b" was cut)
   cpNoComment(s) {
     let o = '', q = false; for (let i = 0; i < s.length; i++) { const ch = s[i];
@@ -284,7 +284,7 @@
     // build .160
     'expand', 'clonevar', 'estat classification', 'lroc', 'ivregress 2sls', 'ivregress liml', 'ivregress gmm', 'estat firststage', 'estat endogenous', 'estat overid', 'tobit',
     // build .162
-    'median', 'signtest', 'sktest', 'centile', 'esize twosample', 'esize unpaired', 'estat esize', 'estat summarize', 'estat vce', 'estat icc', 'estat recovariance', 'nlcom', 'contract', 'lsens', 'truncreg', 'cloglog', 'ivprobit', 'ivtobit', 'svy: tobit']; }
+    'median', 'signtest', 'sktest', 'centile', 'esize twosample', 'esize unpaired', 'estat esize', 'estat summarize', 'estat vce', 'estat icc', 'estat recovariance', 'nlcom', 'testnl', 'contract', 'lsens', 'truncreg', 'cloglog', 'ivprobit', 'ivtobit', 'svy: tobit']; }
   cpCompletions(v, pos) {
     const before = v.slice(0, pos), m = before.match(/([A-Za-z_][\w]*)$/); if (!m) return { tok: '', list: [] };
     const tok = m[1], first = !/\S\s/.test(before.replace(/^\s*[.]\s*/, '')), low = tok.toLowerCase();
@@ -628,9 +628,9 @@
     let reOpts = {}; if (rePart) { const ci = rePart.indexOf(','); if (ci >= 0) { reOpts = this.cxOpts(rePart.slice(ci + 1)); rePart = rePart.slice(0, ci).trim(); } Object.assign(O, reOpts); }
     const ctx = { ifs: P.ifs, O };
     if (P.wt && !svy && v0 !== 'mcc' && !(v0 === 'anova' && O.repeated === undefined)) return fail(v0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']  (for survey weights: svyset, then svy: …)');
-    if (/\sin\s+-?\d/.test(body)) return fail('in ranges are not available with ' + v0 + ' here — use if');
     // build .111: these five are computed and printed as Stata does (src/console-more.js)
     if (!svy && this.cqTests && /^(ranksum|kwallis|signrank|prtest|bitest)$/.test(v0)) return this.cqTests(body, v0, fail);
+    if (/\sin\s+-?\d/.test(body)) return fail('in ranges are not available with ' + v0 + ' here — use if');
     const only = (...allowed) => { const k = Object.keys(O).find(k => !['level', 'nolog', 'noheader', 'nohead', ...allowed].some(a => a === k || (k.length >= 3 && a.startsWith(k)))); if (k) throw new Error('option ' + k + ' not allowed with ' + v0 + ' here');
       // build .154: an abbreviated option counts under its full name (mixed …, cov(un) was read and then fitted as independent)
       for (const k of Object.keys(O)) { if (allowed.includes(k)) continue; const a = allowed.find(a => k.length >= 3 && a.startsWith(k)); if (a && O[a] === undefined) O[a] = O[k]; } };

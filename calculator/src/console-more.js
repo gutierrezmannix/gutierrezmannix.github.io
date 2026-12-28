@@ -367,7 +367,7 @@
   cqNoCmd(v0) {
     const v = String(v0 || '').toLowerCase().replace(/:$/, ''), xh = this.xtNoCmd ? this.xtNoCmd(v) : ''; if (xh) return '(' + xh + ')';   // build .155: the panel commands (src/console-xt.js)
     const H = [
-      [/^testnl$/, 'nlcom  gives a function of the coefficients with its standard error and test:  nlcom _b[x1]/_b[x2] - 1'], [/^predictnl$/, 'predict yhat  and  predict se, stdp  save the prediction and its standard error;  nlcom  has functions of the coefficients'],
+      [/^predictnl$/, 'predict yhat  and  predict se, stdp  save the prediction and its standard error;  nlcom  has functions of the coefficients'],
       [/^compare$/, 'count if x != y  counts the rows where the two differ,  summarize x y  shows both'], [/^(distinct|unique)$/, 'codebook x, compact  shows how many different values x has'], [/^(mdesc|misschk|missings|nmissing)$/, 'misstable summarize  counts the missing values'],
       [/^carryforward$/, 'bysort id (year): replace x = x[_n-1] if missing(x)'], [/^winsor2?$/, 'summarize x, detail  and then  replace x = r(p99) if x > r(p99) & !missing(x)'], [/^fillin$/, 'after  xtset id year ,  tsfill, full  adds a row for every missing period of every panel'], [/^center$/, 'egen m = mean(x), by(id)  and  gen cx = x - m'],
       [/^(est(tab|out|post)|eststo|outreg2?|modelsummary|etable|collect)$/, 'here:  estimates store m1  after each model, then  estimates table m1 m2, b(%9.3f) se stats(N r2)'],
@@ -1058,6 +1058,11 @@
   }
   // build .122: prtesti as Stata prints it — the z test with the Wald interval (it printed R's prop.test, whose interval
   // is Wilson's); x is the one sample, x and y the two
+  // r() after prtest and prtesti, with Stata's names (build .163)
+  cqPrRes(n, p, s, sd, s0, z, z0, level) {
+    const P = { z, p_l: this.cqPhi(z), p: 2 * this.cqPhi(-Math.abs(z)), p_u: this.cqPhi(-z), level }; if (n.length === 1) return { N: n[0], P: p[0], se: s[0], lb: p[0] - z0 * s[0], ub: p[0] + z0 * s[0], ...P };
+    const d = p[0] - p[1]; return { N1: n[0], N2: n[1], P1: p[0], P2: p[1], P_diff: d, se1: s[0], se2: s[1], se_diff0: s0, se_diff: sd, lb1: p[0] - z0 * s[0], ub1: p[0] + z0 * s[0], lb2: p[1] - z0 * s[1], ub2: p[1] + z0 * s[1], lb_diff: d - z0 * sd, ub_diff: d + z0 * sd, ...P };
+  }
   cqPrtestI(body, x, O, fail) {
     const R = (a, n) => String(a).padStart(n), G = v => this.stataG(v), p4 = v => v.toFixed(4), pz = z => 2 * (1 - this.cqPhi(Math.abs(z)));
     const lv = this.cqLevel(O); if (lv.err) return fail(lv.err); const z0 = this.cqInv(t => this.cqPhi(t), 1 - lv.a / 2, -40, 40, true), lvl = +lv.lv.toFixed(2);
@@ -1069,7 +1074,7 @@
     try {
       if (x.length === 3) {
         const n = N(x[0], ''), ph = P(n, x[1]), p0 = x[2]; if (!(p0 > 0 && p0 < 1)) return fail('the hypothesized proportion must be between 0 and 1');
-        const se = Math.sqrt(ph * (1 - ph) / n), z = (ph - p0) / Math.sqrt(p0 * (1 - p0) / n); this._cpR = { N: n, P: ph, z, p: pz(z) };
+        const se = Math.sqrt(ph * (1 - ph) / n), z = (ph - p0) / Math.sqrt(p0 * (1 - p0) / n); this._cpR = this.cqPrRes([n], [ph], [se], 0, 0, z, z0, lvl);
         const h0 = String(p0);   // build .132: Stata writes the hypothesized share with its leading zero (0.7)
         out.t = ['', 'One-sample test of proportion' + R('x: Number of obs = ' + R(this.fmtN(n), 8), 49), '-'.repeat(78), '             |       Mean   Std. err.                     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64),
           row('x', ph, se), '-'.repeat(78), '    p = proportion(x)' + R('z = ' + R(z.toFixed(4), 8), 57), 'H0: p = ' + h0, '', '     Ha: p < ' + h0 + '                 Ha: p != ' + h0 + '                   Ha: p > ' + h0, ...tails(z)].join('\n');
@@ -1077,7 +1082,7 @@
       }
       if (x.length === 4) {
         const n1 = N(x[0], '1'), p1 = P(n1, x[1]), n2 = N(x[2], '2'), p2 = P(n2, x[3]), d = p1 - p2, pp = (p1 * n1 + p2 * n2) / (n1 + n2);
-        const s1 = Math.sqrt(p1 * (1 - p1) / n1), s2 = Math.sqrt(p2 * (1 - p2) / n2), sd = Math.sqrt(s1 * s1 + s2 * s2), s0 = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n2)), z = d / s0; this._cpR = { N_1: n1, N_2: n2, P_1: p1, P_2: p2, z, p: pz(z) };
+        const s1 = Math.sqrt(p1 * (1 - p1) / n1), s2 = Math.sqrt(p2 * (1 - p2) / n2), sd = Math.sqrt(s1 * s1 + s2 * s2), s0 = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n2)), z = d / s0; this._cpR = this.cqPrRes([n1, n2], [p1, p2], [s1, s2], sd, s0, z, z0, lvl);
         out.t = ['', 'Two-sample test of proportions' + R('x: Number of obs = ' + R(this.fmtN(n1), 8), 48), R('y: Number of obs = ' + R(this.fmtN(n2), 8), 78), '-'.repeat(78),
           '             |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row('x', p1, s1), row('y', p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd),
           '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), '        diff = prop(x) - prop(y)' + R('z = ' + R(z.toFixed(4), 8), 46), '    H0: diff = 0', '',
@@ -1431,13 +1436,14 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     this.pushLog({ t: 'stata', stata: body, r: rq, tbl: out.join('\n'), res: '' }); this.setState({ mfCmdOk: '✓ pwmean' });
     return true;
   }
-  cqTests(body, v0, fail) {
+  cqTests(typed, v0, fail) {
+    let body = typed, inr = ''; if (/\sin\s+-?(\d|[fl]\b)/i.test(typed)) { const Q = this.cdSplit(typed); inr = Q.inr; if (inr) body = Q.body.trim() + (Q.ifs ? ' if ' + Q.ifs : '') + (Q.opt ? ', ' + Q.opt : ''); }   // build .163: in
     const raw = this._raw, P = this.cxSplit(body), O = this.cxOpts(P.opt), T = P.toks, R = (x, n) => String(x).padStart(n), G = v => this.stataG(v);
     let conds = []; if (P.ifs) { const r = this.stataConds(P.ifs); if (r.err) return fail(r.err); conds = r.conds; }
-    const mk = this.cxMaskFor(conds), V = t => this.cpVar(t), num = v => { const a = this.cxNum(v, mk); if (!a) throw new Error(v + ' is not numeric'); return a; };
+    const mk = inr ? this.cdRows(P.ifs, inr) : this.cxMaskFor(conds), V = t => this.cpVar(t), num = v => { const a = this.cxNum(v, mk); if (!a) throw new Error(v + ' is not numeric'); return a; };
     const sum = a => a.reduce((s, v) => s + v, 0), pz = z => 2 * (1 - this.cqPhi(Math.abs(z))), p4 = x => x.toFixed(4);
     const lab = (g, x) => typeof x === 'string' ? g + '=="' + x + '"' : g + '==' + this.cqNum(x);
-    const print = (tbl, r) => { this.pushLog({ t: 'stata', stata: body, r: this.crIf(r, P.ifs), tbl, res: '' }); this.setState({ mfCmdOk: '✓ ' + v0 }); return true; };
+    const print = (tbl, r) => { this.pushLog({ t: 'stata', stata: typed, r: inr ? this.ntIf(r, { ifs: P.ifs, inr }) : this.crIf(r, P.ifs), tbl, res: '' }); this.setState({ mfCmdOk: '✓ ' + v0 }); return true; };
     // build .123: options each test carries out; others are refused (they were accepted and ignored, e.g. bitest, detail)
     { const OKO = { ranksum: ['by'], signrank: [], kwallis: ['by'], bitest: ['detail'] }[v0]; if (OKO) { const bad = Object.keys(O).find(k => !OKO.includes(k)); if (bad) return fail(v0 + ', ' + bad + (O[bad] === true ? '' : '()') + ' is not available here. Nothing was run.'); } }
     // build .132: Stata's layout (the values end at column 31) and its rounding of an exact half to even (-1.625 → -1.62)
@@ -1522,7 +1528,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
         const [a1, a2] = out, n1 = a1.length, n2 = a2.length, p1 = sum(a1) / n1, p2 = sum(a2) / n2, d = p1 - p2, pp = (sum(a1) + sum(a2)) / (n1 + n2);
         const gc = raw.cols[raw.names.indexOf(g)].a, inG = j => i => (!mk || mk[i]) && Number.isFinite(yAll[i]) && gc[i] === groups[j], D1 = DE(inG(0)), D2 = DE(inG(1));
         const s1 = Math.sqrt(p1 * (1 - p1) / n1 * D1.D), s2 = Math.sqrt(p2 * (1 - p2) / n2 * D2.D), sd = Math.sqrt(s1 * s1 + s2 * s2), s0 = Math.sqrt(pp * (1 - pp) * (D1.D / n1 + D2.D / n2)), z = d / s0;
-        this._cpR = { N_1: n1, N_2: n2, P_1: p1, P_2: p2, z, p: pz(z) };
+        this._cpR = this.cqPrRes([n1, n2], [p1, p2], [s1, s2], sd, s0, z, z0, lvl);
         const l1 = this.cqValText(g, groups[0]), l2 = this.cqValText(g, groups[1]), row = (l, m, s) => R(this.abbr(l, 12), 12) + ' |' + R(G(m), 11) + R(G(s), 11) + ' '.repeat(17) + R(G(m - z0 * s), 13) + R(G(m + z0 * s), 12);
         const head2 = clA ? ['', 'Two-sample test of proportions', 'Cluster variable: ' + clV, ('Group: ' + this.abbr(l1, 12)).padEnd(46) + 'Group: ' + this.abbr(l2, 12), ...[['Number of obs      = ' + R(this.fmtN(n1), 9), 'Number of obs      = ' + R(this.fmtN(n2), 9)], ...clLines(D1).map((x, i) => [x, clLines(D2)[i]])].map(([a, b]) => ('  ' + a).padEnd(48) + b), '', '-'.repeat(78)]
           : ['', 'Two-sample test of proportions' + R(this.abbr(l1, 12) + ': Number of obs = ' + R(this.fmtN(n1), 8), 48), R(this.abbr(l2, 12) + ': Number of obs = ' + R(this.fmtN(n2), 8), 78), '-'.repeat(78)];
@@ -1532,14 +1538,14 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
           '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z, ['']).slice(2)].join('\n'), this.crPr({ pre: 'd <- na.omit(' + this.crCols([y, g, ...(clV ? [clV] : [])]) + ')\n', k: 'c(tapply(d$' + this.cdRq(y) + ', d$' + this.cdRq(g) + ', sum))', n: 'c(table(d$' + this.cdRq(g) + '))', ...(clV ? { rho, cl: 'd$' + this.cdRq(clV) + ', d$' + this.cdRq(g) } : {}) }, lvl));
       }
       // build .162: prtest y1 == y2, the proportions of two variables, each with its own observations
-      const m2 = T.join(' ').match(/^(\S+?)\s*==\s*([\p{L}_]\S*)$/u); if (m2) { if (clA) return fail('prtest y1 == y2 with cluster() is not available here. Nothing was run.'); const vs = [V(m2[1]), V(m2[2])], X = vs.map(v => Array.from(num(v)).filter(Number.isFinite)), k = X.findIndex(x => x.some(v => v !== 0 && v !== 1)); if (k >= 0) return fail(vs[k] + ' is not a 0/1 variable'); if (X.some(x => !x.length)) return fail('no observations');
-        const [n1, n2] = X.map(x => x.length), [p1, p2] = X.map(x => sum(x) / x.length), d = p1 - p2, pp = (sum(X[0]) + sum(X[1])) / (n1 + n2), s1 = Math.sqrt(p1 * (1 - p1) / n1), s2 = Math.sqrt(p2 * (1 - p2) / n2), sd = Math.hypot(s1, s2), s0 = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n2)), z = d / s0, row = (l, m, s) => R(this.abbr(l, 12), 12) + ' |' + R(G(m), 11) + R(G(s), 11) + ' '.repeat(17) + R(G(m - z0 * s), 13) + R(G(m + z0 * s), 12); this._cpR = { N_1: n1, N_2: n2, P_1: p1, P_2: p2, z, p: pz(z) };
-        return print(['', 'Two-sample test of proportions' + R(this.abbr(vs[0], 12) + ': Number of obs = ' + R(this.fmtN(n1), 8), 48), R(this.abbr(vs[1], 12) + ': Number of obs = ' + R(this.fmtN(n2), 8), 78), '-'.repeat(78), '    Variable |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row(vs[0], p1, s1), row(vs[1], p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd), '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), ('        diff = prop(' + vs[0] + ') - prop(' + vs[1] + ')').padEnd(66) + 'z = ' + R(z.toFixed(4), 8), '    H0: diff = 0', '', '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z, ['']).slice(2)].join('\n'), this.crPr({ k: 'c(' + vs.map(v => this.cdRq(v) + ' = sum(df$' + this.cdRq(v) + ', na.rm = TRUE)').join(', ') + ')', n: 'c(' + vs.map(v => 'sum(!is.na(df$' + this.cdRq(v) + '))').join(', ') + ')' }, lvl)); }
+      const m2 = T.join(' ').match(/^(\S+?)\s*==\s*([\p{L}_]\S*)$/u); if (m2) { if (clA) return fail('prtest y1 == y2 with cluster() is not available here. Nothing was run.'); const vs = [V(m2[1]), V(m2[2])], X = vs.map(v => Array.from(num(v)).filter(Number.isFinite)), k = X.findIndex(x => x.some(v => v !== 0 && v !== 1)); if (k >= 0) return fail(vs[k] + ' is not a 0/1 variable'); if (X.some(x => !x.length)) return fail('no observations'); const sh = vs.map(v => v.slice(0, 12));
+        const [n1, n2] = X.map(x => x.length), [p1, p2] = X.map(x => sum(x) / x.length), d = p1 - p2, pp = (sum(X[0]) + sum(X[1])) / (n1 + n2), s1 = Math.sqrt(p1 * (1 - p1) / n1), s2 = Math.sqrt(p2 * (1 - p2) / n2), sd = Math.hypot(s1, s2), s0 = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n2)), z = d / s0, row = (l, m, s) => R(this.abbr(l, 12), 12) + ' |' + R(G(m), 11) + R(G(s), 11) + ' '.repeat(17) + R(G(m - z0 * s), 13) + R(G(m + z0 * s), 12); this._cpR = this.cqPrRes([n1, n2], [p1, p2], [s1, s2], sd, s0, z, z0, lvl);
+        return print(['', 'Two-sample test of proportions' + R(sh[0] + ': Number of obs = ' + R(this.fmtN(n1), 8), 48), R(sh[1] + ': Number of obs = ' + R(this.fmtN(n2), 8), 78), '-'.repeat(78), '    Variable |       Mean   Std. err.      z    P>|z|     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64), row(sh[0], p1, s1), row(sh[1], p2, s2), '-------------+' + '-'.repeat(64), row('diff', d, sd), '             |  under H0:' + R(G(s0), 11) + R(z.toFixed(2), 9) + R(pz(z).toFixed(3), 8), '-'.repeat(78), ('        diff = prop(' + sh[0] + ') - prop(' + sh[1] + ')').padEnd(66) + 'z = ' + R(z.toFixed(4), 8), '    H0: diff = 0', '', '    Ha: diff < 0                 Ha: diff != 0                 Ha: diff > 0', ...tails(z, ['']).slice(2)].join('\n'), this.crPr({ k: 'c(' + vs.map(v => this.cdRq(v) + ' = sum(df$' + this.cdRq(v) + ', na.rm = TRUE)').join(', ') + ')', n: 'c(' + vs.map(v => 'sum(!is.na(df$' + this.cdRq(v) + '))').join(', ') + ')' }, lvl)); }
       const mm = T.join(' ').match(/^(\S+)\s*==\s*(\d*\.?\d+)$/); if (!mm) return fail('prtest: use  prtest y == 0.5,  prtest y, by(group)  or  prtest y1 == y2');
       const y = V(mm[1]), p0 = Number(mm[2]); if (!(p0 > 0 && p0 < 1)) return fail('the hypothesized proportion must be between 0 and 1');
       const x = Array.from(num(y)).filter(Number.isFinite); if (x.some(v => v !== 0 && v !== 1)) return fail(y + ' is not a 0/1 variable'); const n = x.length; if (!n) return fail('no observations');
       const D0 = DE(i => (!mk || mk[i]) && Number.isFinite(yAll[i])), ph = sum(x) / n, se = Math.sqrt(ph * (1 - ph) / n * D0.D), z = (ph - p0) / Math.sqrt(p0 * (1 - p0) / n * D0.D);
-      this._cpR = { N: n, P: ph, z, p: pz(z) };
+      this._cpR = this.cqPrRes([n], [ph], [se], 0, 0, z, z0, lvl);
       const head1 = clA ? ['', 'One-sample test of proportion'.padEnd(48) + 'Number of obs      = ' + R(this.fmtN(n), 9), ('Cluster variable: ' + clV).padEnd(48) + clLines(D0)[0], ...clLines(D0).slice(1).map(x => ' '.repeat(48) + x), '', '-'.repeat(78)]
         : ['', 'One-sample test of proportion'.padEnd(48) + 'Number of obs      = ' + R(this.fmtN(n), 9), '', '-'.repeat(78)];
       return print([...head1, '    Variable |       Mean   Std. err.                     [' + lvl + '% conf. interval]', '-------------+' + '-'.repeat(64),
