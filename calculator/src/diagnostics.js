@@ -199,7 +199,7 @@
   // ---------- linktest: the model refitted on its prediction and the prediction squared ----------
   dgLinktest(s) {
     const e = this.ceE(m => this.ceFail(m)); if (!e) return true;
-    const cmd = e.cmd; if (!['regress', 'logit', 'logistic', 'probit', 'poisson'].includes(cmd)) return this.ceFail('linktest after ' + cmd + ' is not available here (it is after regress, logit, logistic, probit and poisson). Nothing was run.');
+    const cmd = e.cmd; if (!['regress', 'logit', 'logistic', 'probit', 'poisson', 'cloglog'].includes(cmd)) return this.ceFail('linktest after ' + cmd + ' is not available here (it is after regress, logit, logistic, probit, cloglog and poisson). Nothing was run.');
     if (e.svy) return this.ceFail('linktest is not available after svy estimation. Nothing was run.');
     if (e.offset) return this.ceFail('linktest after a model with an offset or exposure is not available here. Nothing was run.');
     let body = s.replace(/^\w+\s*/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
