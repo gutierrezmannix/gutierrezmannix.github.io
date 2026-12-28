@@ -1,0 +1,196 @@
+{
+  "id": "ME-mixed-17",
+  "area": "multilevel",
+  "source": {
+    "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed postestimation",
+    "where": "example 1, pig data: estat sd, estat recovariance, BLUPs, and standardized residuals",
+    "url": "https://www.stata.com/manuals/memixedpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/pig.dta",
+  "commands": [
+    "mixed weight week || id: week, covariance(unstructured)",
+    "estat sd",
+    "estat recovariance, correlation",
+    "predict u1 u0, reffects",
+    "by id, sort: generate tolist = (_n==1)",
+    "list id u0 u1 if id <=10 & tolist",
+    "generate intercept = _b[_cons] + u0",
+    "generate slope = _b[week] + u1",
+    "list id intercept slope if id<=10 & tolist",
+    "predict rs, rstandard",
+    "summarize rs"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Wald chi2(1)": "4649.17",
+        "Log likelihood": "-868.96185"
+      },
+      "rows": {
+        "week": [
+          "6.209896",
+          ".0910745",
+          "68.18",
+          "0.000",
+          "6.031393",
+          "6.388399"
+        ],
+        "_cons": [
+          "19.35561",
+          ".3996387",
+          "48.43",
+          "0.000",
+          "18.57234",
+          "20.13889"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "_cons": [
+            null,
+            ".3996385"
+          ]
+        }
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "sd(week)": [
+          ".6095286",
+          ".0666874",
+          ".4918874",
+          ".7553052"
+        ],
+        "sd(_cons)": [
+          "2.612157",
+          ".2997895",
+          "2.085976",
+          "3.271064"
+        ],
+        "corr(week,_cons)": [
+          "-.0618257",
+          ".1575911",
+          "-.3557072",
+          ".243182"
+        ],
+        "sd(Residual)": [
+          "1.263657",
+          ".0487466",
+          "1.171638",
+          "1.362903"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "sd(week)": [
+            ".6095282",
+            null,
+            ".4918871",
+            ".7553046"
+          ],
+          "sd(_cons)": [
+            "2.612155",
+            ".2997892",
+            null,
+            "3.271062"
+          ],
+          "corr(week,_cons)": [
+            "-.0618255",
+            null,
+            "-.3557069"
+          ]
+        }
+      }
+    },
+    {
+      "after": 2,
+      "rows": {
+        "_cons": [
+          "-.0618257",
+          "1"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "_cons": [
+            "-.0618255"
+          ]
+        }
+      }
+    },
+    {
+      "after": 5,
+      "rows": {
+        "1.": [
+          "1",
+          null,
+          "-.3957636"
+        ],
+        "10.": [
+          "2",
+          "-1.584127",
+          ".510038"
+        ],
+        "19.": [
+          "3",
+          "-3.526551",
+          ".3200372"
+        ],
+        "28.": [
+          "4",
+          "1.964378",
+          null
+        ],
+        "55.": [
+          "7",
+          "-2.590529",
+          ".0394454"
+        ],
+        "82.": [
+          "10",
+          "1.160324",
+          ".0030772"
+        ]
+      }
+    },
+    {
+      "after": 8,
+      "rows": {
+        "1.": [
+          "1",
+          "19.59256",
+          "5.814132"
+        ],
+        "10.": [
+          "2",
+          "17.77149",
+          "6.719934"
+        ],
+        "46.": [
+          "6",
+          "18.20831",
+          "5.665081"
+        ],
+        "82.": [
+          "10",
+          "20.51594",
+          "6.212973"
+        ]
+      }
+    },
+    {
+      "after": 10,
+      "rows": {
+        "rs": [
+          "432",
+          null,
+          ".8929356"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Stata stops a step before the maximum; the converged values are those of the likelihood written out in R and of lme4's deviance (Newton steps; the correlation is lme4's, -.06182553)."
+}

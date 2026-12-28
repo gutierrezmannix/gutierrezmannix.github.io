@@ -1,0 +1,44 @@
+{
+  "id": "ME-mixed-18",
+  "area": "multilevel",
+  "source": {
+    "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mixed postestimation",
+    "where": "example 2, pefrate data: the intraclass correlation",
+    "url": "https://www.stata.com/manuals/memixedpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/pefrate.dta",
+  "commands": [
+    "mixed wm || id:",
+    "estat icc"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Log likelihood": "-184.57839"
+      },
+      "rows": {
+        "_cons": [
+          "453.9118",
+          "26.18617",
+          "17.33",
+          "0.000",
+          "402.5878",
+          "505.2357"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "id": [
+          ".9665602",
+          ".0159495",
+          ".9165853",
+          ".9870185"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

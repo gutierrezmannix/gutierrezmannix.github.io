@@ -90,5 +90,5 @@
     }
   ],
   "status": "ok",
-  "note": "Build .147: zinb runs in the console with R's pscl::zeroinfl (the Zero-inflated count model page's fitter), then Newton steps to the maximum Stata reports (pscl's BFGS stops a few units in the 6th digit away); the LR test is against the model with a constant alone in the count equation."
+  "note": "Since build .162 zip and zinb are fitted by the calculator's own Newton steps on the log likelihood, with analytic derivatives (before, pscl's fit with extra steps)."
 }

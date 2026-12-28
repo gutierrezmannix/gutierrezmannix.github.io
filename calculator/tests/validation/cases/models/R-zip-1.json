@@ -76,5 +76,5 @@
     }
   ],
   "status": "ok",
-  "note": "Build .147: zip runs in the console with R's pscl::zeroinfl, polished to Stata's maximum as zinb is (R-zinb-1)."
+  "note": "Since build .162 zip and zinb are fitted by the calculator's own Newton steps on the log likelihood, with analytic derivatives (before, pscl's fit with extra steps)."
 }

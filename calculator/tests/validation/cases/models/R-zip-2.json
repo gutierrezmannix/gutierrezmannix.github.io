@@ -1,0 +1,126 @@
+{
+  "id": "R-zip-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] zip",
+    "where": "example 1, fish data: zip beside poisson with estimates stats, and predict of [R] zip postestimation",
+    "url": "https://www.stata.com/manuals/rzip.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/fish.dta",
+  "commands": [
+    "zip count persons livebait, inflate(child camper)",
+    "estimates store zip",
+    "predict numfish",
+    "summarize numfish",
+    "predict pr, pr",
+    "predict pr0, pr(0)",
+    "list pr pr0 in 1",
+    "poisson count persons livebait",
+    "estimates store pois",
+    "estimates stats pois zip"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "250",
+        "Nonzero obs": "108",
+        "LR chi2(2)": "506.48",
+        "Log likelihood": "-850.7014"
+      },
+      "rows": {
+        "persons": [
+          ".8068853",
+          ".0453288",
+          "17.80",
+          "0.000",
+          ".7180424",
+          ".8957281"
+        ],
+        "livebait": [
+          "1.757289",
+          ".2446082",
+          "7.18",
+          "0.000",
+          "1.277866",
+          "2.236713"
+        ],
+        "_cons": [
+          "-2.178472",
+          ".2860289",
+          "-7.62",
+          "0.000",
+          "-2.739078",
+          "-1.617865"
+        ],
+        "child": [
+          "1.602571",
+          ".2797719",
+          "5.73",
+          "0.000",
+          "1.054228",
+          "2.150913"
+        ],
+        "camper": [
+          "-1.015698",
+          ".365259",
+          "-2.78",
+          "0.005",
+          "-1.731593",
+          "-.2998038"
+        ],
+        "_cons @2": [
+          "-.4922872",
+          ".3114562",
+          "-1.58",
+          "0.114",
+          "-1.10273",
+          ".1181558"
+        ]
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "numfish": [
+          "250",
+          "2.770999",
+          "3.269588",
+          ".079269",
+          "13.55015"
+        ]
+      }
+    },
+    {
+      "after": 6,
+      "rows": {
+        "1.": [
+          ".3793549",
+          ".8609267"
+        ]
+      }
+    },
+    {
+      "after": 9,
+      "rows": {
+        "pois": [
+          "250",
+          "-1647.716",
+          "-1312.178",
+          "3",
+          "2630.356",
+          "2640.92"
+        ],
+        "zip": [
+          "250",
+          "-1103.942",
+          "-850.7014",
+          "6",
+          "1713.403",
+          "1734.532"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

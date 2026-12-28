@@ -73,8 +73,7 @@
   // ---------- melogit and mepoisson with a random intercept ----------
   // the log likelihood by quadrature and its exact gradient in θ = (b, ln sd). Each group's integral over its random intercept t is a
   // Gauss–Hermite sum at t = m + √2 s x: m and s are the group's posterior mean and standard deviation (mvaghermite), the mode and its
-  // curvature (mcaghermite; laplace with one point), or 0 and sd (ghermite). m and s change with θ, and the gradient has that part too:
-  // with a small variance the standard errors depend on it, and Stata's melogit counts it (its xtlogit holds the points still)
+  // curvature (mcaghermite; laplace with one point), or 0 and sd (ghermite). m and s change with θ, and the gradient has that part too
   meQuadF(P, M, meth) {
     const { k, G, st, X, y, fam } = P, K = k + 1, Q = this.xlHermite(M), S2 = Math.SQRT2, C0 = 0.5 * Math.log(2 * Math.PI), aw = Q.lw.map((v, m) => v + Q.x[m] * Q.x[m]), mu = new Float64Array(G), sd = new Float64Array(G).fill(1), tau = new Float64Array(M), lp = new Float64Array(M), d = new Float64Array(M), lgt = fam === 'logit', mv = meth === 'mvaghermite' && M > 2, gh = meth === 'ghermite';
     let mxT = 0; for (let q = 0; q < G; q++) mxT = Math.max(mxT, st[q + 1] - st[q]); const s1 = new Float64Array(mxT * M); let cst = 0; if (!lgt) for (let i = 0; i < P.n; i++) cst -= this.ceLgam(y[i] + 1);
@@ -106,6 +105,23 @@
     };
     f.mu = mu; f.sd = sd; f.seen = false; return f;
   }
+  // mvaghermite as Stata's melogit and mepoisson end it: the derivatives are those of the sum with its points held still at t/sd, and the
+  // points are placed anew after each step. The estimates are where that gradient is 0, the standard errors come from that Hessian; with
+  // few points for the data they differ a little from those of the maximum of the sum ([ME] melogit postestimation, example 1: a standard
+  // error of .5802, .5844 at the maximum)
+  meQuadHold(P, M, f, th) {
+    const { k, st, X, y } = P, K = k + 1, Q = this.xlHermite(M), lgt = P.fam === 'logit', aw = Q.lw.map((v, m) => v + Q.x[m] * Q.x[m]), i2 = 0.5 * Math.exp(-2 * th[k]), eta = this.xlEta(P, th), ll = f(th).ll, g = new Float64Array(K), H = Array.from({ length: K }, () => new Float64Array(K)), tau = new Float64Array(M), lp = new Float64Array(M), d = new Float64Array(M), w2 = new Float64Array(M), gm = Array.from({ length: M }, () => new Float64Array(K));
+    for (let q = 0; q < P.G; q++) {
+      const a = st[q], b = st[q + 1], gq = new Float64Array(K); let mx = -Infinity, s0 = 0; d.fill(0); w2.fill(0); for (const v of gm) v.fill(0);
+      for (let m = 0; m < M; m++) { const t = tau[m] = f.mu[q] + Math.SQRT2 * f.sd[q] * Q.x[m]; let l = aw[m] - t * t * i2; for (let i = a; i < b; i++) { const z = eta[i] + t; l += lgt ? -Math.log1p(Math.exp(y[i] ? -z : z)) : y[i] * z - Math.exp(z); } lp[m] = l; if (l > mx) mx = l; }
+      for (let m = 0; m < M; m++) { lp[m] = Math.exp(lp[m] - mx); s0 += lp[m]; } for (let m = 0; m < M; m++) lp[m] /= s0;
+      for (let i = a; i < b; i++) { const o = i * k; let W = 0, Wt = 0; for (let m = 0; m < M; m++) { const z = eta[i] + tau[m], u = lgt ? 1 / (1 + Math.exp(-z)) : Math.exp(z), s = y[i] - u, w = lgt ? u * (1 - u) : u, v = gm[m]; d[m] += s; w2[m] += w; W += lp[m] * w; Wt += lp[m] * w * tau[m]; for (let j = 0; j < k; j++) v[j] += s * X[o + j]; }
+        for (let j = 0; j < k; j++) { H[k][j] -= Wt * X[o + j]; for (let c = 0; c <= j; c++) H[j][c] -= W * X[o + j] * X[o + c]; } }
+      for (let m = 0; m < M; m++) { const v = gm[m], p = lp[m]; v[k] = tau[m] * d[m]; H[k][k] += p * (v[k] - tau[m] * tau[m] * w2[m]); for (let j = 0; j < K; j++) { gq[j] += p * v[j]; for (let c = 0; c <= j; c++) H[j][c] += p * v[j] * v[c]; } }
+      for (let j = 0; j < K; j++) { g[j] += gq[j]; for (let c = 0; c <= j; c++) H[j][c] -= gq[j] * gq[c]; }
+    }
+    for (let j = 0; j < K; j++) for (let c = 0; c < j; c++) H[c][j] = H[j][c]; return { ll, g, H };
+  }
   // the maximum: Newton's method with the Hessian from differences of the exact gradient. null: the variance goes to its limit, 0
   meQuadFit(P, M, meth, b0, llc) {
     const K = P.k + 1, f = this.meQuadF(P, M, meth), grad = th => f(th, true), lgt = P.fam === 'logit';
@@ -119,7 +135,9 @@
       if (!nx) { conv = pd && dec < 1e-7; break; } const mv = Math.max(...step.map(v => Math.abs(l * v))); flat = nx.u.ll - cur.ll < 1e-11 * (1 + Math.abs(cur.ll)) ? flat + 1 : 0; th = nx.t; cur = nx.u; if (th[K - 1] < Math.log(1e-3)) return { edge: true }; if (pd && (dec < 1e-18 * (1 + Math.abs(cur.ll)) || mv < 1e-10)) { conv = true; break; } if (flat > 7) { conv = pd && dec < 1e-6; break; }
     }
     if (llc !== undefined && cur.ll < llc - 1e-7 * (1 + Math.abs(llc)) && th[K - 1] < -3) return { edge: true };
-    const H = hess(th, true); if (!(-H[K - 1][K - 1] > 1e-5) && th[K - 1] < 0) return { edge: true }; f(th); return { th, ll: cur.ll, H, conv, it, mu: Float64Array.from(f.mu), sd: Float64Array.from(f.sd) };
+    let H = hess(th, true); if (!(-H[K - 1][K - 1] > 1e-5) && th[K - 1] < 0) return { edge: true };
+    if (meth === 'mvaghermite' && M > 2 && conv) { let t = th; for (let c = 0; c < 60; c++) { const u = this.meQuadHold(P, M, f, t), iv = this.ceInvsym(u.H.map(r => Array.from(r, v => -v))).inv, s = iv.map(r => dot(r, u.g)), big = Math.max(...s.map(Math.abs)); if (!Number.isFinite(big) || big > 1 || iv.some((r, j) => !(r[j] > 0))) break; t = t.map((v, j) => v + s[j]); if (big < 1e-9) { const e = this.meQuadHold(P, M, f, t); th = t; cur = e; H = e.H; break; } } }
+    f(th); return { th, ll: cur.ll, H, conv, it, mu: Float64Array.from(f.mu), sd: Float64Array.from(f.sd) };
   }
   meGlm(s, sp, cmd, { id }) {
     const cnt = cmd === 'mepoisson', fam = cnt ? 'poisson' : 'logit', get = n => this.ceOptGet(sp.OL, n), lvl = this.ceLevelOf(sp), off = this.ceOffsetOf(sp), im = String(get('intmethod') || '').trim().toLowerCase();

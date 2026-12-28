@@ -1,0 +1,80 @@
+{
+  "id": "ME-mepoisson-1",
+  "area": "multilevel",
+  "source": {
+    "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] mepoisson",
+    "where": "example 1, epilepsy data: a random intercept",
+    "url": "https://www.stata.com/manuals/memepoisson.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/epilepsy.dta",
+  "commands": [
+    "mepoisson seizures treat lbas lbas_trt lage v4 || subject:"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Wald chi2(5)": "121.70",
+        "Log likelihood": "-665.29067",
+        "LR test vs. Poisson model: chibar2(01)": "304.74"
+      },
+      "rows": {
+        "treat": [
+          "-.9330306",
+          ".4007512",
+          "-2.33",
+          "0.020",
+          "-1.718489",
+          "-.1475727"
+        ],
+        "lbas": [
+          ".8844225",
+          ".1312033",
+          "6.74",
+          "0.000",
+          ".6272689",
+          "1.141576"
+        ],
+        "lbas_trt": [
+          ".3382561",
+          ".2033021",
+          "1.66",
+          "0.096",
+          "-.0602087",
+          ".736721"
+        ],
+        "lage": [
+          ".4842226",
+          ".3471905",
+          "1.39",
+          "0.163",
+          "-.1962582",
+          "1.164703"
+        ],
+        "v4": [
+          "-.1610871",
+          ".0545758",
+          "-2.95",
+          "0.003",
+          "-.2680536",
+          "-.0541206"
+        ],
+        "_cons": [
+          "2.154578",
+          ".2199928",
+          "9.79",
+          "0.000",
+          "1.7234",
+          "2.585756"
+        ],
+        "var(_cons)": [
+          ".2528664",
+          ".0589844",
+          ".1600801",
+          ".399434"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

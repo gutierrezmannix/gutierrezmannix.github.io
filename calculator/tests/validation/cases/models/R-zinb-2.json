@@ -1,0 +1,113 @@
+{
+  "id": "R-zinb-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] zinb",
+    "where": "example 1, fish data, and the marginal effects of [R] zinb postestimation",
+    "url": "https://www.stata.com/manuals/rzinb.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/fish.dta",
+  "commands": [
+    "zinb count persons livebait, inflate(child camper)",
+    "margins, dydx(child camper) predict(pr)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "250",
+        "LR chi2(2)": "82.23",
+        "Log likelihood": "-401.5478"
+      },
+      "rows": {
+        "persons": [
+          ".9742984",
+          ".1034938",
+          "9.41",
+          "0.000",
+          ".7714543",
+          "1.177142"
+        ],
+        "livebait": [
+          "1.557523",
+          ".4124424",
+          "3.78",
+          "0.000",
+          ".7491503",
+          "2.365895"
+        ],
+        "_cons": [
+          "-2.730064",
+          ".476953",
+          "-5.72",
+          "0.000",
+          "-3.664874",
+          "-1.795253"
+        ],
+        "child": [
+          "3.185999",
+          ".7468551",
+          "4.27",
+          "0.000",
+          "1.72219",
+          "4.649808"
+        ],
+        "camper": [
+          "-2.020951",
+          ".872054",
+          "-2.32",
+          "0.020",
+          "-3.730146",
+          "-.3117567"
+        ],
+        "_cons @2": [
+          "-2.695385",
+          ".8929071",
+          "-3.02",
+          "0.003",
+          "-4.44545",
+          "-.9453189"
+        ],
+        "/lnalpha": [
+          ".5110429",
+          ".1816816",
+          "2.81",
+          "0.005",
+          ".1549535",
+          ".8671323"
+        ],
+        "alpha": [
+          "1.667029",
+          ".3028685",
+          "1.167604",
+          "2.380076"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "250"
+      },
+      "rows": {
+        "child": [
+          ".257531",
+          ".029941",
+          "8.60",
+          "0.000",
+          ".1988477",
+          ".3162144"
+        ],
+        "camper": [
+          "-.1633578",
+          ".0503938",
+          "-3.24",
+          "0.001",
+          "-.2621277",
+          "-.0645878"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}
