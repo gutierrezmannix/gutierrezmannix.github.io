@@ -8305,7 +8305,7 @@ class Component extends DCLogic {
   async dlProgram(build) {
     const site = 'https://gutierrezmannix.github.io/calculator/';
     if (!build && !this.dlOnSite()) { window.open(site, '_blank'); return; }
-    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-27.161') + '.html';
+    const url = build ? site + 'index.html' : (/\/$/.test(location.pathname) ? location.pathname + 'index.html' : location.pathname), name = 'GM26-calculator-' + (build || '2026-12-28.162') + '.html';
     try {
       const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const blob = await r.blob(); if (blob.size < 100000) throw new Error('short');
@@ -9527,7 +9527,7 @@ class Component extends DCLogic {
     if (R.extras.importance) L.push('Most used variables (permutation importance): ' + R.extras.importance.slice(0, 5).map(q => q.name + ' (' + this.prFmt(q.drop, 3) + ')').join(', '));
     if (R.extras.groups) L.push('By ' + P.groupBy + ': ' + R.extras.groups.map(g => g.group + ' ' + (bin ? 'AUC ' + this.prFmt(g.auc, 2) : 'RMSE ' + this.prFmt(g.rmse, 2))).join(', '));
     L.push('Not for: causal claims (importance says what the model uses, not what causes the outcome); rows unlike the training data; a different population or period without re-testing.');
-    L.push('Made with GM 26.11 build 2026-12-27.161 · ' + new Date().toISOString().slice(0, 10));
+    L.push('Made with GM 26.11 build 2026-12-28.162 · ' + new Date().toISOString().slice(0, 10));
     return L.join('\n');
   }
   // ---- small charts
@@ -13709,21 +13709,23 @@ class Component extends DCLogic {
         for (let r = 0; r < o.na; r++) { const R = H[at[ne] + r]; g[at[ne] + r] += wi * q.g[ne + r]; for (let f = 0; f < ne; f++) { const c = wi * q.h[ix(ne + r, f)]; if (!c) continue; const xf = Xs[f][i]; for (let b = 0; b < ks[f]; b++) R[at[f] + b] += c * xf[b]; } for (let t = 0; t <= r; t++) R[at[ne] + t] += wi * q.h[ix(ne + r, ne + t)]; } }
       for (let a = 0; a < M; a++) for (let b = 0; b < a; b++) H[b][a] = H[a][b]; return { ll, g, H };
     };
-    let F = o, r; if (o.still) { const th = to(o.th0), q = run(o, th); r = { th, ll: q.ll, H: q.H, conv: Number.isFinite(q.ll), it: 0 }; } else r = this.lmNewton(th => run(o, th), to(o.th0)); if (o.then && r.conv) { const th = to(o.then.map(back(r.th))); F = o.then; const q = run(F, th); r = { ...r, th, ll: q.ll, H: q.H }; }
+    let F = o, r; if (o.still) { const th = to(o.th0), q = run(o, th); r = { th, ll: q.ll, H: q.H, conv: Number.isFinite(q.ll), it: 0 }; } else r = this.lmNewton(th => run(o, th), to(o.th0), o.flat); if (o.then && r.conv) { const th = to(o.then.map(back(r.th))); F = o.then; const q = run(F, th); r = { ...r, th, ll: q.ll, H: q.H }; }
     // the scores of the rows, weights included
     const scores = () => { const x = new Array(ne), A = Array.from({ length: o.na }, (_, k) => J.x(ne + k, r.th[at[ne] + k])), pre = F.pre ? F.pre(J, A) : A, S = []; for (let i = 0; i < n; i++) { eta(r.th, i, x); const q = F.pt(J, i, x, pre), wi = w ? w[i] : 1, u = new Float64Array(M); for (let e = 0; e < ne; e++) for (let a = 0; a < ks[e]; a++) u[at[e] + a] = wi * q.g[e] * Xs[e][i][a]; for (let k = 0; k < o.na; k++) u[at[ne] + k] = wi * q.g[ne + k]; S.push(u); } return S; };
     const cov = V => { if (!any) return V; const T = V.map(q => back(q)), O = Array.from({ length: M }, () => new Float64Array(M)); for (let c = 0; c < M; c++) { const u = back(Float64Array.from(T, q => q[c])); for (let a = 0; a < M; a++) O[a][c] = u[a]; } for (let a = 0; a < M; a++) for (let c = 0; c < a; c++) O[a][c] = O[c][a] = (O[a][c] + O[c][a]) / 2; return O; };
     return { ...r, th: back(r.th), info: r.H.map(q => Array.from(q, v => -v)), scores, cov, at, M };
   }
-  // Newton's method for a likelihood that need not be concave far from its top: where the Hessian is not negative definite, a ridge is added to it
-  lmNewton(f, th0) {
-    let th = Float64Array.from(th0), cur = f(th), it = 0, conv = false; const M = th.length; if (!Number.isFinite(cur.ll)) return { th, ll: cur.ll, H: cur.H, conv: false, it };
+  // Newton's method for a likelihood that need not be concave far from its top: where the Hessian is not negative definite, a ridge is added to it.
+  // flat (zip, zinb): when an estimate runs off to infinity on an ever flatter slope (no zeros left for the inflation part), the answer is the
+  // first point that meets Stata's rule, g (-H)^-1 g' < 1e-5 ([R] Maximize, nrtolerance), as Stata reports it
+  lmNewton(f, th0, flat) {
+    let th = Float64Array.from(th0), cur = f(th), it = 0, conv = false, stop = null; const M = th.length; if (!Number.isFinite(cur.ll)) return { th, ll: cur.ll, H: cur.H, conv: false, it };
     const solve = (H, g, ridge) => { const d = H.map((r, j) => Math.sqrt(Math.abs(r[j])) || 1), L = Array.from({ length: M }, () => new Float64Array(M)); for (let a = 0; a < M; a++) for (let b = 0; b <= a; b++) { let t = -H[a][b] / (d[a] * d[b]) + (a === b ? ridge : 0); for (let c = 0; c < b; c++) t -= L[a][c] * L[b][c]; if (a === b) { if (!(t > 1e-13)) return null; L[a][a] = Math.sqrt(t); } else L[a][b] = t / L[b][b]; } const y = new Float64Array(M); for (let a = 0; a < M; a++) { let t = g[a] / d[a]; for (let c = 0; c < a; c++) t -= L[a][c] * y[c]; y[a] = t / L[a][a]; } for (let a = M - 1; a >= 0; a--) { let t = y[a]; for (let c = a + 1; c < M; c++) t -= L[c][a] * y[c]; y[a] = t / L[a][a]; } return y.map((v, j) => v / d[j]); };
     for (; it < 300; it++) {
-      let st = null, rd = 0; for (; rd < 1e8 && !(st = solve(cur.H, cur.g, rd)); rd = rd ? rd * 4 : 1e-3); if (!st) break; let lam = 1, nx = null, t2 = null; for (let h = 0; h < 60; h++, lam /= 2) { t2 = th.map((v, j) => v + lam * st[j]); const q = f(t2); if (Number.isFinite(q.ll) && q.ll >= cur.ll - 1e-12 * (1 + Math.abs(cur.ll))) { nx = q; break; } }
+      let st = null, rd = 0; for (; rd < 1e8 && !(st = solve(cur.H, cur.g, rd)); rd = rd ? rd * 4 : 1e-3); if (!st) break; if (flat && !stop && !rd && st.reduce((t, v, j) => t + v * cur.g[j], 0) < 1e-5) stop = { th, ll: cur.ll, H: cur.H, conv: true, it, flat: true }; let lam = 1, nx = null, t2 = null; for (let h = 0; h < 60; h++, lam /= 2) { t2 = th.map((v, j) => v + lam * st[j]); const q = f(t2); if (Number.isFinite(q.ll) && q.ll >= cur.ll - 1e-12 * (1 + Math.abs(cur.ll))) { nx = q; break; } }
       if (!nx) { conv = !rd && Math.max(...cur.g.map(Math.abs)) < 1e-6 * (1 + Math.abs(cur.ll)); break; } const big = Math.max(0, ...st.map((d, j) => Math.abs(lam * d) / (1 + Math.abs(t2[j])))), gain = nx.ll - cur.ll; th = t2; cur = nx; if (big < 1e-11 || !rd && big < 1e-7 && gain < 1e-15 * (1 + Math.abs(cur.ll))) { conv = true; break; }
     }
-    return { th, ll: cur.ll, H: cur.H, conv, it };
+    if (stop && stop.H.some((q, j) => !(cur.H[j][j] < q[j] / 2))) return stop; return { th, ll: cur.ll, H: cur.H, conv, it };
   }
   // the variance: the observed information, or its sandwich
   lmVce(f, sp, D, N, info) { const r = this.ceVce({ info: info || f.info, scores: f.scores(), sp, D, kind: 'oim', n: N, robFactor: N / (N - 1), clFactor: G => G / (G - 1), inner: true }); r.V = f.cov(r.V); return r; }
@@ -13775,7 +13777,7 @@ class Component extends DCLogic {
     // the start: the maximum that pscl's algorithm finds without weights, from several places; then Newton to the maximum with them. alpha at its
     // limit, 0 (no overdispersion; build .154): the estimates of zip, with /lnalpha at -18 and the standard error that its flat likelihood gives
     // there. Stata stops anywhere on that slope (-52 to -16)
-    const cz = Z.est.findIndex(j => !Z.cols[j].parts.length), best = (EX, st, L, k) => { let r = null; for (const t of st) if (t && t.every(Number.isFinite)) { const f = this.lmFit({ E: [{ X: EX, off: o1 }, { X: Z.X, off: o2 }], na: k, n, w, th0: t, ...L }); if (f.conv && (!r || f.ll > r.ll + 1e-9 * Math.abs(r.ll))) r = f; } return r; };
+    const cz = Z.est.findIndex(j => !Z.cols[j].parts.length), best = (EX, st, L, k) => { let r = null; for (const t of st) if (t && t.every(Number.isFinite)) { const f = this.lmFit({ E: [{ X: EX, off: o1 }, { X: Z.X, off: o2 }], na: k, n, w, th0: t, flat: true, ...L }); if (f.conv && (!r || f.ll > r.ll + 1e-9 * Math.abs(r.ll))) r = f; } return r; };
     const fit = (EX, st) => { let m = null; try { m = E.gmLib.count.zeroinfl(EX.map(x => Array.from(x)), Z.X.map(x => Array.from(x)), Array.from(Y), Array.from(o1 || new Float64Array(n)), Array.from(o2 || new Float64Array(n)), nb ? 'negbin' : 'poisson', { polish: true, ...(st ? { starts: [st] } : {}) }); } catch (er) { m = null; }
       const kc = EX[0].length, q = pbt ? 0.6 : 1, la = m && nb ? Math.max(-12, -Math.log(m.theta)) : 0, c0 = [...(m ? m.coefc.slice(0, kc) : new Array(kc).fill(0)), ...(m ? m.coefz.map(v => q * v) : new Array(kz).fill(0))], S = [c0, ...(st ? [st.slice(0, kc + kz)] : []), ...(m ? [] : [c0.map((v, j) => (j < kc ? Math.log(Y.reduce((t, v2) => t + v2, 0) / n + 0.1) / (EX[0].reduce((t, v2) => t + Math.abs(v2), 0) || 1) : j === kc + cz ? 0 : v))])]; let f = nb && la < -6.9 ? null : best(EX, S.map(t => [...t, ...(nb ? [la] : [])]), LL, na), a0 = false;
       if (nb && (!f || f.th[kc + kz] < -6.9)) { const p = best(EX, [...S, ...(f ? [Array.from(f.th).slice(0, -1)] : [])], LP, 0); if (p && (!f || p.ll >= f.ll - 1e-6)) { f = p; a0 = true; } } return f && { f, a0, m }; };
@@ -13983,19 +13985,19 @@ class Component extends DCLogic {
   }
   lmRslopes(e) { return e.lm.eqs[0].js.filter(j => !e.cols[j].omit && e.cols[j].parts.length).map(j => e.cols[j].rn); }
   // starting values near the best fit, by name: v[c("x", …)] <- c(…)
-  lmRput(v, nm, th) { const k = Math.min(nm.length, th.length); return v + '[c(' + nm.slice(0, k).map(x => this.crStr(x)).join(', ') + ')] <- c(' + Array.from(th).slice(0, k).map(x => +x.toPrecision(3)).join(', ') + ')'; }
+  lmRput(v, nm, th, dg) { const k = Math.min(nm.length, th.length); return v + '[c(' + nm.slice(0, k).map(x => this.crStr(x)).join(', ') + ')] <- c(' + Array.from(th).slice(0, k).map(x => +x.toPrecision(dg || 3)).join(', ') + ')'; }
   // zip and zinb: pscl's estimates as the start, or starts near the maximum where pscl's lead to a lower one
   lmZipR(e, sp, D, Z, off, of2, F) {
     const nb = e.cmd === 'zinb' && !e.lm.a0, q = v => this.cdRq(v), pb = e.lm.probit, R = this.lmRf(e, [{ D, nocons: e.nocons, pre: 'count_', off }, { D: Z, nocons: e.lm.zno, pre: 'zero_', off: of2 }], [nb ? 'lnalpha' : '']), d = this.lmRd(e, sp, [...this.lmRvars(D, Z), off && off.v, of2 && of2.v]); if (!d) return '';
     const o1 = this.lmRoff(off, 'd'), o2 = this.lmRoff(of2, 'd'), of = o => (o ? ' + offset(' + this.lmRoff(o, 'd').replace('d$', '') + ')' : ''), dis = nb ? 'dnbinom(y, size = exp(-b[ncol(X) + ncol(Z) + 1]), mu = mu)' : 'dpois(y, mu)', ln = 'log(ifelse(y == 0, p, 0) + (1 - p) * ' + dis + ')', sl = this.lmRslopes(e), more = [], cnt = 'nonzero = sum(y > 0), zero = sum(y == 0)';
-    const zn = Z.est.map(j => e.cols[D.cols.length + j].rn), nms = [...D.est.map(j => e.cols[j].rn), ...zn, 'lnalpha'], r0 = F.r0 && F.r0 !== F.r ? F.r0 : null, st = [F.r, r0].some(r => r && (!r.m || r.m.from || r.m.seZ && r.m.seZ.some(v => v > 5)));
+    const zn = Z.est.map(j => e.cols[D.cols.length + j].rn), nms = [...D.est.map(j => e.cols[j].rn), ...zn, 'lnalpha'], r0 = F.r0 && F.r0 !== F.r ? F.r0 : null, flat = [F.r, r0].some(r => r && r.f.flat), st = flat || [F.r, r0].some(r => r && (!r.m || r.m.from || r.m.seZ && r.m.seZ.some(v => v > 5)));
     const why = nb ? 'the starting values; pscl::zeroinfl(..., dist = "negbin") reports log(theta) = -lnalpha' : e.lm.a0 ? 'alpha is at its limit, 0: the estimates are those of zip' : 'the starting values; zeroinfl() stops a little before the maximum';
     const L = [...d.L, 'y <- d$' + q(D.dep) + '; X <- model.matrix(' + R.f[0] + ', d); Z <- model.matrix(' + R.f[1] + ', d)' + (o1 ? '; ox <- ' + o1 : '') + (o2 ? '; oz <- ' + o2 : '') + (d.w ? '; w <- ' + d.w : '') + '   # the counts, and the zeros in excess',
       'm0 <- pscl::zeroinfl(' + q(D.dep) + ' ~ ' + R.f[0].slice(2) + of(off) + ' | ' + R.f[1].slice(2) + of(of2) + ', data = d, dist = "poisson"' + (pb ? ', link = "probit"' : '') + ')   # ' + why,
-      'l <- function(b) { i <- seq_len(ncol(X)); mu <- exp(' + (o1 ? 'ox + ' : '') + 'drop(X %*% b[i])); p <- ' + (pb ? 'pnorm' : 'plogis') + '(' + (o2 ? 'oz + ' : '') + 'drop(Z %*% b[ncol(X) + seq_len(ncol(Z))])); ' + (d.w ? 'w * ' : '') + ln + ' }', this.crFit(),
-      'b0 <- setNames(c(coef(m0)' + (nb ? ', 0' : '') + '), c(paste0("count_", colnames(X)), paste0("zero_", colnames(Z))' + (nb ? ', "lnalpha"' : '') + '))' + (st ? '; ' + this.lmRput('b0', nms, F.r.f.th) + '   # near the best fit: the likelihood has more than one maximum, or is almost flat' : ''), 'm <- fit(l, b0); m$data <- d'];
+      'l <- function(b) { i <- seq_len(ncol(X)); mu <- exp(' + (o1 ? 'ox + ' : '') + 'drop(X %*% b[i])); p <- ' + (pb ? 'pnorm' : 'plogis') + '(' + (o2 ? 'oz + ' : '') + 'drop(Z %*% b[ncol(X) + seq_len(ncol(Z))])); ' + (d.w ? 'w * ' : '') + ln + ' }', flat ? this.crFit().replace('for (i in 1:100)', 'for (i in NULL)') : this.crFit(),
+      'b0 <- setNames(c(coef(m0)' + (nb ? ', 0' : '') + '), c(paste0("count_", colnames(X)), paste0("zero_", colnames(Z))' + (nb ? ', "lnalpha"' : '') + '))' + (st ? '; ' + this.lmRput('b0', nms, F.r.f.th, flat && 10) + '   # ' + (flat ? 'an estimate runs off to infinity here: these are the values where Stata stops, and fit() only adds the standard errors' : 'near the best fit: the likelihood has more than one maximum, or is almost flat') : ''), 'm <- fit(l, b0' + (flat ? ', ncol(X) + seq_len(ncol(Z))' : '') + '); m$data <- d'];
     if (e.eform) more.push('i <- seq_len(ncol(X)); cbind(IRR = exp(b[i]), SE = exp(b[i]) * s[i], lower = exp(b[i] - h * s[i]), upper = exp(b[i] + h * s[i]))'); if (nb) more.push('x <- b[["lnalpha"]]; e <- s[["lnalpha"]]; c(alpha = exp(x), SE = exp(x) * e, lower = exp(x - h * e), upper = exp(x + h * e))');
-    const lr = !/^o/.test(e.vce) || e.nocons ? '' : r0 ? 'X <- X[, 1, drop = FALSE]; b1 <- b[-(2:' + D.est.length + ')]; b1[1] <- log(mean(y[y > 0]))' + (o1 ? ' - mean(ox)' : '') + (st ? '; ' + this.lmRput('b1', ['count_(Intercept)', ...zn, ...(nb ? ['lnalpha'] : [])], r0.f.th) : '') + '; m1 <- fit(l, b1)   # the constant alone\nx <- 2 * (m$ll - m1$ll); c(N = nrow(d), ' + cnt + ', ll = m$ll, LR = x, p = pchisq(x, ' + sl.length + ', lower.tail = FALSE))' : 'c(N = nrow(d), ' + cnt + ', ll = m$ll)';
+    const lr = !/^o/.test(e.vce) || e.nocons ? '' : r0 ? 'X <- X[, 1, drop = FALSE]; b1 <- b[-(2:' + D.est.length + ')]; b1[1] <- log(mean(y[y > 0]))' + (o1 ? ' - mean(ox)' : '') + (st ? '; ' + this.lmRput('b1', ['count_(Intercept)', ...zn, ...(nb ? ['lnalpha'] : [])], r0.f.th, flat && 10) : '') + '; m1 <- fit(l, b1)   # the constant alone\nx <- 2 * (m$ll - m1$ll); c(N = nrow(d), ' + cnt + ', ll = m$ll, LR = x, p = pchisq(x, ' + sl.length + ', lower.tail = FALSE))' : 'c(N = nrow(d), ' + cnt + ', ll = m$ll)';
     return this.crTs(d.vs) + [...L, ...this.lmRtab(e, sp, { sl, more, tail: cnt, lr })].join('\n');
   }
   // truncreg: a normal density divided by the probability of being between the limits
@@ -16265,7 +16267,7 @@ class Component extends DCLogic {
     L.push('l <- function(b) { ' + P('X') + '; ' + W(d) + ' }   # above T only: divided by Pr(y > T)', this.crFit()); const p0 = nb && !(e.alpha > 0.05) ? '-3' : '0';
     L.push('m <- fit(l, c(coef(m0)' + (nb ? ', lnalpha = ' + p0 : '') + '))'); const v = this.crFitV(e, 'names(m0$y)'); if (v) L.push(v); L.push(this.crTab('m$coefficients', 'sqrt(diag(m$V))', lvl, 0, '')); if (ef) L.push('k <- ncol(X); b <- b[1:k]; s <- s[1:k]; ' + this.crTab('b', 's', lvl, 0, ef).replace('b <- b; s <- s\n', '')); if (nb) L.push('b <- m$coefficients; s <- sqrt(diag(m$V)); ' + this.crAnc('alpha', '"lnalpha"', lvl));
     if (!e.nocons && (sl || !nb)) L.push('X <- X[, 1, drop = FALSE]; k <- 1; ll0 <- ' + (nb ? 'fit(l, c(log(mean(y)), ' + p0 + '))$ll' : a0 ? 'fit(l, log(mean(y)))$ll' : 'sum(l(coef(glm(y ~ 1, family = poisson' + (of ? ', offset = o' : '') + (w ? ', weights = w' : '') + '))))') + '; ' + this.crLR('m$ll', 'll0', sl, rob) + '; X <- model.matrix(m0); k <- ncol(X)');
-    if (rob || e.nocons) L.push('i <- setdiff(names(m$coefficients), c("(Intercept)", "lnalpha")); x <- drop(m$coefficients[i] %*% solve(m$V[i, i], m$coefficients[i])); c(ll = m$ll, Wald = x, p = pchisq(x, length(i), lower.tail = FALSE))'); else if (nb) L.push('l0 <- function(b) { ' + P('X') + '; ' + W('dpois(y, mu, log = TRUE) - ppois(T, mu, lower.tail = FALSE, log.p = TRUE)') + ' }; x <- 2 * (m$ll - fit(l0, coef(m0))$ll); c(LRalpha = x, p = pchisq(x, 1, lower.tail = FALSE) / 2)   # H0: alpha = 0');
+    if (rob || e.nocons) L.push('i <- setdiff(names(m$coefficients), c("(Intercept)", "lnalpha")); x <- drop(m$coefficients[i] %*% solve(m$V[i, i], m$coefficients[i])); c(ll = m$ll, Wald = x, p = pchisq(x, length(i), lower.tail = FALSE))'); else if (nb) L.push('l0 <- function(b) { ' + P('X') + '; ' + W('dpois(y, mu, log = TRUE) - ppois(T, mu, lower.tail = FALSE, log.p = TRUE)') + ' }; x <- 2 * (m$ll - fit(l0, coef(m0))$ll); c(LRalpha = x, p = if (x < 1e-6) 1 else pchisq(x, 1, lower.tail = FALSE) / 2)   # H0: alpha = 0');
     if (a0) L.push('# alpha is at its limit, 0 (no overdispersion): the estimates are those of tpoisson'); return L.join('\n');
   }
   crQreg(e, rc) {
@@ -16312,7 +16314,7 @@ class Component extends DCLogic {
     const nm = 'c("var(_cons)"' + (sl ? ', "var(' + sl + ')"' : '') + ', "var(Residual)")';
     if (un) L.push('f <- function(q) { v <- exp(2 * q[c(1, 2, 4)]); r <- tanh(q[3]) * exp(q[1] + q[2]); k <- k0 / k1; c(v[1] - 2 * k * r + k^2 * v[2], v[2] / k1^2, v[3], r / k1 - k * v[2] / k1) }   # the variances and the covariance, ' + sl + ' in its own units', 'x <- f(q); J <- numDeriv::jacobian(f, q); e <- sqrt(diag(J %*% W %*% t(J))); a <- ' + h + ' * e / x; r <- cbind(var = x, SE = e, lower = x * exp(-a), upper = x * exp(a))[1:3, ]; rownames(r) <- ' + nm + '; r', 'c("cov(' + sl + ',_cons)" = x[4], SE = e[4], lower = x[4] - ' + h + ' * e[4], upper = x[4] + ' + h + ' * e[4])');
     else L.push('s <- sqrt(diag(W)); s[s == 0] <- NA; x <- exp(2 * q)' + (ind ? ' / c(1, k1^2, 1)' : '') + '; e <- 2 * x * s; a <- 2 * ' + h + ' * s; r <- cbind(var = x, SE = e, lower = x * exp(-a), upper = x * exp(a)); rownames(r) <- ' + nm + '; r');
-    L.push(/^1?$/.test(rhs.trim()) ? 'c(ll = ll(q))' : 'b <- lme4::fixef(m); i <- setdiff(names(b), "(Intercept)"); w <- drop(b[i] %*% solve(as.matrix(vcov(m))[i, i], b[i])); c(ll = ll(q), Wald = w, p = pchisq(w, length(i), lower.tail = FALSE))', 'l0 <- c(logLik(lm(lme4::getME(m, "y") ~ 0 + lme4::getME(m, "X"))' + (reml ? ', REML = TRUE' : '') + ')); x <- 2 * (ll(q) - l0); c(LR = x, p = ' + (k === 1 ? 'pchisq(x, 1, lower.tail = FALSE) / 2' : 'pchisq(x, ' + k + ', lower.tail = FALSE)') + ')   # against the linear model', 'g <- table(lme4::getME(m, "flist")[[1]]); c(groups = length(g), min = min(g), avg = mean(g), max = max(g))'); return L.join('\n');
+    L.push(/^1?$/.test(rhs.trim()) ? 'c(ll = ll(q))' : 'b <- lme4::fixef(m); i <- setdiff(names(b), "(Intercept)"); w <- drop(b[i] %*% solve(as.matrix(vcov(m))[i, i], b[i])); c(ll = ll(q), Wald = w, p = pchisq(w, length(i), lower.tail = FALSE))', 'l0 <- c(logLik(lm(lme4::getME(m, "y") ~ 0 + lme4::getME(m, "X"))' + (reml ? ', REML = TRUE' : '') + ')); x <- 2 * (ll(q) - l0); c(LR = x, p = ' + (k === 1 ? 'if (x < 1e-6) 1 else pchisq(x, 1, lower.tail = FALSE) / 2' : 'pchisq(x, ' + k + ', lower.tail = FALSE)') + ')   # against the linear model', 'g <- table(lme4::getME(m, "flist")[[1]]); c(groups = length(g), min = min(g), avg = mean(g), max = max(g))'); return L.join('\n');
   }
   // random-intercept models of binary and count outcomes: the integral over the random effect by Gauss-Hermite quadrature whose points
   // sit at the mean and standard deviation of each group's effect (mvaghermite, Stata's default), or Laplace's approximation
@@ -21099,11 +21101,13 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
   // ---------- the models fitted in the console ----------
   // an option by Stata's abbreviation rule: the typed name is a prefix of the full one, at least min letters long
   ceOptGet(OL, full, min) { const o = OL.find(q => full.startsWith(q.k) && q.k.length >= (min || full.length)); return o ? o.v : undefined; }
+  // the variable of a weight; Stata also takes an expression there, [pw=1/p]
+  ceWtVar(x) { const v = x.trim(), f = this.cxVarFind(v); if (f) return f; throw new Error(/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(v) ? 'variable ' + v + ' not found' : 'a weight is one variable here, not an expression. Make it first:  generate double wt = ' + v + '  and then type the weight as  wt'); }
   ceSpecOf(s) {
     let body = s.replace(/^\S+/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
     const inm = this.ceInMask(body); if (inm) body = body.replace(inm.text, ' ');
     let wt = '', wv = ''; const wm = body.match(/\[\s*(pw|aw|fw|iw|pweight|aweight|fweight|iweight|w|weight)\s*=\s*([^\]]+)\]/i);
-    if (wm) { wt = /^w(eight)?$/i.test(wm[1]) ? '' : wm[1].slice(0, 1).toLowerCase() + 'w'; wv = this.cxVarFind(wm[2].trim()); if (!wv) throw new Error('variable ' + wm[2].trim() + ' not found'); body = body.replace(wm[0], ' '); }
+    if (wm) { wt = /^w(eight)?$/i.test(wm[1]) ? '' : wm[1].slice(0, 1).toLowerCase() + 'w'; wv = this.ceWtVar(wm[2]); body = body.replace(wm[0], ' '); }
     let ifs = ''; const im = body.match(/(?:^|\s+)if\s+(.+)$/); if (im) { ifs = im[1]; body = body.slice(0, im.index); }
     if (/(^|\s)(if|in)\s*$/.test(body) || /[\[\]]/.test(body)) throw new Error('invalid syntax' + (/[\[\]]/.test(body) ? '\n(a weight is written  [aw = w])' : ''));   // build .155: an if, an in or a weight with nothing in it
     if (this.ctExpand) body = this.ctExpand(body);   // build .134: L(1/3).x, L.(x z)
@@ -21250,10 +21254,18 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
   // ln p and ln(1 - p) of a binary model's link, kept accurate in the tails
   ceLogP(link, eta) {
     if (link === 'logit') return [-Math.log1p(Math.exp(-eta)), -Math.log1p(Math.exp(eta))];
-    if (link === 'probit') return [this.ceLnPhi(eta), this.ceLnPhi(-eta)];
-    if (link === 'cloglog') { const ee = Math.exp(eta); return [Math.log(-Math.expm1(-ee)), -ee]; }
-    if (link === 'loglog') { const ee = Math.exp(-eta); return [-ee, Math.log(-Math.expm1(-ee))]; }
+    if (link === 'probit') return [this.tbLnPhi(eta), this.tbLnPhi(-eta)];
+    if (link === 'cloglog') { const ee = Math.exp(Math.min(700, eta)); return [ee < 1e-12 ? eta : Math.log(-Math.expm1(-ee)), -ee]; }
+    if (link === 'loglog') { const q = this.ceLogP('cloglog', -eta); return [q[1], q[0]]; }
     const p = this.ceLinkF(link)(eta)[0]; return [Math.log(p), Math.log1p(-p)];
+  }
+  // the first and second derivatives, by the predictor, of y ln p + (m - y) ln(1 - p), and minus the expected information: exact in the tails, where p is
+  // 1 to sixteen digits (build .162: a large offset with cloglog). r = c / (e^c - 1) with c = e^eta
+  ceBinD(link, eta, y, m) {
+    if (link === 'loglog') { const q = this.ceBinD('cloglog', -eta, m - y, m); return [-q[0], q[1], q[2]]; }
+    if (link === 'cloglog') { const c = Math.exp(Math.min(700, eta)), r = c < 1e-12 ? 1 : c / Math.expm1(c); return [y * r - (m - y) * c, y * r * (1 - c - r) - (m - y) * c, -m * c * r]; }
+    if (link === 'logit') { const p = 1 / (1 + Math.exp(-eta)), q = 1 / (1 + Math.exp(eta)); return [y * q - (m - y) * p, -m * p * q, -m * p * q]; }
+    const R = z => { const l = this.tbLnPhi(z); return Math.exp(-0.5 * z * z - 0.9189385332046728 - l); }, a = R(eta), b = R(-eta); return [y * a - (m - y) * b, -y * a * (eta + a) - (m - y) * b * (b - eta), -m * a * b];
   }
   // a generalized linear model's log likelihood, score and observed (or expected) information at θ
   ceGlmF(D, fam, link, pw, nt, off, eim, k0) {
@@ -21266,10 +21278,9 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
         const x = X[i]; let eta = off ? off[i] : 0; for (let j = 0; j < k; j++) eta += x[j] * th[j];
         const wi = w ? w[i] : 1, yi = y[i]; let s, h;
         if (fam === 'binomial') {
-          const m = nt ? nt[i] : 1, F = lf(eta), p = Math.min(1 - 1e-16, Math.max(1e-300, F[0])), lp = me.ceLogP(link, eta);
+          const m = nt ? nt[i] : 1, lp = me.ceLogP(link, eta);
           ll += wi * ((m > 1 ? me.ceLgam(m + 1) - me.ceLgam(yi + 1) - me.ceLgam(m - yi + 1) : 0) + (yi > 0 ? yi * lp[0] : 0) + (m - yi > 0 ? (m - yi) * lp[1] : 0));
-          const a = yi / p - (m - yi) / (1 - p), b2 = -yi / (p * p) - (m - yi) / ((1 - p) * (1 - p));
-          s = wi * a * F[1]; h = eim ? -wi * m * F[1] * F[1] / (p * (1 - p)) : wi * (b2 * F[1] * F[1] + a * F[2]);
+          const d = me.ceBinD(link, eta, yi, m); s = wi * d[0]; h = wi * d[eim ? 2 : 1];
         } else {
           const F = lf(eta), mu = F[0], V = varF(mu), r = yi - mu;
           if (fam === 'poisson') ll += wi * (yi * (link === 'log' ? eta : Math.log(mu)) - mu - me.ceLgam(yi + 1));
@@ -21301,7 +21312,8 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       const sol = qr.solve(); if (!sol || !sol.b || sol.b.some(v => !Number.isFinite(v))) break; b = Float64Array.from(sol.b);
       for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < k; j++) t += X[i][j] * b[j]; eta[i] = t; }
     }
-    const f = this.ceGlmF(D, fam, link, pw, nt, off, false, k0), r = this.ceNewton(f, b, 300);
+    const f = this.ceGlmF(D, fam, link, pw, nt, off, false, k0); if (fam === 'binomial') { const z = new Float64Array(k), l = f(b, false).ll; if (!(l >= f(z, false).ll)) b = z; }   // a start worse than 0 (a large offset)
+    const r = this.ceNewton(f, b, 300);
     return { b: r.th, ll: r.ll, H: r.H, g: r.g, conv: r.conv, f };
   }
   ceQnorm(p) { // the normal quantile (Acklam's algorithm, refined by one Halley step)
@@ -21605,8 +21617,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     const N = D.w && sp.wt === 'fw' ? D.w.reduce((t, v) => t + v, 0) : D.y.length, k = D.est.length;
     // the constant-only model, for the LR test and pseudo R2
     const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w }, f0 = nocons ? null : this.ceGlmFit(D0, fam, link, null, null, offR, 0);
-    const scores = D.X.map((x, i) => { const F = this.ceLinkF(link)(D.X[i].reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0)), wi = D.w ? D.w[i] : 1;
-      const r = fam === 'binomial' ? (D.y[i] / Math.max(1e-300, F[0]) - (1 - D.y[i]) / Math.max(1e-300, 1 - F[0])) * F[1] : D.y[i] - F[0]; return Float64Array.from(x, v => v * wi * r); });
+    const scores = D.X.map((x, i) => { const eta = D.X[i].reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), wi = D.w ? D.w[i] : 1, r = fam === 'binomial' ? this.ceBinD(link, eta, D.y[i], 1)[0] : D.y[i] - this.ceLinkF(link)(eta)[0]; return Float64Array.from(x, v => v * wi * r); });
     const vc = this.ceVce({ info: fit.H.map(r => Array.from(r, v => -v)), hq: (X, O) => this.ceGlmF({ ...D, X }, fam, link, null, null, offR, false, 0)(O.to(fit.b), true).H.map(r => Array.from(r, v => -v)), scores, sp, D, kind: 'oim', n: N, robFactor: N / (N - 1), clFactor: (Gs) => Gs / (Gs - 1) });
     const M = this.ceMakeE(D, fit.b, vc.V);
     const ll0 = f0 ? f0.ll : NaN;
@@ -21834,7 +21845,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
     if (scO !== undefined) { const t = String(scO).trim().toLowerCase(); phi = t === 'x2' ? X2 / (N - k) : t === 'dev' ? Dv / (N - k) : Number(t); if (!(phi > 0)) throw new Error('scale(' + scO + '): x2, dev or a positive number'); }
     const oimAsked = /^oim$/i.test(String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim()), eimI = irls && !oimAsked;
     const info = (eimI ? this.ceGlmF(D, fam, link, pw, nt, offR, true, k0)(fit.b, true).H : fit.H).map(r => Array.from(r, v => -v / phi));
-    const scores = D.X.map((x, i) => { const eta = x.reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), F = lf(eta), m = nt ? nt[i] : 1, mu = (fam === 'binomial' ? m : 1) * F[0], d = (fam === 'binomial' ? m : 1) * F[1], wi = D.w ? D.w[i] : 1, r = wi * (D.y[i] - mu) * d / this.ceVarF(ef, mu, m) / phi; return Float64Array.from(x, v => v * r); });
+    const scores = D.X.map((x, i) => { const eta = x.reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), F = lf(eta), m = nt ? nt[i] : 1, mu = (fam === 'binomial' ? m : 1) * F[0], d = (fam === 'binomial' ? m : 1) * F[1], wi = D.w ? D.w[i] : 1, r = wi * (fam === 'binomial' ? this.ceBinD(link, eta, D.y[i], m)[0] : (D.y[i] - mu) * d / this.ceVarF(ef, mu, m)) / phi; return Float64Array.from(x, v => v * r); });
     const vc = this.ceVce({ info, hq: (X, O) => this.ceGlmF({ ...D, X }, fam, link, pw, nt, offR, eimI, k0)(O.to(fit.b), true).H.map(r => Array.from(r, v => -v / phi)), scores, sp, D, kind: eimI ? 'eim' : 'oim', n: N, robFactor: N / (N - 1), clFactor: Gs => Gs / (Gs - 1), opgFactor: (N - 1) / N });
     const M = this.ceMakeE(D, fit.b, vc.V);
     let ll; if (fam === 'gaussian') ll = -0.5 * N * (Math.log(2 * Math.PI * Dv / N) + 1); else if (fam === 'gamma') { ll = 0; D.y.forEach((y, i) => { const mu = mus[i], wi = D.w ? D.w[i] : 1; ll += wi * ((1 / phi) * Math.log(y / (mu * phi)) - y / (mu * phi) - Math.log(y) - this.ceLgam(1 / phi)); }); } else if (fam === 'igaussian') { ll = 0; D.y.forEach((y, i) => { const mu = mus[i], wi = D.w ? D.w[i] : 1; ll += wi * (-0.5 * ((y - mu) * (y - mu) / (y * mu * mu * phi) + Math.log(phi * y * y * y) + Math.log(2 * Math.PI))); }); } else ll = fit.ll;
@@ -23644,7 +23655,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
   cvStset(s, w0) {
     const raw = this._raw, ci = this.cxTopComma(s), opt = ci >= 0 ? s.slice(ci + 1) : ''; let body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, '');
     const OL = this.ceOptList(opt), abb = (k, full, min) => full.startsWith(k) && k.length >= min;
-    let wt = '', wv = ''; { const wm = body.match(/\[\s*(\w+)\s*=\s*([^\]]+)\]/); if (wm) { const k = wm[1].toLowerCase(); wt = /^f/.test(k) || k === 'w' || k === 'weight' ? 'fweight' : /^p/.test(k) ? 'pweight' : /^i/.test(k) ? 'iweight' : ''; if (!wt) throw new Error(k + 's not allowed'); wv = this.cxVarFind(wm[2].trim()); if (!wv) throw new Error('variable ' + wm[2].trim() + ' not found'); body = body.replace(wm[0], ' '); } }
+    let wt = '', wv = ''; { const wm = body.match(/\[\s*(\w+)\s*=\s*([^\]]+)\]/); if (wm) { const k = wm[1].toLowerCase(); wt = /^f/.test(k) || k === 'w' || k === 'weight' ? 'fweight' : /^p/.test(k) ? 'pweight' : /^i/.test(k) ? 'iweight' : ''; if (!wt) throw new Error(k + 's not allowed'); wv = this.ceWtVar(wm[2]); body = body.replace(wm[0], ' '); } }
     const inm = this.ceInMask(' ' + body); if (inm) body = (' ' + body).replace(inm.text, ' ');
     let ifs = ''; { const im = body.match(/(?:^|\s+)if\s+(.+)$/); if (im) { ifs = im[1].trim(); body = body.slice(0, im.index); } }
     const toks = body.trim().split(/\s+/).filter(Boolean);
@@ -28909,7 +28920,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }); clearTimeout(to); if (!r.ok) return;
       const j = await r.json();
-      if (j && j.build && this.verNewer(j.build, '2026-12-27.161') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
+      if (j && j.build && this.verNewer(j.build, '2026-12-28.162') && this._verDismiss !== j.build) this.setState({ newVer: { build: String(j.build), note: String(j.note || ''), site: onSite } });
     } catch (e) {} finally { this._vcBusy = false; }
   }
   uxMount() {
@@ -29321,7 +29332,7 @@ const qy = this.cdRq(y), qg = this.cdRq(g); this._ceE.rcode = 'm <- lm('; this._
         ['Copy session log', () => { this.setState(closeMenu); if (!(S.conLog || []).length) { this.flash('The session log is empty — run a command or an analysis first.'); return; } if (out.copyLog) out.copyLog(); }],
         ['Print lab report…', go({ reportMode: true })],
         SEP,
-        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-27.161)', () => { this.setState(closeMenu); this.dlProgram(); }],
+        [this.dlOnSite() ? 'Download program here (one file, works offline)' : 'Get the program from the website (this copy is build 2026-12-28.162)', () => { this.setState(closeMenu); this.dlProgram(); }],
         SEP,
         ['Close dataset', () => { this.setState(closeMenu); if (out.resetAll) out.resetAll(); }],   // build .133: moved here from Settings
       ]],

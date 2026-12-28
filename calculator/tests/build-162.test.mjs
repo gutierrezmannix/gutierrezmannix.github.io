@@ -94,9 +94,20 @@ test('lsens after logit: sensitivity and specificity at each cutoff', async () =
   await ok(c, 'regress y x'); await no(c, 'lsens', /./);
 });
 
+test('a large offset: probabilities of 1 to sixteen digits, as R finds them with the exact logarithms', async () => {
+  const c = await fresh(); await ok(c, 'generate double o = 5 + 3*x'); const F = [];
+  for (const m of ['cloglog b x q, offset(o)', 'probit b x q, offset(o)', 'logit b x q, offset(o)']) for (const v of ['', ' vce(robust)']) { await ok(c, m + v); F.push([await val(c, 'e(ll)'), await val(c, '_b[x]'), await val(c, '_se[x]'), await val(c, '_se[_cons]')]); }
+  const glm = async l => { await ok(c, 'glm b x q, offset(o) family(binomial) link(' + l + ') vce(robust)'); return [await val(c, 'e(ll)'), await val(c, '_b[x]'), await val(c, '_se[x]'), await val(c, '_se[_cons]')]; };
+  const R = [[-107.747504931, -2.759322136, 0.117128197, 0.122587644, 0.113895407, 0.123172353], [-107.785592346, -2.7962024876, 0.1000491843, 0.1008776882, 0.0980885993, 0.1012857231], [-107.783267611, -2.673910475, 0.161082604, 0.162566607, 0.157005761, 0.163295305]], at = (q, rob) => [q[0], q[1], q[rob ? 4 : 2], q[rob ? 5 : 3]];
+  R.forEach((q, j) => [0, 1].forEach(rob => F[2 * j + rob].forEach((v, k) => near(v, at(q, rob)[k], 1e-6, j + ' ' + rob + ' ' + k)))); (await glm('cloglog')).forEach((v, k) => near(v, at(R[0], 1)[k], 1e-6, 'glm ' + k));
+});
+test('zip and zinb when the inflation part runs off to infinity: the point where Stata stops, not a refusal', async () => {
+  const c = await fresh(), o = await ok(c, 'zinb cnt x, inflate(q)');   // the largest q alone tells a zero apart
+  for (const v of ['-231.5576', '.2057647', '.0839567', '.1381831', '-1.145162', '.4581956']) assert.ok(o.includes(v), v + '\n' + o);
+  const m = o.match(/\n +q \| +(\S+) +(\S+) /); assert.ok(Number(m[1]) > 30 && Number(m[2]) > 300, m[0]);
+});
 test('what the new models refuse says why, and nothing is run', async () => {
-  const c = await fresh(); await no(c, 'zinb cnt x, inflate(q)', /^convergence not achieved/);   // the largest q alone tells a zero apart: R's optimum runs away too
- 
+  const c = await fresh(); await no(c, 'zip cnt x [fw=q*2], inflate(q)', /a weight is one variable here, not an expression\. Make it first: {2}generate double wt = q\*2/);
   for (const [s, re] of [['zip cnt x', /option inflate\(\) required/], ['zip y x, inflate(q)', /must be a count/], ['zip cnt x, inflate(q) or', /option or is not available with zip/], ['truncreg y x, ll(100)', /^no observations/], ['truncreg y x, ll(3) ul(2)', /ll\(\) > ul\(\) not allowed/], ['cloglog g x', /outcome does not vary/], ['ivprobit b x', /needs the endogenous predictors and their instruments/], ['ivprobit b x (q z1 = z2)', /equation not identified/], ['ivprobit b x (q = z1), twostep vce(robust)', /may not be combined with twostep/],
     ['ivtobit y x (q = z1)', /must specify at least one of ll\(\) or ul\(\)/], ['ivtobit y x (q = z1), ll(100)', /no uncensored observations/], ['svy: tobit y x, ll(2)', /data not set up for svy/]]) await no(c, s, re);
   await ok(c, 'svyset sch [pw=w]'); await no(c, 'svy: ivprobit b x (q = z1), twostep', /twostep is not allowed with the svy prefix/); await no(c, 'svy: mixed y x || sch:', /mixed is not supported by svy/); await no(c, 'svy: melogit b x || sch:', /mlogit, tobit, truncreg, zip/);

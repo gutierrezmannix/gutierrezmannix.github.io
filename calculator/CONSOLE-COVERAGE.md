@@ -270,5 +270,8 @@ that would change the numbers: `lowess, logit`/`adjust`, `kdensity, at()`/`stude
     `regress` with `[iw=]`, `ci means` with weights, and base categories that predict perfectly are new. The pack also holds Stata's output for the next commands: `test`, `margins` and `predict` after `mixed` and `melogit`,
     `median`, `signtest`, `sktest`, `centile`, `prtest a == b`, `esize`, `cloglog`, `truncreg`, `ivprobit`, `ivtobit` (`CONSOLE.md`, `VALIDATION.md`).
 
-Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `mixed`, `melogit` and `sem`; `centile`,
-`sktest`, `median`, `signtest`; `prtest a == b`; `estat esize`; `histogram, by()`; `matrix` and `program define`.
+14. **Build .162, done:** the commands part 8 had asked about in advance: `test`, `margins`, `predict` and `estat icc` after `mixed`, `melogit` and `mepoisson`; `median`, `signtest`, `sktest`, `centile`, `prtest a == b`, `esize`, `estat esize`,
+    `nlcom`, `contract`, `estat summarize`, `estat vce`, `lsens`; `cloglog`, `truncreg`, `ivprobit`, `ivtobit`, `zip` and `zinb` with their options, and `svy:` before them. 481 of the 518 steps of part 8 agree in every number and line, and none is
+    refused any more (`CONSOLE.md`, `VALIDATION.md`).
+
+Gaps that courses would notice, for a later build: `predict`, `test`, `margins` after `sem`; a second level in `mixed`; `vce(robust)` with `mixed`; `meologit`; `histogram, by()`; `matrix` and `program define`.

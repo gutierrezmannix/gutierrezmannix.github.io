@@ -11,6 +11,52 @@
     "stset t1, failure(died) id(id)",
     "stcox age posttran surg year"
   ],
-  "status": "gap",
-  "note": "From build .123 stcox uses Breslow ties and streg the PH metric by default, as Stata; what remains is below. Console gap: stset id() (multiple-record data) is refused Stata: 103 subjects, 172 obs, 75 failures, log likelihood -289.53378, LR chi2(4) = 17.56."
+  "status": "ok",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "No. of subjects": "103",
+        "Number of obs": "172",
+        "No. of failures": "75",
+        "Time at risk": "31,938.1",
+        "LR chi2(4)": "17.56",
+        "Log likelihood": "-289.53378"
+      },
+      "rows": {
+        "age": [
+          "1.030224",
+          ".0143201",
+          "2.14",
+          "0.032",
+          "1.002536",
+          "1.058677"
+        ],
+        "posttran": [
+          ".9787243",
+          ".3032597",
+          "-0.07",
+          "0.945",
+          ".5332291",
+          "1.796416"
+        ],
+        "surgery": [
+          ".3738278",
+          ".163204",
+          "-2.25",
+          "0.024",
+          ".1588759",
+          ".8796"
+        ],
+        "year": [
+          ".8873107",
+          ".059808",
+          "-1.77",
+          "0.076",
+          ".7775022",
+          "1.012628"
+        ]
+      }
+    }
+  ]
 }

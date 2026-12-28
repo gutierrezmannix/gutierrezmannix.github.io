@@ -59,7 +59,7 @@
   cvStset(s, w0) {
     const raw = this._raw, ci = this.cxTopComma(s), opt = ci >= 0 ? s.slice(ci + 1) : ''; let body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, '');
     const OL = this.ceOptList(opt), abb = (k, full, min) => full.startsWith(k) && k.length >= min;
-    let wt = '', wv = ''; { const wm = body.match(/\[\s*(\w+)\s*=\s*([^\]]+)\]/); if (wm) { const k = wm[1].toLowerCase(); wt = /^f/.test(k) || k === 'w' || k === 'weight' ? 'fweight' : /^p/.test(k) ? 'pweight' : /^i/.test(k) ? 'iweight' : ''; if (!wt) throw new Error(k + 's not allowed'); wv = this.cxVarFind(wm[2].trim()); if (!wv) throw new Error('variable ' + wm[2].trim() + ' not found'); body = body.replace(wm[0], ' '); } }
+    let wt = '', wv = ''; { const wm = body.match(/\[\s*(\w+)\s*=\s*([^\]]+)\]/); if (wm) { const k = wm[1].toLowerCase(); wt = /^f/.test(k) || k === 'w' || k === 'weight' ? 'fweight' : /^p/.test(k) ? 'pweight' : /^i/.test(k) ? 'iweight' : ''; if (!wt) throw new Error(k + 's not allowed'); wv = this.ceWtVar(wm[2]); body = body.replace(wm[0], ' '); } }
     const inm = this.ceInMask(' ' + body); if (inm) body = (' ' + body).replace(inm.text, ' ');
     let ifs = ''; { const im = body.match(/(?:^|\s+)if\s+(.+)$/); if (im) { ifs = im[1].trim(); body = body.slice(0, im.index); } }
     const toks = body.trim().split(/\s+/).filter(Boolean);

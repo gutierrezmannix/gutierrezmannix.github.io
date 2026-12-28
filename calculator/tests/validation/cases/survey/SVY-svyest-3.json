@@ -11,6 +11,52 @@
     "svyset psu [pweight=finalwgt], strata(strata)",
     "svy, subpop(female): logistic highbp height weight age"
   ],
-  "status": "gap",
-  "note": "From build .132 the svy prefix with options (svy, subpop(female): …) is refused with a message that names the Tests-page route; before, svy, subpop(): mean / total / proportion ran without the option and printed the whole sample's estimate. Earlier: Console gap: the svy prefix with options ('svy, subpop(female):') is refused ('\"svy\" is not a Stata command this calculator runs'); the subpopulation is available only through the IF bar / subgroup on the Tests pages. Stata: Subpop. no. obs 5,436, F(3, 29) = 227.53; OR height .9630557 (.0074892), weight 1.053197 (.003579), age 1.066112 (.0034457), _cons .3372393 (.4045108)."
+  "status": "ok",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "10,351",
+        "Population size": "117,157,513",
+        "Subpop. no. obs": "5,436",
+        "Subpop. size": "60,998,033",
+        "Design df": "31",
+        "F(3, 29)": "227.53"
+      },
+      "rows": {
+        "height": [
+          ".9630557",
+          ".0074892",
+          "-4.84",
+          "0.000",
+          ".9479018",
+          ".9784518"
+        ],
+        "weight": [
+          "1.053197",
+          ".003579",
+          "15.25",
+          "0.000",
+          "1.045923",
+          "1.060522"
+        ],
+        "age": [
+          "1.066112",
+          ".0034457",
+          "19.81",
+          "0.000",
+          "1.059107",
+          "1.073163"
+        ],
+        "_cons": [
+          ".3372393",
+          ".4045108",
+          "-0.91",
+          "0.372",
+          ".029208",
+          "3.893807"
+        ]
+      }
+    }
+  ]
 }

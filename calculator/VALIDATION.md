@@ -1,4 +1,4 @@
-# How the calculator's numbers are checked — build .152
+# How the calculator's numbers are checked — build .162
 
 A statistics program is trustworthy when its results match answers fixed in advance by someone else. The calculator
 is checked against six kinds of outside answers. Each check runs automatically with the tests, so a change that
@@ -8,7 +8,7 @@ breaks a result is caught before it is published.
 |---|---|---|---|
 | 1. Distributions | 1,227 values computed to 40+ digits (mpmath) | every p-value, critical value and confidence interval | 10.5–15 correct digits |
 | 2. NIST StRD | values certified to 15 digits by the U.S. National Institute of Standards and Technology | descriptives, ANOVA, linear regression | at the level of R, ahead on several datasets |
-| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 229 of 231 runnable examples match every printed number (8,758 numbers); 2 differ by design; 81 need commands not available yet |
+| 3. Stata manuals | the numbers printed in the worked examples of the Stata 19 manuals, run with the same commands on the same data | tests, regression models and their post-estimation (test, predict, margins, estat ic), mixed, panel, survival, survey | 304 of 306 runnable examples match every printed number (11,540 numbers); 2 differ by design; 81 need commands not available yet |
 | 4. SEM | Stata's [SEM] examples, the fully converged solution and lavaan | the SEM page | all 6 runnable examples match every printed number (545); 10⁻¹¹ from the exact solution |
 | 5. Wild cluster bootstrap | every bootstrap sample refitted by brute force in R, and fwildclusterboot (boottest's R port) | Regression → Checks → Robustness; `boottest`, `wildbootstrap` | p-values equal (same count of draws), intervals to 10⁻⁷; exact under enumeration |
 | 6. Stata 19 itself | the same 715 commands run in a licensed Stata 19 (four runs), every printed number and every stored result kept | every validation case, the SEM examples, the robustness cases, the regression diagnostics and the time-series commands | 10,730 of 11,209 printed numbers match to Stata's last digit (build .138); the other 479 are explained (float storage, convergence tolerance); boottest's t and p equal (all sign patterns); 3 bugs found and fixed |
@@ -85,14 +85,14 @@ in the calculator's console, as a student would, and compares every number print
 
 | Area | Manual | Cases | Match every number | Known difference | Not available yet | Numbers checked |
 |---|---|---|---|---|---|---|
-| Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, signrank, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion, permute | 102 | 75 | – | 27 | 1,544 |
-| Regression models and post-estimation | [R] regress and postestimation, ivregress and postestimation, tobit, logistic, logit and postestimation (estat classification, gof, lroc), probit, oprobit, mlogit, poisson, nbreg, tpoisson, tnbreg, zip, zinb, glm, hausman, margins, margins with contrasts, test, lincom, estat ic, regression diagnostics, roctab, brier; [MV] cluster generate | 103 | 97 | 2 | 4 | 4,044 |
-| Mixed models | [ME] mixed, melogit | 20 | 6 | – | 14 | 215 |
+| Tests and descriptives | [R] ttest, ci, prtest, bitest, ranksum, median, signrank, signtest, sktest, swilk, centile, esize, kwallis, oneway, anova, correlate, tabulate, summarize, tabstat, mean, proportion, permute | 109 | 86 | – | 23 | 1,749 |
+| Regression models and post-estimation | [R] regress and postestimation, ivregress and postestimation, ivprobit, ivtobit, tobit, truncreg, logistic, logit and postestimation (estat classification, gof, lroc, lsens), probit, cloglog, oprobit, mlogit, poisson, nbreg, tpoisson, tnbreg, zip, zinb, glm, hausman, margins, margins with contrasts, test, lincom, nlcom, estat esize and summarize, estat ic, regression diagnostics, roctab, brier; [MV] cluster generate | 115 | 110 | 2 | 3 | 4,669 |
+| Mixed models | [ME] mixed, melogit, mepoisson and their postestimation | 24 | 10 | – | 14 | 366 |
 | Panel data | [XT] xtreg, xtsum, xttab, xttrans, xtdescribe, xtpcse, xtgls, xtlogit, xtprobit, xtpoisson, xtgee and their postestimation; [R] clogit, hausman | 59 | 58 | – | 1 | 3,120 |
-| Survival | [ST] stset, sts, stcox, streg | 31 | 13 | – | 18 | 491 |
-| Survey | [SVY] svyset, svy estimation | 11 | 7 | – | 4 | 314 |
-| Data management | [D] expand, clonevar | 2 | 2 | – | – | 18 |
-| **Total** | | **328** | **258** | **2** | **68** | **9,746** |
+| Survival | [ST] stset, sts, stcox, streg | 31 | 28 | – | 3 | 1,242 |
+| Survey | [SVY] svyset, svy estimation | 11 | 8 | – | 3 | 344 |
+| Data management | [D] expand, clonevar, contract | 4 | 4 | – | – | 50 |
+| **Total** | | **353** | **304** | **2** | **47** | **11,540** |
 
 "Numbers checked" counts the numbers in the cases that match; the two known differences add 82 more, of which
 only the sums of squares differ (from the 8th digit). No case fails without an explanation.
@@ -261,6 +261,36 @@ The standard errors of `melogit` and `mepoisson` come from wide, extrapolated di
 steps left rounding noise in the sixth digit. The case in part 5 now agrees with Stata in every digit, and with a
 computation in 40-digit arithmetic.
 
+### Build .162: the commands after `mixed` and `melogit`, and the new tests and models
+
+Part 8 of the check pack had asked Stata 19 about these commands in advance (the `S8-next` cases, 65 steps). They were built against its output, and then checked in three more ways.
+
+| All 518 steps of part 8 | Build .161 | Build .162 |
+|---|---|---|
+| Steps that agree in every number and line | 429 | 481 |
+| Steps refused here that Stata runs | 60 | 0 |
+| Lines laid out or worded differently | 16 | 7 |
+
+The 37 steps that are left differ in the last digits, or in the noise around a variance (or an alpha) of 0; each has its reason in `known-differences.json`.
+
+- **The manuals.** 25 new cases: [R] centile, cloglog, esize, ivprobit, ivtobit, lsens, nlcom, estat summarize, sktest, swilk, truncreg, zip, zinb; [D] contract; [ME] mixed, melogit and mepoisson with their
+  postestimation. Where Stata stopped a step before the maximum the case also holds the value R finds (`converged`), and the calculator must give that one.
+- **21 old gaps closed.** The examples filed as "not available yet" were tried again. Four of them are the new commands (`median`, `signtest`, `prtest a == b`, `estat esize`). The other 17 had been running since the builds that brought survival-time data, `svy, subpop():` and
+  `table` to the console, but their cases held no numbers to compare, so nobody had noticed. They hold the manual's numbers now, 812 of them, and all agree: `stcox` with records per subject, `tvc()`, `strata()` and robust errors; `streg` with `ancillary()`, `strata()` and the
+  generalized gamma; `sts list` and `sts test` with their options; `svy, subpop(): logistic`; `margins, asbalanced` after `anova`. 54 examples are still not available.
+- **R.** The logged code of all commands was run again in R (3,906 steps, `tests/r-code`). The cases X-me-1 to X-me-3, X-nt-1 to X-nt-3 and X-lm-1 to X-lm-7 are new: of the 2,900 numbers the calculator prints in them, R prints all but a few (population sizes, numbers of the size 1e-16, and the case below).
+- **A calculation of its own.** For made-up data the likelihood of each new model was written out and maximized in R with Newton steps; the calculator agrees in six or seven digits (`tests/build-162.test.mjs`).
+
+**What was learned about Stata.** `melogit` and `mepoisson` average over the random intercept with 7 points, placed anew for each group after each step. Stata takes the derivatives of the log likelihood with these points held still. With enough points that makes no difference; with
+strong group effects it does: on the toenail data of the manual, with 30 points, the standard error of `treatment` is .5802 this way, as Stata prints, and .5844 when the points move along. The console and the R code follow Stata. The page in the Tests menu keeps R's Laplace approximation, as its code says (`intmethod(laplace)`).
+
+**Two corrections to earlier builds.** `swilk`: the difference of 3e-6 that build .161 explained by the algorithm came from equal values in the data. Stata gives them the average of their weights, `shapiro.test` does not; now both are available (`noties`).
+And the R code of `logit, vce(opg)` had a factor (N − 1)/N that does not belong there.
+
+**Not compared with a run of Stata yet:** `estat sd` after `melogit`; the contrast table after `melogit` and `mepoisson`; the note under `centile` when a limit is the smallest or largest value; `sktest, noadjust`; `estat esize` when a limit falls below 0; `estat vce` after models with several equations;
+`swilk` with fewer than 12 values; `ivprobit` and `ivtobit` with several endogenous predictors, and `first`; the `svy:` versions of the new models except `svy: tobit`. When alpha of `zinb` goes to 0, `/lnalpha` is where the search stops, in Stata as here, and the two places differ.
+These are the questions for a next check pack.
+
 ### Build .161: part 8 in Stata 19
 
 Part 8 (`gm26_certify_part8.do`) was run in Stata 19 on 27 December 2026: 43 cases, 518 steps, on the examples of the manuals and on invented data. It asked about everything that was new in builds .159 and .160.
@@ -281,9 +311,9 @@ The differences that are left are listed in `known-differences.json` (`part8`), 
 
 - `tobit` and four other models: Stata stops a little before the maximum. The pack asked for `tobit` again with strict limits (`nrtolerance(1e-12) tolerance(1e-12)`), and Stata then prints the calculator's numbers;
 - digits from the 12th on of stored results, and `r(area)` of `lroc`, which Stata keeps in single precision;
-- `swilk`: Stata's W differs from that of the calculator and of R's `shapiro.test` by 3e-6, so the p-value differs in the fourth decimal;
+- `swilk`: Stata's W differs from that of R's `shapiro.test` by 3e-6, so the p-value differs in the fourth decimal (equal values in the data; corrected in build .162);
 - a group variance of 0 in `mixed` and `melogit`, where each program prints what is left when its search stops;
-- commands that are not available yet: `truncreg`, `contract`, `nlcom`, `estat summarize`, `lsens`, and those of the `S8-next` cases.
+- commands that were not available yet: `truncreg`, `contract`, `nlcom`, `estat summarize`, `lsens`, and those of the `S8-next` cases (they came in build .162).
 
 **Checked in R too.** 611 steps of logged R code in 56 cases were run in R for this build: all run, and R prints 95% of the numbers the calculator prints. `X-iv-7`, `X-lab-1`, `X-perf-1` and `X-w-9` in `tests/r-code/cases.json` are new: iterated,
 centred and autocorrelation-robust GMM, conditions on repeated labels, base categories that predict perfectly, and importance weights.

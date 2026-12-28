@@ -1002,11 +1002,13 @@
   // ---------- the models fitted in the console ----------
   // an option by Stata's abbreviation rule: the typed name is a prefix of the full one, at least min letters long
   ceOptGet(OL, full, min) { const o = OL.find(q => full.startsWith(q.k) && q.k.length >= (min || full.length)); return o ? o.v : undefined; }
+  // the variable of a weight; Stata also takes an expression there, [pw=1/p]
+  ceWtVar(x) { const v = x.trim(), f = this.cxVarFind(v); if (f) return f; throw new Error(/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(v) ? 'variable ' + v + ' not found' : 'a weight is one variable here, not an expression. Make it first:  generate double wt = ' + v + '  and then type the weight as  wt'); }
   ceSpecOf(s) {
     let body = s.replace(/^\S+/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
     const inm = this.ceInMask(body); if (inm) body = body.replace(inm.text, ' ');
     let wt = '', wv = ''; const wm = body.match(/\[\s*(pw|aw|fw|iw|pweight|aweight|fweight|iweight|w|weight)\s*=\s*([^\]]+)\]/i);
-    if (wm) { wt = /^w(eight)?$/i.test(wm[1]) ? '' : wm[1].slice(0, 1).toLowerCase() + 'w'; wv = this.cxVarFind(wm[2].trim()); if (!wv) throw new Error('variable ' + wm[2].trim() + ' not found'); body = body.replace(wm[0], ' '); }
+    if (wm) { wt = /^w(eight)?$/i.test(wm[1]) ? '' : wm[1].slice(0, 1).toLowerCase() + 'w'; wv = this.ceWtVar(wm[2]); body = body.replace(wm[0], ' '); }
     let ifs = ''; const im = body.match(/(?:^|\s+)if\s+(.+)$/); if (im) { ifs = im[1]; body = body.slice(0, im.index); }
     if (/(^|\s)(if|in)\s*$/.test(body) || /[\[\]]/.test(body)) throw new Error('invalid syntax' + (/[\[\]]/.test(body) ? '\n(a weight is written  [aw = w])' : ''));   // build .155: an if, an in or a weight with nothing in it
     if (this.ctExpand) body = this.ctExpand(body);   // build .134: L(1/3).x, L.(x z)
@@ -1153,10 +1155,18 @@
   // ln p and ln(1 - p) of a binary model's link, kept accurate in the tails
   ceLogP(link, eta) {
     if (link === 'logit') return [-Math.log1p(Math.exp(-eta)), -Math.log1p(Math.exp(eta))];
-    if (link === 'probit') return [this.ceLnPhi(eta), this.ceLnPhi(-eta)];
-    if (link === 'cloglog') { const ee = Math.exp(eta); return [Math.log(-Math.expm1(-ee)), -ee]; }
-    if (link === 'loglog') { const ee = Math.exp(-eta); return [-ee, Math.log(-Math.expm1(-ee))]; }
+    if (link === 'probit') return [this.tbLnPhi(eta), this.tbLnPhi(-eta)];
+    if (link === 'cloglog') { const ee = Math.exp(Math.min(700, eta)); return [ee < 1e-12 ? eta : Math.log(-Math.expm1(-ee)), -ee]; }
+    if (link === 'loglog') { const q = this.ceLogP('cloglog', -eta); return [q[1], q[0]]; }
     const p = this.ceLinkF(link)(eta)[0]; return [Math.log(p), Math.log1p(-p)];
+  }
+  // the first and second derivatives, by the predictor, of y ln p + (m - y) ln(1 - p), and minus the expected information: exact in the tails, where p is
+  // 1 to sixteen digits (build .162: a large offset with cloglog). r = c / (e^c - 1) with c = e^eta
+  ceBinD(link, eta, y, m) {
+    if (link === 'loglog') { const q = this.ceBinD('cloglog', -eta, m - y, m); return [-q[0], q[1], q[2]]; }
+    if (link === 'cloglog') { const c = Math.exp(Math.min(700, eta)), r = c < 1e-12 ? 1 : c / Math.expm1(c); return [y * r - (m - y) * c, y * r * (1 - c - r) - (m - y) * c, -m * c * r]; }
+    if (link === 'logit') { const p = 1 / (1 + Math.exp(-eta)), q = 1 / (1 + Math.exp(eta)); return [y * q - (m - y) * p, -m * p * q, -m * p * q]; }
+    const R = z => { const l = this.tbLnPhi(z); return Math.exp(-0.5 * z * z - 0.9189385332046728 - l); }, a = R(eta), b = R(-eta); return [y * a - (m - y) * b, -y * a * (eta + a) - (m - y) * b * (b - eta), -m * a * b];
   }
   // a generalized linear model's log likelihood, score and observed (or expected) information at θ
   ceGlmF(D, fam, link, pw, nt, off, eim, k0) {
@@ -1169,10 +1179,9 @@
         const x = X[i]; let eta = off ? off[i] : 0; for (let j = 0; j < k; j++) eta += x[j] * th[j];
         const wi = w ? w[i] : 1, yi = y[i]; let s, h;
         if (fam === 'binomial') {
-          const m = nt ? nt[i] : 1, F = lf(eta), p = Math.min(1 - 1e-16, Math.max(1e-300, F[0])), lp = me.ceLogP(link, eta);
+          const m = nt ? nt[i] : 1, lp = me.ceLogP(link, eta);
           ll += wi * ((m > 1 ? me.ceLgam(m + 1) - me.ceLgam(yi + 1) - me.ceLgam(m - yi + 1) : 0) + (yi > 0 ? yi * lp[0] : 0) + (m - yi > 0 ? (m - yi) * lp[1] : 0));
-          const a = yi / p - (m - yi) / (1 - p), b2 = -yi / (p * p) - (m - yi) / ((1 - p) * (1 - p));
-          s = wi * a * F[1]; h = eim ? -wi * m * F[1] * F[1] / (p * (1 - p)) : wi * (b2 * F[1] * F[1] + a * F[2]);
+          const d = me.ceBinD(link, eta, yi, m); s = wi * d[0]; h = wi * d[eim ? 2 : 1];
         } else {
           const F = lf(eta), mu = F[0], V = varF(mu), r = yi - mu;
           if (fam === 'poisson') ll += wi * (yi * (link === 'log' ? eta : Math.log(mu)) - mu - me.ceLgam(yi + 1));
@@ -1204,7 +1213,8 @@
       const sol = qr.solve(); if (!sol || !sol.b || sol.b.some(v => !Number.isFinite(v))) break; b = Float64Array.from(sol.b);
       for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < k; j++) t += X[i][j] * b[j]; eta[i] = t; }
     }
-    const f = this.ceGlmF(D, fam, link, pw, nt, off, false, k0), r = this.ceNewton(f, b, 300);
+    const f = this.ceGlmF(D, fam, link, pw, nt, off, false, k0); if (fam === 'binomial') { const z = new Float64Array(k), l = f(b, false).ll; if (!(l >= f(z, false).ll)) b = z; }   // a start worse than 0 (a large offset)
+    const r = this.ceNewton(f, b, 300);
     return { b: r.th, ll: r.ll, H: r.H, g: r.g, conv: r.conv, f };
   }
   ceQnorm(p) { // the normal quantile (Acklam's algorithm, refined by one Halley step)
@@ -1508,8 +1518,7 @@
     const N = D.w && sp.wt === 'fw' ? D.w.reduce((t, v) => t + v, 0) : D.y.length, k = D.est.length;
     // the constant-only model, for the LR test and pseudo R2
     const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w }, f0 = nocons ? null : this.ceGlmFit(D0, fam, link, null, null, offR, 0);
-    const scores = D.X.map((x, i) => { const F = this.ceLinkF(link)(D.X[i].reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0)), wi = D.w ? D.w[i] : 1;
-      const r = fam === 'binomial' ? (D.y[i] / Math.max(1e-300, F[0]) - (1 - D.y[i]) / Math.max(1e-300, 1 - F[0])) * F[1] : D.y[i] - F[0]; return Float64Array.from(x, v => v * wi * r); });
+    const scores = D.X.map((x, i) => { const eta = D.X[i].reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), wi = D.w ? D.w[i] : 1, r = fam === 'binomial' ? this.ceBinD(link, eta, D.y[i], 1)[0] : D.y[i] - this.ceLinkF(link)(eta)[0]; return Float64Array.from(x, v => v * wi * r); });
     const vc = this.ceVce({ info: fit.H.map(r => Array.from(r, v => -v)), hq: (X, O) => this.ceGlmF({ ...D, X }, fam, link, null, null, offR, false, 0)(O.to(fit.b), true).H.map(r => Array.from(r, v => -v)), scores, sp, D, kind: 'oim', n: N, robFactor: N / (N - 1), clFactor: (Gs) => Gs / (Gs - 1) });
     const M = this.ceMakeE(D, fit.b, vc.V);
     const ll0 = f0 ? f0.ll : NaN;
@@ -1737,7 +1746,7 @@
     if (scO !== undefined) { const t = String(scO).trim().toLowerCase(); phi = t === 'x2' ? X2 / (N - k) : t === 'dev' ? Dv / (N - k) : Number(t); if (!(phi > 0)) throw new Error('scale(' + scO + '): x2, dev or a positive number'); }
     const oimAsked = /^oim$/i.test(String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim()), eimI = irls && !oimAsked;
     const info = (eimI ? this.ceGlmF(D, fam, link, pw, nt, offR, true, k0)(fit.b, true).H : fit.H).map(r => Array.from(r, v => -v / phi));
-    const scores = D.X.map((x, i) => { const eta = x.reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), F = lf(eta), m = nt ? nt[i] : 1, mu = (fam === 'binomial' ? m : 1) * F[0], d = (fam === 'binomial' ? m : 1) * F[1], wi = D.w ? D.w[i] : 1, r = wi * (D.y[i] - mu) * d / this.ceVarF(ef, mu, m) / phi; return Float64Array.from(x, v => v * r); });
+    const scores = D.X.map((x, i) => { const eta = x.reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), F = lf(eta), m = nt ? nt[i] : 1, mu = (fam === 'binomial' ? m : 1) * F[0], d = (fam === 'binomial' ? m : 1) * F[1], wi = D.w ? D.w[i] : 1, r = wi * (fam === 'binomial' ? this.ceBinD(link, eta, D.y[i], m)[0] : (D.y[i] - mu) * d / this.ceVarF(ef, mu, m)) / phi; return Float64Array.from(x, v => v * r); });
     const vc = this.ceVce({ info, hq: (X, O) => this.ceGlmF({ ...D, X }, fam, link, pw, nt, offR, eimI, k0)(O.to(fit.b), true).H.map(r => Array.from(r, v => -v / phi)), scores, sp, D, kind: eimI ? 'eim' : 'oim', n: N, robFactor: N / (N - 1), clFactor: Gs => Gs / (Gs - 1), opgFactor: (N - 1) / N });
     const M = this.ceMakeE(D, fit.b, vc.V);
     let ll; if (fam === 'gaussian') ll = -0.5 * N * (Math.log(2 * Math.PI * Dv / N) + 1); else if (fam === 'gamma') { ll = 0; D.y.forEach((y, i) => { const mu = mus[i], wi = D.w ? D.w[i] : 1; ll += wi * ((1 / phi) * Math.log(y / (mu * phi)) - y / (mu * phi) - Math.log(y) - this.ceLgam(1 / phi)); }); } else if (fam === 'igaussian') { ll = 0; D.y.forEach((y, i) => { const mu = mus[i], wi = D.w ? D.w[i] : 1; ll += wi * (-0.5 * ((y - mu) * (y - mu) / (y * mu * mu * phi) + Math.log(phi * y * y * y) + Math.log(2 * Math.PI))); }); } else ll = fit.ll;
