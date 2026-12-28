@@ -132,7 +132,7 @@
     if (e.xl) return this.xlEres(e);   // build .155: src/console-xtl.js
     if (e.xe) return Object.assign({}, e.xe.num);   // build .155: xtpcse and xtgls keep the numbers their manual entries list (src/console-xtd.js)
     const o = { N: e.N }, cons = (e.cols || []).some(c => c.parts && !c.parts.length && !c.omit), put = (k, v) => { if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; };
-    if (e.eres) { delete o.N; Object.entries(e.eres()).forEach(([k, v]) => { if (k === 'df_r' && e.cmd === 'ivregress') o[k] = v; else put(k, v); }); if (e.svy) { ['ll', 'll_0', 'r2_p', 'chi2', 'p'].forEach(k => delete o[k]); put('df_r', e.df_r); put('F', e.F); Object.entries({ N_strata: e.svyD.L, N_psu: e.svyD.nP, N_pop: e.svyD.pop }).forEach(([k, v]) => put(k, v)); } return o; }   // build .155: a model that lists its own e() (xtreg)
+    if (e.eres) { delete o.N; Object.entries(e.eres()).forEach(([k, v]) => { if (k === 'df_r' && e.cmd === 'ivregress') o[k] = v; else put(k, v); }); if (e.svy) { ['ll', 'll_0', 'r2_p', 'chi2', 'p'].forEach(k => delete o[k]); this.cqSvyE(e, put); } return o; }   // build .155: a model that lists its own e() (xtreg)
     if (e.minimal) { put('ll', e.ll); put('ll_0', e.ll0); put('rank', e.rank); return o; }
     if (e.cmd === 'qreg') { delete o.N; Object.entries({ rank: e.rank, sparsity: e.sparsity, bwidth: e.bwidth, df_m: e.rank - (cons ? 1 : 0), df_r: e.df_r, f_r: 1 / e.sparsity, N: e.N, sum_w: e.N, q_v: e.q_v, q: e.q, sum_rdev: e.sum_rdev, sum_adev: e.sum_adev, convcode: 0, r2_p: 1 - e.sum_adev / e.sum_rdev }).forEach(([k, v]) => put(k, v)); return o; }   // build .154
     if (e.family === 'mlogit') { Object.entries({ rank: e.rank, N: e.N, k: e.cols.length * (e.J - 1) / e.J, ic: e.it, k_dv: 1, converged: 1, rc: 0, ll: e.ll, ll_0: e.ll0, df_m: e.chi2df, chi2: e.chi2, p: this._E.pChi2(e.chi2, e.chi2df), N_cd: 0, ibaseout: e.base + 1, baseout: e.ylev[e.base], k_eq: e.J, k_eq_model: e.J, k_eq_base: e.base + 1, r2_p: 1 - e.ll / e.ll0, k_out: e.J, ...(e.G && e.G.length ? { N_clust: e.G[0] } : {}) }).forEach(([k, v]) => { delete o[k]; put(k, v); }); if (e.svy) { ['ll', 'll_0', 'r2_p', 'chi2', 'p'].forEach(k => delete o[k]); put('df_r', e.df_r); put('F', e.F); if (e.svyD) Object.entries({ N_strata: e.svyD.L, N_psu: e.svyD.nP, N_pop: e.svyD.pop }).forEach(([k, v]) => put(k, v)); } return o; }   // build .154
@@ -144,8 +144,13 @@
     put('ll', e.ll); put('ll_0', e.ll0); put('rank', e.rank); if (e.G && Number.isFinite(e.G[0])) put('N_clust', e.G[0]);
     // build .154: the terms of an anova, and nbreg's alpha and its test
     if (e.aov) e.aov.T.forEach((t, k) => { put('ss_' + (k + 1), t[1]); put('df_' + (k + 1), t[2]); put('F_' + (k + 1), t[3]); });
-    if (o.chi2 !== undefined && o.df_m > 0) put('p', this._E.pChi2(o.chi2, o.df_m)); if (/^(logit|logistic|probit|poisson|nbreg)$/.test(e.cmd) && !e.svy) { const nb = e.cmd === 'nbreg'; put('k', e.cols.length); put('k_eq', nb ? 2 : 1); put('k_dv', 1); put('converged', 1); put('rc', 0); put('k_eq_model', 1); if (nb) { put('rank0', 2); put('k_aux', 1); } } if (Number.isFinite(e.alpha)) put('alpha', e.alpha); if (Number.isFinite(e.ll_c)) { put('ll_c', e.ll_c); put('chi2_c', Math.max(0, 2 * (e.ll - e.ll_c))); }
+    if (o.chi2 !== undefined && o.df_m > 0) put('p', this._E.pChi2(o.chi2, o.df_m)); if (/^(logit|logistic|probit|poisson|nbreg)$/.test(e.cmd) && !e.svy) { const nb = e.cmd === 'nbreg'; put('k', e.cols.length); put('k_eq', nb ? 2 : 1); put('k_dv', 1); put('converged', 1); put('rc', 0); put('k_eq_model', 1); if (nb) { put('rank0', 2); put('k_aux', 1); } } if (e.svy && e.svyD) this.cqSvyE(e, put); if (Number.isFinite(e.alpha)) put('alpha', e.alpha); if (Number.isFinite(e.ll_c)) { put('ll_c', e.ll_c); put('chi2_c', Math.max(0, 2 * (e.ll - e.ll_c))); }
     return o;
+  }
+  // build .163: the survey design in e(), after every svy: model
+  cqSvyE(e, put) {
+    const D = e.svyD, W = Number.isFinite(e.F) && this.ceWaldAll ? this.ceWaldAll(e) : null, q = W ? W.q : 0; put('df_r', e.df_r);
+    Object.entries({ stages: 1, N_strata: D.L, N_psu: D.nP, N_pop: D.pop, ...(Number.isFinite(e.N_sub) && e.N_sub < D.N ? { N_sub: e.N_sub } : {}), F: e.F, p: q > 0 ? this._E.pF(e.F, q, D.df - q + 1) : NaN, census: 0, singleton: 0 }).forEach(([k, v]) => put(k, v));
   }
   cqCoef(ref, se) { let e = null; try { e = this.ceE ? this.ceE() : null; } catch (x) {} if (!e || !e.b || !e.cols) return undefined; const j = this.ceCoefIdx(e, String(ref).trim()); return j < 0 ? undefined : se ? Math.sqrt(e.V[j][j]) : e.b[j]; }
   // build .151: r(), e(), _b[], _se[] and scalars in the expression of generate, replace and egen and in any if, as Stata

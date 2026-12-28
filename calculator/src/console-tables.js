@@ -592,16 +592,18 @@
     let m = null; try { m = this.ceE(); } catch (x) {} if (!m) return {}; if (m.xe) return Object.assign({}, m.xe.mac);   // build .155
     const L = this._ceLast || {}, M = this._lastModel, line = m.cmdline || L.line || (L.kind === 'reg' && M ? M.pre + (m.cmd || L.cmd) + ' ' + M.body + (M.opt ? ', ' + M.opt : '') : ''), o = {}, put = (k, v) => { if (v) o[k] = String(v); };
     const wt = m.w ? /\[\s*(\w+)\s*=\s*([^\]]+)\]/.exec(line) : null, w = () => { if (wt) { put('wtype', ({ p: 'pweight', a: 'aweight', f: 'fweight', i: 'iweight' })[wt[1][0]]); put('wexp', '= ' + wt[2].trim()); } }, rob = /^(robust|cluster|hc)/.test(m.vce || ''), clv = (m.clv || []).join(' ');
+    const sv = () => { const S = this.state; put('prefix', 'svy'); put('cmdname', m.cmd); put('command', line.replace(/^\s*svy\b[^:]*:\s*/i, '')); put('estat_cmd', 'svy_estat'); put('vcetype', 'Linearized'); if (S.weightVar) { put('wtype', 'pweight'); put('wexp', '= ' + S.weightVar); put('wvar', S.weightVar); } put('su1', S.svyPsu); put('strata1', S.svyStrata); };   // build .163
     if (m.xl) return this.xlEmac(m, line);   // build .155: src/console-xtl.js
-    if (m.emac) { Object.entries(m.emac(line)).forEach(([k, v]) => put(k, v)); return o; }   // build .155
+    if (m.emac) { Object.entries(m.emac(line)).forEach(([k, v]) => put(k, v)); if (m.svy && m.svyD) { put('cmdline', /^\s*svy\b/i.test(line) ? line : 'svy: ' + line); put('title', 'Survey: ' + String(o.title || '').replace(/^Survey: /, '')); delete o.chi2type; sv(); } return o; }   // build .155
     { const nz = x => String(x).replace(/^reg\w*/, 'regress').replace(/\s*,\s*/g, ', ').replace(/\s+/g, ' ').trim(), W = this._cwT; put('cmdline', W && nz(W.to) === nz(line) ? W.typed : line); }   // build .155: regress y x* is kept as it was typed
     if (m.cmd === 'anova' && m.aov) {
       put('depvar', m.depvar); put('cmd', 'anova'); put('varnames', [...new Set(m.aov.terms.flat())].join(' ')); w(); put('estat_cmd', 'anova_estat'); for (let k = m.aov.T.length; k; k--) put('term_' + k, m.aov.T[k - 1][0]);
       put('sstype', 'partial'); put('properties', 'b V'); put('predict', 'regres_p'); put('model', 'ols'); return o;
     }
-    if (m.cmd === 'regress') { put('title', m.svy ? 'Survey: Linear regression' : 'Linear regression'); put('marginsok', 'XB default'); put('vce', m.vce); w(); put('depvar', m.depvar); put('cmd', 'regress'); put('properties', 'b V'); put('predict', 'regres_p'); put('model', 'ols'); put('estat_cmd', 'regress_estat'); if (rob) put('vcetype', 'Robust'); put('clustvar', clv); return o; }
+    if (m.cmd === 'regress') { put('title', m.svy ? 'Survey: Linear regression' : 'Linear regression'); put('marginsok', 'XB default'); put('vce', m.vce); w(); put('depvar', m.depvar); put('cmd', 'regress'); put('properties', 'b V'); put('predict', 'regres_p'); put('model', 'ols'); put('estat_cmd', 'regress_estat'); if (rob) put('vcetype', 'Robust'); put('clustvar', clv); if (m.svy && m.svyD) sv(); return o; }
     if (m.cmd === 'nbreg') { put('cmd', 'nbreg'); put('predict', 'nbreg_p'); put('dispers', 'mean'); if (!rob) put('chi2_ct', 'LR'); put('chi2type', rob || m.nocons ? 'Wald' : 'LR'); w(); put('vce', m.vce); put('title', m.title); if (rob) put('vcetype', 'Robust'); put('clustvar', clv); put('depvar', m.depvar); put('properties', 'b V'); return o; }
-    put('cmd', m.cmd); put('title', m.title); w(); put('vce', m.vce); if (rob) put('vcetype', 'Robust'); put('clustvar', clv); put('depvar', m.depvar); if (m.cols) put('properties', 'b V'); return o;
+    if (m.svy && m.svyD) sv();
+    put('cmd', m.cmd); put('title', (m.svy && m.svyD && !/^Survey/.test(m.title || '') ? 'Survey: ' : '') + (m.title || '')); w(); put('vce', m.vce); if (rob) put('vcetype', 'Robust'); put('clustvar', clv); put('depvar', m.depvar); if (m.cols) put('properties', 'b V'); return o;
   }
   tqEreturn(s, e, ok) {
     let m = null; try { m = this.ceE(); } catch (x) {} const reg = m && !m.eres && m.family === 'gaussian' && m.link === 'identity' && m.rss !== undefined, r = {}; let ks = Object.keys(e);

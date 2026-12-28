@@ -56,7 +56,7 @@ test('mixed: a last model like any other, and what predict makes adds up', async
   // a model without groups in the fixed part; typed again; one it does not have
   await ok(c, 'mixed y i.g || sch:'); await ok(c, 'contrast g'); await ok(c, 'pwcompare g'); near(rows(await ok(c, 'margins g'), '2')[0][0], await val(c, '_b[_cons] + _b[2.g]'), 1e-6, 'margins'); assert.match(await ok(c, 'mixed'), /Group variable: sch/);
   await no(c, 'mixed y x || sch: || g:', /second level .* is not available\. Nothing was run\./); await no(c, 'mixed y x || sch: q z1', /one random slope at most/); await no(c, 'mixed y x || sch:, residuals(ar 1)', /option residuals\(\) is not available/); await no(c, 'mixed y x || id:', /too few to tell the random intercepts/); await no(c, 'predict p1 p2, reffects', /incorrect number of new variables/);
-  await no(c, 'melogit b x || sch: q', /melogit b x q \|\| sch: q, covariance\(unstructured\)/);
+  await no(c, 'melogit b x || sch: q x', /one random slope at most/);   // build .163: one random slope is fitted (build-163.test.mjs)
   await ok(c, 'regress y x'); await no(c, 'estat icc', /^requested action not valid after most recent estimation command\n\(estat icc goes after mixed, and after melogit/); await no(c, 'mixed', /last estimates not found/); await no(await fresh(), 'estat sd', /^last estimates not found$/);
 });
 
@@ -73,7 +73,7 @@ test('median, signtest, centile, sktest, esize and prtest of two variables', asy
   await ok(c, 'sktest y'); assert.ok(await val(c, 'r(p_chi2)') > 0.9 || await val(c, 'r(P_chi2)') > 0.9);
   const e = rows(await ok(c, 'esize twosample y, by(b)'), 'Cohen\'s d')[0], ESIZE = [-0.646635086, -0.96512099, -0.32618941]; ESIZE.forEach((v, i) => near(e[i], v, 1e-6, 'esize ' + i));
   await ok(c, 'generate g1 = g == 1'); assert.match(await ok(c, 'prtest b == g1'), /Pr\(\|Z\| > \|z\|\) = 0\.0121/);
-  await no(c, 'median y', /option by\(\) required/); await no(c, 'signtest y', /invalid syntax/); await no(c, 'centile y, centile(105)', /invalid numlist has elements outside of allowed range/); await no(c, 'esize twosample y, by(g)', /more than 2 groups found, only 2 allowed/); await no(c, 'sktest y in 1/7', /insufficient observations/); await no(c, 'prtest b == cnt', /cnt is not a 0\/1 variable/); await no(c, 'swilk name', /no observations\n\(name is a string variable/);
+  await no(c, 'median y', /option by\(\) required/); await no(c, 'signtest y', /=exp required/); await no(c, 'centile y, centile(105)', /invalid numlist has elements outside of allowed range/); await no(c, 'esize twosample y, by(g)', /more than 2 groups found, only 2 allowed/); assert.match(await ok(c, 'sktest y in 1/7'), /\d +\. +\. +\. +\./); await no(c, 'prtest b == cnt', /cnt is not a 0\/1 variable/); await no(c, 'swilk name', /no observations\n\(name is a string variable/);
 });
 
 test('swilk: tied values share the average of their weights, and noties is R\'s shapiro.test', async () => {
@@ -109,6 +109,6 @@ test('zip and zinb when the inflation part runs off to infinity: the point where
 test('what the new models refuse says why, and nothing is run', async () => {
   const c = await fresh(); await no(c, 'zip cnt x [fw=q*2], inflate(q)', /noninteger/);
   for (const [s, re] of [['zip cnt x', /option inflate\(\) required/], ['zip y x, inflate(q)', /must be a count/], ['zip cnt x, inflate(q) or', /option or is not available with zip/], ['truncreg y x, ll(100)', /^no observations/], ['truncreg y x, ll(3) ul(2)', /ll\(\) > ul\(\) not allowed/], ['cloglog g x', /outcome does not vary/], ['ivprobit b x', /needs the endogenous predictors and their instruments/], ['ivprobit b x (q z1 = z2)', /equation not identified/], ['ivprobit b x (q = z1), twostep vce(robust)', /may not be combined with twostep/],
-    ['ivtobit y x (q = z1)', /must specify at least one of ll\(\) or ul\(\)/], ['ivtobit y x (q = z1), ll(100)', /no uncensored observations/], ['svy: tobit y x, ll(2)', /data not set up for svy/]]) await no(c, s, re);
+    ['ivtobit y x (q = z1)', /must specify censoring point/], ['ivtobit y x (q = z1), ll(100)', /no uncensored observations/], ['svy: tobit y x, ll(2)', /data not set up for svy/]]) await no(c, s, re);
   await ok(c, 'svyset sch [pw=w]'); await no(c, 'svy: ivprobit b x (q = z1), twostep', /twostep is not allowed with the svy prefix/); await no(c, 'svy: mixed y x || sch:', /mixed is not supported by svy/); await no(c, 'svy: melogit b x || sch:', /mlogit, tobit, truncreg, zip/);
 });

@@ -920,7 +920,7 @@
     const sd = e.svy ? e.svyD : null, svH = () => { const l = [['Number of strata', this.fmtN(sd.L)], ['Number of PSUs', this.fmtN(sd.nP)]], r = [['Number of obs', this.fmtN(sd.N)], ['Population size', this.cePop(sd.pop)], ...(o.subN ? [['Subpop. no. obs', this.fmtN(o.subN)], ['Subpop. size', '.']] : []), ['Design df', this.fmtN(sd.df)]], lw = Math.max(...l.map(x => x[1].length)), rw = Math.max(6, ...r.map(x => x[1].length)); o.nObs = sd.N;
       return [title, '', ...r.map((x, i) => (i < 2 ? l[i][0].padEnd(17) + '= ' + R(l[i][1], lw) : i === r.length - 1 ? 'Model VCE: ' + vce : '').padEnd(60 - rw) + x[0].padEnd(16) + '= ' + R(x[1], rw)), '']; };
     const out = sd ? svH() : [title + ('Number of obs = ' + this.fmtN(o.nObs)).padStart(78 - title.length), ...(e.cmd === 'anova' || !vce ? [''] : ['Model VCE: ' + vce, ''])];
-    if (P1.length > 1) P1.forEach((p, k) => out.push(R(k + 1, String(P1.length).length) + '._predict: ' + p.lab + ', predict(' + p.opt + ')')); else out.push('Expression: ' + P1[0].lab + ', predict(' + P1[0].opt + ')');
+    if (P1.length > 1) P1.forEach((p, k) => out.push(R(k + 1, String(P1.length).length) + '._predict: ' + p.lab + ', predict(' + p.opt + ')')); else { const t = 'Expression: ' + P1[0].lab + ', predict(' + P1[0].opt + ')', k = t.length > 78 ? t.lastIndexOf(' ', 78) : -1; if (k > 12) out.push(t.slice(0, k), ' '.repeat(12) + t.slice(k + 1)); else out.push(t); }   // build .163
     if (dyd) out.push('dy/dx wrt: ' + (P1.length > 1 ? '' : ' ') + o.dlist.map(d => d.c ? d.v : this.fvName(d.v, d.L)).join(' '));
     if (o.overVars.length) out.push('Over:       ' + o.overVars.join(' '));
     // the at() legend: "At: x = v" for one set, "k._at: x = v" for several, the values right-aligned; by over() group when there is one

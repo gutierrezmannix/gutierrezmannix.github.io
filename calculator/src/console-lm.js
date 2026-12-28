@@ -151,7 +151,7 @@
     e.emac = line => ({ cmdline: line, cmd, predict: 'zip_p', inflate: pbt ? 'probit' : 'logit', depvar: D.dep, title: e.title, ...(sp.wv ? { wtype: e.wtype, wexp: '= ' + sp.wv } : {}), clustvar: (vc.clv || []).join(' '), offset1: e.offName || '', offset2: of2 ? of2.name : '', chi2type: wald ? 'Wald' : 'LR', vce: vc.vce, vcetype: e.vcetype, opt: 'moptimize', which: 'max', ml_method: 'e2', technique: 'nr', properties: 'b V' });
     this.lmHooks(e); e.lm.rg = q => this.lmZipR(q, sp, D, Z, off, of2, { r, r0 }); return this.ceFinish(s, e, e.lm.rg(e));
   }
-  lmChi(e, wald) { const ok = Number.isFinite(e.chi2) && e.chi2df > 0; return [[(wald ? 'Wald' : 'LR') + ' chi2(' + e.chi2df + ')', Number.isFinite(e.chi2) ? e.chi2.toFixed(2) : '.'], ['Prob > chi2', ok ? this._E.pChi2(e.chi2, e.chi2df).toFixed(4) : '.']]; }
+  lmChi(e, wald) { const ok = Number.isFinite(e.chi2) && e.chi2df > 0; return [[(wald ? 'Wald' : 'LR') + ' chi2(' + e.chi2df + ')', Number.isFinite(e.chi2) && (e.chi2df > 0 || !wald) ? e.chi2.toFixed(2) : '.'], ['Prob > chi2', ok ? this._E.pChi2(e.chi2, e.chi2df).toFixed(4) : '.']]; }
   // the weights a command takes: [w=] is its default kind
   lmWt(sp, cmd, def) { if (!sp.wv || sp.svy) return; if (!sp.wt) { sp.wt = def; sp.said = '(' + { fw: 'frequency', aw: 'analytic' }[def] + ' weights assumed)'; } if (sp.wt === 'aw' && def !== 'aw') throw new Error('aweights not allowed\n(' + cmd + ' takes [fw=], [pw=] and [iw=], as in Stata)'); if (sp.wt === 'iw' && def === 'aw') throw new Error('iweights not allowed\n(' + cmd + ' takes [aw=], [fw=] and [pw=], as in Stata)'); }
   // ln(1 + u) / u and its two derivatives, exact at small u too
