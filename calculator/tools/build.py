@@ -178,6 +178,7 @@ def integrate(template, component, engine):
     ('console-iv.js', '  // GM26 console iv begin', '  // GM26 console iv end'),   # build .160
     ('console-me.js', '  // GM26 console mixed models begin', '  // GM26 console mixed models end'),   # build .162
     ('console-nt.js', '  // GM26 console more tests begin', '  // GM26 console more tests end'),   # build .162
+    ('console-lm.js', '  // GM26 console lm begin', '  // GM26 console lm end'),   # build .162
                       # build .155: panel data (xtreg and what follows it; xtsum …, xtpcse; xtlogit …)
                       ('console-xt.js', '  // GM26 console panel begin', '  // GM26 console panel end'), ('console-xtd.js', '  // GM26 console panel data begin', '  // GM26 console panel data end'), ('console-xtl.js', '  // GM26 console panel limited begin', '  // GM26 console panel limited end'),
                       # build .158: the R code beside the console's commands
