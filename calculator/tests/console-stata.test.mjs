@@ -174,7 +174,8 @@ test('build .105: typed Stata commands fill and run their Tests page', async () 
   assert.match(await go('mlogit g x z'), /^no observations\n\(g is text/); assert.equal(await go('mlogit gc x z'), ''); assert.equal(last().id, 'multinomial'); assert.deepEqual(last().page.fields.predictors, ['x', 'z']);
   // build .142: qreg is fitted in the console as Stata does (no Tests page)
   { const n0 = ran.length; assert.equal(await go('qreg y x, quantile(25)'), ''); assert.equal(ran.length, n0); assert.match(c.state.conLog.at(-1).tbl, /\.25 Quantile regression/); }
-  assert.equal(await go('mixed y x || g:'), ''); assert.equal(last().id, 'mixed'); assert.deepEqual(last().page.fields.subject, ['g']); assert.equal(last().page.options.reml, false);
+  // build .162: so is mixed
+  { const n0 = ran.length; assert.equal(await go('mixed y x || g:'), ''); assert.equal(ran.length, n0); assert.match(c.state.conLog.at(-1).tbl, /Mixed-effects ML regression/); }
   { const n0 = ran.length; assert.equal(await go('tab g hi, exact'), ''); assert.equal(ran.length, n0); assert.match(c.state.conLog.at(-1).tbl, /Fisher's exact =/); }   // build .154: in the console, under the table
   // build .122: prtesti prints Stata's z test in the console (it opened the Tests page's prop.test, with Wilson's interval)
   assert.equal(await go('prtesti 100 0.4 0.5'), ''); { const tb = c.state.conLog.at(-1).tbl; assert.match(tb, /One-sample test of proportion/); assert.match(tb, /z = +-2\.0000/); assert.match(tb, /\.3039818 +\.4960182/); }

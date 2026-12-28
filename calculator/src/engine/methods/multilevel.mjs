@@ -120,87 +120,6 @@ function stataMixed(ctx, o) {
   const head = { N: n, G, Tmin: Math.min(...Tn.filter(v => v > 0)), Tavg: n / G, Tmax: Math.max(...Tn), wald: W, waldDf: js.length, waldP: D.pchisq(W, js.length, false), ll: -opt.value / 2, reml: reml ? 1 : 0, cov: covk, lr, lrDf, lrP: lrDf === 1 ? (lr > 0 ? 0.5 * D.pchisq(lr, 1, false) : 1) : D.pchisq(lr, lrDf, false), depvar: yname, groupvar: sub, level: lvl };
   ctx.table('Stata mixed header', ['Statistic', 'Value'], Object.entries(head).map(([k, v]) => [k, typeof v === 'number' ? v : String(v)]));
 }
-// build .142: what Stata's melogit / mepoisson fit and print for a random intercept. The marginal likelihood by
-// Gauss–Hermite quadrature: mvaghermite (Stata's default: nodes centred and scaled at each cluster's posterior mean and
-// standard deviation, iterated to their fixed point; 7 points), mcaghermite (mode and curvature), ghermite (not
-// adaptive) or laplace (mode and curvature, 1 point). Newton–Raphson on (b, ln sd) from the Laplace fit, the observed
-// information (Richardson-extrapolated numerical Hessian), var(_cons) by the delta method with a log-scale interval, the
-// Wald test of the slopes and the LR test against the model without the random intercept (chibar2(01)).
-function gaussHermite(n) {
-  const x = new Array(n).fill(0), w = new Array(n).fill(0), m = (n + 1) >> 1, PIM4 = 0.7511255444649425; let z = 0, z1, pp = 0;
-  for (let i = 0; i < m; i++) {
-    if (i === 0) z = Math.sqrt(2 * n + 1) - 1.85575 * Math.pow(2 * n + 1, -0.16667); else if (i === 1) z -= 1.14 * Math.pow(n, 0.426) / z; else if (i === 2) z = 1.86 * z - 0.86 * x[0]; else if (i === 3) z = 1.91 * z - 0.91 * x[1]; else z = 2 * z - x[i - 2];
-    for (let it = 0; it < 200; it++) { let p1 = PIM4, p2 = 0; for (let j = 0; j < n; j++) { const p3 = p2; p2 = p1; p1 = z * Math.sqrt(2 / (j + 1)) * p2 - Math.sqrt(j / (j + 1)) * p3; } pp = Math.sqrt(2 * n) * p2; z1 = z; z = z1 - p1 / pp; if (Math.abs(z - z1) <= 1e-15) break; }
-    x[i] = z; x[n - 1 - i] = -z; w[i] = 2 / (pp * pp); w[n - 1 - i] = w[i];
-  }
-  return { x, w };
-}
-function stataME(ctx, o) {
-  const { des, aff, y, gf, G, fam, n, sub, yname, start } = o, X = aff ? aff.X : des.X, p = X[0].length, lvl = ctx.level || 0.95, zc = D.qnorm(1 - (1 - lvl) / 2);
-  const meth = String(ctx.opt('intmethod', 'mvaghermite')), q = meth === 'laplace' ? 1 : Math.max(1, Math.round(Number(ctx.opt('intpoints', 7)) || 7));
-  const GH = gaussHermite(q), lg = fam === 'poisson' ? y.map(v => D.lgamma(v + 1)) : null;
-  const members = Array.from({ length: G }, () => []); gf.codes.forEach((c, i) => { if (c >= 0) members[c].push(i); });
-  const ll1 = (i, eta) => fam === 'poisson' ? y[i] * eta - Math.exp(eta) - lg[i] : y[i] * eta - (eta > 0 ? eta + Math.log1p(Math.exp(-eta)) : Math.log1p(Math.exp(eta)));
-  const dd1 = (i, eta) => { if (fam === 'poisson') { const mu = Math.exp(eta); return [y[i] - mu, mu]; } const mu = 1 / (1 + Math.exp(-eta)); return [y[i] - mu, mu * (1 - mu)]; };
-  const lse = a => { const m = Math.max(...a); return m === -Infinity ? m : m + Math.log(a.reduce((t, v) => t + Math.exp(v - m), 0)); };
-  const loglik = th => {
-    const beta = th.slice(0, p), sig = Math.exp(th[p]), v = sig * sig; if (!Number.isFinite(sig) || sig <= 0) return -Infinity;
-    const eta0 = X.map(r => r.reduce((t, x, j) => t + x * beta[j], 0)); let tot = 0;
-    for (const M of members) {
-      if (!M.length) continue;
-      const h = b => { let t = -b * b / (2 * v) - 0.5 * Math.log(2 * Math.PI * v); for (const i of M) t += ll1(i, eta0[i] + b); return t; };
-      let b = 0; for (let it = 0; it < 100; it++) { let g = -b / v, H = -1 / v; for (const i of M) { const [d1, d2] = dd1(i, eta0[i] + b); g += d1; H -= d2; } let st = g / H; const h0 = h(b); for (let k = 0; k < 40 && !(h(b - st) >= h0 - 1e-12 * (1 + Math.abs(h0))); k++) st /= 2; b -= st; if (Math.abs(st) < 1e-12) break; }   // build .154: a step that passes the mode is halved (a rare outcome and a large variance sent it off to infinity)
-      let c = b, sc; { let H = 1 / v; for (const i of M) H += dd1(i, eta0[i] + b)[1]; sc = 1 / Math.sqrt(H); }
-      if (meth === 'ghermite') { c = 0; sc = sig; }
-      const terms = (c0, s0) => GH.x.map((x, k) => Math.log(GH.w[k]) + x * x + Math.log(Math.SQRT2 * s0) + h(c0 + Math.SQRT2 * s0 * x));
-      let tk = terms(c, sc);
-      if (meth === 'mvaghermite' && q > 1) {
-        for (let it = 0; it < 200; it++) {
-          const L0 = lse(tk), wk = tk.map(t => Math.exp(t - L0)), bk = GH.x.map(x => c + Math.SQRT2 * sc * x);
-          const mu = wk.reduce((t, wv, k) => t + wv * bk[k], 0), s2 = Math.max(1e-300, wk.reduce((t, wv, k) => t + wv * bk[k] * bk[k], 0) - mu * mu), sn = Math.sqrt(s2);
-          const done = Math.abs(mu - c) < 1e-12 * (1 + Math.abs(mu)) && Math.abs(sn - sc) < 1e-12 * sn; c = mu; sc = sn; tk = terms(c, sc); if (done) break;
-        }
-      }
-      tot += lse(tk);
-    }
-    return tot;
-  };
-  // Newton–Raphson from the Laplace estimates, step halving on a fall in the log likelihood
-  // build .154: on the standardized predictors the steps are wide and extrapolated (h, h/2, h/4): with a variance near 0 the likelihood
-  // is almost flat in ln sd, and the rounding noise of narrow steps reached the sixth digit of the standard errors
-  const grad = (f, x) => x.map((_, i) => { const D1 = hh => { const a = x.slice(), b2 = x.slice(); a[i] += hh; b2[i] -= hh; return (f(a) - f(b2)) / (2 * hh); }; return aff ? (4 * D1(1e-3) - D1(2e-3)) / 3 : D1(1e-5 * Math.max(1, Math.abs(x[i]))); });
-  const hess = (f, x, last) => { const k = x.length, H = Array.from({ length: k }, () => new Array(k).fill(0)), fx = f(x);
-    const D2 = (i, j, hh) => { if (i === j) { const a = x.slice(), b2 = x.slice(); a[i] += hh; b2[i] -= hh; return (f(a) - 2 * fx + f(b2)) / (hh * hh); }
-      const e = (si, sj) => { const zz = x.slice(); zz[i] += si * hh; zz[j] += sj * hh; return f(zz); }; return (e(1, 1) - e(1, -1) - e(-1, 1) + e(-1, -1)) / (4 * hh * hh); };
-    for (let i = 0; i < k; i++) for (let j = i; j < k; j++) { const hh = aff ? 0.04 : 2e-3, d2 = D2(i, j, hh / 2), a1 = (4 * d2 - D2(i, j, hh)) / 3, v = aff && last ? (16 * (4 * D2(i, j, hh / 4) - d2) / 3 - a1) / 15 : a1; H[i][j] = H[j][i] = v; } return H; };
-  let th = start.slice(); if (!Number.isFinite(th[p]) || th[p] < Math.log(1e-3)) th[p] = Math.log(0.3);
-  let ll = loglik(th);
-  for (let it = 0; it < 100; it++) {
-    const g = grad(loglik, th), H = hess(loglik, th); let st; try { st = L.solve(H, g); } catch (e) { break; }
-    let t = 1, moved = false; for (let k = 0; k < 40; k++) { const cand = th.map((v, i) => v - t * st[i]), lc = loglik(cand); if (Number.isFinite(lc) && lc >= ll - 1e-12) { th = cand; moved = Math.abs(lc - ll) > 0 || t < 1; ll = lc; break; } t /= 2; }
-    if (!moved || Math.max(...st.map(Math.abs)) < 1e-9) break;
-  }
-  const Hf = hess(loglik, th, true); let C = null; const edge = Math.exp(2 * th[p]) < 1e-6 || !(-Hf[p][p] > 1e-5);
-  // build .153: a variance at its lower limit, 0: the likelihood is flat in ln sd, and inverting the whole matrix spoiled
-  // the standard errors of the coefficients; the model is then the one without the random intercept, and so are they
-  try { if (edge) { const B = L.inv(Hf.slice(0, p).map(r => r.slice(0, p))); C = Hf.map((r, i) => r.map((_, j) => i < p && j < p ? -B[i][j] : NaN)); } else C = L.inv(Hf).map(r => r.map(v => -v)); } catch (e) { C = null; }
-  if (aff && C) { const B = L.mul(L.mul(aff.A, C.slice(0, p).map(r => r.slice(0, p))), L.t(aff.A)); C = C.map((r, i) => r.map((v, j) => i < p && j < p ? B[i][j] : v)); }
-  const beta = aff ? aff.b(th.slice(0, p)) : th.slice(0, p), sig = Math.exp(th[p]), names = des.names, se = beta.map((_, j) => C ? Math.sqrt(C[j][j]) : NaN);
-  ctx.table('Stata me', ['Term', 'b', 'se', 'z', 'p', 'lo', 'hi', 'var', 'level'], names.map((nm, j) => { const b = beta[j], z = b / se[j]; return [nm, b, se[j], z, 2 * D.pnorm(-Math.abs(z)), b - zc * se[j], b + zc * se[j], ...termLevel(des, j)]; }));
-  const vv = sig * sig, sl = C ? 2 * Math.sqrt(C[p][p]) : NaN;
-  ctx.table('Stata me variance components', ['Parameter', 'Estimate', 'Std. err.', 'Lower', 'Upper'], [['var(_cons)', vv, vv * sl, vv * Math.exp(-zc * sl), vv * Math.exp(zc * sl)]]);
-  const js = names.map((nm, j) => j).filter(j => names[j] !== '(Intercept)'); let W = NaN;
-  if (js.length && C) { try { const Vs = js.map(a => js.map(b2 => C[a][b2])), bs = js.map(a => beta[a]), zz = L.solve(Vs, bs); W = zz.reduce((t, v, a) => t + v * bs[a], 0); } catch (e) { W = NaN; } }
-  // the model without the random intercept: logit / Poisson regression by IRLS
-  let b0 = new Array(p).fill(0), ll0 = -Infinity;
-  for (let it = 0; it < 100; it++) { const XtW = Array.from({ length: p }, () => new Array(p).fill(0)), Xz = new Array(p).fill(0); let l = 0;
-    for (let i = 0; i < n; i++) { const eta = X[i].reduce((t, x, j) => t + x * b0[j], 0); l += ll1(i, eta); const [d1, d2] = dd1(i, eta); for (let a = 0; a < p; a++) { Xz[a] += X[i][a] * (d2 * eta + d1); for (let c2 = 0; c2 < p; c2++) XtW[a][c2] += X[i][a] * d2 * X[i][c2]; } }
-    const bn = L.solve(XtW, Xz), ch = Math.max(...bn.map((v, j) => Math.abs(v - b0[j]))); b0 = bn; if (Math.abs(l - ll0) < 1e-12 && ch < 1e-10) { ll0 = l; break; } ll0 = l; }
-  ll0 = X.reduce((t, r, i) => t + ll1(i, r.reduce((a, x, j) => a + x * b0[j], 0)), 0);
-  const Tn = members.map(M => M.length).filter(v => v > 0), lr = Math.max(0, 2 * (ll - ll0));
-  const head = { N: n, G: Tn.length, Tmin: Math.min(...Tn), Tavg: n / Tn.length, Tmax: Math.max(...Tn), intmethod: meth, intpoints: q, wald: W, waldDf: js.length, waldP: D.pchisq(W, js.length, false), ll, family: fam, lr, lrP: lr > 0 ? 0.5 * D.pchisq(lr, 1, false) : 1, depvar: yname, groupvar: sub, level: lvl };
-  ctx.table('Stata me header', ['Statistic', 'Value'], Object.entries(head).map(([k, v]) => [k, typeof v === 'number' ? v : String(v)]));
-}
 const NOTE_MIXED = 'Mixed-model fixed-effect intervals are asymptotic Wald intervals. Linear mixed-model t statistics have no automatically assigned finite-sample p-values.';
 
 register(['mixed', 'glmm'], ctx => {
@@ -307,7 +226,6 @@ register(['mixed', 'glmm'], ctx => {
     const bz = res.par.slice(ntheta), Vz = aff ? L.mul(L.mul(aff.A, res.V), L.t(aff.A)) : res.V;
     m = mixedModel({ n, des, beta: aff ? aff.b(bz) : bz, se: Vz.map((r, i) => Math.sqrt(r[i])), lmm: false, msgs: res.msgs, th, lower, vc, logLik: -res.value / 2, dfLL: p + ntheta + (nbTheta === null ? 0 : 1), pred: res.full.mu, sub, G,
       header: ['Generalized linear mixed model fit by maximum likelihood (Laplace Approximation) [glmerMod]', ' Family: ' + famLabel, 'Formula: ' + formula] });
-    if (ctx.opt('stata', false) && !slope && fam !== 'negbin') m.stata = c2 => stataME(c2, { des, aff, y, gf, G, fam, n, sub, yname, start: [...res.par.slice(ntheta), Math.log(Math.max(1e-8, Math.abs(th[0])))] });
     ctx.note(NOTE_MIXED);
   }
   fitout(ctx, m);

@@ -696,23 +696,17 @@
         const id = V(re[1]), sl = re[2].trim().split(/\s+/).filter(Boolean); if (sl.length > 1) return fail('one random slope at most here:  || id: x');
         if (T.length < 2) return fail(v0 + ' needs an outcome and at least one predictor');
         this.ceNoText(T[0], v0); const y = V(T[0]), X = terms(T.slice(1)), slope = sl.length ? V(sl[0]) : '';
-        if (slope && !X.vars.includes(slope)) return fail('put ' + slope + ' in the fixed part too:  ' + v0 + ' ' + T.join(' ') + ' ' + slope + ' || ' + id + ': ' + slope);
+        if (slope && !X.vars.includes(slope)) return fail('put ' + slope + ' in the fixed part too:  ' + v0 + ' ' + T.join(' ') + ' ' + slope + ' || ' + id + ': ' + slope + (/mixed$/.test(v0) ? '' : ', covariance(unstructured)') + '. Nothing was run.');
         // build .122: Stata's default covariance for a random slope is independent (it was always fitted unstructured);
         // mixed fits either; the GLMMs fit unstructured only, so they need it typed. intmethod: Laplace only (others refused)
         const cov = !slope ? '' : !O.covariance || /^ind/i.test(O.covariance) ? 'independent' : /^un/i.test(O.covariance) ? 'unstructured' : '';
         if (slope && !cov) return fail('covariance(' + O.covariance + ') is not available here — use covariance(independent) (Stata\'s default) or covariance(unstructured). Nothing was run.');
         if (slope && cov === 'independent' && !/mixed$/.test(v0)) return fail(v0 + ' with a random slope fits covariance(unstructured) only here; Stata\'s default is independent. Add  , covariance(unstructured)  to run it. Nothing was run.');
-        // build .142: melogit / mepoisson with a random intercept are fitted as Stata does: adaptive Gauss–Hermite quadrature
-        // (mvaghermite, 7 points, by default; mcaghermite, ghermite, laplace and intpoints() as typed), Stata's layout
-        const native = (v0 === 'melogit' || v0 === 'mepoisson') && !slope, im = String(O.intmethod || '').toLowerCase().trim();
-        const IM = !im ? 'mvaghermite' : /^mv/.test(im) ? 'mvaghermite' : /^mc/.test(im) ? 'mcaghermite' : /^gh/.test(im) ? 'ghermite' : /^lap/.test(im) ? 'laplace' : '';
-        if (!IM) return fail('intmethod(' + O.intmethod + ') is not one of mvaghermite, mcaghermite, ghermite or laplace');
-        if (!native && O.intmethod && IM !== 'laplace') return fail('intmethod(' + O.intmethod + ') is not available here with a random slope — the model is fitted by the Laplace approximation; type  , intmethod(laplace). Nothing was run.');
-        let ipts = 7; if (O.intpoints !== undefined) { ipts = Number(O.intpoints); if (!(Number.isInteger(ipts) && ipts >= 1 && ipts <= 128)) return fail('intpoints() takes a whole number from 1 to 128'); if (!native) return fail('intpoints() is not available here with a random slope. Nothing was run.'); if (IM === 'laplace' && ipts !== 1) return fail('intpoints() must be 1 with intmethod(laplace)'); }
+        // build .162: with a random intercept only, melogit and mepoisson are fitted in src/console-me.js; here is Laplace's approximation
+        const lapl = 'the model is fitted by the Laplace approximation here (' + (slope ? 'with a random slope' : v0) + '); type  , intmethod(laplace). Nothing was run.';
+        if (O.intmethod && !/^lap/i.test(String(O.intmethod).trim())) return fail('intmethod(' + O.intmethod + ') is not available — ' + lapl); if (O.intpoints !== undefined) return fail('intpoints() is not available — ' + lapl);
         const opts = { randomSlope: slope, covariance: cov || 'unstructured' }; let note = '';
-        if (/mixed$/.test(v0)) { opts.reml = !!O.reml; opts.tight = true; } else { opts.family = { melogit: 'binomial', mepoisson: 'poisson', menbreg: 'negbin' }[v0];
-          if (native) Object.assign(opts, { stata: true, intmethod: IM, intpoints: IM === 'laplace' ? 1 : ipts, intmethodTyped: !!O.intmethod, intpointsTyped: O.intpoints !== undefined });
-          else if (!O.intmethod) note = 'note: fitted by the Laplace approximation, as  , intmethod(laplace); Stata\'s default (mvaghermite, 7 points) differs slightly'; }
+        if (/mixed$/.test(v0)) { opts.reml = !!O.reml; opts.tight = true; } else { opts.family = { melogit: 'binomial', mepoisson: 'poisson', menbreg: 'negbin' }[v0]; if (!O.intmethod) note = 'note: fitted by the Laplace approximation, as  , intmethod(laplace); Stata\'s default (mvaghermite, 7 points) differs slightly'; }
         return this.cpEngRun(/mixed$/.test(v0) ? 'mixed' : 'glmm', { y: [y], predictors: X.vars.filter(v => v !== y), subject: [id] }, opts, Object.assign(ctx, { treat: X.treat, note }));
       }
       case 'stset': return this.cpStset(body, P, O, fail);
