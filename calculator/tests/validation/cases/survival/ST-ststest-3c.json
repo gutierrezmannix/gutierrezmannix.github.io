@@ -1,0 +1,17 @@
+{
+  "id": "ST-ststest-3c",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] sts test",
+    "where": "Remarks and examples: the Fleming–Harrington tests fh(0 0) and fh(0 3) of posttran, also stratified (stan3, Stanford heart transplant)",
+    "url": "https://www.stata.com/manuals/stststest.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/stan3.dta",
+  "commands": [
+    "stset t1, failure(died) id(id)",
+    "sts test posttran, fh(0 0)",
+    "sts test posttran, fh(0 3)"
+  ],
+  "status": "gap",
+  "note": "Console gap: sts test, fh(). Stata 19 prints a sum of ranks of .10288411 and chi2(1) = 0.01 (p = 0.9065) for fh(0 3); the weights of the manual's formula, S(t-1)^p (1 - S(t-1))^q with the Kaplan-Meier estimate of the pooled sample, give .09993842 and 0.04 (p = 0.8326), and no variant tried gives Stata's numbers. The command is refused rather than printing numbers that differ from Stata's."
+}

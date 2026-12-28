@@ -1,0 +1,29 @@
+{
+  "id": "R-swilk-2",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] swilk",
+    "where": "example 2, cancer data",
+    "url": "https://www.stata.com/manuals/rswilk.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/cancer.dta",
+  "commands": [
+    "generate lnstudytime = ln(studytime)",
+    "swilk lnstudytime"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "lnstudytime": [
+          "48",
+          "0.92731",
+          "3.311",
+          "2.547",
+          "0.00543"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

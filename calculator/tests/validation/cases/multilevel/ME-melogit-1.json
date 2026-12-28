@@ -77,14 +77,14 @@
       "converged": {
         "rows": {
           "var(_cons)": [
-            ".2156185",
-            ".0733234",
-            ".11072",
-            ".4199004"
+            ".2156188",
+            ".0733225",
+            ".1107211",
+            ".4198972"
           ]
         }
       }
     }
   ],
-  "note": "nofvlabel (display only) dropped. Stata stops its iterations a little early: the seven-point adaptive likelihood, maximized in R to a tolerance of 1e-15 and differentiated with numDeriv, has its maximum at var(_cons) .2156185473 (standard error .0733234008, interval .1107199540 to .4199004451)."
+  "note": "nofvlabel (display only) dropped. Stata stops its iterations a little early: with the points of the seven-point adaptive quadrature held still in the derivatives, as Stata does (build .162), the solution in R (numDeriv, steps below 1e-8) has var(_cons) .2156187915, standard error .0733225076, interval .1107210620 to .4198971940."
 }

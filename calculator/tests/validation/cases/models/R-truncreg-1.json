@@ -1,0 +1,198 @@
+{
+  "id": "R-truncreg-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] truncreg",
+    "where": "example 1, laborsub data: hours of work, with ll(0), beside regress and tobit",
+    "url": "https://www.stata.com/manuals/rtruncreg.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/laborsub.dta",
+  "commands": [
+    "regress whrs kl6 k618 wa we if whrs > 0",
+    "truncreg whrs kl6 k618 wa we, ll(0)",
+    "tobit whrs kl6 k618 wa we, ll(0)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "150",
+        "R-squared": "0.0717",
+        "Root MSE": "808.55"
+      },
+      "rows": {
+        "kl6": [
+          "-421.4822",
+          "167.9734",
+          "-2.51",
+          "0.013",
+          "-753.4748",
+          "-89.48953"
+        ],
+        "_cons": [
+          "1629.817",
+          "615.1301",
+          "2.65",
+          "0.009",
+          "414.0371",
+          "2845.597"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "150",
+        "Wald chi2(4)": "10.05",
+        "Log likelihood": "-1200.9157",
+        "Prob > chi2": "0.0395"
+      },
+      "rows": {
+        "kl6": [
+          "-803.0042",
+          "321.3614",
+          "-2.50",
+          "0.012",
+          "-1432.861",
+          "-173.1474"
+        ],
+        "k618": [
+          "-172.875",
+          "88.72898",
+          "-1.95",
+          "0.051",
+          "-346.7806",
+          "1.030579"
+        ],
+        "wa": [
+          "-8.821123",
+          "14.36848",
+          "-0.61",
+          "0.539",
+          "-36.98283",
+          "19.34059"
+        ],
+        "we": [
+          "16.52873",
+          "46.50375",
+          "0.36",
+          "0.722",
+          "-74.61695",
+          "107.6744"
+        ],
+        "_cons": [
+          "1586.26",
+          "912.355",
+          "1.74",
+          "0.082",
+          "-201.9233",
+          "3374.442"
+        ],
+        "/sigma": [
+          "983.7262",
+          "94.44303",
+          "10.42",
+          "0.000",
+          "798.6213",
+          "1168.831"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "kl6": [
+            "-803.0037",
+            "321.3611",
+            null,
+            null,
+            "-1432.86",
+            "-173.1476"
+          ],
+          "k618": [
+            "-172.8749",
+            "88.72889",
+            null,
+            null,
+            "-346.7804",
+            "1.030508"
+          ],
+          "wa": [
+            "-8.821117",
+            "14.36847",
+            null,
+            null,
+            "-36.9828",
+            "19.34057"
+          ],
+          "we": [
+            "16.52872",
+            "46.50371",
+            null,
+            null,
+            "-74.61688",
+            "107.6743"
+          ],
+          "_cons": [
+            "1586.26",
+            "912.3542",
+            null,
+            null,
+            "-201.9215",
+            "3374.441"
+          ],
+          "/sigma": [
+            "983.7257",
+            "94.44277",
+            null,
+            null,
+            "798.6213",
+            "1168.83"
+          ]
+        }
+      }
+    },
+    {
+      "after": 2,
+      "values": {
+        "Number of obs": "250",
+        "Uncensored": "150",
+        "LR chi2(4)": "23.03",
+        "Log likelihood": "-1367.0903"
+      },
+      "rows": {
+        "kl6": [
+          "-827.7655",
+          "214.7521",
+          "-3.85",
+          "0.000",
+          "-1250.753",
+          "-404.7781"
+        ],
+        "_cons": [
+          "589.0002",
+          "841.5952",
+          "0.70",
+          "0.485",
+          "-1068.651",
+          "2246.652"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "kl6": [
+            "-827.7657",
+            "214.7523"
+          ],
+          "_cons": [
+            null,
+            "841.5958",
+            null,
+            null,
+            "-1068.653"
+          ]
+        }
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Stata stops a step before the maximum in both models; the converged values are R's (Newton with an analytic gradient for truncreg, survival::survreg for tobit)."
+}

@@ -1,0 +1,101 @@
+{
+  "id": "ME-melogit-5",
+  "area": "multilevel",
+  "source": {
+    "title": "Stata 19 Multilevel Mixed-Effects Reference Manual, [ME] melogit postestimation",
+    "where": "example 1, toenail data: 30 integration points, and the intraclass correlation",
+    "url": "https://www.stata.com/manuals/memelogitpostestimation.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/toenail.dta",
+  "commands": [
+    "melogit outcome treatment month trt_month || patient:, intpoints(30)",
+    "estat icc"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "1,908",
+        "Wald chi2(3)": "150.61",
+        "LR test vs. logistic model: chibar2(01)": "565.24"
+      },
+      "rows": {
+        "treatment": [
+          "-.1608934",
+          ".5802058",
+          "-0.28",
+          "0.782",
+          "-1.298076",
+          ".9762891"
+        ],
+        "month": [
+          "-.3911056",
+          ".0443906",
+          "-8.81",
+          "0.000",
+          "-.4781097",
+          "-.3041016"
+        ],
+        "trt_month": [
+          "-.1368286",
+          ".0680213",
+          "-2.01",
+          "0.044",
+          "-.2701479",
+          "-.0035093"
+        ],
+        "_cons": [
+          "-1.620355",
+          ".4322382",
+          "-3.75",
+          "0.000",
+          "-2.467526",
+          "-.7731834"
+        ],
+        "var(_cons)": [
+          "16.0841",
+          "3.062625",
+          "11.07431",
+          "23.36021"
+        ]
+      },
+      "converged": {
+        "rows": {
+          "treatment": [
+            "-.1608937",
+            null,
+            null,
+            null,
+            null,
+            ".9762888"
+          ],
+          "_cons": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            "-.7731837"
+          ],
+          "var(_cons)": [
+            null,
+            "3.062622"
+          ]
+        }
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "patient": [
+          ".8301913",
+          ".0268433",
+          ".7709672",
+          ".8765531"
+        ]
+      }
+    }
+  ],
+  "status": "ok",
+  "note": "Stata's standard errors come from the quadrature sum with its points held still; the maximum of the sum itself has .5844 for treatment. The log likelihood is -625.38558, Stata prints -625.38557. The converged values are those of R."
+}

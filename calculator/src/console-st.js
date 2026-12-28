@@ -59,7 +59,7 @@
   cvStset(s, w0) {
     const raw = this._raw, ci = this.cxTopComma(s), opt = ci >= 0 ? s.slice(ci + 1) : ''; let body = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, '');
     const OL = this.ceOptList(opt), abb = (k, full, min) => full.startsWith(k) && k.length >= min;
-    let wt = '', wv = ''; { const wm = body.match(/\[\s*(\w+)\s*=\s*([^\]]+)\]/); if (wm) { const k = wm[1].toLowerCase(); wt = /^f/.test(k) || k === 'w' || k === 'weight' ? 'fweight' : /^p/.test(k) ? 'pweight' : /^i/.test(k) ? 'iweight' : ''; if (!wt) throw new Error(k + 's not allowed'); wv = this.cxVarFind(wm[2].trim()); if (!wv) throw new Error('variable ' + wm[2].trim() + ' not found'); body = body.replace(wm[0], ' '); } }
+    let wt = '', wv = ''; { const wm = body.match(/\[\s*(\w+)\s*=\s*([^\]]+)\]/); if (wm) { const k = wm[1].toLowerCase(); wt = /^f/.test(k) || k === 'w' || k === 'weight' ? 'fweight' : /^p/.test(k) ? 'pweight' : /^i/.test(k) ? 'iweight' : ''; if (!wt) throw new Error(k + 's not allowed'); wv = this.ceWtVar(wm[2]); body = body.replace(wm[0], ' '); } }
     const inm = this.ceInMask(' ' + body); if (inm) body = (' ' + body).replace(inm.text, ' ');
     let ifs = ''; { const im = body.match(/(?:^|\s+)if\s+(.+)$/); if (im) { ifs = im[1].trim(); body = body.slice(0, im.index); } }
     const toks = body.trim().split(/\s+/).filter(Boolean);
@@ -286,7 +286,7 @@
   // ---------- sts test ----------
   cvStsTest(s, sp, OL) {
     const get = (full, min) => this.ceOptGet(OL, full, min), bad = OL.find(o => !/^(logrank|cox|wilcoxon|w|wi|wil|tware|tw|peto|p|pe|pet|fh|trend|strata|str|stra|strat|noshow|notitle|detail)$/.test(o.k)); if (bad) throw new Error('option ' + bad.k + (bad.v === true ? '' : '()') + ' not allowed');
-    if (!sp.toks.length) throw new Error('sts test: use  sts test group'); if (get('fh', 2) !== undefined) throw new Error('sts test, fh() is not available here (logrank, wilcoxon, tware, peto and cox are). Nothing was run.'); if (get('detail', 6) !== undefined) throw new Error('sts test, detail is not available here (the overall test is). Nothing was run.');
+    if (!sp.toks.length) throw new Error('sts test: use  sts test group'); if (get('fh', 2) !== undefined) throw new Error('sts test, fh() is not available here: Stata 19’s numbers for it do not follow the formula in its manual, and these could not be matched (logrank, wilcoxon, tware, peto and cox are available). Nothing was run.'); if (get('detail', 6) !== undefined) throw new Error('sts test, detail is not available here (the overall test is). Nothing was run.');
     const gv = this.cvVars(sp.toks.join(' '), 'varlist'), R = this.cvRows(sp.ifs || sp.inm ? this.cvMask(sp.ifs, sp.inm) : null), st = R.st, sv = get('strata', 3) !== undefined ? this.cvVars(get('strata', 3), 'strata') : [];
     const cox = get('cox', 3) !== undefined || st.wt === 'pweight', kind = cox ? 'cox' : get('wilcoxon', 1) !== undefined ? 'w' : get('tware', 2) !== undefined ? 't' : get('peto', 1) !== undefined ? 'p' : 'l';
     let rows = R.rows.filter(i => gv.every(v => this.ceOk(this.ceFac(v).a[i])) && sv.every(v => this.ceOk(this.ceFac(v).a[i]))); if (!rows.length) throw new Error('no observations'); const groups = this.cvGroups(gv, rows), k = groups.length; if (k < 2) throw new Error('only one group found; the test needs two or more');

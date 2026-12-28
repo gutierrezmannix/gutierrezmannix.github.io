@@ -1,8 +1,62 @@
 {
-  "id": "ST-stset-3", "area": "survival",
-  "source": { "title": "Stata 19 Survival Analysis Reference Manual, [ST] stset", "where": "Remarks and examples, example 11: making multiple-record (time-varying) data from stan2 and stsum, by(posttran) / stcox on stan3", "url": "https://www.stata.com/manuals/ststset.pdf" },
+  "id": "ST-stset-3",
+  "area": "survival",
+  "source": {
+    "title": "Stata 19 Survival Analysis Reference Manual, [ST] stset",
+    "where": "Remarks and examples, example 11: making multiple-record (time-varying) data from stan2 and stsum, by(posttran) / stcox on stan3",
+    "url": "https://www.stata.com/manuals/ststset.pdf"
+  },
   "data": "https://www.stata-press.com/data/r19/stan3.dta",
-  "commands": ["stset t1, failure(died) id(id)", "stcox age posttran surgery year"],
-  "status": "gap",
-  "note": "stan3 is stored as stset t1, failure(died) id(id) (the manual types stset, noshow); spelled out here. Console gaps: stset id() (multiple records per subject) is refused; stsum is not a console command; stcox would use Efron ties, not Stata's default Breslow (see ST-stcox-2). Stata: stsum by posttran time at risk 5,936 / 26,002.1, incidence .0050539 / .0017306; stcox (Breslow): 103 subjects, 172 obs, 75 failures, LR chi2(4) = 17.56, log likelihood -289.53378."
+  "commands": [
+    "stset t1, failure(died) id(id)",
+    "stcox age posttran surgery year"
+  ],
+  "status": "ok",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "No. of subjects": "103",
+        "Number of obs": "172",
+        "No. of failures": "75",
+        "Time at risk": "31,938.1",
+        "LR chi2(4)": "17.56",
+        "Log likelihood": "-289.53378"
+      },
+      "rows": {
+        "age": [
+          "1.030224",
+          ".0143201",
+          "2.14",
+          "0.032",
+          "1.002536",
+          "1.058677"
+        ],
+        "posttran": [
+          ".9787243",
+          ".3032597",
+          "-0.07",
+          "0.945",
+          ".5332291",
+          "1.796416"
+        ],
+        "surgery": [
+          ".3738278",
+          ".163204",
+          "-2.25",
+          "0.024",
+          ".1588759",
+          ".8796"
+        ],
+        "year": [
+          ".8873107",
+          ".059808",
+          "-1.77",
+          "0.076",
+          ".7775022",
+          "1.012628"
+        ]
+      }
+    }
+  ]
 }

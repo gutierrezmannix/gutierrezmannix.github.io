@@ -18,6 +18,94 @@
     "stcox x1 x2, vce(robust) nolog",
     "stcox x1 x2, vce(cluster id) nolog"
   ],
-  "status": "gap",
-  "note": "From build .123 stcox uses Breslow ties and streg the PH metric by default, as Stata; what remains is below. mfail is stored as multiple-failure st data (id, t0, t). Console gaps: the stored st settings are not read and stset id()/time0() is refused; stgen is not available; vce(robust)/vce(cluster) are refused by stcox Stata (first model): 926 subjects, 1,734 obs, 808 failures, log pseudolikelihood -4978.1914, Wald chi2(2) = 152.13; HR x1 2.273456 (.1868211), x2 .329011 (.0523425)."
+  "status": "ok",
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "No. of subjects": "926",
+        "Number of obs": "1,734",
+        "No. of failures": "808",
+        "Time at risk": "435,855",
+        "Wald chi2(2)": "152.13",
+        "Log pseudolikelihood": "-4978.1914"
+      },
+      "rows": {
+        "x1": [
+          "2.273456",
+          ".1868211",
+          "9.99",
+          "0.000",
+          "1.935259",
+          "2.670755"
+        ],
+        "x2": [
+          ".329011",
+          ".0523425",
+          "-6.99",
+          "0.000",
+          ".2408754",
+          ".4493951"
+        ]
+      }
+    },
+    {
+      "after": 7,
+      "values": {
+        "No. of subjects": "1,734",
+        "Number of obs": "1,734",
+        "No. of failures": "808",
+        "Time at risk": "435,444",
+        "Wald chi2(2)": "88.51",
+        "Log pseudolikelihood": "-5062.5815"
+      },
+      "rows": {
+        "x1": [
+          "2.002547",
+          ".1936906",
+          "7.18",
+          "0.000",
+          "1.656733",
+          "2.420542"
+        ],
+        "x2": [
+          ".2946263",
+          ".0569167",
+          "-6.33",
+          "0.000",
+          ".2017595",
+          ".4302382"
+        ]
+      }
+    },
+    {
+      "after": 8,
+      "values": {
+        "No. of subjects": "1,734",
+        "Number of obs": "1,734",
+        "No. of failures": "808",
+        "Time at risk": "435,444",
+        "Wald chi2(2)": "93.66",
+        "Log pseudolikelihood": "-5062.5815"
+      },
+      "rows": {
+        "x1": [
+          "2.002547",
+          ".1920151",
+          "7.24",
+          "0.000",
+          "1.659452",
+          "2.416576"
+        ],
+        "x2": [
+          ".2946263",
+          ".0544625",
+          "-6.61",
+          "0.000",
+          ".2050806",
+          ".4232709"
+        ]
+      }
+    }
+  ]
 }

@@ -31,8 +31,8 @@ test('spearman, sdtest, swilk, ci and proportion match R', async () => {
   let d = run(c, 'spearman y x'); close(c._cpR.rho, 0.8072031600); close(c._cpR.p, 0.0000294932, 1e-4); assert.match(d.tbl, /Spearman's rho =\s+0\.8072/);
   d = run(c, 'sdtest y, by(g)'); close(c._cpR.F, 1.5073856064); close(c._cpR.p, 0.5525788426, 1e-5); assert.match(d.tbl, /Variance ratio test/); assert.match(d.tbl, /2\*Pr\(F > f\) = 0\.5526/);
   d = run(c, 'swilk y x'); assert.match(d.tbl, /Shapiro–Wilk W test/);
-  const sw = c.cqSwilk(Y.filter(v => v !== '')); close(sw.w, 0.9699696253, 1e-5); close(sw.p, 0.7758527035, 1e-3);
-  const sx = c.cqSwilk(X); close(sx.w, 0.9292967172, 1e-5); close(sx.p, 0.1496771176, 1e-3);
+  // build .162: Stata's own weights (tied values share the average of their weights; R's shapiro.test, W within 2e-5, is noties)
+  run(c, 'swilk y'); close(c._cpR.W, 0.9699696253, 2e-5); close(c._cpR.p, 0.7758527035, 2e-3); run(c, 'swilk x, noties'); close(c._cpR.W, 0.9292967172, 2e-5); close(c._cpR.p, 0.1496771176, 2e-3);
   d = run(c, 'ci proportions z'); close(c._cpR.lb, 0.3152781330); close(c._cpR.ub, 0.7694221032);
   run(c, 'ci proportions z, wilson'); close(c._cpR.lb, 0.3420853425); close(c._cpR.ub, 0.7418021417);
   run(c, 'ci proportions z, jeffreys'); close(c._cpR.lb, 0.3376649585); close(c._cpR.ub, 0.7489765568);

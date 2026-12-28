@@ -12,6 +12,66 @@
     "replace drug = drug==2 | drug==3",
     "streg drug age, distribution(ggamma) nolog"
   ],
-  "status": "gap",
-  "note": "From build .123 the data step (replace drug = drug==2 | drug==3) runs; distribution(ggamma) and gompertz are not available yet. Earlier note: Console gaps: the data step 'replace drug = drug==2 | drug==3' is refused ('unexpected character \"|\"' — the logical-or operator is not understood in generate/replace expressions); distribution(ggamma) is refused ('distribution() takes exponential, weibull, lognormal or loglogistic here'); gompertz is also unavailable. Stata: log likelihood -42.452006; drug 1.394658 (.2557198), age -.0780416 (.0227978), _cons 6.456091 (1.238457), /lnsigma -.3793632, /kappa .4669252."
+  "status": "ok",
+  "expect": [
+    {
+      "after": 2,
+      "values": {
+        "No. of subjects": "48",
+        "Number of obs": "48",
+        "No. of failures": "31",
+        "Time at risk": "744",
+        "LR chi2(2)": "36.07",
+        "Log likelihood": "-42.452006"
+      },
+      "rows": {
+        "drug": [
+          "1.394658",
+          ".2557198",
+          "5.45",
+          "0.000",
+          ".893456",
+          "1.895859"
+        ],
+        "age": [
+          "-.0780416",
+          ".0227978",
+          "-3.42",
+          "0.001",
+          "-.1227245",
+          "-.0333587"
+        ],
+        "_cons": [
+          "6.456091",
+          "1.238457",
+          "5.21",
+          "0.000",
+          "4.02876",
+          "8.883421"
+        ],
+        "/lnsigma": [
+          "-.3793632",
+          ".183707",
+          "-2.07",
+          "0.039",
+          "-.7394222",
+          "-.0193041"
+        ],
+        "/kappa": [
+          null,
+          ".5419478",
+          "0.86",
+          "0.389",
+          "-.595273",
+          "1.529123"
+        ],
+        "sigma": [
+          ".684297",
+          ".1257101",
+          ".4773897",
+          ".980881"
+        ]
+      }
+    }
+  ]
 }

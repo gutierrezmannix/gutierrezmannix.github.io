@@ -1,0 +1,73 @@
+{
+  "id": "R-cloglog-1",
+  "area": "binary",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] cloglog",
+    "where": "example 1, auto data: the default and robust standard errors",
+    "url": "https://www.stata.com/manuals/rcloglog.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": [
+    "cloglog foreign weight mpg",
+    "cloglog foreign weight mpg, vce(robust)"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "74",
+        "Zero outcomes": "52",
+        "Nonzero outcomes": "22",
+        "LR chi2(2)": "34.58",
+        "Log likelihood": "-27.742769"
+      },
+      "rows": {
+        "weight": [
+          "-.0029153",
+          ".0006974",
+          "-4.18",
+          "0.000",
+          "-.0042823",
+          "-.0015483"
+        ],
+        "mpg": [
+          "-.1422911",
+          ".076387",
+          "-1.86",
+          "0.062",
+          "-.2920069",
+          ".0074247"
+        ],
+        "_cons": [
+          "10.09694",
+          "3.351841",
+          "3.01",
+          "0.003",
+          "3.527448",
+          "16.66642"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "Wald chi2(2)": "29.74"
+      },
+      "rows": {
+        "weight": [
+          "-.0029153",
+          ".0007484"
+        ],
+        "mpg": [
+          "-.1422911",
+          ".1102466"
+        ],
+        "_cons": [
+          "10.09694",
+          "4.317305"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

@@ -55,7 +55,7 @@ clustered panel errors, the Laplace approximation), that option is in the printe
 | `pwmean y, over(g) mcompare(tukey\|dunnett\|bonferroni\|noadjust)` | pairwise comparisons | |
 | `mlogit` · `probit` · `nbreg` · `qreg …, quantile(.25)` | the models (`i.x`, `c.x` work) | `mlogit` with `vce()`, weights and `svy:` since build .159 |
 | `ivregress 2sls y x (z = w)` · `tobit y x, ll(0)` | instrumental variables, censored outcomes | models of the console since build .160 |
-| `mixed y x \|\| id: [z]` · `melogit` · `mepoisson` · `menbreg` | multilevel models | `mixed` is ML unless `, reml`; slopes use `covariance(unstructured)` |
+| `mixed y x \|\| id: [z]` · `melogit` · `mepoisson` · `menbreg` | multilevel models | `mixed` is ML unless `, reml`; a random slope is independent of the intercept unless `covariance(unstructured)`, as in Stata. `test`, `margins`, `predict` and `estat icc` work after them (build .162) |
 | `xtset id t` then `xtreg y x, fe` / `re` | panel models | a model of the console since build .155; conventional errors unless `vce()` is typed |
 | `stset t, failure(d)` then `sts list` · `sts graph, by(g)` · `sts test g` · `stcox` · `streg …, distribution()` | survival | `stset` prints Stata's summary; the event must be 0/1 |
 | `pca` · `factor …, factors(k) [ml\|ipf]` · `rotate, varimax\|promax\|oblimin oblique` | PCA, factor analysis | |
@@ -91,7 +91,7 @@ nothing; `clear` is refused (it would remove the data).
 | `table a` · `table a b` | Stata 17's frequency table with totals |
 | `proportion x` | proportions, SEs and the logit interval with t(n − 1), as Stata |
 | `ci means x` · `ci proportions x [, wald wilson agresti jeffreys]` · `cii means` / `cii proportions` | exact (Clopper–Pearson) by default, as Stata |
-| `spearman a b` · `sdtest y, by(g)` / `sdtest y == #` / `sdtest a == b` · `swilk x` | rho and its t test; the variance-ratio F (or chi2) test; Shapiro–Wilk W, V, z (Royston) |
+| `spearman a b` · `sdtest y, by(g)` / `sdtest y == #` / `sdtest a == b` · `swilk x` | rho and its t test; the variance-ratio F (or chi2) test; Shapiro–Wilk W, V, z (Royston; tied values as Stata treats them since build .162) |
 | `egen new = fcn(), by()` | mean sd sum total min max median count pctile iqr std rank group tag rowmean rowtotal rowmin rowmax rowmiss rownonmiss rowsd |
 | `encode s, gen(n)` · `decode n, gen(s)` · `xtile q = x, nq(4)` | new variables (encode labels its codes; xtile uses Stata's percentile definition) |
 | `preserve` · `restore` | undo keep / drop / the subgroup since `preserve` (the data are filtered, never deleted) |
@@ -209,6 +209,65 @@ do-file, run again on a fresh page, reproduced every output. Every graph type op
   - `inrange(x, a, b)` → `(x >= a & x <= b)`.
 
   This covers `count if …` and the IF bar's missing-value conditions.
+
+## Build .162 — after `mixed` and `melogit`; tests of medians; models for zeros, limits and instruments
+
+These were the commands Stata users would still miss. Stata 19's own output for them came with part 8 of the check pack, so they were built against it.
+
+**After a multilevel model.** `mixed`, `melogit` and `mepoisson` with a random intercept (`mixed` also with a random slope) are now ordinary models: `test`, `testparm`, `lincom`, `nlcom`, `margins`, `contrast`, `pwcompare`, `lrtest`,
+`estimates store` and `ereturn list` work after them, and the model is printed again by its name alone. Then:
+
+| You can type now | What you get |
+|---|---|
+| `estat icc` · `estat sd` · `estat recovariance [, correlation]` | the share of the variance that lies between groups; the random effects as standard deviations; their covariance matrix |
+| `predict u, reffects` · `reses(s)` · `fitted` · `residuals` · `rstandard` | the predicted effect of each group (BLUP) and its standard error; predictions with the group's own effect; what is left |
+| `predict p, mu conditional(fixedonly)` · `marginal` · `eta` · `xb` · `stdp` | after `melogit` and `mepoisson`: for a group with effect 0, averaged over the groups, or on the scale of the predictor |
+| `melogit …, or` · `mepoisson …, irr` | odds ratios and rate ratios, also when the model is printed again |
+
+**New models**
+
+| You can type now | What you get |
+|---|---|
+| `cloglog y x` | a yes/no outcome with the complementary log-log link, for rare events and for time in periods |
+| `truncreg y x, ll(0)` · `ul(#)` | regression when the cases past a limit are not in the data at all (`tobit` is for cases that are there, but cut off at it) |
+| `ivprobit y x (z = w1 w2)` · `ivtobit y x (z = w1 w2), ll(0)` | probit and tobit with instruments; `twostep` too |
+| `zip` and `zinb` with `irr`, `vce(robust)`, `vce(cluster id)`, weights, `probit`; `predict …, pr(0)`, `margins` | the models for counts with many zeros had only their basic form |
+| `svy:` before `tobit`, `truncreg`, `cloglog`, `zip`, `zinb`, `ivprobit`, `ivtobit` | the survey versions, with `subpop()` |
+
+**New tests and tables**
+
+| You can type now | What you get |
+|---|---|
+| `median y, by(g)` · `signtest before = after` · `signtest y = 7` | do groups have the same median; is a median of differences 0, or a median 7 |
+| `sktest y` · `sfrancia y` | is `y` normal, by skewness and kurtosis, and by Shapiro and Francia's test |
+| `centile y, centile(10 50 90)` | percentiles with confidence intervals |
+| `prtest a == b` | the shares of two yes/no variables |
+| `esize twosample y, by(g)` · `esizei` · `estat esize` | Cohen's d, Hedges's g and others; eta², epsilon² and omega² after `regress` and `anova` |
+| `nlcom _b[x1]/_b[x2]` | any expression of the coefficients, with its standard error (delta method) |
+| `estat summarize` · `estat vce [, correlation]` · `lsens` | the variables of the model on its own rows; the variance matrix; sensitivity and specificity at every cutoff |
+| `contract a b` | a dataset of the combinations and their counts; **Undo** takes it back |
+
+**Results that were wrong, corrected**
+
+| What | What was off |
+|---|---|
+| `swilk` with equal values in the data | W was that of R's `shapiro.test`, which gives equal values different weights. Stata gives them the average. With few equal values the difference is small. With a scale from 1 to 5 it is large: Stata's W can be .999 where R's is .909, because Stata asks only whether the shape between the steps is normal. `swilk x, noties` prints the former result |
+| `melogit` and `mepoisson`: standard errors | with few integration points for the data at hand the third digit could differ from Stata's. Now they are the same (on the toenail data of the manual: .5802, before .5844) |
+| `glm …, link(cloglog)` with a large `offset()` | it stopped with a message, or lost digits, where a predicted probability is 1 to sixteen digits. The formulas are exact there now, also for `logit` and `probit` |
+| R code of `logit` and `probit` with `vce(opg)` | the variances were too small by the factor (N − 1)/N; the console's own were right |
+
+**An example.** Pupils sit in schools, so two pupils of one school are more alike than two pupils of different schools:
+
+```
+mixed score hours || school:
+estat icc                          // how much of the variance lies between schools
+predict u, reffects                // each school's own effect
+margins, at(hours=(0 5 10))        // predicted scores
+melogit passed hours || school:, or
+```
+
+**Not available:** an expression as a weight (`[pw=1/p]`: the message gives the `generate` line to type first); a second level (`|| region: || school:`), more than one random slope, `vce(robust)` and weights with `mixed`, `melogit` with a random slope unless `covariance(unstructured)` is typed (and then without the commands above),
+`matrix`, `program define`, `histogram, by()`.
 
 ## Build .161 — what Stata 19 answered to part 8 of the check pack
 
@@ -361,8 +420,8 @@ stops before the best fit, the code works out Stata's, with a comment that says 
 **What R still does not print.** Most of it is long lists: the steps of an iteration log, and the rows after the tenth of a list of predictions or scores on a Tests page. Then `return list` after most commands, the labels of `describe`, a few extended missing values (`.a`), and commands that only steer the screen. Each
 of the 8 steps that stop in R has its reason in `tests/r-code/known.json`. Results that rest on random draws (bootstrap, permutation, wild bootstrap, imputation) differ between Stata, R and the calculator.
 
-**Where R's numbers are a little different.** `xtlogit`, `xtprobit` and `melogit` average over the group effects with a few integration points. Stata stops moving those points before the
-end, R's code moves them to the end. With long panels and strong group effects the third or fourth digit can differ (`xtlogit union …` in the Stata manual: 2.398 and 2.408 for sigma_u).
+**Where R's numbers are a little different.** `xtlogit` and `xtprobit` average over the group effects with a few integration points. Stata stops moving those points before the
+end, R's code moves them to the end (for `melogit` and `mepoisson` the code follows Stata since build .162). With long panels and strong group effects the third or fourth digit can differ (`xtlogit union …` in the Stata manual: 2.398 and 2.408 for sigma_u).
 More points bring them together: with `intpoints(24)` both give 2.401.
 
 `tests/r-code/README.md` tells how the check works. It keeps R's answers, so a later change to the R code is noticed without R.
@@ -666,7 +725,7 @@ conditions, expressions, `by:`, new variables, macros.
   lines after it;
 - `scatter y1 y2 x` drew y1 against y2 instead of against x, and `twoway (line y1 t) (line y2 t)` only the first line.
 
-**Not available** (in build .154; `clonevar`, `expand`, `estat classification`, `ivregress` and `tobit` came in build .160)**:** `makespline`, `power, log`, `tabulate, matcell()`, `centile`,
+**Not available** (in build .154; `clonevar`, `expand`, `estat classification`, `ivregress` and `tobit` came in build .160; `centile`, `sktest` and the commands after `mixed` and `melogit` in build .162)**:** `makespline`, `power, log`, `tabulate, matcell()`, `centile`,
 `rename item* it*`; `predict`, `test` and `margins` after `mixed`, `melogit` and `sem` (after `xtreg`, with `hausman` and
 `xtlogit`: build .155); `sktest`, `matrix`, `program define`; `by()` in
 `histogram`. Each says so and runs nothing (`by()` is left out with a note). The words `NA` and `n/a` in a text column are

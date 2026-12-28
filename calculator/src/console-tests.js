@@ -59,7 +59,8 @@
   // the commands of this module, from the console (cqRun, after the data commands)
   ckRun(s, w0) {
     if (!this._raw) return false;
-    if (w0 === 'zinb' || w0 === 'zip') return this.cdGuard(() => this.ckZinb(s, w0));
+    if (this.ntRun) { const r = this.ntRun(s, w0); if (r !== false) return r; }   // build .162: median, signtest, sktest, centile, esize, contract (src/console-nt.js)
+    if (w0 === 'zinb' || w0 === 'zip') return this.cdGuard(() => this.lmRun(s, w0));
     if (/^(permute|permut|permu|perm)$/.test(w0)) return this.cdGuard(() => this.ckPermute(s));
     if (/^(bootstrap|bootstra|bootstr|bootst|boots|bs)$/.test(w0)) return this.cdGuard(() => this.ckBootstrap(s));   // build .153
     if (w0 === 'markout') return this.cdGuard(() => this.ckMarkout(s));
@@ -86,56 +87,6 @@
     if (toks.some(t => /^(i|c|ib\w*)\.|#/i.test(t))) throw new Error('factor variables (' + toks.find(t => /^(i|c|ib\w*)\.|#/i.test(t)) + ') are not available with ' + what + ' here — generate indicator variables first (tabulate x, generate(d))');
     const L = this.cxVarlist(toks.join(' ')); if (L.bad.length) throw new Error('variable ' + L.bad[0] + ' not found');
     L.vars.forEach(v => { if (!this.cdNum(v)) throw new Error('string variables not allowed in varlist; ' + v + ' is a string variable'); }); return L.vars;
-  }
-
-  // ---------- zinb / zip y xvars [if] [in], inflate(zvars | _cons) ([R] zinb, [R] zip): pscl's zero-inflated model, as the
-  // Tests ▾ page fits it, in Stata's layout; the LR test is against the model with a constant alone in the count equation
-  ckZinb(s, w0) {
-    const P = this.cdSplit(s), O = P.O, nb = w0 === 'zinb', E = this._E;
-    if (P.wv) return w0 + ' runs unweighted here — drop [' + P.wt + '=' + P.wv + ']';
-    const toks = P.body.split(/\s+/).slice(1); if (!toks.length) return 'varlist required';
-    const y = this.ckNumList(toks[0], w0)[0], xt = this.ceParseTerms(toks.slice(1)), ik = this.cdHas(O, 'inflate', 2);   // build .153: factor variables and interactions in both equations
-    if (!ik || O[ik] === true) return 'option inflate() required';
-    const zp = String(O[ik]).split(','), infl = zp[0].trim(), zm = /^\s*off(?:s(?:et?)?)?\s*\(\s*([^()\s]+)\s*\)\s*$/i.exec(zp.slice(1).join(',')); if (zp.length > 1 && !zm) return 'inflate() takes variables and, after a comma, offset(var) here; nothing was run';
-    const ek = this.cdHas(O, 'exposure', 3), ok = this.cdHas(O, 'offset', 3); if (ek && ok) return 'only one of offset() and exposure() can be specified';   // build .158: offset() and exposure(), in either equation
-    const ov = [ek || ok ? O[ek || ok] : null, zm ? zm[1] : null].map((v, q) => { if (!v) return null; if (v === true) throw new Error('option ' + (ek ? 'exposure' : 'offset') + '() needs a variable'); const n = this.ckNumList(String(v).trim(), w0)[0], a = this.ceNumA(n), ex = !q && ek; return { v: n, a: ex ? Float64Array.from(a, x => (x > 0 ? Math.log(x) : NaN)) : a, name: ex ? 'ln(' + n + ')' : n, kind: ex ? 'exposure' : 'offset', r: ex ? 'log(' + this.cdRq(n) + ')' : this.cdRq(n) }; });
-    const zt = /^_cons$/i.test(infl) ? [] : this.ceParseTerms(infl.split(/\s+/)), vs = [...new Set([...xt, ...zt].flatMap(t => t.parts.map(p => p.v)))];
-    const bad = Object.keys(O).find(k => !['inflate', 'level', 'nolog', 'nocons', 'exposure', 'offset'].some(a => a.startsWith(k) && k.length >= 2)); if (bad && bad.length > 2 && 'vuong'.startsWith(bad)) return 'Vuong test is not appropriate for testing zero inflation.  Specify option forcevuong to perform the test anyway. (forcevuong is not available here; nothing was run)'; if (bad) return 'option ' + bad + ' is not available with ' + w0 + ' here (irr, vce(), probit and zip are not); nothing was run';
-    if (this.cdHas(O, 'nocons', 4)) return 'noconstant is not available with ' + w0 + ' here; nothing was run';
-    const lk = this.cdHas(O, 'level', 3), lvl = lk ? Number(O[lk]) : +(100 * (1 - this.alpha())).toFixed(4); if (!(lvl >= 10 && lvl <= 99.99)) return 'level() must be between 10 and 99.99 inclusive';
-    const facV = new Set([...xt, ...zt].flatMap(t => t.parts.filter(p => p.f).map(p => p.v))), rows = this.ckRowsOf(P, [y, ...vs.filter(v => !facV.has(v))]).filter(i => [...facV].every(v => this.ceOk(this.ceFac(v).a[i])) && ov.every(o => !o || Number.isFinite(o.a[i]))); if (!rows.length) return 'no observations';
-    const ya = this.ceNumA(y), Y = rows.map(i => ya[i]); if (Y.some(v => v < 0 || v !== Math.floor(v))) return y + ' must be a count (nonnegative whole numbers)';
-    if (!Y.some(v => v === 0)) return 'invalid dependent variable, minimum count is not zero';
-    const smp = new Uint8Array(this._raw.n); rows.forEach(i => { smp[i] = 1; });
-    const xc = this.ceColumns(xt, smp).cols, zc = this.ceColumns(zt, smp).cols, xs = xc.filter(c => !c.omit), zs = zc.filter(c => !c.omit), X = rows.map(i => [1, ...xs.map(c => this.ceColVal(c, i))]), Z = rows.map(i => [1, ...zs.map(c => this.ceColVal(c, i))]), [off, ofz] = ov.map(o => rows.map(i => (o ? o.a[i] : 0)));
-    for (const [A, cs] of [[X, xs], [Z, zs]]) { const q = E.lsqQR(cs.length + 1); A.forEach(r => q.add(r, 0, 1)); const al = (q.solve(1e-9).aliased || [])[0]; if (al) return cs[al - 1].name + ' is collinear with the other predictors; ' + w0 + ' here needs it left out. Nothing was run.'; }
-    const zf = (A, B2, C2, d1, d2, dist, starts) => E.gmLib.count.zeroinfl(A, B2, C2, d1, d2, dist, { polish: true, starts }), m = zf(X, Z, Y, off, ofz, nb ? 'negbin' : 'poisson');   // polished to the maximum Stata reports
-    // build .154: alpha at its limit, 0 (no overdispersion): the zip model's estimates, as Stata's, and /lnalpha at -18 with the standard
-    // error its flat likelihood gives there, 1/sqrt(-alpha dlnL/dalpha). Stata stops anywhere on that slope (-52 to -16)
-    if (nb && m.theta > 1e3) { const z = zf(X, Z, Y, off, ofz, 'poisson'); if (z.loglik >= m.loglik - 1e-6) { const dot = (r, b) => r.reduce((t, v, j) => t + v * b[j], 0); let sc = 0;
-      Y.forEach((v, i) => { const mu = Math.exp(off[i] + dot(X[i], z.coefc)), pi = 1 / (1 + Math.exp(-ofz[i] - dot(Z[i], z.coefz))), f0 = (1 - pi) * Math.exp(-mu); sc += v > 0 ? ((v - mu) ** 2 - v) / 2 : f0 / (pi + f0) * mu * mu / 2; });
-      if (sc < 0) { const al = Math.exp(-18); Object.assign(m, { coefc: z.coefc, coefz: z.coefz, seZ: z.seZ, seC: [...z.seC, 1 / Math.sqrt(-al * sc)], loglik: z.loglik, theta: 1 / al, converged: z.converged, warnings: z.warnings }); } } }
-    if (![...m.coefc, ...m.coefz].every(Number.isFinite) || ![...m.seC, ...m.seZ].every(v => Number.isFinite(v) && v > 0)) throw new Error('the model is not identified (the estimates or their standard errors are not finite); nothing was printed');
-    const m0 = xs.length ? zf(rows.map(() => [1]), Z, Y, off, ofz, nb ? 'negbin' : 'poisson', [[Math.log(Y.reduce((a, v) => a + v, 0) / Y.filter(v => v > 0).length) - off.reduce((a, v) => a + v, 0) / off.length, ...m.coefz, ...(nb ? [Math.min(5, Math.log(m.theta))] : [])]]) : null, lr = m0 ? 2 * (m.loglik - m0.loglik) : NaN;
-    const R = (v, w) => String(v).padStart(w), N = v => this.fmtN ? this.fmtN(v) : String(v), nz = Y.filter(v => v > 0).length;
-    const kx = X[0].length;
-    // build .154: the right column as in the Stata 19 log: as wide as its longest value, to column 78; without predictors LR chi2(0) = 0.00
-    const HR = [['Number of obs', N(rows.length)], ['Nonzero obs', N(nz)], ['Zero obs', N(rows.length - nz)], ['LR chi2(' + xs.length + ')', (m0 ? Math.max(0, lr) : 0).toFixed(2)], ['Prob > chi2', m0 ? E.pChi2(lr, xs.length).toFixed(4) : '.']], hw = Math.max(...HR.map(r => r[1].length));
-    const head = [nb ? 'Zero-inflated negative binomial regression' : 'Zero-inflated Poisson regression', 'Inflation model: logit', '', '', 'Log likelihood = ' + this.stataG(m.loglik).replace(/^(-?)0\./, '$1.')].map((l, i) => l.padEnd(62 - hw) + HR[i][0].padEnd(14) + '= ' + R(HR[i][1], hw));
-    // the two equations: each one's coefficient table (factor blocks included) under the equation's name
-    const eq = (cs, bb, se, of) => { const cols = [...cs, { name: '_cons', parts: [], omit: '' }], est = cols.map((c, j) => j).filter(j => !cols[j].omit), b = new Float64Array(cols.length), V = cols.map(() => new Float64Array(cols.length)); est.forEach((j, a) => { const at = a === est.length - 1 ? 0 : a + 1; b[j] = bb[at]; V[j][j] = se[at] * se[at]; }); return { depvar: y, cols, b, V, df_r: 0, offName: of && of.name, offKind: of && of.kind }; };
-    const tc = this.ceCoefTable(eq(xc, m.coefc, m.seC, ov[0]), { level: lvl }), tz = this.ceCoefTable(eq(zc, m.coefz, m.seZ, ov[1]), { level: lvl }), wide = tc[0].length > 78 || tz[0].length > 78, W = wide ? 13 : 12, grow = t => wide && t[0].length === 78 ? t.map(l => /^-+$/.test(l) || /^-+\+/.test(l) ? '-' + l : ' ' + l) : t, C = grow(tc), Zt = grow(tz), sep = C[2], rule = C[0];
-    const G0 = v => this.stataG(v), cr = E.critInv(1 - lvl / 100, 0), anc = (lab, b, se, lo, hi) => R(lab, W) + ' |' + R(G0(b), 11) + R(G0(se), 11) + ' '.repeat(17) + R(G0(lo), 13) + R(G0(hi), 12);
-    const tbl = [rule, C[1], sep, this.abbr(y, 12).padEnd(W + 1) + '|', ...C.slice(3, -1), sep, 'inflate'.padEnd(W + 1) + '|', ...Zt.slice(3, -1)];
-    if (nb) { const la = -Math.log(m.theta), sl = m.seC[kx], t = la / sl, al = Math.exp(la);   // Stata tests /lnalpha too in this table
-      tbl.push(sep, R('/lnalpha', W) + ' |' + R(G0(la), 11) + R(G0(sl), 11) + R(t.toFixed(2), 9) + R(E.pZ(t).toFixed(3), 8) + R(G0(la - cr * sl), 13) + R(G0(la + cr * sl), 12), sep, anc('alpha', al, al * sl, Math.exp(la - cr * sl), Math.exp(la + cr * sl))); }
-    tbl.push(rule);
-    const notes = [!m.converged ? 'convergence not achieved' : '', ...(m.warnings || [])].filter(Boolean).map(t => 'note: ' + t);
-    const txt = [...notes, ...head, '', ...tbl].join('\n');
-    this._ceLast = null;   // predict and test after zinb are not available here; the earlier model's are cleared
-    const rx = ts => ts.map(t => t.parts.map(p => p.f ? 'factor(' + p.v + ')' : p.v).join(':')).join(' + ') || '1', rr = this.crIf(this.crZi(this.cdRq(y), rx(xt), rx(zt), nb, lvl, xs.length, nb && m.theta > 1e3, ov.map(o => o && o.r), m.from || m0 && m0.from === 1 || m.seZ.some(v => v > 5) ? [m, m0].map(z => z && [...z.coefc, ...z.coefz, ...(nb && !(m.theta > 1e3) ? [-Math.log(z.theta)] : [])]) : null), P.ifs);
-    this.pushLog({ t: 'stata', stata: s, r: rr, tbl: txt + '\n', res: (nb ? 'Zero-inflated negative binomial' : 'Zero-inflated Poisson') + ' · N = ' + rows.length });
-    this.cdOk(s);
   }
 
   // ---------- build .153: bootstrap and permute with the commands below. ckStat() reads the command after the colon and

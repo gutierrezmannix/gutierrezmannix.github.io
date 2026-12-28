@@ -1,0 +1,114 @@
+{
+  "id": "R-ivprobit-1",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] ivprobit",
+    "where": "examples 1 and 2, laborsup data: maximum likelihood and the two-step estimator",
+    "url": "https://www.stata.com/manuals/rivprobit.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/laborsup.dta",
+  "commands": [
+    "ivprobit fem_work fem_educ kids (other_inc = male_educ)",
+    "ivprobit fem_work fem_educ kids (other_inc = male_educ), twostep"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "Number of obs": "500",
+        "Wald chi2(3)": "163.88",
+        "Log likelihood": "-2368.2062",
+        "(corr = 0): chi2(1)": "6.70"
+      },
+      "rows": {
+        "other_inc": [
+          "-.0542756",
+          ".0060854",
+          "-8.92",
+          "0.000",
+          "-.0662028",
+          "-.0423485"
+        ],
+        "fem_educ": [
+          ".211111",
+          ".0268648",
+          "7.86",
+          "0.000",
+          ".1584569",
+          ".2637651"
+        ],
+        "kids": [
+          "-.1820929",
+          ".0478267",
+          "-3.81",
+          "0.000",
+          "-.2758315",
+          "-.0883542"
+        ],
+        "_cons": [
+          ".3672086",
+          ".4480724",
+          "0.82",
+          "0.412",
+          "-.5109971",
+          "1.245414"
+        ],
+        "e.fem_work)": [
+          ".3720375",
+          ".1300518",
+          ".0946562",
+          ".5958136"
+        ],
+        "sd(e.other_~c)": [
+          "16.66621",
+          ".5270318",
+          "15.66461",
+          "17.73186"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "Number of obs": "500",
+        "Wald chi2(3)": "93.97",
+        "Wald test of exogeneity: chi2(1)": "6.50"
+      },
+      "rows": {
+        "other_inc": [
+          "-.058473",
+          ".0093364",
+          "-6.26",
+          "0.000",
+          "-.0767719",
+          "-.040174"
+        ],
+        "fem_educ": [
+          ".227437",
+          ".0281628",
+          "8.08",
+          "0.000",
+          ".1722389",
+          ".282635"
+        ],
+        "kids": [
+          "-.1961748",
+          ".0496323",
+          "-3.95",
+          "0.000",
+          "-.2934522",
+          "-.0988973"
+        ],
+        "_cons": [
+          ".3956061",
+          ".4982649",
+          "0.79",
+          "0.427",
+          "-.5809752",
+          "1.372187"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

@@ -1,0 +1,55 @@
+{
+  "id": "R-swilk-1",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] swilk",
+    "where": "example 1, auto data: tied values share the average of their ranks",
+    "url": "https://www.stata.com/manuals/rswilk.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": [
+    "swilk mpg trunk",
+    "sfrancia mpg trunk"
+  ],
+  "expect": [
+    {
+      "after": 0,
+      "rows": {
+        "mpg": [
+          "74",
+          "0.94821",
+          "3.335",
+          "2.627",
+          "0.00430"
+        ],
+        "trunk": [
+          "74",
+          "0.97921",
+          "1.339",
+          "0.637",
+          "0.26215"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "rows": {
+        "mpg": [
+          "74",
+          "0.94872",
+          "3.650",
+          "2.510",
+          "0.00604"
+        ],
+        "trunk": [
+          "74",
+          "0.98446",
+          "1.106",
+          "0.195",
+          "0.42271"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

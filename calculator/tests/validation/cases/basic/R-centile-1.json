@@ -1,0 +1,108 @@
+{
+  "id": "R-centile-1",
+  "area": "basic",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] centile",
+    "where": "examples 1 to 3, auto data: the default, cci, normal and meansd",
+    "url": "https://www.stata.com/manuals/rcentile.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/auto.dta",
+  "commands": [
+    "format price %8.2fc",
+    "centile price, centile(5 50 95)",
+    "centile price, c(5 50 95) cci",
+    "centile price, c(5 50 95) normal",
+    "centile price, c(5 50 95) meansd"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "price": [
+          "74",
+          "5",
+          "3727.75",
+          "3291.23",
+          "3914.16"
+        ],
+        "50": [
+          "5006.50",
+          "4593.57",
+          "5717.90"
+        ],
+        "95": [
+          "13498.00",
+          "11061.53",
+          "15865.30"
+        ]
+      }
+    },
+    {
+      "after": 2,
+      "rows": {
+        "price": [
+          "74",
+          "5",
+          "3727.75",
+          "3291.00",
+          "3955.00"
+        ],
+        "50": [
+          "5006.50",
+          "4589.00",
+          "5719.00"
+        ],
+        "95": [
+          "13498.00",
+          "10372.00",
+          "15906.00"
+        ]
+      }
+    },
+    {
+      "after": 3,
+      "rows": {
+        "price": [
+          "74",
+          "5",
+          "3727.75",
+          "3211.19",
+          "4244.31"
+        ],
+        "50": [
+          "5006.50",
+          "4096.68",
+          "5916.32"
+        ],
+        "95": [
+          "13498.00",
+          "5426.81",
+          "21569.19"
+        ]
+      }
+    },
+    {
+      "after": 4,
+      "rows": {
+        "price": [
+          "74",
+          "5",
+          "1313.77",
+          "278.93",
+          "2348.61"
+        ],
+        "50": [
+          "6165.26",
+          "5493.24",
+          "6837.27"
+        ],
+        "95": [
+          "11016.75",
+          "9981.90",
+          "12051.59"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

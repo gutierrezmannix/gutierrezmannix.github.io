@@ -11,6 +11,101 @@
     "streg x1 x2, distribution(weibull) vce(robust)",
     "streg x1 x2, distribution(exp) vce(robust)"
   ],
-  "status": "gap",
-  "note": "From build .123 stcox uses Breslow ties and streg the PH metric by default, as Stata; what remains is below. mfail3 is stored as multiple-record st data with id(). Console gaps: no stored st settings / stset id(); vce(robust) is refused by streg;  Stata (weibull): log pseudolikelihood -1326.4449."
+  "status": "ok",
+  "expect": [
+    {
+      "after": 0,
+      "values": {
+        "No. of subjects": "926",
+        "Number of obs": "1,734",
+        "No. of failures": "808",
+        "Time at risk": "435,444",
+        "Wald chi2(2)": "154.45",
+        "Log pseudolikelihood": "-1326.4449"
+      },
+      "rows": {
+        "x1": [
+          "2.240069",
+          ".1812848",
+          "9.97",
+          "0.000",
+          "1.911504",
+          "2.625111"
+        ],
+        "x2": [
+          ".3206515",
+          ".0504626",
+          "-7.23",
+          "0.000",
+          ".2355458",
+          ".436507"
+        ],
+        "_cons": [
+          ".0006962",
+          ".0001792",
+          "-28.25",
+          "0.000",
+          ".0004204",
+          ".001153"
+        ],
+        "/ln_p": [
+          ".1771265",
+          ".0310111",
+          "5.71",
+          "0.000",
+          ".1163458",
+          ".2379071"
+        ],
+        "p": [
+          "1.193782",
+          ".0370205",
+          "1.123384",
+          "1.268591"
+        ],
+        "1/p": [
+          ".8376738",
+          ".0259772",
+          ".7882759",
+          ".8901674"
+        ]
+      }
+    },
+    {
+      "after": 1,
+      "values": {
+        "No. of subjects": "926",
+        "Number of obs": "1,734",
+        "No. of failures": "808",
+        "Time at risk": "435,444",
+        "Wald chi2(2)": "166.92",
+        "Log pseudolikelihood": "-1341.5893"
+      },
+      "rows": {
+        "x1": [
+          "2.19065",
+          ".1684399",
+          "10.20",
+          "0.000",
+          "1.884186",
+          "2.54696"
+        ],
+        "x2": [
+          ".3037259",
+          ".0462489",
+          "-7.83",
+          "0.000",
+          ".2253552",
+          ".4093511"
+        ],
+        "_cons": [
+          ".0024536",
+          ".0001535",
+          "-96.05",
+          "0.000",
+          ".0021704",
+          ".0027738"
+        ]
+      }
+    }
+  ]
 }

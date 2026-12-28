@@ -11,6 +11,44 @@
     "stset studytime, failure(died)",
     "stcox drug age, tvc(age)"
   ],
-  "status": "gap",
-  "note": "From build .123 stcox uses Breslow ties and streg the PH metric by default, as Stata; what remains is below. Console gap: tvc()/texp() (time-varying coefficients) are refused"
+  "status": "ok",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "No. of subjects": "48",
+        "Number of obs": "48",
+        "No. of failures": "31",
+        "Time at risk": "744",
+        "LR chi2(3)": "33.63",
+        "Log likelihood": "-83.095036"
+      },
+      "rows": {
+        "drug": [
+          ".1059862",
+          ".0478178",
+          "-4.97",
+          "0.000",
+          ".0437737",
+          ".2566171"
+        ],
+        "age": [
+          "1.156977",
+          ".07018",
+          "2.40",
+          "0.016",
+          "1.027288",
+          "1.303037"
+        ],
+        "age @2": [
+          ".9970966",
+          ".0042415",
+          "-0.68",
+          "0.494",
+          ".988818",
+          "1.005445"
+        ]
+      }
+    }
+  ]
 }

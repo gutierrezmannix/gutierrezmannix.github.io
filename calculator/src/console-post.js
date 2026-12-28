@@ -383,7 +383,7 @@
     }
     const fam = { ols: 'gaussian', logistic: 'binomial', poisson: 'poisson', ologit: 'ordinal' }[mdl], link = { ols: 'identity', logistic: 'logit', poisson: 'log', ologit: 'logit' }[mdl];
     const vt = S.regVce || 'classical', svy = vt === 'svy';
-    const e = { cmd: { ols: 'regress', logistic: (this._ceLast && this._ceLast.cmd === 'logistic') ? 'logistic' : 'logit', poisson: 'poisson', ologit: 'ologit' }[mdl], depvar: S.depVar, cols, b, V, N: M.n, sample, w: w || null, wtype: S.weightVar ? (mdl === 'ols' ? 'aweight' : 'pweight') : '',
+    const e = { cmd: { ols: 'regress', logistic: (this._ceLast && this._ceLast.cmd === 'logistic') ? 'logistic' : 'logit', poisson: 'poisson', ologit: 'ologit' }[mdl], depvar: S.depVar, cols, b, V, N: M.n, sample, w: w || null, wtype: S.weightVar ? (mdl === 'ols' ? 'aweight' : 'pweight') : '', wvar: S.weightVar || '',
       df_r: mdl === 'ols' ? (M.dfT > 0 ? M.dfT : M.df2) : (svy && M.dfT > 0 ? M.dfT : 0), family: fam, link, vce: vt === 'classical' ? (mdl === 'ols' ? 'ols' : 'oim') : vt === 'svy' ? 'linearized' : vt, svy, offset: null, src: 'reg' }; if (vt === 'robust' && /^hc[23]$/i.test(S.regHC || '')) e.vcetype = 'Robust ' + S.regHC.toUpperCase();
     if (vt === 'cluster' && S.regCl) { e.clv = [S.regCl]; e.G = [M.vce && M.vce.G]; }   // build .126: boottest finds the clusters
     if (mdl === 'ologit') { e.J = M.J; e.ylev = (M.levels || []).slice(); e.cutAt = cols.findIndex(c => c.cut === 0); }
@@ -425,6 +425,7 @@
     if ((m = t.match(/^\[([^\]]*)\]\s*(.+)$/))) { eq = m[1].trim(); t = m[2]; }
     if ((m = t.match(/^([^:#]+):(.+)$/))) { eq = m[1].trim(); t = m[2]; }
     if (e.family === 'mlogit') { const j = eq ? this.czMlEq(e, eq) : 0; if (j < 0) return -1; const w = this.ceCanon(t), q = e.cols.slice(0, e.K).findIndex(c => c.parts.length ? this.ceCanon(c.name) === w : /^_cons$/i.test(t)); return q < 0 ? -1 : j * e.K + q; }   // build .154: a name without [eq] is the first equation's
+    if (e.lm) return this.lmIdx(e, eq, t);   // build .162: [inflate]x, [/]lnalpha
     if (/^_cons$/i.test(t) && !eq) return e.cols.findIndex(c => c.parts && !c.parts.length);
     if (/^_cons$/i.test(t) && /^\/?cut\d+$/i.test(eq)) return e.cols.findIndex(c => c.name === '/' + eq.replace(/^\//, ''));
     if (/^\/?cut\d+$/i.test(t)) return e.cols.findIndex(c => c.name === '/' + t.replace(/^\//, ''));
@@ -478,10 +479,10 @@
     const inModel = v => e.cols.some(c => c.parts && c.parts.some(p => p.v === v));
     toks = toks.flatMap(t => { if (/[*?~]/.test(t) || /^[A-Za-z_]\w*-[A-Za-z_]\w*$/.test(t)) { const L = this.cxVarlist(t); if (L.bad.length) throw new Error('variable ' + L.bad[0] + ' not found'); return L.vars.filter(inModel); } return [t]; });
     const none = t => new Error('no such variables;\nthe specified varlist does not identify any testable coefficients' + (t ? '\n(' + t + ')' : '')); if (!toks.length) throw none('none of them is in the model');
-    const terms = this.ceParseTerms(toks), keyOf = ps => ps.map(p => (p.f ? 'i.' : 'c.') + p.v).sort().join('#'), out = []; let miss = '';
+    const in1 = e.lm ? new Set(e.lm.eqs[0].js) : null, terms = this.ceParseTerms(toks), keyOf = ps => ps.map(p => (p.f ? 'i.' : 'c.') + p.v).sort().join('#'), out = []; let miss = '';
     for (const t of terms) {
       const k = keyOf(t.parts);
-      const hit = e.cols.map((c, j) => ({ c, j })).filter(o => o.c.parts && o.c.parts.length && !o.c.omit && keyOf(o.c.parts) === k && (!t.parts.some(p => p.only) || t.parts.every((p, q) => !p.only || p.only.includes(o.c.parts[q].code))));
+      const hit = e.cols.map((c, j) => ({ c, j })).filter(o => (!in1 || in1.has(o.j)) && o.c.parts && o.c.parts.length && !o.c.omit && keyOf(o.c.parts) === k && (!t.parts.some(p => p.only) || t.parts.every((p, q) => !p.only || p.only.includes(o.c.parts[q].code))));
       if (!hit.length) { const nm = t.parts.map(p => (p.f ? 'i.' : '') + p.v).join('#'); miss = miss || nm + (e.cols.some(c => c.parts && c.parts.length && c.omit === 'o' && keyOf(c.parts) === k) ? ' was omitted from the model' : ' is not in the model'); continue; }   // build .155: as in Stata, what cannot be tested is passed over
       hit.forEach(o => { if (!out.includes(o.j)) out.push(o.j); });
     }
@@ -513,6 +514,7 @@
           const rights = sides.length > 1 ? sides.slice(1) : ['0'];
           for (const rs of rights) { const R = this.ceLinExpr(e, rs), g = L.g.map((v, j) => v - R.g[j]); if (!g.some(Boolean)) throw new Error('the constraint ' + gx.trim() + ' names no coefficients'); cons.push({ g, r: R.k - L.k }); } }
       } else {
+        if (e.lm && e.lm.eqs.length > 1) cons.push(...this.lmTestList(e, body)); else   // build .162: a name without [eq] is tested in every equation that has it
         for (const tk of body.split(/\s+/).filter(Boolean)) { const j = this.ceCoefIdx(e, tk); if (j < 0) { this.ceLinExpr(e, tk); throw new Error(tk + ' not found'); } const g = new Float64Array(P); g[j] = 1; cons.push({ g, r: 0 }); }
       }
     } catch (er) { return this.ceFail(String(er.message || er)); }
@@ -597,7 +599,7 @@
     const fam = e.family, mul = fam === 'mlogit', ord = fam === 'ordinal' || mul, bin = fam === 'binomial', cnt = fam === 'poisson' || fam === 'nbinomial' || fam === 'truncated';
     const def = e.cmd === 'glm' ? 'mu' : e.cmd === 'regress' ? 'xb' : ord || bin ? 'pr' : cnt ? 'n' : 'xb';
     let st = stats[0] || def; st = { p: 'pr', residual: 'residuals', resid: 'residuals', res: 'residuals', r: 'residuals', eta: 'xb', index: 'xb', dresidual: 'dresiduals', dresid: 'dresiduals', yresid: 'yresiduals' }[st] || st;
-    const okSt = { regress: ['xb', 'residuals', 'stdp', 'stdf'], anova: ['xb', 'residuals', 'stdp', 'stdf'], areg: ['xb', 'xbd', 'd', 'residuals', 'dresiduals', 'stdp'], qreg: ['xb', 'residuals', 'stdp'], logit: ['pr', 'xb', 'stdp'], logistic: ['pr', 'xb', 'stdp'], probit: ['pr', 'xb', 'stdp'], ologit: ['pr', 'xb', 'stdp'], oprobit: ['pr', 'xb', 'stdp'], mlogit: ['pr', 'xb', 'stdp', 'stddp'], poisson: ['n', 'ir', 'xb', 'stdp'], nbreg: ['n', 'ir', 'xb', 'stdp'], tpoisson: ['n', 'ir', 'cm', 'xb', 'stdp'], tnbreg: ['n', 'ir', 'cm', 'xb', 'stdp'], glm: ['mu', 'xb', 'stdp', 'response', 'pearson', 'deviance'], arima: ['xb', 'stdp', 'y', 'mse', 'residuals', 'yresiduals'], prais: ['xb', 'residuals', 'stdp'], newey: ['xb', 'residuals', 'stdp'], xtreg: xtS }[e.cmd] || ['xb', 'stdp'];
+    const okSt = { regress: ['xb', 'residuals', 'stdp', 'stdf'], anova: ['xb', 'residuals', 'stdp', 'stdf'], areg: ['xb', 'xbd', 'd', 'residuals', 'dresiduals', 'stdp'], qreg: ['xb', 'residuals', 'stdp'], logit: ['pr', 'xb', 'stdp'], logistic: ['pr', 'xb', 'stdp'], probit: ['pr', 'xb', 'stdp'], cloglog: ['pr', 'xb', 'stdp'], ologit: ['pr', 'xb', 'stdp'], oprobit: ['pr', 'xb', 'stdp'], mlogit: ['pr', 'xb', 'stdp', 'stddp'], poisson: ['n', 'ir', 'xb', 'stdp'], nbreg: ['n', 'ir', 'xb', 'stdp'], tpoisson: ['n', 'ir', 'cm', 'xb', 'stdp'], tnbreg: ['n', 'ir', 'cm', 'xb', 'stdp'], glm: ['mu', 'xb', 'stdp', 'response', 'pearson', 'deviance'], arima: ['xb', 'stdp', 'y', 'mse', 'residuals', 'yresiduals'], prais: ['xb', 'residuals', 'stdp'], newey: ['xb', 'residuals', 'stdp'], xtreg: xtS }[e.cmd] || ['xb', 'stdp'];
     if (e.xt && !okSt.includes(st)) return this.ceFail('option ' + stats[0] + ' not allowed\n(after xtreg: xb, stdp, ue, xbu, u and e; the residual of the observation is e, with the panel effect in it ue' + (/^x?bd?$|^d$/.test(st) ? '; d and xbd go with xtreg, fe absorb()' : '') + '). Nothing was run.');   // build .155
     // build .156: predict r, residuals runs after xtreg, fe in Stata 19 (S6-fe:14); the run does not show what it holds
     const xtRes = !!e.xt && st === 'residuals'; if (xtRes) st = 'ue';
@@ -705,7 +707,7 @@
   // has the sample rows at a level of the factor that the chosen levels, i(2/3).x, leave out?
   ceOwnGap(e, c) { const a = this.ceFac(c.parts[0].v).a, on = new Set(c.term.parts[0].only); for (let i = 0; i < e.sample.length; i++) if (e.sample[i] && !on.has(a[i])) return true; return false; }
   ceAlias(e) {
-    if (e._alias) return e._alias;
+    if (e._alias) return e._alias; if (e.lm) return (e._alias = e.lm.eqs.flatMap(q => { const js = new Set(q.js); return this.ceAlias({ ...e, _alias: null, lm: null, family: '', cols: e.cols.map((c, j) => (js.has(j) ? c : { name: '', parts: null, omit: 'b' })) }); }));   // build .162: equation by equation
     const eq1 = j => e.family !== 'mlogit' || j >= e.ref && j < e.ref + e.K, js = e.cols.map((c, j) => j).filter(j => eq1(j) && e.cols[j].parts && e.cols[j].parts.length && e.cols[j].omit && e.cols[j].omit !== 'b'), on = e.cols.map((c, j) => j).filter(j => eq1(j) && e.cols[j].parts && !e.cols[j].omit);
     // build .157: after 2.x 3.x or i(2/3).x the base, level 2, stands for nothing the model estimates (rows at level 1 share its zeros): no margin and no contrast of it is estimable (the Stata 19 run)
     const own = e.cols.map((c, j) => j).filter(j => { const c = e.cols[j]; return c.omit === 'b' && c.parts && c.parts.length === 1 && c.term && c.term.parts[0].own && this.ceOwnGap(e, c); }).map(j => ({ j, a: [], c0: 0, own: true }));
@@ -743,13 +745,13 @@
     if (!rows0.length) return this.ceFail('no observations — the if leaves none of the estimation sample');
     const wOf = i => e.w ? e.w[i] : 1;
     // the variables of the model and their levels in the estimation sample
-    const mvars = new Map(); e.cols.forEach(c => (c.parts || []).forEach(p => { if (p.hid) return; if (!mvars.has(p.v)) mvars.set(p.v, p.f ? 'f' : 'c'); else if (p.f && mvars.get(p.v) === 'c') mvars.set(p.v, 'fc'); }));
+    const mvars = new Map(); (e.lm && /^iv/.test(e.cmd) ? e.lm.eqs[0].js.map(j => e.cols[j]) : e.cols).forEach(c => (c.parts || []).forEach(p => { if (p.hid) return; if (!mvars.has(p.v)) mvars.set(p.v, p.f ? 'f' : 'c'); else if (p.f && mvars.get(p.v) === 'c') mvars.set(p.v, 'fc'); }));
     const levCache = e._lev || (e._lev = {}), levelsOf = v => levCache[v] || (levCache[v] = (() => { const a = this.ceFac(v).a, st = new Set(); for (let i = 0; i < N0; i++) if (e.sample[i] && this.ceOk(a[i])) st.add(a[i]); return [...st].sort((x, y) => typeof x === 'number' && typeof y === 'number' ? x - y : String(x) < String(y) ? -1 : 1); })());   // per model: its own estimation sample
     // predict(): the statistics, one or several; ologit and oprobit without it give every outcome, as Stata does
     const dep = e.depvar, lin = /^(regress|areg|anova|qreg)$/.test(e.cmd), def = e.mg ? e.mg.def : lin ? 'xb' : ord || e.family === 'binomial' && e.cmd !== 'glm' ? 'pr' : e.cmd === 'glm' ? 'mu' : /^(poisson|nbinomial|truncated)$/.test(e.family) ? 'n' : 'xb', preds = [];
     const labOf = (stat, outK) => e.mg ? e.mg.lab[stat] : stat === 'xb' ? (mul ? 'Linear prediction (' + e.eqn[outK] + ')' : 'Linear prediction') : stat === 'cm' ? 'Conditional mean of n > ll(' + e.trunc + ')' : ord ? 'Pr(' + dep + '==' + String(this.ceLevLab(dep, e.ylev[outK])).replace(/\s+/g, '_') + ')' : stat === 'pr' ? 'Pr(' + dep + ')' : stat === 'n' ? 'Predicted number of events' : stat === 'ir' ? 'Predicted incidence rate' : 'Predicted mean ' + dep;
     for (const o of OL.filter(q => q.k === 'predict')) { const t = o.v === true ? '' : String(o.v).trim(), om = t.match(/outcome\(\s*([^)]*)\)/i), rest = t.replace(/outcome\([^)]*\)/i, '').trim().toLowerCase(); let stat = def, outK = -1;
-      if (rest) { const k = { xb: 'xb', pr: 'pr', p: 'pr', n: 'n', mu: 'mu', ir: 'ir', cm: 'cm' }[rest] || (e.mg && e.mg.parse && e.mg.parse(t) || (e.mg && e.mg.ok.includes(rest) ? rest : '')), ok = e.mg ? e.mg.ok : ['xb', ...(ord || def === 'pr' ? ['pr'] : []), ...(def === 'n' ? ['n', 'ir'] : []), ...(def === 'mu' ? ['mu'] : []), ...(e.family === 'truncated' ? ['cm'] : [])]; if ((!k || !ok.includes(k)) && (e.xt && /^(stdp|ue|xbu|u|e)$/.test(rest) || (e.xl || e.xe) && rest === 'stdp')) return this.ceFail('prediction is a function of possibly stochastic quantities other than e(b)\n(margins after ' + (e.cmd2 || e.cmd) + ' takes predict(' + ok.join('), predict(') + '))'); if (e.xt && !k) return this.ceFail('option ' + rest + ' not allowed'); if (!k || !ok.includes(k)) return this.ceFail('margins, predict(' + t + ') is not available after ' + (e.cmd2 || e.cmd) + ' here (' + ok.join(', ') + (ord ? ', outcome(#)' : '') + '). Nothing was run.'); stat = k; }
+      if (rest) { const k = { xb: 'xb', pr: 'pr', p: 'pr', n: 'n', mu: 'mu', ir: 'ir', cm: 'cm' }[rest] || (e.mg && e.mg.parse && e.mg.parse(t) || (e.mg && e.mg.ok.includes(rest) ? rest : '')), ok = e.mg ? e.mg.ok : ['xb', ...(ord || def === 'pr' ? ['pr'] : []), ...(def === 'n' ? ['n', 'ir'] : []), ...(def === 'mu' ? ['mu'] : []), ...(e.family === 'truncated' ? ['cm'] : [])]; if ((!k || !ok.includes(k)) && (e.xt && /^(stdp|ue|xbu|u|e)$/.test(rest) || (e.xl || e.xe) && rest === 'stdp')) return this.ceFail('prediction is a function of possibly stochastic quantities other than e(b)\n(margins after ' + (e.cmd2 || e.cmd) + ' takes predict(' + ok.join('), predict(') + '))'); if (e.xt && !k) return this.ceFail('option ' + rest + ' not allowed'); if (!k || !ok.includes(k)) return this.ceFail('margins, predict(' + t + ') is not available after ' + (e.cmd2 || e.cmd) + ' here (' + (e.mg && e.mg.show || ok.join(', ')) + (ord ? ', outcome(#)' : '') + '). Nothing was run.'); stat = k; }
       if (om) { if (!ord) return this.ceFail('outcome() goes with ologit, oprobit and mlogit'); const x = om[1].trim(); outK = mul ? this.czMlEq(e, x) : /^#\d+$/.test(x) ? Number(x.slice(1)) - 1 : e.ylev.findIndex(v => String(v) === x || String(this.ceLevLab(dep, v)) === x); if (!(outK >= 0 && outK < e.J)) return this.ceFail('outcome(' + x + ') not found: ' + dep + ' takes ' + e.ylev.join(', ')); }
       if ((ord && stat === 'pr' || mul) && outK < 0) outK = 0; preds.push({ stat, outK, lab: e.xe && stat === 'xb' ? 'Fitted values' : labOf(stat, outK), opt: t }); }
     if (!preds.length) { if (ord) e.ylev.forEach((v, k) => preds.push({ stat: 'pr', outK: k, lab: labOf('pr', k), opt: 'pr outcome(' + v + ')' })); else preds.push({ stat: def, outK: -1, lab: e.xe ? 'Fitted values' : labOf(def, -1), opt: e.mg ? e.mg.opt : '' }); }   // build .155: e(marginsdefault); build .156: after xtpcse and xtgls the default is called Fitted values
@@ -822,6 +824,7 @@
       if (mul) return mlPoint(pr, i, over, ms, dv);
       for (let r = 0; r < P; r++) { const c = e.cols[r]; if (c.omit || !c.parts) continue; const xv = colAt(c, i, over, ms); if (!Number.isFinite(xv)) return null; x[r] = xv; eta += xv * e.b[r]; if (dv) { const d = derAt(c, i, dv, over, ms); dx[r] = d; D += d * e.b[r]; } }
       if (alias.length) gap = alias.map(q => { let t = dv ? derAt(e.cols[q.j], i, dv, over, ms) : colAt(e.cols[q.j], i, over, ms) - (q.c0 || 0); for (const [r, a] of q.a) t -= a * (dv ? dx[r] : x[r]); return t; }).concat(alias.map(q => dv ? derAt(e.cols[q.j], i, dv, over, ms) : colAt(e.cols[q.j], i, over, ms)));   // build .156: the gaps, then the columns' own values
+      if (e.mq) return e.mq(pr.stat, x, dx, i, gap);   // build .162: zip, truncreg, ivprobit … (src/console-lm.js)
       const g = new Float64Array(P), { stat, outK } = pr;
       if (ord && stat !== 'xb') {
         const cut = k => k < 0 ? -Infinity : k >= e.J - 1 ? Infinity : e.b[e.cutAt + k], ev = z => Number.isFinite(z) ? lf(z) : [z > 0 ? 1 : 0, 0, 0];
@@ -846,7 +849,7 @@
     const fast = e.lin1 && !off && this.xtLinAvg ? this.xtLinAvg(e, alias, wOf) : null;   // build .155: after xtreg, from the columns' averages
     const avg = (pr, rows, over, ms, dv) => {
       if (fast && pr.stat === 'xb') { const q = fast(rows, over, ms, dv); if (q) return q; }
-      const one = !off && !e.eqs && !(e.nTrials && pr.stat === 'mu') && !(pr.stat === 'cm') && [...mvars.keys()].every(v => over[v] !== undefined || ms.C[v] !== undefined && mvars.get(v) === 'c' || ms.F[v]), use = one ? [rows[0]] : rows;
+      const one = !off && !e.eqs && !(e.mq && e.mq.rows(pr.stat)) && !(e.nTrials && pr.stat === 'mu') && !(pr.stat === 'cm') && [...mvars.keys()].every(v => over[v] !== undefined || ms.C[v] !== undefined && mvars.get(v) === 'c' || ms.F[v]), use = one ? [rows[0]] : rows;
       let sw = 0, m = 0, n = 0; const g = new Float64Array(P), gap = new Array(2 * alias.length).fill(0);
       for (const i of use) { const q = point(pr, i, over, ms, dv); if (!q) continue; const w = one ? 1 : wOf(i); sw += w; m += w * q.m; for (let r = 0; r < P; r++) g[r] += w * q.g[r]; if (q.gap) q.gap.forEach((x, k) => { gap[k] += w * x; }); n += e.wtype === 'fweight' ? w : 1; }
       if (!sw) return null; m /= sw; for (let r = 0; r < P; r++) g[r] /= sw; return { m, g, n: !one ? n : e.wtype === 'fweight' ? rows.reduce((t, i) => t + wOf(i), 0) : rows.length, gap: gap.map(x => x / sw) };
@@ -912,7 +915,7 @@
     const R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), st = o.df ? 't' : 'z', dyd = o.dvars.length > 0, ab = (x, w) => this.abbr(String(x), w);
     const allFixed = o.atSets.every(s2 => [...o.mvars.keys()].every(v => s2.over[v] !== undefined || s2.how[v] || (o.mterms.length > 0 && o.mterms.every(t => t.vars.includes(v))) || o.dlist.some(d => d && !d.c && d.v === v)));   // a continuous dydx() variable still varies over the rows ("Average"); a factor's levels are set
     const title = o.title = dyd ? (allFixed ? 'Conditional marginal effects' : 'Average marginal effects') : (allFixed ? 'Adjusted predictions' : 'Predictive margins');
-    const vce = e.mg && e.mg.vce || e.xt && e.vcetype || (/^Robust HC/.test(e.vcetype || '') ? e.vcetype : '') || { ols: 'OLS', conventional: 'Conventional', oim: 'OIM', eim: 'EIM', robust: 'Robust', cluster: 'Robust', linearized: 'Linearized', iid: 'IID', opg: 'OPG', hc2: 'Robust HC2', hc3: 'Robust HC3' }[e.vce] || (e.xe ? e.vcetype : 'OIM'), P1 = o.preds;   // build .155: Panel-corrected after xtpcse
+    const vce = e.me && e.me.lin ? '' : e.mg && e.mg.vce || e.xt && e.vcetype || (/^Robust HC/.test(e.vcetype || '') ? e.vcetype : '') || { ols: 'OLS', conventional: 'Conventional', oim: 'OIM', eim: 'EIM', robust: 'Robust', cluster: 'Robust', linearized: 'Linearized', iid: 'IID', opg: 'OPG', hc2: 'Robust HC2', hc3: 'Robust HC3' }[e.vce] || (e.xe ? e.vcetype : 'OIM'), P1 = o.preds;   // build .155: Panel-corrected after xtpcse
     // build .154: after svy the header counts the design: strata, PSUs, the population and the design df, and subpop()'s observations
     const sd = e.svy ? e.svyD : null, svH = () => { const l = [['Number of strata', this.fmtN(sd.L)], ['Number of PSUs', this.fmtN(sd.nP)]], r = [['Number of obs', this.fmtN(sd.N)], ['Population size', this.cePop(sd.pop)], ...(o.subN ? [['Subpop. no. obs', this.fmtN(o.subN)], ['Subpop. size', '.']] : []), ['Design df', this.fmtN(sd.df)]], lw = Math.max(...l.map(x => x[1].length)), rw = Math.max(6, ...r.map(x => x[1].length)); o.nObs = sd.N;
       return [title, '', ...r.map((x, i) => (i < 2 ? l[i][0].padEnd(17) + '= ' + R(l[i][1], lw) : i === r.length - 1 ? 'Model VCE: ' + vce : '').padEnd(60 - rw) + x[0].padEnd(16) + '= ' + R(x[1], rw)), '']; };
@@ -999,11 +1002,13 @@
   // ---------- the models fitted in the console ----------
   // an option by Stata's abbreviation rule: the typed name is a prefix of the full one, at least min letters long
   ceOptGet(OL, full, min) { const o = OL.find(q => full.startsWith(q.k) && q.k.length >= (min || full.length)); return o ? o.v : undefined; }
+  // the variable of a weight; Stata also takes an expression there, [pw=1/p]
+  ceWtVar(x) { const v = x.trim(), f = this.cxVarFind(v); if (f) return f; throw new Error(/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(v) ? 'variable ' + v + ' not found' : 'a weight is one variable here, not an expression. Make it first:  generate double wt = ' + v + '  and then type the weight as  wt'); }
   ceSpecOf(s) {
     let body = s.replace(/^\S+/, ''), opt = ''; const ci = this.cxTopComma(body); if (ci >= 0) { opt = body.slice(ci + 1); body = body.slice(0, ci); }
     const inm = this.ceInMask(body); if (inm) body = body.replace(inm.text, ' ');
     let wt = '', wv = ''; const wm = body.match(/\[\s*(pw|aw|fw|iw|pweight|aweight|fweight|iweight|w|weight)\s*=\s*([^\]]+)\]/i);
-    if (wm) { wt = /^w(eight)?$/i.test(wm[1]) ? '' : wm[1].slice(0, 1).toLowerCase() + 'w'; wv = this.cxVarFind(wm[2].trim()); if (!wv) throw new Error('variable ' + wm[2].trim() + ' not found'); body = body.replace(wm[0], ' '); }
+    if (wm) { wt = /^w(eight)?$/i.test(wm[1]) ? '' : wm[1].slice(0, 1).toLowerCase() + 'w'; wv = this.ceWtVar(wm[2]); body = body.replace(wm[0], ' '); }
     let ifs = ''; const im = body.match(/(?:^|\s+)if\s+(.+)$/); if (im) { ifs = im[1]; body = body.slice(0, im.index); }
     if (/(^|\s)(if|in)\s*$/.test(body) || /[\[\]]/.test(body)) throw new Error('invalid syntax' + (/[\[\]]/.test(body) ? '\n(a weight is written  [aw = w])' : ''));   // build .155: an if, an in or a weight with nothing in it
     if (this.ctExpand) body = this.ctExpand(body);   // build .134: L(1/3).x, L.(x z)
@@ -1150,10 +1155,19 @@
   // ln p and ln(1 - p) of a binary model's link, kept accurate in the tails
   ceLogP(link, eta) {
     if (link === 'logit') return [-Math.log1p(Math.exp(-eta)), -Math.log1p(Math.exp(eta))];
-    if (link === 'probit') return [this.ceLnPhi(eta), this.ceLnPhi(-eta)];
-    if (link === 'cloglog') { const ee = Math.exp(eta); return [Math.log(-Math.expm1(-ee)), -ee]; }
-    if (link === 'loglog') { const ee = Math.exp(-eta); return [-ee, Math.log(-Math.expm1(-ee))]; }
+    if (link === 'probit') return [this.tbLnPhi(eta), this.tbLnPhi(-eta)];
+    if (link === 'cloglog') { const ee = Math.exp(Math.min(700, eta)); return [ee < 1e-12 ? eta : Math.log(-Math.expm1(-ee)), -ee]; }
+    if (link === 'loglog') { const q = this.ceLogP('cloglog', -eta); return [q[1], q[0]]; }
     const p = this.ceLinkF(link)(eta)[0]; return [Math.log(p), Math.log1p(-p)];
+  }
+  // the first and second derivatives, by the predictor, of y ln p + (m - y) ln(1 - p), and minus the expected information: exact in the tails, where p is
+  // 1 to sixteen digits (build .162: a large offset with cloglog). r = c / (e^c - 1) with c = e^eta
+  ceBinD(link, eta, y, m, F) {
+    if (F && F[0] > 1e-9 && F[0] < 1 - 1e-9) { const p = F[0], a = y / p - (m - y) / (1 - p), b = -y / (p * p) - (m - y) / ((1 - p) * (1 - p)); return [a * F[1], b * F[1] * F[1] + a * F[2], -m * F[1] * F[1] / (p * (1 - p))]; }   // away from the tails: by the link's own derivatives F
+    if (link === 'loglog') { const q = this.ceBinD('cloglog', -eta, m - y, m); return [-q[0], q[1], q[2]]; }
+    if (link === 'cloglog') { const c = Math.exp(Math.min(700, eta)), r = c < 1e-12 ? 1 : c / Math.expm1(c); return [y * r - (m - y) * c, y * r * (1 - c - r) - (m - y) * c, -m * c * r]; }
+    if (link === 'logit') { const p = 1 / (1 + Math.exp(-eta)), q = 1 / (1 + Math.exp(eta)); return [y * q - (m - y) * p, -m * p * q, -m * p * q]; }
+    const R = z => { const l = this.tbLnPhi(z); return Math.exp(-0.5 * z * z - 0.9189385332046728 - l); }, a = R(eta), b = R(-eta); return [y * a - (m - y) * b, -y * a * (eta + a) - (m - y) * b * (b - eta), -m * a * b];
   }
   // a generalized linear model's log likelihood, score and observed (or expected) information at θ
   ceGlmF(D, fam, link, pw, nt, off, eim, k0) {
@@ -1166,10 +1180,9 @@
         const x = X[i]; let eta = off ? off[i] : 0; for (let j = 0; j < k; j++) eta += x[j] * th[j];
         const wi = w ? w[i] : 1, yi = y[i]; let s, h;
         if (fam === 'binomial') {
-          const m = nt ? nt[i] : 1, F = lf(eta), p = Math.min(1 - 1e-16, Math.max(1e-300, F[0])), lp = me.ceLogP(link, eta);
+          const m = nt ? nt[i] : 1, lp = me.ceLogP(link, eta);
           ll += wi * ((m > 1 ? me.ceLgam(m + 1) - me.ceLgam(yi + 1) - me.ceLgam(m - yi + 1) : 0) + (yi > 0 ? yi * lp[0] : 0) + (m - yi > 0 ? (m - yi) * lp[1] : 0));
-          const a = yi / p - (m - yi) / (1 - p), b2 = -yi / (p * p) - (m - yi) / ((1 - p) * (1 - p));
-          s = wi * a * F[1]; h = eim ? -wi * m * F[1] * F[1] / (p * (1 - p)) : wi * (b2 * F[1] * F[1] + a * F[2]);
+          const d = me.ceBinD(link, eta, yi, m, lf(eta)); s = wi * d[0]; h = wi * d[eim ? 2 : 1];
         } else {
           const F = lf(eta), mu = F[0], V = varF(mu), r = yi - mu;
           if (fam === 'poisson') ll += wi * (yi * (link === 'log' ? eta : Math.log(mu)) - mu - me.ceLgam(yi + 1));
@@ -1201,7 +1214,8 @@
       const sol = qr.solve(); if (!sol || !sol.b || sol.b.some(v => !Number.isFinite(v))) break; b = Float64Array.from(sol.b);
       for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < k; j++) t += X[i][j] * b[j]; eta[i] = t; }
     }
-    const f = this.ceGlmF(D, fam, link, pw, nt, off, false, k0), r = this.ceNewton(f, b, 300);
+    const f = this.ceGlmF(D, fam, link, pw, nt, off, false, k0); if (fam === 'binomial') { const z = new Float64Array(k), l = f(b, false).ll; if (!(l >= f(z, false).ll)) b = z; }   // a start worse than 0 (a large offset)
+    const r = this.ceNewton(f, b, 300);
     return { b: r.th, ll: r.ll, H: r.H, g: r.g, conv: r.conv, f };
   }
   ceQnorm(p) { // the normal quantile (Acklam's algorithm, refined by one Halley step)
@@ -1265,7 +1279,7 @@
     const R = (x, n) => String(x).padStart(n), G = v => this.stataG(v), E = this._E, lvl = opt.level || 95, df = e.df_r > 0 ? e.df_r : 0, crit = E.critInv(1 - lvl / 100, df), zc = df || e.cmd === 'regress' ? 't' : 'z';
     const ef = opt.eform || '', X = v => ef ? Math.exp(v) : v, out = [];
     const se = j => Math.sqrt(Math.max(0, e.V[j][j]));
-    const row = (lab, j, anc) => { const c = e.cols[j]; if (c.omit === 'o') return lab + ' |' + R(ef ? '1' : '0', 11) + '  (' + (c.empty ? 'empty' : 'omitted') + ')'; const b = e.b[j], s = se(j), t = b / s, p = df ? E.pT(t, df) : E.pZ(t);
+    const row = (lab, j, anc) => { if (opt.row) return lab + ' |' + opt.row(j); const c = e.cols[j]; if (c.omit === 'o') return lab + ' |' + R(ef ? '1' : '0', 11) + '  (' + (c.empty ? 'empty' : 'omitted') + ')'; const b = e.b[j], s = se(j), t = b / s, p = df ? E.pT(t, df) : E.pZ(t);
       if (anc && !(s > 0)) return lab + ' |' + R(G(b), 11) + R('.', 11) + R('', 17) + R('.', 13) + R('.', 12);
       if (anc) return lab + ' |' + R(G(b), 11) + R(G(s), 11) + R('', 17) + R(G(b - crit * s), 13) + R(G(b + crit * s), 12);
       return lab + ' |' + R(G(X(b)), 11) + R(G(ef ? Math.exp(b) * s : s), 11) + R(this.ctZ ? this.ctZ(t) : t.toFixed(2), 9) + R(Number.isFinite(p) ? p.toFixed(3) : '.', 8) + (opt && opt.beta ? R(Number.isFinite(opt.beta[j]) ? G(opt.beta[j]) : '.', 25) : R(G(X(b - crit * s)), 13) + R(G(X(b + crit * s)), 12)); };
@@ -1285,12 +1299,12 @@
       items.push({ t: 'block', ix, lab: this.ceColLab(grp[0].c)[0], rows: grp.map(o => ({ l: String(this.ceColLab(o.c)[1]), lv: o.c.parts.filter(p => p.f).map(p => String(this.ceLevLab(p.v, p.code))), j: o.j })) });
     }
     if (this.ctGroup) this.ctGroup(items, e);   // build .134: x, L.x, L2.x as Stata's block
-    const W = items.some(it => opt.minW > 12 || it.lab.length === 13 || (it.lab.length > 13 && !it.lab.includes('#')) || (it.t === 'block' && !it.ix && it.rows.some(r => r.l.length > 11)) || (it.t === 'block' && it.ix && it.rows.some(r => r.lv.length > 1 ? this.ceIxLong(r.lv) : r.l.length > 11)) || (it.t === 'ts' && it.lab.length > 12)) ? 13 : 12, cutL = t => t.length < W ? t : t.slice(0, W - 3) + '..',   // build .154: a level's label takes 11 letters, 12 when one is longer, and past that it is cut to 10 and ..
+    const W = opt.minW > 12 || items.some(it => it.lab.length === 13 || (it.lab.length > 13 && !it.lab.includes('#')) || (it.t === 'block' && !it.ix && it.rows.some(r => r.l.length > 11)) || (it.t === 'block' && it.ix && it.rows.some(r => r.lv.length > 1 ? this.ceIxLong(r.lv) : r.l.length > 11)) || (it.t === 'ts' && it.lab.length > 12)) ? Math.max(13, opt.minW || 0) : 12, cutL = t => t.length < W ? t : t.slice(0, W - 3) + '..',   // build .154: a level's label takes 11 letters, 12 when one is longer, and past that it is cut to 10 and ..
       TW = W + 66, BL = ' '.repeat(W + 1) + '|', sep = '-'.repeat(W + 1) + '+' + '-'.repeat(64);
     out.push('-'.repeat(TW));
     if (e.vcetype) { const t = e.vcetype, c = 13 + 1 + 11 + 11 - Math.floor(t.length / 2) - 5; out.push(BL + ' '.repeat(Math.max(1, c - 13)) + t); }
     const colh = ef ? R(ef, 10) + ' ' : 'Coefficient';   // build .153: Stata's column (|        IRR   Std. err.)
-    let dv = e.depvar; { const q = this.ctSplit && String(dv).length > W ? this.ctSplit(dv) : null; if (q) { out.push((q.op + '.').padEnd(W + 1) + '|'); dv = q.v; } }   // build .154: D.long_name on two lines
+    let dv = e.depvar || (/^st(cox|reg)$/.test((this._ceE || {}).cmd || '') ? '_t' : ''); { const q = this.ctSplit && String(dv).length > W ? this.ctSplit(dv) : null; if (q) { out.push((q.op + '.').padEnd(W + 1) + '|'); dv = q.v; } }   // build .154: D.long_name on two lines
     out.push(R(this.abbr(dv, W), W) + ' | ' + colh + '  ' + (e.vcetype ? 'std. err.' : 'Std. err.') + '      ' + zc + '    P>|' + zc + '|' + (opt && opt.beta ? 'Beta' : '[' + lvl + '% conf. interval]').padStart(25), sep);
     // a label longer than the column: an interaction wraps at # (the leading parts end against the bar), else abbreviated
     const lab = t => { t = String(t); if (t.length <= W) return R(t, W); if (t.includes('#')) { const ps = t.split('#'); ps.slice(0, -1).forEach(q => out.push(R(this.abbr(q, W - 1) + '#', W + 1) + '|')); return R(this.abbr(ps[ps.length - 1], W), W); } return R(this.abbr(t, W), W); };
@@ -1449,15 +1463,15 @@
   // what the console shows for a model (and on replay)
   ceShow(e, OL) {
     const beta = e.betas && OL && OL.some(o => /^bet?a?$/.test(o.k)) ? e.betas() : null;   // build .159: regress, beta
-    this.ceRtab(e, OL); if (e.xl) return this.xlShow(e, OL);   // build .155: the panel models of src/console-xtl.js
+    this.ceRtab(e, OL); if (e.me) return this.meShow(e, OL); if (e.xl) return this.xlShow(e, OL);   // build .155: the panel models of src/console-xtl.js
     if (!e.head) this.ceHeadFill(e);   // build .154: a model of the Regression page, brought back by estimates restore
     const lvl = OL ? (this.ceOptGet(OL, 'level', 1) !== undefined ? Number(this.ceOptGet(OL, 'level', 1)) : e.level) : e.level;
-    const ef = OL && OL.some(o => o.k === 'coef') ? '' : OL && OL.some(o => o.k === 'rrr') ? 'RRR' : OL && (OL.some(o => o.k === 'eform' || o.k === 'irr' || o.k === 'or')) ? /^(logit|logistic|ologit)$/.test(e.cmd) ? 'Odds ratio' : /^tn?/.test(e.cmd) ? 'IRR' : (e.cmd === 'glm' ? (e.family === 'binomial' && e.link === 'logit' ? 'Odds ratio' : e.link === 'log' && (e.family === 'poisson' || e.family === 'nbinomial') ? 'IRR' : e.link === 'log' ? 'exp(b)' : 'exp(b)') : e.cmd === 'poisson' || e.cmd === 'nbreg' ? 'IRR' : 'exp(b)') : e.eform;
+    const ef = OL && OL.some(o => o.k === 'coef') ? '' : OL && OL.some(o => o.k === 'rrr') ? 'RRR' : OL && (OL.some(o => o.k === 'eform' || o.k === 'irr' || o.k === 'or')) ? /^(logit|logistic|ologit)$/.test(e.cmd) ? 'Odds ratio' : /^(tn?|zi)/.test(e.cmd) ? 'IRR' : (e.cmd === 'glm' ? (e.family === 'binomial' && e.link === 'logit' ? 'Odds ratio' : e.link === 'log' && (e.family === 'poisson' || e.family === 'nbinomial') ? 'IRR' : e.link === 'log' ? 'exp(b)' : 'exp(b)') : e.cmd === 'poisson' || e.cmd === 'nbreg' ? 'IRR' : 'exp(b)') : e.eform;
     const nohead = OL && OL.some(o => /^noh(e|$)/.test(o.k));
     // build .153: Stata's notes under a table of ratios
     const bn = ef && e.cols.some(c => c.parts && !c.parts.length && !c.eq && !c.omit) ? { IRR: 'incidence rate', 'Odds ratio': 'odds' }[ef] : '', en = ef && e.cols.some(c => c.eq) ? { IRR: 'incidence-rate\n      ratios.', 'Odds ratio': 'odds ratios.' }[ef] : '';
     const rn = [...(en ? ['Note: Estimates are transformed only in the first equation to ' + en] : []), ...(bn ? ['Note: _cons estimates baseline ' + bn + '.'] : []), ...(ef === 'RRR' && e.family === 'mlogit' ? ['Note: _cons estimates baseline relative risk for each outcome.'] : [])];
-    return this.ceAdjPad([...(e.notes || []), ...(e.notes && e.notes.length ? [''] : []), ...(nohead ? [] : e.head), ...(e.family === 'mlogit' ? this.czMlTable(e, { level: lvl, eform: ef }) : e.eqs ? this.xtEqTable(e, { level: lvl, eform: ef, after: e.after }) : this.ceCoefTable(e, { level: lvl, eform: ef, beta, minW: e.minW, after: e.afterOf ? e.afterOf(lvl) : e.after })), ...rn, ...(e.foot || [])]);
+    return this.ceAdjPad([...(e.notes || []), ...(e.notes && e.notes.length ? [''] : []), ...(nohead ? [] : e.head), ...(e.family === 'mlogit' ? this.czMlTable(e, { level: lvl, eform: ef }) : e.lm ? this.lmTable(e, { level: lvl, eform: ef }) : e.eqs ? this.xtEqTable(e, { level: lvl, eform: ef, after: e.after }) : this.ceCoefTable(e, { level: lvl, eform: ef, beta, minW: e.minW, after: e.afterOf ? e.afterOf(lvl) : e.after })), ...rn, ...(e.foot || [])]);
   }
   // build .156: "(Std. err. adjusted for …)" ends where the table under it ends
   ceAdjPad(L) { return L.map((t, i) => { if (!/^ *\(Std\. err\. adjusted for .*\)$/.test(t)) return t; const w = (L.slice(i + 1).find(x => /^-{70,}$/.test(x)) || '').length; return w > 78 ? t.trim().padStart(w) : t; }); }
@@ -1472,9 +1486,9 @@
   ceRcode(e, sp, rc) {
     if (!rc || !sp || !/^m <- /.test(rc)) return rc; const sub = this.ceRowsR(sp) || '', ts = this.crTs([e.depvar, ...e.cols.flatMap(c => (c.parts || []).map(p => p.v))]);   // build .155: and the in
     const S = this.state, o = sp.svy;
-    if (o && /^(regress|logit|logistic|probit|poisson|ologit|oprobit)$/.test(e.cmd)) { const f = (rc.match(/^m <- \S+?\((.*?), (?:family|data) = /) || [])[1]; if (!f) return rc; let mb = ''; const so = o.cmdline.match(/subpop\(\s*(if\s+)?([^:]*?)\)\s*(?:,[^:]*)?:/i); if (so) mb = so[1] ? this.rIf(so[2]) : so[2] + ' != 0';
-      const fam = { logit: ', family = quasibinomial()', logistic: ', family = quasibinomial()', probit: ', family = quasibinomial(link = "probit")', poisson: ', family = quasipoisson()' }[e.cmd] || (e.cmd === 'oprobit' ? ', method = "probit"' : '');
-      const rs0 = 'library(survey)\ndes <- svydesign(ids = ~' + (S.svyPsu || '1') + (S.svyStrata ? ', strata = ~' + S.svyStrata : '') + ', weights = ' + (S.weightVar ? '~' + S.weightVar : '~1') + ', data = ' + (sub ? 'subset(df, ' + sub + ')' : 'df') + ', nest = TRUE)\nm <- svy' + (/^o/.test(e.cmd) ? 'olr' : 'glm') + '(' + f + ', design = ' + (mb ? 'subset(des, ' + mb + ')' : 'des') + fam + ')\nsummary(m)', rs = this.crSvy(rs0, { lvl: e.level || 95, ef: this.crEf(e.eform || (e.cmd === 'logistic' ? 'Odds ratio' : '')), olr: /^o/.test(e.cmd), reg: e.cmd === 'regress', sub: mb ? 'subset(des, ' + mb + ')' : '', xs: e.cols.filter(c => c.parts && c.parts.length && !c.omit).length }); return rs; }
+    if (o && /^(regress|logit|logistic|probit|cloglog|poisson|ologit|oprobit)$/.test(e.cmd)) { const f = (rc.match(/^m <- \S+?\((.*?), (?:family|data) = /) || [])[1]; if (!f) return rc; let mb = ''; const so = o.cmdline.match(/subpop\(\s*(if\s+)?([^:]*?)\)\s*(?:,[^:]*)?:/i); if (so) mb = so[1] ? this.rIf(so[2]) : so[2] + ' != 0';
+      const fam = { logit: ', family = quasibinomial()', logistic: ', family = quasibinomial()', probit: ', family = quasibinomial(link = "probit")', cloglog: ', family = quasibinomial(link = "cloglog")', poisson: ', family = quasipoisson()' }[e.cmd] || (e.cmd === 'oprobit' ? ', method = "probit"' : '');
+      const rs0 = 'library(survey)\ndes <- svydesign(ids = ~' + (S.svyPsu || '1') + (S.svyStrata ? ', strata = ~' + S.svyStrata : '') + ', weights = ' + (S.weightVar ? '~' + S.weightVar : '~1') + ', data = ' + (sub ? 'subset(df, ' + sub + ')' : 'df') + ', nest = TRUE)\nm <- svy' + (/^o/.test(e.cmd) ? 'olr' : 'glm') + '(' + f + ', design = ' + (mb ? 'subset(des, ' + mb + ')' : 'des') + fam + (/^(probit|cloglog)$/.test(e.cmd) ? ', epsilon = 1e-12, maxit = 100' : '') + ')\nsummary(m)', rs = this.crSvy(rs0, { lvl: e.level || 95, ef: this.crEf(e.eform || (e.cmd === 'logistic' ? 'Odds ratio' : '')), olr: /^o/.test(e.cmd), reg: e.cmd === 'regress', obs: /^(probit|cloglog)$/.test(e.cmd), sub: mb ? 'subset(des, ' + mb + ')' : '', xs: e.cols.filter(c => c.parts && c.parts.length && !c.omit).length }); return rs; }
     if (sub) rc = rc.replace(/data = df\b/, 'data = subset(df, ' + sub.replace(/\$/g, '$$$$') + ')'); if (sp.wv && !/weights = /.test(rc)) rc = rc.replace(/(data = (?:df|subset\(df, .*\)))(\)(?:\n|$)|, method)/, '$1, weights = ' + sp.wv + '$2');
     // build .158: the rows without a cluster are left out, the lags are made first, and the end prints what Stata's table has (crTail)
     if (e.vce === 'cluster' && (e.clv || []).some(v => { const a = this.ceFac(v).a; for (let i = 0; i < a.length; i++) if (!this.ceOk(a[i])) return true; return false; })) rc = rc.replace(/data = (df\b|subset\(df, )/, (m, d) => 'data = ' + (d === 'df' ? 'subset(df, ' : d) + e.clv.map(v => '!is.na(' + this.cdRq(v) + ')').join(' & ') + (d === 'df' ? ')' : ' & '));
@@ -1490,11 +1504,11 @@
   ceNonCount(v) { let a = null; try { a = this._raw.names.includes(v) ? this.ceNumA(v) : null; } catch (e) { a = null; } if (!a) return false; for (const x of a) if (Number.isFinite(x) && x !== Math.floor(x)) return true; return false; }
   ceFitML(s, sp, cmd) {
     const lgt = cmd === 'logit' || cmd === 'logistic';
-    this.ceCheckOpts(sp, cmd, [/^noh(e|$)/, 'nolog', 'nolo', 'log', 'level', 'l', 'vce', 'robust', 'r', 'cluster', 'cl', ...(cmd === 'poisson' ? [/^exp/, 'irr'] : []), /^off/, /^nocon/, 'asis', 'iterate', 'difficult', ...(cmd === 'logit' ? ['or'] : cmd === 'logistic' ? ['coef'] : [])]);
-    const lvl = this.ceLevelOf(sp), off = this.ceOffsetOf(sp), nocons = this.ceOptGet(sp.OL, 'noconstant', 6) !== undefined;
+    this.ceCheckOpts(sp, cmd, [/^noh(e|$)/, 'nolog', 'nolo', 'log', 'level', 'l', 'vce', 'robust', 'r', 'cluster', 'cl', ...(cmd === 'poisson' ? [/^exp/, 'irr'] : []), /^off/, /^nocon/, 'asis', 'iterate', 'difficult', ...(cmd === 'logit' ? ['or'] : cmd === 'logistic' ? ['coef'] : cmd === 'cloglog' ? [/^ef(o(rm?)?)?$/] : [])]);
+    const lvl = this.ceLevelOf(sp), off = this.ceOffsetOf(sp), nocons = this.ceOptGet(sp.OL, 'noconstant', 5) !== undefined, cll = cmd === 'cloglog';   // build .162: cloglog
     const D = this.ceDesign(sp, { rm: true, cons: !nocons, extra: off ? [off.a] : [] });
     if (sp.wt === 'aw') throw new Error('aweights not allowed\n(' + cmd + ' takes [fw=], [pw=] and [iw=], as in Stata)');
-    const fam = cmd === 'poisson' ? 'poisson' : 'binomial', link = cmd === 'probit' ? 'probit' : lgt ? 'logit' : 'log';
+    const fam = cmd === 'poisson' ? 'poisson' : 'binomial', link = cmd === 'probit' ? 'probit' : lgt ? 'logit' : cll ? 'cloglog' : 'log';
     if (fam === 'binomial') this.cePerfect(D);
     const offR = off ? Float64Array.from(D.rows, i => off.a[i]) : null;
     if (fam === 'binomial') { for (let i = 0; i < D.y.length; i++) D.y[i] = D.y[i] !== 0 ? 1 : 0; if (D.y.every(v => v === D.y[0])) throw new Error('outcome does not vary; remember:\n                                  0 = negative outcome,\n        all other nonmissing values = positive outcome'); }
@@ -1505,17 +1519,16 @@
     const N = D.w && sp.wt === 'fw' ? D.w.reduce((t, v) => t + v, 0) : D.y.length, k = D.est.length;
     // the constant-only model, for the LR test and pseudo R2
     const D0 = { X: D.X.map(() => Float64Array.of(1)), y: D.y, w: D.w }, f0 = nocons ? null : this.ceGlmFit(D0, fam, link, null, null, offR, 0);
-    const scores = D.X.map((x, i) => { const F = this.ceLinkF(link)(D.X[i].reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0)), wi = D.w ? D.w[i] : 1;
-      const r = fam === 'binomial' ? (D.y[i] / Math.max(1e-300, F[0]) - (1 - D.y[i]) / Math.max(1e-300, 1 - F[0])) * F[1] : D.y[i] - F[0]; return Float64Array.from(x, v => v * wi * r); });
+    const scores = D.X.map((x, i) => { const eta = D.X[i].reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), wi = D.w ? D.w[i] : 1, r = fam === 'binomial' ? this.ceBinD(link, eta, D.y[i], 1, this.ceLinkF(link)(eta))[0] : D.y[i] - this.ceLinkF(link)(eta)[0]; return Float64Array.from(x, v => v * wi * r); });
     const vc = this.ceVce({ info: fit.H.map(r => Array.from(r, v => -v)), hq: (X, O) => this.ceGlmF({ ...D, X }, fam, link, null, null, offR, false, 0)(O.to(fit.b), true).H.map(r => Array.from(r, v => -v)), scores, sp, D, kind: 'oim', n: N, robFactor: N / (N - 1), clFactor: (Gs) => Gs / (Gs - 1) });
     const M = this.ceMakeE(D, fit.b, vc.V);
     const ll0 = f0 ? f0.ll : NaN;
-    const e = { cmd, title: cmd === 'probit' ? 'Probit regression' : lgt ? 'Logistic regression' : 'Poisson regression', depvar: D.dep, ...M, N, df_r: 0, ll: fit.ll, ll0, rank: k, family: fam, link, sample: D.sample, w: D.w ? D.wfull : null, wtype: sp.wt === 'fw' ? 'fweight' : sp.wt === 'pw' ? 'pweight' : sp.wt ? 'iweight' : '', vce: vc.vce, vcetype: vc.vce === 'robust' || vc.vce === 'cluster' ? 'Robust' : '', G: vc.G, clv: vc.clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: D.notes };
+    const e = { cmd, title: cmd === 'probit' ? 'Probit regression' : cll ? 'Complementary log\u2013log regression' : lgt ? 'Logistic regression' : 'Poisson regression', depvar: D.dep, ...M, N, df_r: 0, ll: fit.ll, ll0, rank: k, family: fam, link, sample: D.sample, w: D.w ? D.wfull : null, wtype: sp.wt === 'fw' ? 'fweight' : sp.wt === 'pw' ? 'pweight' : sp.wt ? 'iweight' : '', vce: vc.vce, vcetype: vc.vce === 'robust' || vc.vce === 'cluster' ? 'Robust' : '', G: vc.G, clv: vc.clv, offset: off ? off.a : null, offName: off ? off.name : '', offKind: off ? off.kind : '', level: lvl, notes: D.notes };
     e.rules = D.rules || null; sp.ruleR = (D.rules || []).map(r => { const P = r.col.parts, q = p => this.cdRq(p.v), L = P.map(p => q(p) + ' == ' + (p.f ? this.crLit(p.code) : '1')); return P.length > 1 ? (r.lev ? '!(' + L.join(' & ') + ')' : L.join(' & ')) : P[0].f ? q(P[0]) + (r.lev ? ' != ' : ' == ') + this.crLit(P[0].code) : q(P[0]) + ' != ' + r.lev; }); sp.ruleR.forEach((t, j) => { D.rules[j].r = t; });   // the perfect-prediction rules, for predict (missing, rules, asif), and the rows they leave out, for R
-    e.eform = cmd === 'poisson' && this.ceOptGet(sp.OL, 'irr', 3) !== undefined ? 'IRR' : (cmd === 'logistic' && this.ceOptGet(sp.OL, 'coef', 4) === undefined) || (cmd === 'logit' && this.ceOptGet(sp.OL, 'or', 2) !== undefined) ? 'Odds ratio' : '';
+    e.eform = cmd === 'poisson' && this.ceOptGet(sp.OL, 'irr', 3) !== undefined ? 'IRR' : (cmd === 'logistic' && this.ceOptGet(sp.OL, 'coef', 4) === undefined) || (cmd === 'logit' && this.ceOptGet(sp.OL, 'or', 2) !== undefined) ? 'Odds ratio' : cll && sp.OL.some(o => /^ef(o(rm?)?)?$/.test(o.k)) ? 'exp(b)' : '';
     if (fam === 'poisson') { let Dv = 0, X2 = 0; D.X.forEach((x, i) => { const mu = Math.exp(x.reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0)), wi = D.w ? D.w[i] : 1; Dv += wi * this.ceDevI({ family: 'poisson' }, D.y[i], mu, 1); X2 += wi * (D.y[i] - mu) * (D.y[i] - mu) / mu; }); e.dev = { D: Dv, X2 }; }
     e.nocons = nocons; if (nocons || vc.vce === 'robust' || vc.vce === 'cluster') { const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; }
-    e.head = this.ceMLHead(e, e.title);
+    e.head = cll ? this.lmCllHead(e, D, sp) : this.ceMLHead(e, e.title);
     return this.ceFinish(s, e, 'm <- glm(' + D.dep + ' ~ ' + (nocons ? '0 + ' : '') + this.ceRhs(D) + (off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '') + ', family = ' + (fam === 'binomial' ? 'binomial(link = "' + link + '")' : 'poisson') + ', data = df' + (D.w ? ', weights = ' + sp.wv : '') + ')\nsummary(m)');
   }
 
@@ -1734,7 +1747,7 @@
     if (scO !== undefined) { const t = String(scO).trim().toLowerCase(); phi = t === 'x2' ? X2 / (N - k) : t === 'dev' ? Dv / (N - k) : Number(t); if (!(phi > 0)) throw new Error('scale(' + scO + '): x2, dev or a positive number'); }
     const oimAsked = /^oim$/i.test(String(this.ceOptGet(sp.OL, 'vce', 3) || '').trim()), eimI = irls && !oimAsked;
     const info = (eimI ? this.ceGlmF(D, fam, link, pw, nt, offR, true, k0)(fit.b, true).H : fit.H).map(r => Array.from(r, v => -v / phi));
-    const scores = D.X.map((x, i) => { const eta = x.reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), F = lf(eta), m = nt ? nt[i] : 1, mu = (fam === 'binomial' ? m : 1) * F[0], d = (fam === 'binomial' ? m : 1) * F[1], wi = D.w ? D.w[i] : 1, r = wi * (D.y[i] - mu) * d / this.ceVarF(ef, mu, m) / phi; return Float64Array.from(x, v => v * r); });
+    const scores = D.X.map((x, i) => { const eta = x.reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0), F = lf(eta), m = nt ? nt[i] : 1, mu = (fam === 'binomial' ? m : 1) * F[0], d = (fam === 'binomial' ? m : 1) * F[1], wi = D.w ? D.w[i] : 1, r = wi * (fam === 'binomial' ? this.ceBinD(link, eta, D.y[i], m, F)[0] : (D.y[i] - mu) * d / this.ceVarF(ef, mu, m)) / phi; return Float64Array.from(x, v => v * r); });
     const vc = this.ceVce({ info, hq: (X, O) => this.ceGlmF({ ...D, X }, fam, link, pw, nt, offR, eimI, k0)(O.to(fit.b), true).H.map(r => Array.from(r, v => -v / phi)), scores, sp, D, kind: eimI ? 'eim' : 'oim', n: N, robFactor: N / (N - 1), clFactor: Gs => Gs / (Gs - 1), opgFactor: (N - 1) / N });
     const M = this.ceMakeE(D, fit.b, vc.V);
     let ll; if (fam === 'gaussian') ll = -0.5 * N * (Math.log(2 * Math.PI * Dv / N) + 1); else if (fam === 'gamma') { ll = 0; D.y.forEach((y, i) => { const mu = mus[i], wi = D.w ? D.w[i] : 1; ll += wi * ((1 / phi) * Math.log(y / (mu * phi)) - y / (mu * phi) - Math.log(y) - this.ceLgam(1 / phi)); }); } else if (fam === 'igaussian') { ll = 0; D.y.forEach((y, i) => { const mu = mus[i], wi = D.w ? D.w[i] : 1; ll += wi * (-0.5 * ((y - mu) * (y - mu) / (y * mu * mu * phi) + Math.log(phi * y * y * y) + Math.log(2 * Math.PI))); }); } else ll = fit.ll;
@@ -1763,22 +1776,22 @@
     const S = this.state; let i = 3, d = 0, q = false; for (; i < s.length; i++) { const c = s[i]; if (c === '"') q = !q; else if (!q && c === '(') d++; else if (!q && c === ')') d--; else if (!q && !d && c === ':') break; }
     if (i >= s.length) return this.ceFail('svy: type the design first (svyset psu [pweight = w], strata(s)), then for example  svy: regress y x   or  svy, subpop(female): regress y x');
     const pre = s.slice(3, i).trim(), cmd = s.slice(i + 1).trim(), w0 = (cmd.match(/^[A-Za-z_]\w*/) || [''])[0].toLowerCase(), pc = pre.indexOf(','), vt = (pc >= 0 ? pre.slice(0, pc) : pre).trim(), PO = this.ceOptList(pc >= 0 ? pre.slice(pc + 1) : '');
-    const W = { regress: 'regress', reg: 'regress', regres: 'regress', regre: 'regress', logit: 'logit', logistic: 'logistic', probit: 'probit', poisson: 'poisson', ologit: 'ologit', oprobit: 'oprobit', mlogit: 'mlogit', mlogi: 'mlogit', mlog: 'mlogit', mean: 'mean', total: 'total' }[w0];
+    const W = { regress: 'regress', reg: 'regress', regres: 'regress', regre: 'regress', logit: 'logit', logistic: 'logistic', probit: 'probit', poisson: 'poisson', ologit: 'ologit', oprobit: 'oprobit', mlogit: 'mlogit', mlogi: 'mlogit', mlog: 'mlogit', mean: 'mean', total: 'total', tobit: 'tobit', cloglog: 'cloglog', truncreg: 'truncreg', zip: 'zip', zinb: 'zinb', ivprobit: 'ivprobit', ivtobit: 'ivtobit' }[w0], own = /^(tobit|cloglog|truncreg|zinb|zip|ivprobit|ivtobit)$/.test(W || '');   // build .162: own: fitted here only
     if (vt && !/^lin(e(a(r(i(z(ed?)?)?)?)?)?)?$/i.test(vt)) return this.ceFail('svy ' + vt + ' is not available here — the standard errors are linearized ones (svy: or svy linearized:). Nothing was run.');
     if (!S.weightVar && !S.svyPsu && !S.svyStrata && !this.ceSvySrs()) return this.ceFail('data not set up for svy, use svyset — for example  svyset psu [pweight = w], strata(s)');   // build .154: a model ran without a design
-    if (/^(xt(reg|logit|probit|poisson|gee|pcse|gls)|areg|qreg|mixed|newey|prais|anova)$/.test(w0)) return this.ceFail(w0 + ' is not supported by svy with vce(linearized)\n(see help svy estimation in Stata for the commands that are; here svy: takes regress, logit, logistic, probit, poisson, ologit, oprobit, mlogit, mean, total and proportion)');   // build .155
+    if (/^(xt(reg|logit|probit|poisson|gee|pcse|gls)|areg|qreg|mixed|newey|prais|anova)$/.test(w0)) return this.ceFail(w0 + ' is not supported by svy with vce(linearized)\n(see help svy estimation in Stata for the commands that are; here svy: takes regress, logit, logistic, probit, cloglog, poisson, ologit, oprobit, mlogit, tobit, truncreg, zip, zinb, ivprobit, ivtobit, mean, total and proportion)');   // build .155
     const over = /^(mean|total)$/.test(W || '') && /,.*\bover\s*\(/i.test(cmd), page = /^(regress|logit|logistic|poisson|ologit)$/.test(W || '');
     let eOnly = false;
-    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit|mlogit)$/.test(W || '') && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd)) && !(page && W !== 'regress' && this.ceSvyNear(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here; build .156: and a model Stata's logit would fit without a term
+    if (!PO.length && !over && !(/^(mean|total)$/.test(W || '') && !S.weightVar) && !(this._cqQuiet > 0 && page) && !/^(probit|oprobit|mlogit)$/.test(W || '') && !own && !(page && /(^|\s|#)(i?b(\d+|\([^)]*\)|n)|\d+|i\([\d\s]+\))\./i.test(cmd)) && !(page && W !== 'regress' && this.ceSvyNear(cmd))) eOnly = true;   // build .154: a chosen base level is fitted here; build .156: and a model Stata's logit would fit without a term
     // the Tests page's method prints these; the means and totals go to e() for test and lincom, and a proportion clears the older model there
     if (eOnly) { if (/^prop/.test(w0)) this._ceLast = { kind: 'svy', cmd: 'svy: proportion' }; if (!/^(mean|total)$/.test(W || '')) return false; }
-    if (!W) return this.ceFail('svy, ' + (PO[0] || { k: 'subpop' }).k + '(): ' + (w0 || '…') + ' is not available here (regress, logit, logistic, probit, poisson, ologit, oprobit, mlogit, mean and total are). Nothing was run.');
+    if (!W) return this.ceFail('svy, ' + (PO[0] || { k: 'subpop' }).k + '(): ' + (w0 || '…') + ' is not available here (regress, logit, logistic, probit, cloglog, poisson, ologit, oprobit, mlogit, tobit, truncreg, zip, zinb, ivprobit, ivtobit, mean and total are). Nothing was run.');
     const bad = PO.find(o => !/^(subpop|dofsubpop|level|l|or|irr|rrr|eform|coef|noheader|nohead)$/.test(o.k)); if (bad) return this.ceFail('svy, ' + bad.k + (bad.v === true ? '' : '()') + ' is not available here (subpop(), dofsubpop and level() are). Nothing was run.');
     try {
-      const sp = this.ceSpecOf(cmd); if (sp.wv) throw new Error('weights not allowed with the svy prefix: the weight comes from svyset');
+      const iv = /^iv/.test(W) ? this.lmIvSpec(cmd, W) : null, sp = iv ? iv.sp : this.ceSpecOf(cmd); if (sp.wv) throw new Error('weights not allowed with the svy prefix: the weight comes from svyset');
       { const badV = sp.OL.find(o => /^(vce|robust|r|cluster|cl)$/.test(o.k)); if (badV) throw new Error('option ' + badV.k + (badV.v === true ? '' : '()') + ' is not allowed with the svy prefix'); if (sp.OL.some(o => o.k === 'beta')) throw new Error('option beta not allowed with the svy prefix. The model was not run.'); }
       PO.filter(o => /^(level|l|or|irr|rrr|eform|coef|noheader|nohead)$/.test(o.k)).forEach(o => sp.OL.push(o));
-      if (/^(regress|logit|logistic|probit|poisson|ologit|oprobit)$/.test(W)) { if (sp.toks.length) this.ceNoText(sp.toks[0], W); this.ceFvCheck(sp.toks.slice(1), sp.ifs); }
+      if (/^(regress|logit|logistic|probit|poisson|ologit|oprobit|tobit|cloglog|truncreg|zip|zinb)$/.test(W)) { if (sp.toks.length) this.ceNoText(sp.toks[0], W); this.ceFvCheck(sp.toks.slice(1), sp.ifs); }
       const n = this._raw.n, wA = S.weightVar ? this.ceNumA(S.weightVar) : null, psu = S.svyPsu ? this.ceFac(S.svyPsu).a : null, str = S.svyStrata ? this.ceFac(S.svyStrata).a : null, DS = this.ceIfMask(sp.ifs, null); let mem = null;
       for (let k = 0; k < n; k++) if ((sp.inm && !sp.inm.mk[k]) || (wA && !(wA[k] > 0)) || (psu && !this.ceOk(psu[k])) || (str && !this.ceOk(str[k]))) DS[k] = 0;
       const so = PO.find(o => o.k === 'subpop'); if (so) { const t = String(so.v === true ? '' : so.v).trim(), m = t.match(/^([A-Za-z_]\w*)?\s*(?:\bif\s+([\s\S]+))?$/i); if (!t || !m || (/^if$/i.test(m[1] || ''))) throw new Error('subpop() takes a 0/1 variable or an if:  subpop(female)   ·   subpop(if age >= 18)');
@@ -1786,7 +1799,7 @@
         if (m[2]) { const c = this.ceIfMask(m[2], null); for (let k = 0; k < n; k++) mem[k] &= c[k]; } if (!mem.some((x, k) => x && DS[k])) throw new Error('no observations in the subpopulation'); }
       sp.svy = { DS, mem, wA, psu, str, dofsub: PO.some(o => o.k === 'dofsubpop'), cmdline: s }; sp.wt = wA ? 'pw' : ''; sp.wv = wA ? S.weightVar : ''; sp.OL = sp.OL.filter(o => !/^(or|irr|eform|coef)$/.test(o.k) || !/^(regress|mean|total)$/.test(W));
       this._ceSp = sp; if (eOnly) { this.ceSvyMean(s, sp, W, true); return false; } if (/^(mean|total)$/.test(W)) return this.ceSvyMean(s, sp, W);
-      const r = W === 'regress' ? this.ceFitLS(s, sp) : W === 'mlogit' ? this.czMlogit(cmd, sp) : /^o(logit|probit)$/.test(W) ? this.ceFitOrd(s, sp, W.slice(1)) : this.ceFitML(s, sp, W); return r;
+      const r = iv ? this.lmIv(cmd, W, iv) : W === 'tobit' ? this.tbFit(cmd, sp) : own && W !== 'cloglog' ? this.lmCmd(cmd, sp, W) : W === 'regress' ? this.ceFitLS(s, sp) : W === 'mlogit' ? this.czMlogit(cmd, sp) : /^o(logit|probit)$/.test(W) ? this.ceFitOrd(s, sp, W.slice(1)) : this.ceFitML(s, sp, W); return r;
     } catch (er) { if (eOnly) return false; return this.ceFail(String(er && er.message || er)); }
   }
   // whether _rmcoll leaves a term out of this logit, poisson or ologit, or may do so (a year and its square)
@@ -1816,7 +1829,8 @@
     const o = sp.svy, D0 = o.D0, f4 = v => Number.isFinite(v) ? v.toFixed(4) : '.'; Object.assign(e, { svy: true, vce: 'linearized', vcetype: 'Linearized', df_r: D0.df, N: D0.N, N_sub: D0.Ns, N_strata: D0.L, N_psu: D0.nP, svyD: { L: D0.L, nP: D0.nP, N: D0.N, pop: D0.pop, df: D0.df }, G: null, clv: null, ll: NaN, ll0: NaN, chi2: undefined, sample: D0.sample, w: o.wA, wtype: o.wA ? 'pweight' : '', foot: [], after: null });
     const wa = this.ceWaldAll(e), q = wa.q, d2 = D0.df - q + 1, F = q ? d2 / (D0.df * q) * wa.W : NaN, r2 = e.cmd === 'regress' ? e.mss / (e.mss + e.rss) : NaN; e.F = F;
     e.head = ['(running ' + e.cmd + ' on estimation sample)', '', ...this.ceSvyHead(D0, e.title, !!o.mem, [...(q ? [['F(' + q + ', ' + d2 + ')', D0.single ? '.' : F.toFixed(2)], ['Prob > F', D0.single ? '.' : f4(this._E.pF(F, q, d2))]] : []), ...(Number.isFinite(r2) ? [['R-squared', f4(r2)]] : [])], 78)];
-    e.foot = this.ceSvyNotes(D0);
+    if (e.tb || e.lm && e.lm.cens) e.head = this.lmSvyCens(e, D0, !!o.mem, F, q, d2);   // build .162
+    e.foot = [...(e.lm && e.lm.names || []), ...this.ceSvyNotes(D0)];
   }
   // a population size as Stata's %10.0gc: 78,106.773
   // build .156: the row of an interaction in a label column W wide, as the Stata 19 run prints it. The levels stand on one line when they
@@ -1898,6 +1912,9 @@
   ceRun(s) {
     const w0 = (String(s).match(/^[A-Za-z_]\w*/) || [''])[0].toLowerCase();
     try {
+      if (this.meRun) { const r = this.meRun(s, w0); if (r !== false) return r; }   // build .162: mixed, melogit, mepoisson (src/console-me.js)
+      if (this.ntPost) { const r = this.ntPost(s, w0); if (r !== false) return r; }   // build .162: nlcom, lsens, estat esize, estat summarize (src/console-nt.js)
+      if (this.lmRun) { const r = this.lmRun(s, w0); if (r !== false) return r; }   // build .162: zip, zinb, truncreg, cloglog, ivprobit, ivtobit and predict after them (src/console-lm.js)
       if (this.ckPost) { const r = this.ckPost(s, w0); if (r !== false) return r; }   // build .154: predict and estimates store after a lasso (src/console-tests.js)
       if (this.ctRun) { const r = this.ctRun(s, w0); if (r !== false) return r; }   // build .134: time series (src/console-ts.js)
       if (this.dgRun) { const r = this.dgRun(s, w0); if (r !== false) return r; }   // build .130: regression diagnostics (src/diagnostics.js)

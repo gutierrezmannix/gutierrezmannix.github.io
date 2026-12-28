@@ -1,0 +1,38 @@
+{
+  "id": "R-nlcom-2",
+  "area": "models",
+  "source": {
+    "title": "Stata 19 Base Reference Manual, [R] nlcom",
+    "where": "trafint data: other parameters of a negative binomial",
+    "url": "https://www.stata.com/manuals/rnlcom.pdf"
+  },
+  "data": "https://www.stata-press.com/data/r19/trafint.dta",
+  "commands": [
+    "nbreg accidents",
+    "nlcom (p:1/(1 + exp(_b[/lnalpha] + _b[_cons]))) (r:exp(-_b[/lnalpha]))"
+  ],
+  "expect": [
+    {
+      "after": 1,
+      "rows": {
+        "p": [
+          ".0591157",
+          ".0292857",
+          "2.02",
+          "0.044",
+          ".0017168",
+          ".1165146"
+        ],
+        "r": [
+          ".8691474",
+          ".3639248",
+          "2.39",
+          "0.017",
+          ".1558679",
+          "1.582427"
+        ]
+      }
+    }
+  ],
+  "status": "ok"
+}

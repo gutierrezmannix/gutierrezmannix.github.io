@@ -11,6 +11,60 @@
     "stset time1, id(id) failure(fracture) time0(time0)",
     "streg protect age, distribution(weibull) ancillary(male) nolog"
   ],
-  "status": "gap",
-  "note": "From build .123 stcox uses Breslow ties and streg the PH metric by default, as Stata; what remains is below. hip3 is stored as multiple-record st data (ID variable id, _t = time1); the stored stset is spelled out as the manual's other hip examples do. Console gaps: stset id()/time0() refused; ancillary() refused;  Stata: log likelihood -69.323532; protect -2.130058 (.3567005), age .0939131 (.0341107), _cons -10.17575; ln_p: male -.4887189, _cons .4540139."
+  "status": "ok",
+  "expect": [
+    {
+      "after": 1,
+      "values": {
+        "No. of subjects": "148",
+        "Number of obs": "206",
+        "No. of failures": "37",
+        "Time at risk": "1,703",
+        "LR chi2(2)": "39.80",
+        "Log likelihood": "-69.323532"
+      },
+      "rows": {
+        "protect": [
+          "-2.130058",
+          ".3567005",
+          "-5.97",
+          "0.000",
+          "-2.829178",
+          "-1.430938"
+        ],
+        "age": [
+          ".0939131",
+          ".0341107",
+          "2.75",
+          "0.006",
+          ".0270573",
+          ".1607689"
+        ],
+        "_cons": [
+          "-10.17575",
+          "2.551821",
+          "-3.99",
+          "0.000",
+          "-15.17722",
+          "-5.174269"
+        ],
+        "male": [
+          "-.4887189",
+          ".185608",
+          "-2.63",
+          "0.008",
+          "-.8525039",
+          "-.1249339"
+        ],
+        "_cons @2": [
+          ".4540139",
+          ".1157915",
+          "3.92",
+          "0.000",
+          ".2270667",
+          ".6809611"
+        ]
+      }
+    }
+  ]
 }
