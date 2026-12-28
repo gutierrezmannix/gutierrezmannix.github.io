@@ -107,7 +107,7 @@ test('zip and zinb when the inflation part runs off to infinity: the point where
   const m = o.match(/\n +q \| +(\S+) +(\S+) /); assert.ok(Number(m[1]) > 30 && Number(m[2]) > 300, m[0]);
 });
 test('what the new models refuse says why, and nothing is run', async () => {
-  const c = await fresh(); await no(c, 'zip cnt x [fw=q*2], inflate(q)', /a weight is one variable here, not an expression\. Make it first: {2}generate double wt = q\*2/);
+  const c = await fresh(); await no(c, 'zip cnt x [fw=q*2], inflate(q)', /noninteger/);
   for (const [s, re] of [['zip cnt x', /option inflate\(\) required/], ['zip y x, inflate(q)', /must be a count/], ['zip cnt x, inflate(q) or', /option or is not available with zip/], ['truncreg y x, ll(100)', /^no observations/], ['truncreg y x, ll(3) ul(2)', /ll\(\) > ul\(\) not allowed/], ['cloglog g x', /outcome does not vary/], ['ivprobit b x', /needs the endogenous predictors and their instruments/], ['ivprobit b x (q z1 = z2)', /equation not identified/], ['ivprobit b x (q = z1), twostep vce(robust)', /may not be combined with twostep/],
     ['ivtobit y x (q = z1)', /must specify at least one of ll\(\) or ul\(\)/], ['ivtobit y x (q = z1), ll(100)', /no uncensored observations/], ['svy: tobit y x, ll(2)', /data not set up for svy/]]) await no(c, s, re);
   await ok(c, 'svyset sch [pw=w]'); await no(c, 'svy: ivprobit b x (q = z1), twostep', /twostep is not allowed with the svy prefix/); await no(c, 'svy: mixed y x || sch:', /mixed is not supported by svy/); await no(c, 'svy: melogit b x || sch:', /mlogit, tobit, truncreg, zip/);

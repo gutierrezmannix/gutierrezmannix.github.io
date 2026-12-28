@@ -1489,7 +1489,7 @@
     if (o && /^(regress|logit|logistic|probit|cloglog|poisson|ologit|oprobit)$/.test(e.cmd)) { const f = (rc.match(/^m <- \S+?\((.*?), (?:family|data) = /) || [])[1]; if (!f) return rc; let mb = ''; const so = o.cmdline.match(/subpop\(\s*(if\s+)?([^:]*?)\)\s*(?:,[^:]*)?:/i); if (so) mb = so[1] ? this.rIf(so[2]) : so[2] + ' != 0';
       const fam = { logit: ', family = quasibinomial()', logistic: ', family = quasibinomial()', probit: ', family = quasibinomial(link = "probit")', cloglog: ', family = quasibinomial(link = "cloglog")', poisson: ', family = quasipoisson()' }[e.cmd] || (e.cmd === 'oprobit' ? ', method = "probit"' : '');
       const rs0 = 'library(survey)\ndes <- svydesign(ids = ~' + (S.svyPsu || '1') + (S.svyStrata ? ', strata = ~' + S.svyStrata : '') + ', weights = ' + (S.weightVar ? '~' + S.weightVar : '~1') + ', data = ' + (sub ? 'subset(df, ' + sub + ')' : 'df') + ', nest = TRUE)\nm <- svy' + (/^o/.test(e.cmd) ? 'olr' : 'glm') + '(' + f + ', design = ' + (mb ? 'subset(des, ' + mb + ')' : 'des') + fam + (/^(probit|cloglog)$/.test(e.cmd) ? ', epsilon = 1e-12, maxit = 100' : '') + ')\nsummary(m)', rs = this.crSvy(rs0, { lvl: e.level || 95, ef: this.crEf(e.eform || (e.cmd === 'logistic' ? 'Odds ratio' : '')), olr: /^o/.test(e.cmd), reg: e.cmd === 'regress', obs: /^(probit|cloglog)$/.test(e.cmd), sub: mb ? 'subset(des, ' + mb + ')' : '', xs: e.cols.filter(c => c.parts && c.parts.length && !c.omit).length }); return rs; }
-    if (sub) rc = rc.replace(/data = df\b/, 'data = subset(df, ' + sub.replace(/\$/g, '$$$$') + ')'); if (sp.wv && !/weights = /.test(rc)) rc = rc.replace(/(data = (?:df|subset\(df, .*\)))(\)(?:\n|$)|, method)/, '$1, weights = ' + sp.wv + '$2');
+    if (sub) rc = rc.replace(/data = df\b/, 'data = subset(df, ' + sub.replace(/\$/g, '$$$$') + ')'); if (sp.wv && !/weights = /.test(rc)) rc = rc.replace(/(data = (?:df|subset\(df, .*\)))(\)(?:\n|$)|, method)/, '$1, weights = ' + this.cdRq(sp.wv) + '$2');
     // build .158: the rows without a cluster are left out, the lags are made first, and the end prints what Stata's table has (crTail)
     if (e.vce === 'cluster' && (e.clv || []).some(v => { const a = this.ceFac(v).a; for (let i = 0; i < a.length; i++) if (!this.ceOk(a[i])) return true; return false; })) rc = rc.replace(/data = (df\b|subset\(df, )/, (m, d) => 'data = ' + (d === 'df' ? 'subset(df, ' : d) + e.clv.map(v => '!is.na(' + this.cdRq(v) + ')').join(' & ') + (d === 'df' ? ')' : ' & '));
     e.rc0 = rc; rc = ts + this.crTail(e, rc);
@@ -1529,7 +1529,7 @@
     if (fam === 'poisson') { let Dv = 0, X2 = 0; D.X.forEach((x, i) => { const mu = Math.exp(x.reduce((t, v, j) => t + v * fit.b[j], offR ? offR[i] : 0)), wi = D.w ? D.w[i] : 1; Dv += wi * this.ceDevI({ family: 'poisson' }, D.y[i], mu, 1); X2 += wi * (D.y[i] - mu) * (D.y[i] - mu) / mu; }); e.dev = { D: Dv, X2 }; }
     e.nocons = nocons; if (nocons || vc.vce === 'robust' || vc.vce === 'cluster') { const wa = this.ceWaldAll(e); e.chi2 = wa.W; e.chi2df = wa.q; } else { e.chi2 = 2 * (e.ll - e.ll0); e.chi2df = k - 1; }
     e.head = cll ? this.lmCllHead(e, D, sp) : this.ceMLHead(e, e.title);
-    return this.ceFinish(s, e, 'm <- glm(' + D.dep + ' ~ ' + (nocons ? '0 + ' : '') + this.ceRhs(D) + (off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '') + ', family = ' + (fam === 'binomial' ? 'binomial(link = "' + link + '")' : 'poisson') + ', data = df' + (D.w ? ', weights = ' + sp.wv : '') + ')\nsummary(m)');
+    return this.ceFinish(s, e, 'm <- glm(' + D.dep + ' ~ ' + (nocons ? '0 + ' : '') + this.ceRhs(D) + (off ? ' + offset(' + (off.kind === 'exposure' ? 'log(' + off.v + ')' : off.v) + ')' : '') + ', family = ' + (fam === 'binomial' ? 'binomial(link = "' + link + '")' : 'poisson') + ', data = df' + (D.w ? ', weights = ' + this.cdRq(sp.wv) : '') + ')\nsummary(m)');
   }
 
   // regress with noconstant, hascons, bn. factors or multiway clustering (vce(cluster a b)), as Stata's regress
@@ -1586,10 +1586,10 @@
       head.push(H('', 'F(' + wa.q + ', ' + e.df_r + ')', Number.isFinite(F) ? F.toFixed(2) : dfM ? '.' : '0.00'), H('', 'Prob > F', f4(this._E.pF(F, wa.q, e.df_r))), H('', 'R-squared', f4(R2)), H('', 'Root MSE', this.ceRmse(Math.sqrt(s2))), '');   // build .154: no adjusted R-squared with robust errors, as Stata 19
       if (vc.G) head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[0]) + ' clusters in ' + vc.clv[0] + ')').padStart(78)); }
     // build .132: Stata reports the total of analytic weights first
-    if ((wt === 'aw' || wt === 'pw') && D.w) { const t = D.w.reduce((a, v) => a + v, 0), r = Math.round(t); head.unshift('(sum of wgt is ' + (Math.abs(t - r) < 1e-9 * Math.max(1, Math.abs(t)) ? this.fmtN(r) : String(Number(t.toPrecision(9))).replace(/^(\d+)/, m => this.fmtN(+m))) + ')', ''); }
+    if ((wt === 'aw' || wt === 'pw') && D.w) { const t = D.w.reduce((a, v) => a + v, 0); head.unshift('(sum of wgt is ' + this.tqWgt(t) + ')', ''); }
     e.head = head;
     if (ctab && vc.G && vc.G.length === 1) { e.foot = ['', 'Cluster variable |   Clusters', '-----------------+-----------', ...vc.clv.map((v, j) => R(v, 16) + ' |' + R(this.fmtN(vc.G[j]), 11))]; }
-    return this.ceFinish(s, e, 'm <- lm(' + D.dep + ' ~ ' + (nocons || hascons && !hcFalse ? '0 + ' : '') + this.ceRhs(D, nocons || hascons && !hcFalse) + ', data = df' + (w ? ', weights = ' + sp.wv : '') + ')\n' + (vc.clv ? 'lmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = ~ ' + vc.clv.join(' + ') + '))' : 'summary(m)'));
+    return this.ceFinish(s, e, 'm <- lm(' + D.dep + ' ~ ' + (nocons || hascons && !hcFalse ? '0 + ' : '') + this.ceRhs(D, nocons || hascons && !hcFalse) + ', data = df' + (w ? ', weights = ' + this.cdRq(sp.wv) : '') + ')\n' + (vc.clv ? 'lmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = ~ ' + vc.clv.join(' + ') + '))' : 'summary(m)'));
   }
   // regress's header: the analysis of variance and the fit statistics (also regress alone after anova, build .154)
   ceAovHead(mss, rss, dfM, dfR, N, ar2, v2) {

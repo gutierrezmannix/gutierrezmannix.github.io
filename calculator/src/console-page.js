@@ -31,6 +31,36 @@
   // run one line: what the console prints comes from the log; errors and notes are kept beside it, in order
   // build .160: [w=x] and [weight=x] are the weight a command takes when none is named, and Stata says which one it assumed: frequency weights in tabulate and
   // in the models for yes/no, ordered, unordered and count outcomes, analytic weights in the others (xtlogit, xtpcse and their like say it themselves)
+  // build .163: a weight written as a formula, regress y x [pw=1/prob]. As in Stata, a temporary variable holds its values while the
+  // command runs (named as it was typed, so the output, e(wexp) and the logged code show the formula) and is gone afterwards
+  cpWexp(s) {
+    const m = /\[\s*(pw|aw|fw|iw|pweights?|aweights?|fweights?|iweights?|w|weights?)\s*=/i.exec(String(s).replace(/"[^"]*"/g, q => '"' + '_'.repeat(q.length - 2) + '"')); if (!m || !this._raw) return null;
+    let i = m.index + m[0].length, d = 1; const a = i; for (; i < s.length && d; i++) { if (s[i] === '[') d++; else if (s[i] === ']') d--; } if (d) return null;
+    const src = s.slice(a, i - 1).trim(); const v = (/^[a-z]\w*/.exec(s) || [''])[0], wv = this.cxVarFind(src); if (wv && !/^(svys\w*|st\w*)$/.test(v)) { const c = this._raw.cols[this._raw.names.indexOf(wv)]; if (c.k !== 'n') { const mm = this.cxNum(wv); if (!mm || !mm.some(Number.isFinite)) return { error: 'type mismatch\n(' + wv + ' is text; a weight is a number)' }; } else if (!this.cpIsGraphCmd(s) && !c.a.some(z => z > 0)) return { error: 'no observations\n(' + wv + ' has no value above 0)' }; }
+    if (!src || wv || /^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u.test(src)) return null; const ex = src.replace(/("[^"]*")|\s+/g, (q, t) => t || ''), how = 'Make it first:  generate double wt = ' + src + '  and then type the weight as  wt';
+    if (/^(g|ge|gen|gene|gener|genera|generat|generate|replace|egen|di|dis|disp|displ|displa|display|global|local|note|notes|label)$/.test(v)) return null;
+    if (/^svys?e?t?$/.test(v)) return { error: (/^[\w.]+/.exec(src) || [src])[0] + ' invalid name\n(svyset takes a variable as the weight. ' + how + ')' };
+    if (/^(stset|streset|st)$/.test(v) || this.cpIsGraphCmd(s) || /\]/.test(ex)) return { error: 'a weight is one variable here, not an expression. ' + how };
+    const r = this.stataCond(src, { fn: true, values: true }); if (r.error) return { error: r.error }; if (r.str) return { error: 'type mismatch\n(' + src + ' gives text; a weight is a number)' };
+    const raw = this._raw, x = new Float64Array(raw.n); for (let k = 0; k < raw.n; k++) { const z = r.f(k); x[k] = Number.isFinite(z) && this.exMissK(z) < 0 ? z : NaN; }
+    if (!x.some(z => z > 0)) return { error: 'no observations\n(' + src + ' has no value above 0)' };
+    raw.stype = raw.stype || {}; raw.stype[ex] = 'double'; this.addDerivedCol(ex, { k: 'n', a: x }, '', 'new'); this.setState(S => ({ hiddenVars: [...(S.hiddenVars || []), ex] })); this.clearMemo(); (this._wexpR = this._wexpR || {})[ex] = x.every(Number.isFinite) ? r.r : '{ w <- ' + r.r + '; ifelse(is.finite(w), w, NA) }';
+    const n0 = (this.state.conLog || []).length, off = () => {
+      if (this._ceLast && this._ceLast.kind === 'reg' && !this._ceLast.e) { try { this.ceE(); } catch (e) {} }
+      (this.state.conLog || []).slice(n0).forEach(q => { if (q.t === 'reg' && !q.tblStata) { try { this.conTable(q, 'stata'); this.conTable(q, 'r'); } catch (e) {} } });   // the table and the code of a page's model are written down while its weight is there
+      if (this.crKeep) (this.state.conLog || []).slice(n0).forEach(q => { if (!q.ck && (q.t !== 'reg' || q.tblStata)) this.crKeep(q); });
+      for (const u of this._undo || []) { const j = (u.names || []).indexOf(ex); if (j < 0) continue; u.names.splice(j, 1); u.labels.splice(j, 1); u.cols.splice(j, 1); if (u.stype) delete u.stype[ex]; const st = u.st || {}; if (st.cols) st.cols = st.cols.filter(c => c.name !== ex); if (st.hiddenVars) st.hiddenVars = st.hiddenVars.filter(c => c !== ex); if (st.weightVar === ex) st.weightVar = ''; }
+      this.deleteCol(ex, { quiet: true }); this.setState(S => { const g = { ...(S.genTags || {}) }; delete g[ex]; return { genTags: g }; });
+    };
+    return { s: s.slice(0, a) + ex + s.slice(i - 1), off };
+  }
+  // R gives Inf or NaN where Stata gives missing: true when a row without a value has a value in every variable of the formula
+  crInf(name, rv) {
+    const raw = this._raw, a = raw.cols[raw.names.indexOf(name)].a, V = raw.names.filter(n => n !== name && new RegExp('(^|[^\\w.])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\w.])').test(rv)).map(n => raw.cols[raw.names.indexOf(n)]).filter(c => c.k === 'n');
+    for (let i = 0; i < a.length; i++) if (a[i] !== a[i] && V.every(c => Number.isFinite(c.a[i]))) return true; return false;
+  }
+  // the R line that makes such a weight, before the code that uses it
+  crWexp(t) { let p = ''; for (const [n, x] of Object.entries(this._wexpR || {})) { if (!t.includes(n)) continue; const q = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); t = t.replace(new RegExp('(\\b(?:weights?|w|wt) = )' + q + '(?=[,)\\n]|$)', 'g'), (m, a) => a + '`' + n + '`'); if ((t.includes('`' + n + '`') || t.includes(JSON.stringify(n))) && !t.includes('df$`' + n + '` <- ')) p += 'df$`' + n + '` <- with(df, ' + x + ')\n'; } return p + t; }
   cpGenW(s) {
     const m = /\[\s*w(?:e(?:i(?:g(?:h(?:t)?)?)?)?)?\s*=/i.exec(s), v = m && (/^[a-z]\w*/.exec(s) || [''])[0]; if (!m) return { s, note: '' };
     const k = /^(ta|tab|tabu|tabul|tabula|tabulat|tabulate|tab1|tab2|logit|logi|logistic|probit|prob|poisson|nbreg|ologit|oprobit|mlogit|histogram|histogra|histogr|histog|histo|hist|mean|total|prop|propo|propor|proport|proporti|proportio|proportion|glm|qreg|kdensity|kdensit|kdensi|kdens|table)$/.test(v) ? 'f' : /^(su|sum|summ|summa|summar|summari|summariz|summarize|reg|regr|regre|regres|regress|areg|oneway|anova|cor|corr|corre|correl|correla|correlat|correlate|pwcorr|tabstat|collapse|ivregress|tobit|ci)$/.test(v) ? 'a' : '';
@@ -56,6 +86,7 @@
     if (/^(cls|clear\s+results)$/i.test(s)) { this.setState({ conFrom: this.state.conLog.length }); if (then) then(); return; }
     if (/^(browse|br|edit|ed|help|h)\b/i.test(s)) this.setState({ cpOpen: false });
     { const g = this.cpGenW(s); s = g.s; this._cpWN = g.note; }
+    { const W = this.cpWexp(s); if (W && W.error) { this.cpNote(s, W.error, 'err'); if (then) then(); return; } if (W) { const t3 = then; let gone = false; s = W.s; then = () => { if (gone) return; gone = true; this.cpTick(() => { W.off(); if (t3) t3(); }); }; } }
     const plotSig0 = this.cqPlotSig ? this.cqPlotSig() : ''; let graphOpened = false;
     // build .145: a graph typed here is the command the Plots pane shows under the chart it opens (for a few seconds)
     if (this.cpIsGraphCmd(s)) {

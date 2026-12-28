@@ -97,7 +97,7 @@
     if (e.wtype === 'fweight' && !e.absorb && !e.svy && (e.vce === 'robust' || e.vce === 'opg' || e.family === 'gaussian')) { const z = this.crFwSplit(rc); if (z) { e.fwx = true; return z[0] + '\n' + this.crTail({ ...e, w: null, wtype: '' }, z[1]); } }
     if (e.family === 'truncated') return this.crTrunc(e, rc); if (e.cmd === 'qreg') return this.crQreg(e, rc); if (e.absorb) return this.crAreg(e, rc);
     if (e.cmd === 'nbreg' && e.alpha < 1e-8) { const q = this.crTail({ ...e, cmd: 'poisson', family: 'poisson', cols: e.cols.filter(c => c.eq !== 'lnalpha') }, rc.replace(/MASS::glm\.nb\(/, 'glm(').replace(/, data = /, ', family = poisson, data = ')); return q + '\n# alpha is at its limit, 0 (no overdispersion): the estimates are those of poisson'; }
-    if (e.w && /^(robust|cluster)$/.test(e.vce) && /^m <- /.test(rc)) rc = this.crW0(rc, this._ceSp && this._ceSp.wv);   // build .161
+    if (e.w && /^m <- /.test(rc)) rc = this.crW0(rc, this._ceSp && this._ceSp.wv);   // build .161
     const M = [...rc.matchAll(/(?:^|\n|; ?)m <- ([\w.:]+)\(/g)].pop(); if (!M) return rc; const cls = M[1].replace(/^\w+::/, ''), L = rc.split('\n'), D = []; while (L.length > 1 && /^(summary\(m\)|(lmtest::)?coeftest\(m\b.*\))\s*(#.*)?$/.test(L[L.length - 1])) D.unshift(L.pop()); if (!D.length || !/^(lm|glm|glm\.nb|polr)$/.test(cls)) return rc;
     const note = D.map(t => (t.match(/\s+(#[^"]*)$/) || [])[1]).filter(Boolean).join(' '), lvl = e.level || 95, lv = lvl === 95 ? '' : ', level = ' + this.crNum(lvl / 100), lm = cls === 'lm', rob = /^(robust|cluster|hc[23])$/.test(e.vce);
     let Vx = this.crArg(D[D.length - 1].replace(/\s+#[^"]*$/, ''), 'vcov'); if (!Vx && rob) { const hc = /HC([23])/i.exec(e.vcetype || ''); Vx = e.vce === 'cluster' ? 'sandwich::vcovCL(m, cluster = ~' + (e.clv || []).join(' + ') + (lm ? '' : ', type = "HC0"') + ')' : lm ? 'sandwich::vcovHC(m, type = "HC' + (hc ? hc[1] : 1) + '")' : 'sandwich::vcovCL(m, type = "HC0")'; if (cls === 'polr' && e.w) Vx += ' * (nrow(m$model) / nobs(m))^2   # nobs() of a weighted polr is the sum of the weights'; }
@@ -211,7 +211,7 @@
   // rows whose cluster variable is missing are not used, as in Stata: the model is fitted without them
   crClData(t, cl) { let a = t; for (const v of cl || []) { const c = this.ceFac(v).a; let miss = false; for (let i = 0; i < c.length && !miss; i++) miss = !this.ceOk(c[i]); if (miss) a = a.replace(/\bdata = (df|sub)\b/, 'data = subset($1, !is.na(' + this.cdRq(v) + '))').replace(/\bdata = subset\((df|sub), ((?!!is\.na\().*?)\)(?=[,)])/, 'data = subset($1, $2)'); } return a; }
   // build .161: a row whose weight is 0 is no observation in Stata, and its cluster no cluster; sandwich counts them
-  crW0(t, wv) { if (!wv) return t; const a = this.ceNumA(wv); let z = false; for (let i = 0; i < a.length && !z; i++) z = a[i] === 0; if (!z) return t; const c = this.cdRq(wv) + ' > 0'; return /\bdata = subset\((df|sub),/.test(t) ? t.replace(/\bdata = subset\((df|sub),/, 'data = subset(subset($1, ' + c + '),') : t.replace(/\bdata = (df|sub)\b/, 'data = subset($1, ' + c + ')'); }
+  crW0(t, wv) { if (!wv || !this.cxVarFind(wv)) return t; const a = this.ceNumA(wv); let z = false; for (let i = 0; i < a.length && !z; i++) z = a[i] === 0; if (!z) return t; const c = this.cdRq(wv) + ' > 0'; return /\bdata = subset\((df|sub),/.test(t) ? t.replace(/\bdata = subset\((df|sub),/, 'data = subset(subset($1, ' + c + '),') : t.replace(/\bdata = (df|sub)\b/, 'data = subset($1, ' + c + ')'); }
   crMo(d) { try { return this.regModelFor(d) || null; } catch (er) { return null; } }
   // the code of a log entry is kept (d.ck) before the data change or another model takes the page: after restore, drop or rename the
   // variables it names may be gone, and it can no longer be written
@@ -578,7 +578,7 @@
   crFw(wv, D) { const own = D && D !== 'df', d = own ? 'dw' : 'df'; return (own ? 'dw <- ' + D + '; ' : '') + 'dw <- ' + d + '[rep(seq_len(nrow(' + d + ')), pmax(0, ' + d + '$' + this.cdRq(wv) + ', na.rm = TRUE)), ]   # one row for each observation of the frequency weights'; }
   // build .158: a model's R code with frequency weights, on the repeated rows (dw) and without weights: what robust standard errors and a normal
   // model need, where R takes the weights for precisions. [the line that makes dw, the code] or null
-  crFwSplit(rc) { const M = /, data = (df|subset\(df, .*?\)), weights = ([\w.`]+)(?=[,)])/.exec(rc); return M ? [this.crFw(M[2].replace(/`/g, ''), M[1]), rc.replace(M[0], ', data = dw')] : null; }
+  crFwSplit(rc) { const M = /, data = (df|subset\(df, .*?\)), weights = (`[^`]+`|[\w.]+)(?=[,)])/.exec(rc); return M ? [this.crFw(M[2].replace(/`/g, ''), M[1]), rc.replace(M[0], ', data = dw')] : null; }
   // anova: m, then Stata's table of partial sums of squares (sums-to-zero contrasts, type III)
   crAnova(dep, terms, o) {
     o = o || {}; const q = v => this.cdRq(v), fs = [...new Set(terms.flatMap(t => String(t).split(/[:*]/).map(x => x.trim())).filter(x => /^factor\(/.test(x)))], w = o.w ? q(o.w) : '', fw = o.wt === 'fw', L = [];

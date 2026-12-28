@@ -189,7 +189,7 @@
 
   // the two variables of roctab and brier: a 0/1 outcome and a number, on the rows with both
   czTwo(s, cmd) {
-    const ci = this.cxTopComma(s), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), b0 = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, ''), wm = b0.match(/\[\s*([a-z]*)\s*=\s*([A-Za-z_]\w*)\s*\]/i), inm = this.ceInMask(b0), body = (wm ? b0.replace(wm[0], ' ') : b0).replace(inm ? inm.text : '\u0000', ' ').trim(), im = body.match(/^([\s\S]*?)(?:\s+if\s+([\s\S]+))?$/i), T = im[1].trim().split(/\s+/).filter(Boolean);
+    const ci = this.cxTopComma(s), O = this.cxOpts(ci >= 0 ? s.slice(ci + 1) : ''), b0 = (ci >= 0 ? s.slice(0, ci) : s).replace(/^\S+\s*/, ''), wm = b0.match(/\[\s*([a-z]*)\s*=\s*([^\]]+?)\s*\]/i), inm = this.ceInMask(b0), body = (wm ? b0.replace(wm[0], ' ') : b0).replace(inm ? inm.text : '\u0000', ' ').trim(), im = body.match(/^([\s\S]*?)(?:\s+if\s+([\s\S]+))?$/i), T = im[1].trim().split(/\s+/).filter(Boolean);
     // build .154: roctab counts frequency weights (each row as often as its weight); brier takes none, as in Stata; in #/#
     if (/\[/.test(body)) throw new Error('weight not understood; roctab takes [fweight=n]'); if (wm && cmd !== 'roctab') throw new Error('weights not allowed'); if (wm && !/^(f(w(e(i(g(h(ts?)?)?)?)?)?)?|freq\w*)?$/i.test(wm[1])) throw new Error(wm[1] + ' not allowed with roctab; it takes frequency weights: [fweight=n]');
     const fw = wm ? this.cxVarFind(wm[2]) : null, fa = wm ? fw && this.ceNumA(fw) : null; if (wm && !fw) throw new Error('variable ' + wm[2] + ' not found'); if (T.length !== 2) throw new Error(cmd + ' takes two variables: the 0/1 outcome and ' + (cmd === 'brier' ? 'the forecast probability' : 'the rating or probability'));
@@ -328,9 +328,9 @@
     const right = [['Number of obs', this.fmtN(N)], ['No. of categories', this.fmtN(m)], ['F(' + wa.q + ', ' + this.fmtN(e.df_r) + ')', Number.isFinite(F) ? F.toFixed(2) : '.'], ['Prob > F', f4(E.pF(F, wa.q, e.df_r))], ['R-squared', f4(r2)], ['Adj R-squared', f4(ar2)], ['Root MSE', rm]], rw = Math.max(6, ...right.map(x => x[1].length)), left = [e.title, 'Absorbed variable: ' + this.abbr(av, 24)];
     e.head = [...right.map((x, q) => (left[q] || '').padEnd(58 - rw) + x[0].padEnd(18) + '= ' + R(x[1], rw)), ''];
     if (vc.G) vc.clv.forEach((v, j) => e.head.push(('(Std. err. adjusted for ' + this.fmtN(vc.G[j]) + ' clusters in ' + v + ')').padStart(78)));
-    if (wt === 'aw' || wt === 'pw') { const t = D.w.reduce((a, v) => a + v, 0); if (wt === 'aw') e.head.unshift('(sum of wgt is ' + (Math.abs(t - Math.round(t)) < 1e-9 * Math.abs(t) ? this.fmtN(Math.round(t)) : String(Number(t.toPrecision(9)))) + ')', ''); }
+    if (wt === 'aw' || wt === 'pw') { const t = D.w.reduce((a, v) => a + v, 0); if (wt === 'aw') e.head.unshift('(sum of wgt is ' + this.tqWgt(t) + ')', ''); }
     if (!rob && dfA > 0) { const l = 'F test of absorbed indicators: F(' + dfA + ', ' + this.fmtN(dfR) + ') = ' + (Fa >= 0 ? Fa.toFixed(3) : '.'); e.foot = [l + ('Prob > F = ' + (Fa >= 0 ? E.pF(Fa, dfA, dfR).toFixed(3) : '.')).padStart(78 - l.length)]; }
-    return this.ceFinish(s, e, 'm <- lm(' + D.dep + ' ~ ' + this.ceRhs(D) + ' + factor(' + av + '), data = df' + (w ? ', weights = ' + sp.wv : '') + ')   # areg reports these slopes without the indicators\n' + (vc.clv ? 'lmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = ~ ' + vc.clv.join(' + ') + '))' : rob ? 'lmtest::coeftest(m, vcov = sandwich::vcovHC(m, type = "HC1"))' : 'summary(m)'));
+    return this.ceFinish(s, e, 'm <- lm(' + D.dep + ' ~ ' + this.ceRhs(D) + ' + factor(' + av + '), data = df' + (w ? ', weights = ' + this.cdRq(sp.wv) : '') + ')   # areg reports these slopes without the indicators\n' + (vc.clv ? 'lmtest::coeftest(m, vcov = sandwich::vcovCL(m, cluster = ~ ' + vc.clv.join(' + ') + '))' : rob ? 'lmtest::coeftest(m, vcov = sandwich::vcovHC(m, type = "HC1"))' : 'summary(m)'));
   }
 
   // ---------- comparisons of means or margins, for pwmean and pwcompare ----------

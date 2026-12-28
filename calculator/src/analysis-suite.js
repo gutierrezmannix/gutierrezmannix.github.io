@@ -633,7 +633,7 @@
     // build .132: with analytic or sampling weights Stata first gives their total over the estimation sample
     if(d.w&&!svy&&ols){const wa=(this.numVals(d.w)||{}).a,mk=this.mask(),cols=[d.y,...d.xs.map(x=>x.n)].map(v=>(this.numVals(v)||this.vals(v)||{}).a||[]);let sw=0,nn=0;
       if(wa){for(let i=0;i<wa.length;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]);if(!(w0>0)||cols.some(a=>a[i]==null||a[i]===''||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;sw+=w0;nn++;}
-        if(nn===Mo.n){const r=Math.round(sw);L.unshift('(sum of wgt is '+(Math.abs(sw-r)<1e-9*Math.max(1,sw)?this.fmtN(r):String(Number(sw.toPrecision(9))).replace(/^(\d+)/,m=>this.fmtN(+m)))+')','');}}}// GM26 .76: Stata prints its omission notes above the output
+        if(nn===Mo.n){L.unshift('(sum of wgt is '+this.tqWgt(sw)+')','');}}}// GM26 .76: Stata prints its omission notes above the output
     /* build .122: svy: regress / logit / ologit / poisson as Stata prints them (design-based F on design df, Linearized SEs) */
     if(svy){const raw=this._raw,mk=this.mask(),wv=d.w||this.state.weightVar,wi=raw.names.indexOf(wv),wa=wi>=0?raw.cols[wi].a:null,ya=(this.numVals(d.y)||this.vals(d.y)||{}).a||[],xc=d.xs.map(x=>(this.numVals(x.n)||this.vals(x.n)||{}).a||[]);
       let pop=0;if(wa)for(let i=0;i<raw.n;i++){if(mk&&!mk[i])continue;const w0=Number(wa[i]),yv=ya[i];if(!(w0>0)||yv==null||(typeof yv==='number'&&!Number.isFinite(yv))||xc.some(a=>a[i]==null||(typeof a[i]==='number'&&!Number.isFinite(a[i]))))continue;pop+=w0;}if(!wa)pop=Mo.n;

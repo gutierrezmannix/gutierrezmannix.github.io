@@ -579,6 +579,7 @@
 
   // ---- return list and ereturn list ----
   // a stored number as return list shows it: up to 16 digits, no zero before the decimal point
+  tqWgt(x) { return this.tqRet(x).replace(/^\d+(?=\.|$)/, m => this.fmtN(+m)); }   // build .163: (sum of wgt is 767.4179099459147)
   tqRet(x) { return !Number.isFinite(x) ? '.' : Number.isInteger(x) && Math.abs(x) < 1e16 ? String(x) : this.cqG0(x, 18); }
   tqRetList(k, r) { if (k === 'e' && this.czEret) r = this.czEret(r);   // build .154: qreg's and mlogit's macros (src/console-models.js)
     const R = (x, n) => String(x).padStart(n), ks = Object.keys(r).filter(q => r[q] !== undefined), sc = ks.filter(q => typeof r[q] === 'number'), mc = ks.filter(q => typeof r[q] === 'string'), mx = ks.filter(q => r[q] && typeof r[q] === 'object'), nm = q => R(k + '(' + q + ')', 22), cut = x => String(x).length > 52 ? String(x).slice(0, 50) + '..' : x, out = [];
