@@ -5,7 +5,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  const D = window.Dash, $ = (s) => document.querySelector(s), V = '?v=20261231-v8';
+  const D = window.Dash, $ = (s) => document.querySelector(s), V = '?v=20270101-v8';
   // colours of the parties, for the legend of the map
   const COL = { PAN: '#3A7BD5', PRI: '#2DA06A', PRD: '#E6B83A', MORENA: '#B2385C', PVEM: '#8FD05A', PT: '#D9533A', MC: '#F08A3C', Other: '#8A847B' };
   const PARTIES = ['PAN', 'PRI', 'PRD', 'MORENA', 'PVEM', 'PT', 'MC'];
